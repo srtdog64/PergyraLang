@@ -1,0 +1,17 @@
+// prints bye|61
+func Add(inout rows: Array<Int>) -> Void {
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    Add(rows);
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,18 @@
+// unproduced borrow_boundary_escape
+func Total(rows: Array<Int>) -> Int {
+    return ArrayLength(rows);
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    let f: Future<Int> = spawn Total(rows);
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return await f;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

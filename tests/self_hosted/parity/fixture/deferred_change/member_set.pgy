@@ -1,0 +1,19 @@
+// prints bye|0
+// leaves 4/1
+struct Box {
+    items: Array<Int>;
+    n: Int;
+}
+
+func Run() -> Int {
+    var b: Box = Box([1], 2);
+    defer { Log("bye"); };
+    b.items[0] = 8;
+    ArraySet(b.items, 0, b.items[0] + 1);
+    ArrayPop(b.items);
+    return ArrayLength(b.items);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

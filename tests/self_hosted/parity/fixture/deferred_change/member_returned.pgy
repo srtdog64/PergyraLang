@@ -1,0 +1,21 @@
+// prints bye|1|61
+// leaves 256/1
+struct Box {
+    items: Array<Int>;
+    n: Int;
+}
+
+func Run() -> Box {
+    var b: Box = Box([1], 2);
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(b.items, i);
+    }
+    return b;
+}
+
+func Main() -> Void {
+    let b: Box = Run();
+    Log(b.items[0]);
+    Log(ArrayLength(b.items));
+}

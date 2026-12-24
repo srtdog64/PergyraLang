@@ -1,0 +1,17 @@
+// prints bye|63
+func Fill(inout m: HashMap<String, Int>) -> Void {
+    for i in 0..60 {
+        MapSet(m, ToString(i), i);
+    }
+}
+
+func Run() -> Int {
+    var m: HashMap<String, Int> = MapNew();
+    defer { Log("bye"); };
+    Fill(m);
+    return MapSize(m) + MapGet(m, "3");
+}
+
+func Main() -> Void {
+    Log(Run());
+}

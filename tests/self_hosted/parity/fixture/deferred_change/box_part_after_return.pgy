@@ -1,0 +1,23 @@
+// unproduced borrow_boundary_escape
+struct Box {
+    items: Array<Int>;
+    n: Int;
+}
+
+func GrowBox(inout b: Box) -> Void {
+    for i in 0..60 {
+        ArrayPush(b.items, i);
+    }
+}
+
+func Run() -> Array<Int> {
+    var b: Box = Box([1], 2);
+    defer { GrowBox(b); };
+    return b.items;
+}
+
+func Main() -> Void {
+    let b: Array<Int> = Run();
+    Log(b[0]);
+    Log(ArrayLength(b));
+}

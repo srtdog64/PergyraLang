@@ -642,6 +642,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_deferred_statement_owner.pgy` --
   the place of a defer in its routine's order: which written events happen
   before its body runs.
+- `src/self_hosted/semantic/ast_collection/ast_collection_unshared_local_owner.pgy` --
+  the local of a routine with a defer whose buffer no other name can hold at
+  any point, so a statement or an `inout` callee may change it in place. It
+  judges every name of the local and refuses a shape it does not know.
 - `src/self_hosted/semantic/ast_collection/ast_collection_deferred_use_owner.pgy` --
   uses in a deferred body judged at the exit where the body runs, from the
   final state of the ordered scan. It refuses a read of text, a map value or

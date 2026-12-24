@@ -1,0 +1,16 @@
+// prints ab|cd|bye|2
+// leaves 3/1
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    ArrayPush(rows, Concat("a", "b"));
+    Log(rows[2]);
+    ArrayPop(rows);
+    ArraySet(rows, 0, Concat("c", "d"));
+    Log(rows[0]);
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

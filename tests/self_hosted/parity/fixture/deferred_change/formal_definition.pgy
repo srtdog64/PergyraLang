@@ -1,0 +1,19 @@
+// unproduced borrow_boundary_escape
+func Grow(ref a: Array<Int>) -> Int {
+    var rows: Array<Int> = a;
+    defer { Log(a[0]); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return ArrayLength(rows);
+}
+
+func Run() -> Int {
+    let a: Array<Int> = [3, 4];
+    let n: Int = Grow(a);
+    return n + a[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,18 @@
+// prints one|bye|2
+// leaves 4/1
+func Swap(inout rows: Array<String>) -> Void {
+    ArraySet(rows, 0, Concat("n", "ew"));
+}
+
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    let t: String = rows[0];
+    Log(t);
+    Swap(rows);
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

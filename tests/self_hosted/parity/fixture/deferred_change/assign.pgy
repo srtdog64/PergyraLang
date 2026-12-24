@@ -1,0 +1,11 @@
+// prints bye|9
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    rows[0] = 9;
+    return rows[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

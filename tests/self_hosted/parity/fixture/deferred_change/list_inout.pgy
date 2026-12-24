@@ -1,0 +1,17 @@
+// prints bye|60
+func Fill(inout l: List<Int>) -> Void {
+    for i in 0..60 {
+        ListPush(l, i);
+    }
+}
+
+func Run() -> Int {
+    var l: List<Int> = ListNew();
+    defer { Log("bye"); };
+    Fill(l);
+    return ListSize(l) + ListGet(l, 0);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,13 @@
+// prints 1|61
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log(rows[0]); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

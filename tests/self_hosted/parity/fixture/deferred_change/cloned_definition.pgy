@@ -1,0 +1,14 @@
+// prints bye|6
+func Run() -> Int {
+    let a: Array<Int> = [3, 4];
+    var rows: Array<Int> = Clone(a);
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return a[0] + rows[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

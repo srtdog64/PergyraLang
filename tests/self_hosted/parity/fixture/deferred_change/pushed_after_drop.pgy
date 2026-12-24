@@ -1,0 +1,14 @@
+// unproduced ArrayDrop: binding was moved or released
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    ArrayDrop(rows);
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return rows[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

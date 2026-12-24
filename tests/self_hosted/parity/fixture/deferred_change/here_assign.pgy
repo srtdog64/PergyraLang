@@ -1,0 +1,13 @@
+// unproduced borrow_boundary_escape
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    let t: String = rows[0];
+    rows[0] = Concat("n", "ew");
+    Log(t);
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -4,6 +4,7 @@
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "../call_handoff_rule_projection_owner.pgy";
 import "../array_storage_element_lifetime_owner.pgy";
+import "ast_collection_unshared_local_owner.pgy";
 
 // A root that grows in this routine may not be handed, while it stays live, to
 // a formal whose storage flows into a result or to a constructor: the result
@@ -116,15 +117,22 @@ func SemanticAstCollectionExclusiveLandArgumentCopy(
 // buffer.
 func SemanticAstCollectionExclusiveLocalGrowsInPlace(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
     surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
     function_id: Int, syntax_id: Int, row: Int
 ) -> Bool {
     let key: String = ToString(function_id);
+    // A routine with a defer has no single order: the local grows only when no
+    // other name can hold its buffer at any point.
+    if MapHas(surface_starts, key) && MapGet(surface_starts, key) < 0 {
+        return SemanticAstCollectionUnsharedLocal(
+            artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, row);
+    }
     let local_key: String = ToString(locals.node_ids[row]);
     // A local no copy edge, copy site or shared definition names shares its
-    // buffer with nothing, in any order (a routine with a defer has none).
+    // buffer with nothing.
     if !MapHas(copies, Concat("d:", local_key)) &&
         SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", local_key)) == 0 &&
         SemanticAstCollectionExclusiveCopyCount(copies, Concat("from:", local_key)) == 0 &&
@@ -343,8 +351,8 @@ func SemanticAstCollectionExclusiveArgumentBoundary(
         }
         if binding_row >= 0 && inout_formal.ok &&
             signatures.param_modes[signatures.param_starts[inout_formal.signature_row] + inout_formal.ordinal] == 1 &&
-            SemanticAstCollectionExclusiveLocalGrowsInPlace(artifact, signatures, locals, inferred_types, surfaces,
-                values.copies, values.surface_starts, values.surface_ends, function_id, syntax_id, binding_row) {
+            SemanticAstCollectionExclusiveLocalGrowsInPlace(artifact, signatures, constructors, locals, inferred_types,
+                surfaces, values.copies, values.surface_starts, values.surface_ends, function_id, syntax_id, binding_row) {
             return "";
         }
         return "unproved_exclusive_sink_entry";

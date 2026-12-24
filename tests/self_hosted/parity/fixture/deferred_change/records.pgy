@@ -1,0 +1,15 @@
+// prints bye|2
+struct Count {
+    n: Int;
+}
+
+func Run() -> Int {
+    var rows: Array<Count> = [Count(1)];
+    defer { Log("bye"); };
+    ArrayPush(rows, Count(2));
+    return rows[1].n;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

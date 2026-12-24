@@ -1,0 +1,17 @@
+// prints bye|3
+func Make(n: Int) -> Array<Int> {
+    return [n, n];
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = Make(3);
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return rows[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

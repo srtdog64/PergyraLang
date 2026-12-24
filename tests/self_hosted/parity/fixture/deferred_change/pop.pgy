@@ -1,0 +1,14 @@
+// prints bye|60
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    ArrayPop(rows);
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

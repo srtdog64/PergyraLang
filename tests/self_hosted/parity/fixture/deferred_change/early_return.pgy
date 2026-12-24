@@ -1,0 +1,17 @@
+// prints bye|5
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    if rows[0] == 1 {
+        return 5;
+    }
+    ArrayPush(rows, 1);
+    return 6;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

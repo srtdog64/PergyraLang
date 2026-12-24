@@ -1,0 +1,26 @@
+// unproduced borrow_boundary_escape
+subject Shelf {
+    var items: Array<Int>;
+    func First(self) -> Int {
+        return self.items[0];
+    }
+}
+
+func Give(s: Shelf, rows: Array<Int>) -> Void {
+    s.items = rows;
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    let s: Shelf = Shelf([2]);
+    Give(s, rows);
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return s.First();
+}
+
+func Main() -> Void {
+    Log(Run());
+}

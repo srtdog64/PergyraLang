@@ -1,0 +1,359 @@
+// A local whose buffer no other name holds at any point of its routine.
+//
+// A routine with a deferred body has no single statement order, because the
+// body runs at the exit. This owner asks for none. The local's definition
+// names no other storage, and every name of the local reads a scalar, reads
+// text inside one operation, changes the local in place, or lends it to a
+// callee that has nowhere to keep it. A deferred body that runs after the
+// local was handed out or released does not change it or read it again.
+import "ast_collection_deferred_statement_owner.pgy";
+import "ast_collection_exclusive_value_field_read_owner.pgy";
+import "ast_collection_exclusive_value_exit_flow_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "../ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
+import "../builtin_argument_retention_projection_owner.pgy";
+import "../hashmap_type_admission_owner.pgy";
+
+// What one name of the local does. An unknown shape is `Kept`.
+func SemanticAstCollectionLocalUseKept() -> Int { return 0; }
+func SemanticAstCollectionLocalUseRead() -> Int { return 1; }
+func SemanticAstCollectionLocalUseChanged() -> Int { return 2; }
+func SemanticAstCollectionLocalUseReturned() -> Int { return 3; }
+func SemanticAstCollectionLocalUseReleased() -> Int { return 4; }
+
+func SemanticAstCollectionScalarType(name: String) -> Bool {
+    return name == "Int" || name == "Long" || name == "Bool" || name == "Float" || name == "Double" || name == "Char";
+}
+
+// A type built from scalars and structs of them; `text` also admits String
+// and `buffers` collections. A type with identity (a subject, a class, a
+// zone) is never one: a callee may store what it is given in it.
+func SemanticAstCollectionPlainType(
+    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, text: Bool, buffers: Bool, depth: Int
+) -> Bool {
+    if depth > 16 { return false; }
+    if type_name == "Void" || SemanticAstCollectionScalarType(type_name) { return true; }
+    if type_name == "String" { return text; }
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    let base: String = canonical.nominal_base_name;
+    let element: Option<String> = SemanticAstCollectionElementType(type_name);
+    if IsSome(element) {
+        return buffers && SemanticAstCollectionPlainType(constructors, UnwrapOption(element), text, buffers, depth + 1);
+    }
+    if canonical.canonical_name != base { return false; }
+    let row: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, base);
+    if !IsSome(row) || constructors.nominal_kinds[UnwrapOption(row)] != "struct" { return false; }
+    var field: Int = constructors.param_starts[UnwrapOption(row)];
+    let end: Int = field + constructors.param_counts[UnwrapOption(row)];
+    while field < end {
+        if !SemanticAstCollectionPlainType(constructors, constructors.param_type_names[field], text, buffers, depth + 1) {
+            return false;
+        }
+        field = field + 1;
+    }
+    return true;
+}
+
+// The type an element read of a collection gives, or None.
+func SemanticAstCollectionElementType(type_name: String) -> Option<String> {
+    let item: Option<String> = SemanticArrayElementType(type_name);
+    if IsSome(item) { return Some(Concat("", UnwrapOption(item))); }
+    let value: Option<String> = SemanticHashMapValueTypeOpt(type_name);
+    if IsSome(value) { return Some(Concat("", UnwrapOption(value))); }
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    let base: String = canonical.nominal_base_name;
+    if base != "List" && base != "Queue" && base != "Set" { return None; }
+    let skipped: Int = StringLength(base) + 1;
+    let length: Int = StringLength(canonical.canonical_name) - skipped - 1;
+    if length <= 0 { return None; }
+    return Some(Substring(canonical.canonical_name, skipped, length));
+}
+
+// The node that stands for the value of the call an argument edge belongs to.
+func SemanticAstCollectionCallValueNode(ref graph: SemanticExpressionGraphFacts, argument_edge: Int, root: Int) -> Int {
+    var node: Int = argument_edge;
+    var consumer: Int = SemanticAstBorrowedTextConsumer(graph, node, root);
+    while consumer >= 0 && graph.arena.topology.node_kinds[consumer] == AstExpressionNodeCallArgument() {
+        let previous: Option<Int> = SemanticExpressionGraphLeftChild(graph, consumer);
+        if !IsSome(previous) || UnwrapOption(previous) != node { return node; }
+        node = consumer;
+        consumer = SemanticAstBorrowedTextConsumer(graph, node, root);
+    }
+    return node;
+}
+
+// The call names a builtin: no user function and no function value.
+func SemanticAstCollectionBuiltinTarget(ref graph: SemanticExpressionGraphFacts, call_node: Int) -> Bool {
+    let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(graph, call_node);
+    let syntax_id: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call_node);
+    let callee: Option<Int> = SemanticCallBaseCalleeFromGraph(graph, call_node);
+    if !IsSome(kind) || !IsSome(syntax_id) || !IsSome(callee) { return false; }
+    let binding: SemanticExpressionBindingIdentityFact =
+        SemanticExpressionGraphBindingIdentity(graph, UnwrapOption(callee));
+    return UnwrapOption(kind) == SemanticCallTargetDirect() && UnwrapOption(syntax_id) == 0 &&
+        binding.ok && binding.kind == SemanticExpressionBindingNone() && binding.syntax_id == 0;
+}
+
+// A user function given a value of `type_name` whose result and other formals
+// cannot keep any part of it. A method may keep it in its receiver.
+func SemanticAstCollectionLentArgumentUse(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref graph: SemanticExpressionGraphFacts, edge: SemanticCallArgumentEdgeView, value_node: Int, root: Int,
+    type_name: String
+) -> Int {
+    let target: Option<Int> = SemanticExpressionGraphCallTargetKind(graph, edge.call_node);
+    if !IsSome(target) || UnwrapOption(target) == SemanticCallTargetMember() { return SemanticAstCollectionLocalUseKept(); }
+    let consumer: Int = SemanticAstBorrowedTextConsumer(graph, value_node, root);
+    if consumer >= 0 && graph.arena.topology.node_kinds[consumer] == AstExpressionNodeSpawn() {
+        return SemanticAstCollectionLocalUseKept();
+    }
+    let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, graph, edge.call_node, edge.ordinal);
+    if !formal.ok { return SemanticAstCollectionLocalUseKept(); }
+    let lends_no_text: Bool = SemanticAstCollectionPlainType(constructors, type_name, false, true, 0);
+    if !SemanticAstCollectionPlainType(constructors, signatures.return_types[formal.signature_row], lends_no_text,
+            false, 0) { return SemanticAstCollectionLocalUseKept(); }
+    let start: Int = signatures.param_starts[formal.signature_row];
+    var ordinal: Int = 0;
+    while ordinal < signatures.param_counts[formal.signature_row] {
+        let written: Bool = signatures.param_modes[start + ordinal] == 1;
+        if ordinal != formal.ordinal && !SemanticAstCollectionPlainType(constructors,
+                signatures.param_types[start + ordinal], !written || lends_no_text, !written, 0) {
+            return SemanticAstCollectionLocalUseKept();
+        }
+        ordinal = ordinal + 1;
+    }
+    let mode: Int = signatures.param_modes[start + formal.ordinal];
+    if mode == 1 { return SemanticAstCollectionLocalUseChanged(); }
+    if mode == 2 { return SemanticAstCollectionLocalUseReleased(); }
+    return SemanticAstCollectionLocalUseRead();
+}
+
+func SemanticAstCollectionStatementReceiverChanged(ref artifact: AstTreeArtifact, statement: Int, lane: Int) -> Bool {
+    return lane == AstExpressionLaneAtom() &&
+        (TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindArrayPushStmtTag()) ||
+         TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindArrayPopStmtTag()) ||
+         TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindArraySetStmtTag()));
+}
+
+// The use of storage of `type_name` at `node`: the whole value a name gives,
+// or the part its member, index and element-read steps reach.
+func SemanticAstCollectionLocalUseAt(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    statement: Int, lane: Int, root: Int, node: Int, root_type: String
+) -> Int {
+    let kept: Int = SemanticAstCollectionLocalUseKept();
+    let read: Int = SemanticAstCollectionLocalUseRead();
+    let changed: Int = SemanticAstCollectionLocalUseChanged();
+    var top: Int = node;
+    var type_name: String = root_type;
+    var remaining: Int = SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    while remaining > 0 {
+        remaining = remaining - 1;
+        let consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, top, root);
+        let assigned: Bool = consumer < 0 && lane == AstExpressionLaneAtom() && top != node &&
+            TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindAssignStmtTag());
+        let text: Bool = type_name == "String";
+        if (text || SemanticAstCollectionScalarType(type_name)) && assigned { return changed; }
+        if SemanticAstCollectionScalarType(type_name) { return read; }
+        if consumer < 0 {
+            if text {
+                // A bound text holds no buffer of the local. Whether it is read
+                // after a change released it is the text loan owners' verdict.
+                if TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindLogStmtTag()) ||
+                    TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindLetStmtTag()) { return read; }
+                return kept;
+            }
+            if SemanticAstCollectionStatementReceiverChanged(artifact, statement, lane) { return changed; }
+            if TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindValueReturnStmtTag()) {
+                return SemanticAstCollectionLocalUseReturned();
+            }
+            return kept;
+        }
+        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[consumer];
+        let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, consumer);
+        let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, consumer);
+        var part: Option<String> = None;
+        var next: Int = consumer;
+        if member.ok && member.receiver_node == top {
+            let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, member.member_node);
+            let constructor: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, type_name);
+            if !IsSome(name) || !IsSome(constructor) ||
+                constructors.nominal_kinds[UnwrapOption(constructor)] != "struct" { return kept; }
+            let field: Option<Int> = SemanticAstNominalConstructorFieldRowForName(
+                constructors, UnwrapOption(constructor), UnwrapOption(name));
+            if !IsSome(field) { return kept; }
+            part = Some(Concat("", constructors.param_type_names[UnwrapOption(field)]));
+        } else if kind == AstExpressionNodeIndex() && IsSome(base) && UnwrapOption(base) == top && !text {
+            part = SemanticAstCollectionElementType(type_name);
+        } else if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeNegate() &&
+            kind != AstExpressionNodeIndex() {
+            if text { return read; }
+            return kept;
+        } else if kind == AstExpressionNodeCallArgument() {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, consumer);
+            if !edge.ok || edge.argument_node != top { return kept; }
+            next = SemanticAstCollectionCallValueNode(surfaces.expression_graph, consumer, root);
+            let callee: Option<String> = SemanticExpressionGraphCallTargetName(surfaces.expression_graph, edge.call_node);
+            if !IsSome(callee) { return kept; }
+            let name: String = UnwrapOption(callee);
+            if !SemanticAstCollectionBuiltinTarget(surfaces.expression_graph, edge.call_node) {
+                return SemanticAstCollectionLentArgumentUse(signatures, constructors, surfaces.expression_graph, edge,
+                    next, root, type_name);
+            }
+            if name == "Clone" && SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, type_name, 0) { return read; }
+            if text {
+                if SemanticBuiltinArgumentBorrowedForCall(name, edge.ordinal) { return read; }
+                return kept;
+            }
+            if edge.ordinal != 0 { return kept; }
+            if name == "ArrayLength" { return read; }
+            if name == "ArrayPush" || name == "ArrayPop" || name == "ArraySet" || name == "ArrayPushOwnedString" ||
+                name == "ArraySetOwnedString" { return changed; }
+            if name == "ArrayDrop" || name == "ArrayDropOwnedStrings" { return SemanticAstCollectionLocalUseReleased(); }
+            let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+                SemanticExpressionGraphCollectionCallProtocolFromName(name);
+            if !protocol.applies || protocol.receiver_argument_index != 0 { return kept; }
+            if protocol.return_kind == "Void" { return changed; }
+            if protocol.return_kind == "Int" || protocol.return_kind == "Bool" { return read; }
+            // A popped element is read and gone: reading it changes the queue.
+            if protocol.return_kind != "element" || name == "QueuePop" { return kept; }
+            part = SemanticAstCollectionElementType(type_name);
+        }
+        if !IsSome(part) { return kept; }
+        type_name = Concat("", UnwrapOption(part));
+        top = next;
+    }
+    return kept;
+}
+
+// The definition of the local at `row` names no storage it could share: every
+// name in it is a callee, text, a scalar, or storage it only reads.
+func SemanticAstCollectionLocalDefinitionFresh(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, row: Int
+) -> Bool {
+    let statement: Int = locals.node_ids[row];
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statement, AstExpressionLaneValue());
+    if !IsSome(value) || !TypedAstArenaNodeKindIs(artifact.arena, statement, TypedAstKindLetStmtTag()) { return false; }
+    let root: Int = UnwrapOption(value);
+    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+    if !IsSome(start) { return false; }
+    var node: Int = UnwrapOption(start);
+    while node <= root {
+        if surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() &&
+            !SemanticAstCollectionExclusiveMemberName(surfaces, node, root) {
+            let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                artifact, signatures, locals, inferred_types, surfaces, function_id, statement, node);
+            let type_name: Option<String> = SemanticAstCollectionExclusivePlaceType(
+                signatures, constructors, inferred_types, surfaces, function_id, place);
+            if IsSome(type_name) {
+                if !SemanticAstCollectionExclusiveUntrackedType(UnwrapOption(type_name)) &&
+                    SemanticAstCollectionLocalUseAt(artifact, signatures, constructors, surfaces, statement,
+                        AstExpressionLaneValue(), root, node, UnwrapOption(type_name)) !=
+                        SemanticAstCollectionLocalUseRead() { return false; }
+            } else {
+                let consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, node, root);
+                if consumer < 0 || surfaces.expression_graph.arena.topology.node_kinds[consumer] !=
+                    AstExpressionNodeCall() { return false; }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The defer at `deferred` runs once for its routine: no loop is around it.
+func SemanticAstDeferredStatementRunsOnce(ref artifact: AstTreeArtifact, deferred: Int) -> Bool {
+    var ancestor: Int = deferred;
+    var remaining: Int = artifact.count;
+    while ancestor >= 0 && ancestor < artifact.count && remaining > 0 {
+        let kind: Int = artifact.arena.kinds[ancestor];
+        if kind == TypedAstKindFuncDeclTag() { return true; }
+        if kind == TypedAstKindForStmtTag() || kind == TypedAstKindWhileStmtTag() { return false; }
+        ancestor = artifact.arena.parents[ancestor];
+        remaining = remaining - 1;
+    }
+    return false;
+}
+
+// Each use keeps to the order the deferred bodies run in: the last defer
+// first, all of them after the return value was taken. `sites` and `uses` run
+// in source order, one row for each name of the local.
+func SemanticAstCollectionLocalUsesOrdered(ref artifact: AstTreeArtifact, ref sites: Array<Int>, ref uses: Array<Int>) -> Bool {
+    var returned: Bool = false;
+    var deferred_uses: Int = 0;
+    var releases: Int = 0;
+    var release: Int = -1;
+    var index: Int = 0;
+    while index < ArrayLength(sites) {
+        let around: Int = SemanticAstDeferredStatementAround(artifact, sites[index]);
+        if around >= 0 {
+            if !SemanticAstDeferredStatementRunsOnce(artifact, around) { return false; }
+            deferred_uses = deferred_uses + 1;
+        }
+        if uses[index] == SemanticAstCollectionLocalUseReturned() { returned = true; }
+        if uses[index] == SemanticAstCollectionLocalUseReleased() { releases = releases + 1; release = index; }
+        index = index + 1;
+    }
+    if releases == 0 && !returned { return true; }
+    var released_in: Int = -1;
+    if release >= 0 { released_in = SemanticAstDeferredStatementAround(artifact, sites[release]); }
+    // Written order is running order for a local no deferred body names.
+    if released_in < 0 && deferred_uses == 0 { return true; }
+    if release >= 0 && (released_in < 0 || releases > 1 || returned) { return false; }
+    index = 0;
+    while index < ArrayLength(sites) {
+        let around: Int = SemanticAstDeferredStatementAround(artifact, sites[index]);
+        if around >= 0 && returned && uses[index] != SemanticAstCollectionLocalUseRead() { return false; }
+        if around >= 0 && release >= 0 && index != release &&
+            (around < released_in || (around == released_in && index > release)) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+
+func SemanticAstCollectionUnsharedLocal(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, row: Int
+) -> Bool {
+    if row < 0 || row >= ArrayLength(locals.node_ids) || !SemanticAstCollectionLocalDefinitionFresh(artifact, signatures,
+            constructors, locals, inferred_types, surfaces, function_id, row) { return false; }
+    var sites: Array<Int> = [];
+    var uses: Array<Int> = [];
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.has_roots) {
+        let surface: Int = slot / 3;
+        if surfaces.function_node_ids[surface] == function_id && surfaces.expression_graph.has_roots[slot] {
+            let statement: Int = surfaces.node_ids[surface];
+            let root: Int = surfaces.expression_graph.roots[slot];
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+            if !IsSome(start) { return false; }
+            var node: Int = UnwrapOption(start);
+            while node <= root {
+                if surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() &&
+                    !SemanticAstCollectionExclusiveMemberName(surfaces, node, root) {
+                    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                        artifact, signatures, locals, inferred_types, surfaces, function_id, statement, node);
+                    if place.ok && place.key == row {
+                        let type_name: Option<String> = SemanticAstCollectionExclusivePlaceType(
+                            signatures, constructors, inferred_types, surfaces, function_id, place);
+                        if !IsSome(type_name) { return false; }
+                        let used: Int = SemanticAstCollectionLocalUseAt(artifact, signatures, constructors, surfaces,
+                            statement, slot % 3, root, node, UnwrapOption(type_name));
+                        if used == SemanticAstCollectionLocalUseKept() { return false; }
+                        ArrayPush(sites, statement);
+                        ArrayPush(uses, used);
+                    }
+                }
+                node = node + 1;
+            }
+        }
+        slot = slot + 1;
+    }
+    return SemanticAstCollectionLocalUsesOrdered(artifact, sites, uses);
+}

@@ -1,0 +1,12 @@
+// prints one|1
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    let t: String = rows[0];
+    defer { Log(t); };
+    ArrayPush(rows, Concat("n", "ew"));
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,15 @@
+// prints bye|9
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    var n: Int = 0;
+    while n < ArrayLength(rows) && n < 9 {
+        ArrayPush(rows, rows[n] + 1);
+        n = n + 1;
+    }
+    return n;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

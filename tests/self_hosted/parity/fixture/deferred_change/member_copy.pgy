@@ -1,0 +1,19 @@
+// unproduced borrow_boundary_escape
+struct Box {
+    items: Array<Int>;
+    n: Int;
+}
+
+func Run() -> Int {
+    var b: Box = Box([1], 2);
+    let c: Array<Int> = b.items;
+    defer { Log(c[0]); };
+    for i in 0..60 {
+        ArrayPush(b.items, i);
+    }
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,11 @@
+// prints bye|7
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    ArraySet(rows, 0, 7);
+    return rows[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

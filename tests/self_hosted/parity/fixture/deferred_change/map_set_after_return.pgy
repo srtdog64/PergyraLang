@@ -1,0 +1,18 @@
+// unproduced borrow_boundary_escape
+func Fill(inout m: HashMap<String, Int>) -> Void {
+    for i in 0..60 {
+        MapSet(m, ToString(i), i);
+    }
+}
+
+func Run() -> HashMap<String, Int> {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "k", 1);
+    defer { Fill(m); };
+    return m;
+}
+
+func Main() -> Void {
+    let b: HashMap<String, Int> = Run();
+    Log(MapGet(b, "k"));
+}

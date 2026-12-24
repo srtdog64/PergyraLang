@@ -1,0 +1,16 @@
+// unproduced borrow_boundary_escape
+func First(ref rows: Array<String>) -> String {
+    return rows[0];
+}
+
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    let t: String = First(rows);
+    defer { Log(t); };
+    ArraySet(rows, 0, Concat("c", "d"));
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

@@ -1,0 +1,14 @@
+// prints one|bye|0
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    let t: String = rows[0];
+    Log(t);
+    ArrayPop(rows);
+    ArrayPop(rows);
+    return ArrayLength(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

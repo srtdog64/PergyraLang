@@ -1,0 +1,14 @@
+// unproduced borrow_boundary_escape
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    let c: Array<Int> = rows;
+    defer { Log(c[0]); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

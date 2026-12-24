@@ -1,0 +1,18 @@
+// unproduced borrow_boundary_escape
+func Same<T>(x: T) -> T {
+    return x;
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    let b: Array<Int> = Same(rows);
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return b[0];
+}
+
+func Main() -> Void {
+    Log(Run());
+}

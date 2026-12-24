@@ -1,0 +1,12 @@
+// prints bye|1
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    ArrayPush(rows, Concat("a", "b"));
+    if rows[2] == "ab" { return 1; }
+    return StringLength(rows[0]);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

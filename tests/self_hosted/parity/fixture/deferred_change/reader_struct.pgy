@@ -1,0 +1,23 @@
+// prints bye|61
+struct Count {
+    n: Int;
+}
+
+func Summarize(rows: Array<Int>) -> Count {
+    return Count(ArrayLength(rows));
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    let c: Count = Summarize(rows);
+    ArrayPush(rows, 4);
+    return c.n;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

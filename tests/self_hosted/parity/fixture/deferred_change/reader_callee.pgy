@@ -1,0 +1,25 @@
+// prints bye|1832
+func Sum(ref rows: Array<Int>) -> Int {
+    var total: Int = 0;
+    for i in 0..ArrayLength(rows) {
+        total = total + rows[i];
+    }
+    return total;
+}
+
+func Total(rows: Array<Int>) -> Int {
+    return ArrayLength(rows);
+}
+
+func Run() -> Int {
+    var rows: Array<Int> = [1];
+    defer { Log("bye"); };
+    for i in 0..60 {
+        ArrayPush(rows, i);
+    }
+    return Sum(rows) + Total(rows);
+}
+
+func Main() -> Void {
+    Log(Run());
+}

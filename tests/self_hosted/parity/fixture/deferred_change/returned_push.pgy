@@ -1,0 +1,13 @@
+// prints bye|one
+// leaves 44/4
+func Run() -> String {
+    var rows: Array<String> = [Concat("o", "ne"), Concat("t", "wo")];
+    defer { Log("bye"); };
+    let t: String = rows[0];
+    ArrayPush(rows, Concat("n", "ew"));
+    return t;
+}
+
+func Main() -> Void {
+    Log(Run());
+}
