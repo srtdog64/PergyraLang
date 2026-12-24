@@ -1,0 +1,3 @@
+// prints ab|ab
+func Keep(names: Array<String>) -> String { return Clone(names[0]); }
+func Main() -> Int { let names: Array<String> = [StringConcat("ab","")]; let copy: String = Keep(names); Log(copy); Log(names[0]); return 0; }
