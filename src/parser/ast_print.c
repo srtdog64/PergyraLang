@@ -8,6 +8,22 @@
 #include "../semantic/callable_contract_vocabulary.h"
 #include <stdio.h>
 
+/* A join runs its body once for each element, a block with one task once. */
+static void
+print_parallel_join_header(const ASTNode *node)
+{
+    const char *reduce = node->data.parallel.join_reduce_op;
+
+    printf(" %s in ", node->data.parallel.join_element);
+    ast_print_inline(node->data.parallel.join_collection);
+    if (node->data.parallel.join_range_end != NULL) {
+        printf("..");
+        ast_print_inline(node->data.parallel.join_range_end);
+    }
+    printf(" join with %s", node->data.parallel.join_is_any ? "any"
+        : reduce != NULL ? reduce : "all");
+}
+
 static void
 print_func_mask_clause(const char *label, uint32_t mask,
                        PgyCallableContractAxis axis, int indent)
@@ -281,7 +297,10 @@ void ast_print(ASTNode* node, int indent) {
             break;
 
         case AST_PARALLEL_BLOCK:
-            printf("Parallel:\n");
+            printf("Parallel:");
+            if (node->data.parallel.is_join_form)
+                print_parallel_join_header(node);
+            printf("\n");
             for (size_t i = 0; i < node->data.parallel.task_count; i++) {
                 ast_print(node->data.parallel.tasks[i], indent + 1);
             }

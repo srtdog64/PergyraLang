@@ -2,9 +2,10 @@
 //
 // Native (src/parser/parser_parallel.c) reads `parallel (x in xs)` and the
 // index form `parallel (i in lo..hi)`, then an optional `join with MODE`,
-// before the body. Its tree prints none of the header, but it refuses a
-// malformed one, so both the statement and the expression form read the
-// header here instead of skipping to a brace.
+// before the body. It refuses a malformed header, so both the statement and
+// the expression form read the header here instead of skipping to a brace. The
+// tree row of the statement form carries the header: without it, a body that
+// runs once for each element reads as a block with one task.
 
 import "cursor_owner.pgy";
 import "expr_precedence_owner.pgy";
@@ -13,6 +14,8 @@ struct ParserParallelJoinHeader {
     ok: Bool;
     // The offset of the body's `{`, or of the token native refuses.
     at: Int;
+    // `NAME in COLLECTION join with MODE`, as the tree prints it.
+    text: String;
     // The token native expected at `at`; empty when an expression inside
     // the header failed, which `failure` then carries.
     expected: String;
@@ -21,7 +24,7 @@ struct ParserParallelJoinHeader {
 
 func ParserParallelJoinHeaderExpected(at: Int, expected: String) -> ParserParallelJoinHeader {
     return ParserParallelJoinHeader(
-        false, at, expected, ParserExpressionInvalidAt(at, "expected_token"));
+        false, at, "", expected, ParserExpressionInvalidAt(at, "expected_token"));
 }
 
 // `open` is the offset of the header's `(`.
@@ -40,22 +43,25 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
     i = LanguageWordEnd(after_binding, LanguageWordId.WordIn);
     ArraySet(cursor, 0, i);
     let collection: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor);
+    var text: String = Concat(binding, Concat(" in ", collection.text));
     if !collection.ok {
-        return ParserParallelJoinHeader(false, i, "", collection);
+        return ParserParallelJoinHeader(false, i, "", "", collection);
     }
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
     if ParserByteIsWithin(content, content_extent, i, ".") && ParserByteIsWithin(content, content_extent, i + 1, ".") {
         ArraySet(cursor, 0, i + 2);
         let range_end: ParserExpressionFact = ParseExprFact(content, content_extent, i + 2, cursor);
         if !range_end.ok {
-            return ParserParallelJoinHeader(false, i + 2, "", range_end);
+            return ParserParallelJoinHeader(false, i + 2, "", "", range_end);
         }
+        text = Concat(text, Concat("..", range_end.text));
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
     }
     if !ParserByteIsWithin(content, content_extent, i, ")") {
         return ParserParallelJoinHeaderExpected(i, ")");
     }
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+    var mode: String = "all";
     if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordJoin) {
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, LanguageWordEnd(i, LanguageWordId.WordJoin));
         if !MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordWith) {
@@ -74,10 +80,11 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
         if mode_end == i {
             return ParserParallelJoinHeaderExpected(i, "join mode");
         }
+        mode = Substring(content, i, mode_end - i);
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, mode_end);
     }
     if !ParserByteIsWithin(content, content_extent, i, "{") {
         return ParserParallelJoinHeaderExpected(i, "{");
     }
-    return ParserParallelJoinHeader(true, i, "", collection);
+    return ParserParallelJoinHeader(true, i, Concat(text, Concat(" join with ", mode)), "", collection);
 }

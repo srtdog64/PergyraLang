@@ -253,7 +253,7 @@ func TypedAstTextKindOf(text: String) -> Int {
     if SubStartsWithLen(text, text_extent, 0, "ChannelSend: ") {
         return TypedAstKindChannelSendStmtTag();
     }
-    if text == "Parallel:" || text == "Parallel On:" {
+    if text == "Parallel:" || text == "Parallel On:" || SubStartsWithLen(text, text_extent, 0, "Parallel: ") {
         return TypedAstKindParallelBlockTag();
     }
     if SubStartsWithLen(text, text_extent, 0, "With slot<") {
