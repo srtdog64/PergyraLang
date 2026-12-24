@@ -12,6 +12,7 @@ import "tree_text_owner.pgy";
 import "type_name_owner.pgy";
 import "expr_owner.pgy";
 import "stmt_call_graph_owner.pgy";
+import "stmt_channel_owner.pgy";
 import "stmt_collection_graph_owner.pgy";
 import "stmt_destructure_owner.pgy";
 import "stmt_if_owner.pgy";
@@ -42,6 +43,10 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         SourceByteAt(content, content_extent, content_extent, head_start) >= 128 {
         ParseRefuse(location_context, head_start, "source_byte_invalid",
             "construct", "statement", "source_offset", ToString(head_start));
+    }
+    if ParseChannelArrowWithin(content, content_extent, head_start) {
+        return ParseChannelReceiveStmt(location_context, content, content_extent, head_start + 2,
+            cursor_out, stmt_indent, expression_graphs);
     }
     if StringLength(head) == 0 {
         ParseRefuse(location_context, head_start, "statement_head_unexpected_token",
@@ -422,18 +427,9 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
     else if second_is_eq && first == SourceByteOf("*") { assignment_token = "*="; }
     else if second_is_eq && first == SourceByteOf("/") { assignment_token = "/="; }
     else if second_is_eq && first == SourceByteOf("%") { assignment_token = "%="; }
-    // Channel send statement: `LHS <- RHS ;` emits
-    //   ChannelSend: LHS <- RHS
-    // at the statement indent.
-    if ParserByteIsWithin(content, content_extent, peek, "<") && ParserByteIsWithin(content, content_extent, peek + 1, "-") {
-        i = peek + 2;
-        ArraySet(cursor_out, 0, i);
-        let send_rhs: String = ParseExprFactIn(location_context, content, content_extent, i, cursor_out).text;
-        i = cursor_out[0];
-        i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "statement");
-        ArraySet(cursor_out, 0, i);
-        let send_text: String = Concat("ChannelSend: ", Concat(lhs, Concat(" <- ", send_rhs)));
-        return Concat(IndentStr(stmt_indent), send_text);
+    if ParseChannelArrowWithin(content, content_extent, peek) {
+        return ParseChannelSendStmt(location_context, content, content_extent, lhs_fact, peek + 2,
+            cursor_out, stmt_indent, expression_graphs);
     }
     if assignment_token != "" {
         i = peek + StringLength(assignment_token);

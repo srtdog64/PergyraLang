@@ -289,6 +289,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   structured source-flow completion obligations for affine future handles.
 - `src/self_hosted/semantic/ast_future_lifecycle_binding_owner.pgy` --
   ephemeral lexical future identities and expression transfer joins.
+- `src/self_hosted/semantic/ast_channel_identity_verdict_owner.pgy` -- one
+  binding per channel: no copy, parameter, return, field or element names it.
 - `src/self_hosted/semantic/ast_future_storage_admission_owner.pgy` --
   aggregate, nominal-field, enum-payload, and callable-boundary refusal for
   physically stored affine Future/RemoteFuture handles.
@@ -1563,6 +1565,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   with a value, slot assignments and pin blocks as claims, `Write` and `Read`
   calls on the named slot; a program whose views break the pin rules stays as
   written and is refused by its consumers
+- `src/self_hosted/hir/channel_surface_lowering_owner.pgy` -- channel sends,
+  receives and `select` written as channel calls and branches before the
+  semantic owners run.
+- `src/self_hosted/parser/stmt_channel_owner.pgy` -- the tree rows of `ch <- v;`
+  and `<-ch;`.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
   inventory and cursor expectation boundary.
 - `src/self_hosted/hir/ast_text_arena_projection_owner.pgy` -- single

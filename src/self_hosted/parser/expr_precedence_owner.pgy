@@ -59,7 +59,9 @@ func ParseUnaryFact(
         i = i + 2;
         let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
         if !operand.ok { return operand; }
-        return ParserExpressionLeaf(Concat("<-", operand.text));
+        return ParserExpressionUnary(
+            AstExpressionNodeReceive(), Concat("<-", operand.text), operand
+        );
     }
     if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordSpawn) {
         i = LanguageWordEnd(i, LanguageWordId.WordSpawn);

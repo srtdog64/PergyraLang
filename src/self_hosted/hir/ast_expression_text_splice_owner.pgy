@@ -14,7 +14,8 @@ func AstExpressionTextLeftOffset(kind: Int) -> Int {
     if kind == AstExpressionNodeIndex() || kind == AstExpressionNodeCall() ||
         kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeGenericCallee() ||
         kind == AstExpressionNodeCast() { return 0; }
-    if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() { return 2; }
+    if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() ||
+        kind == AstExpressionNodeReceive() { return 2; }
     if kind == AstExpressionNodeAwait() || kind == AstExpressionNodeSpawn() { return 6; }
     if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
         kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() { return -1; }

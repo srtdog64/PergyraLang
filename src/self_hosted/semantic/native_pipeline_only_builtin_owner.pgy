@@ -11,13 +11,6 @@ import "diagnostic_owner.pgy";
 
 func SemanticNativePipelineOnlyBuiltinNames() -> Array<String> {
     return [
-        "ChannelCapacity",
-        "ChannelClose",
-        "ChannelClosed",
-        "ChannelFull",
-        "ChannelLength",
-        "ChannelReady",
-        "ChannelSpace",
         "ClaimQubit",
         "CooldownNew",
         "FsmNew",
@@ -38,9 +31,7 @@ func SemanticNativePipelineOnlyBuiltinNames() -> Array<String> {
         "Measure",
         "QubitState",
         "ReadLine",
-        "SendTimeout",
-        "TimerNew",
-        "TrySend"
+        "TimerNew"
     ];
 }
 

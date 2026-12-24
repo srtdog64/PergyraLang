@@ -5,6 +5,7 @@
 // CLI policy stay in their own owners; neither may reimplement this pipeline.
 
 import "../../parser/program_parse_owner.pgy";
+import "../../hir/channel_surface_lowering_owner.pgy";
 import "../../hir/slot_surface_lowering_owner.pgy";
 import "../../semantic/ast_artifact_verdict_owner.pgy";
 import "../../semantic/ast_artifact_verdict_contract_owner.pgy";
@@ -64,17 +65,17 @@ func CompileSourceTreeAdmitted(artifact: AstTreeArtifact) -> AstTreeArtifact {
 }
 
 func CompileSourceToAstArtifact(source_path: String) -> AstTreeArtifact with caps io_read {
-    return AstTreeArtifactLowerSlotSurface(
-        CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path)));
+    return AstTreeArtifactLowerSlotSurface(AstTreeArtifactLowerChannelSurface(
+        CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path))));
 }
 
 func CompileSourceToAstArtifactForPublicDiagnosticRequest(
     source_path: String,
     emit_public_json: Bool
 ) -> AstTreeArtifact with caps io_read {
-    return AstTreeArtifactLowerSlotSurface(CompileSourceTreeAdmitted(
+    return AstTreeArtifactLowerSlotSurface(AstTreeArtifactLowerChannelSurface(CompileSourceTreeAdmitted(
         ParseRootProgramArtifactWithDiagnosticProjection(source_path,
-            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json))));
+            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json)))));
 }
 
 // The tree of the source as written, for the requests that print it.

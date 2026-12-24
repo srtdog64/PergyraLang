@@ -109,7 +109,6 @@ func SemanticBuiltinSignatureRows() -> Array<String> {
         "Unwrap^Unknown^Unknown",
         "UnwrapErr^Unknown^Unknown",
         "UnwrapOr^Unknown^Unknown|Unknown",
-        "Channel^Channel<Unknown>^Int",
         "SliceCopy^Unknown^Unknown",
         // Source spelling Array.Slice resolves once to the canonical callable
         // identity Array_Slice. Parameter 0 is the receiver.
@@ -172,15 +171,15 @@ func SemanticBuiltinSignatureRows() -> Array<String> {
         "CompilerArtifactWrite^Bool^Int|String",
         Concat(SemanticBuiltinIsCancelledName(), "^Bool^none")
     ];
-    let map_names: Array<String> = SemanticHashMapCallProtocolNames();
-    var map_index: Int = 0;
-    while map_index < ArrayLength(map_names) {
+    let protocol_names: Array<String> = SemanticSignedCallProtocolNames();
+    var protocol_index: Int = 0;
+    while protocol_index < ArrayLength(protocol_names) {
         let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
-            SemanticExpressionGraphCollectionCallProtocolFromName(map_names[map_index]);
+            SemanticExpressionGraphCollectionCallProtocolFromName(protocol_names[protocol_index]);
         let row: Option<String> = SemanticBuiltinCollectionProtocolSignatureRow(protocol);
         if !IsSome(row) { return []; }
         ArrayPush(rows, UnwrapOption(row));
-        map_index = map_index + 1;
+        protocol_index = protocol_index + 1;
     }
     if !IntentObservabilityAbiReady() { return []; }
     let observability_rows: Array<String> =

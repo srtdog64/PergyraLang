@@ -23,6 +23,11 @@ func CodegenAstTextPayloadHasAsyncSuffix(payload: String) -> Bool {
 
 // Locate only the statement operator, skipping quoted text and target indices.
 func CodegenAstTextAssignmentSeparator(payload: String) -> Int {
+    return CodegenAstTextStatementSeparator(payload, false);
+}
+
+// The ` <- ` of `channel <- value`, else an assignment operator.
+func CodegenAstTextStatementSeparator(payload: String, sends: Bool) -> Int {
     let n: Int = StringLength(payload);
     var depth: Int = 0; var quoted: Bool = false; var i: Int = 0;
     while i < n {
@@ -33,6 +38,9 @@ func CodegenAstTextAssignmentSeparator(payload: String) -> Int {
         } else if c == 34 { quoted = true; }
         else if c == 40 || c == 91 || c == 123 { depth = depth + 1; }
         else if c == 41 || c == 93 || c == 125 { depth = depth - 1; }
+        else if depth == 0 && c == 32 && sends {
+            if i + 3 < n && Substring(payload, i, 4) == " <- " { return i; }
+        }
         else if depth == 0 && c == 32 {
             var width: Int = 1;
             if i + 2 < n && CodegenCharCodeAt(payload, n, n, i + 2) == 61 { width = 2; }
@@ -157,6 +165,11 @@ func CodegenAstTextNameFactFor(input: CodegenAstTextRowFactInput) -> String {
         if separator < 0 { return ""; }
         return Substring(payload, 0, separator);
     }
+    if kind == TypedAstKindChannelSendStmtTag() {
+        let separator: Int = CodegenAstTextStatementSeparator(payload, true);
+        if separator < 0 { return ""; }
+        return Substring(payload, 0, separator);
+    }
     if kind == TypedAstKindBindStmtTag() {
         let assign_sep: Option<Int> = FindTextFrom(payload, " = ", 0);
         if IsSome(assign_sep) {
@@ -259,6 +272,11 @@ func CodegenAstTextValueFactFor(input: CodegenAstTextRowFactInput) -> String {
         if separator < 0 || !IsSome(token) { return ""; }
         let start: Int = separator + StringLength(UnwrapOption(token)) + 2;
         return Substring(payload, start, StringLength(payload) - start);
+    }
+    if kind == TypedAstKindChannelSendStmtTag() {
+        let separator: Int = CodegenAstTextStatementSeparator(payload, true);
+        if separator < 0 { return ""; }
+        return Substring(payload, separator + 4, StringLength(payload) - separator - 4);
     }
     if kind == TypedAstKindBindStmtTag() {
         // `party.slot = subject as Role`: the value is the subject the slot

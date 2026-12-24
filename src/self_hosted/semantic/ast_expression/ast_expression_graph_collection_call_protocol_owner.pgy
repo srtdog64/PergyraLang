@@ -26,13 +26,14 @@ func SemanticExpressionGraphCollectionCallProtocolNotApplicable(
 func SemanticExpressionGraphCollectionCallProtocolFromName(
     name: String
 ) -> SemanticExpressionGraphCollectionCallProtocolFact {
-    // Every protocol name below starts with List, Map, Queue or Set; any
-    // other name has no protocol, without comparing it to each one.
+    // Every protocol name below starts with List, Map, Queue, Set or Channel;
+    // any other name has no protocol, without comparing it to each one.
     let name_extent: Int = StringLength(name);
     if !SubStartsWithLen(name, name_extent, 0, "List") &&
         !SubStartsWithLen(name, name_extent, 0, "Map") &&
         !SubStartsWithLen(name, name_extent, 0, "Queue") &&
-        !SubStartsWithLen(name, name_extent, 0, "Set") {
+        !SubStartsWithLen(name, name_extent, 0, "Set") &&
+        !SubStartsWithLen(name, name_extent, 0, "Channel") {
         return SemanticExpressionGraphCollectionCallProtocolNotApplicable();
     }
     if name == "ListPush" {
@@ -132,11 +133,88 @@ func SemanticExpressionGraphCollectionCallProtocolFromName(
             true, "HashMap", name, 1, 0, -1, -1, return_kind, -1
         );
     }
-    return SemanticExpressionGraphCollectionCallProtocolNotApplicable();
+    return SemanticChannelCallProtocolFromName(name);
 }
 
-func SemanticHashMapCallProtocolNames() -> Array<String> {
-    return ["MapNew", "MapSet", "MapGet", "MapHas", "MapRemove", "MapSize", "MapKeys"];
+// Channel(capacity) and the operations of one channel, under the names the
+// channel surface pass (hir/channel_surface_lowering_owner.pgy) gives them.
+// Channel_Send, Channel_Receive and Channel_Ready are the arrow and select
+// forms.
+func SemanticChannelCallProtocolFromName(
+    name: String
+) -> SemanticExpressionGraphCollectionCallProtocolFact {
+    if name == "Channel" {
+        return SemanticExpressionGraphCollectionCallProtocolFact(
+            true, "Channel", name, 1, -1, 0, -1, "constructor", -1
+        );
+    }
+    var return_kind: String = "";
+    if name == "Channel_Send" { return_kind = "Void"; }
+    if name == "Channel_TrySend" { return_kind = "Bool"; }
+    if name == "Channel_TrySendStatus" { return_kind = "option_bool"; }
+    if return_kind != "" {
+        return SemanticExpressionGraphCollectionCallProtocolFact(
+            true, "Channel", name, 2, 0, -1, 1, return_kind, -1
+        );
+    }
+    if name == "Channel_SendTimeout" { return_kind = "Bool"; }
+    if name == "Channel_SendTimeoutStatus" { return_kind = "option_bool"; }
+    if return_kind != "" {
+        return SemanticExpressionGraphCollectionCallProtocolFact(
+            true, "Channel", name, 3, 0, 2, 1, return_kind, -1
+        );
+    }
+    if name == "Channel_RecvTimeout" {
+        return SemanticExpressionGraphCollectionCallProtocolFact(
+            true, "Channel", name, 2, 0, 1, -1, "option_element", -1
+        );
+    }
+    if name == "Channel_Receive" { return_kind = "element"; }
+    if name == "Channel_TryRecv" { return_kind = "option_element"; }
+    if name == "Channel_Close" { return_kind = "Void"; }
+    if name == "Channel_Ready" || name == "Channel_Full" || name == "Channel_Closed" { return_kind = "Bool"; }
+    if name == "Channel_Length" || name == "Channel_Capacity" || name == "Channel_Space" { return_kind = "Int"; }
+    if return_kind == "" { return SemanticExpressionGraphCollectionCallProtocolNotApplicable(); }
+    return SemanticExpressionGraphCollectionCallProtocolFact(
+        true, "Channel", name, 1, 0, -1, -1, return_kind, -1
+    );
+}
+
+func SemanticChannelCallProtocolNames() -> Array<String> {
+    return ["Channel", "Channel_Send", "Channel_Receive", "Channel_Ready", "Channel_Full", "Channel_Closed",
+        "Channel_Close", "Channel_Length", "Channel_Capacity", "Channel_Space", "Channel_TrySend",
+        "Channel_TrySendStatus", "Channel_TryRecv", "Channel_SendTimeout", "Channel_SendTimeoutStatus",
+        "Channel_RecvTimeout"];
+}
+
+// The spelling a diagnostic shows for a channel operation.
+func SemanticChannelCallWrittenName(name: String) -> String {
+    if name == "Channel_Send" || name == "Channel_Receive" { return "<-"; }
+    if !StartsWith(name, "Channel_") { return Clone(name); }
+    let operation: String = Substring(name, 8, StringLength(name) - 8);
+    if StartsWith(operation, "Try") || StartsWith(operation, "Send") || StartsWith(operation, "Recv") { return operation; }
+    return Concat("Channel", operation);
+}
+
+// The type a call returns for an element type its receiver names.
+func SemanticCollectionCallReturnType(return_kind: String, element_type: String) -> String {
+    if return_kind == "element" { return Clone(element_type); }
+    if return_kind == "option_element" { return Concat("Option<", Concat(element_type, ">")); }
+    if return_kind == "option_bool" { return "Option<Bool>"; }
+    if return_kind == "Int" || return_kind == "Bool" { return Clone(return_kind); }
+    return "Void";
+}
+
+// The protocols whose generic callable signature the builtin table derives.
+func SemanticSignedCallProtocolNames() -> Array<String> {
+    var names: Array<String> = [];
+    let maps: Array<String> = ["MapNew", "MapSet", "MapGet", "MapHas", "MapRemove", "MapSize", "MapKeys"];
+    var row: Int = 0;
+    while row < ArrayLength(maps) { ArrayPushOwnedString(names, Concat("", maps[row])); row = row + 1; }
+    let channels: Array<String> = SemanticChannelCallProtocolNames();
+    row = 0;
+    while row < ArrayLength(channels) { ArrayPushOwnedString(names, Concat("", channels[row])); row = row + 1; }
+    return names;
 }
 
 // A value ordinal alone is not a store: SetHas/SetRemove only inspect it.

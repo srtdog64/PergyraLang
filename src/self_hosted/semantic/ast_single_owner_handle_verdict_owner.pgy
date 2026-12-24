@@ -29,6 +29,7 @@ import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_expression/ast_expression_identity_fact_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
 import "ast_body_flow_verdict_owner.pgy";
+import "ast_channel_identity_verdict_owner.pgy";
 import "wrapper_type_owner.pgy";
 import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "diagnostic_owner.pgy";
@@ -547,5 +548,6 @@ func SemanticAstSingleOwnerHandleVerdictFromResolvedFacts(
     if verdict.ok { verdict = SemanticSingleOwnerHandleGenericActuals(specializations, box_builtin); }
     if verdict.ok { verdict = SemanticSingleOwnerHandleCalls(artifact, analysis, leaf_types, box_builtin, builders); }
     if verdict.ok { verdict = SemanticSingleOwnerTextBuilderRetirement(analysis, builders); }
+    if verdict.ok { verdict = SemanticAstChannelIdentityVerdict(artifact, analysis, initializers, leaf_types); }
     return verdict;
 }

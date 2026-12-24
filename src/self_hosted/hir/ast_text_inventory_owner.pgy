@@ -534,11 +534,10 @@ func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
     if kind == TypedAstKindLetStmtTag() {
         return Substring(text, 5, StringLength(text) - 5);
     }
-    if kind == TypedAstKindAssignStmtTag() {
-        return Substring(text, 8, StringLength(text) - 8);
-    }
-    if kind == TypedAstKindBindStmtTag() {
-        return Substring(text, 10, StringLength(text) - 10);
+    if kind == TypedAstKindAssignStmtTag() { return Substring(text, 8, StringLength(text) - 8); }
+    if kind == TypedAstKindBindStmtTag() { return Substring(text, 10, StringLength(text) - 10); }
+    if kind == TypedAstKindChannelSendStmtTag() || kind == TypedAstKindChannelRecvStmtTag() {
+        return Substring(text, 13, StringLength(text) - 13);
     }
     if kind == TypedAstKindForStmtTag() {
         return Substring(text, 5, StringLength(text) - 5);

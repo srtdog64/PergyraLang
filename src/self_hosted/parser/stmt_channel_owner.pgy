@@ -1,0 +1,62 @@
+// Self-host parser channel statement owner.
+//
+// `ch <- value;` prints `ChannelSend: ch <- value` and carries the channel in
+// the atom lane and the value in the value lane. `<-ch;` drops what it
+// receives and prints `ChannelRecv: ch`, as native does.
+
+import "cursor_owner.pgy";
+import "expr_owner.pgy";
+import "expression_graph_owner.pgy";
+import "source_location_observation_owner.pgy";
+import "source_refusal_owner.pgy";
+
+func ParseChannelArrowWithin(content: String, content_extent: Int, at: Int) -> Bool {
+    return ParserByteIsWithin(content, content_extent, at, "<") &&
+        ParserByteIsWithin(content, content_extent, at + 1, "-");
+}
+
+// `after_arrow` follows the `<-` of `channel <- value`.
+func ParseChannelSendStmt(
+    location_context: ParserSourceLocationContext, content: String, content_extent: Int,
+    channel: ParserExpressionFact, after_arrow: Int, inout cursor_out: Array<Int>, stmt_indent: Int,
+    inout expression_graphs: AstExpressionGraphRows
+) -> String {
+    ArraySet(cursor_out, 0, after_arrow);
+    let sent: ParserExpressionFact = ParseExprFactIn(
+        location_context, content, content_extent, after_arrow, cursor_out);
+    ParserExpressionGraphsAppendInto(
+        expression_graphs, TypedAstKindChannelSendStmtTag(), AstExpressionLaneAtom(), channel);
+    ParserExpressionGraphsAppendInto(
+        expression_graphs, TypedAstKindChannelSendStmtTag(), AstExpressionLaneValue(), sent);
+    let end: Int = ParseStatementTerminatorInWithin(
+        location_context, content, content_extent, cursor_out[0], "statement");
+    ArraySet(cursor_out, 0, end);
+    let sent_text: String = Concat("ChannelSend: ", Concat(channel.text, Concat(" <- ", sent.text)));
+    return Concat(IndentStr(stmt_indent), sent_text);
+}
+
+// The channel after a `<-`, with its graph row under a `ChannelRecv` owner.
+func ParseChannelReceivedRow(
+    location_context: ParserSourceLocationContext, content: String, content_extent: Int,
+    after_arrow: Int, inout cursor_out: Array<Int>, inout expression_graphs: AstExpressionGraphRows
+) -> String {
+    ArraySet(cursor_out, 0, after_arrow);
+    let channel: ParserExpressionFact = ParseExprFactIn(
+        location_context, content, content_extent, after_arrow, cursor_out);
+    ParserExpressionGraphsAppendInto(
+        expression_graphs, TypedAstKindChannelRecvStmtTag(), AstExpressionLaneAtom(), channel);
+    return Concat("ChannelRecv: ", channel.text);
+}
+
+func ParseChannelReceiveStmt(
+    location_context: ParserSourceLocationContext, content: String, content_extent: Int,
+    after_arrow: Int, inout cursor_out: Array<Int>, stmt_indent: Int,
+    inout expression_graphs: AstExpressionGraphRows
+) -> String {
+    let row: String = ParseChannelReceivedRow(
+        location_context, content, content_extent, after_arrow, cursor_out, expression_graphs);
+    let end: Int = ParseStatementTerminatorInWithin(
+        location_context, content, content_extent, cursor_out[0], "statement");
+    ArraySet(cursor_out, 0, end);
+    return Concat(IndentStr(stmt_indent), row);
+}

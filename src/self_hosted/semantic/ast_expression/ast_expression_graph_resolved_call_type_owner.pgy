@@ -191,7 +191,7 @@ func SemanticExpressionGraphCollectionCallArgumentSignature(
                 graph, root_id, target, names, types, enum_values);
         if !list_call.applies || !list_call.ok { return None; }
         element_type = list_call.element_type_name;
-    } else if protocol.family == "Queue" {
+    } else if protocol.family == "Queue" || protocol.family == "Channel" {
         let queue_call: SemanticExpressionGraphQueueCallFact =
             SemanticExpressionGraphQueueCallFactFromResolvedTarget(
                 graph, root_id, target, names, types, enum_values);
@@ -308,7 +308,7 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
     }
     let queue_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(target.name);
-    if queue_protocol.applies && queue_protocol.family == "Queue" {
+    if queue_protocol.applies && (queue_protocol.family == "Queue" || queue_protocol.family == "Channel") {
         let queue_call: SemanticExpressionGraphQueueCallFact =
             SemanticExpressionGraphQueueCallFactFromResolvedTarget(
                 graph, root_id, target, names, types, enum_values

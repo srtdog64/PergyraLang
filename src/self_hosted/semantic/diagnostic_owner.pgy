@@ -53,7 +53,7 @@ func SemanticReason(code: String) -> String {
     if code == "bound_party_escape" { return "a party with a slot bound to a local subject cannot leave the function that bound it"; }
     if code == "subject_value_return" { return "Returning subjects by value is not supported yet"; }
     if code == "single_owner_handle_copy" { return "a single-owner runtime handle cannot be copied: two bindings would name one runtime storage"; }
-    if code == "anchored_handle_copy" { return "an anchored Slot, SecureSlot or DeviceSlot handle cannot be copied or rebound: two bindings would name one resource"; }
+    if code == "anchored_handle_copy" { return "an anchored Slot, SecureSlot, DeviceSlot or Channel handle cannot be copied or rebound: two bindings would name one resource"; }
     if SemanticDiagnosticSlotReleaseCode(code) { return "a Slot, SecureSlot or DeviceSlot handle is used after a path released or moved it, or released by a binding that does not own it"; }
     if code == "slot_borrow_escape" { return "a borrowed ref Slot, SecureSlot or DeviceSlot handle cannot leave its call boundary: an own parameter, a callee that keeps its argument or a return could keep or release the caller's resource"; }
     if code == "anchored_handle_parameter_mode" { return "a Slot, SecureSlot or DeviceSlot handle crosses a parameter that declares no boundary contract: it needs 'own' to transfer or 'ref' to borrow"; }

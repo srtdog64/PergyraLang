@@ -1,0 +1,390 @@
+// Channel statements and expressions, written as calls and branches.
+//
+//   ch <- value;            ->  Channel_Send(ch, value)
+//   <-ch                    ->  Channel_Receive(ch)
+//   select {                ->  if Channel_Ready(a) {
+//       case v = <-a: S1;           let mut v = Channel_Receive(a); S1
+//       case <-b: S2;           } else if Channel_Ready(b) {
+//       default: S3;                Channel_Receive(b); S2
+//   }                           } else { S3 }
+//   ChannelReady(ch)        ->  Channel_Ready(ch), as TrySend and the others
+//
+// `select` asks each channel once, in source order, and takes the first one
+// that is ready, as native does; without a default it falls through. The
+// driver runs this between the parser and the semantic owners, so types, MIR
+// and both backends see calls and branches only. The rows of the artifact are
+// its tree lines, and each new line keeps the position of the statement it
+// stands for. The `Channel_` names belong to this pass: a call the program
+// itself writes to one of them is respelled with a trailing underscore, which
+// no builtin has. A program that declares a function under one of them keeps
+// the surface it wrote, and the owners that refuse the surface refuse it. A
+// written operation whose name the program binds itself is the program's call.
+
+import "slot_surface_lowering_owner.pgy";
+
+func ChannelSurfaceSendName() -> String { return "Channel_Send"; }
+func ChannelSurfaceReceiveName() -> String { return "Channel_Receive"; }
+func ChannelSurfaceReadyName() -> String { return "Channel_Ready"; }
+
+func ChannelSurfaceWrittenNames() -> Array<String> {
+    return ["ChannelCapacity", "ChannelClose", "ChannelClosed", "ChannelFull", "ChannelLength", "ChannelReady",
+        "ChannelSpace", "TrySend", "TrySendStatus", "TryRecv", "SendTimeout", "SendTimeoutStatus", "RecvTimeout"];
+}
+
+// The operation a written channel builtin names, or "".
+func ChannelSurfaceOperationName(written: String) -> String {
+    if !StartsWith(written, "Channel") && !StartsWith(written, "Try") && !StartsWith(written, "SendTimeout") &&
+        written != "RecvTimeout" { return ""; }
+    let names: Array<String> = ChannelSurfaceWrittenNames();
+    var row: Int = 0;
+    while row < ArrayLength(names) {
+        if names[row] == written {
+            if StartsWith(written, "Channel") { return Concat("Channel_", Substring(written, 7, StringLength(written) - 7)); }
+            return Concat("Channel_", written);
+        }
+        row = row + 1;
+    }
+    return "";
+}
+
+func ChannelSurfaceNameTaken(name: String) -> Bool {
+    if !StartsWith(name, "Channel_") { return false; }
+    let operation: String = Substring(name, 8, StringLength(name) - 8);
+    return operation == "Send" || operation == "Receive" || ChannelSurfaceOperationName(operation) == name ||
+        ChannelSurfaceOperationName(Concat("Channel", operation)) == name;
+}
+
+// The text a leaf takes in the copy: a callee that names a channel operation,
+// or one of this pass's own names, is respelled. `bound` holds the operation
+// names the program binds itself.
+func ChannelSurfaceLeafText(ref source: AstExpressionArena, node: Int, ref bound: Array<String>) -> String {
+    let written: String = Clone(source.node_texts[node]);
+    if node + 1 >= ArrayLength(source.node_kinds) || source.node_kinds[node] != AstExpressionNodeLeaf() ||
+        source.node_kinds[node + 1] != AstExpressionNodeCall() || source.left_children[node + 1] != node {
+        return written;
+    }
+    if ChannelSurfaceNameTaken(written) { return Concat(written, "_"); }
+    let operation: String = ChannelSurfaceOperationName(written);
+    if operation == "" { return written; }
+    var row: Int = 0;
+    while row < ArrayLength(bound) {
+        if bound[row] == written { return written; }
+        row = row + 1;
+    }
+    return operation;
+}
+
+// One `select` whose rows are being written: the column of its row, how many
+// cases it has so far, and how far its own row and its current arm move right.
+struct ChannelSurfaceSelects {
+    columns: Array<Int>;
+    cases: Array<Int>;
+    bases: Array<Int>;
+    shifts: Array<Int>;
+}
+
+func ChannelSurfaceUsed(ref artifact: AstTreeArtifact, ref bound: Array<String>) -> Bool {
+    var node: Int = 0;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        if kind == TypedAstKindChannelSendStmtTag() || kind == TypedAstKindSelectStmtTag() ||
+            kind == TypedAstKindChannelRecvStmtTag() { return true; }
+        node = node + 1;
+    }
+    node = 0;
+    while node < ArrayLength(artifact.expression_graphs.arena.node_kinds) {
+        if artifact.expression_graphs.arena.node_kinds[node] == AstExpressionNodeReceive() ||
+            ChannelSurfaceLeafText(artifact.expression_graphs.arena, node, bound) !=
+                artifact.expression_graphs.arena.node_texts[node] { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+func ChannelSurfaceNameDeclared(ref artifact: AstTreeArtifact) -> Bool {
+    var node: Int = 0;
+    while node < artifact.count {
+        if TypedAstKindIsCallableDecl(artifact.arena.kinds[node]) {
+            if ChannelSurfaceNameTaken(SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node))) {
+                return true;
+            }
+        }
+        node = node + 1;
+    }
+    return false;
+}
+
+// The channel operations whose written names the program gives to a function,
+// a parameter or a local of its own.
+func ChannelSurfaceBoundNames(ref artifact: AstTreeArtifact) -> Array<String> {
+    var bound: Array<String> = [];
+    var node: Int = 0;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        if TypedAstKindIsCallableDecl(kind) || kind == TypedAstKindLetStmtTag() || kind == TypedAstKindParamTag() {
+            let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+            if ChannelSurfaceOperationName(name) != "" { ArrayPushOwnedString(bound, Concat("", name)); }
+        }
+        node = node + 1;
+    }
+    return bound;
+}
+
+// Copies the lane window [start, root] with every receive written as a call.
+// The call's callee comes before its operand, in parser node order. Returns
+// the copy's root, or -1 when a parent text cannot be respelled.
+func ChannelSurfaceLaneCopy(
+    ref source: AstExpressionArena, start: Int, root: Int, ref bound: Array<String>, inout rows: AstExpressionGraphRows
+) -> Int {
+    // Where the subtree of each node starts, and its copy or a receive's call.
+    var firsts: Array<Int> = [];
+    var copies: Array<Int> = [];
+    var receives: Bool = false;
+    var node: Int = start;
+    while node <= root {
+        var first: Int = node;
+        if AstExpressionNodeArity(source.node_kinds[node]) >= 1 {
+            if source.left_children[node] < start || source.left_children[node] >= node { return -1; }
+            first = firsts[source.left_children[node] - start];
+        }
+        if source.node_kinds[node] == AstExpressionNodeReceive() { receives = true; }
+        ArrayPush(firsts, first);
+        ArrayPush(copies, -1);
+        node = node + 1;
+    }
+    node = start;
+    while node <= root {
+        // The outermost receive over this node is written first.
+        var opened: Int = root;
+        while receives && opened > node {
+            if firsts[opened - start] == node && source.node_kinds[opened] == AstExpressionNodeReceive() {
+                ArraySet(copies, opened - start, SlotSurfaceCallAdd(rows, ChannelSurfaceReceiveName(), ""));
+            }
+            opened = opened - 1;
+        }
+        let kind: Int = source.node_kinds[node];
+        let arity: Int = AstExpressionNodeArity(kind);
+        var text: String = ChannelSurfaceLeafText(source, node, bound);
+        var left: Int = 0;
+        var right: Int = 0;
+        if kind == AstExpressionNodeReceive() {
+            let operand: Int = copies[source.left_children[node] - start];
+            text = Concat(ChannelSurfaceReceiveName(), Concat("(", Concat(rows.arena.node_texts[operand], ")")));
+            ArraySet(copies, node - start, SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), text,
+                copies[node - start], operand));
+            node = node + 1;
+            continue;
+        }
+        if arity == 2 {
+            let child: Int = source.right_children[node];
+            if child < start || child >= node { return -1; }
+            right = copies[child - start];
+            if rows.arena.node_texts[right] != source.node_texts[child] {
+                text = AstExpressionTextSpliceRight(kind, text, source.node_texts[child], rows.arena.node_texts[right]);
+                if text == "" { return -1; }
+            }
+        }
+        if arity >= 1 {
+            let child: Int = source.left_children[node];
+            left = copies[child - start];
+            if rows.arena.node_texts[left] != source.node_texts[child] {
+                text = AstExpressionTextSpliceLeft(kind, text, source.node_texts[child], rows.arena.node_texts[left]);
+                if text == "" { return -1; }
+            }
+        }
+        ArraySet(copies, node - start, SlotSurfaceNodeAdd(rows, kind, text, left, right));
+        node = node + 1;
+    }
+    return copies[root - start];
+}
+
+// Copies every lane of one row. Returns its line text, or "" when a line
+// cannot be respelled.
+func ChannelSurfaceRowCopy(
+    ref artifact: AstTreeArtifact, node: Int, ref statement: SlotSurfaceStatement,
+    ref bound: Array<String>, inout rows: AstExpressionGraphRows
+) -> String {
+    let kind: Int = artifact.arena.kinds[node];
+    let line: String = Clone(artifact.arena.provenance_texts[node]);
+    var old_texts: Array<String> = [];
+    var new_texts: Array<String> = [];
+    var changed: Bool = false;
+    var lane: Int = 0;
+    while lane < 3 {
+        let root: Int = statement.roots[lane];
+        if root >= 0 {
+            let copy: Int = ChannelSurfaceLaneCopy(
+                artifact.expression_graphs.arena, statement.starts[lane], root, bound, rows);
+            if copy < 0 { return ""; }
+            SlotSurfaceRootAdd(rows, kind, lane, copy);
+            if rows.arena.node_texts[copy] != artifact.expression_graphs.arena.node_texts[root] { changed = true; }
+            ArrayPushOwnedString(old_texts, Concat("", artifact.expression_graphs.arena.node_texts[root]));
+            ArrayPushOwnedString(new_texts, Concat("", rows.arena.node_texts[copy]));
+        }
+        lane = lane + 1;
+    }
+    if !changed { return line; }
+    return SlotSurfaceLineText(line, kind, old_texts, new_texts);
+}
+
+// `callee(channel)` over a copy of the window [start, root] that names the
+// channel. Returns the call's row, or -1.
+func ChannelSurfaceCallAdd(
+    ref artifact: AstTreeArtifact, callee: String, start: Int, root: Int, ref bound: Array<String>,
+    inout rows: AstExpressionGraphRows
+) -> Int {
+    let call: Int = SlotSurfaceCallAdd(rows, callee, "");
+    let channel: Int = ChannelSurfaceLaneCopy(artifact.expression_graphs.arena, start, root, bound, rows);
+    if channel < 0 { return -1; }
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(),
+        Concat(callee, Concat("(", Concat(rows.arena.node_texts[channel], ")"))), call, channel);
+}
+
+// Adds `Channel_Send(channel, value)` and returns its line text, "" on failure.
+func ChannelSurfaceSendRow(
+    ref artifact: AstTreeArtifact, ref statement: SlotSurfaceStatement, ref bound: Array<String>,
+    inout rows: AstExpressionGraphRows
+) -> String {
+    let named: Int = ChannelSurfaceCallAdd(artifact, ChannelSurfaceSendName(),
+        statement.starts[AstExpressionLaneAtom()], statement.roots[AstExpressionLaneAtom()], bound, rows);
+    if named < 0 { return ""; }
+    let value: Int = ChannelSurfaceLaneCopy(artifact.expression_graphs.arena,
+        statement.starts[AstExpressionLaneValue()], statement.roots[AstExpressionLaneValue()], bound, rows);
+    if value < 0 { return ""; }
+    let head: String = Clone(rows.arena.node_texts[named]);
+    let text: String = Concat(Substring(head, 0, StringLength(head) - 1),
+        Concat(", ", Concat(rows.arena.node_texts[value], ")")));
+    SlotSurfaceRootAdd(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(),
+        SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), text, named, value));
+    return text;
+}
+
+// Adds `Channel_Receive(channel)` as a statement and returns its line text.
+func ChannelSurfaceReceiveRow(
+    ref artifact: AstTreeArtifact, ref statement: SlotSurfaceStatement, ref bound: Array<String>,
+    inout rows: AstExpressionGraphRows
+) -> String {
+    let call: Int = ChannelSurfaceCallAdd(artifact, ChannelSurfaceReceiveName(),
+        statement.starts[AstExpressionLaneAtom()], statement.roots[AstExpressionLaneAtom()], bound, rows);
+    if call < 0 { return ""; }
+    SlotSurfaceRootAdd(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(), call);
+    return Clone(rows.arena.node_texts[call]);
+}
+
+// The branch rows of one `select` case, whose receive is the row after
+// `node`. Returns false when that row is no receive of the parser's shape.
+func ChannelSurfaceCaseRows(
+    ref artifact: AstTreeArtifact, node: Int, ref receive: SlotSurfaceStatement, at: Int, first: Bool,
+    ref names: Array<String>, inout lines: Array<String>, inout source_nodes: Array<Int>, inout rows: AstExpressionGraphRows
+) -> Bool {
+    let received: Int = node + 1;
+    if received >= artifact.count || artifact.arena.parents[received] != node || !receive.ok { return false; }
+    let kind: Int = artifact.arena.kinds[received];
+    var start: Int = receive.starts[AstExpressionLaneAtom()];
+    var root: Int = receive.roots[AstExpressionLaneAtom()];
+    var bound: String = "";
+    if kind == TypedAstKindAssignStmtTag() {
+        let value: Int = receive.roots[AstExpressionLaneValue()];
+        if value < 0 || root < 0 ||
+            artifact.expression_graphs.arena.node_kinds[value] != AstExpressionNodeReceive() { return false; }
+        bound = Clone(artifact.expression_graphs.arena.node_texts[root]);
+        start = receive.starts[AstExpressionLaneValue()];
+        root = artifact.expression_graphs.arena.left_children[value];
+    } else if kind != TypedAstKindChannelRecvStmtTag() || root < 0 { return false; }
+    if !first { SlotSurfaceLineAdd(lines, source_nodes, at - 2, "Else:", -1); }
+    let ready: Int = ChannelSurfaceCallAdd(artifact, ChannelSurfaceReadyName(), start, root, names, rows);
+    if ready < 0 { return false; }
+    SlotSurfaceRootAdd(rows, TypedAstKindIfStmtTag(), AstExpressionLaneAtom(), ready);
+    SlotSurfaceLineAdd(lines, source_nodes, at, Concat("If: ", rows.arena.node_texts[ready]), received);
+    SlotSurfaceLineAdd(lines, source_nodes, at + 2, "Then:", -1);
+    SlotSurfaceLineAdd(lines, source_nodes, at + 4, "Block:", -1);
+    let taken: Int = ChannelSurfaceCallAdd(artifact, ChannelSurfaceReceiveName(), start, root, names, rows);
+    if taken < 0 { return false; }
+    var text: String = Clone(rows.arena.node_texts[taken]);
+    if bound == "" {
+        SlotSurfaceRootAdd(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(), taken);
+    } else {
+        SlotSurfaceRootAdd(rows, TypedAstKindLetStmtTag(), AstExpressionLaneValue(), taken);
+        text = Concat("Let: mut ", Concat(bound, Concat(" = ", text)));
+    }
+    SlotSurfaceLineAdd(lines, source_nodes, at + 6, text, received);
+    return true;
+}
+
+func ChannelSurfaceSelectsLeave(inout selects: ChannelSurfaceSelects, column: Int) -> Void {
+    while ArrayLength(selects.columns) > 0 && selects.columns[ArrayLength(selects.columns) - 1] >= column {
+        ArrayPop(selects.columns);
+        ArrayPop(selects.cases);
+        ArrayPop(selects.bases);
+        ArrayPop(selects.shifts);
+    }
+}
+
+func AstTreeArtifactLowerChannelSurface(artifact: AstTreeArtifact) -> AstTreeArtifact {
+    let bound: Array<String> = ChannelSurfaceBoundNames(artifact);
+    if !artifact.source_modules.known || !ChannelSurfaceUsed(artifact, bound) ||
+        ChannelSurfaceNameDeclared(artifact) { return artifact; }
+    var lines: Array<String> = [];
+    var source_nodes: Array<Int> = [];
+    var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var selects: ChannelSurfaceSelects = ChannelSurfaceSelects([], [], [], []);
+    var next_root: Int = 0;
+    var node: Int = 0;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        let column: Int = artifact.arena.indents[node];
+        ChannelSurfaceSelectsLeave(selects, column);
+        let open: Int = ArrayLength(selects.columns) - 1;
+        var shift: Int = 0;
+        if open >= 0 { shift = selects.shifts[open]; }
+        if kind == TypedAstKindSelectStmtTag() {
+            ArrayPush(selects.columns, column);
+            ArrayPush(selects.cases, 0);
+            ArrayPush(selects.bases, shift);
+            ArrayPush(selects.shifts, shift);
+            node = node + 1;
+            continue;
+        }
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        if !statement.ok { return artifact; }
+        next_root = statement.next_root;
+        if open >= 0 && column == selects.columns[open] + 2 {
+            let cases: Int = selects.cases[open];
+            // Where the branch of the next case stands.
+            let at: Int = selects.columns[open] + selects.bases[open] + 4 * cases;
+            if kind == TypedAstKindMatchDefaultStmtTag() {
+                if cases > 0 {
+                    SlotSurfaceLineAdd(lines, source_nodes, at - 2, "Else:", -1);
+                    SlotSurfaceLineAdd(lines, source_nodes, at, "Block:", -1);
+                }
+                ArraySet(selects.shifts, open, selects.bases[open] + 4 * cases - 2);
+                if cases == 0 { ArraySet(selects.shifts, open, selects.bases[open] - 4); }
+                node = node + 1;
+                continue;
+            }
+            let receive: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node + 1, next_root);
+            if kind != TypedAstKindBlockTag() || !ChannelSurfaceCaseRows(
+                artifact, node, receive, at, cases == 0, bound, lines, source_nodes, rows) { return artifact; }
+            next_root = receive.next_root;
+            ArraySet(selects.cases, open, cases + 1);
+            ArraySet(selects.shifts, open, selects.bases[open] + 4 * cases + 2);
+            node = node + 2;
+            continue;
+        }
+        var text: String = "";
+        if kind == TypedAstKindChannelSendStmtTag() {
+            text = ChannelSurfaceSendRow(artifact, statement, bound, rows);
+        } else if kind == TypedAstKindChannelRecvStmtTag() {
+            text = ChannelSurfaceReceiveRow(artifact, statement, bound, rows);
+        } else {
+            text = ChannelSurfaceRowCopy(artifact, node, statement, bound, rows);
+        }
+        if text == "" { return artifact; }
+        SlotSurfaceLineAdd(lines, source_nodes, column + shift, text, node);
+        node = node + 1;
+    }
+    if next_root != ArrayLength(artifact.expression_graphs.roots) { return artifact; }
+    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows);
+    if lowered.count != ArrayLength(lines) || !AstTreeArtifactReady(lowered) { return artifact; }
+    return lowered;
+}
