@@ -96,6 +96,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_static_text_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_rebound_text_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_map_text_loan_owner.sh'
+    run 'bash tests/self_hosted/parity/mir/current_backing_authority_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_clone_of_ref_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_deferred_change_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_constructor_array_input_owner.sh'
