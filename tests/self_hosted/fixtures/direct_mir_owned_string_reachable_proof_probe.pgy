@@ -63,7 +63,8 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         ArrayPush(operationStarts, 0);
         ArrayPush(operationCounts, 0);
         ArrayPush(parameterStarts, ArrayLength(parameterTypes));
-        if mode == "borrowed-parameter" && row == layers
+        if (mode == "borrowed-parameter" && row == layers) ||
+            (mode == "borrowed-branch" && row == 1)
         {
             ArrayPush(parameterCounts, 1);
             ArrayPush(parameterTypes, "String");
@@ -147,18 +148,28 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         }
         row = row + 1;
     }
-    if mode == "borrowed-branch"
+    // The second arm of routine 1 returns a text literal, which is static, or
+    // its own formal, which the caller still holds.
+    if mode == "static-branch" || mode == "borrowed-branch"
     {
         let root: Int = ArrayLength(kinds);
         ArrayPush(graphStarts, root);
         ArrayPush(graphCounts, 1);
         ArrayPush(graphRoots, root);
-        ArrayPush(kinds, DirectMirScalarProgramExprStringLiteral());
+        if mode == "static-branch"
+        {
+            ArrayPush(kinds, DirectMirScalarProgramExprStringLiteral());
+            ArrayPush(parameterOrdinals, -1);
+            ArrayPush(literalStrings, "static");
+        } else {
+            ArrayPush(kinds, DirectMirScalarProgramExprParameter());
+            ArrayPush(parameterOrdinals, 0);
+            ArrayPush(literalStrings, "");
+        }
         ArrayPush(nodeTypes, "String");
         ArrayPush(targets, -1);
         ArrayPush(absent, -1);
         ArrayPush(lefts, -1);
-        ArrayPush(literalStrings, "borrowed");
         ArrayPush(localRows, -1);
         ArrayPush(runtimeIds, 0);
         blockReturns[1] = ArrayLength(graphRoots) - 1;

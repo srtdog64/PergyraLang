@@ -156,6 +156,7 @@ check_case 14 cross-edge true 28
 check_case 4096 chain true 4096
 check_case 4 copyable-borrowed-parameter true 8
 check_case 4 copyable-borrowed-branch true -1
+check_case 4 static-branch true -1
 check_case 4 copyable-direct-cycle false -1
 for mode in direct-cycle mutual-cycle alias-cycle borrowed-branch invalid-target \
     entrypoint-target negative-target wrong-return-type no-return process-exit \

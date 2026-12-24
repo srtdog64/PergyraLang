@@ -18,7 +18,7 @@ CLANG="${PGY_SELFHOST_CLANG:-clang}"
 STEP_TIMEOUT="${PGY_SELFHOST_PROBE_TIMEOUT:-45}s"
 FIXTURES="tests/self_hosted/fixtures"
 STEM="direct_mir_owned_string_result_composition"
-CASES=(minimal unused_tail reordered long_chain local_alias shared_callee indexed_loop)
+CASES=(minimal unused_tail reordered long_chain local_alias shared_callee indexed_loop element_branch)
 MUTATIONS=(wrong-source wrong-target missing-target recursive-target borrowed-branch)
 
 fail() { echo "[$LABEL] $*; evidence: ${WORK_DIR:-not-created}" >&2; exit 1; }
@@ -92,7 +92,7 @@ import pathlib
 import sys
 
 work = pathlib.Path(sys.argv[1])
-cases = ("minimal", "unused_tail", "reordered", "long_chain", "local_alias", "shared_callee", "indexed_loop")
+cases = ("minimal", "unused_tail", "reordered", "long_chain", "local_alias", "shared_callee", "indexed_loop", "element_branch")
 programs = {case: json.loads((work / (case + ".mir.json")).read_text(
     encoding="utf-8")) for case in cases}
 
@@ -130,7 +130,7 @@ def digest(graph):
 
 for name, program in programs.items():
     pushes = push_rows(program)
-    if len(pushes) != (2 if name == "shared_callee" else 1):
+    if len(pushes) != (2 if name in ("shared_callee", "element_branch") else 1):
         raise SystemExit(name + ": owned-result receipt count drifted")
     owned = next(r for r in program["routines"] if r["name"] == "Owned0")
     target = owned["source_syntax_id"]
@@ -185,25 +185,49 @@ for mutation in ("wrong-source", "wrong-target", "missing-target", "recursive-ta
     (work / (mutation + ".mir.json")).write_text(
         json.dumps(program, separators=(",", ":")), encoding="utf-8")
 
+def last_return(program):
+    routine = next(r for r in program["routines"] if r["name"] == "Owned0")
+    returns = [i for b in routine["blocks"] for i in b["instructions"]
+               if i["kind"] == "return" and i.get("expr0_graph")]
+    if len(returns) != 2:
+        raise SystemExit("the callee no longer has two terminal returns")
+    return returns[-1]
+
+def write(program, name):
+    (work / (name + ".mir.json")).write_text(
+        json.dumps(program, separators=(",", ":")), encoding="utf-8")
+
+# A text literal is a part of the program's static object, which no release
+# frees, so a branch that returns one keeps the result owned.
 program = copy.deepcopy(programs["shared_callee"])
-routine = next(r for r in program["routines"] if r["name"] == "Owned0")
-returns = [i for b in routine["blocks"] for i in b["instructions"]
-           if i["kind"] == "return" and i.get("expr0_graph")]
-if len(returns) != 2:
-    raise SystemExit("shared-callee fixture no longer has two terminal returns")
-returned = returns[-1]
-returned["expr0"] = '"borrowed"'
+returned = last_return(program)
+returned["expr0"] = '"static"'
 returned["source_type"] = "AST_STRING"
 graph = {"root": 0, "nodes": [{
-    "kind": "string_literal", "text": '"borrowed"',
+    "kind": "string_literal", "text": '"static"',
     "call_target_kind": "none", "call_target_name": "",
     "call_target_syntax_id": 0, "runtime_call_abi_id": 0,
     "binding_syntax_id": 0, "binding_kind": "none", "binding_ordinal": None,
     "left": None, "right": None}]}
 graph["digest"] = digest(graph)
 returned["expr0_graph"] = graph
-(work / "borrowed-branch.mir.json").write_text(
-    json.dumps(program, separators=(",", ":")), encoding="utf-8")
+write(program, "static-branch")
+
+# Without its Clone the branch returns the element the Array still holds.
+program = copy.deepcopy(programs["element_branch"])
+returned = last_return(program)
+nodes = returned["expr0_graph"]["nodes"]
+if [node["kind"] for node in nodes] != [
+        "leaf", "call", "leaf", "integer_literal", "index", "call_argument"]:
+    raise SystemExit("the copied element graph changed its shape")
+kept = copy.deepcopy(nodes[2:5])
+kept[2]["left"], kept[2]["right"] = 0, 1
+graph = {"root": 2, "nodes": kept}
+graph["digest"] = digest(graph)
+returned["expr0"] = kept[2]["text"]
+returned["source_type"] = "AST_ARRAY_ACCESS"
+returned["expr0_graph"] = graph
+write(program, "borrowed-branch")
 PY
 
 BORROWED_SOURCE="$FIXTURES/direct_mir_borrowed_string_call_result_push.pgy"
@@ -266,6 +290,29 @@ for case_name in "${CASES[@]}"; do
     done
 done
 
+for backend in c llvm; do
+    extension="$backend"
+    [[ "$backend" == c ]] || extension=ll
+    artifact="$WORK_DIR/static-branch.$extension"
+    binary="$WORK_DIR/static-branch.$backend.exe"
+    run_checked "static-branch.$backend.project" "$DRIVER" \
+        "--mir-json-backend=$backend" "$WORK_REL/static-branch.mir.json" \
+        -o "$WORK_REL/static-branch.$extension"
+    if [[ "$backend" == c ]]; then
+        command=("$CC" -x c -std=gnu11 -w -g)
+        [[ "${OSTYPE:-}" != linux* ]] || command+=("-fsanitize=address,undefined")
+        run_checked "static-branch.c.compile" "${command[@]}" "$artifact" \
+            "-I$ROOT_DIR/src" "-I$ROOT_DIR/src/runtime" -pthread -lm -o "$binary"
+    else
+        run_checked "static-branch.llvm.compile" "$CLANG" -x ir "$artifact" \
+            -x none "$WORK_DIR/runtime.o" -pthread -lm -o "$binary"
+    fi
+    run_checked "static-branch.$backend.run" "$binary"
+    tr -d '\r' <"$WORK_DIR/static-branch.$backend.run.out" >"$WORK_DIR/static-branch.$backend.run"
+    cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/static-branch.$backend.run" ||
+        fail "static-branch/$backend runtime output drifted"
+done
+
 for mutation in "${MUTATIONS[@]}"; do
     for backend in c llvm; do
         expect_refusal "$mutation.$backend" "$WORK_DIR/$mutation.$backend" \
@@ -308,4 +355,4 @@ for case_name in minimal reordered; do
     done
 done
 
-echo "[$LABEL] exact identity + 6 compositions/direct-public C/LLVM + 12 preserved/4 invalidated refusal artifacts: PASS"
+echo "[$LABEL] exact identity + ${#CASES[@]} compositions and 1 static branch on C/LLVM + 12 preserved/4 invalidated refusal artifacts: PASS"

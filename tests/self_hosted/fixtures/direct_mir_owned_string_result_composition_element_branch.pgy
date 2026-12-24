@@ -1,0 +1,28 @@
+func Owned0(flag: Bool) -> String
+{
+    let names: Array<String> = ["lent", "text"];
+    if flag
+    {
+        return Owned1();
+    }
+    return Clone(names[1]);
+}
+
+func Owned1() -> String
+{
+    let allocator: Allocator = AllocatorResult();
+    let builder: TextBuilder = TextBuilderNew(16);
+    TextBuilderAppend(builder, "owned");
+    let value: String = TextBuilderFinish(builder, allocator);
+    AllocatorDestroy(allocator);
+    return value;
+}
+
+func Main() -> Void
+{
+    var values: Array<String> = [];
+    ArrayPush(values, Owned0(true));
+    ArrayPush(values, Owned0(false));
+    ArrayDropOwnedStrings(values);
+    Log("owned-string-result-composition-ready");
+}

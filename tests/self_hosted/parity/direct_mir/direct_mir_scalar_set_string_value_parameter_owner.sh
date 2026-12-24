@@ -79,7 +79,7 @@ for backend in c llvm; do
             fail "C omitted Set<String> value-result copy-in"
         grep -Fq '*pgy_param_0_mutref = pgy_param_0;' "$artifact" ||
             fail "C omitted Set<String> value-result copy-out"
-        grep -Eq 'pgy_scalar_routine_[0-9]+\(&pgy_local_[0-9]+, "alpha"\)' "$artifact" ||
+        grep -Eq 'pgy_scalar_routine_[0-9]+\(&pgy_local_[0-9]+, pgy_texts\.pgy_t[0-9]+\)' "$artifact" ||
             fail "C direct call omitted the Set<String> address"
         command=("$CC" -x c -std=c11 "$artifact")
         if pgy_selfhost_emitted_c_uses_runtime_headers "$artifact"; then
