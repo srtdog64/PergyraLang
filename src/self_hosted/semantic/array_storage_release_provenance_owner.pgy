@@ -1,0 +1,35 @@
+// Read-only literal or exact own-formal release provenance; no lifetime ledger.
+import "ast_collection/ast_collection_ownership_identity_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "ast_signature_fact_owner.pgy";
+import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
+
+func SemanticArrayStorageOwnFormal(ref signatures: SemanticAstFunctionSignatureFacts,
+    binding: Int, function_id: Int) -> Bool {
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
+    if !IsSome(signature) { return false; }
+    let row: Int = UnwrapOption(signature);
+    var param: Int = signatures.param_starts[row];
+    let end: Int = param + signatures.param_counts[row];
+    while param < end {
+        if signatures.param_node_ids[param] == binding { return signatures.param_modes[param] == 2; }
+        param = param + 1;
+    }
+    return false;
+}
+
+func SemanticArrayStorageLocalFresh(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
+    surface: Int, argument: Int) -> Bool {
+    let binding_fact: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, analysis.local_bindings, inferred, analysis.expression_surfaces, surface, argument);
+    if !binding_fact.ok { return false; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,
+        binding_fact.declaration_node_id, AstExpressionLaneValue());
+    if !IsSome(root) { return false; }
+    // Populated literals end at an ArrayElement chain rather than at the
+    // ArrayLiteral base node.  The canonical view owns that topology walk.
+    // General call results stay unproved until return ownership is carried.
+    return SemanticArrayLiteralViewFromGraph(
+        analysis.expression_surfaces.expression_graph, UnwrapOption(root)).ok;
+}

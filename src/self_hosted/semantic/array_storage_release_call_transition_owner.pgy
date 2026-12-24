@@ -1,0 +1,113 @@
+// Ordered non-ArrayDrop call argument transition over the release scan's existing ledgers.
+import "array_storage_release_binding_owner.pgy";
+import "array_storage_release_provenance_owner.pgy";
+import "array_storage_release_parameter_requirement_owner.pgy";
+import "array_storage_returned_formal_caller_owner.pgy";
+import "ast_body_verdict_owner.pgy";
+import "ast_nominal_constructor_lookup_owner.pgy";
+import "ast_expression/ast_expression_scope_owner.pgy";
+
+func SemanticArrayStorageReleaseCallTransition(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
+    ref graph: SemanticExpressionGraphFacts, ref call: SemanticCallSpineView,
+    ref returned_origins: SemanticArrayStorageReturnedFormalCallerPlan,
+    ref qualified_variants: HashMap<String, Int>, ref requirements: HashMap<String, Int>,
+    ref preserving_formals: HashMap<String, Int>,
+    inout retired: HashMap<String, Int>, inout release_sites: HashMap<String, Int>,
+    inout escaped: HashMap<String, Int>, inout observed_transfers: HashMap<String, Int>,
+    slot: Int, surface: Int, node: Int, syntax_id: Int, function_id: Int) -> SemanticAstBodyVerdict {
+    let target: String = graph.arena.call_target_names[node];
+    let constructor: Bool = IsSome(SemanticAstNominalConstructorIndexForName(analysis.constructors, target)) ||
+        target == "Some" || target == "Ok" || target == "Err" || MapHas(qualified_variants, target);
+    var arg: Int = 0;
+    while arg < ArrayLength(call.argument_nodes) {
+        let binding: Int = SemanticArrayStorageBinding(artifact, analysis, initializers.inferred_type_names,
+            surface, call.argument_nodes[arg]);
+        let parameter_node: Int = SemanticArrayStorageOwnParameterTarget(analysis.signatures, graph, node, arg);
+        let key: String = ToString(binding);
+        var returned_row: Int = -1;
+        let call_key: String = ToString(node);
+        if MapHas(returned_origins.call_rows, call_key) {
+            returned_row = MapGet(returned_origins.call_rows, call_key);
+            let transfer: SemanticArrayStorageReturnedFormalCallerRow =
+                SemanticArrayStorageReturnedFormalCallerRowAt(returned_origins, returned_row);
+            let destination_key: String = ToString(transfer.destination_binding);
+            let target_id: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, node);
+            let block: Option<Int> = SemanticAstEnclosingBlockNode(artifact.arena, syntax_id);
+            // Before the ordinary escape/own-transfer updates,
+            // verify that the actual still owns its literal
+            // generation and is exactly the selected actual.
+            if arg != 0 || ArrayLength(call.argument_nodes) != 1 ||
+                transfer.caller != function_id || transfer.destination_binding != syntax_id ||
+                transfer.call_root != graph.roots[slot] || transfer.call_node != node ||
+                transfer.actual_leaf != call.argument_nodes[arg] ||
+                transfer.source_binding != binding || binding <= 0 ||
+                slot % 3 != AstExpressionLaneValue() || !IsSome(target_id) ||
+                UnwrapOption(target_id) != transfer.callee ||
+                !IsSome(block) || UnwrapOption(block) != transfer.block ||
+                (transfer.mode == 0 && parameter_node != 0) ||
+                (transfer.mode == 2 && parameter_node != transfer.callee_formal) ||
+                (transfer.mode != 0 && transfer.mode != 2) ||
+                MapHas(retired, key) || MapHas(escaped, key) ||
+                MapHas(observed_transfers, destination_key) ||
+                !SemanticArrayStorageLocalFresh(artifact, analysis,
+                    initializers.inferred_type_names, surface, call.argument_nodes[arg]) {
+                return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop returned-formal actual storage is not exclusive", syntax_id);
+            }
+        }
+        if binding > 0 && parameter_node > 0 {
+            // One call may not transfer a binding while
+            // another argument still carries its descriptor.
+            var other: Int = 0;
+            while other < ArrayLength(call.argument_nodes) {
+                if other != arg && SemanticArrayStorageBinding(artifact, analysis,
+                    initializers.inferred_type_names, surface, call.argument_nodes[other]) == binding {
+                    return SemanticAstBodyVerdictError("move_from_released",
+                        "ArrayDrop: own transfer duplicates a binding in one call", syntax_id);
+                }
+                other = other + 1;
+            }
+        }
+        if binding > 0 && parameter_node > 0 && MapHas(retired, key) &&
+            syntax_id > MapGet(release_sites, key) &&
+            SemanticAstExpressionScopeVisible(artifact.arena, MapGet(retired, key), syntax_id) {
+            return SemanticAstBodyVerdictError("move_from_released", "ArrayDrop: binding was moved or released before own transfer", syntax_id);
+        }
+        if parameter_node > 0 && MapHas(requirements, ToString(parameter_node)) &&
+            (binding <= 0 || MapHas(escaped, key) || (!SemanticArrayStorageLocalFresh(artifact, analysis,
+                initializers.inferred_type_names, surface, call.argument_nodes[arg]) &&
+                !SemanticArrayStorageOwnFormal(analysis.signatures, binding, function_id))) {
+            return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop release obligation requires exclusive storage through own-formal forwarding", syntax_id);
+        }
+        if binding > 0 && (constructor || SemanticArrayStorageCallArgumentEscapes(
+            analysis.signatures, graph, node, arg, analysis.constructors, analysis.enums, preserving_formals) ||
+            ((target == "ArrayPush" || target == "ArraySet" ||
+            target == "ArrayPushOwned" || target == "ListPush" || target == "MapSet" || target == "QueuePush") && arg > 0)) {
+            MapSet(escaped, key, syntax_id);
+        }
+        if binding > 0 && parameter_node > 0 {
+            let block: Option<Int> = SemanticAstEnclosingBlockNode(artifact.arena, syntax_id);
+            if !IsSome(block) { return SemanticAstBodyVerdictError("ast_artifact_invalid", "ArrayDrop owned argument block is missing", syntax_id); }
+            MapSet(retired, key, UnwrapOption(block));
+            MapSet(release_sites, key, syntax_id);
+        }
+        if returned_row >= 0 {
+            let transfer: SemanticArrayStorageReturnedFormalCallerRow =
+                SemanticArrayStorageReturnedFormalCallerRowAt(returned_origins, returned_row);
+            // Default-value returned backing transfers just
+            // as this exact own-formal result does. Keep the
+            // existing own-mode retirement above authoritative.
+            if transfer.mode == 0 {
+                MapSet(retired, key, transfer.block);
+                MapSet(release_sites, key, syntax_id);
+            }
+            if !MapHas(retired, key) || MapGet(retired, key) != transfer.block ||
+                !MapHas(release_sites, key) || MapGet(release_sites, key) != syntax_id {
+                return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop returned-formal source retirement is unproved", syntax_id);
+            }
+            MapSet(observed_transfers, ToString(transfer.destination_binding), returned_row);
+        }
+        arg = arg + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
