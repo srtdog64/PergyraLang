@@ -45,11 +45,11 @@ pgy_log_string(const char *v)
 
 #ifndef PGY_RUNTIME_DECLS_ONLY
 {
+    /* One call per line: a stdio call holds the stream's lock, so lines two
+     * threads log at once do not mix. */
     const char *msg = (v == NULL ? "(null)" : v);
-    fputs(msg, stdout);
     size_t msg_len = strlen(msg);
-    if (msg_len == 0 || msg[msg_len - 1] != '\n')
-        fputc('\n', stdout);
+    printf(msg_len > 0 && msg[msg_len - 1] == '\n' ? "%s" : "%s\n", msg);
     fflush(stdout);
 }
 #else

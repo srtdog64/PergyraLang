@@ -18,10 +18,9 @@ pgy_log_string(const char *v)
     if (v == NULL)
         v = "(null)";
 
-    fputs(v, stdout);
+    /* One call per line, so lines two threads log at once do not mix. */
     len = strlen(v);
-    if (len == 0 || v[len - 1] != '\n')
-        fputc('\n', stdout);
+    printf(len > 0 && v[len - 1] == '\n' ? "%s" : "%s\n", v);
     fflush(stdout);
 }
 

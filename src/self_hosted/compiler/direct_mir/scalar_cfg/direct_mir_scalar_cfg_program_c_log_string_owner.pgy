@@ -2,7 +2,8 @@
 // rule (codegen/runtime_abi/log_line_text_owner.pgy): the value is written as
 // it is, then a line break unless it already ends with one; a null value is
 // written as "(null)", as pgy_log_string does. A String literal the Log
-// writes is first normalized as a banner, as native C and LLVM do. Other
+// writes is first normalized as a banner, as native C and LLVM do. One print
+// call writes the line, so lines two tasks log at once do not mix. Other
 // types keep the formatted print (direct_mir_scalar_cfg_program_c_log_operation_owner.pgy).
 //
 // pgy_log_string then flushes stdout, so the line is out before a later
@@ -31,11 +32,11 @@ func DirectMirScalarCfgProgramCLogStringPreamble(
             if formatted_print_symbol == "" {
                 Die("direct MIR C Log line rule requires the formatted print symbol");
             }
-            return "static void " + DirectMirScalarCfgProgramCLogStringFunctionName() +
+            return "#include <string.h>\n\nstatic void " + DirectMirScalarCfgProgramCLogStringFunctionName() +
                 "(const char *value) {\n    const char *text = value == NULL ? \"(null)\" : value;\n" +
-                "    int written = " + formatted_print_symbol + "(\"%s\", text);\n" +
-                "    if (written <= 0 || text[written - 1] != '\\n') { " + formatted_print_symbol +
-                "(\"\\n\"); }\n    fflush(stdout);\n}\n\n";
+                "    size_t length = strlen(text);\n    " + formatted_print_symbol +
+                "(length > 0 && text[length - 1] == '\\n' ? \"%s\" : \"%s\\n\", text);\n" +
+                "    fflush(stdout);\n}\n\n";
         }
         operation = operation + 1;
     }
