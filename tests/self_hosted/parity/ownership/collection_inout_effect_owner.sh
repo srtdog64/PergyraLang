@@ -527,6 +527,7 @@ sha256sum "$SOURCE_PROBE" "$IDENTITY_PROBE" "$CONSTRUCTOR_PROBE" "$EVENT_PROBE" 
     src/self_hosted/semantic/ast_collection/ast_collection_member_read_permission_owner.pgy \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy \
     src/self_hosted/semantic/ast_owned_string_result_fact_owner.pgy \
+    src/self_hosted/semantic/ast_owned_string_result_heap_projection_owner.pgy \
     src/self_hosted/semantic/ast_owned_string_result_domain_owner.pgy \
     src/self_hosted/semantic/ast_owned_string_domain_exposure_owner.pgy \
     src/self_hosted/semantic/ast_owned_string_expression_domain_owner.pgy \

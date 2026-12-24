@@ -1,0 +1,72 @@
+// A named primitive MapKeys snapshot is fresh independent storage. This
+// first local-only tranche allows only exact length observations, not aliases,
+// returns, calls, mutation, rebinds, or a deferred/loop-carried descriptor.
+import "owned_map_keys_temporary_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+func DirectMirOwnedMapKeysLongLocalRecipe() -> Int { return 14; }
+
+func DirectMirOwnedMapKeysLocalValue(ref plan: DirectMirScalarCfgGraphPlan, value: Int, row: Int) -> Bool {
+    return value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] == row;
+}
+
+func DirectMirOwnedMapKeysLocalRecipeMode(ref plan: DirectMirScalarCfgGraphPlan,
+    row: Int, definition: Int, graph: Int) -> Int {
+    if definition < 0 || definition >= ArrayLength(plan.operation_kinds) ||
+        graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) ||
+        plan.operation_kinds[definition] != DirectMirScalarCfgOpExpressionDefinition() ||
+        plan.program.operation_expression_rows[definition] != graph ||
+        !DirectMirOwnedMapKeysLocalValue(plan, plan.operation_result_values[definition], row) ||
+        ArrayLength(plan.deferred_operations.operations) != 0 ||
+        DirectMirScalarCfgRangeFactCount(plan.range_iterations) != 0 { return 0; }
+    let key: String = DirectMirOwnedMapKeysSnapshotKeyType(plan.program.expressions,
+        plan.program.expressions.graph_starts[graph], plan.program.expressions.graph_roots[graph]);
+    if (key != "Long" || plan.local_types[row] != "Array<Long>") &&
+        (key != "Bool" || plan.local_types[row] != "Array<Bool>") { return 0; }
+    var op: Int = 0;
+    while op < ArrayLength(plan.operation_kinds) {
+        if (op != definition && DirectMirOwnedMapKeysLocalValue(plan, plan.operation_result_values[op], row)) ||
+            plan.operation_left_locals[op] == row || plan.operation_right_locals[op] == row ||
+            DirectMirOwnedMapKeysLocalValue(plan, plan.operation_left_values[op], row) ||
+            DirectMirOwnedMapKeysLocalValue(plan, plan.operation_right_values[op], row) { return 0; }
+        op = op + 1;
+    }
+    var block: Int = 0;
+    while block < ArrayLength(plan.block_succ_true) {
+        if plan.block_condition_left_locals[block] == row || plan.block_condition_right_locals[block] == row ||
+            DirectMirOwnedMapKeysLocalValue(plan, plan.block_condition_left_values[block], row) ||
+            DirectMirOwnedMapKeysLocalValue(plan, plan.block_condition_right_values[block], row) { return 0; }
+        block = block + 1;
+    }
+    var incoming: Int = 0;
+    while incoming < ArrayLength(plan.phi_incoming_values) {
+        if DirectMirOwnedMapKeysLocalValue(plan, plan.phi_incoming_values[incoming], row) { return 0; }
+        incoming = incoming + 1;
+    }
+    var g: Int = 0;
+    while g < ArrayLength(plan.program.expressions.graph_roots) {
+        let start: Int = plan.program.expressions.graph_starts[g];
+        let end: Int = start + plan.program.expressions.graph_counts[g];
+        var node: Int = start;
+        while node < end {
+            if plan.program.expressions.node_local_rows[node] == row {
+                if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprLocal() ||
+                    plan.program.expressions.node_types[node] != plan.local_types[row] ||
+                    node == plan.program.expressions.graph_roots[g] { return 0; }
+                var ordinal: Int = -1;
+                let consumer: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, g, node, ordinal);
+                if consumer <= node || ordinal != 0 ||
+                    plan.program.expressions.node_kinds[consumer] != DirectMirScalarProgramExprArrayStringLength() ||
+                    plan.program.expressions.node_types[consumer] != "Int" ||
+                    plan.program.expressions.node_lefts[consumer] != node { return 0; }
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, consumer);
+                if !args.valid || args.count != 1 ||
+                    DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0) != node { return 0; }
+            }
+            node = node + 1;
+        }
+        g = g + 1;
+    }
+    if key == "Long" { return DirectMirOwnedMapKeysLongLocalRecipe(); }
+    return 3;
+}

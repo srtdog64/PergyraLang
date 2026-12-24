@@ -1,5 +1,5 @@
 // prints one|bye|2
-// leaves 4/1
+// Fresh replacement temporary is retired.
 func Swap(inout rows: Array<String>) -> Void {
     ArraySet(rows, 0, Concat("n", "ew"));
 }

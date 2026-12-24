@@ -24,7 +24,7 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     }
     if mode == 1 { return "    " + DirectMirScalarProgramCTextRelease(value) + ";\n"; }
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "    " + TextBuilderRuntimeCReleaseTextFn() + "(&pgy_param_" + ToString(release.allocator_ordinals[recipe]) + ", (char *)" + DirectMirScalarProgramCHeapText(value) + ");\n"; }
-    if mode == 2 || mode == 3 {
+    if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
         let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
         if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array C storage layout is missing"); }
         return "    free(" + value + "." + layout.data_field + ");\n";
@@ -108,9 +108,9 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
     }
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "  " + prefix + " = load ptr, ptr " + address + "\n" + DirectMirScalarProgramLlvmHeapText(prefix + ".heap", prefix) + "  call void @" +
         TextBuilderRuntimeLlvmReleaseTextFn() + "(ptr %pgy.param." + ToString(release.allocator_ordinals[recipe]) + ".runtime, ptr " + prefix + ".heap)\n"; }
-    if mode == 2 || mode == 3 {
+    if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
         var llvm_type: String = "%pgy.array.int";
-        if mode == 3 { llvm_type = "%pgy.array.bool"; }
+        if mode == 3 { llvm_type = "%pgy.array.bool"; } else if mode == DirectMirOwnedMapKeysLongLocalRecipe() { llvm_type = "%pgy.array.long"; }
         let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
         if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array LLVM storage layout is missing"); }
         let data_index: Int = DirectMirArrayStorageLayoutIndex(layout, layout.data_offset);
