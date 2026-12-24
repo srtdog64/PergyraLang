@@ -1,0 +1,14 @@
+// prints 403
+subject Box {
+    var n: Int;
+    func Run(self, k: Int) -> Int {
+        let ch: Channel<Int> = Channel(2);
+        ch <- k;
+        ch <- self.n;
+        return <-ch * 100 + <-ch;
+    }
+}
+func Main() -> Void {
+    let b: Box = Box(3);
+    Log(b.Run(4));
+}

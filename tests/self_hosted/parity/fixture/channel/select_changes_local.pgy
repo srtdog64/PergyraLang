@@ -1,0 +1,14 @@
+// prints 90
+func Main() -> Void {
+    let a: Channel<Int> = Channel(2);
+    a <- 4;
+    a <- 5;
+    var sum: Int = 0;
+    for i in 0..3 {
+        select {
+            case v = <-a: sum = sum + v;
+            default: sum = sum * 10;
+        }
+    }
+    Log(sum);
+}

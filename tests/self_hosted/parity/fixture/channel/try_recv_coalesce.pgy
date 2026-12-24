@@ -1,0 +1,7 @@
+// prints 8|6
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    Log(TryRecv(ch) ?? 8);
+    ch <- 6;
+    Log(TryRecv(ch) ?? 8);
+}

@@ -1,0 +1,6 @@
+// prints 0|true
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    ChannelClose(ch); ChannelClose(ch);
+    Log(<-ch); Log(ChannelClosed(ch));
+}

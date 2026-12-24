@@ -1,0 +1,8 @@
+// prints 11|1|4
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(4);
+    ch <- 3 * 4 - 1;
+    ch <- ChannelLength(ch);
+    ch <- StringLength("abcd");
+    while ChannelReady(ch) { Log(<-ch); }
+}

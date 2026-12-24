@@ -1,0 +1,5 @@
+// unproduced builtin_arg_type_mismatch
+func Main() -> Void {
+    let n: Int = 2;
+    select { case v = <-n: Log(v); default: Log(0); }
+}

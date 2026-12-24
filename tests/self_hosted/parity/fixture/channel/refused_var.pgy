@@ -1,0 +1,5 @@
+// unproduced anchored_handle_copy
+func Main() -> Void {
+    var ch: Channel<Int> = Channel(1);
+    Log(ChannelLength(ch));
+}

@@ -1,0 +1,14 @@
+// prints t
+func Show2(n: Int) -> Void {
+    Log(n + 1);
+}
+func Main() -> Void {
+    let a: Channel<Int> = Channel(2);
+    let b: Channel<String> = Channel(2);
+    b <- "t";
+    select {
+        case v = <-a: Show2(v);
+        case s = <-b: Log(s);
+        default: Log(0);
+    }
+}

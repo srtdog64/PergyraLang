@@ -1,0 +1,8 @@
+// prints rn
+struct Row { name: String; n: Int; }
+func Main() -> Void {
+    let ch: Channel<String> = Channel(1);
+    ch <- Concat("r", "n");
+    let r: Row = Row(<-ch, 2);
+    Log(r.name);
+}

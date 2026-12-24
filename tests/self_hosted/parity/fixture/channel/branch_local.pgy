@@ -1,0 +1,14 @@
+// prints 7
+func Main() -> Void {
+    var n: Int = 2;
+    if n > 1 {
+        let ch: Channel<Int> = Channel(1);
+        ch <- n;
+        n = <-ch + 5;
+    } else {
+        let ch: Channel<Int> = Channel(1);
+        ch <- 9;
+        n = <-ch;
+    }
+    Log(n);
+}

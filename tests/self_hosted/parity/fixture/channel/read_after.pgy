@@ -1,0 +1,8 @@
+// prints 5|9
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 5;
+    select { case v = <-ch: Log(v); default: Log(0); }
+    let v: Int = 9;
+    Log(v);
+}

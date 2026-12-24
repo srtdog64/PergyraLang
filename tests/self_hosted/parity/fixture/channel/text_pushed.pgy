@@ -1,0 +1,11 @@
+// prints pq|r
+func Main() -> Void {
+    let ch: Channel<String> = Channel(2);
+    ch <- Concat("p", "q");
+    ch <- "r";
+    var out: Array<String> = [];
+    ArrayPushOwnedString(out, <-ch);
+    ArrayPushOwnedString(out, <-ch);
+    Log(out[0]); Log(out[1]);
+    ArrayDropOwnedStrings(out);
+}

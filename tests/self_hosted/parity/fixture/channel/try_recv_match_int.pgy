@@ -1,0 +1,13 @@
+// prints 6|none
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    ch <- 6;
+    match TryRecv(ch) {
+        case Some(v): Log(v);
+        case None: Log("none");
+    }
+    match TryRecv(ch) {
+        case Some(v): Log(v);
+        case None: Log("none");
+    }
+}

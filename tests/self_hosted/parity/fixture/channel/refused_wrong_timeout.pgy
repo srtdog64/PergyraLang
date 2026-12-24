@@ -1,0 +1,5 @@
+// unproduced call_arg_type_mismatch
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    Log(SendTimeout(ch, 1, "x"));
+}

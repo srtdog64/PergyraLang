@@ -1,0 +1,6 @@
+// prints after
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    select { case v = <-ch: Log(v); }
+    Log("after");
+}

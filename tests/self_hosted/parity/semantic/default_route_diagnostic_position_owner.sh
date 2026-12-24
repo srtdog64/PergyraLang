@@ -305,11 +305,8 @@ NATIVE_ONLY_STATEMENT_CASES=(
     "parallel_block|3|- surface: parallel block"
     "parallel_let|3|- surface: parallel block"
     "nested_parallel|3|- surface: parallel block"
-    "channel_send|3|- surface: channel send"
     "parallel_join_stmt|3|- surface: parallel block"
     "case:llvm_dynamic_scope_capture|264|- surface: parallel block"
-    "case:channel_basic|3|- surface: channel send"
-    "case:select_match_case|3|- surface: channel send"
 )
 for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     IFS='|' read -r name line extra <<<"$row"
@@ -332,7 +329,7 @@ done
 # manifest and DIR lower none, so for these programs the default route prints
 # what native prints (public_capability_manifest_installed_self_host_owner.sh
 # holds the manifest rows too).
-for name in parallel_block channel_send; do
+for name in parallel_block nested_parallel; do
     for mode in --capability-manifest --dir; do
         tag="inspect-$name${mode#--}"
         (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" \

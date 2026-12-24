@@ -1,0 +1,7 @@
+// prints 0
+func Main() -> Void {
+    let ch: Channel<String> = Channel(1);
+    ChannelClose(ch);
+    let s: String = <-ch;
+    Log(StringLength(s));
+}

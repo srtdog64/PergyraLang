@@ -1,0 +1,6 @@
+// unproduced builtin_arg_type_mismatch
+func Main() -> Void {
+    let n: Int = 2;
+    n <- 1;
+    Log(n);
+}

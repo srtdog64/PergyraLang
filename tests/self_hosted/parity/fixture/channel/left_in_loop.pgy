@@ -1,0 +1,10 @@
+// prints a1|a2|end
+func Main() -> Void {
+    for i in 0..3 {
+        let ch: Channel<String> = Channel(2);
+        ch <- Concat("a", ToString(i));
+        ch <- "b";
+        if i > 0 { Log(<-ch); }
+    }
+    Log("end");
+}

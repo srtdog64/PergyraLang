@@ -14,6 +14,33 @@ import os
 import subprocess
 import sys
 
+MODULUS = 268435456
+
+
+def hash_int(value, number):
+    return (value * 131 + number + 2) % MODULUS
+
+
+def hash_text(value, text):
+    data = text.encode("utf-8")
+    value = (value * 131 + len(data)) % MODULUS
+    for byte in data:
+        value = (value * 131 + byte) % MODULUS
+    return value
+
+
+def digest(graph):
+    # The digest the MIR writer gives a graph. An edited graph carries its own,
+    # so the refusal comes from the route and not from the reader.
+    value = hash_int(hash_int(71, graph["root"]), len(graph["nodes"]))
+    for node in graph["nodes"]:
+        for key in ("kind", "text", "call_target_kind", "call_target_name"):
+            value = hash_text(value, node[key])
+        value = hash_int(value, node["runtime_call_abi_id"])
+        for key in ("left", "right"):
+            value = hash_int(value, -1 if node[key] is None else node[key])
+    return 1073741824 + value
+
 
 def variant(document, path, change):
     """A copy of `document` with `change` applied to the row at `path`."""

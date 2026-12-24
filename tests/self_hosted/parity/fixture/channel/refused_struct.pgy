@@ -1,0 +1,6 @@
+// unproduced anchored_handle_copy
+struct Box { ch: Channel<Int>; }
+func Main() -> Void {
+    let b: Box = Box(Channel(1));
+    Log(1);
+}

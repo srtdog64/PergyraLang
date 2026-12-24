@@ -1,0 +1,7 @@
+// prints xy|122
+func F(ref s: String) -> Int { Log(s); return StringLength(s); }
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(4);
+    ch <- 1; ch <- 2; ch <- 3;
+    Log((<-ch) * 100 + F("xy") * 10 + (<-ch));
+}

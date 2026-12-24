@@ -1,0 +1,9 @@
+// prints pq
+// leaves 3/1
+func Main() -> Void {
+    let ch: Channel<String> = Channel(2);
+    ch <- Concat("p", "q");
+    var out: Array<String> = [];
+    ArrayPush(out, <-ch);
+    Log(out[0]);
+}

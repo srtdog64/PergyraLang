@@ -1,0 +1,10 @@
+// prints none|mn
+// leaves 3/1
+func Main() -> Void {
+    let ch: Channel<String> = Channel(1);
+    let none: Option<String> = TryRecv(ch);
+    match none { case Some(v): Log(v); case None: Log("none"); }
+    ch <- Concat("m", "n");
+    let some: Option<String> = TryRecv(ch);
+    match some { case Some(v): Log(v); case None: Log("none"); }
+}

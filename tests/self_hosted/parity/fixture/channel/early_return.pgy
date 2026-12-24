@@ -1,0 +1,14 @@
+// prints 2|t1|0
+func Take(n: Int) -> Int {
+    let ch: Channel<String> = Channel(2);
+    ch <- Concat("t", ToString(n));
+    if n > 1 {
+        return n;
+    }
+    Log(<-ch);
+    return ChannelLength(ch);
+}
+func Main() -> Void {
+    Log(Take(2));
+    Log(Take(1));
+}

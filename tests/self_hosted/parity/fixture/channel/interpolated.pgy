@@ -1,0 +1,8 @@
+// prints n=1|v=1
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 1;
+    Log("n=${ChannelLength(ch)}");
+    let v: Int = <-ch;
+    Log("v=${v}");
+}
