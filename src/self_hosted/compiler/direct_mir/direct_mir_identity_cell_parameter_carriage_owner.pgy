@@ -23,7 +23,7 @@ func DirectMirScalarProgramIdentityCellParameterCarriageReady(
     }
     return (cells.nominal_kinds[cell] == "subject" ||
             cells.nominal_kinds[cell] == "vessel") &&
-        carriage == "mutable-identity";
+        (carriage == "mutable-identity" || carriage == "readonly-ref");
 }
 
 func DirectMirScalarProgramIdentityCellParameterReady(
