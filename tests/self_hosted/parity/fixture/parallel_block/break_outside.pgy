@@ -1,0 +1,18 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var a: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        parallel {
+            {
+                a = a + 1;
+                break;
+            }
+            {
+                i = 5;
+            }
+        }
+        i = i + 1;
+    }
+    Log(a);
+}

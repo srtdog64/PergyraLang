@@ -1,0 +1,72 @@
+// C calls from normalized Channel facts on the inline Channel<Int|String>
+// runtime. A channel operand is the pointer itself. A send copies a String
+// value, so a fresh value the owned-temporary owner retires is freed after the
+// call. A String receive returns the stored copy, which the caller owns.
+import "direct_mir_scalar_program_element_collection_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
+
+// The call of one operation with its lane, channel, value and time limit.
+func DirectMirScalarProgramCChannelCall(ref runtime: CollectionChannelRuntimeFact, operation: String,
+    channel: String, value: String, limit: String) -> String {
+    var arguments: String = "";
+    if CollectionChannelRuntimeTakesLane(operation) { arguments = CollectionChannelRuntimeCLane() + ", "; }
+    arguments = arguments + channel;
+    if value != "" { arguments = arguments + ", " + value; }
+    if limit != "" { arguments = arguments + ", (uint64_t)(" + limit + ")"; }
+    return CollectionChannelRuntimeCFunction(runtime, operation) + "(" + arguments + ")";
+}
+
+func DirectMirScalarProgramCChannelExpressionAt(
+    ref facts: DirectMirScalarProgramExpressionSet, ref enums: DirectMirScalarProgramReferencedEnumFact,
+    node: Int, arguments: Array<String>, retire: Int
+) -> Option<String> {
+    let kind: Int = facts.node_kinds[node];
+    let operation: String = DirectMirScalarProgramChannelOperation(kind);
+    if operation == "" { return None; }
+    let sending: Bool = DirectMirScalarProgramChannelSendingKind(kind);
+    if !DirectMirScalarProgramElementCollectionNodeReady(facts, node) || DirectMirOwnedExpressionLeftEdgeRetires(retire) ||
+        (DirectMirOwnedExpressionRightEdgeRetires(retire) && !sending) {
+        Die("direct MIR scalar C Channel facts are invalid");
+    }
+    let rows: Array<Int> = DirectMirScalarProgramElementCollectionArgumentRows(facts, node);
+    if ArrayLength(rows) != ArrayLength(arguments) { Die("direct MIR scalar C Channel operands are invalid"); }
+    let runtime: CollectionChannelRuntimeFact = CollectionChannelRuntimeFactFromTypeName(
+        DirectMirScalarProgramElementCollectionNodeType(facts, node));
+    if !runtime.ok { Die("direct MIR scalar C Channel ABI is invalid"); }
+    if operation == "Channel" {
+        return Some(CollectionChannelRuntimeCFunction(runtime, operation) + "((int32_t)(" + arguments[0] + "))");
+    }
+    let result_type: String = facts.node_types[node];
+    let stem: String = "pgy_channel_" + ToString(node);
+    if operation == "Channel_TryRecv" || operation == "Channel_RecvTimeout" {
+        var limit: String = "";
+        if operation == "Channel_RecvTimeout" { limit = Concat("", arguments[1]); }
+        return Some("({ " + runtime.element_c_type + " " + stem + "_item = 0; bool " + stem + "_got = " +
+            DirectMirScalarProgramCChannelCall(runtime, operation, arguments[0], "&" + stem + "_item", limit) + "; " +
+            stem + "_got ? " + DirectMirScalarProgramCTaggedWrapperValue(enums, result_type, 0, runtime.element_type, stem + "_item") + " : " +
+            DirectMirScalarProgramCTaggedWrapperValue(enums, result_type, 1, "", "") + "; })");
+    }
+    if !sending { return Some(DirectMirScalarProgramCChannelCall(runtime, operation, arguments[0], "", "")); }
+    var value: String = "(" + runtime.element_c_type + ")(" + arguments[1] + ")";
+    var before: String = "";
+    var after: String = "";
+    if DirectMirOwnedExpressionRightEdgeRetires(retire) {
+        before = "const char *" + stem + "_text = " + arguments[1] + "; ";
+        value = "(" + runtime.element_c_type + ")" + stem + "_text";
+        after = DirectMirScalarProgramCTextRelease(stem + "_text") + "; ";
+    }
+    var limit: String = "";
+    if DirectMirScalarProgramChannelNaryKind(kind) { limit = Concat("", arguments[2]); }
+    let call: String = DirectMirScalarProgramCChannelCall(runtime, operation, arguments[0], value, limit);
+    if operation == "Channel_TrySendStatus" || operation == "Channel_SendTimeoutStatus" {
+        return Some("({ " + before + "PgyOption_Bool " + stem + "_status = " + call + "; " + after + stem +
+            "_status.tag == PgyOptionSome ? " +
+            DirectMirScalarProgramCTaggedWrapperValue(enums, result_type, 0, "Bool", stem + "_status.value") + " : " +
+            DirectMirScalarProgramCTaggedWrapperValue(enums, result_type, 1, "", "") + "; })");
+    }
+    if operation == "Channel_Send" { return Some("({ " + before + "(void)" + call + "; " + after + "(void)0; })"); }
+    if before == "" { return Some(call); }
+    return Some("({ " + before + "bool " + stem + "_sent = " + call + "; " + after + stem + "_sent; })");
+}

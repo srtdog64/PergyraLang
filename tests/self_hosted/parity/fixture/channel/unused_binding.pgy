@@ -1,0 +1,7 @@
+// prints got|0
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 1;
+    select { case v = <-ch: Log("got"); default: Log("none"); }
+    Log(ChannelLength(ch));
+}

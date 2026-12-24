@@ -51,12 +51,12 @@ func DirectMirIdentityCellCallParameterReady(
             plan, routine, ordinal);
 }
 
-// Every use of the receiver must be a field read. A copied String uses
-// the existing snapshot owner. The receiver itself cannot cross a call,
-// be captured, or be the result, including through a n-ary operand.
+// Every use of the receiver must be a field read, or a call that only reads
+// it. A copied String uses the existing snapshot owner. The receiver itself
+// cannot be captured or be the result, including through a n-ary operand.
 func DirectMirIdentityCellReceiverReadGraph(
     ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet,
-    graph: Int, cell: Int
+    graph: Int, cell: Int, inout asked: Array<Int>
 ) -> Bool {
     if graph == -1 || graph == DirectMirScalarCfgVoidReturnExpressionRow() { return true; }
     if graph < 0 || graph >= ArrayLength(facts.graph_roots) { return false; }
@@ -74,8 +74,13 @@ func DirectMirIdentityCellReceiverReadGraph(
         while ordinal < args.count {
             let source: Int = DirectMirScalarProgramArgumentViewAt(facts, args, ordinal);
             if source < start || source >= node { return false; }
-            if facts.node_kinds[source] == DirectMirScalarProgramExprParameter() &&
-                facts.node_parameter_ordinals[source] == 0 {
+            let receiver: Bool = facts.node_kinds[source] == DirectMirScalarProgramExprParameter() &&
+                facts.node_parameter_ordinals[source] == 0;
+            if receiver && kind == DirectMirScalarProgramExprDirectCall() {
+                let callee: Int = facts.node_callable_rows[node];
+                if !DirectMirIdentityCellLentSubject(plan, callee, ordinal) &&
+                    !DirectMirIdentityCellObserverAmong(plan, callee, ordinal, asked) { return false; }
+            } else if receiver {
                 if kind != DirectMirScalarProgramExprIdentityCellMember() || args.count != 1 ||
                     facts.node_lefts[node] != source { return false; }
                 let field_type: String = facts.node_types[node];
@@ -123,12 +128,53 @@ func DirectMirIdentityCellSlotCallReady(
     return DirectMirIdentityCellCallParameterReady(plan, target, ordinal);
 }
 
-// A method that stores nothing, starts no Intent and hands its receiver to
-// no other call.
+// A `ref` parameter of a subject or vessel type.
+func DirectMirIdentityCellLentSubject(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.parameter_counts) || ordinal < 0 ||
+        ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let parameter: Int = plan.routines.parameter_starts[routine] + ordinal;
+    let cell: Int = DirectMirIdentityCellRow(
+        plan.program.logical_record.identity_cells, plan.routines.parameter_types[parameter]);
+    return cell >= 0 && plan.routines.parameter_carriages[parameter] == "readonly-ref" &&
+        (plan.program.logical_record.identity_cells.nominal_kinds[cell] == "subject" ||
+         plan.program.logical_record.identity_cells.nominal_kinds[cell] == "vessel");
+}
+
+// Whether `argument` may be given to a parameter that may change its cell. A
+// subject lent by `ref` is lent on only to methods that read it.
+func DirectMirIdentityCellHandOnReady(
+    ref plan: DirectMirScalarCfgGraphPlan, ref facts: DirectMirScalarProgramExpressionSet,
+    argument: Int, routine: Int, target: Int, ordinal: Int
+) -> Bool {
+    if facts.node_kinds[argument] == DirectMirScalarProgramExprParameter() &&
+        DirectMirIdentityCellLentSubject(plan, routine, facts.node_parameter_ordinals[argument]) &&
+        !DirectMirIdentityCellObserverReady(plan, target, ordinal) { return false; }
+    let parameter: Int = plan.routines.parameter_starts[target] + ordinal;
+    return DirectMirScalarProgramIdentityCellParameterCarriageReady(plan.program.logical_record.identity_cells,
+        plan.routines.parameter_types[parameter], plan.routines.parameter_carriages[parameter]);
+}
+
+// A method that stores nothing, starts no Intent and hands its receiver only
+// to a `ref` parameter or to another such method.
 func DirectMirIdentityCellObserverReady(
     ref plan: DirectMirScalarCfgGraphPlan, target: Int, ordinal: Int
 ) -> Bool {
+    var asked: Array<Int> = [];
+    return DirectMirIdentityCellObserverAmong(plan, target, ordinal, asked);
+}
+
+// `asked` holds the methods this question already covers: one of them that
+// changes its receiver answers for all.
+func DirectMirIdentityCellObserverAmong(
+    ref plan: DirectMirScalarCfgGraphPlan, target: Int, ordinal: Int, inout asked: Array<Int>
+) -> Bool {
     if !DirectMirIdentityCellReceiverParameterReady(plan, target, ordinal) { return false; }
+    var earlier: Int = 0;
+    while earlier < ArrayLength(asked) {
+        if asked[earlier] == target { return true; }
+        earlier = earlier + 1;
+    }
+    ArrayPush(asked, target);
     let subject_row: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
         plan.routines.parameter_types[plan.routines.parameter_starts[target]]);
     var other: Int = 1;
@@ -144,18 +190,18 @@ func DirectMirIdentityCellObserverReady(
         if kind == DirectMirScalarCfgOpIdentityCellStore() || DirectMirScalarCfgOpIsIntent(kind) ||
             MirCompoundAssignmentPlanOperation(kind) > 0 ||
             !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
-                plan.program.operation_expression_rows[operation], subject_row) ||
+                plan.program.operation_expression_rows[operation], subject_row, asked) ||
             !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
-                plan.program.operation_secondary_expression_rows[operation], subject_row) { return false; }
+                plan.program.operation_secondary_expression_rows[operation], subject_row, asked) { return false; }
         operation = operation + 1;
     }
     var block: Int = plan.routines.block_starts[target];
     let block_end: Int = block + plan.routines.block_counts[target];
     while block < block_end {
         if !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
-                plan.program.block_condition_expression_rows[block], subject_row) ||
+                plan.program.block_condition_expression_rows[block], subject_row, asked) ||
             !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
-                plan.program.block_return_expression_rows[block], subject_row) { return false; }
+                plan.program.block_return_expression_rows[block], subject_row, asked) { return false; }
         block = block + 1;
     }
     return true;

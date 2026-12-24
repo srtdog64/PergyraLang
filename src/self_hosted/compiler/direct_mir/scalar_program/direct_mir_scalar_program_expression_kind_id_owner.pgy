@@ -79,5 +79,5 @@ func DirectMirScalarProgramFreshStringExpressionKind(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprCharAtN() ||
         kind == DirectMirScalarProgramExprStringJoin() ||
         kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprReadStdin() || kind == DirectMirScalarProgramExprLibraryTextCall() || kind == DirectMirScalarProgramExprTaskAwaitText() ||
-        kind == DirectMirScalarProgramExprQueuePopString();
+        kind == DirectMirScalarProgramExprQueuePopString() || kind == DirectMirScalarProgramExprChannelReceiveString();
 }

@@ -1,0 +1,7 @@
+// prints 5
+func Parallel_Arm_0(n: Int) -> Int {
+    return n + 1;
+}
+func Main() -> Void {
+    Log(Parallel_Arm_0(4));
+}

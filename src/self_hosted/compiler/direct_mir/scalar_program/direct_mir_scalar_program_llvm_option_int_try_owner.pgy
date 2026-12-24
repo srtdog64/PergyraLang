@@ -48,7 +48,7 @@ func DirectMirScalarProgramLlvmOptionIntTryDefinition(
     output = Concat(output, ", label %pgy.try.none.");
     output = Concat(output, Concat(suffix, "\n"));
     output = Concat(output, Concat("pgy.try.none.", Concat(suffix, ":\n")));
-    output = output + DirectMirScalarProgramLlvmTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, none_name, "");
+    output = output + DirectMirScalarProgramLlvmTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, none_name, "", "");
     // The early return is a routine exit: it frees the routine region.
     output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, true), "  ret "));
     output = Concat(output, wrapper_type);

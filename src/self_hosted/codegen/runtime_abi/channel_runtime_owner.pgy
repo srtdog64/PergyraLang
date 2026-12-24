@@ -1,0 +1,109 @@
+// Channel<T> runtime ABI projection from canonical type facts. A general-route
+// channel value is a pointer to one runtime channel: the constructor allocates
+// it and the last owner drops it, so a second name for the pointer still
+// reaches the one mutex. The two payloads the runtime instantiates are Int and
+// String. A String send copies its text; a String receive hands the stored
+// copy to the caller.
+import "../../semantic/ast_type_name_canonical_owner.pgy";
+
+struct CollectionChannelRuntimeFact {
+    ok: Bool;
+    type_name: String;
+    element_type: String;
+    element_c_type: String;
+    element_llvm_type: String;
+    c_value_type: String;
+    string_elements: Bool;
+}
+
+func CollectionChannelRuntimeFactFromTypeName(type_name: String) -> CollectionChannelRuntimeFact {
+    let missing: CollectionChannelRuntimeFact = CollectionChannelRuntimeFact(false, "", "", "", "", "", false);
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if !shape.ok || shape.nominal_base_name != "Channel" ||
+        ArrayLength(shape.actual_type_names) != 1 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return missing; }
+    let element: String = shape.actual_type_names[0];
+    if element == "Int" {
+        return CollectionChannelRuntimeFact(true, shape.canonical_name, element, "int32_t", "i32", "PgyChannel_Int *", false);
+    }
+    if element == "String" {
+        return CollectionChannelRuntimeFact(true, shape.canonical_name, element, "char *", "ptr", "PgyChannel_String *", true);
+    }
+    return missing;
+}
+
+func CollectionChannelRuntimeTypeReady(type_name: String) -> Bool {
+    return StringIndexOf(type_name, "Channel") >= 0 && CollectionChannelRuntimeFactFromTypeName(type_name).ok;
+}
+
+// The word each operation has in the runtime's function names, or "".
+func CollectionChannelRuntimeWord(operation: String) -> String {
+    if operation == "Channel" { return "new"; }
+    if operation == "Channel_Send" { return "send"; }
+    if operation == "Channel_TrySend" { return "try_send"; }
+    if operation == "Channel_TrySendStatus" { return "try_send_status"; }
+    if operation == "Channel_SendTimeout" { return "send_timeout"; }
+    if operation == "Channel_SendTimeoutStatus" { return "send_timeout_status"; }
+    if operation == "Channel_Receive" { return "recv_val"; }
+    if operation == "Channel_TryRecv" { return "try_recv"; }
+    if operation == "Channel_RecvTimeout" { return "recv_timeout"; }
+    if operation == "Channel_Close" { return "close"; }
+    if operation == "Channel_Ready" { return "ready"; }
+    if operation == "Channel_Full" { return "full"; }
+    if operation == "Channel_Closed" { return "closed"; }
+    if operation == "Channel_Length" { return "length"; }
+    if operation == "Channel_Capacity" { return "capacity"; }
+    if operation == "Channel_Space" { return "space"; }
+    if operation == "Channel_Drop" { return "drop"; }
+    return "";
+}
+
+// A send or a receive crosses the execution lane boundary and names its lane.
+func CollectionChannelRuntimeTakesLane(operation: String) -> Bool {
+    return operation == "Channel_Send" || operation == "Channel_TrySend" || operation == "Channel_TrySendStatus" ||
+        operation == "Channel_SendTimeout" || operation == "Channel_SendTimeoutStatus" ||
+        operation == "Channel_Receive" || operation == "Channel_TryRecv" || operation == "Channel_RecvTimeout";
+}
+
+func CollectionChannelRuntimeCFunction(fact: CollectionChannelRuntimeFact, operation: String) -> String {
+    let word: String = CollectionChannelRuntimeWord(operation);
+    if !fact.ok || word == "" { Die("Channel runtime ABI fact is missing: " + operation); }
+    if CollectionChannelRuntimeTakesLane(operation) { return "pgy_lane_channel_" + word + "_" + fact.element_type; }
+    return "pgy_channel_" + word + "_" + fact.element_type;
+}
+
+// The lane a source channel operation runs on: PGY_LANE_PINNED_ZONE.
+func CollectionChannelRuntimeCLane() -> String { return "PGY_LANE_PINNED_ZONE"; }
+func CollectionChannelRuntimeLlvmLane() -> String { return "i32 2"; }
+
+func CollectionChannelLlvmStorageType() -> String { return "ptr"; }
+
+// The linked runtime returns the two Option<Bool> forms as a code: -1 for
+// None, else the Bool.
+func CollectionChannelLlvmFunction(fact: CollectionChannelRuntimeFact, operation: String) -> String {
+    let name: String = CollectionChannelRuntimeCFunction(fact, operation);
+    if operation == "Channel_TrySendStatus" || operation == "Channel_SendTimeoutStatus" {
+        return "pgy_lane_channel_" + CollectionChannelRuntimeWord(operation) + "_code_" + fact.element_type;
+    }
+    return name;
+}
+
+func CollectionChannelLlvmDeclaration(fact: CollectionChannelRuntimeFact, operation: String) -> String {
+    let name: String = CollectionChannelLlvmFunction(fact, operation);
+    if operation == "Channel" { return "declare ptr @" + name + "(i32)\n"; }
+    if operation == "Channel_Drop" || operation == "Channel_Close" { return "declare void @" + name + "(ptr)\n"; }
+    if operation == "Channel_Ready" || operation == "Channel_Full" || operation == "Channel_Closed" {
+        return "declare zeroext i1 @" + name + "(ptr)\n";
+    }
+    if operation == "Channel_Length" || operation == "Channel_Capacity" || operation == "Channel_Space" {
+        return "declare i32 @" + name + "(ptr)\n";
+    }
+    if operation == "Channel_Receive" { return "declare " + fact.element_llvm_type + " @" + name + "(i32, ptr)\n"; }
+    if operation == "Channel_TryRecv" { return "declare zeroext i1 @" + name + "(i32, ptr, ptr)\n"; }
+    if operation == "Channel_RecvTimeout" { return "declare zeroext i1 @" + name + "(i32, ptr, ptr, i64)\n"; }
+    var result: String = "zeroext i1";
+    if operation == "Channel_TrySendStatus" || operation == "Channel_SendTimeoutStatus" { result = "i32"; }
+    var parameters: String = "i32, ptr, " + fact.element_llvm_type;
+    if operation == "Channel_SendTimeout" || operation == "Channel_SendTimeoutStatus" { parameters = parameters + ", i64"; }
+    return "declare " + result + " @" + name + "(" + parameters + ")\n";
+}

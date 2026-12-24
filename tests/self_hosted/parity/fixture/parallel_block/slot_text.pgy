@@ -1,0 +1,7 @@
+// prints xy|3
+// leaves 3/1
+func Main() -> Void {
+    let a: Slot<String> = ClaimSlot<String>(); var n: Int = 0;
+    parallel { { Write(a, Concat("x", "y")); } { n = 3; } }
+    Log(Read(a)); Log(n); Release(a);
+}

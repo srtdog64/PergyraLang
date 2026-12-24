@@ -1,0 +1,9 @@
+// prints klm|kl|klm
+func Main() -> Void {
+    let ch: Channel<String> = Channel(2);
+    var s: String = Concat("k", "l");
+    ch <- s;
+    s = Concat(s, "m");
+    ch <- s;
+    Log(s); Log(<-ch); Log(<-ch);
+}

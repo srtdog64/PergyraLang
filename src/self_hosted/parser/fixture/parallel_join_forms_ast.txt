@@ -5,13 +5,13 @@ Program:
     Body:
       Block:
         Let: xs : Array<Int: Int> = [2]
-        Parallel:
+        Parallel: x in xs join with all
           Block:
             Log(x)
-        Parallel:
+        Parallel: i in 0..3 join with all
           Block:
             Log(i)
-        Parallel:
+        Parallel: i in 0..2 join with any
           Block:
         Let: total : Int = parallel {...}
         Let: prod : Int = parallel {...}

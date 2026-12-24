@@ -1,0 +1,7 @@
+// unproduced undefined_function
+func Two(n: Int) -> Int {
+    return n * 2;
+}
+func Main() -> Void {
+    Parallel_Run(Two(4) + Two(5));
+}

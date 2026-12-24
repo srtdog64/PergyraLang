@@ -1,0 +1,24 @@
+// prints 11
+async func T(n: Int) -> Int {
+    return n * 2;
+}
+async func Go() -> Int {
+    let f: Future<Int> = spawn T(4);
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = 1;
+        }
+        {
+            b = 2;
+        }
+    }
+    let r: Int = await f;
+    return r + a + b;
+}
+async func Main() -> Void {
+    let go: Future<Int> = spawn Go();
+    let r: Int = await go;
+    Log(r);
+}

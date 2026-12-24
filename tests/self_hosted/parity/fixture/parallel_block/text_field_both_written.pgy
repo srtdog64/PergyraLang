@@ -1,0 +1,21 @@
+// unproduced statement_native_pipeline_only
+subject Page {
+    var title: String;
+    var n: Int;
+    func Rename(self, t: String) -> Void {
+        self.title = Concat(self.title, t);
+    }
+}
+func Main() -> Void {
+    let p: Page = Page(Concat("a", "b"), 1);
+    let q: Page = Page("q", 1);
+    parallel {
+        {
+            p.Rename("c");
+        }
+        {
+            q.Rename(p.title);
+        }
+    }
+    Log(p.title);
+}

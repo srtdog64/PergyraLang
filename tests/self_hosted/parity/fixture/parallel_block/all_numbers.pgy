@@ -1,0 +1,6 @@
+// prints 5|3|5.000000|true
+func Main() -> Void {
+    var a: Int = 1; var b: Long = 2L; var d: Double = 2.5; var e: Bool = false;
+    parallel { { a = 5; b = b + 1L; } { d = d + d; } { e = !e; } }
+    Log(a); Log(b); Log(d); Log(e);
+}

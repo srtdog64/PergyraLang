@@ -53,7 +53,7 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
     }
     if DirectMirScalarProgramReadonlyStringTargetAt(
             routines, callable, argument) { return value; }
-    if routines.parameter_carriages[parameter_row] == "readonly-ref" && (DirectMirScalarProgramCollectionHandleTypeReady(
+    if routines.parameter_carriages[parameter_row] == "readonly-ref" && (DirectMirScalarProgramReadonlyHandleTypeReady(
             routines.parameter_types[parameter_row]) ||
         DirectMirScalarProgramReadonlyValueTypeSupported(routines.parameter_types[parameter_row]) ||
         DirectMirScalarProgramResourceSlotAbiRow(plan.program.resource_slot, routines.parameter_types[parameter_row]) >= 0) { return value; }

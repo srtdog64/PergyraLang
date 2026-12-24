@@ -1,0 +1,5 @@
+// prints none
+func Main() -> Void {
+    let a: Channel<Int> = Channel(1);
+    select { case v = <-a: Log(v); default: Log("none"); }
+}

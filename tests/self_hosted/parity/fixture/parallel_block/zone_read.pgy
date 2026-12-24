@@ -1,0 +1,30 @@
+// prints 3|3
+subject Lamp {
+    var on: Bool;
+    var n: Int;
+    func Flip(self) -> Void {
+        self.on = !self.on;
+        self.n = self.n + 1;
+    }
+}
+zone Room {
+    subject slot lamp: Lamp authority lamp
+}
+func Main() -> Void {
+    let l: Lamp = Lamp(true, 3);
+    let r: Room = Room(Clone(l));
+    var k: Int = 0;
+    var j: Int = 0;
+    parallel {
+        {
+            if r.lamp.on {
+                k = r.lamp.n;
+            }
+        }
+        {
+            j = r.lamp.n;
+        }
+    }
+    Log(k);
+    Log(j);
+}

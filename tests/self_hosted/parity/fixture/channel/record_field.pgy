@@ -1,0 +1,7 @@
+// unproduced ast_artifact_invalid
+struct Box { ch: Channel<Int>; }
+func Main() -> Void {
+    let b: Box = Box(Channel(4));
+    b.ch <- 1;
+    Log(<-b.ch);
+}

@@ -1,0 +1,8 @@
+// prints 1|2|1|false|true|false|true
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 1;
+    Log(ChannelLength(ch)); Log(ChannelCapacity(ch)); Log(ChannelSpace(ch)); Log(ChannelFull(ch)); Log(ChannelReady(ch)); Log(ChannelClosed(ch));
+    ch <- 2;
+    Log(ChannelFull(ch));
+}

@@ -1,0 +1,10 @@
+// prints 0|1|2
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 3 {
+        let ch: Channel<Int> = Channel(2);
+        ch <- i;
+        Log(<-ch);
+        i = i + 1;
+    }
+}

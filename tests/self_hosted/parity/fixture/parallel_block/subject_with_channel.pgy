@@ -1,0 +1,30 @@
+// prints 4950
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void {
+        self.n = self.n + k;
+    }
+    func Get(self) -> Int {
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Get() * 2;
+    }
+}
+func Main() -> Void {
+    let c: Counter = Counter(0);
+    let ch: Channel<Int> = Channel(2);
+    parallel {
+        {
+            for i in 0..100 {
+                ch <- i;
+            }
+        }
+        {
+            for j in 0..100 {
+                c.Add(<- ch);
+            }
+        }
+    }
+    Log(c.n);
+}

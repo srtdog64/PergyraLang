@@ -1,0 +1,16 @@
+// prints 2|4
+func Main() -> Void {
+    let a: String = Concat("a", "1");
+    var n: Int = 0;
+    var k: Int = 0;
+    parallel {
+        {
+            n = StringLength(a);
+        }
+        {
+            k = StringLength(Concat(a, a));
+        }
+    }
+    Log(n);
+    Log(k);
+}

@@ -1,0 +1,20 @@
+// prints 4|2
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            var m: HashMap<String, Int> = MapNew();
+            MapSet(m, "k", 4);
+            a = MapGet(m, "k");
+        }
+        {
+            var s: Set<Int> = SetNew();
+            SetAdd(s, 1);
+            SetAdd(s, 2);
+            b = SetSize(s);
+        }
+    }
+    Log(a);
+    Log(b);
+}

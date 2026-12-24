@@ -1,0 +1,18 @@
+// prints a1!?|2
+// leaves 7/2
+func Main() -> Void {
+    var a: String = Concat("a", "1");
+    let b: String = Concat("b", "2");
+    var n: Int = 0;
+    parallel {
+        {
+            a = Concat(a, "!");
+            a = Concat(a, "?");
+        }
+        {
+            n = StringLength(b);
+        }
+    }
+    Log(a);
+    Log(n);
+}

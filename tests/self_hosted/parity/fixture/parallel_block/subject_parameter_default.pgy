@@ -1,0 +1,30 @@
+// prints 1|6
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void {
+        self.n = self.n + k;
+    }
+    func Get(self) -> Int {
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Get() * 2;
+    }
+}
+func Both(c: Counter) -> Void {
+    var b: Int = 0;
+    parallel {
+        {
+            c.Add(2);
+        }
+        {
+            b = 1;
+        }
+    }
+    Log(b);
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    Both(c);
+    Log(c.n);
+}

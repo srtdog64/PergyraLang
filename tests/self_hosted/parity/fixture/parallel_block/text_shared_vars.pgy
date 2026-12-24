@@ -1,0 +1,7 @@
+// prints a1!|a1?
+// leaves 11/3
+func Main() -> Void {
+    var a: String = Concat("a", "1"); var b: String = a;
+    parallel { { a = Concat(a, "!"); } { b = Concat(b, "?"); } }
+    Log(a); Log(b);
+}

@@ -1,0 +1,33 @@
+// prints 4|5|4|4
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void {
+        self.n = self.n + k;
+    }
+    func Get(self) -> Int {
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Get() * 2;
+    }
+}
+func Both(c: Counter, d: Counter) -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = c.Get();
+        }
+        {
+            b = d.n;
+        }
+    }
+    Log(a);
+    Log(b);
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    let e: Counter = Counter(5);
+    Both(c, e);
+    Both(c, c);
+}

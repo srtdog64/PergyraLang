@@ -55,13 +55,6 @@ Length|a type-table row for the .Length member; neither route declares a callabl
 # when the default route accepts it, drop it from
 # native_pipeline_only_builtin_owner.pgy, and lower NATIVE_ONLY_PINNED.
 NATIVE_ONLY_ROWS='
-ChannelCapacity|the default route has no channel runtime (a <- send or receive is refused)
-ChannelClose|the default route has no channel runtime (a <- send or receive is refused)
-ChannelClosed|the default route has no channel runtime (a <- send or receive is refused)
-ChannelFull|the default route has no channel runtime (a <- send or receive is refused)
-ChannelLength|the default route has no channel runtime (a <- send or receive is refused)
-ChannelReady|the default route has no channel runtime (a <- send or receive is refused)
-ChannelSpace|the default route has no channel runtime (a <- send or receive is refused)
 ClaimQubit|experimental qubit surface; the default route has no qubit runtime
 CooldownNew|untyped state tool (native types it Unknown); no default-route runtime
 FsmNew|untyped state tool (native types it Unknown); no default-route runtime
@@ -82,11 +75,9 @@ LogRaw|the default route has no raw log runtime; it reported an undefined functi
 Measure|experimental qubit surface; the default route has no qubit runtime
 QubitState|experimental qubit surface; the default route has no qubit runtime
 ReadLine|the default route has no line-read runtime (ReadStdin reads a byte count); it reported an undefined function
-SendTimeout|the default route has no channel runtime (a <- send or receive is refused)
 TimerNew|untyped state tool (native types it Unknown); no default-route runtime
-TrySend|the default route has no channel runtime (a <- send or receive is refused)
 '
-NATIVE_ONLY_PINNED=30
+NATIVE_ONLY_PINNED=21
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 pgy_require_runnable_binary_here "$LABEL" "$PGY" || exit 1

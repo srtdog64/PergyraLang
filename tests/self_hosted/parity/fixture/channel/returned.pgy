@@ -1,0 +1,10 @@
+// unproduced anchored_handle_copy
+func Make() -> Channel<Int> {
+    let ch: Channel<Int> = Channel(4);
+    return ch;
+}
+func Main() -> Void {
+    let ch: Channel<Int> = Make();
+    ch <- 1;
+    Log(<-ch);
+}

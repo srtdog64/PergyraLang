@@ -1,0 +1,11 @@
+// prints 8
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void { self.n = self.n + k; }
+    func Get(self) -> Int { return self.n; }
+    func Twice(self) -> Int { return self.Get() * 2; }
+}
+func Look(ref c: Counter) -> Int { return c.Twice(); }
+func Main() -> Void {
+    let c: Counter = Counter(4); Log(Look(c));
+}

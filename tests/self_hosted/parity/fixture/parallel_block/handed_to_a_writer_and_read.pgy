@@ -1,0 +1,13 @@
+// unproduced statement_native_pipeline_only
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void { self.n = self.n + k; }
+    func Get(self) -> Int { return self.n; }
+    func Twice(self) -> Int { return self.Get() * 2; }
+}
+func Poke(c: Counter) -> Void { c.n = 9; }
+func Main() -> Void {
+    let c: Counter = Counter(1); var k: Int = 0;
+    parallel { { Poke(c); } { k = c.n; } }
+    Log(c.n); Log(k);
+}

@@ -289,6 +289,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   structured source-flow completion obligations for affine future handles.
 - `src/self_hosted/semantic/ast_future_lifecycle_binding_owner.pgy` --
   ephemeral lexical future identities and expression transfer joins.
+- `src/self_hosted/semantic/ast_channel_identity_verdict_owner.pgy` -- one
+  binding per channel: no copy, return, field or element names it, and only an
+  arm of a `parallel` block takes one as a `ref` parameter.
 - `src/self_hosted/semantic/ast_future_storage_admission_owner.pgy` --
   aggregate, nominal-field, enum-payload, and callable-boundary refusal for
   physically stored affine Future/RemoteFuture handles.
@@ -1563,6 +1566,17 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   with a value, slot assignments and pin blocks as claims, `Write` and `Read`
   calls on the named slot; a program whose views break the pin rules stays as
   written and is refused by its consumers
+- `src/self_hosted/hir/channel_surface_lowering_owner.pgy` -- channel sends,
+  receives and `select` written as channel calls and branches before the
+  semantic owners run.
+- `src/self_hosted/hir/parallel_surface_capture_owner.pgy` -- what an arm of a
+  `parallel` block takes from the function around it, as which parameter, and
+  which arms may run at once.
+- `src/self_hosted/hir/parallel_surface_lowering_owner.pgy` -- each arm of a
+  `parallel` block as a function of its own, and the block as the one call
+  that runs them.
+- `src/self_hosted/parser/stmt_channel_owner.pgy` -- the tree rows of `ch <- v;`
+  and `<-ch;`.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
   inventory and cursor expectation boundary.
 - `src/self_hosted/hir/ast_text_arena_projection_owner.pgy` -- single
@@ -2597,6 +2611,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/codegen/runtime_abi/task_call_runtime_owner.pgy` -- names,
   symbols and call shapes of the runtime calls that start, await and cancel a
   task and run the worker pool.
+- `src/self_hosted/codegen/runtime_abi/channel_runtime_owner.pgy` -- symbols,
+  payloads and call shapes of the channel runtime.
 - `src/self_hosted/codegen/runtime_abi/library_call_runtime_owner.pgy` --
   names, symbols and call shapes of the runtime library functions that one
   source builtin calls over scalar values.
@@ -3773,8 +3789,30 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- a formal that takes over a task handle.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_expression_kind_owner.pgy`
   -- expression identities of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_channel_expression_kind_owner.pgy`
+  -- the expression kind of each channel operation.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_channel_owner.pgy`
+  -- C text of the channel operations.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_channel_owner.pgy`
+  -- LLVM text of the channel operations and of the module's helpers for the
+  ones that answer an Option.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_channel_identity_owner.pgy`
+  -- a channel local has one definition, and only channel operations name it.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_owner.pgy`
   -- signature, admission and readiness of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_parallel_run_owner.pgy`
+  -- the arms a parallel run lists, and their graph nodes folded into it.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy`
+  -- the routines a parallel run starts, and what its arms may take at once.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_block_owner.pgy`
+  -- the start and run function of each arm, and the function that starts the
+  arms and waits for them.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_formals_owner.pgy`
+  -- the declaration and name of each formal of an emitted routine.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_routine_formals_owner.pgy`
+  -- the C declaration of each formal, with its release modes.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_llvm_routine_formals_owner.pgy`
+  -- the LLVM type and name of each formal, with its release modes.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_projection_owner.pgy`
   -- C and LLVM text of an admitted spawn, await or cancel.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_task_spawn_identity_owner.pgy`

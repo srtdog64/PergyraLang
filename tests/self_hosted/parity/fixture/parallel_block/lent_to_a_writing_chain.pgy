@@ -1,0 +1,18 @@
+// refused direct MIR scalar terminal return is invalid
+subject Counter {
+    var n: Int;
+    func Bump(self) -> Int {
+        self.n = self.n + 1;
+        return self.n;
+    }
+    func Twice(self) -> Int {
+        return self.Bump() * 2;
+    }
+}
+func Look(ref c: Counter) -> Int {
+    return c.Twice();
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    Log(Look(c));
+}

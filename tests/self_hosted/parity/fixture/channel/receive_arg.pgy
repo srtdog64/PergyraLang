@@ -1,0 +1,7 @@
+// prints 10
+func Twice(n: Int) -> Int { return n * 2; }
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(4);
+    ch <- 5;
+    Log(Twice(<-ch));
+}

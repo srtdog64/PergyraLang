@@ -1,0 +1,19 @@
+// prints 3000|6000
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    var i: Int = 0;
+    while i < 3000 {
+        parallel {
+            {
+                a = a + 1;
+            }
+            {
+                b = b + 2;
+            }
+        }
+        i = i + 1;
+    }
+    Log(a);
+    Log(b);
+}

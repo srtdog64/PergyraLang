@@ -34,7 +34,7 @@ func DirectMirScalarProgramCOptionIntTryDefinition(
     // The early return is a routine exit: it frees the routine region.
     output = output + "    if (" + temporary + ".tag != 0) {\n";
     output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, false), "        return "));
-    output = output + DirectMirScalarProgramCTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, "") + ";\n    }\n    ";
+    output = output + DirectMirScalarProgramCTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, "", "") + ";\n    }\n    ";
     output = Concat(output, DirectMirScalarCfgCLocal(plan, result));
     return output + " = " + temporary + "." + DirectMirScalarProgramCPayloadEnumVariantFieldName(0) + "._0;\n";
 }

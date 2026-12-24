@@ -131,44 +131,48 @@ func DirectMirScalarProgramLlvmTaggedVariantAt(
         "  " + result + " = select i1 " + held + ", " + payload + " " + result + ".payload, " + payload + " " + right + "\n", result);
 }
 
-// The enum row of wrapper `type_name` whose variant `ordinal` holds a text, or
-// nothing when `payload` is "".
+// The enum row of wrapper `type_name` whose variant `ordinal` holds one value
+// of `payload_type`, or nothing when that is "".
 func DirectMirScalarProgramTaggedWrapperValueRow(
-    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, payload: String
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, payload_type: String
 ) -> Int {
     let row: Int = DirectMirScalarProgramReferencedEnumRow(enums, type_name);
     if row >= 0 && enums.declaration_rows[row] < 0 && ordinal < enums.variant_counts[row] {
         let variant: Int = enums.variant_starts[row] + ordinal;
         let held: Int = enums.variant_param_counts[variant];
-        if payload == "" && held == 0 { return row; }
-        if payload != "" && held == 1 && enums.variant_param_types[enums.variant_param_type_starts[variant]] ==
-            CompilerAbiLayoutStringTypeName() { return row; }
+        if payload_type == "" && held == 0 { return row; }
+        if payload_type != "" && held == 1 &&
+            enums.variant_param_types[enums.variant_param_type_starts[variant]] == payload_type { return row; }
     }
     Die("direct MIR scalar program cannot build a " + type_name);
     return -1;
 }
 
 func DirectMirScalarProgramCTaggedWrapperValue(
-    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, payload: String
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, payload_type: String, payload: String
 ) -> String {
-    let row: Int = DirectMirScalarProgramTaggedWrapperValueRow(enums, type_name, ordinal, payload);
+    let row: Int = DirectMirScalarProgramTaggedWrapperValueRow(enums, type_name, ordinal, payload_type);
     let tagged: String = "((" + DirectMirScalarProgramCPayloadEnumTypeNameAt(row) + ") { .tag = (" +
         DirectMirScalarProgramCPayloadEnumTagTypeNameAt(row) + ") " + ToString(ordinal);
     if payload == "" { return tagged + " })"; }
     return tagged + ", ." + DirectMirScalarProgramCPayloadEnumVariantFieldName(ordinal) + " = { ._0 = " + payload + " } })";
 }
 
-// The instructions that leave the value in `result`.
+// The instructions that leave the value in `result`. `payload` has the type
+// the wrapper stores: an i32 where it keeps an Int in 32 bits.
 func DirectMirScalarProgramLlvmTaggedWrapperValue(
-    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, result: String, payload: String
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, ordinal: Int, result: String,
+    payload_type: String, payload: String
 ) -> String {
-    let row: Int = DirectMirScalarProgramTaggedWrapperValueRow(enums, type_name, ordinal, payload);
+    let row: Int = DirectMirScalarProgramTaggedWrapperValueRow(enums, type_name, ordinal, payload_type);
     let t: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row);
     let tagged: String = " = insertvalue " + t + " zeroinitializer, i32 " + ToString(ordinal) + ", 0\n";
     if payload == "" { return "  " + result + tagged; }
     let slot: Int = DirectMirScalarProgramLlvmPayloadEnumSlot(enums, row, ordinal);
     let variant: String = DirectMirScalarProgramLlvmPayloadEnumVariantTypeName(row, slot);
-    return "  " + result + ".tagged" + tagged + "  " + result + ".held = insertvalue " + variant + " poison, ptr " + payload +
+    var stored: String = DirectMirScalarProgramLlvmType(payload_type);
+    if DirectMirScalarProgramPayloadEnumNarrow(enums, row, payload_type) { stored = "i32"; }
+    return "  " + result + ".tagged" + tagged + "  " + result + ".held = insertvalue " + variant + " poison, " + stored + " " + payload +
         ", 0\n  " + result + " = insertvalue " + t + " " + result + ".tagged, " + variant + " " + result + ".held, " +
         ToString(slot + 1) + "\n";
 }

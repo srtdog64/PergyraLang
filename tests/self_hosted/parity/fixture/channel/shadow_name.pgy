@@ -1,0 +1,7 @@
+// prints 3
+func ChannelReady(n: Int) -> Int {
+    return n;
+}
+func Main() -> Void {
+    Log(ChannelReady(3));
+}

@@ -1,0 +1,14 @@
+// prints true|false|none|none|false|1|-1
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    Log(TrySend(ch, 1)); Log(TrySend(ch, 2));
+    let a: Option<Bool> = TrySendStatus(ch, 3);
+    if IsSome(a) { Log("some"); } else { Log("none"); }
+    let b: Option<Bool> = SendTimeoutStatus(ch, 4, 1000);
+    if IsSome(b) { Log("some"); } else { Log("none"); }
+    Log(SendTimeout(ch, 4, 1000));
+    let c: Option<Int> = TryRecv(ch);
+    Log(c ?? 0);
+    let d: Option<Int> = RecvTimeout(ch, 1000);
+    Log(d ?? -1);
+}

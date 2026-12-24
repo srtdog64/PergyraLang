@@ -1,4 +1,4 @@
-// Retirement of List, Set and Queue values (release mode 12). The release
+// Retirement of List, Set, Queue and Channel values (release mode 12). The release
 // plan grants the right; each family's runtime ABI owner names the drop. A
 // String element collection owns copies of its Strings and frees them with
 // its buffers, so a String read out of it is never retired separately.
@@ -11,13 +11,15 @@ import "../codegen/runtime_abi/set_runtime_owner.pgy";
 import "../codegen/runtime_abi/set_llvm_runtime_owner.pgy";
 import "../codegen/runtime_abi/queue_runtime_owner.pgy";
 import "../codegen/runtime_abi/queue_llvm_runtime_owner.pgy";
+import "../codegen/runtime_abi/channel_runtime_owner.pgy";
 
 func DirectMirOwnedStorageElementCollectionRecipe() -> Int { return 12; }
 
 // A constructor or literal allocates a value no other binding holds.
 func DirectMirOwnedElementCollectionFreshKind(kind: Int, type_name: String) -> Bool {
     return (kind == DirectMirScalarProgramExprListNew() || kind == DirectMirScalarProgramExprSetNew() ||
-        kind == DirectMirScalarProgramExprQueueNew() || kind == DirectMirScalarProgramExprElementCollectionLiteral()) &&
+        kind == DirectMirScalarProgramExprQueueNew() || kind == DirectMirScalarProgramExprChannelNew() ||
+        kind == DirectMirScalarProgramExprElementCollectionLiteral()) &&
         DirectMirScalarProgramElementCollectionTypeReady(type_name);
 }
 
@@ -43,6 +45,7 @@ func DirectMirOwnedElementCollectionCRelease(type_name: String, value: String) -
     if family == "List" { drop = CollectionListRuntimeCDropFunction(CollectionListRuntimeFactFromTypeName(type_name)); }
     if family == "Set" { drop = CollectionSetRuntimeCDropFunction(CollectionSetRuntimeFactFromTypeName(type_name)); }
     if family == "Queue" { drop = CollectionQueueRuntimeCDropFunction(CollectionQueueRuntimeFactFromTypeName(type_name)); }
+    if family == "Channel" { drop = CollectionChannelRuntimeCFunction(CollectionChannelRuntimeFactFromTypeName(type_name), "Channel_Drop"); }
     if drop == "" { Die("owned element collection C cleanup ABI is missing: " + type_name); }
     return "    " + drop + "(&" + value + ");\n";
 }
@@ -58,6 +61,11 @@ func DirectMirOwnedElementCollectionLlvmDrop(type_name: String, declaration: Boo
         let set: CollectionSetLlvmFact = CollectionSetLlvmFactFromTypeName(type_name);
         if declaration { return CollectionSetLlvmDeclaration(set, "SetDrop"); }
         return CollectionSetLlvmFunction(set, "SetDrop");
+    }
+    if family == "Channel" {
+        let channel: CollectionChannelRuntimeFact = CollectionChannelRuntimeFactFromTypeName(type_name);
+        if declaration { return CollectionChannelLlvmDeclaration(channel, "Channel_Drop"); }
+        return CollectionChannelLlvmFunction(channel, "Channel_Drop");
     }
     if family != "Queue" { Die("owned element collection LLVM cleanup ABI is missing: " + type_name); }
     let queue: CollectionQueueLlvmFact = CollectionQueueLlvmFactFromTypeName(type_name);

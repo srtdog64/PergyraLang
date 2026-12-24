@@ -15,6 +15,8 @@ func AstExpressionGraphAtomLaneRequiredForKind(kind: Int) -> Bool {
         kind == TypedAstKindAssignStmtTag() ||
         kind == TypedAstKindMatchStmtTag() ||
         kind == TypedAstKindDestructureStmtTag() ||
+        kind == TypedAstKindChannelSendStmtTag() ||
+        kind == TypedAstKindChannelRecvStmtTag() ||
         kind == TypedAstKindIntentStepOnTag() ||
         kind == TypedAstKindIntentStepCompensateTag() ||
         kind == TypedAstKindIntentStepGuardTag() ||
@@ -43,6 +45,7 @@ func AstExpressionGraphValueLaneRequiredForKind(kind: Int) -> Bool {
         kind == TypedAstKindArrayPushStmtTag() ||
         kind == TypedAstKindArraySetStmtTag() ||
         kind == TypedAstKindDestructureStmtTag() ||
+        kind == TypedAstKindChannelSendStmtTag() ||
         kind == TypedAstKindBindStmtTag();
 }
 

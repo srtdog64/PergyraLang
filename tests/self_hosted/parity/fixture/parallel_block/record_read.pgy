@@ -1,0 +1,7 @@
+// prints 5|6|pq
+struct P { name: String; n: Int; }
+func Main() -> Void {
+    let p: P = P(Concat("p", "q"), 4); var a: Int = 0; var b: Int = 0;
+    parallel { { a = p.n + 1; } { b = StringLength(p.name) + p.n; } }
+    Log(a); Log(b); Log(p.name);
+}

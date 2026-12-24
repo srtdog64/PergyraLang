@@ -351,13 +351,12 @@ func SlotSurfaceFunctionNames(ref artifact: AstTreeArtifact, returning_slot: Boo
 }
 
 // The artifact of the new lines and rows, with each node at the position of
-// the statement it came from.
+// the statement it came from and each top-level declaration in its module.
 func SlotSurfaceArtifact(
     ref source: AstTreeArtifact, ref lines: Array<String>, ref source_nodes: Array<Int>,
-    own rows: AstExpressionGraphRows
+    own rows: AstExpressionGraphRows, module_paths: Array<String>
 ) -> AstTreeArtifact {
     let text: String = Concat(StringJoin(lines, "\n"), "\n");
-    let module_paths: Array<String> = Clone(source.source_modules.module_paths);
     let typed: AstTreeArtifact = AstTreeArtifactFromTextWithModulePaths(text, rows, module_paths);
     let bound: AstTreeArtifact = AstTreeArtifactBindDestructurePayloads(AstTreeArtifactBindExpressionOwnerKinds(typed));
     var node_paths: Array<String> = [];
@@ -489,7 +488,8 @@ func AstTreeArtifactLowerSlotSurface(artifact: AstTreeArtifact) -> AstTreeArtifa
         node = node + 1;
     }
     if !changed || next_root != ArrayLength(artifact.expression_graphs.roots) { return artifact; }
-    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows);
+    let module_paths: Array<String> = Clone(artifact.source_modules.module_paths);
+    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows, module_paths);
     if lowered.count != ArrayLength(lines) || !AstTreeArtifactReady(lowered) { return artifact; }
     return lowered;
 }

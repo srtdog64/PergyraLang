@@ -1,0 +1,7 @@
+// prints 6
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(4);
+    ch <- 5; ch <- 6;
+    <-ch;
+    Log(<-ch);
+}

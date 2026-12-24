@@ -1,0 +1,6 @@
+// prints arm|3
+func Main() -> Void {
+    var a: Int = 0; var b: Int = 0;
+    parallel { { defer { Log("arm"); }; a = 1; } { b = 2; } }
+    Log(a + b);
+}

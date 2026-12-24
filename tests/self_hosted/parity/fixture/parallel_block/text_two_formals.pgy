@@ -1,0 +1,21 @@
+// prints 2|ab|abcd
+// leaves 7/2
+func Both(t: String, inout s: String) -> Void {
+    var a: Int = 0;
+    parallel {
+        {
+            a = StringLength(t);
+        }
+        {
+            s = Concat(s, "c");
+            s = Concat(s, "d");
+        }
+    }
+    Log(a);
+    Log(t);
+}
+func Main() -> Void {
+    var s: String = Concat("a", "b");
+    Both(s, s);
+    Log(s);
+}

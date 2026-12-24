@@ -6,7 +6,7 @@ Checked 2026-12-24 KST against `origin/main` and GitHub Actions.
 
 | Item | Observed value |
 |---|---|
-| Last fully green published revision | `9642b25b1`: [Tagged fields, array bounds and match patterns](../evidence/2026-12-24_tagged_fields_and_array_bounds.md). All 34 push jobs passed with none skipped. [CI 51497737184](https://github.com/srtdog64/PergyraLang/actions/runs/51497737184) |
+| Last fully green published revision | `3744cc93f`: [Static text and loans](../evidence/2026-12-24_static_text_and_loans.md). All 34 push jobs passed with none skipped. [CI 51527492039](https://github.com/srtdog64/PergyraLang/actions/runs/51527492039) |
 | Runs since | none |
 | Scheduled platform matrix | The `Platform full` schedule on `8abd6e5f1` passed all 18 jobs ([run 50666251470](https://github.com/srtdog64/PergyraLang/actions/runs/50666251470)) |
 | Working checkout | `D:/PergyraLang`, branch `main` |

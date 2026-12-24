@@ -1,0 +1,23 @@
+// prints 124750
+func Main() -> Void {
+    let q: Channel<Int> = Channel(2);
+    var total: Int = 0;
+    parallel {
+        {
+            for i in 0..500 {
+                q <- i;
+            }
+            ChannelClose(q);
+        }
+        {
+            var open: Bool = true;
+            while open {
+                match RecvTimeout(q, 2000000000) {
+                    case Some(v): total = total + v;
+                    case None: open = false;
+                }
+            }
+        }
+    }
+    Log(total);
+}

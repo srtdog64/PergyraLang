@@ -1,8 +1,10 @@
-// Exact semantic signature and runtime ABI projection for IsCancelled.
+// Exact semantic signature and runtime ABI projection for IsCancelled, and the
+// signature of the run of the arms of a `parallel` block.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../../../semantic/builtin_signature_owner.pgy";
+import "direct_mir_scalar_program_task_call_expression_kind_owner.pgy";
 
 func DirectMirScalarProgramTaskBuiltinSignatureExpected(
     name: String
@@ -10,6 +12,9 @@ func DirectMirScalarProgramTaskBuiltinSignatureExpected(
     if name == SemanticBuiltinIsCancelledName() {
         return ["Bool", "", ToString(
             DirectMirScalarProgramExprTaskIsCancelled())];
+    }
+    if name == DirectMirScalarProgramParallelRunName() {
+        return ["Void", "Long", ToString(DirectMirScalarProgramExprParallelRun())];
     }
     return [];
 }

@@ -1,0 +1,19 @@
+// prints 2|ab!
+// leaves 3/1
+func Work(inout s: String) -> Int {
+    var b: Int = 0;
+    parallel {
+        {
+            s = Concat(s, "!");
+        }
+        {
+            b = 2;
+        }
+    }
+    return b;
+}
+func Main() -> Void {
+    var s: String = Concat("a", "b");
+    Log(Work(s));
+    Log(s);
+}

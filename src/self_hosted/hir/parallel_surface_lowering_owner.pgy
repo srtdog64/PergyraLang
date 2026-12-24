@@ -1,0 +1,226 @@
+// `parallel` blocks, written as functions and one call.
+//
+//   parallel {                  ->  Parallel_Run((Parallel_Arm_0(x) +
+//       x = x + 41;                               Parallel_Arm_1(ch, x)))
+//       ch <- x;                    func Parallel_Arm_0(inout x: Int) -> Long
+//   }                               func Parallel_Arm_1(ref ch: Channel<Int>, x: Int) -> Long
+//
+// Every child of the block is one arm. An arm's body moves to a function after
+// the declaration it was written in, and the outer names it uses become its
+// parameters (parallel_surface_capture_owner.pgy). Each function returns 0L;
+// the sum keeps the calls in one expression, so the owners after this one see
+// ordinary calls with ordinary parameters. `Parallel_Run` reads every argument,
+// starts the calls as tasks and waits for all of them, so a number that one
+// arm writes reaches the others with the value it had before the block. The
+// owner of that call checks again that no two arms share a place
+// (compiler/direct_mir, parallel run identity).
+//
+// A block with an arm that cannot be carried stays as it was written, and the
+// owner that refuses the surface refuses it. The channel pass runs first and
+// respells a call the program itself writes to one of these names.
+
+import "parallel_surface_capture_owner.pgy";
+
+func ParallelSurfaceRunName() -> String { return "Parallel_Run"; }
+func ParallelSurfaceArmName(arm: Int) -> String { return Concat("Parallel_Arm_", ToString(arm)); }
+
+// The arms lifted from the declaration being copied. `parameters` holds the
+// lines of one arm behind each other, `counts` how many it has.
+struct ParallelSurfaceArms {
+    lifted: Int;
+    nodes: Array<Int>;
+    ends: Array<Int>;
+    first_roots: Array<Int>;
+    counts: Array<Int>;
+    parameters: Array<String>;
+}
+
+func ParallelSurfaceUsed(ref artifact: AstTreeArtifact) -> Bool {
+    var used: Bool = false;
+    var node: Int = 0;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        if kind == TypedAstKindParallelBlockTag() { used = true; }
+        if TypedAstKindIsCallableDecl(kind) &&
+            StartsWith(SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node)), "Parallel_") { return false; }
+        node = node + 1;
+    }
+    return used;
+}
+
+// `callee(a, b)` over names, in parser node order. Returns the call's row.
+func ParallelSurfaceCallAdd(inout rows: AstExpressionGraphRows, callee: String, ref arguments: Array<String>) -> Int {
+    var call: Int = SlotSurfaceCallAdd(rows, callee, "");
+    var text: String = Concat(callee, "(");
+    var argument: Int = 0;
+    while argument < ArrayLength(arguments) {
+        if argument > 0 { text = Concat(text, ", "); }
+        let name: String = Concat("", arguments[argument]);
+        text = Concat(text, name);
+        let named: Int = SlotSurfaceNodeAdd(rows, AstExpressionNodeLeaf(), name, 0, 0);
+        call = SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), Concat(text, ")"), call, named);
+        argument = argument + 1;
+    }
+    return call;
+}
+
+func ParallelSurfaceArmsClear(inout arms: ParallelSurfaceArms) -> Void {
+    arms.nodes = [];
+    arms.ends = [];
+    arms.first_roots = [];
+    arms.counts = [];
+    arms.parameters = [];
+}
+
+// Lifts the arms of the block at `node` and adds the call that runs them.
+// Returns the first graph root after the block, or -1 when an arm cannot be
+// lifted.
+func ParallelSurfaceBlockLift(
+    ref artifact: AstTreeArtifact, node: Int, end: Int, first_root: Int, ref scope: ParallelSurfaceScope,
+    ref callables: ParallelSurfaceCallables, inout arms: ParallelSurfaceArms, inout rows: AstExpressionGraphRows,
+    inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Int {
+    let column: Int = artifact.arena.indents[node];
+    var taken: ParallelSurfaceCaptures = ParallelSurfaceCaptures(true, [], [], first_root);
+    var sum: Int = -1;
+    var arm: Int = node + 1;
+    // A block without arms does nothing.
+    if arm >= end { return first_root; }
+    let run: Int = SlotSurfaceCallAdd(rows, ParallelSurfaceRunName(), "");
+    while arm < end {
+        var arm_end: Int = arm + 1;
+        while arm_end < end && artifact.arena.indents[arm_end] > column + 2 { arm_end = arm_end + 1; }
+        let captures: ParallelSurfaceCaptures = ParallelSurfaceArmCaptures(
+            artifact, arm, arm_end, taken.next_root, scope, callables);
+        if !captures.ok || !ParallelSurfaceArmsApart(artifact, scope, taken, captures) { return -1; }
+        var arguments: Array<String> = [];
+        var at: Int = 0;
+        while at < ArrayLength(captures.rows) {
+            let parameter: String = ParallelSurfaceParameterText(artifact, scope, captures.rows[at], captures.written[at]);
+            if parameter == "" { return -1; }
+            ArrayPushOwnedString(arms.parameters, Concat("", parameter));
+            ArrayPushOwnedString(arguments, Concat("", scope.names[captures.rows[at]]));
+            ArrayPush(taken.rows, captures.rows[at]);
+            ArrayPush(taken.written, captures.written[at]);
+            at = at + 1;
+        }
+        ArrayPush(arms.nodes, arm);
+        ArrayPush(arms.ends, arm_end);
+        ArrayPush(arms.first_roots, taken.next_root);
+        ArrayPush(arms.counts, at);
+        let call: Int = ParallelSurfaceCallAdd(rows, ParallelSurfaceArmName(arms.lifted), arguments);
+        arms.lifted = arms.lifted + 1;
+        if sum < 0 { sum = call; }
+        else {
+            let text: String = Concat("(", Concat(rows.arena.node_texts[sum],
+                Concat(" + ", Concat(rows.arena.node_texts[call], ")"))));
+            sum = SlotSurfaceNodeAdd(rows, AstExpressionNodeAdd(), text, sum, call);
+        }
+        taken.next_root = captures.next_root;
+        arm = arm_end;
+    }
+    let text: String = Concat(ParallelSurfaceRunName(), Concat("(", Concat(rows.arena.node_texts[sum], ")")));
+    SlotSurfaceRootAdd(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(),
+        SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), text, run, sum));
+    SlotSurfaceLineAdd(lines, source_nodes, column, text, node);
+    return taken.next_root;
+}
+
+// Writes the functions of the arms lifted from one declaration.
+func ParallelSurfaceArmsWrite(
+    ref artifact: AstTreeArtifact, ref arms: ParallelSurfaceArms, column: Int, inout rows: AstExpressionGraphRows,
+    inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Bool {
+    let no_slots: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    let no_functions: Array<String> = [];
+    var parameter: Int = 0;
+    var arm: Int = 0;
+    while arm < ArrayLength(arms.nodes) {
+        let root: Int = arms.nodes[arm];
+        let name: String = ParallelSurfaceArmName(arms.lifted - ArrayLength(arms.nodes) + arm);
+        SlotSurfaceLineAdd(lines, source_nodes, column, Concat("Function: ", name), root);
+        SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Parameters:", -1);
+        let last: Int = parameter + arms.counts[arm];
+        while parameter < last {
+            SlotSurfaceLineAdd(lines, source_nodes, column + 4, Clone(arms.parameters[parameter]), root);
+            parameter = parameter + 1;
+        }
+        SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Returns: Long", -1);
+        SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Body:", -1);
+        SlotSurfaceLineAdd(lines, source_nodes, column + 4, "Block:", -1);
+        var next_root: Int = arms.first_roots[arm];
+        var node: Int = root;
+        // The braces of an arm are the function's own block.
+        if artifact.arena.kinds[root] == TypedAstKindBlockTag() { node = root + 1; }
+        let shift: Int = column + 6 - artifact.arena.indents[node];
+        while node < arms.ends[arm] {
+            let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+            if !statement.ok { return false; }
+            let text: String = SlotSurfaceRowCopy(artifact, node, statement, no_slots, no_functions, rows);
+            if text == "" { return false; }
+            SlotSurfaceLineAdd(lines, source_nodes, artifact.arena.indents[node] + shift, text, node);
+            next_root = statement.next_root;
+            node = node + 1;
+        }
+        SlotSurfaceRootAdd(rows, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+            SlotSurfaceNodeAdd(rows, AstExpressionNodeLongLiteral(), "0L", 0, 0));
+        SlotSurfaceLineAdd(lines, source_nodes, column + 6, "Return: 0L", -1);
+        arm = arm + 1;
+    }
+    return true;
+}
+
+func AstTreeArtifactLowerParallelSurface(artifact: AstTreeArtifact) -> AstTreeArtifact {
+    if !artifact.source_modules.known || !ParallelSurfaceUsed(artifact) { return artifact; }
+    let callables: ParallelSurfaceCallables = ParallelSurfaceCallablesOf(artifact);
+    let no_slots: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    let no_functions: Array<String> = [];
+    var lines: Array<String> = [];
+    var source_nodes: Array<Int> = [];
+    var module_paths: Array<String> = [];
+    var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var scope: ParallelSurfaceScope = ParallelSurfaceScope([], [], [], [], []);
+    var arms: ParallelSurfaceArms = ParallelSurfaceArms(0, [], [], [], [], []);
+    var declarations: Int = 0;
+    var next_root: Int = 0;
+    var node: Int = 0;
+    while node <= artifact.count {
+        // The functions of a declaration's arms follow it.
+        if node == artifact.count || (node > 0 && artifact.arena.parents[node] == 0) {
+            if !ParallelSurfaceArmsWrite(artifact, arms, 2, rows, lines, source_nodes) { return artifact; }
+            var arm: Int = 0;
+            while arm < ArrayLength(arms.nodes) {
+                ArrayPushOwnedString(module_paths, Concat("", artifact.source_modules.module_paths[declarations - 1]));
+                arm = arm + 1;
+            }
+            ParallelSurfaceArmsClear(arms);
+            if node == artifact.count { break; }
+            ArrayPushOwnedString(module_paths, Concat("", artifact.source_modules.module_paths[declarations]));
+            declarations = declarations + 1;
+        }
+        let column: Int = artifact.arena.indents[node];
+        ParallelSurfaceScopeLeave(scope, column);
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        if !statement.ok { return artifact; }
+        next_root = statement.next_root;
+        if artifact.arena.kinds[node] == TypedAstKindParallelBlockTag() {
+            var end: Int = node + 1;
+            while end < artifact.count && artifact.arena.indents[end] > column { end = end + 1; }
+            if artifact.arena.provenance_texts[node] != "Parallel:" { return artifact; }
+            next_root = ParallelSurfaceBlockLift(
+                artifact, node, end, next_root, scope, callables, arms, rows, lines, source_nodes);
+            if next_root < 0 { return artifact; }
+            node = end;
+            continue;
+        }
+        let text: String = SlotSurfaceRowCopy(artifact, node, statement, no_slots, no_functions, rows);
+        if text == "" { return artifact; }
+        SlotSurfaceLineAdd(lines, source_nodes, column, text, node);
+        ParallelSurfaceRowBinds(artifact, node, statement, scope);
+        node = node + 1;
+    }
+    if next_root != ArrayLength(artifact.expression_graphs.roots) { return artifact; }
+    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows, module_paths);
+    if lowered.count != ArrayLength(lines) || !AstTreeArtifactReady(lowered) { return artifact; }
+    return lowered;
+}

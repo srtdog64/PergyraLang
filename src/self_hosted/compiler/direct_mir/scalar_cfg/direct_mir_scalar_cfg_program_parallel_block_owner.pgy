@@ -1,0 +1,138 @@
+// C and LLVM text that starts the arms of `Parallel_Run` calls and waits.
+//
+// A call of an arm does not run it. The function under the routine's own name
+// puts the arguments in a block on the heap and returns its address as the
+// Long the arm is declared to return; the routine's body stands under another
+// name. A run takes the blocks, gives each to the worker pool and returns
+// when every arm has. All arguments are therefore read before the first arm
+// starts, and storage passed by reference outlives every arm.
+import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
+import "direct_mir_scalar_cfg_program_llvm_signature_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "../../../codegen/runtime_abi/task_call_runtime_owner.pgy";
+
+func DirectMirScalarCfgProgramParallelArms(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var arms: Array<Int> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        if DirectMirScalarCfgParallelArmRoutine(plan, routine) { ArrayPush(arms, routine); }
+        routine = routine + 1;
+    }
+    return arms;
+}
+
+func DirectMirScalarCfgProgramCParallelArm(
+    ref plan: DirectMirScalarCfgGraphPlan, arm: Int, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>
+) -> String {
+    let formals: DirectMirScalarCfgProgramRoutineFormals =
+        DirectMirScalarCfgProgramCFormals(plan, arm, int_c_type, array_string_projection);
+    let block_type: String = "pgy_parallel_block_${arm}";
+    var fields: String = "";
+    var taken: String = "";
+    var held: String = "";
+    var passed: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(formals.names) {
+        fields = fields + " " + formals.declarations[row] + ";";
+        if row > 0 { taken = taken + ", "; passed = passed + ", "; }
+        taken = taken + formals.declarations[row];
+        held = held + ", " + formals.names[row];
+        passed = passed + "block." + formals.names[row];
+        row = row + 1;
+    }
+    if row == 0 { taken = "void"; }
+    var output: String = "typedef struct { void *(*body)(void *);" + fields + " } " + block_type + ";\n";
+    output = output + "static void *pgy_parallel_body_${arm}(void *raw) {\n    const " + block_type + " block = *(const " + block_type + " *)raw;\n    free(raw);\n";
+    output = output + "    (void)" + DirectMirScalarCfgProgramCParallelArmName(arm) + "(" + passed + ");\n    return NULL;\n}\n";
+    output = output + "static " + CompilerAbiLayoutLongCValueType() + " " + DirectMirScalarCfgProgramCRoutineName(arm) + "(" + taken + ") {\n";
+    output = output + "    const " + block_type + " block = { pgy_parallel_body_${arm}" + held + " };\n";
+    return output + "    return (" + CompilerAbiLayoutLongCValueType() + ")(intptr_t)memcpy(pgy_task_storage(sizeof(block)), &block, sizeof(block));\n}\n";
+}
+
+func DirectMirScalarCfgProgramCParallelBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>
+) -> String {
+    let arms: Array<Int> = DirectMirScalarCfgProgramParallelArms(plan);
+    if ArrayLength(arms) == 0 { return ""; }
+    var output: String = "static void pgy_parallel_blocks(size_t count, const " + CompilerAbiLayoutLongCValueType() + " *blocks) {\n";
+    output = output + "    PgyTaskHandle *handles = (PgyTaskHandle *)pgy_task_storage(count * sizeof(PgyTaskHandle));\n";
+    output = output + "    for (size_t i = 0; i < count; i++) {\n        void *block = (void *)(intptr_t)blocks[i];\n";
+    output = output + "        handles[i] = " + TaskRuntimeCFunction(TaskRuntimeSpawnOperation()) + "(" + TaskRuntimeWorkerLaneCName() + ", *(void *(**)(void *))block, block);\n";
+    output = output + "        if (handles[i].task == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"parallel task spawn failed\"); }\n    }\n";
+    output = output + "    for (size_t i = 0; i < count; i++) { (void)" + TaskRuntimeCJoinFunction() + "(handles[i]); }\n    free(handles);\n}\n";
+    for arm in arms { output = output + DirectMirScalarCfgProgramCParallelArm(plan, arm, int_c_type, array_string_projection); }
+    return output;
+}
+
+func DirectMirScalarCfgProgramLlvmParallelArm(ref plan: DirectMirScalarCfgGraphPlan, arm: Int) -> String {
+    let formals: DirectMirScalarCfgProgramRoutineFormals = DirectMirScalarCfgProgramLlvmFormals(plan, arm);
+    let block_type: String = "%pgy.parallel.block.${arm}";
+    let result: String = DirectMirScalarProgramLlvmType(plan.routines.return_types[arm]);
+    var fields: String = "";
+    var taken: String = "";
+    var loads: String = "";
+    var stores: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(formals.names) {
+        let declared: String = Concat("", formals.declarations[row]);
+        let place: String = "  %place${row} = getelementptr inbounds " + block_type + ", ptr %block, i32 0, i32 ${ToString(row + 1)}\n";
+        fields = fields + ", " + declared;
+        if row > 0 { taken = taken + ", "; }
+        taken = taken + declared + " %a${row}";
+        loads = loads + place + "  %a${row} = load " + declared + ", ptr %place${row}\n";
+        stores = stores + place + "  store " + declared + " %a${row}, ptr %place${row}\n";
+        row = row + 1;
+    }
+    var output: String = block_type + " = type { ptr" + fields + " }\ndefine internal ptr @pgy.parallel.body.${arm}(ptr %block) {\nentry:\n" + loads;
+    output = output + "  call void @free(ptr %block)\n  %done = call " + result + " " + DirectMirScalarCfgProgramLlvmParallelArmName(arm) + "(" + taken + ")\n  ret ptr null\n}\n";
+    output = output + "define internal " + result + " @pgy.scalar.routine.${arm}(" + taken + ") {\nentry:\n";
+    output = output + "  %block = call ptr @pgy.task.storage(i64 ptrtoint (ptr getelementptr (" + block_type + ", ptr null, i64 1) to i64))\n";
+    output = output + "  store ptr @pgy.parallel.body.${arm}, ptr %block\n" + stores;
+    return output + "  %made = ptrtoint ptr %block to " + result + "\n  ret " + result + " %made\n}\n";
+}
+
+// The function that runs `count` blocks. It holds the handles in registers,
+// so a run inside a loop takes no stack of its own.
+func DirectMirScalarCfgProgramLlvmParallelRun(count: Int, result: String) -> String {
+    var formals: String = "";
+    var starts: String = "";
+    var waits: String = "";
+    var at: Int = 0;
+    while at < count {
+        if at > 0 { formals = formals + ", "; }
+        formals = formals + result + " %made${at}";
+        starts = starts + "  %block${at} = inttoptr " + result + " %made${at} to ptr\n  %body${at} = load ptr, ptr %block${at}\n";
+        starts = starts + "  %handle${at} = call { ptr } @" + TaskRuntimeCallSymbolAt(0) + "(i32 " + TaskRuntimeWorkerLaneValue() + ", ptr %body${at}, ptr %block${at})\n";
+        starts = starts + "  %task${at} = extractvalue { ptr } %handle${at}, 0\n  %missing${at} = icmp eq ptr %task${at}, null\n  br i1 %missing${at}, label %failed, label %started${at}\nstarted${at}:\n";
+        waits = waits + "  %none${at} = call ptr @" + TaskRuntimeCallSymbolAt(1) + "({ ptr } %handle${at})\n";
+        at = at + 1;
+    }
+    return "define internal void @pgy.parallel.run.${count}(" + formals + ") {\nentry:\n" + starts + waits + "  ret void\nfailed:\n  call void @" +
+        DirectMirScalarProgramLlvmInternalInvariantPanicFn() + "(ptr @.pgy.parallel.spawn.reason)\n  unreachable\n}\n";
+}
+
+func DirectMirScalarCfgProgramLlvmParallelBlock(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    let arms: Array<Int> = DirectMirScalarCfgProgramParallelArms(plan);
+    if ArrayLength(arms) == 0 { return ""; }
+    let result: String = DirectMirScalarProgramLlvmType(CompilerAbiLayoutLongTypeName());
+    var output: String = "@.pgy.parallel.spawn.reason = private unnamed_addr constant [27 x i8] c\"parallel task spawn failed\\00\", align 1\n";
+    for arm in arms { output = output + DirectMirScalarCfgProgramLlvmParallelArm(plan, arm); }
+    var counts: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParallelRun() {
+            let count: Int = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node).count;
+            var listed: Bool = false;
+            for prior in counts { if prior == count { listed = true; } }
+            if !listed {
+                ArrayPush(counts, count);
+                output = output + DirectMirScalarCfgProgramLlvmParallelRun(count, result);
+            }
+        }
+        node = node + 1;
+    }
+    return output;
+}

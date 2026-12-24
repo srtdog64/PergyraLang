@@ -52,6 +52,9 @@ func TaskRuntimeCFunction(operation: String) -> String {
     return "";
 }
 
+// Waits for a task that has no result. The await above panics without one.
+func TaskRuntimeCJoinFunction() -> String { return "pgy_lane_await"; }
+
 // PGY_LANE_WORKER_POOL of src/common/execution_lane_kind.h.
 func TaskRuntimeWorkerLaneCName() -> String { return "PGY_LANE_WORKER_POOL"; }
 func TaskRuntimeWorkerLaneValue() -> String { return "5"; }

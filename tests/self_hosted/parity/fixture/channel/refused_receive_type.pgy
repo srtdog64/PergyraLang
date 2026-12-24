@@ -1,0 +1,7 @@
+// unproduced let_type_mismatch
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    ch <- 1;
+    let s: String = <-ch;
+    Log(s);
+}

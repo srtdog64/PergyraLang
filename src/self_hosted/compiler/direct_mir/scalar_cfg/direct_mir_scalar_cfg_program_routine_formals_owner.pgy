@@ -1,0 +1,18 @@
+// The formals of one emitted routine: the text that declares each in the
+// target language and the name its body reads. A record passed with its
+// release modes has a second formal behind it.
+struct DirectMirScalarCfgProgramRoutineFormals {
+    declarations: Array<String>;
+    names: Array<String>;
+}
+
+func DirectMirScalarCfgProgramRoutineFormalsEmpty() -> DirectMirScalarCfgProgramRoutineFormals {
+    return DirectMirScalarCfgProgramRoutineFormals([], []);
+}
+
+func DirectMirScalarCfgProgramRoutineFormalAdd(
+    inout formals: DirectMirScalarCfgProgramRoutineFormals, declaration: String, name: String
+) -> Void {
+    ArrayPushOwnedString(formals.declarations, Concat("", declaration));
+    ArrayPushOwnedString(formals.names, Concat("", name));
+}

@@ -1,0 +1,18 @@
+// prints 0|1|2|0|10|20|idle
+func Main() -> Void {
+    let a: Channel<Int> = Channel(4);
+    let b: Channel<String> = Channel(4);
+    for i in 0..3 {
+        a <- i;
+        b <- ToString(i * 10);
+    }
+    var n: Int = 0;
+    while n < 7 {
+        select {
+            case v = <-a: Log(v);
+            case t = <-b: Log(t);
+            default: Log("idle");
+        }
+        n = n + 1;
+    }
+}

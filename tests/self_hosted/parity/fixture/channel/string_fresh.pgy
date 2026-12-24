@@ -1,0 +1,9 @@
+// prints ab|lit
+func Main() -> Void {
+    let ch: Channel<String> = Channel(2);
+    ch <- Concat("a", "b");
+    let s: String = <-ch;
+    Log(s);
+    ch <- "lit";
+    Log(<-ch);
+}

@@ -1,0 +1,49 @@
+// The arms of one `Parallel_Run` call on the general MIR route.
+//
+// The front end writes a `parallel` block as `Parallel_Run(a() + b())`: every
+// operand of the sum is the call of one arm, and the sum itself is never
+// computed (../../../hir/parallel_surface_lowering_owner.pgy). Admission
+// therefore appends the arm calls and gives the run all of them as operands.
+import "direct_mir_scalar_program_task_call_owner.pgy";
+
+// Whether `node` is a node admission folds into a row appended before it: a
+// spawn into the call it starts, a sum of arms into its last arm.
+func DirectMirScalarProgramTaskFolds(ref sequence: MirExpressionGraphSequence, node: Int) -> Bool {
+    if sequence.arena.topology.node_kinds[node] == AstExpressionNodeSpawn() { return true; }
+    return sequence.arena.topology.node_kinds[node] == AstExpressionNodeAdd() &&
+        sequence.arena.topology.node_kinds[1] == AstExpressionNodeCall() && sequence.arena.topology.left_children[1] == 0 &&
+        sequence.arena.call_target_names[1] == DirectMirScalarProgramParallelRunName() &&
+        sequence.arena.identities.call_target_syntax_ids[1] == 0;
+}
+
+// The row such a node stands for, or -1.
+func DirectMirScalarProgramTaskFoldRow(
+    ref sequence: MirExpressionGraphSequence, node: Int, ref source_rows: Array<Int>, ref kinds: Array<Int>
+) -> Int {
+    if sequence.arena.topology.node_kinds[node] == AstExpressionNodeSpawn() {
+        return DirectMirScalarProgramTaskSpawnRow(sequence, node, source_rows, kinds);
+    }
+    let left: Int = sequence.arena.topology.left_children[node];
+    let right: Int = sequence.arena.topology.right_children[node];
+    if left < 0 || left >= node || right < 0 || right >= node { return -1; }
+    if source_rows[left] < 0 || kinds[source_rows[left]] != DirectMirScalarProgramExprDirectCall() ||
+        source_rows[right] < 0 || kinds[source_rows[right]] != DirectMirScalarProgramExprDirectCall() { return -1; }
+    return source_rows[right];
+}
+
+// The rows of the arms the run at `node` lists, in source order.
+func DirectMirScalarProgramParallelRunArms(
+    ref sequence: MirExpressionGraphSequence, node: Int, ref source_rows: Array<Int>
+) -> Array<Int> {
+    var last_first: Array<Int> = [];
+    var at: Int = sequence.arena.topology.right_children[node];
+    while sequence.arena.topology.node_kinds[at] == AstExpressionNodeAdd() {
+        ArrayPush(last_first, source_rows[sequence.arena.topology.right_children[at]]);
+        at = sequence.arena.topology.left_children[at];
+    }
+    ArrayPush(last_first, source_rows[at]);
+    var arms: Array<Int> = [];
+    at = ArrayLength(last_first) - 1;
+    while at >= 0 { ArrayPush(arms, last_first[at]); at = at - 1; }
+    return arms;
+}

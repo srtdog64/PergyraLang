@@ -1,4 +1,5 @@
-// Queue<T> call protocol facts from the parser-owned expression graph.
+// Queue<T> and Channel<T> call protocol facts from the parser-owned
+// expression graph.
 
 import "ast_expression_call_target_fact_owner.pgy";
 import "ast_expression_graph_call_view_owner.pgy";
@@ -61,12 +62,12 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
         SemanticExpressionGraphCollectionCallProtocolFromName(
             UnwrapOption(callee_text)
         );
-    if !protocol.applies || protocol.family != "Queue" {
+    if !protocol.applies || (protocol.family != "Queue" && protocol.family != "Channel") {
         return SemanticExpressionGraphQueueCallNotApplicable();
     }
-    let callee: String = UnwrapOption(callee_text);
+    let callee: String = SemanticChannelCallWrittenName(protocol.operation);
     if !target.ok || target.kind != SemanticCallTargetDirect() ||
-        target.name != callee {
+        target.name != protocol.operation {
         return SemanticExpressionGraphQueueCallError(
             "ast_artifact_invalid",
             SemanticError1(
@@ -88,7 +89,7 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
     }
     if protocol.return_kind == "constructor" {
         return SemanticExpressionGraphQueueCallFact(
-            true, true, "", "", "Queue<Unknown>", "Queue<Unknown>",
+            true, true, "", "", protocol.family + "<Unknown>", protocol.family + "<Unknown>",
             "Unknown"
         );
     }
@@ -98,7 +99,7 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
     );
     let shape: SemanticConstructedTypeNameFact =
         SemanticConstructedTypeNameFactFrom(queue_type);
-    if !shape.ok || shape.nominal_base_name != "Queue" ||
+    if !shape.ok || shape.nominal_base_name != protocol.family ||
         ArrayLength(shape.actual_type_names) != 1 ||
         SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) {
         if queue_type == "Unknown" {
@@ -113,19 +114,15 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
             "builtin_arg_type_mismatch",
             SemanticError3(
                 "builtin_arg_type_mismatch", "func", callee,
-                "expected", "Queue<T>", "actual", queue_type
+                "expected", protocol.family + "<T>", "actual", queue_type
             )
         );
     }
     // The value argument is admitted with the other call arguments, against
     // SemanticExpressionGraphCollectionCallArgumentSignature.
     let element_type: String = shape.actual_type_names[0];
-    var return_type: String = "Void";
-    if protocol.return_kind == "element" { return_type = element_type; }
-    if protocol.return_kind == "Int" { return_type = "Int"; }
-    if protocol.return_kind == "Bool" { return_type = "Bool"; }
     return SemanticExpressionGraphQueueCallFact(
-        true, true, "", "", return_type,
+        true, true, "", "", SemanticCollectionCallReturnType(protocol.return_kind, element_type),
         shape.canonical_name, element_type
     );
 }

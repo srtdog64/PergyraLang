@@ -1,0 +1,7 @@
+// prints 7|2
+struct P { name: String; n: Int; }
+func Main() -> Void {
+    let p = P("ab", 7); var a: Int = 0; var b: Int = 0;
+    parallel { { a = p.n; } { b = StringLength(p.name); } }
+    Log(a); Log(b);
+}

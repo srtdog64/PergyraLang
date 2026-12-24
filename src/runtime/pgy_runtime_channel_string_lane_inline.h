@@ -154,7 +154,8 @@ pgy_lane_channel_recv_val_String(PgyExecutionLane lane, PgyChannel_String *ch)
 {
     PgyRuntimeChannelStringResult result =
         pgy_lane_channel_recv_result_String(lane, ch);
-    return result.tag == PGY_RUNTIME_CHANNEL_RESULT_OK ? result.ok : NULL;
+    return result.tag == PGY_RUNTIME_CHANNEL_RESULT_OK
+        ? result.ok : pgy_runtime_strdup("");
 }
 
 #endif /* PGY_RUNTIME_CHANNEL_STRING_LANE_INLINE_H */

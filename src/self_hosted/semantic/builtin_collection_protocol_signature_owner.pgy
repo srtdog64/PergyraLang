@@ -4,22 +4,27 @@ import "ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
 func SemanticBuiltinCollectionProtocolSignatureRow(
     ref protocol: SemanticExpressionGraphCollectionCallProtocolFact
 ) -> Option<String> {
-    if !protocol.applies || protocol.family != "HashMap" { return None; }
+    if !protocol.applies || (protocol.family != "HashMap" && protocol.family != "Channel") { return None; }
     var result: String = protocol.return_kind;
+    if result == "constructor" && protocol.family == "Channel" { result = "Channel<Unknown>"; }
     if result == "constructor" { result = "HashMap<Unknown, Unknown>"; }
     if result == "element" { result = "Unknown"; }
+    if result == "option_element" { result = "Option<Unknown>"; }
+    if result == "option_bool" { result = "Option<Bool>"; }
     if result == "keys" { result = "Array<Unknown>"; }
     var params: String = "none";
     var parameter: Int = 0;
     while parameter < protocol.expected_arity {
-        if parameter == 0 { params = "Unknown"; }
-        else { params = params + "|Unknown"; }
+        var slot: String = "Unknown";
+        if parameter == protocol.index_argument_index { slot = "Int"; }
+        if parameter == 0 { params = slot; }
+        else { params = params + "|" + slot; }
         parameter = parameter + 1;
     }
     return Some(protocol.operation + "^" + result + "^" + params);
 }
 
-// The argument signature of a List, Queue or Set call whose receiver the
+// The argument signature of a List, Queue, Channel or Set call whose receiver the
 // family fact admitted with element type `element_type`: the index slot is
 // Int and the value slot is the element type. The receiver slot stays
 // Unknown because the family fact owns the receiver check.
@@ -29,7 +34,7 @@ func SemanticBuiltinCollectionArgumentSignatureOpt(
 ) -> Option<String> {
     if !protocol.applies || protocol.return_kind == "constructor" ||
         (protocol.family != "List" && protocol.family != "Queue" &&
-         protocol.family != "Set") ||
+         protocol.family != "Channel" && protocol.family != "Set") ||
         element_type == "" || element_type == "Unknown" {
         return None;
     }

@@ -77,7 +77,7 @@ func DirectMirScalarProgramCExpressionValues(
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
         let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left);
         let floating_value: Option<String> = DirectMirScalarProgramCFloatingExpression(kind, left, right, expressions.node_literals[node], expressions.node_runtime_call_abi_ids[node], arguments);
-        let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, node, arguments, retire[node - start]);
+        let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, referenced_enum, node, arguments, retire[node - start]);
         if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);
         } else if IsSome(slice_value) { value = UnwrapOption(slice_value);
         } else if IsSome(cast_value) { value = UnwrapOption(cast_value);

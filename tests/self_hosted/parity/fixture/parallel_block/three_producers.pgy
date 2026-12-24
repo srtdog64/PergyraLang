@@ -1,0 +1,11 @@
+// prints 300
+func Main() -> Void {
+    let q: Channel<Int> = Channel(4); var total: Int = 0;
+    parallel {
+        { for i in 0..50 { q <- 1; } }
+        { for i in 0..50 { q <- 2; } }
+        { for i in 0..50 { q <- 3; } }
+        { for i in 0..150 { let v: Int = <- q; total = total + v; } }
+    }
+    Log(total);
+}

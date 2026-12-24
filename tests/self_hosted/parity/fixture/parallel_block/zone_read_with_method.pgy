@@ -1,0 +1,27 @@
+// prints 9|3
+subject Lamp {
+    var on: Bool;
+    var n: Int;
+    func Many(self) -> Int {
+        return self.n * 3;
+    }
+}
+zone Room {
+    subject slot lamp: Lamp authority lamp
+}
+func Main() -> Void {
+    let l: Lamp = Lamp(true, 3);
+    let r: Room = Room(Clone(l));
+    var k: Int = 0;
+    var j: Int = 0;
+    parallel {
+        {
+            k = r.lamp.Many();
+        }
+        {
+            j = r.lamp.n;
+        }
+    }
+    Log(k);
+    Log(j);
+}

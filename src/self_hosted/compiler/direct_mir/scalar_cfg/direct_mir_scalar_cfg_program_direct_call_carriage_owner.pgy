@@ -112,8 +112,7 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
             !DirectMirScalarProgramOwnedStringBoundArgumentSourceReady(
                 plan, argument_node, routine, graph_start) { return false; }
     } else if carriage == "mutable-identity" || carriage == "participant" {
-        return DirectMirScalarProgramIdentityCellParameterCarriageReady(
-            plan.program.logical_record.identity_cells, plan.routines.parameter_types[parameter_row], carriage);
+        return DirectMirIdentityCellHandOnReady(plan, facts, argument_node, routine, target, ordinal);
     } else if carriage != "value" && carriage != "readonly-ref" {
         return false;
     }

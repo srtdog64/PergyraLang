@@ -1,0 +1,39 @@
+// prints 3|37
+func One() -> Int {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = 1;
+        }
+        {
+            b = 2;
+        }
+    }
+    return a + b;
+}
+func Two() -> Int {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = 3;
+        }
+        {
+            b = 4;
+        }
+    }
+    parallel {
+        {
+            a = a + 10;
+        }
+        {
+            b = b + 20;
+        }
+    }
+    return a + b;
+}
+func Main() -> Void {
+    Log(One());
+    Log(Two());
+}

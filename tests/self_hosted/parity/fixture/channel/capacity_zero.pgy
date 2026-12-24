@@ -1,0 +1,6 @@
+// prints 1|true
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(0);
+    Log(ChannelCapacity(ch));
+    Log(TrySend(ch, 1));
+}

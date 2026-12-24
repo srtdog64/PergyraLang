@@ -3269,6 +3269,7 @@ selfhost-reachability-contract-test-smoke: $(PGY)
 
 parallel-production-contract-test-smoke: \
 		channel-pool-starvation-test-smoke \
+		channel-timeout-wakeup-test-smoke \
 		nested-parallel-witness-test-smoke \
 		parallel-worker-invariance-test-smoke \
 		parallel-budget-chunk-charge-test-smoke \
@@ -3282,6 +3283,10 @@ parallel-production-contract-test-smoke: \
 .PHONY: string-value-copy-test-smoke
 string-value-copy-test-smoke:
 	CC="$(CC)" "$(BASH)" tests/runtime/string_value_copy_smoke.sh
+
+.PHONY: channel-timeout-wakeup-test-smoke
+channel-timeout-wakeup-test-smoke:
+	CC="$(CC)" "$(BASH)" tests/runtime/channel_timeout_wakeup_smoke.sh
 
 .PHONY: string-sort-runtime-test-smoke
 string-sort-runtime-test-smoke:

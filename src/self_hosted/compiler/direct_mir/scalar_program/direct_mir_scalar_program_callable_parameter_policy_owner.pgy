@@ -29,7 +29,7 @@ func DirectMirScalarProgramCallableValueTypeSupported(type_name: String) -> Bool
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         DirectMirScalarProgramWrapperRowed(type_name) ||
-        DirectMirScalarProgramElementCollectionTypeReady(type_name);
+        DirectMirScalarProgramElementCollectionIsValue(type_name);
 }
 func DirectMirScalarProgramCallableParameterSupported(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int

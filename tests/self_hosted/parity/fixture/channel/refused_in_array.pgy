@@ -1,0 +1,6 @@
+// unproduced anchored_handle_copy
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    let xs: Array<Channel<Int>> = [ch];
+    Log(ArrayLength(xs));
+}

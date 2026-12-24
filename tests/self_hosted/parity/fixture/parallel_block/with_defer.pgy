@@ -1,0 +1,7 @@
+// prints 3|bye
+func Main() -> Void {
+    var a: Int = 0; var b: Int = 0;
+    defer { Log("bye"); };
+    parallel { { a = 1; } { b = 2; } }
+    Log(a + b);
+}

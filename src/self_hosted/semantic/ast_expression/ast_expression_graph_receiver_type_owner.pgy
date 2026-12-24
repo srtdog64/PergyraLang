@@ -14,6 +14,7 @@ import "../env_value_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
 import "../generic_callable_result_owner.pgy";
 import "ast_expression_graph_scalar_shape_owner.pgy";
+import "ast_expression_graph_collection_call_protocol_owner.pgy";
 
 func SemanticExpressionGraphReceiverTypeName(
     ref graph: SemanticExpressionGraphFacts,
@@ -347,6 +348,34 @@ func SemanticExpressionGraphDeclaredCallResultTypeName(
         actuals);
 }
 
+// A channel operation that takes a message out returns the payload type its
+// receiver names, or an Option of it.
+func SemanticExpressionGraphChannelMessageTypeName(
+    ref graph: SemanticExpressionGraphFacts,
+    call_root: Int,
+    ref protocol: SemanticExpressionGraphCollectionCallProtocolFact,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> Option<String> {
+    let call: SemanticCallSpineView =
+        SemanticCallSpineViewFromGraph(graph, call_root);
+    if !call.ok || ArrayLength(call.argument_nodes) != protocol.expected_arity {
+        return None;
+    }
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(
+        SemanticExpressionGraphCallArgumentTypeName(
+            graph, call.argument_nodes[0], constructors, names, types,
+            function_names, function_returns, enum_values));
+    if !shape.ok || shape.nominal_base_name != "Channel" ||
+        ArrayLength(shape.actual_type_names) != 1 { return None; }
+    return Some(SemanticCollectionCallReturnType(
+        protocol.return_kind, shape.actual_type_names[0]));
+}
+
 func SemanticExpressionGraphValueReceiverCallTypeName(
     ref graph: SemanticExpressionGraphFacts,
     spine: SemanticExpressionGraphValueReceiverSpine,
@@ -380,6 +409,14 @@ func SemanticExpressionGraphValueReceiverCallTypeName(
             function_names, function_returns, enum_values);
         if payload == "" || payload == "Unknown" { return None; }
         return Some(Concat("Option<", Concat(payload, ">")));
+    }
+    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+        SemanticExpressionGraphCollectionCallProtocolFromName(name);
+    if protocol.family == "Channel" && (protocol.return_kind == "element" ||
+        protocol.return_kind == "option_element") {
+        return SemanticExpressionGraphChannelMessageTypeName(
+            graph, spine.call_root, protocol, constructors, names, types,
+            function_names, function_returns, enum_values);
     }
     if !IsSome(target) ||
         function_returns[UnwrapOption(target)] == "" ||

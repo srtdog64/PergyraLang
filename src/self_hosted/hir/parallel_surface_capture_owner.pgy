@@ -1,0 +1,648 @@
+// What one arm of a `parallel` block takes from the function around it.
+//
+// An arm becomes a function of its own, so every outer name it uses becomes a
+// parameter. This owner decides the parameter's mode from the written type and
+// from how the arm uses the name, and refuses an arm whose names it cannot
+// carry. The rules are native's (type_checker_flow_parallel.c): one name is
+// written by one arm at most, a number or Bool that one arm writes is read by
+// the others as it was before the block, and storage that grows is not shared.
+
+import "slot_surface_lowering_owner.pgy";
+
+// The bindings around a row, in declaration order. A type that is not written
+// is "". A binding that went out of scope has column -1.
+struct ParallelSurfaceScope {
+    names: Array<String>;
+    types: Array<String>;
+    writable: Array<Bool>;
+    // A parameter may name the same object as another parameter does.
+    formal: Array<Bool>;
+    columns: Array<Int>;
+}
+
+// The outer bindings one arm uses, as rows of the scope.
+struct ParallelSurfaceCaptures {
+    ok: Bool;
+    rows: Array<Int>;
+    written: Array<Bool>;
+    // The first graph root after the arm.
+    next_root: Int;
+}
+
+func ParallelSurfaceCarriesNothing() -> Int { return 0; }
+func ParallelSurfaceCarriesNumber() -> Int { return 1; }
+func ParallelSurfaceCarriesText() -> Int { return 2; }
+func ParallelSurfaceCarriesVariant() -> Int { return 3; }
+func ParallelSurfaceCarriesRecord() -> Int { return 4; }
+func ParallelSurfaceCarriesChannel() -> Int { return 5; }
+func ParallelSurfaceCarriesSlot() -> Int { return 6; }
+func ParallelSurfaceCarriesSubject() -> Int { return 7; }
+func ParallelSurfaceCarriesZone() -> Int { return 8; }
+
+// The program's functions and methods, by name: which have an `inout`
+// parameter, which only read what they are given, and which of those take
+// everything but numbers and text by `ref`. Two callables of one name are
+// listed for what either does.
+struct ParallelSurfaceCallables {
+    writing: Array<String>;
+    reading: Array<String>;
+    borrowing: Array<String>;
+}
+
+func ParallelSurfaceBindingRow(ref scope: ParallelSurfaceScope, name: String) -> Int {
+    var row: Int = ArrayLength(scope.names) - 1;
+    while row >= 0 && (scope.columns[row] < 0 || scope.names[row] != name) { row = row - 1; }
+    return row;
+}
+
+func ParallelSurfaceScopeLeave(inout scope: ParallelSurfaceScope, column: Int) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(scope.columns) {
+        if scope.columns[row] > column { ArraySet(scope.columns, row, -1); }
+        row = row + 1;
+    }
+}
+
+func ParallelSurfaceBind(
+    inout scope: ParallelSurfaceScope, name: String, type_name: String, writable: Bool, formal: Bool, column: Int
+) -> Void {
+    ArrayPushOwnedString(scope.names, Concat("", name));
+    ArrayPushOwnedString(scope.types, Concat("", type_name));
+    ArrayPush(scope.writable, writable);
+    ArrayPush(scope.formal, formal);
+    ArrayPush(scope.columns, column);
+}
+
+// The words of a pattern or a destructuring, each a name it may bind.
+func ParallelSurfaceWords(text: String) -> Array<String> {
+    var words: Array<String> = [];
+    let length: Int = StringLength(text);
+    var start: Int = 0;
+    var at: Int = 0;
+    while at <= length {
+        if at == length || !SlotSurfaceNameByte(CharCode(text, length, at)) {
+            if at > start { ArrayPushOwnedString(words, Substring(text, start, at - start)); }
+            start = at + 1;
+        }
+        at = at + 1;
+    }
+    return words;
+}
+
+// The type of a `let` without one, when its value is a literal or the call of
+// a function the program declares or of a struct's constructor.
+func ParallelSurfaceValueType(ref artifact: AstTreeArtifact, ref arena: AstExpressionArena, root: Int) -> String {
+    if root < 0 { return ""; }
+    let kind: Int = arena.node_kinds[root];
+    if kind == AstExpressionNodeIntegerLiteral() { return "Int"; }
+    if kind == AstExpressionNodeLongLiteral() { return "Long"; }
+    if kind == AstExpressionNodeBoolLiteral() { return "Bool"; }
+    if kind == AstExpressionNodeStringLiteral() { return "String"; }
+    let called: String = ParallelSurfaceCalledName(arena, root);
+    if called == "" || arena.node_kinds[root] == AstExpressionNodeLeaf() { return ""; }
+    if ParallelSurfaceTypeRow(artifact, "Struct: ", called) >= 0 { return called; }
+    var node: Int = ParallelSurfaceTypeRow(artifact, "Function: ", called) + 1;
+    while node > 0 && node < artifact.count && artifact.arena.indents[node] > 2 {
+        let text: String = Concat("", artifact.arena.provenance_texts[node]);
+        if StartsWith(text, "Returns: ") { return Substring(text, 9, StringLength(text) - 9); }
+        node = node + 1;
+    }
+    return "";
+}
+
+// Adds what the row at `node` binds. A name whose type is not known here is
+// bound without one, so an arm that uses it is not lifted.
+func ParallelSurfaceRowBinds(
+    ref artifact: AstTreeArtifact, node: Int, ref statement: SlotSurfaceStatement, inout scope: ParallelSurfaceScope
+) -> Void {
+    let kind: Int = artifact.arena.kinds[node];
+    let column: Int = artifact.arena.indents[node];
+    let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+    if kind == TypedAstKindParamTag() {
+        // A parameter is printed one level below the rows of its body.
+        ParallelSurfaceBind(scope, name, SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, node)),
+            StartsWith(artifact.arena.provenance_texts[node], "inout "), true, column - 2);
+    } else if kind == TypedAstKindLetStmtTag() {
+        var type_name: String = SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, node));
+        if type_name == "" {
+            type_name = ParallelSurfaceValueType(
+                artifact, artifact.expression_graphs.arena, statement.roots[AstExpressionLaneValue()]);
+        }
+        ParallelSurfaceBind(scope, name, type_name, artifact.arena.modes[node] != 0, false, column);
+    } else if kind == TypedAstKindForStmtTag() {
+        var type_name: String = "";
+        if statement.roots[AstExpressionLaneAuxiliary()] >= 0 { type_name = "Int"; }
+        ParallelSurfaceBind(scope, name, type_name, false, false, column + 2);
+    } else if kind == TypedAstKindMatchCaseStmtTag() || kind == TypedAstKindDestructureStmtTag() ||
+            kind == TypedAstKindBindStmtTag() || kind == TypedAstKindWithStmtTag() {
+        let words: Array<String> = ParallelSurfaceWords(artifact.arena.provenance_texts[node]);
+        var scope_column: Int = column;
+        if kind == TypedAstKindMatchCaseStmtTag() || kind == TypedAstKindWithStmtTag() { scope_column = column + 2; }
+        var row: Int = 0;
+        while row < ArrayLength(words) {
+            ParallelSurfaceBind(scope, words[row], "", false, false, scope_column);
+            row = row + 1;
+        }
+    }
+}
+
+func ParallelSurfaceNumberType(type_name: String) -> Bool {
+    return type_name == "Int" || type_name == "Long" || type_name == "Float" || type_name == "Double" ||
+        type_name == "Bool";
+}
+
+// The program's declaration of `type_name` behind `head`, or -1.
+func ParallelSurfaceTypeRow(ref artifact: AstTreeArtifact, head: String, type_name: String) -> Int {
+    let line: String = Concat(head, type_name);
+    var node: Int = 0;
+    while node < artifact.count {
+        if artifact.arena.parents[node] == 0 && node > 0 {
+            let text: String = Clone(artifact.arena.provenance_texts[node]);
+            if text == line || StartsWith(text, Concat(line, " {")) { return node; }
+        }
+        node = node + 1;
+    }
+    return -1;
+}
+
+// Whether every field of the record declared at `declared` is a number, a
+// String or such a record. A struct with methods may change itself, and a
+// class may not.
+func ParallelSurfaceRecordFlat(ref artifact: AstTreeArtifact, declared: Int, is_class: Bool, depth: Int) -> Bool {
+    if depth > 8 { return false; }
+    let column: Int = artifact.arena.indents[declared];
+    var in_fields: Bool = false;
+    var fields: Int = 0;
+    var node: Int = declared + 1;
+    while node < artifact.count && artifact.arena.indents[node] > column {
+        if artifact.arena.indents[node] == column + 2 {
+            in_fields = artifact.arena.provenance_texts[node] == "Fields:";
+            if !in_fields && !is_class { return false; }
+        } else if in_fields {
+            let text: String = Clone(artifact.arena.provenance_texts[node]);
+            let at: Int = StringIndexOf(text, ": ");
+            if at < 0 { return false; }
+            let field: String = Substring(text, at + 2, StringLength(text) - at - 2);
+            if !ParallelSurfaceNumberType(field) && field != "String" {
+                let nested: Int = ParallelSurfaceTypeRow(artifact, "Struct: ", field);
+                if nested < 0 || !ParallelSurfaceRecordFlat(artifact, nested, false, depth + 1) { return false; }
+            }
+            fields = fields + 1;
+        }
+        node = node + 1;
+    }
+    return fields > 0;
+}
+
+// The name and type a field, slot or shared row of a type declares, or "".
+func ParallelSurfaceFieldText(ref artifact: AstTreeArtifact, declared: Int, node: Int) -> String {
+    let column: Int = artifact.arena.indents[declared];
+    let text: String = Concat("", artifact.arena.provenance_texts[node]);
+    if artifact.arena.indents[node] == column + 2 {
+        if StartsWith(text, "SubjectSlot: ") { return Substring(text, 13, StringLength(text) - 13); }
+        if !StartsWith(text, "Shared: ") { return ""; }
+        let value: Int = StringIndexOf(text, " = ");
+        if value < 0 { return Substring(text, 8, StringLength(text) - 8); }
+        return Substring(text, 8, value - 8);
+    }
+    let parent: Int = artifact.arena.parents[node];
+    if artifact.arena.parents[parent] != declared || artifact.arena.provenance_texts[parent] != "Fields:" { return ""; }
+    if StartsWith(text, "let ") { return Substring(text, 4, StringLength(text) - 4); }
+    return text;
+}
+
+// Whether everything the subject, vessel or zone declared at `declared` holds
+// is a number, text, a variant, a flat record or another such object. One that
+// holds a collection shares storage that grows.
+func ParallelSurfaceReachBounded(ref artifact: AstTreeArtifact, declared: Int, depth: Int) -> Bool {
+    if depth > 8 { return false; }
+    var node: Int = declared + 1;
+    while node < artifact.count && artifact.arena.indents[node] > artifact.arena.indents[declared] {
+        let text: String = ParallelSurfaceFieldText(artifact, declared, node);
+        let at: Int = StringIndexOf(text, ": ");
+        if at >= 0 {
+            let field: String = Substring(text, at + 2, StringLength(text) - at - 2);
+            let carried: Int = ParallelSurfaceValueClass(artifact, field);
+            if carried == ParallelSurfaceCarriesNothing() {
+                var held: Int = ParallelSurfaceTypeRow(artifact, "Subject: ", field);
+                if held < 0 { held = ParallelSurfaceTypeRow(artifact, "Vessel: ", field); }
+                if held < 0 || !ParallelSurfaceReachBounded(artifact, held, depth + 1) { return false; }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The type of `member` in the object type `type_name`, or "".
+func ParallelSurfaceMemberType(ref artifact: AstTreeArtifact, type_name: String, member: String) -> String {
+    var declared: Int = -1;
+    let heads: Array<String> = ["Subject: ", "Vessel: ", "Zone: ", "Struct: ", "Class: "];
+    var head: Int = 0;
+    while declared < 0 && head < ArrayLength(heads) {
+        declared = ParallelSurfaceTypeRow(artifact, heads[head], type_name);
+        head = head + 1;
+    }
+    if declared < 0 { return ""; }
+    let start: String = Concat(member, ": ");
+    var node: Int = declared + 1;
+    while node < artifact.count && artifact.arena.indents[node] > artifact.arena.indents[declared] {
+        let text: String = ParallelSurfaceFieldText(artifact, declared, node);
+        if StartsWith(text, start) {
+            return Substring(text, StringLength(start), StringLength(text) - StringLength(start));
+        }
+        node = node + 1;
+    }
+    return "";
+}
+
+// What a parameter of a value type carries to an arm.
+func ParallelSurfaceValueClass(ref artifact: AstTreeArtifact, type_name: String) -> Int {
+    if ParallelSurfaceNumberType(type_name) { return ParallelSurfaceCarriesNumber(); }
+    if type_name == "String" { return ParallelSurfaceCarriesText(); }
+    if type_name == "" || StringIndexOf(type_name, "<") >= 0 { return ParallelSurfaceCarriesNothing(); }
+    let variants: Int = ParallelSurfaceTypeRow(artifact, "Enum: ", type_name);
+    if variants >= 0 {
+        if StringIndexOf(artifact.arena.provenance_texts[variants], "(") >= 0 { return ParallelSurfaceCarriesNothing(); }
+        return ParallelSurfaceCarriesVariant();
+    }
+    let record: Int = ParallelSurfaceTypeRow(artifact, "Struct: ", type_name);
+    if record >= 0 && ParallelSurfaceRecordFlat(artifact, record, false, 0) { return ParallelSurfaceCarriesRecord(); }
+    let class_row: Int = ParallelSurfaceTypeRow(artifact, "Class: ", type_name);
+    if class_row >= 0 && ParallelSurfaceRecordFlat(artifact, class_row, true, 0) { return ParallelSurfaceCarriesRecord(); }
+    return ParallelSurfaceCarriesNothing();
+}
+
+// What a parameter of this type carries to an arm.
+func ParallelSurfaceTypeClass(ref artifact: AstTreeArtifact, type_name: String) -> Int {
+    let value: Int = ParallelSurfaceValueClass(artifact, type_name);
+    if value != ParallelSurfaceCarriesNothing() { return value; }
+    if StartsWith(type_name, "Channel<") { return ParallelSurfaceCarriesChannel(); }
+    if StartsWith(type_name, "Slot<") { return ParallelSurfaceCarriesSlot(); }
+    let subject_row: Int = ParallelSurfaceTypeRow(artifact, "Subject: ", type_name);
+    if subject_row >= 0 && ParallelSurfaceReachBounded(artifact, subject_row, 0) { return ParallelSurfaceCarriesSubject(); }
+    let zone_row: Int = ParallelSurfaceTypeRow(artifact, "Zone: ", type_name);
+    if zone_row >= 0 && ParallelSurfaceReachBounded(artifact, zone_row, 0) { return ParallelSurfaceCarriesZone(); }
+    return ParallelSurfaceCarriesNothing();
+}
+
+// The function or method a call spine calls, by name.
+func ParallelSurfaceCalledName(ref arena: AstExpressionArena, spine: Int) -> String {
+    var node: Int = spine;
+    while arena.node_kinds[node] == AstExpressionNodeCallArgument() { node = arena.left_children[node]; }
+    if arena.node_kinds[node] != AstExpressionNodeCall() { return ""; }
+    node = arena.left_children[node];
+    if arena.node_kinds[node] == AstExpressionNodeGenericCallee() { node = arena.left_children[node]; }
+    if arena.node_kinds[node] == AstExpressionNodeMemberAccess() { node = arena.right_children[node]; }
+    if arena.node_kinds[node] != AstExpressionNodeLeaf() { return ""; }
+    return Clone(arena.node_texts[node]);
+}
+
+func ParallelSurfaceNamed(ref names: Array<String>, name: String) -> Bool {
+    var at: Int = 0;
+    while at < ArrayLength(names) {
+        if names[at] == name { return true; }
+        at = at + 1;
+    }
+    return false;
+}
+
+// Whether the rows [body, end) of a callable leave everything outside them as
+// it was: they assign to locals of their own, and call neither one of the
+// callables in `changing` nor a function value. A builtin that changes its
+// argument is a statement of its own.
+func ParallelSurfaceRowsRead(
+    ref artifact: AstTreeArtifact, body: Int, end: Int, ref locals: Array<String>, ref values: Array<String>,
+    ref changing: Array<String>
+) -> Bool {
+    var node: Int = body;
+    while node < end {
+        let kind: Int = artifact.arena.kinds[node];
+        if !ParallelSurfaceArmKind(kind) && kind != TypedAstKindValueReturnStmtTag() { return false; }
+        if kind == TypedAstKindBareCallStmtTag() || kind == TypedAstKindArrayPushStmtTag() ||
+            kind == TypedAstKindArraySetStmtTag() || kind == TypedAstKindArrayPopStmtTag() { return false; }
+        if kind == TypedAstKindAssignStmtTag() &&
+            !ParallelSurfaceNamed(locals, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node))) { return false; }
+        node = node + 1;
+    }
+    let first: Int = ParallelSurfaceRootBefore(artifact, body);
+    let last: Int = ParallelSurfaceRootBefore(artifact, end);
+    var graph: Int = 0;
+    if first > 0 { graph = artifact.expression_graphs.roots[first - 1] + 1; }
+    while last > first && graph <= artifact.expression_graphs.roots[last - 1] {
+        if artifact.expression_graphs.arena.node_kinds[graph] == AstExpressionNodeCall() {
+            let called: String = ParallelSurfaceCalledName(artifact.expression_graphs.arena, graph);
+            if called == "" || ParallelSurfaceNamed(changing, called) || ParallelSurfaceNamed(values, called) { return false; }
+        }
+        graph = graph + 1;
+    }
+    return true;
+}
+
+// The graph roots the rows before `end` own.
+func ParallelSurfaceRootBefore(ref artifact: AstTreeArtifact, end: Int) -> Int {
+    var next_root: Int = 0;
+    var node: Int = 0;
+    while node < end {
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        next_root = statement.next_root;
+        node = node + 1;
+    }
+    return next_root;
+}
+
+func ParallelSurfaceCallablesOf(ref artifact: AstTreeArtifact) -> ParallelSurfaceCallables {
+    // What calls a callable that changes something changes it too, so ask
+    // again until no more are found.
+    var changing: Array<String> = [];
+    var before: Int = -1;
+    while before != ArrayLength(changing) {
+        before = ArrayLength(changing);
+        let found: Array<String> = ParallelSurfaceChangersFrom(artifact, changing);
+        var at: Int = 0;
+        while at < ArrayLength(found) {
+            let name: String = Concat("", found[at]);
+            if !ParallelSurfaceNamed(changing, name) { ArrayPushOwnedString(changing, Concat("", name)); }
+            at = at + 1;
+        }
+    }
+    return ParallelSurfaceCallablesFrom(artifact, changing);
+}
+
+func ParallelSurfaceChangersFrom(ref artifact: AstTreeArtifact, ref already: Array<String>) -> Array<String> {
+    let known: ParallelSurfaceCallables = ParallelSurfaceCallablesFrom(artifact, already);
+    var names: Array<String> = [];
+    var node: Int = 0;
+    while node < artifact.count {
+        if TypedAstKindIsCallableDecl(artifact.arena.kinds[node]) {
+            let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+            if !ParallelSurfaceNamed(known.reading, name) { ArrayPushOwnedString(names, Concat("", name)); }
+        }
+        node = node + 1;
+    }
+    return names;
+}
+
+func ParallelSurfaceCallablesFrom(ref artifact: AstTreeArtifact, ref already: Array<String>) -> ParallelSurfaceCallables {
+    var writing: Array<String> = [];
+    var reading: Array<String> = [];
+    var borrowing: Array<String> = [];
+    var changing: Array<String> = [];
+    var node: Int = 0;
+    while node < artifact.count {
+        if !TypedAstKindIsCallableDecl(artifact.arena.kinds[node]) { node = node + 1; continue; }
+        let name: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+        let column: Int = artifact.arena.indents[node];
+        var locals: Array<String> = [];
+        var values: Array<String> = [];
+        var writes: Bool = false;
+        var borrows: Bool = true;
+        var body: Int = -1;
+        var end: Int = node + 1;
+        while end < artifact.count && artifact.arena.indents[end] > column {
+            let kind: Int = artifact.arena.kinds[end];
+            let text: String = Concat("", artifact.arena.provenance_texts[end]);
+            if kind == TypedAstKindParamTag() {
+                if StartsWith(text, "inout ") { writes = true; }
+                ArrayPushOwnedString(values, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, end)));
+                let type_name: String = SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, end));
+                if text != "self" && !StartsWith(text, "ref ") && !ParallelSurfaceNumberType(type_name) &&
+                    type_name != "String" { borrows = false; }
+            }
+            if kind == TypedAstKindLetStmtTag() {
+                ArrayPushOwnedString(locals, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, end)));
+                ArrayPushOwnedString(values, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, end)));
+            }
+            if body < 0 && kind == TypedAstKindBlockTag() { body = end; }
+            end = end + 1;
+        }
+        if writes { ArrayPushOwnedString(writing, Concat("", name)); }
+        if writes || body < 0 || !ParallelSurfaceRowsRead(artifact, body, end, locals, values, already) {
+            ArrayPushOwnedString(changing, Concat("", name));
+        } else {
+            ArrayPushOwnedString(reading, Concat("", name));
+            if borrows { ArrayPushOwnedString(borrowing, Concat("", name)); }
+        }
+        if !borrows { ArrayPushOwnedString(changing, Concat("ref ", name)); }
+        node = end;
+    }
+    // One name of a changing callable makes every callable of that name one.
+    let readers: Array<String> = ParallelSurfaceNamesWithout(reading, changing, "");
+    let borrowers: Array<String> = ParallelSurfaceNamesWithout(borrowing, changing, "ref ");
+    return ParallelSurfaceCallables(writing, readers, borrowers);
+}
+
+func ParallelSurfaceNamesWithout(ref names: Array<String>, ref dropped: Array<String>, head: String) -> Array<String> {
+    var kept: Array<String> = [];
+    var at: Int = 0;
+    while at < ArrayLength(names) {
+        let name: String = Concat("", names[at]);
+        if !ParallelSurfaceNamed(dropped, name) && !ParallelSurfaceNamed(dropped, Concat(head, name)) {
+            ArrayPushOwnedString(kept, Concat("", name));
+        }
+        at = at + 1;
+    }
+    return kept;
+}
+
+// Whether the use of the object at `leaf` may change it. Reading a number,
+// text or record out of it does not, nor does a call of a method or function
+// that only reads.
+func ParallelSurfaceSubjectUseWrites(
+    ref artifact: AstTreeArtifact, leaf: Int, root: Int, declared: String, ref callables: ParallelSurfaceCallables
+) -> Bool {
+    // The object, then the member of it that is being used, and its type.
+    var place: Int = leaf;
+    var type_name: String = Concat("", declared);
+    var user: Int = leaf + 1;
+    while user <= root {
+        let kind: Int = artifact.expression_graphs.arena.node_kinds[user];
+        if artifact.expression_graphs.arena.left_children[user] == place && kind == AstExpressionNodeCall() {
+            return !ParallelSurfaceNamed(callables.reading, ParallelSurfaceCalledName(artifact.expression_graphs.arena, user));
+        }
+        if ParallelSurfaceValueClass(artifact, type_name) != ParallelSurfaceCarriesNothing() { return false; }
+        if artifact.expression_graphs.arena.right_children[user] == place && kind == AstExpressionNodeCallArgument() {
+            return !ParallelSurfaceNamed(callables.borrowing, ParallelSurfaceCalledName(artifact.expression_graphs.arena, user));
+        }
+        if artifact.expression_graphs.arena.left_children[user] == place && kind == AstExpressionNodeMemberAccess() {
+            let member: String = Concat("", artifact.expression_graphs.arena.node_texts[
+                artifact.expression_graphs.arena.right_children[user]]);
+            type_name = ParallelSurfaceMemberType(artifact, type_name, member);
+            place = user;
+        }
+        user = user + 1;
+    }
+    return ParallelSurfaceValueClass(artifact, type_name) == ParallelSurfaceCarriesNothing();
+}
+
+// The leaf an assignment writes through: the target itself, or the base of
+// its members and elements.
+func ParallelSurfaceTargetBase(ref arena: AstExpressionArena, root: Int) -> Int {
+    var node: Int = root;
+    while arena.node_kinds[node] == AstExpressionNodeMemberAccess() ||
+        arena.node_kinds[node] == AstExpressionNodeIndex() { node = arena.left_children[node]; }
+    return node;
+}
+
+// The rows an arm may hold. None leaves the arm, or runs after it.
+func ParallelSurfaceArmKind(kind: Int) -> Bool {
+    return kind == TypedAstKindLetStmtTag() || kind == TypedAstKindAssignStmtTag() ||
+        kind == TypedAstKindLogStmtTag() || kind == TypedAstKindBareCallStmtTag() ||
+        kind == TypedAstKindIfStmtTag() || kind == TypedAstKindThenTag() ||
+        kind == TypedAstKindElseStmtTag() || kind == TypedAstKindWhileStmtTag() ||
+        kind == TypedAstKindForStmtTag() || kind == TypedAstKindMatchStmtTag() ||
+        kind == TypedAstKindMatchCaseStmtTag() || kind == TypedAstKindMatchDefaultStmtTag() ||
+        kind == TypedAstKindBreakStmtTag() || kind == TypedAstKindContinueStmtTag() ||
+        kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArraySetStmtTag() ||
+        kind == TypedAstKindArrayPopStmtTag() || kind == TypedAstKindBlockTag() ||
+        kind == TypedAstKindDeferStmtTag();
+}
+
+// Whether a `break` or `continue` at `node` belongs to a loop of the arm.
+func ParallelSurfaceLoopInside(ref artifact: AstTreeArtifact, node: Int, arm: Int) -> Bool {
+    var parent: Int = artifact.arena.parents[node];
+    while parent >= arm {
+        if artifact.arena.kinds[parent] == TypedAstKindWhileStmtTag() ||
+            artifact.arena.kinds[parent] == TypedAstKindForStmtTag() { return true; }
+        parent = artifact.arena.parents[parent];
+    }
+    return false;
+}
+
+func ParallelSurfaceCapture(inout captures: ParallelSurfaceCaptures, row: Int, written: Bool) -> Void {
+    var at: Int = 0;
+    while at < ArrayLength(captures.rows) {
+        if captures.rows[at] == row {
+            if written { ArraySet(captures.written, at, true); }
+            return;
+        }
+        at = at + 1;
+    }
+    ArrayPush(captures.rows, row);
+    ArrayPush(captures.written, written);
+}
+
+// The outer names of the lane window [start, root]. Returns false for a name
+// that is called: a function value is no parameter of an arm.
+func ParallelSurfaceLaneCaptures(
+    ref artifact: AstTreeArtifact, start: Int, root: Int, ref scope: ParallelSurfaceScope,
+    ref callables: ParallelSurfaceCallables, inout captures: ParallelSurfaceCaptures
+) -> Bool {
+    var node: Int = start;
+    while node <= root {
+        if artifact.expression_graphs.arena.node_kinds[node] == AstExpressionNodeLeaf() && !AstExpressionLeafIsMemberSelector(artifact.expression_graphs.arena, node) {
+            let row: Int = ParallelSurfaceBindingRow(scope, artifact.expression_graphs.arena.node_texts[node]);
+            if row >= 0 {
+                if node < root && artifact.expression_graphs.arena.node_kinds[node + 1] == AstExpressionNodeCall() &&
+                    artifact.expression_graphs.arena.left_children[node + 1] == node { return false; }
+                let writes: Bool = ParallelSurfaceTypeClass(artifact, scope.types[row]) >= ParallelSurfaceCarriesSubject() &&
+                    ParallelSurfaceSubjectUseWrites(artifact, node, root, scope.types[row], callables);
+                ParallelSurfaceCapture(captures, row, writes);
+            }
+        }
+        if artifact.expression_graphs.arena.node_kinds[node] == AstExpressionNodeCallArgument() &&
+            artifact.expression_graphs.arena.node_kinds[artifact.expression_graphs.arena.right_children[node]] == AstExpressionNodeLeaf() {
+            let row: Int = ParallelSurfaceBindingRow(scope, artifact.expression_graphs.arena.node_texts[artifact.expression_graphs.arena.right_children[node]]);
+            if row >= 0 {
+                if ParallelSurfaceNamed(callables.writing, ParallelSurfaceCalledName(artifact.expression_graphs.arena, node)) {
+                    ParallelSurfaceCapture(captures, row, true);
+                }
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The captures of the arm whose rows are [arm, end). `ok` is false when the
+// arm holds a row it may not, or binds a name that the function also binds.
+func ParallelSurfaceArmCaptures(
+    ref artifact: AstTreeArtifact, arm: Int, end: Int, first_root: Int, ref scope: ParallelSurfaceScope,
+    ref callables: ParallelSurfaceCallables
+) -> ParallelSurfaceCaptures {
+    var captures: ParallelSurfaceCaptures = ParallelSurfaceCaptures(false, [], [], first_root);
+    var node: Int = arm;
+    while node < end {
+        let kind: Int = artifact.arena.kinds[node];
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, captures.next_root);
+        if !statement.ok || !ParallelSurfaceArmKind(kind) { return captures; }
+        if (kind == TypedAstKindBreakStmtTag() || kind == TypedAstKindContinueStmtTag()) &&
+            !ParallelSurfaceLoopInside(artifact, node, arm) { return captures; }
+        if kind == TypedAstKindLetStmtTag() || kind == TypedAstKindForStmtTag() || kind == TypedAstKindMatchCaseStmtTag() {
+            let words: Array<String> = ParallelSurfaceWords(SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node)));
+            var word: Int = 0;
+            while word < ArrayLength(words) {
+                if ParallelSurfaceBindingRow(scope, words[word]) >= 0 { return captures; }
+                word = word + 1;
+            }
+        }
+        if kind == TypedAstKindAssignStmtTag() {
+            let target: Int = statement.roots[AstExpressionLaneAtom()];
+            let base: Int = ParallelSurfaceTargetBase(artifact.expression_graphs.arena, target);
+            let row: Int = ParallelSurfaceBindingRow(scope, artifact.expression_graphs.arena.node_texts[base]);
+            if row >= 0 {
+                let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[row]);
+                if base != target && carried != ParallelSurfaceCarriesRecord() &&
+                    carried != ParallelSurfaceCarriesSubject() { return captures; }
+                // A slot is written through its handle, as it is by a call.
+                ParallelSurfaceCapture(captures, row, carried != ParallelSurfaceCarriesSlot());
+            }
+        }
+        var lane: Int = 0;
+        while lane < 3 {
+            if statement.roots[lane] >= 0 && !ParallelSurfaceLaneCaptures(artifact,
+                statement.starts[lane], statement.roots[lane], scope, callables, captures) { return captures; }
+            lane = lane + 1;
+        }
+        captures.next_root = statement.next_root;
+        node = node + 1;
+    }
+    captures.ok = true;
+    return captures;
+}
+
+// The parameter an arm gets for one capture, "" when its type or its use does
+// not cross to a task.
+func ParallelSurfaceParameterText(
+    ref artifact: AstTreeArtifact, ref scope: ParallelSurfaceScope, row: Int, written: Bool
+) -> String {
+    let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[row]);
+    let declared: String = Concat(scope.names[row], Concat(": ", scope.types[row]));
+    if carried == ParallelSurfaceCarriesNothing() { return ""; }
+    // A subject is one cell: what an arm may change it takes by name.
+    if carried == ParallelSurfaceCarriesSubject() && written { return declared; }
+    if written {
+        if !scope.writable[row] || carried == ParallelSurfaceCarriesVariant() ||
+            carried > ParallelSurfaceCarriesRecord() { return ""; }
+        return Concat("inout ", declared);
+    }
+    if carried >= ParallelSurfaceCarriesRecord() { return Concat("ref ", declared); }
+    return declared;
+}
+
+// Whether two arms may run at once with these captures.
+func ParallelSurfaceArmsApart(
+    ref artifact: AstTreeArtifact, ref scope: ParallelSurfaceScope,
+    ref left: ParallelSurfaceCaptures, ref right: ParallelSurfaceCaptures
+) -> Bool {
+    var at: Int = 0;
+    while at < ArrayLength(left.rows) {
+        var other: Int = 0;
+        while other < ArrayLength(right.rows) {
+            if left.rows[at] == right.rows[other] {
+                let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[left.rows[at]]);
+                if carried == ParallelSurfaceCarriesSlot() || (left.written[at] && right.written[other]) { return false; }
+                if (left.written[at] || right.written[other]) && carried != ParallelSurfaceCarriesNumber() { return false; }
+            } else if scope.formal[left.rows[at]] && scope.formal[right.rows[other]] &&
+                (left.written[at] || right.written[other]) &&
+                ParallelSurfaceTypeClass(artifact, scope.types[left.rows[at]]) >= ParallelSurfaceCarriesRecord() &&
+                ParallelSurfaceTypeClass(artifact, scope.types[right.rows[other]]) >= ParallelSurfaceCarriesRecord() {
+                // The caller may have given one object to both parameters.
+                return false;
+            }
+            other = other + 1;
+        }
+        at = at + 1;
+    }
+    return true;
+}

@@ -1,0 +1,20 @@
+// prints 7|ab
+struct P { name: String; n: Int; }
+func Work(ref p: P) -> Int {
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = p.n;
+        }
+        {
+            b = StringLength(p.name);
+        }
+    }
+    return a + b;
+}
+func Main() -> Void {
+    let p: P = P(Concat("a", "b"), 5);
+    Log(Work(p));
+    Log(p.name);
+}

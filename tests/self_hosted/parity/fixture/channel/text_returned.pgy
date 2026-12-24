@@ -1,0 +1,11 @@
+// prints w3|w4
+func Word(n: Int) -> String {
+    let ch: Channel<String> = Channel(1);
+    ch <- Concat("w", ToString(n));
+    return <-ch;
+}
+func Main() -> Void {
+    let w: String = Word(3);
+    Log(w);
+    Log(Word(4));
+}

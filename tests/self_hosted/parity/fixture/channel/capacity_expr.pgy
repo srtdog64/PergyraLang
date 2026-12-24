@@ -1,0 +1,6 @@
+// prints 3
+func Main() -> Void {
+    let n: Int = 1;
+    let ch: Channel<Int> = Channel(n + 2);
+    Log(ChannelCapacity(ch));
+}

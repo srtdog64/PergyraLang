@@ -1,0 +1,27 @@
+// prints 1|2
+func Main() -> Void {
+    var a: Int = 0;
+    var b: Int = 0;
+    let on: Bool = StringLength("ab") == 2;
+    if on {
+        parallel {
+            {
+                a = 1;
+            }
+            {
+                b = 2;
+            }
+        }
+    } else {
+        parallel {
+            {
+                a = 3;
+            }
+            {
+                b = 4;
+            }
+        }
+    }
+    Log(a);
+    Log(b);
+}

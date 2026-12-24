@@ -10,6 +10,7 @@ import "cursor_owner.pgy";
 import "expression_graph_owner.pgy";
 import "source_location_observation_owner.pgy";
 import "source_refusal_owner.pgy";
+import "stmt_channel_owner.pgy";
 
 func ParseSelectStmt(
     content: String, content_extent: Int,
@@ -61,21 +62,17 @@ func ParseSelectStmt(
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
             LanguageWordEnd(i, LanguageWordId.WordCase));
         var receive_row: String = "";
-        if ParserByteIsWithin(content, content_extent, i, "<") &&
-            ParserByteIsWithin(content, content_extent, i + 1, "-") {
-            ArraySet(cursor_out, 0, i + 2);
-            let channel: String = ParseExprFactIn(
-                location_context, content, content_extent, i + 2, cursor_out).text;
+        if ParseChannelArrowWithin(content, content_extent, i) {
+            receive_row = ParseChannelReceivedRow(
+                location_context, content, content_extent, i + 2, cursor_out, expression_graphs);
             i = cursor_out[0];
-            receive_row = Concat("ChannelRecv: ", channel);
         } else {
             let target_at: Int = i;
             let target: String = ParseNameIn(location_context, content, i,
                 "variable name", "select", cursor_out);
             i = ParseExpectInWithin(location_context, content, content_extent, cursor_out[0], "=", "select");
             let receive_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if !ParserByteIsWithin(content, content_extent, receive_at, "<") ||
-                !ParserByteIsWithin(content, content_extent, receive_at + 1, "-") {
+            if !ParseChannelArrowWithin(content, content_extent, receive_at) {
                 ParseRefuse(location_context, receive_at, "expected_token",
                     "expected", "<-", "construct", "select");
             }

@@ -16,7 +16,7 @@ import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../../../codegen/runtime_abi/task_call_runtime_owner.pgy";
 
 func DirectMirScalarProgramTaskCallOperation(kind: Int) -> String {
-    if kind == DirectMirScalarProgramExprTaskSpawn() { return TaskRuntimeSpawnOperation(); }
+    if kind == DirectMirScalarProgramExprTaskSpawn() || kind == DirectMirScalarProgramExprParallelRun() { return TaskRuntimeSpawnOperation(); }
     if kind == DirectMirScalarProgramExprTaskAwait() || kind == DirectMirScalarProgramExprTaskAwaitText() { return TaskRuntimeAwaitOperation(); }
     if kind == DirectMirScalarProgramExprTaskCancel() { return TaskRuntimeCancelOperation(); }
     return "";
@@ -64,6 +64,23 @@ func DirectMirScalarProgramTaskCancelSignatureForCall(
         DirectMirScalarProgramExprTaskCancel(), DirectMirScalarProgramTaskRuntimeId(TaskRuntimeCancelOperation()));
 }
 
+// A run takes the calls of its arms and has no value. Which routines are arms
+// and what they may share is the routine partition's to check
+// (../scalar_cfg/direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy).
+func DirectMirScalarProgramParallelRunNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, ref arms: DirectMirScalarProgramArgumentView
+) -> Bool {
+    if facts.node_types[node] != CompilerAbiLayoutVoidTypeName() || facts.node_callable_rows[node] != -1 || arms.count < 1 { return false; }
+    var ordinal: Int = 0;
+    while ordinal < arms.count {
+        let arm: Int = DirectMirScalarProgramArgumentViewAt(facts, arms, ordinal);
+        if arm < 0 || arm >= node || facts.node_kinds[arm] != DirectMirScalarProgramExprDirectCall() ||
+            facts.node_types[arm] != CompilerAbiLayoutLongTypeName() { return false; }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
 func DirectMirScalarProgramTaskCallNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
     let kind: Int = facts.node_kinds[node];
     let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
@@ -71,6 +88,7 @@ func DirectMirScalarProgramTaskCallNodeReady(ref facts: DirectMirScalarProgramEx
         facts.node_member_ordinals[node] != -1 || facts.node_literals[node] != "" || !arguments.valid ||
         facts.node_runtime_call_abi_ids[node] != DirectMirScalarProgramTaskRuntimeId(DirectMirScalarProgramTaskCallOperation(kind)) ||
         (arguments.nary && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1)) { return false; }
+    if kind == DirectMirScalarProgramExprParallelRun() { return DirectMirScalarProgramParallelRunNodeReady(facts, node, arguments); }
     if kind != DirectMirScalarProgramExprTaskSpawn() {
         if arguments.count != 1 || facts.node_callable_rows[node] != -1 { return false; }
         let payload: String = DirectMirScalarProgramTaskPayloadType(facts.node_types[arguments.left]);

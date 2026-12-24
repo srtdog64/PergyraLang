@@ -1,0 +1,12 @@
+// prints 8|4
+subject Counter {
+    var n: Int;
+    func Add(self, k: Int) -> Void { self.n = self.n + k; }
+    func Get(self) -> Int { return self.n; }
+    func Twice(self) -> Int { return self.Get() * 2; }
+}
+func Main() -> Void {
+    let c: Counter = Counter(4); var a: Int = 0; var b: Int = 0;
+    parallel { { a = c.Twice(); } { b = c.Get(); } }
+    Log(a); Log(b);
+}

@@ -1,0 +1,25 @@
+// unproduced statement_native_pipeline_only
+subject Counter {
+    var n: Int;
+    func Bump(self) -> Int {
+        self.n = self.n + 1;
+        return self.n;
+    }
+    func Sneaky(self) -> Int {
+        return self.Bump() * 2;
+    }
+}
+func Main() -> Void {
+    let c: Counter = Counter(4);
+    var a: Int = 0;
+    var b: Int = 0;
+    parallel {
+        {
+            a = c.Sneaky();
+        }
+        {
+            b = c.n;
+        }
+    }
+    Log(a);
+}

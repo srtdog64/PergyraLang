@@ -1,0 +1,6 @@
+// prints 1
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(2);
+    defer { Log(ChannelLength(ch)); };
+    ch <- 1;
+}

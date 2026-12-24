@@ -1,0 +1,8 @@
+// refused direct MIR scalar CFG value type plan rejected: stage=definition-projection local=ch type=Channel<P>
+struct P { x: Int; y: Int; }
+func Main() -> Void {
+    let ch: Channel<P> = Channel(2);
+    ch <- P(1, 2);
+    let p: P = <-ch;
+    Log(p.x + p.y);
+}

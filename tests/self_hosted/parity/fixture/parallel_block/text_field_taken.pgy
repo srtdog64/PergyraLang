@@ -1,0 +1,25 @@
+// prints ab|ab|2
+// leaves 3/1
+subject Page {
+    var title: String;
+    var n: Int;
+    func Rename(self, t: String) -> Void {
+        self.title = Concat(self.title, t);
+    }
+}
+func Main() -> Void {
+    let p: Page = Page(Concat("a", "b"), 1);
+    var t: String = "";
+    var j: Int = 0;
+    parallel {
+        {
+            t = p.title;
+        }
+        {
+            j = StringLength(p.title);
+        }
+    }
+    Log(p.title);
+    Log(t);
+    Log(j);
+}

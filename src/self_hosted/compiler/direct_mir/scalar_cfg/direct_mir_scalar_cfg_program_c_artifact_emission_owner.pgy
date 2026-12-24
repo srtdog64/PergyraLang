@@ -158,7 +158,7 @@ func DirectMirScalarCfgEmitProgramC(
         }
         routine = routine + 1;
     }
-    TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramCTaskBlock(plan, lifetime.fresh_returns, int_c_type));
+    TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramCTaskBlock(plan, lifetime.fresh_returns, int_c_type, array_string_projection));
     TextBuilderAppend(output,
         DirectMirScalarProgramCArrayIntPopulatedLiteralMaterialization(
             plan, target));

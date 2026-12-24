@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let v: Int = 1; var a: Int = 0; var b: Int = 0;
+    parallel { { let v: Int = 4; a = v; } { b = v; } }
+    Log(a * 10 + b);
+}

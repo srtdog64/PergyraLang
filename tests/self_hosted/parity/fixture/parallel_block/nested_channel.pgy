@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let q: Channel<Int> = Channel(4); var c: Int = 0;
+    parallel { { parallel { q <- 1; q <- 2; } } { c = 3; } }
+    let x: Int = <- q; let y: Int = <- q;
+    Log(x + y + c);
+}

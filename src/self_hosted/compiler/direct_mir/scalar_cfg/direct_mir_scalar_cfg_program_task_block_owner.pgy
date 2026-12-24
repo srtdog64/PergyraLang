@@ -14,6 +14,7 @@ import "../scalar_program/direct_mir_scalar_program_task_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
 import "direct_mir_scalar_cfg_program_c_type_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_block_owner.pgy";
 
 // The routines the program starts as tasks, each once.
 func DirectMirScalarCfgProgramTaskCallees(ref facts: DirectMirScalarProgramExpressionSet) -> Array<Int> {
@@ -78,13 +79,17 @@ func DirectMirScalarCfgProgramCTaskRoutine(ref plan: DirectMirScalarCfgGraphPlan
     return output + "    return handle;\n}\n";
 }
 
-func DirectMirScalarCfgProgramCTaskBlock(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, int_c_type: String) -> String {
+func DirectMirScalarCfgProgramCTaskBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>
+) -> String {
     let callees: Array<Int> = DirectMirScalarCfgProgramTaskCallees(plan.program.expressions);
-    if ArrayLength(callees) == 0 { return ""; }
+    let arms: String = DirectMirScalarCfgProgramCParallelBlock(plan, int_c_type, array_string_projection);
+    if ArrayLength(callees) == 0 && arms == "" { return ""; }
     var output: String = "#include \"pgy_parallel.h\"\n#include \"pgy_lane_scheduler.h\"\nstatic void *pgy_task_storage(size_t size) {\n    void *storage = malloc(size);\n    if (storage == NULL) { PGY_PANIC(\"spawn allocation failed\"); }\n    return storage;\n}\n";
     output = output + "static inline char *pgy_task_text(const char *text) {\n    size_t size = strlen(text) + 1;\n    return (char *)memcpy(pgy_task_storage(size), text, size);\n}\n";
     for callee in callees { output = output + DirectMirScalarCfgProgramCTaskRoutine(plan, fresh_returns, callee, int_c_type); }
-    return output;
+    return output + arms;
 }
 
 // The pool runs from the entry routine's first statement to its return. A
@@ -186,7 +191,7 @@ func DirectMirScalarCfgProgramLlvmTaskBlock(ref plan: DirectMirScalarCfgGraphPla
     output = output + "  %copy = call ptr @memcpy(ptr %storage, ptr %text, i64 %size)\n  ret ptr %copy\n}\n";
     let callees: Array<Int> = DirectMirScalarCfgProgramTaskCallees(plan.program.expressions);
     for callee in callees { output = output + DirectMirScalarCfgProgramLlvmTaskRoutine(plan, fresh_returns, callee); }
-    return output + DirectMirScalarCfgProgramLlvmTaskTakes(plan.program.expressions);
+    return output + DirectMirScalarCfgProgramLlvmTaskTakes(plan.program.expressions) + DirectMirScalarCfgProgramLlvmParallelBlock(plan);
 }
 
 func DirectMirScalarCfgProgramLlvmTaskPoolStart(ref plan: DirectMirScalarCfgGraphPlan) -> String {

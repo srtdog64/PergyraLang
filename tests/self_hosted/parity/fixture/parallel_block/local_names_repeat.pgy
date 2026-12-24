@@ -1,0 +1,6 @@
+// prints 45
+func Main() -> Void {
+    var a: Int = 0; var b: Int = 0;
+    parallel { { let v: Int = 4; a = v; } { let v: Int = 5; b = v; } }
+    Log(a * 10 + b);
+}

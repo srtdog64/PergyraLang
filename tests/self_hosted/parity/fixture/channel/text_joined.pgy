@@ -1,0 +1,7 @@
+// prints 0123
+func Main() -> Void {
+    let ch: Channel<String> = Channel(1);
+    var s: String = "";
+    for i in 0..4 { ch <- ToString(i); s = Concat(s, <-ch); }
+    Log(s);
+}

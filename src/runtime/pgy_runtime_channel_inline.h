@@ -152,6 +152,28 @@ pgy_channel_destroy_##SuffixName(PgyChannel_##SuffixName *ch) \
     ch->closed = true; \
 } \
 \
+PGY_CH_STORAGE PgyChannel_##SuffixName * \
+pgy_channel_new_##SuffixName(int32_t capacity) \
+{ \
+    PgyChannel_##SuffixName *ch = (PgyChannel_##SuffixName *)calloc(1, sizeof(*ch)); \
+    if (ch == NULL) \
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED); \
+    pgy_channel_init_##SuffixName(ch, (size_t)capacity); \
+    return ch; \
+} \
+\
+/* Frees the channel a constructor returned; its last owner calls it once no \
+ * operation is running. */ \
+PGY_CH_STORAGE void \
+pgy_channel_drop_##SuffixName(PgyChannel_##SuffixName **slot) \
+{ \
+    if (slot == NULL || *slot == NULL) \
+        return; \
+    pgy_channel_destroy_##SuffixName(*slot); \
+    free(*slot); \
+    *slot = NULL; \
+} \
+\
 /* Blocking send. Returns false if channel closed. */ \
 PGY_CH_STORAGE bool \
 pgy_channel_send_##SuffixName(PgyChannel_##SuffixName *ch, CType value) \
@@ -271,7 +293,7 @@ pgy_channel_send_timeout_##SuffixName(PgyChannel_##SuffixName *ch, \
             pthread_mutex_unlock(&ch->mutex); \
             return false; \
         } \
-        if (wait_status != 0) { \
+        if (wait_status != 0 && wait_status != ETIMEDOUT) { \
             pgy_runtime_warn_invalid_channel("send_timeout_" #SuffixName, \
                 "not-full condition timed wait failed"); \
             pthread_mutex_unlock(&ch->mutex); \
@@ -308,7 +330,7 @@ pgy_channel_send_timeout_status_##SuffixName(PgyChannel_##SuffixName *ch, \
             pthread_mutex_unlock(&ch->mutex); \
             return None_Bool(); \
         } \
-        if (wait_status != 0) { \
+        if (wait_status != 0 && wait_status != ETIMEDOUT) { \
             pgy_runtime_warn_invalid_channel("send_timeout_status_" #SuffixName, \
                 "not-full condition timed wait failed"); \
             pthread_mutex_unlock(&ch->mutex); \
@@ -396,6 +418,9 @@ pgy_channel_recv_timeout_##SuffixName(PgyChannel_##SuffixName *ch, \
             pthread_mutex_unlock(&ch->mutex); \
             if (!pgy_async_progress_one()) { \
                 pthread_mutex_lock(&ch->mutex); \
+                /* A sender may have come and gone while the lock was open. */ \
+                if (ch->count > 0 || ch->closed) \
+                    continue; \
                 int wait_status = pthread_cond_timedwait( \
                     &ch->cond_not_empty, &ch->mutex, &deadline); \
                 if (wait_status == ETIMEDOUT && ch->count == 0 && !ch->closed) { \
@@ -404,7 +429,7 @@ pgy_channel_recv_timeout_##SuffixName(PgyChannel_##SuffixName *ch, \
                     pthread_mutex_unlock(&ch->mutex); \
                     return false; \
                 } \
-                if (wait_status != 0) { \
+                if (wait_status != 0 && wait_status != ETIMEDOUT) { \
                     pgy_runtime_warn_invalid_channel("recv_timeout_" #SuffixName, \
                         "not-empty condition timed wait failed"); \
                     pthread_mutex_unlock(&ch->mutex); \

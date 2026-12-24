@@ -57,10 +57,13 @@ func AstExpressionNodeCoalesce() -> Int { return 37; }
 func AstExpressionNodeSpawn() -> Int { return 38; }
 func AstExpressionNodeSetLiteral() -> Int { return 39; }
 func AstExpressionNodeSetElement() -> Int { return 40; }
+// `<-channel`. The channel surface pass writes it as a call, so no owner
+// after the driver's front end sees one.
+func AstExpressionNodeReceive() -> Int { return 41; }
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
     return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeSetElement();
+        kind <= AstExpressionNodeReceive();
 }
 
 func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
@@ -177,7 +180,8 @@ func AstExpressionNodeIsUnaryOperator(kind: Int) -> Bool {
         kind == AstExpressionNodeNegate() ||
         kind == AstExpressionNodeTry() ||
         kind == AstExpressionNodeAwait() ||
-        kind == AstExpressionNodeSpawn();
+        kind == AstExpressionNodeSpawn() ||
+        kind == AstExpressionNodeReceive();
 }
 
 func AstExpressionNodeIsCallSpine(kind: Int) -> Bool {

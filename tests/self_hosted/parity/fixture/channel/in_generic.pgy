@@ -1,0 +1,12 @@
+// prints 3|3|3|s
+func Twice<T>(v: T) -> T {
+    let ch: Channel<Int> = Channel(2);
+    ch <- 1;
+    ch <- 2;
+    Log(<-ch + <-ch);
+    return v;
+}
+func Main() -> Void {
+    Log(Twice(3));
+    Log(Twice("s"));
+}

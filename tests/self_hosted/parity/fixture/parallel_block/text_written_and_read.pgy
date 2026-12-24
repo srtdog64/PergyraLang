@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var a: String = Concat("a", "1"); var n: Int = 0;
+    parallel { { a = Concat(a, "!"); } { n = StringLength(a); } }
+    Log(a); Log(n);
+}

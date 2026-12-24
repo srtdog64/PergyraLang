@@ -15,7 +15,9 @@ import "diagnostic_owner.pgy";
 // so a missing lowering does not stop it. Each request's execution owner
 // names its purpose; the lowering entry SemanticAstArtifactAnalyzeTyped
 // always lowers.
-// A pin block that slot_surface_lowering_owner.pgy wrote on its slot is lowered.
+// A pin block that slot_surface_lowering_owner.pgy wrote on its slot is
+// lowered. channel_surface_lowering_owner.pgy writes every channel statement
+// as calls and branches, so one that is still here has no lowering.
 enum SemanticArtifactAdmissionPurpose {
     SemanticAdmissionLowersBodies,
     SemanticAdmissionInspectsOnly,
@@ -24,6 +26,7 @@ enum SemanticArtifactAdmissionPurpose {
 func SemanticNativePipelineOnlyStatementSurface(kind: Int) -> String {
     if kind == TypedAstKindParallelBlockTag() { return "parallel block"; }
     if kind == TypedAstKindChannelSendStmtTag() { return "channel send"; }
+    if kind == TypedAstKindChannelRecvStmtTag() { return "channel receive"; }
     if kind == TypedAstKindPinBlockTag() { return "pin block"; }
     if kind == TypedAstKindSelectStmtTag() { return "select statement"; }
     return "";

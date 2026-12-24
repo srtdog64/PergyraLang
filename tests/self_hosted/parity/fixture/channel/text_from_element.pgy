@@ -1,0 +1,11 @@
+// prints e0|rn|e0|rn
+struct Row { name: String; n: Int; }
+func Main() -> Void {
+    let ch: Channel<String> = Channel(3);
+    var xs: Array<String> = [];
+    ArrayPush(xs, Concat("e", "0"));
+    let r: Row = Row(Concat("r", "n"), 2);
+    ch <- xs[0]; ch <- r.name;
+    Log(xs[0]); Log(r.name);
+    Log(<-ch); Log(<-ch);
+}

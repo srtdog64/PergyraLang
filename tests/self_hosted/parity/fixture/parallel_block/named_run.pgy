@@ -1,0 +1,10 @@
+// prints 19
+func Parallel_Run(n: Int) -> Int {
+    return n + 1;
+}
+func Two(n: Int) -> Int {
+    return n * 2;
+}
+func Main() -> Void {
+    Log(Parallel_Run(Two(4) + Two(5)));
+}

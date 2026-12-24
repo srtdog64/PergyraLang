@@ -1,0 +1,10 @@
+// prints big|3
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(4);
+    ch <- 3; ch <- 0;
+    if (<-ch) > 2 { Log("big"); }
+    var n: Int = 0;
+    ch <- 1; ch <- 2;
+    while ChannelReady(ch) { n = n + (<-ch); }
+    Log(n);
+}

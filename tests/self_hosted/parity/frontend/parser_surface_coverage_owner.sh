@@ -38,8 +38,8 @@ mkdir -p "$WORK_DIR"
 # refuses after the parser on both.
 ROWS=(
     pin_block:run
-    parallel_arm_block:refuse:statement_native_pipeline_only
-    select_statement:refuse:statement_native_pipeline_only
+    parallel_arm_block:run
+    select_statement:run
     match_guard:run-llvm
     zone_bind_participant:run-c
     imported_export:run

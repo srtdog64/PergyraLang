@@ -1,0 +1,6 @@
+// prints 1
+func Main() -> Void {
+    let ch: Channel<String> = Channel(2);
+    ch <- Concat("a", "b");
+    Log(ChannelLength(ch));
+}

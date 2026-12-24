@@ -158,6 +158,28 @@ pgy_channel_destroy_String(PgyChannel_String *ch)
     ch->closed = true;
 }
 
+PGY_CH_STR_STORAGE PgyChannel_String *
+pgy_channel_new_String(int32_t capacity)
+{
+    PgyChannel_String *ch = (PgyChannel_String *)calloc(1, sizeof(*ch));
+    if (ch == NULL)
+        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OOM, PGY_RUNTIME_PANIC_REASON_ALLOCATION_FAILED);
+    pgy_channel_init_String(ch, (size_t)capacity);
+    return ch;
+}
+
+/* Frees the channel a constructor returned; its last owner calls it once no
+ * operation is running. */
+PGY_CH_STR_STORAGE void
+pgy_channel_drop_String(PgyChannel_String **slot)
+{
+    if (slot == NULL || *slot == NULL)
+        return;
+    pgy_channel_destroy_String(*slot);
+    free(*slot);
+    *slot = NULL;
+}
+
 PGY_CH_STR_STORAGE bool
 pgy_channel_send_String(PgyChannel_String *ch, char *value)
 {
@@ -289,7 +311,7 @@ pgy_channel_send_timeout_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             return false;
         }
-        if (wait_status != 0) {
+        if (wait_status != 0 && wait_status != ETIMEDOUT) {
             pgy_runtime_warn_invalid_channel("send_timeout_String",
                 "not-full condition timed wait failed");
             pthread_mutex_unlock(&ch->mutex);
@@ -330,7 +352,7 @@ pgy_channel_send_timeout_status_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             return None_Bool();
         }
-        if (wait_status != 0) {
+        if (wait_status != 0 && wait_status != ETIMEDOUT) {
             pgy_runtime_warn_invalid_channel("send_timeout_status_String",
                 "not-full condition timed wait failed");
             pthread_mutex_unlock(&ch->mutex);
@@ -424,6 +446,9 @@ pgy_channel_recv_timeout_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             if (!pgy_async_progress_one()) {
                 pthread_mutex_lock(&ch->mutex);
+                /* A sender may have come and gone while the lock was open. */
+                if (ch->count > 0 || ch->closed)
+                    continue;
                 int wait_status = pthread_cond_timedwait(
                     &ch->cond_not_empty, &ch->mutex, &deadline);
                 if (wait_status == ETIMEDOUT && ch->count == 0 && !ch->closed) {
@@ -432,7 +457,7 @@ pgy_channel_recv_timeout_String(PgyChannel_String *ch,
                     pthread_mutex_unlock(&ch->mutex);
                     return false;
                 }
-                if (wait_status != 0) {
+                if (wait_status != 0 && wait_status != ETIMEDOUT) {
                     pgy_runtime_warn_invalid_channel("recv_timeout_String",
                         "not-empty condition timed wait failed");
                     pthread_mutex_unlock(&ch->mutex);

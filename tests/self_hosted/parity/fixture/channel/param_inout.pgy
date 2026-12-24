@@ -1,0 +1,7 @@
+// unproduced anchored_handle_copy
+func Put(inout ch: Channel<Int>, n: Int) -> Void { ch <- n; }
+func Main() -> Void {
+    var ch: Channel<Int> = Channel(4);
+    Put(ch, 3);
+    Log(<-ch);
+}

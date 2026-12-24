@@ -1,0 +1,7 @@
+// prints 7|8
+func Seven() -> Int { return 7; }
+func Main() -> Void {
+    let n = Seven(); var a: Int = 0; var b: Int = 0;
+    parallel { { a = n; } { b = n + 1; } }
+    Log(a); Log(b);
+}
