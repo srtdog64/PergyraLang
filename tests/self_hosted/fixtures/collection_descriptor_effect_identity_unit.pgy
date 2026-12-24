@@ -41,7 +41,8 @@ func CollectionDescriptorEffectIdentityUnitMain(args: Array<String>) -> Void wit
             receipt.collection_focus_exit_count, receipt.collection_focus_active_part_count,
             receipt.collection_focus_selection_count,
             receipt.collection_focus_recovery_digest, receipt.zone_resource_identity_count,
-            receipt.zone_resource_path_count, receipt.zone_mutable_borrow_count, receipt.generic_count);
+            receipt.zone_resource_path_count, receipt.zone_mutable_borrow_count, receipt.generic_count,
+                receipt.required_map_backing_count, receipt.required_map_backing_digest);
         Log(!SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(stale, artifact, analysis, bundle));
         return;
     }

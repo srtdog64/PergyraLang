@@ -1,0 +1,215 @@
+// Private extraction only; no production import.
+// Private source effect premises, NOT a no-store closure/backing/admission.
+// Requires the separately staged source call closure, map assignment and
+// external call receipts. Unsupported effects are explicit class 0.
+import "stage_f_source_call_closure_receipt_owner.pgy";
+import "stage_f_private_map_rebind_receipt_owner.pgy";
+import "stage_f_foreign_string_call_receipt_owner.pgy";
+import "../ast_builtin_argument_retention_call_fact_owner.pgy";
+import "../ast_statement_type_query_owner.pgy";
+
+struct StageFSourceMapEffectRow {
+    let call_index: Int;
+    let effect_kind: Int;
+    let receiver_declaration: Int;
+    let key_source: Int;
+    let first_rebind: Int;
+}
+
+struct StageFSourceOrdinaryBackingDemandRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let formal_ordinal: Int;
+    let return_kind: Int;
+    let required: Bool;
+}
+
+struct StageFSourceMapEffectReceipt {
+    let closure: StageFSourceCallClosureReceipt;
+    let effects: Array<StageFSourceMapEffectRow>;
+    let ordinary_demands: Array<StageFSourceOrdinaryBackingDemandRow>;
+}
+
+// Literal and exact scoped-local source subset. The containing statement
+// already carries checked type admission; this projects binding identity,
+// never freshness or current borrowed backing of a String local.
+func StageFSourceMapActualIdentity(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, routine: Int, use_id: Int,
+    node: Int, expected: String) -> Int {
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(verified.analysis.expression_surfaces.expression_graph, node);
+    if !IsSome(kind) { return -1; }
+    if (expected == "String" && UnwrapOption(kind) == AstExpressionNodeStringLiteral()) ||
+        (expected == "Int" && UnwrapOption(kind) == AstExpressionNodeIntegerLiteral()) { return 0; }
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+        verified.analysis.expression_surfaces.expression_graph, node);
+    if !binding.ok || binding.kind != SemanticExpressionBindingNone() || binding.syntax_id != 0 || binding.has_ordinal { return -1; }
+    let identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, verified.analysis.local_bindings, verified.initializer_types.inferred_type_names,
+        routine, use_id, verified.analysis.expression_surfaces.expression_graph, node);
+    if !identity.ok || identity.type_name != expected || identity.row < 0 ||
+        identity.row >= ArrayLength(verified.initializer_types.node_ids) ||
+        identity.row >= ArrayLength(verified.initializer_types.verified) ||
+        verified.initializer_types.node_ids[identity.row] != identity.declaration_node_id ||
+        verified.initializer_types.verified[identity.row] != 1 { return -1; }
+    return identity.declaration_node_id;
+}
+
+func StageFSourceMapCheckedStatement(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, site: Int, kind: Int) -> Bool {
+    let typed: Option<Int> = SemanticAstStatementTypeIndexForNode(verified.statement_types, site);
+    return TypedAstArenaNodeKindIs(artifact.arena, site, kind) && IsSome(typed) &&
+        verified.statement_types.kind_tags[UnwrapOption(typed)] == kind &&
+        verified.statement_types.verified[UnwrapOption(typed)] == 1;
+}
+
+// Classes: 1 constructor witness; 2 contained mutation candidate (not
+// entire-routine no-store); 3 rebind/open mutation; 4 borrowed-key MapHas
+// query; 5 copy-only literal Concat; 6 foreign/open; 7 runtime dependency.
+// Class 0 never discharges a no-store obligation.
+func StageFSourceMapEffectAt(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    ref closure: StageFSourceCallClosureReceipt, row: Int) -> StageFSourceMapEffectRow {
+    let unknown: StageFSourceMapEffectRow = StageFSourceMapEffectRow(row, 0, 0, 0, -1);
+    let site: Int = closure.calls[row].source_id;
+    let routine: Int = closure.calls[row].routine_id;
+    let call: Int = closure.calls[row].call_node;
+    let arg_start: Int = closure.calls[row].argument_start;
+    let argc: Int = closure.calls[row].argument_count;
+    if arg_start < 0 || argc < 0 || arg_start > ArrayLength(closure.argument_nodes) ||
+        argc > ArrayLength(closure.argument_nodes) - arg_start { return unknown; }
+    if closure.calls[row].edge_kind == 1 {
+        return StageFSourceMapEffectRow(row, 7, 0, 0, -1);
+    }
+    if closure.calls[row].edge_kind == 2 {
+        let foreign: Option<StageFForeignStringCallReceipt> = StageFForeignStringCallReceiptIssue(artifact, verified, site);
+        if IsSome(foreign) {
+            let witness: StageFForeignStringCallReceipt = UnwrapOption(foreign);
+            if witness.call == call {
+                return StageFSourceMapEffectRow(row, 6, 0, witness.local_id, -1);
+            }
+        }
+        // A signature-only foreign call stays open even without this
+        // narrower lexical String actual witness.
+        return StageFSourceMapEffectRow(row, 6, 0, 0, -1);
+    }
+    if closure.calls[row].edge_kind != 0 { return unknown; }
+    if argc == 0 && SemanticAstCollectionOwnershipBuiltinCall(
+            verified.analysis.expression_surfaces.expression_graph, call, "MapNew") {
+        let origin: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, verified, site);
+        if IsSome(origin) {
+            let witness: StageFPrivateMapRebindReceipt = UnwrapOption(origin);
+            if witness.initializer_root == closure.calls[row].root_end {
+                return StageFSourceMapEffectRow(row, 1, witness.declaration_id, 0, witness.first_rebind_id);
+            }
+        }
+        return unknown;
+    }
+    let retention: Option<String> = SemanticAstBuiltinArgumentRetentionIdentityForReadyCallContext(
+        verified.analysis.expression_surfaces, call, closure.calls[row].root_start, site, closure.calls[row].lane);
+    if !IsSome(retention) { return unknown; }
+    let identity: String = UnwrapOption(retention);
+    if identity == "MAP_SET" && argc == 3 && StageFSourceMapCheckedStatement(artifact, verified, site, TypedAstKindBareCallStmtTag()) &&
+        SemanticBuiltinArgumentBorrowedForIdentity(identity, 1) &&
+        SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph, call, "MapSet") {
+        let receiver: Int = StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start], "HashMap<String, Int>");
+        let key: Int = StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start + 1], "String");
+        let value: Int = StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start + 2], "Int");
+        if receiver <= 0 || key < 0 || value < 0 { return unknown; }
+        let origin: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, verified, receiver);
+        if !IsSome(origin) { return unknown; }
+        let witness: StageFPrivateMapRebindReceipt = UnwrapOption(origin);
+        if witness.routine_id != routine || witness.declaration_id != receiver { return unknown; }
+        if witness.rebind_count != 0 { return StageFSourceMapEffectRow(row, 3, receiver, key, witness.first_rebind_id); }
+        return StageFSourceMapEffectRow(row, 2, receiver, key, -1);
+    }
+    if identity == "MAP_HAS" && argc == 2 && StageFSourceMapCheckedStatement(artifact, verified, site, TypedAstKindValueReturnStmtTag()) &&
+        SemanticBuiltinArgumentBorrowedForIdentity(identity, 0) && SemanticBuiltinArgumentBorrowedForIdentity(identity, 1) &&
+        SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph, call, "MapHas") {
+        let receiver: Int = StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start], "HashMap<String, Int>");
+        if receiver <= 0 { return unknown; }
+        let key_node: Int = closure.argument_nodes[arg_start + 1];
+        let key_kind: Option<Int> = SemanticExpressionGraphNodeKind(verified.analysis.expression_surfaces.expression_graph, key_node);
+        if !IsSome(key_kind) || UnwrapOption(key_kind) != AstExpressionNodeIndex() { return unknown; }
+        let base: Option<Int> = SemanticExpressionGraphLeftChild(verified.analysis.expression_surfaces.expression_graph, key_node);
+        let index: Option<Int> = SemanticExpressionGraphRightChild(verified.analysis.expression_surfaces.expression_graph, key_node);
+        if !IsSome(base) || !IsSome(index) || StageFSourceMapActualIdentity(artifact, verified, routine, site, UnwrapOption(index), "Int") != 0 { return unknown; }
+        let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+            verified.analysis.signatures, routine, verified.analysis.expression_surfaces.expression_graph, UnwrapOption(base));
+        if !formal.ok || formal.declared_type_name != "Array<String>" { return unknown; }
+        // Read-query witness only: the receiver's result backing remains
+        // dependent on its builder, even though the query returns Bool.
+        return StageFSourceMapEffectRow(row, 4, receiver, formal.syntax_id, -1);
+    }
+    if identity == "CONCAT" && argc == 2 &&
+        SemanticBuiltinArgumentBorrowedForIdentity(identity, 0) && SemanticBuiltinArgumentBorrowedForIdentity(identity, 1) &&
+        SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph, call, "Concat") &&
+        StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start], "String") == 0 &&
+        StageFSourceMapActualIdentity(artifact, verified, routine, site, closure.argument_nodes[arg_start + 1], "String") == 0 {
+        return StageFSourceMapEffectRow(row, 5, 0, 0, -1);
+    }
+    return unknown;
+}
+
+func StageFSourceMapEffectReceiptIssue(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    root: Int) -> Option<StageFSourceMapEffectReceipt> {
+    let result: Option<StageFSourceCallClosureReceipt> = StageFSourceCallClosureReceiptIssue(artifact, verified, root);
+    if !IsSome(result) || !SemanticAstBuiltinArgumentRetentionCallFactsReady(verified.analysis.expression_surfaces) { return None; }
+    let closure: StageFSourceCallClosureReceipt = UnwrapOption(result);
+    var effects: Array<StageFSourceMapEffectRow> = [];
+    var demand_rows: Array<StageFSourceOrdinaryBackingDemandRow> = [];
+    var row: Int = 0;
+    while row < ArrayLength(closure.calls) {
+        ArrayPush(effects, StageFSourceMapEffectAt(artifact, verified, closure, row));
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(closure.routine_ids) {
+        let routine: Int = closure.routine_ids[row];
+        let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, routine);
+        if !IsSome(signature) { return None; }
+        let at: Int = UnwrapOption(signature);
+        if verified.analysis.signatures.param_counts[at] == 1 &&
+            verified.analysis.signatures.param_types[verified.analysis.signatures.param_starts[at]] == "Array<String>" {
+            let formal: Option<Int> = SemanticAstFunctionParamNodeAt(verified.analysis.signatures, at, 0);
+            if !IsSome(formal) { return None; }
+            let return_kind: String = verified.analysis.signatures.return_types[at];
+            // Exact ordinary native demand subset: nonphysical Array<String>
+            // to nonphysical String requires; to physical Bool does not.
+            // No anchored-handle exception or other concrete types asserted.
+            if return_kind == "String" || return_kind == "Bool" {
+                var kind: Int = 1; if return_kind == "Bool" { kind = 2; }
+                ArrayPush(demand_rows, StageFSourceOrdinaryBackingDemandRow(routine, UnwrapOption(formal), 0, kind, kind == 1));
+            }
+        }
+        row = row + 1;
+    }
+    return Some(StageFSourceMapEffectReceipt(closure, effects, demand_rows));
+}
+
+func StageFSourceMapEffectReceiptReplays(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    root: Int, ref receipt: StageFSourceMapEffectReceipt) -> Bool {
+    if !StageFSourceCallClosureReceiptReplays(artifact, verified, root, receipt.closure) { return false; }
+    let result: Option<StageFSourceMapEffectReceipt> = StageFSourceMapEffectReceiptIssue(artifact, verified, root);
+    if !IsSome(result) { return false; }
+    let actual: StageFSourceMapEffectReceipt = UnwrapOption(result);
+    if ArrayLength(actual.effects) != ArrayLength(receipt.effects) ||
+        ArrayLength(actual.ordinary_demands) != ArrayLength(receipt.ordinary_demands) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(actual.effects) {
+        if actual.effects[row].call_index != receipt.effects[row].call_index ||
+            actual.effects[row].effect_kind != receipt.effects[row].effect_kind ||
+            actual.effects[row].receiver_declaration != receipt.effects[row].receiver_declaration ||
+            actual.effects[row].key_source != receipt.effects[row].key_source ||
+            actual.effects[row].first_rebind != receipt.effects[row].first_rebind { return false; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(actual.ordinary_demands) {
+        if actual.ordinary_demands[row].routine_id != receipt.ordinary_demands[row].routine_id ||
+            actual.ordinary_demands[row].formal_id != receipt.ordinary_demands[row].formal_id ||
+            actual.ordinary_demands[row].formal_ordinal != receipt.ordinary_demands[row].formal_ordinal ||
+            actual.ordinary_demands[row].return_kind != receipt.ordinary_demands[row].return_kind ||
+            actual.ordinary_demands[row].required != receipt.ordinary_demands[row].required { return false; }
+        row = row + 1;
+    }
+    return true;
+}

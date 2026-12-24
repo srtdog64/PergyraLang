@@ -55,8 +55,8 @@ func SelfMirJsonBlockWriteMemory(
 
 func SelfMirJsonRoutineWriteMemory(
     facts: SelfMirProgramFacts,
-    routine_index: Int,
-    inout fragments: Array<String>
+    routine_index: Int, ref backing: SelfMirRequiredMapBackingProjection,
+    ref unique: Array<Int>, inout fragments: Array<String>
 ) -> Bool {
     let rows: SelfMirRoutineRows = facts.routines;
     let emit_local_refs: Bool = SelfMirRoutineLocalRefWireRequired(
@@ -82,6 +82,9 @@ func SelfMirJsonRoutineWriteMemory(
     JsonProjectionAppend(fragments, JsonEmitFieldString(
         "receiver_carriage", rows.receiver_carriages[routine_index]
     ));
+    if ArrayLength(unique) != 0 {
+        JsonProjectionAppend(fragments, SelfMirRequiredMapBackingRoutineFields(backing,unique,rows.node_ids[routine_index]));
+    }
     if rows.owners[routine_index] != "" {
         JsonProjectionAppend(fragments, ",");
         JsonProjectionAppend(fragments, JsonEmitFieldString(
@@ -315,8 +318,10 @@ func SelfMirJsonRoutineWriteMemory(
 }
 
 func SelfMirProgramJsonRowsWriteMemory(
-    facts: SelfMirProgramFacts, inout fragments: Array<String>
+    facts: SelfMirProgramFacts, ref backing: SelfMirRequiredMapBackingProjection, inout fragments: Array<String>
 ) -> Bool {
+    var unique: Array<Int> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(backing,unique) || !SelfMirRequiredMapBackingWireProgramReady(facts,backing,unique) { return false; }
     JsonProjectionAppend(fragments, "{\"schema\":\"pgy.mir.v1\",\"decls\":[");
     var declaration_i: Int = 0;
     while declaration_i < ArrayLength(facts.declarations.names) {
@@ -365,7 +370,7 @@ func SelfMirProgramJsonRowsWriteMemory(
     var routine_i: Int = 0;
     while routine_i < ArrayLength(facts.routines.names) {
         if routine_i > 0 { JsonProjectionAppend(fragments, ","); }
-        if !SelfMirJsonRoutineWriteMemory(facts, routine_i, fragments) {
+        if !SelfMirJsonRoutineWriteMemory(facts, routine_i, backing, unique, fragments) {
             return false;
         }
         routine_i = routine_i + 1;
@@ -379,10 +384,15 @@ func SelfMirProgramJsonRowsWriteMemory(
 }
 
 func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
+    let empty: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    return SelfMirProgramJsonWithBacking(facts,empty);
+}
+func SelfMirProgramJsonWithBacking(facts: SelfMirProgramFacts,
+    ref backing: SelfMirRequiredMapBackingProjection) -> String {
     if !SelfMirProgramFactsReady(facts) { return ""; }
     var fragments: Array<String> = [];
     var json: String = "";
-    if SelfMirProgramJsonRowsWriteMemory(facts, fragments) {
+    if SelfMirProgramJsonRowsWriteMemory(facts, backing, fragments) {
         json = StringJoin(fragments, "");
     }
     return json;

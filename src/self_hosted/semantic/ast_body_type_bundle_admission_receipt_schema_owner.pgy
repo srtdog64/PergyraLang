@@ -23,8 +23,10 @@ tobject SemanticAstBodyTypeBundleAdmissionReceipt {
     zone_resource_path_count: Int;
     zone_mutable_borrow_count: Int;
     generic_count: Int;
+    required_map_backing_count: Int;
+    required_map_backing_digest: Int;
 }
 
 func SemanticAstBodyTypeBundleAdmissionSchema() -> String {
-    return "pgy.semantic-body-type-bundle-admission.v6";
+    return "pgy.semantic-body-type-bundle-admission.v7";
 }

@@ -1,0 +1,64 @@
+// Private earlier semantic premises, not a body-admission receipt.
+// This view is owned by the earlier semantic stage and must be current for
+// the same artifact. Only private fixture builds it for independent replay.
+import "../ast_body_analysis_admission_owner.pgy";
+import "../ast_initializer_type_fact_owner.pgy";
+import "../ast_initializer_type_query_owner.pgy";
+import "../ast_assignment_type_fact_owner.pgy";
+import "../ast_statement_type_query_owner.pgy";
+import "../ast_expression/ast_expression_graph_view_owner.pgy";
+import "../ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "../ast_expression/ast_expression_identity_fact_owner.pgy";
+import "../ast_builtin_argument_retention_call_fact_owner.pgy";
+
+struct StageFSourceClosureVerifiedFacts {
+    let artifact_digest: Int;
+    let graph_count: Int;
+    analysis: SemanticAstArtifactAnalysis;
+    initializer_types: SemanticAstInitializerTypeFacts;
+    assignment_types: SemanticAstAssignmentTypeFacts;
+    statement_types: SemanticAstStatementTypeFacts;
+}
+
+func StageFSourcePremisesReady(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts) -> Bool {
+    if verified.artifact_digest != artifact.identity_digest ||
+        !SemanticAstArtifactAdmissionReady(artifact, verified.analysis, verified.analysis.verdict.requires_entrypoint) ||
+        !SemanticAstExpressionSurfaceBorrowReady(artifact, verified.analysis.expression_surfaces) ||
+        verified.graph_count != SemanticExpressionGraphArenaNodeCount(verified.analysis.expression_surfaces.expression_graph.arena) ||
+        !SemanticExpressionGraphCarriedCallTargetsReady(verified.analysis.expression_surfaces.expression_graph) ||
+        !SemanticExpressionIdentityRowsReady(verified.analysis.expression_surfaces.expression_graph.arena.identities, verified.graph_count) ||
+        !SemanticExpressionGraphPlaceKindsReady(verified.analysis.expression_surfaces.expression_graph) ||
+        !SemanticAstBuiltinArgumentRetentionCallFactsReady(verified.analysis.expression_surfaces) ||
+        !SemanticAstInitializerTypeFactsReadyProjection(artifact, verified.analysis.local_bindings, verified.initializer_types) ||
+        !SemanticAstInitializerTypesAllVerified(verified.initializer_types) ||
+        !SemanticAstStatementTypeRowsReady(verified.statement_types) ||
+        !SemanticAstStatementTypesAllVerified(verified.statement_types) ||
+        !verified.assignment_types.ok || verified.assignment_types.artifact_node_count != artifact.count ||
+        verified.statement_types.artifact_node_count != artifact.count { return false; }
+    let assignments: Int = ArrayLength(verified.analysis.assignments.node_ids);
+    if ArrayLength(verified.assignment_types.node_ids) != assignments ||
+        ArrayLength(verified.assignment_types.verified) != assignments ||
+        ArrayLength(verified.assignment_types.target_binding_modes) != assignments ||
+        ArrayLength(verified.assignment_types.target_type_names) != assignments ||
+        ArrayLength(verified.assignment_types.index_type_names) != assignments ||
+        ArrayLength(verified.assignment_types.expected_type_names) != assignments ||
+        ArrayLength(verified.assignment_types.inferred_type_names) != assignments ||
+        ArrayLength(verified.assignment_types.diagnostic_codes) != assignments ||
+        ArrayLength(verified.assignment_types.diagnostic_messages) != assignments { return false; }
+    var row: Int = 0;
+    while row < assignments {
+        if verified.assignment_types.node_ids[row] != verified.analysis.assignments.node_ids[row] ||
+            verified.assignment_types.verified[row] != 1 { return false; }
+        row = row + 1;
+    }
+    let statements: Int = ArrayLength(verified.analysis.statements.node_ids);
+    if ArrayLength(verified.statement_types.node_ids) != statements { return false; }
+    row = 0;
+    while row < statements {
+        if verified.statement_types.node_ids[row] != verified.analysis.statements.node_ids[row] ||
+            verified.statement_types.kind_tags[row] != verified.analysis.statements.kind_tags[row] { return false; }
+        row = row + 1;
+    }
+    return true;
+}

@@ -1,0 +1,138 @@
+// Shared canonical backing packet shape, never itself evidence of authority.
+import "required_map_backing_projection_schema_owner.pgy";
+import "required_map_backing_canonical_projection_owner.pgy";
+import "../lib/json_emit.pgy";
+
+func SelfMirRequiredMapBackingRowEqual(ref a: SelfMirRequiredMapBackingRow,
+    ref b: SelfMirRequiredMapBackingRow) -> Bool {
+    return a.routine_id == b.routine_id && a.formal_id == b.formal_id &&
+        a.parameter_index == b.parameter_index && a.required == b.required &&
+        a.mask == b.mask && a.array_preserved == b.array_preserved &&
+        a.instruction_id == b.instruction_id && a.lane == b.lane &&
+        a.graph_digest == b.graph_digest && a.formal_leaf_offset == b.formal_leaf_offset &&
+        a.dependency_formal == b.dependency_formal;
+}
+
+// Exact ordered pair/identity validation common to producer and trusted-current
+// consumer. Does not infer source ownership or trust a serialized claim.
+func SelfMirRequiredMapBackingWireUniqueRows(ref projection: SelfMirRequiredMapBackingProjection,
+    inout unique: Array<Int>) -> Bool {
+    if ArrayLength(unique) != 0 { return false; }
+    let count: Int = ArrayLength(projection.rows);
+    if count == 0 {
+        return projection.source_digest == 0 && projection.source_graph_count == 0 &&
+            projection.collection_digest == 0;
+    }
+    if count % 2 != 0 || projection.source_digest <= 0 || projection.source_graph_count <= 0 ||
+        projection.collection_digest < 0 { return false; }
+    var row: Int = 0;
+    while row < count {
+        if projection.rows[row].routine_id <= 0 || projection.rows[row].formal_id <= 0 ||
+            projection.rows[row].parameter_index != 0 || projection.rows[row].mask != 0 ||
+            projection.rows[row].array_preserved != 3 || projection.rows[row].instruction_id < 0 ||
+            (projection.rows[row].lane != 0 && projection.rows[row].lane != 1) ||
+            projection.rows[row].graph_digest <= 0 || projection.rows[row].formal_leaf_offset < 0 { return false; }
+        if row % 2 == 0 {
+            if projection.rows[row].required != 0 || projection.rows[row].dependency_formal != 0 { return false; }
+        } else {
+            if projection.rows[row].required != 1 ||
+                projection.rows[row].dependency_formal != projection.rows[row - 1].formal_id ||
+                projection.rows[row].formal_id == projection.rows[row - 1].formal_id ||
+                projection.rows[row].routine_id == projection.rows[row - 1].routine_id { return false; }
+        }
+        var found: Bool = false; var prior: Int = 0;
+        while prior < ArrayLength(unique) {
+            let other: Int = unique[prior];
+            if projection.rows[other].routine_id == projection.rows[row].routine_id ||
+                projection.rows[other].formal_id == projection.rows[row].formal_id {
+                let before: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, other);
+                let current: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(projection, row);
+                if found || !SelfMirRequiredMapBackingRowEqual(before, current) { return false; }
+                found = true;
+            }
+            prior = prior + 1;
+        }
+        if !found { ArrayPush(unique, row); }
+        row = row + 1;
+    }
+    return true;
+}
+// Exactly the legacy native routine-local field names and number values.
+func SelfMirRequiredMapBackingRoutineFields(ref projection: SelfMirRequiredMapBackingProjection,
+    ref unique: Array<Int>, routine_id: Int) -> String {
+    var i: Int = 0;
+    while i < ArrayLength(unique) {
+        let row: Int = unique[i];
+        if projection.rows[row].routine_id == routine_id {
+            let item: String = JsonEmitObject([
+                JsonEmitFieldNumber("parameter_index",ToString(projection.rows[row].parameter_index)),
+                JsonEmitFieldNumber("mask",ToString(projection.rows[row].mask)),
+                JsonEmitFieldNumber("array_preserved",ToString(projection.rows[row].array_preserved))]);
+            return Concat(",\"function_param_flow_summary_count\":1,\"function_param_flow_summaries\":[",Concat(item,"]"));
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+// A typed receipt's wire numbers are not allowed to name a different MIR.
+func SelfMirRequiredMapBackingWireGraphMatches(ref graphs: SelfMirExpressionGraphRows,
+    ref facts: SelfMirProgramFacts, instruction: Int, ref row: SelfMirRequiredMapBackingRow) -> Bool {
+    if graphs.has_roots[instruction] != 1 || SelfMirExpressionGraphDigest(graphs,facts.expression_graph,instruction) != row.graph_digest ||
+        row.formal_leaf_offset < 0 || row.formal_leaf_offset >= graphs.node_counts[instruction] { return false; }
+    let start: Int = graphs.node_starts[instruction]; let end: Int = start+graphs.node_counts[instruction];
+    if start < 0 || end > SelfMirExpressionGraphNodeCount(facts.expression_graph) { return false; }
+    var i: Int = start; var found: Bool = false;
+    while i < end {
+        let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(facts.expression_graph,i);
+        if !binding.ok { return false; }
+        if binding.kind == SemanticExpressionBindingFormalParameter() {
+            if found || i != start+row.formal_leaf_offset || binding.syntax_id != row.formal_id ||
+                !binding.has_ordinal || binding.ordinal != row.parameter_index { return false; }
+            found = true;
+        }
+        i = i + 1;
+    }
+    return found;
+}
+func SelfMirRequiredMapBackingWireProgramReady(ref facts: SelfMirProgramFacts,
+    ref backing: SelfMirRequiredMapBackingProjection, ref unique: Array<Int>) -> Bool {
+    if ArrayLength(unique) == 0 { return true; }
+    if backing.source_graph_count > SelfMirExpressionGraphNodeCount(facts.expression_graph) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(unique) {
+        let row: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingOwnedRowAt(backing,unique[i]);
+        var routine: Int = -1; var r: Int = 0;
+        while r < ArrayLength(facts.routines.node_ids) {
+            if facts.routines.node_ids[r] == row.routine_id {
+                if routine >= 0 { return false; }
+                routine = r;
+            }
+            r = r + 1;
+        }
+        if routine < 0 || facts.routines.param_counts[routine] != 1 || facts.routines.generic_counts[routine] != 0 ||
+            facts.routines.owners[routine] != "" || row.parameter_index != 0 { return false; }
+        let formal: Int = facts.routines.param_starts[routine];
+        if facts.routines.param_node_ids[formal] != row.formal_id || facts.routines.param_types[formal] != "Array<String>" ||
+            SelfMirParamCarriageName(facts.routines.param_abi_kinds[formal]) != "value" { return false; }
+        var found: Bool = false; var b: Int = facts.routines.block_starts[routine];
+        let end: Int = b + facts.routines.block_counts[routine];
+        while b < end {
+            var j: Int = facts.cfg.blocks.instruction_starts[b];
+            let instruction_end: Int = j + facts.cfg.blocks.instruction_counts[b];
+            while j < instruction_end {
+                if facts.cfg.instructions.ids[j] == row.instruction_id {
+                    if found { return false; }
+                    if row.lane == 0 { if !SelfMirRequiredMapBackingWireGraphMatches(facts.cfg.instructions.expr0_graphs,facts,j,row) { return false; } }
+                    else { if !SelfMirRequiredMapBackingWireGraphMatches(facts.cfg.instructions.expr1_graphs,facts,j,row) { return false; } }
+                    found = true;
+                }
+                j = j + 1;
+            }
+            b = b + 1;
+        }
+        if !found { return false; }
+        i = i + 1;
+    }
+    return true;
+}
