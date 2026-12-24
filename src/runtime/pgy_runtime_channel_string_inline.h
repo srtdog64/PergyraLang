@@ -311,7 +311,7 @@ pgy_channel_send_timeout_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             return false;
         }
-        if (wait_status != 0) {
+        if (wait_status != 0 && wait_status != ETIMEDOUT) {
             pgy_runtime_warn_invalid_channel("send_timeout_String",
                 "not-full condition timed wait failed");
             pthread_mutex_unlock(&ch->mutex);
@@ -352,7 +352,7 @@ pgy_channel_send_timeout_status_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             return None_Bool();
         }
-        if (wait_status != 0) {
+        if (wait_status != 0 && wait_status != ETIMEDOUT) {
             pgy_runtime_warn_invalid_channel("send_timeout_status_String",
                 "not-full condition timed wait failed");
             pthread_mutex_unlock(&ch->mutex);
@@ -446,6 +446,9 @@ pgy_channel_recv_timeout_String(PgyChannel_String *ch,
             pthread_mutex_unlock(&ch->mutex);
             if (!pgy_async_progress_one()) {
                 pthread_mutex_lock(&ch->mutex);
+                /* A sender may have come and gone while the lock was open. */
+                if (ch->count > 0 || ch->closed)
+                    continue;
                 int wait_status = pthread_cond_timedwait(
                     &ch->cond_not_empty, &ch->mutex, &deadline);
                 if (wait_status == ETIMEDOUT && ch->count == 0 && !ch->closed) {
@@ -454,7 +457,7 @@ pgy_channel_recv_timeout_String(PgyChannel_String *ch,
                     pthread_mutex_unlock(&ch->mutex);
                     return false;
                 }
-                if (wait_status != 0) {
+                if (wait_status != 0 && wait_status != ETIMEDOUT) {
                     pgy_runtime_warn_invalid_channel("recv_timeout_String",
                         "not-empty condition timed wait failed");
                     pthread_mutex_unlock(&ch->mutex);
