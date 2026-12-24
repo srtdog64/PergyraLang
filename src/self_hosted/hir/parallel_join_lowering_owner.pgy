@@ -1,0 +1,477 @@
+// Parallel joins, written as functions and one call.
+//
+//   parallel (i in LO..HI) { a[i] = b[i] * k; }
+//     ->  Parallel_Each(LO, HI, Parallel_Item_0(0, a, b, k))
+//         func Parallel_Item_0(i: Int, inout a: Array<Int>, ref b: Array<Int>, k: Int) -> Long
+//
+//   let r = parallel (x in xs) join with sum { give x * k; };
+//     ->  let r = Parallel_Join_0(0, ArrayLength(xs), xs, k);
+//         func Parallel_Item_0(Parallel_Index: Int, inout Parallel_Room: Array<Int>,
+//             ref xs: Array<Int>, k: Int) -> Long
+//         func Parallel_Join_0(Parallel_Low: Int, Parallel_High: Int, ref xs: Array<Int>, k: Int) -> Int
+//
+// `Parallel_Each` runs the item function once for every index of its range,
+// with the index in place of the first argument, and waits for all of them.
+// The value form keeps what each run gives in an array of its own. The join
+// function then returns that array, or folds it in index order, so a sum that
+// overflows and the least of nothing fail as they do in a loop.
+//
+// `join with any` keeps the value of the run that ends first. Its room has one
+// place, `Parallel_First` stands for `Parallel_Each`, and the body's loops end
+// once another run has given its value.
+//
+// A join whose body cannot be carried stays as it was written, and the owner
+// that refuses the surface refuses it.
+
+import "parallel_join_capture_owner.pgy";
+
+func ParallelJoinEachName() -> String { return "Parallel_Each"; }
+func ParallelJoinFirstName() -> String { return "Parallel_First"; }
+func ParallelJoinItemName(join: Int) -> String { return Concat("Parallel_Item_", ToString(join)); }
+func ParallelJoinValueName(join: Int) -> String { return Concat("Parallel_Join_", ToString(join)); }
+func ParallelJoinIndexName() -> String { return "Parallel_Index"; }
+func ParallelJoinLowName() -> String { return "Parallel_Low"; }
+func ParallelJoinHighName() -> String { return "Parallel_High"; }
+func ParallelJoinRoomName() -> String { return "Parallel_Room"; }
+func ParallelJoinFoldName() -> String { return "Parallel_Fold"; }
+
+// The joins lifted from the declaration being copied. `parameters` and
+// `names` hold the captures of one join behind those of the join before it.
+struct ParallelJoinLifts {
+    lifted: Int;
+    nodes: Array<Int>;
+    ends: Array<Int>;
+    first_roots: Array<Int>;
+    bindings: Array<String>;
+    // The binding the elements come from, "" for a range.
+    collections: Array<String>;
+    elements: Array<String>;
+    from_zero: Array<Bool>;
+    modes: Array<String>;
+    results: Array<String>;
+    counts: Array<Int>;
+    parameters: Array<String>;
+    names: Array<String>;
+}
+
+func ParallelJoinLiftsAfter(lifted: Int) -> ParallelJoinLifts {
+    return ParallelJoinLifts(lifted, [], [], [], [], [], [], [], [], [], [], [], []);
+}
+
+func ParallelJoinLeafAdd(inout rows: AstExpressionGraphRows, name: String) -> Int {
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeLeaf(), name, 0, 0);
+}
+
+func ParallelJoinIntAdd(inout rows: AstExpressionGraphRows, text: String) -> Int {
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeIntegerLiteral(), text, 0, 0);
+}
+
+// The call `call` with one more argument, whose nodes are already in `rows`.
+func ParallelJoinArgumentAdd(inout rows: AstExpressionGraphRows, call: Int, argument: Int) -> Int {
+    var text: String = Concat("", rows.arena.node_texts[call]);
+    text = Substring(text, 0, StringLength(text) - 1);
+    if rows.arena.node_kinds[call] != AstExpressionNodeCall() { text = Concat(text, ", "); }
+    text = Concat(text, Concat(rows.arena.node_texts[argument], ")"));
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeCallArgument(), text, call, argument);
+}
+
+func ParallelJoinBinaryAdd(inout rows: AstExpressionGraphRows, kind: Int, operation: String, left: Int, right: Int) -> Int {
+    let text: String = Concat("(", Concat(rows.arena.node_texts[left],
+        Concat(operation, Concat(rows.arena.node_texts[right], ")"))));
+    return SlotSurfaceNodeAdd(rows, kind, text, left, right);
+}
+
+// `name[index]` over two bindings.
+func ParallelJoinElementAdd(inout rows: AstExpressionGraphRows, name: String, index: String) -> Int {
+    let base: Int = ParallelJoinLeafAdd(rows, name);
+    let at: Int = ParallelJoinLeafAdd(rows, index);
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeIndex(), Concat(name, Concat("[", Concat(index, "]"))), base, at);
+}
+
+// The first place of the room.
+func ParallelJoinFirstPlaceAdd(inout rows: AstExpressionGraphRows) -> Int {
+    let base: Int = ParallelJoinLeafAdd(rows, ParallelJoinRoomName());
+    let zero: Int = ParallelJoinIntAdd(rows, "0");
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeIndex(), Concat(ParallelJoinRoomName(), "[0]"), base, zero);
+}
+
+func ParallelJoinLengthAdd(inout rows: AstExpressionGraphRows, name: String) -> Int {
+    let call: Int = SlotSurfaceCallAdd(rows, "ArrayLength", "");
+    return ParallelJoinArgumentAdd(rows, call, ParallelJoinLeafAdd(rows, name));
+}
+
+// Adds a row whose only lane is `root`, behind `head`.
+func ParallelJoinRowAdd(
+    inout rows: AstExpressionGraphRows, inout lines: Array<String>, inout source_nodes: Array<Int>,
+    column: Int, kind: Int, lane: Int, head: String, root: Int, tail: String
+) -> Void {
+    SlotSurfaceRootAdd(rows, kind, lane, root);
+    SlotSurfaceLineAdd(lines, source_nodes, column, Concat(head, Concat(rows.arena.node_texts[root], tail)), -1);
+}
+
+// `call` with the captures of join `at` as further arguments.
+func ParallelJoinCapturesAdd(
+    ref lifts: ParallelJoinLifts, first: Int, count: Int, inout rows: AstExpressionGraphRows, call: Int
+) -> Int {
+    var called: Int = call;
+    var row: Int = first;
+    while row < first + count {
+        called = ParallelJoinArgumentAdd(rows, called, ParallelJoinLeafAdd(rows, Concat("", lifts.names[row])));
+        row = row + 1;
+    }
+    return called;
+}
+
+// Lifts the join at `node` and returns the call that stands for it, or -1.
+// The value form returns the call of its join function.
+func ParallelJoinLift(
+    ref artifact: AstTreeArtifact, node: Int, end: Int, ref shape: ParallelJoinShape, next_root: Int,
+    ref scope: ParallelSurfaceScope, inout lifts: ParallelJoinLifts, inout rows: AstExpressionGraphRows
+) -> Int {
+    let no_slots: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    let no_functions: Array<String> = [];
+    let first: Int = ArrayLength(lifts.names);
+    var element: String = "Int";
+    var collection: String = "";
+    if shape.collection >= 0 {
+        collection = Concat("", scope.names[shape.collection]);
+        element = ParallelSurfaceElementType(scope.types[shape.collection]);
+        ArrayPushOwnedString(lifts.names, Concat("", collection));
+        ArrayPushOwnedString(lifts.parameters, ParallelSurfaceParameterText(artifact, scope, shape.collection, false));
+    }
+    var at: Int = 0;
+    while at < ArrayLength(shape.captures.rows) {
+        let parameter: String = ParallelSurfaceParameterText(
+            artifact, scope, shape.captures.rows[at], shape.captures.written[at]);
+        if parameter == "" { return -1; }
+        ArrayPushOwnedString(lifts.parameters, Concat("", parameter));
+        ArrayPushOwnedString(lifts.names, Concat("", scope.names[shape.captures.rows[at]]));
+        at = at + 1;
+    }
+    let count: Int = ArrayLength(lifts.names) - first;
+    ArrayPush(lifts.nodes, node);
+    ArrayPush(lifts.ends, end);
+    ArrayPush(lifts.first_roots, shape.first_root);
+    ArrayPushOwnedString(lifts.bindings, Concat("", shape.binding));
+    ArrayPushOwnedString(lifts.collections, Concat("", collection));
+    ArrayPushOwnedString(lifts.elements, Concat("", element));
+    ArrayPush(lifts.from_zero, shape.from_zero);
+    ArrayPushOwnedString(lifts.modes, Concat("", shape.mode));
+    ArrayPushOwnedString(lifts.results, Concat("", shape.result));
+    ArrayPush(lifts.counts, count);
+    let join: Int = lifts.lifted;
+    lifts.lifted = lifts.lifted + 1;
+    var callee: String = ParallelJoinEachName();
+    if shape.result != "" { callee = ParallelJoinValueName(join); }
+    var call: Int = SlotSurfaceCallAdd(rows, callee, "");
+    if shape.ranged {
+        let header: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        var lane: Int = AstExpressionLaneValue();
+        while lane <= AstExpressionLaneAuxiliary() {
+            let bound: Int = SlotSurfaceLaneCopy(artifact.expression_graphs.arena, header.starts[lane], header.roots[lane],
+                no_slots, no_functions, false, rows);
+            if bound < 0 { return -1; }
+            call = ParallelJoinArgumentAdd(rows, call, bound);
+            lane = lane + 1;
+        }
+    } else {
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinIntAdd(rows, "0"));
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinLengthAdd(rows, collection));
+    }
+    if shape.result != "" { return ParallelJoinCapturesAdd(lifts, first, count, rows, call); }
+    var item: Int = SlotSurfaceCallAdd(rows, ParallelJoinItemName(join), "");
+    item = ParallelJoinArgumentAdd(rows, item, ParallelJoinIntAdd(rows, "0"));
+    return ParallelJoinArgumentAdd(rows, call, ParallelJoinCapturesAdd(lifts, first, count, rows, item));
+}
+
+// The head of a generated function, down to the `Block:` of its body.
+func ParallelJoinHeadWrite(
+    inout lines: Array<String>, inout source_nodes: Array<Int>, column: Int, name: String,
+    ref parameters: Array<String>, result: String, node: Int
+) -> Void {
+    SlotSurfaceLineAdd(lines, source_nodes, column, Concat("Function: ", name), node);
+    SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Parameters:", -1);
+    var row: Int = 0;
+    while row < ArrayLength(parameters) {
+        SlotSurfaceLineAdd(lines, source_nodes, column + 4, Concat("", parameters[row]), node);
+        row = row + 1;
+    }
+    SlotSurfaceLineAdd(lines, source_nodes, column + 2, Concat("Returns: ", result), -1);
+    SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Body:", -1);
+    SlotSurfaceLineAdd(lines, source_nodes, column + 4, "Block:", -1);
+}
+
+// Ends the run when it is no longer wanted: `if IsCancelled() { return 0L; }`.
+func ParallelJoinStopWrite(
+    inout rows: AstExpressionGraphRows, inout lines: Array<String>, inout source_nodes: Array<Int>, column: Int
+) -> Void {
+    ParallelJoinRowAdd(rows, lines, source_nodes, column, TypedAstKindIfStmtTag(), AstExpressionLaneAtom(),
+        "If: ", SlotSurfaceCallAdd(rows, "IsCancelled", ""), "");
+    SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Then:", -1);
+    SlotSurfaceLineAdd(lines, source_nodes, column + 4, "Block:", -1);
+    ParallelJoinRowAdd(rows, lines, source_nodes, column + 6, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+        "Return: ", SlotSurfaceNodeAdd(rows, AstExpressionNodeLongLiteral(), "0L", 0, 0), "");
+}
+
+// The function that runs the body of join `at` for one index.
+func ParallelJoinItemWrite(
+    ref artifact: AstTreeArtifact, ref lifts: ParallelJoinLifts, at: Int, first: Int, join: Int, column: Int,
+    inout rows: AstExpressionGraphRows, inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Bool {
+    let no_slots: SlotSurfaceNames = SlotSurfaceNamesEmpty();
+    let no_functions: Array<String> = [];
+    let gives: Bool = lifts.results[at] != "";
+    let shifted: Bool = gives && !lifts.from_zero[at];
+    let any: Bool = lifts.modes[at] == "any";
+    var index: String = ParallelJoinIndexName();
+    if lifts.collections[at] == "" && !shifted { index = Concat("", lifts.bindings[at]); }
+    var parameters: Array<String> = [];
+    ArrayPushOwnedString(parameters, Concat(index, ": Int"));
+    if shifted { ArrayPushOwnedString(parameters, Concat(ParallelJoinLowName(), ": Int")); }
+    if gives {
+        ArrayPushOwnedString(parameters, Concat("inout ", Concat(ParallelJoinRoomName(),
+            Concat(": ", ParallelSurfaceArrayType(lifts.results[at])))));
+    }
+    var row: Int = first;
+    while row < first + lifts.counts[at] {
+        ArrayPushOwnedString(parameters, Concat("", lifts.parameters[row]));
+        row = row + 1;
+    }
+    ParallelJoinHeadWrite(lines, source_nodes, column, ParallelJoinItemName(join), parameters, "Long", lifts.nodes[at]);
+    if index != lifts.bindings[at] {
+        var value: Int = -1;
+        if shifted {
+            let base: Int = ParallelJoinLeafAdd(rows, index);
+            value = ParallelJoinBinaryAdd(rows, AstExpressionNodeAdd(), " + ", base,
+                ParallelJoinLeafAdd(rows, ParallelJoinLowName()));
+        } else { value = ParallelJoinElementAdd(rows, Concat("", lifts.collections[at]), index); }
+        ParallelJoinRowAdd(rows, lines, source_nodes, column + 6, TypedAstKindLetStmtTag(), AstExpressionLaneValue(),
+            Concat("Let: ", Concat(lifts.bindings[at], Concat(" : ", Concat(lifts.elements[at], " = ")))), value, "");
+    }
+    var next_root: Int = lifts.first_roots[at];
+    var node: Int = lifts.nodes[at] + 2;
+    let shift: Int = column + 2 - artifact.arena.indents[lifts.nodes[at]];
+    while node < lifts.ends[at] {
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        if !statement.ok { return false; }
+        next_root = statement.next_root;
+        if artifact.arena.kinds[node] == TypedAstKindGiveStmtTag() {
+            var place: Int = -1;
+            if any { place = ParallelJoinFirstPlaceAdd(rows); }
+            else { place = ParallelJoinElementAdd(rows, ParallelJoinRoomName(), index); }
+            SlotSurfaceRootAdd(rows, TypedAstKindAssignStmtTag(), AstExpressionLaneAtom(), place);
+            let given: Int = SlotSurfaceLaneCopy(artifact.expression_graphs.arena, statement.starts[AstExpressionLaneAtom()],
+                statement.roots[AstExpressionLaneAtom()], no_slots, no_functions, false, rows);
+            if given < 0 { return false; }
+            SlotSurfaceRootAdd(rows, TypedAstKindAssignStmtTag(), AstExpressionLaneValue(), given);
+            SlotSurfaceLineAdd(lines, source_nodes, artifact.arena.indents[node] + shift, Concat("Assign: ",
+                Concat(rows.arena.node_texts[place], Concat(" = ", rows.arena.node_texts[given]))), node);
+        } else {
+            let text: String = SlotSurfaceRowCopy(artifact, node, statement, no_slots, no_functions, rows);
+            if text == "" { return false; }
+            SlotSurfaceLineAdd(lines, source_nodes, artifact.arena.indents[node] + shift, text, node);
+            if any && artifact.arena.kinds[node] == TypedAstKindBlockTag() {
+                let owner: Int = artifact.arena.kinds[artifact.arena.parents[node]];
+                if owner == TypedAstKindWhileStmtTag() || owner == TypedAstKindForStmtTag() {
+                    ParallelJoinStopWrite(rows, lines, source_nodes, artifact.arena.indents[node] + shift + 2);
+                }
+            }
+        }
+        node = node + 1;
+    }
+    ParallelJoinRowAdd(rows, lines, source_nodes, column + 6, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+        "Return: ", SlotSurfaceNodeAdd(rows, AstExpressionNodeLongLiteral(), "0L", 0, 0), "");
+    return true;
+}
+
+// The literal of `type_name` for a whole number.
+func ParallelJoinNumberAdd(inout rows: AstExpressionGraphRows, type_name: String, digit: String) -> Int {
+    if type_name == "Bool" { return SlotSurfaceNodeAdd(rows, AstExpressionNodeBoolLiteral(), "false", 0, 0); }
+    if type_name == "Long" { return SlotSurfaceNodeAdd(rows, AstExpressionNodeLongLiteral(), Concat(digit, "L"), 0, 0); }
+    if type_name == "Int" { return ParallelJoinIntAdd(rows, digit); }
+    return SlotSurfaceNodeAdd(rows, AstExpressionNodeFloatLiteral(), Concat(digit, ".0"), 0, 0);
+}
+
+// `for name in 0..count` over the rows below it: the length of the room, or
+// how many indexes the join has.
+func ParallelJoinLoopWrite(
+    inout rows: AstExpressionGraphRows, inout lines: Array<String>, inout source_nodes: Array<Int>, column: Int, room: Bool
+) -> Void {
+    let low: Int = ParallelJoinIntAdd(rows, "0");
+    SlotSurfaceRootAdd(rows, TypedAstKindForStmtTag(), AstExpressionLaneValue(), low);
+    var high: Int = -1;
+    if room { high = ParallelJoinLengthAdd(rows, ParallelJoinRoomName()); }
+    else {
+        let last: Int = ParallelJoinLeafAdd(rows, ParallelJoinHighName());
+        high = ParallelJoinBinaryAdd(rows, AstExpressionNodeSubtract(), " - ", last,
+            ParallelJoinLeafAdd(rows, ParallelJoinLowName()));
+    }
+    SlotSurfaceRootAdd(rows, TypedAstKindForStmtTag(), AstExpressionLaneAuxiliary(), high);
+    var name: String = "Parallel_Fill";
+    if room { name = "Parallel_At"; }
+    SlotSurfaceLineAdd(lines, source_nodes, column, Concat("For: ", Concat(name, Concat(" in ",
+        Concat(rows.arena.node_texts[low], Concat("..", rows.arena.node_texts[high]))))), -1);
+    SlotSurfaceLineAdd(lines, source_nodes, column + 2, "Block:", -1);
+}
+
+// The function that makes the room, runs the join and folds what it gave.
+func ParallelJoinValueWrite(
+    ref lifts: ParallelJoinLifts, at: Int, first: Int, join: Int, column: Int,
+    inout rows: AstExpressionGraphRows, inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Void {
+    let result: String = Concat("", lifts.results[at]);
+    let mode: String = Concat("", lifts.modes[at]);
+    let least: Bool = mode == "min" || mode == "max";
+    let inner: Int = column + 6;
+    var parameters: Array<String> = [];
+    ArrayPushOwnedString(parameters, Concat(ParallelJoinLowName(), ": Int"));
+    ArrayPushOwnedString(parameters, Concat(ParallelJoinHighName(), ": Int"));
+    var row: Int = first;
+    while row < first + lifts.counts[at] {
+        ArrayPushOwnedString(parameters, Concat("", lifts.parameters[row]));
+        row = row + 1;
+    }
+    var returned: String = Concat("", result);
+    if mode == "all" { returned = ParallelSurfaceArrayType(result); }
+    ParallelJoinHeadWrite(lines, source_nodes, column, ParallelJoinValueName(join), parameters, returned, lifts.nodes[at]);
+    ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindLetStmtTag(), AstExpressionLaneValue(),
+        Concat("Let: mut ", Concat(ParallelJoinRoomName(), Concat(" : ", Concat(ParallelSurfaceArrayType(result), " = ")))),
+        SlotSurfaceNodeAdd(rows, AstExpressionNodeArrayLiteral(), "[]", 0, 0), "");
+    var filled: Int = inner;
+    if mode != "any" {
+        ParallelJoinLoopWrite(rows, lines, source_nodes, inner, false);
+        filled = inner + 4;
+    }
+    SlotSurfaceRootAdd(rows, TypedAstKindArrayPushStmtTag(), AstExpressionLaneAtom(),
+        ParallelJoinLeafAdd(rows, ParallelJoinRoomName()));
+    ParallelJoinRowAdd(rows, lines, source_nodes, filled, TypedAstKindArrayPushStmtTag(), AstExpressionLaneValue(),
+        Concat("ArrayPush(", Concat(ParallelJoinRoomName(), ", ")), ParallelJoinNumberAdd(rows, result, "0"), ")");
+    var call: Int = -1;
+    if mode == "any" {
+        call = SlotSurfaceCallAdd(rows, ParallelJoinFirstName(), "");
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinIntAdd(rows, "0"));
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinLeafAdd(rows, ParallelJoinHighName()));
+    } else {
+        call = SlotSurfaceCallAdd(rows, ParallelJoinEachName(), "");
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinIntAdd(rows, "0"));
+        call = ParallelJoinArgumentAdd(rows, call, ParallelJoinLengthAdd(rows, ParallelJoinRoomName()));
+    }
+    var item: Int = SlotSurfaceCallAdd(rows, ParallelJoinItemName(join), "");
+    item = ParallelJoinArgumentAdd(rows, item, ParallelJoinIntAdd(rows, "0"));
+    if !lifts.from_zero[at] { item = ParallelJoinArgumentAdd(rows, item, ParallelJoinLeafAdd(rows, ParallelJoinLowName())); }
+    item = ParallelJoinArgumentAdd(rows, item, ParallelJoinLeafAdd(rows, ParallelJoinRoomName()));
+    item = ParallelJoinCapturesAdd(lifts, first, lifts.counts[at], rows, item);
+    ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(),
+        "", ParallelJoinArgumentAdd(rows, call, item), "");
+    if mode == "all" {
+        ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+            "Return: ", ParallelJoinLeafAdd(rows, ParallelJoinRoomName()), "");
+        return;
+    }
+    if mode == "any" {
+        ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+            "Return: ", ParallelJoinFirstPlaceAdd(rows), "");
+        return;
+    }
+    var start: Int = -1;
+    if least { start = ParallelJoinFirstPlaceAdd(rows); }
+    else if mode == "product" { start = ParallelJoinNumberAdd(rows, result, "1"); }
+    else { start = ParallelJoinNumberAdd(rows, result, "0"); }
+    ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindLetStmtTag(), AstExpressionLaneValue(),
+        Concat("Let: mut ", Concat(ParallelJoinFoldName(), Concat(" : ", Concat(result, " = ")))), start, "");
+    ParallelJoinLoopWrite(rows, lines, source_nodes, inner, true);
+    var body: Int = inner + 4;
+    if least {
+        let candidate: Int = ParallelJoinElementAdd(rows, ParallelJoinRoomName(), "Parallel_At");
+        let held: Int = ParallelJoinLeafAdd(rows, ParallelJoinFoldName());
+        var test: Int = -1;
+        if mode == "min" { test = ParallelJoinBinaryAdd(rows, AstExpressionNodeLess(), " < ", candidate, held); }
+        else { test = ParallelJoinBinaryAdd(rows, AstExpressionNodeGreater(), " > ", candidate, held); }
+        ParallelJoinRowAdd(rows, lines, source_nodes, body, TypedAstKindIfStmtTag(), AstExpressionLaneAtom(), "If: ", test, "");
+        SlotSurfaceLineAdd(lines, source_nodes, body + 2, "Then:", -1);
+        SlotSurfaceLineAdd(lines, source_nodes, body + 4, "Block:", -1);
+        body = body + 6;
+    }
+    SlotSurfaceRootAdd(rows, TypedAstKindAssignStmtTag(), AstExpressionLaneAtom(),
+        ParallelJoinLeafAdd(rows, ParallelJoinFoldName()));
+    var value: Int = -1;
+    if least { value = ParallelJoinElementAdd(rows, ParallelJoinRoomName(), "Parallel_At"); }
+    else if result == "Int" {
+        // Native stops a sum or product that leaves its range.
+        if mode == "product" { value = SlotSurfaceCallAdd(rows, "CheckedMul", ""); }
+        else { value = SlotSurfaceCallAdd(rows, "CheckedAdd", ""); }
+        value = ParallelJoinArgumentAdd(rows, value, ParallelJoinLeafAdd(rows, ParallelJoinFoldName()));
+        value = ParallelJoinArgumentAdd(rows, value, ParallelJoinElementAdd(rows, ParallelJoinRoomName(), "Parallel_At"));
+    } else {
+        let held: Int = ParallelJoinLeafAdd(rows, ParallelJoinFoldName());
+        let next: Int = ParallelJoinElementAdd(rows, ParallelJoinRoomName(), "Parallel_At");
+        if mode == "product" { value = ParallelJoinBinaryAdd(rows, AstExpressionNodeMultiply(), " * ", held, next); }
+        else { value = ParallelJoinBinaryAdd(rows, AstExpressionNodeAdd(), " + ", held, next); }
+    }
+    ParallelJoinRowAdd(rows, lines, source_nodes, body, TypedAstKindAssignStmtTag(), AstExpressionLaneValue(),
+        Concat("Assign: ", Concat(ParallelJoinFoldName(), " = ")), value, "");
+    ParallelJoinRowAdd(rows, lines, source_nodes, inner, TypedAstKindValueReturnStmtTag(), AstExpressionLaneAtom(),
+        "Return: ", ParallelJoinLeafAdd(rows, ParallelJoinFoldName()), "");
+}
+
+// Writes the functions of the joins lifted from one declaration. Returns how
+// many it wrote, or -1.
+func ParallelJoinsWrite(
+    ref artifact: AstTreeArtifact, ref lifts: ParallelJoinLifts, column: Int, inout rows: AstExpressionGraphRows,
+    inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Int {
+    var written: Int = 0;
+    var first: Int = 0;
+    var at: Int = 0;
+    while at < ArrayLength(lifts.nodes) {
+        let join: Int = lifts.lifted - ArrayLength(lifts.nodes) + at;
+        if !ParallelJoinItemWrite(artifact, lifts, at, first, join, column, rows, lines, source_nodes) { return -1; }
+        written = written + 1;
+        if lifts.results[at] != "" {
+            ParallelJoinValueWrite(lifts, at, first, join, column, rows, lines, source_nodes);
+            written = written + 1;
+        }
+        first = first + lifts.counts[at];
+        at = at + 1;
+    }
+    return written;
+}
+
+// Writes the call for the join at `node`, the row of a statement or the row
+// below a `let`. Returns the first graph root after the join, or -1 when it
+// stays as written.
+func ParallelJoinWrite(
+    ref artifact: AstTreeArtifact, node: Int, end: Int, next_root: Int, inout scope: ParallelSurfaceScope,
+    ref callables: ParallelSurfaceCallables, inout lifts: ParallelJoinLifts, inout rows: AstExpressionGraphRows,
+    inout lines: Array<String>, inout source_nodes: Array<Int>
+) -> Int {
+    let owner: Int = artifact.arena.parents[node];
+    let gives: Bool = artifact.arena.kinds[owner] == TypedAstKindLetStmtTag();
+    var declared: String = "";
+    if gives { declared = SlotSurfaceNodeText(TypedAstArenaTypeName(artifact.arena, owner)); }
+    let shape: ParallelJoinShape = ParallelJoinShapeAt(artifact, node, end, next_root, gives, declared, scope, callables);
+    if !shape.ok { return -1; }
+    let call: Int = ParallelJoinLift(artifact, node, end, shape, next_root, scope, lifts, rows);
+    if call < 0 { return -1; }
+    if !gives {
+        ParallelJoinRowAdd(rows, lines, source_nodes, artifact.arena.indents[node], TypedAstKindBareCallStmtTag(),
+            AstExpressionLaneAtom(), "", call, "");
+        ArraySet(source_nodes, ArrayLength(source_nodes) - 1, node);
+        return shape.captures.next_root;
+    }
+    let old_texts: Array<String> = ["parallel {...}"];
+    var new_texts: Array<String> = [];
+    ArrayPushOwnedString(new_texts, Concat("", rows.arena.node_texts[call]));
+    let text: String = SlotSurfaceLineText(
+        Clone(artifact.arena.provenance_texts[owner]), TypedAstKindLetStmtTag(), old_texts, new_texts);
+    if text == "" { return -1; }
+    SlotSurfaceRootAdd(rows, TypedAstKindLetStmtTag(), AstExpressionLaneValue(), call);
+    SlotSurfaceLineAdd(lines, source_nodes, artifact.arena.indents[owner], text, owner);
+    if declared == "" {
+        declared = Concat("", shape.result);
+        if shape.mode == "all" { declared = ParallelSurfaceArrayType(shape.result); }
+    }
+    ParallelSurfaceBind(scope, SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, owner)), declared,
+        artifact.arena.modes[owner] != 0, false, artifact.arena.indents[owner]);
+    return shape.captures.next_root;
+}

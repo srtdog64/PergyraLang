@@ -195,7 +195,7 @@ func CodegenAstTextNameFactFor(input: CodegenAstTextRowFactInput) -> String {
         }
         return "";
     }
-    if kind == TypedAstKindForStmtTag() {
+    if kind == TypedAstKindForStmtTag() || kind == TypedAstKindParallelBlockTag() {
         let in_pos: Option<Int> = FindTextFrom(payload, " in ", 0);
         if IsSome(in_pos) {
             return StringTrim(Substring(payload, 0, UnwrapOption(in_pos)));
@@ -311,7 +311,7 @@ func CodegenAstTextValueFactFor(input: CodegenAstTextRowFactInput) -> String {
         }
         return "";
     }
-    if kind == TypedAstKindForStmtTag() {
+    if kind == TypedAstKindForStmtTag() || kind == TypedAstKindParallelBlockTag() {
         let in_pos: Option<Int> = FindTextFrom(payload, " in ", 0);
         if IsSome(in_pos) {
             let iterable_start: Int = UnwrapOption(in_pos) + 4;
@@ -398,7 +398,7 @@ func CodegenAstTextAuxValueFactFor(input: CodegenAstTextRowFactInput) -> String 
         }
         return "";
     }
-    if kind == TypedAstKindForStmtTag() {
+    if kind == TypedAstKindForStmtTag() || kind == TypedAstKindParallelBlockTag() {
         let in_pos: Option<Int> = FindTextFrom(payload, " in ", 0);
         if IsSome(in_pos) {
             let iterable_start: Int = UnwrapOption(in_pos) + 4;

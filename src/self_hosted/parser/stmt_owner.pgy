@@ -18,6 +18,7 @@ import "stmt_destructure_owner.pgy";
 import "stmt_if_owner.pgy";
 import "stmt_loop_owner.pgy";
 import "stmt_parallel_owner.pgy";
+import "parallel_join_rows_owner.pgy";
 import "stmt_pin_owner.pgy";
 import "stmt_select_owner.pgy";
 import "stmt_unsafe_label_owner.pgy";
@@ -384,6 +385,8 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
             expression_graphs, TypedAstKindLetStmtTag(),
             AstExpressionLaneValue(), value_fact
         );
+        let join_rows: String = ParseLetJoinRows(content, content_extent, i, value_fact.text, stmt_indent,
+            expression_graphs, location_context, source_locations);
         let val_text: String = value_fact.text;
         i = cursor_out[0];
         i = ParseStatementTerminatorInWithin(location_context, content, content_extent, i, "let");
@@ -396,7 +399,9 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         } else {
             let_text = Concat("Let: ", Concat(binding_name, Concat(" = ", val_text)));
         }
-        return Concat(IndentStr(stmt_indent), let_text);
+        let_text = Concat(IndentStr(stmt_indent), let_text);
+        if join_rows != "" { let_text = AppendLine(let_text, join_rows); }
+        return let_text;
     }
 
     // Rewind to head's start and parse a primary as the assignment LHS

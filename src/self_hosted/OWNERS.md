@@ -270,6 +270,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/parser/parallel_join_header_owner.pgy` -- the parallel
   join header (`(x in xs)`, `(i in lo..hi)`, `join with MODE`) for the
   statement and expression forms.
+- `src/self_hosted/parser/parallel_join_rows_owner.pgy` -- the tree rows of a
+  parallel join: its header, its body and its `give`, for both of its forms.
 - `src/self_hosted/parser/stmt_uncovered_surface_owner.pgy` -- statement
   forms native parses and this parser refuses at their word: `select`,
   `pin` blocks and `give`.
@@ -1603,6 +1605,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/hir/parallel_surface_lowering_owner.pgy` -- each arm of a
   `parallel` block as a function of its own, and the block as the one call
   that runs them.
+- `src/self_hosted/hir/parallel_join_text_owner.pgy` -- the words of a parallel
+  join in the tree text: its modes, its header and the `Give:` row.
+- `src/self_hosted/hir/parallel_join_capture_owner.pgy` -- which joins the front
+  end can write as calls, and what the body of one takes from around it.
+- `src/self_hosted/hir/parallel_join_lowering_owner.pgy` -- the body of a join
+  as a function run for each index, and the fold of what its runs give.
 - `src/self_hosted/parser/stmt_channel_owner.pgy` -- the tree rows of `ch <- v;`
   and `<-ch;`.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line

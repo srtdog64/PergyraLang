@@ -3,7 +3,7 @@
 // is an immutable local that starts from Channel(capacity), and every other
 // use names it as the receiver of a channel operation. An arm of a `parallel`
 // block names the channels of the block through `ref` parameters, because the
-// block ends after its arms. Copies, rebinds, other parameters, returns,
+// block ends after its arms, and so does the function that runs a join. Copies, rebinds, other parameters, returns,
 // fields, payloads and elements are refused (native:
 // type_checker_builtin_owner_let_contract.c, type_checker_func_param_contract.c).
 import "ast_body_verdict_owner.pgy";
@@ -38,9 +38,23 @@ func SemanticChannelRefused(type_name: String, boundary: String, node_id: Int) -
         "anchored_handle_copy", "type", type_name, "boundary", boundary), node_id);
 }
 
+func SemanticChannelArgumentsAdmit(
+    ref call: SemanticCallSpineView, ref leaf_types: Array<String>, inout admitted: Array<Bool>
+) -> Void {
+    var argument: Int = 0;
+    while argument < ArrayLength(call.argument_nodes) {
+        let leaf: Int = call.argument_nodes[argument];
+        if IsChannelType(leaf_types[leaf]) { ArraySet(admitted, leaf, true); }
+        argument = argument + 1;
+    }
+}
+
 // The signature rows of the arms the program runs. A run is the call
-// `Parallel_Run(a() + b())` the front end writes for a `parallel` block. The
-// channels its arm calls name are marked in `admitted`.
+// `Parallel_Run(a() + b())` the front end writes for a `parallel` block, or
+// `Parallel_Each(low, high, a())` or `Parallel_First`, which it writes for a
+// join. The function a join with a value is written as counts as an arm: only
+// the front end gives a function that name where it has written such a call.
+// The channels the calls of arms name are marked in `admitted`.
 func SemanticChannelArms(
     analysis: SemanticAstArtifactAnalysis, ref roots: SemanticCallSpineRoots, ref leaf_types: Array<String>,
     inout admitted: Array<Bool>
@@ -49,12 +63,15 @@ func SemanticChannelArms(
     var arms: Array<Int> = [];
     var node: Int = 0;
     while node < ArrayLength(roots.root_nodes) {
-        if graph.arena.call_target_names[node] == "Parallel_Run" &&
+        let each: Bool = graph.arena.call_target_names[node] == "Parallel_Each" ||
+            graph.arena.call_target_names[node] == "Parallel_First";
+        if (each || graph.arena.call_target_names[node] == "Parallel_Run") &&
             graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() &&
             graph.arena.identities.call_target_syntax_ids[node] == 0 {
             let run: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, roots.root_nodes[node]);
             var at: Int = -1;
-            if run.ok && ArrayLength(run.argument_nodes) == 1 { at = run.argument_nodes[0]; }
+            if run.ok && !each && ArrayLength(run.argument_nodes) == 1 { at = run.argument_nodes[0]; }
+            if run.ok && each && ArrayLength(run.argument_nodes) == 3 { at = run.argument_nodes[2]; }
             while at >= 0 {
                 var operand: Int = at;
                 at = -1;
@@ -68,12 +85,23 @@ func SemanticChannelArms(
                     analysis.signatures, graph.arena.identities.call_target_syntax_ids[call.call_node]);
                 if !IsSome(callee) { continue; }
                 ArrayPush(arms, UnwrapOption(callee));
-                var argument: Int = 0;
-                while argument < ArrayLength(call.argument_nodes) {
-                    let leaf: Int = call.argument_nodes[argument];
-                    if IsChannelType(leaf_types[leaf]) { ArraySet(admitted, leaf, true); }
-                    argument = argument + 1;
-                }
+                SemanticChannelArgumentsAdmit(call, leaf_types, admitted);
+            }
+        }
+        node = node + 1;
+    }
+    if ArrayLength(arms) == 0 { return arms; }
+    node = 0;
+    while node < ArrayLength(roots.root_nodes) {
+        if graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() &&
+            graph.arena.identities.call_target_syntax_ids[node] != 0 &&
+            StartsWith(graph.arena.call_target_names[node], "Parallel_Join_") {
+            let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, roots.root_nodes[node]);
+            let callee: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
+                analysis.signatures, graph.arena.identities.call_target_syntax_ids[node]);
+            if call.ok && IsSome(callee) {
+                ArrayPush(arms, UnwrapOption(callee));
+                SemanticChannelArgumentsAdmit(call, leaf_types, admitted);
             }
         }
         node = node + 1;

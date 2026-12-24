@@ -14,8 +14,23 @@ Program:
         Parallel: i in 0..2 join with any
           Block:
         Let: total : Int = parallel {...}
+          Parallel: x in xs join with sum
+            Block:
+              Give: (x * x)
         Let: prod : Int = parallel {...}
+          Parallel: i in 1..5 join with product
+            Block:
+              Give: i
         Let: lo : Int = parallel {...}
+          Parallel: x in xs join with min
+            Block:
+              Give: x
         Let: hi : Int = parallel {...}
+          Parallel: x in xs join with max
+            Block:
+              Give: x
         Let: first : Int = parallel {...}
+          Parallel: x in xs join with any
+            Block:
+              Give: x
         Log(((((total + prod) + lo) + hi) + first))

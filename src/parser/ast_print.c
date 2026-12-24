@@ -277,6 +277,8 @@ void ast_print(ASTNode* node, int indent) {
             printf(" = ");
             ast_print_inline(node->data.let_decl.initializer);
             printf("\n");
+            if (ast_parallel_is_join_form(node->data.let_decl.initializer))
+                ast_print(node->data.let_decl.initializer, indent + 1);
             break;
 
         case AST_TYPE_ALIAS:

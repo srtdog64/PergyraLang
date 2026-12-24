@@ -15,11 +15,14 @@
 // owner of that call checks again that no two arms share a place
 // (compiler/direct_mir, parallel run identity).
 //
+// A `join` is one body run for many indices; it is written the same way
+// (parallel_join_lowering_owner.pgy).
+//
 // A block with an arm that cannot be carried stays as it was written, and the
 // owner that refuses the surface refuses it. The channel pass runs first and
 // respells a call the program itself writes to one of these names.
 
-import "parallel_surface_capture_owner.pgy";
+import "parallel_join_lowering_owner.pgy";
 
 func ParallelSurfaceRunName() -> String { return "Parallel_Run"; }
 func ParallelSurfaceArmName(arm: Int) -> String { return Concat("Parallel_Arm_", ToString(arm)); }
@@ -41,8 +44,7 @@ func ParallelSurfaceUsed(ref artifact: AstTreeArtifact) -> Bool {
     while node < artifact.count {
         let kind: Int = artifact.arena.kinds[node];
         if kind == TypedAstKindParallelBlockTag() { used = true; }
-        if TypedAstKindIsCallableDecl(kind) &&
-            StartsWith(SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node)), "Parallel_") { return false; }
+        if StartsWith(SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node)), "Parallel_") { return false; }
         node = node + 1;
     }
     return used;
@@ -97,7 +99,8 @@ func ParallelSurfaceBlockLift(
         var at: Int = 0;
         while at < ArrayLength(captures.rows) {
             let parameter: String = ParallelSurfaceParameterText(artifact, scope, captures.rows[at], captures.written[at]);
-            if parameter == "" { return -1; }
+            if parameter == "" || ParallelSurfaceTypeClass(artifact, scope.types[captures.rows[at]]) ==
+                ParallelSurfaceCarriesElements() { return -1; }
             ArrayPushOwnedString(arms.parameters, Concat("", parameter));
             ArrayPushOwnedString(arguments, Concat("", scope.names[captures.rows[at]]));
             ArrayPush(taken.rows, captures.rows[at]);
@@ -181,6 +184,7 @@ func AstTreeArtifactLowerParallelSurface(artifact: AstTreeArtifact) -> AstTreeAr
     var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
     var scope: ParallelSurfaceScope = ParallelSurfaceScope([], [], [], [], []);
     var arms: ParallelSurfaceArms = ParallelSurfaceArms(0, [], [], [], [], []);
+    var joins: ParallelJoinLifts = ParallelJoinLiftsAfter(0);
     var declarations: Int = 0;
     var next_root: Int = 0;
     var node: Int = 0;
@@ -188,25 +192,45 @@ func AstTreeArtifactLowerParallelSurface(artifact: AstTreeArtifact) -> AstTreeAr
         // The functions of a declaration's arms follow it.
         if node == artifact.count || (node > 0 && artifact.arena.parents[node] == 0) {
             if !ParallelSurfaceArmsWrite(artifact, arms, 2, rows, lines, source_nodes) { return artifact; }
+            let joined: Int = ParallelJoinsWrite(artifact, joins, 2, rows, lines, source_nodes);
+            if joined < 0 { return artifact; }
             var arm: Int = 0;
-            while arm < ArrayLength(arms.nodes) {
+            while arm < ArrayLength(arms.nodes) + joined {
                 ArrayPushOwnedString(module_paths, Concat("", artifact.source_modules.module_paths[declarations - 1]));
                 arm = arm + 1;
             }
             ParallelSurfaceArmsClear(arms);
+            joins = ParallelJoinLiftsAfter(joins.lifted);
             if node == artifact.count { break; }
             ArrayPushOwnedString(module_paths, Concat("", artifact.source_modules.module_paths[declarations]));
             declarations = declarations + 1;
         }
         let column: Int = artifact.arena.indents[node];
         ParallelSurfaceScopeLeave(scope, column);
+        let before: Int = next_root;
         let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
         if !statement.ok { return artifact; }
         next_root = statement.next_root;
+        // The join a `let` takes its value from stands below it.
+        let joined_let: Bool = artifact.arena.kinds[node] == TypedAstKindLetStmtTag() && node + 1 < artifact.count &&
+            artifact.arena.parents[node + 1] == node;
+        if joined_let || (artifact.arena.kinds[node] == TypedAstKindParallelBlockTag() &&
+            artifact.arena.provenance_texts[node] != "Parallel:") {
+            var join: Int = node;
+            if joined_let { join = node + 1; }
+            var end: Int = join + 1;
+            while end < artifact.count && artifact.arena.indents[end] > column { end = end + 1; }
+            // The header's own lanes are read again with the join.
+            if !joined_let { next_root = before; }
+            next_root = ParallelJoinWrite(
+                artifact, join, end, next_root, scope, callables, joins, rows, lines, source_nodes);
+            if next_root < 0 { return artifact; }
+            node = end;
+            continue;
+        }
         if artifact.arena.kinds[node] == TypedAstKindParallelBlockTag() {
             var end: Int = node + 1;
             while end < artifact.count && artifact.arena.indents[end] > column { end = end + 1; }
-            if artifact.arena.provenance_texts[node] != "Parallel:" { return artifact; }
             next_root = ParallelSurfaceBlockLift(
                 artifact, node, end, next_root, scope, callables, arms, rows, lines, source_nodes);
             if next_root < 0 { return artifact; }

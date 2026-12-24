@@ -1,0 +1,30 @@
+// The text of a parallel join row, `Parallel: NAME in COLLECTION join with
+// MODE` or `Parallel: NAME in LOWER..UPPER join with MODE`. A block of arms
+// is `Parallel:` alone.
+
+func ParallelJoinTextModes() -> Array<String> {
+    return ["all", "any", "sum", "product", "min", "max"];
+}
+
+// The mode of a join row, "" for a block of arms. The mode ends the row, so a
+// text inside the header that reads like one is not taken for it.
+func ParallelJoinTextMode(text: String) -> String {
+    if !StartsWith(text, "Parallel: ") { return ""; }
+    let extent: Int = StringLength(text);
+    let modes: Array<String> = ParallelJoinTextModes();
+    var row: Int = 0;
+    while row < ArrayLength(modes) {
+        let tail: String = Concat(" join with ", modes[row]);
+        let at: Int = extent - StringLength(tail);
+        if at > 10 && Substring(text, at, StringLength(tail)) == tail { return Concat("", modes[row]); }
+        row = row + 1;
+    }
+    return "";
+}
+
+// `NAME in COLLECTION` of a join row, "" for a block of arms.
+func ParallelJoinTextHeader(text: String) -> String {
+    let mode: String = ParallelJoinTextMode(text);
+    if mode == "" { return ""; }
+    return Substring(text, 10, StringLength(text) - StringLength(mode) - 21);
+}

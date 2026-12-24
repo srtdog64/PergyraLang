@@ -20,11 +20,18 @@ struct ParserParallelJoinHeader {
     // the header failed, which `failure` then carries.
     expected: String;
     failure: ParserExpressionFact;
+    // The collection or the start of the range, and the end of the range.
+    collection: ParserExpressionFact;
+    ranged: Bool;
+    range_end: ParserExpressionFact;
 }
 
 func ParserParallelJoinHeaderExpected(at: Int, expected: String) -> ParserParallelJoinHeader {
-    return ParserParallelJoinHeader(
-        false, at, "", expected, ParserExpressionInvalidAt(at, "expected_token"));
+    return ParserParallelJoinHeaderFailed(at, expected, ParserExpressionInvalidAt(at, "expected_token"));
+}
+
+func ParserParallelJoinHeaderFailed(at: Int, expected: String, failure: ParserExpressionFact) -> ParserParallelJoinHeader {
+    return ParserParallelJoinHeader(false, at, "", expected, failure, ParserExpressionInvalid(), false, ParserExpressionInvalid());
 }
 
 // `open` is the offset of the header's `(`.
@@ -45,14 +52,17 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
     let collection: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor);
     var text: String = Concat(binding, Concat(" in ", collection.text));
     if !collection.ok {
-        return ParserParallelJoinHeader(false, i, "", "", collection);
+        return ParserParallelJoinHeaderFailed(i, "", collection);
     }
+    var ranged: Bool = false;
+    var range_end: ParserExpressionFact = ParserExpressionInvalid();
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
     if ParserByteIsWithin(content, content_extent, i, ".") && ParserByteIsWithin(content, content_extent, i + 1, ".") {
         ArraySet(cursor, 0, i + 2);
-        let range_end: ParserExpressionFact = ParseExprFact(content, content_extent, i + 2, cursor);
+        ranged = true;
+        range_end = ParseExprFact(content, content_extent, i + 2, cursor);
         if !range_end.ok {
-            return ParserParallelJoinHeader(false, i + 2, "", "", range_end);
+            return ParserParallelJoinHeaderFailed(i + 2, "", range_end);
         }
         text = Concat(text, Concat("..", range_end.text));
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor[0]);
@@ -86,5 +96,6 @@ func ParserParallelJoinHeaderAt(content: String, content_extent: Int, open: Int)
     if !ParserByteIsWithin(content, content_extent, i, "{") {
         return ParserParallelJoinHeaderExpected(i, "{");
     }
-    return ParserParallelJoinHeader(true, i, Concat(text, Concat(" join with ", mode)), "", collection);
+    return ParserParallelJoinHeader(true, i, Concat(text, Concat(" join with ", mode)), "", ParserExpressionInvalid(),
+        collection, ranged, range_end);
 }

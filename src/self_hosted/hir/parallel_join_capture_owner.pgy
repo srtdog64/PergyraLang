@@ -1,0 +1,189 @@
+// What the body of a parallel join takes from the function around it.
+//
+// The body runs once for every index, all at once, so it writes no outer
+// binding. The one exception is an array it reaches only as `name[index]`,
+// where `index` is the join's own index: each run then has an element of its
+// own. An array the body only reads may be read at any index, but a join over
+// the elements of an array reaches no other array. The rules are
+// native's (type_checker_flow_parallel_join.c); that a read array does not
+// share its storage with a written one is checked when the join starts
+// (compiler/direct_mir, parallel run identity).
+
+import "parallel_surface_capture_owner.pgy";
+import "parallel_join_text_owner.pgy";
+
+// A join as its rows give it. `result` is the type of what each run gives, ""
+// when it gives nothing.
+struct ParallelJoinShape {
+    ok: Bool;
+    binding: String;
+    ranged: Bool;
+    // The outer binding the elements come from, -1 for a range.
+    collection: Int;
+    // Whether the range starts at a literal 0.
+    from_zero: Bool;
+    mode: String;
+    result: String;
+    first_root: Int;
+    captures: ParallelSurfaceCaptures;
+}
+
+func ParallelJoinShapeRefused(next_root: Int) -> ParallelJoinShape {
+    return ParallelJoinShape(false, "", false, -1, false, "", "", next_root,
+        ParallelSurfaceCaptures(false, [], [], next_root));
+}
+
+// Whether every use of `name` in the graph nodes [first, last] is an element,
+// and with `index` given the element at that binding.
+func ParallelJoinElementsOnly(ref arena: AstExpressionArena, first: Int, last: Int, name: String, index: String) -> Bool {
+    var leaf: Int = first;
+    while leaf <= last {
+        if arena.node_kinds[leaf] == AstExpressionNodeLeaf() && arena.node_texts[leaf] == name &&
+            !AstExpressionLeafIsMemberSelector(arena, leaf) {
+            var user: Int = leaf + 1;
+            while user <= last && !(arena.node_kinds[user] == AstExpressionNodeIndex() && arena.left_children[user] == leaf) {
+                user = user + 1;
+            }
+            if user > last { return false; }
+            if index != "" && (arena.node_kinds[arena.right_children[user]] != AstExpressionNodeLeaf() ||
+                arena.node_texts[arena.right_children[user]] != index) { return false; }
+        }
+        leaf = leaf + 1;
+    }
+    return true;
+}
+
+// Whether the rows [body, end) leave the join's own binding as it is.
+func ParallelJoinBindingKept(ref artifact: AstTreeArtifact, body: Int, end: Int, first_root: Int, binding: String) -> Bool {
+    var next_root: Int = first_root;
+    var node: Int = body;
+    while node < end {
+        let kind: Int = artifact.arena.kinds[node];
+        let statement: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+        if !statement.ok { return false; }
+        next_root = statement.next_root;
+        if kind == TypedAstKindLetStmtTag() || kind == TypedAstKindForStmtTag() || kind == TypedAstKindMatchCaseStmtTag() {
+            let words: Array<String> = ParallelSurfaceWords(
+                SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node)));
+            if ParallelSurfaceNamed(words, binding) { return false; }
+        } else if kind == TypedAstKindAssignStmtTag() {
+            let base: Int = ParallelSurfaceTargetBase(
+                artifact.expression_graphs.arena, statement.roots[AstExpressionLaneAtom()]);
+            if artifact.expression_graphs.arena.node_texts[base] == binding { return false; }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// The type of a value the body gives, "" when its rows do not say it. A value
+// that names a local of the body has one when the `let` of the join does;
+// native looks the local up outside the body and refuses it either way.
+func ParallelJoinValueType(
+    ref artifact: AstTreeArtifact, ref scope: ParallelSurfaceScope, root: Int, binding: String, element: String
+) -> String {
+    let kind: Int = artifact.expression_graphs.arena.node_kinds[root];
+    if kind == AstExpressionNodeFloatLiteral() { return "Double"; }
+    if (kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeGreaterEqual()) ||
+        kind == AstExpressionNodeLogicalNot() { return "Bool"; }
+    if kind == AstExpressionNodeLeaf() {
+        let name: String = Concat("", artifact.expression_graphs.arena.node_texts[root]);
+        if name == binding { return element; }
+        let outer: Int = ParallelSurfaceBindingRow(scope, name);
+        if outer < 0 { return ""; }
+        return Concat("", scope.types[outer]);
+    }
+    if kind == AstExpressionNodeIndex() || kind == AstExpressionNodeNegate() ||
+        (kind >= AstExpressionNodeAdd() && kind <= AstExpressionNodeModulo()) {
+        let left: String = ParallelJoinValueType(artifact, scope,
+            artifact.expression_graphs.arena.left_children[root], binding, element);
+        if kind == AstExpressionNodeIndex() { return ParallelSurfaceElementType(left); }
+        return left;
+    }
+    return ParallelSurfaceValueType(artifact, artifact.expression_graphs.arena, root);
+}
+
+// Whether the fold of `mode` over `result` is one a program can write. A sum
+// or product of numbers of 64 bits stops when it overflows, and no builtin
+// checks that. A function of the program's own may stand for a builtin. The
+// first value needs no fold, and its body asks whether it is still wanted.
+func ParallelJoinFoldReady(ref artifact: AstTreeArtifact, mode: String, result: String) -> Bool {
+    if ParallelSurfaceTypeRow(artifact, "Function: ", "ArrayLength") >= 0 { return false; }
+    if mode == "any" { return ParallelSurfaceTypeRow(artifact, "Function: ", "IsCancelled") < 0; }
+    if mode == "all" { return true; }
+    if result == "Bool" { return false; }
+    if mode == "min" || mode == "max" { return true; }
+    return result != "Long" && ParallelSurfaceTypeRow(artifact, "Function: ", "CheckedAdd") < 0 &&
+        ParallelSurfaceTypeRow(artifact, "Function: ", "CheckedMul") < 0;
+}
+
+// The join at row `node`, whose rows end before `end`. `declared` is the type
+// written for the value it gives, "" when none is, and `gives` tells the two
+// forms apart.
+func ParallelJoinShapeAt(
+    ref artifact: AstTreeArtifact, node: Int, end: Int, next_root: Int, gives: Bool, declared: String,
+    ref scope: ParallelSurfaceScope, ref callables: ParallelSurfaceCallables
+) -> ParallelJoinShape {
+    let refused: ParallelJoinShape = ParallelJoinShapeRefused(next_root);
+    let header: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, node, next_root);
+    let mode: String = ParallelJoinTextMode(artifact.arena.provenance_texts[node]);
+    let binding: String = SlotSurfaceNodeText(TypedAstArenaAtomText(artifact.arena, node));
+    if !header.ok || mode == "" || (!gives && mode != "all") || binding == "" ||
+        ParallelSurfaceBindingRow(scope, binding) >= 0 || node + 1 >= end ||
+        artifact.arena.kinds[node + 1] != TypedAstKindBlockTag() { return refused; }
+    let source: Int = header.roots[AstExpressionLaneValue()];
+    let ranged: Bool = header.roots[AstExpressionLaneAuxiliary()] >= 0;
+    // Native gives the first value only of a join over the elements of an array.
+    if ranged && mode == "any" { return refused; }
+    var collection: Int = -1;
+    var element: String = "Int";
+    if !ranged {
+        if artifact.expression_graphs.arena.node_kinds[source] != AstExpressionNodeLeaf() { return refused; }
+        collection = ParallelSurfaceBindingRow(scope, artifact.expression_graphs.arena.node_texts[source]);
+        if collection < 0 { return refused; }
+        element = ParallelSurfaceElementType(scope.types[collection]);
+        if element == "" { return refused; }
+    }
+    var last: Int = end;
+    if gives { last = end - 1; }
+    if gives && (last < node + 2 || artifact.arena.kinds[last] != TypedAstKindGiveStmtTag()) { return refused; }
+    if !ParallelJoinBindingKept(artifact, node + 2, last, header.next_root, binding) { return refused; }
+    var captures: ParallelSurfaceCaptures = ParallelSurfaceArmCaptures(
+        artifact, node + 2, last, header.next_root, scope, callables);
+    if !captures.ok { return refused; }
+    var result: String = "";
+    if gives {
+        let given: SlotSurfaceStatement = SlotSurfaceStatementAt(artifact, last, captures.next_root);
+        if !given.ok || !ParallelSurfaceLaneCaptures(artifact, given.starts[AstExpressionLaneAtom()],
+            given.roots[AstExpressionLaneAtom()], scope, callables, captures) { return refused; }
+        captures.next_root = given.next_root;
+        result = Concat("", declared);
+        if mode == "all" { result = ParallelSurfaceElementType(declared); }
+        if declared == "" {
+            result = ParallelJoinValueType(artifact, scope, given.roots[AstExpressionLaneAtom()], binding, element);
+        }
+        if !ParallelSurfaceNumberType(result) { return refused; }
+    }
+    if !ParallelJoinFoldReady(artifact, mode, result) { return refused; }
+    let from_zero: Bool = !ranged || artifact.expression_graphs.arena.node_texts[source] == "0";
+    var at: Int = 0;
+    while at < ArrayLength(captures.rows) {
+        let row: Int = captures.rows[at];
+        let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[row]);
+        if row == collection || carried == ParallelSurfaceCarriesSlot() { return refused; }
+        if captures.written[at] && (carried != ParallelSurfaceCarriesElements() || !ranged || (gives && !from_zero)) {
+            return refused;
+        }
+        if carried == ParallelSurfaceCarriesElements() {
+            // The elements alone say no index, so native lends no other array.
+            if !ranged { return refused; }
+            var index: String = "";
+            if captures.written[at] { index = Concat("", binding); }
+            if !ParallelJoinElementsOnly(artifact.expression_graphs.arena,
+                artifact.expression_graphs.roots[header.next_root - 1] + 1,
+                artifact.expression_graphs.roots[captures.next_root - 1], scope.names[row], index) { return refused; }
+        }
+        at = at + 1;
+    }
+    return ParallelJoinShape(true, binding, ranged, collection, from_zero, mode, result, header.next_root, captures);
+}

@@ -6,6 +6,7 @@ import "ast_text_scan_owner.pgy";
 import "ast_text_row_fact_owner.pgy";
 import "ast_node_kind_owner.pgy";
 import "ast_match_case_text_owner.pgy";
+import "parallel_join_text_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
 struct CodegenAstTextNode {
@@ -235,9 +236,8 @@ func TypedAstTextKindOf(text: String) -> Int {
     if text == "Return" {
         return TypedAstKindBareReturnStmtTag();
     }
-    if SubStartsWithLen(text, text_extent, 0, "Return:") {
-        return TypedAstKindValueReturnStmtTag();
-    }
+    if SubStartsWithLen(text, text_extent, 0, "Return:") { return TypedAstKindValueReturnStmtTag(); }
+    if SubStartsWithLen(text, text_extent, 0, "Give: ") { return TypedAstKindGiveStmtTag(); }
     if SubStartsWithLen(text, text_extent, 0, "Let: ") {
         return TypedAstKindLetStmtTag();
     }
@@ -539,9 +539,9 @@ func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
     if kind == TypedAstKindChannelSendStmtTag() || kind == TypedAstKindChannelRecvStmtTag() {
         return Substring(text, 13, StringLength(text) - 13);
     }
-    if kind == TypedAstKindForStmtTag() {
-        return Substring(text, 5, StringLength(text) - 5);
-    }
+    if kind == TypedAstKindForStmtTag() { return Substring(text, 5, StringLength(text) - 5); }
+    if kind == TypedAstKindGiveStmtTag() { return Substring(text, 6, StringLength(text) - 6); }
+    if kind == TypedAstKindParallelBlockTag() { return ParallelJoinTextHeader(text); }
     if kind == TypedAstKindWhileStmtTag() {
         return Substring(text, 7, StringLength(text) - 7);
     }
