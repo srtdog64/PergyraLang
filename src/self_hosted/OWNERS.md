@@ -4572,6 +4572,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   an owned set, pop or drop that would reach a withheld String.
 - `src/self_hosted/compiler/owned_static_text_recipe_owner.pgy` -- the recipe
   of a part that holds static text: nothing to free, whatever its owner does.
+- `src/self_hosted/compiler/owned_text_rebind_owner.pgy` -- what each binding
+  gives a text local, and which uses keep nothing of the text they read.
 - `src/self_hosted/compiler/owned_payload_enum_taking_owner.pgy` -- which
   payload-enum formals take their payload over: every call hands the formal new
   storage and no place outside the routine names it. Any other formal borrows.

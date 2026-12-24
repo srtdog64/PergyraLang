@@ -98,7 +98,7 @@ func DirectMirOwnedStoreReadDefinitions(ref plan: DirectMirScalarCfgGraphPlan, r
         let value: Int = plan.operation_result_values[operation];
         let kind: Int = plan.operation_kinds[operation];
         let graph: Int = plan.program.operation_expression_rows[operation];
-        if value >= 0 && plan.value_local_rows[value] == local_row && kind != DirectMirScalarCfgOpPhiValue() {
+        if value >= 0 && plan.value_local_rows[value] == local_row && !DirectMirScalarCfgOpJoins(kind) {
             if graph < 0 || (kind != DirectMirScalarCfgOpExpressionDefinition() &&
                     kind != DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
                 walk.verdict = DirectMirOwnedStoreForeign();

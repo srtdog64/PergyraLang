@@ -87,14 +87,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
             let emitted: String = DirectMirScalarCfgProgramCOperation(
                 plan, lifetime, routine, operation, formatted_print, process_exit,
                 runtime, int_line_format, string_line_format, array_string_projection, target);
-            if emitted == "" && (plan.operation_kinds[operation] == DirectMirScalarCfgOpPhiInt() ||
-                 plan.operation_kinds[operation] == DirectMirScalarCfgOpPhiString() ||
-                 plan.operation_kinds[operation] == DirectMirScalarCfgOpPhiValue()) {
-                // Memory locals already carry the selected predecessor value.
-            }
-            if emitted == "" && plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiInt() &&
-                    plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiString() &&
-                    plan.operation_kinds[operation] != DirectMirScalarCfgOpPhiValue() {
+            if emitted == "" && !DirectMirScalarCfgOpJoins(plan.operation_kinds[operation]) {
                 Die("direct MIR scalar program C operation is unsupported");
             }
             TextBuilderAppend(output, emitted);

@@ -1,0 +1,54 @@
+// A text local a routine binds again, as `out = Concat(out, x)` in a loop.
+// When every binding is new text or static text and no use keeps the text,
+// each binding releases the text of the one before it and each exit the last.
+import "owned_local_call_carriage_owner.pgy";
+import "owned_element_collection_release_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+// The node whose text `node` gives: ToString of a text is that text.
+func DirectMirOwnedTextNode(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Int {
+    var row: Int = node;
+    while row >= 0 && plan.program.expressions.node_kinds[row] == DirectMirScalarProgramExprToStringString() {
+        row = plan.program.expressions.node_lefts[row];
+    }
+    return row;
+}
+
+// What the binding `operation` gives a text local: 2 new text, 1 static text,
+// 0 anything else, or a local of another type.
+func DirectMirOwnedTextBinding(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if graph < 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return 0; }
+    let root: Int = DirectMirOwnedTextNode(plan, plan.program.expressions.graph_roots[graph]);
+    if plan.program.expressions.node_types[root] != CompilerAbiLayoutStringTypeName() { return 0; }
+    if DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, root) { return 1; }
+    if DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[root]) ||
+        DirectMirScalarProgramDirectCallReturnsOwnedString(plan, root) { return 2; }
+    return 0;
+}
+
+// Whether `node` calls a routine that leaves the text of this argument with
+// its caller.
+func DirectMirOwnedCallLeavesText(ref plan: DirectMirScalarCfgGraphPlan, node: Int, argument: Int) -> Bool {
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() { return false; }
+    let callee: Int = plan.program.expressions.node_callable_rows[node];
+    return callee >= 0 && callee < ArrayLength(plan.routines.parameter_starts) &&
+        plan.string_results.left_formals[plan.routines.parameter_starts[callee] + argument];
+}
+
+// Whether a local may be bound again to the result of `callee`, which each
+// next binding and each exit then releases by the callee's recipe.
+func DirectMirOwnedRebindResultReady(ref release: DirectMirOwnedStorageReleasePlan, ref result_recipes: Array<Int>, callee: Int) -> Bool {
+    if callee < 0 || callee >= ArrayLength(result_recipes) || result_recipes[callee] < 0 { return false; }
+    let mode: Int = release.modes[result_recipes[callee]];
+    return mode == 1 || mode == DirectMirOwnedStorageElementCollectionRecipe();
+}
+
+// Whether a use of a local bound again keeps nothing of the value it reads.
+// ToString of a text hands it on, and the use of that result is judged.
+func DirectMirOwnedGenerationUse(kind: Int, receiver: Bool, carriage: String, local_type: String, result_type: String) -> Bool {
+    if local_type == CompilerAbiLayoutStringTypeName() {
+        return DirectMirOwnedLocalBorrowingNode(kind) || kind == DirectMirScalarProgramExprToStringString() || carriage == "readonly-ref";
+    }
+    return DirectMirOwnedElementCollectionGenerationUse(kind, receiver, carriage, local_type, result_type);
+}

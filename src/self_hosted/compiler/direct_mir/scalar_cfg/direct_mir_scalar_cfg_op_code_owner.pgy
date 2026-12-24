@@ -88,3 +88,10 @@ func DirectMirScalarCfgConditionNone() -> Int { return 0; }
 func DirectMirScalarCfgConditionBool() -> Int { return 1; }
 func DirectMirScalarCfgConditionLess() -> Int { return 2; }
 func DirectMirScalarCfgConditionExpression() -> Int { return 6; }
+
+// A join gives a local the value it has at the end of the block control came
+// from. The local's memory holds that value already, so a join is no binding
+// and emits nothing.
+func DirectMirScalarCfgOpJoins(kind: Int) -> Bool {
+    return kind == DirectMirScalarCfgOpPhiInt() || kind == DirectMirScalarCfgOpPhiString() || kind == DirectMirScalarCfgOpPhiValue();
+}

@@ -35,23 +35,14 @@ func DirectMirOwnedMovedFieldGraphs(ref plan: DirectMirScalarCfgGraphPlan, ref d
     return moved;
 }
 
-func DirectMirOwnedMovedFieldStatic(ref plan: DirectMirScalarCfgGraphPlan, operation: Int, field: Int) -> Bool {
-    let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
-    let text: Int = DirectMirScalarProgramRecordStringConstructorOperand(
-        plan.program.logical_record, plan.program.expressions, source, field);
-    return text >= 0 && plan.program.expressions.node_kinds[text] == DirectMirScalarProgramExprStringLiteral();
-}
-
-// Whether `recipe`, which releases the record `operation` defines, owns the
-// field `root` reads as a String of its own, or that field is static text no
-// recipe names.
+// Whether `recipe`, which releases the record, owns the field `root` reads as
+// a String of its own.
 func DirectMirOwnedMovedFieldProved(ref plan: DirectMirScalarCfgGraphPlan, ref release: DirectMirOwnedStorageReleasePlan,
-    recipe: Int, root: Int, operation: Int) -> Bool {
+    recipe: Int, root: Int) -> Bool {
     let field: Int = plan.program.expressions.node_member_ordinals[root];
     if recipe < 0 || release.modes[recipe] != 4 || field < 0 || field >= release.child_counts[recipe] { return false; }
     let child: Int = release.children[release.child_starts[recipe] + field];
-    if child < 0 { return DirectMirOwnedMovedFieldStatic(plan, operation, field); }
-    return release.modes[child] == 1 && release.allocator_ordinals[child] < 0;
+    return child >= 0 && release.modes[child] == 1 && release.allocator_ordinals[child] < 0;
 }
 
 // `recipe` without `field`, or -1 when nothing else is left to release.
@@ -82,7 +73,7 @@ func DirectMirOwnedMovedFieldExitsSettle(ref plan: DirectMirScalarCfgGraphPlan, 
     while block < ArrayLength(plan.program.block_return_expression_rows) {
         let graph: Int = plan.program.block_return_expression_rows[block];
         if graph >= 0 && moved[graph] >= 0 && (modes[moved[graph]] == 0 || !DirectMirOwnedMovedFieldProved(
-                plan, release, recipes[moved[graph]], plan.program.expressions.graph_roots[graph], definitions[moved[graph]])) {
+                plan, release, recipes[moved[graph]], plan.program.expressions.graph_roots[graph])) {
             while ArrayLength(unproved) < ArrayLength(definitions) { ArrayPush(unproved, false); }
             DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals,
                 plan.program.expressions.graph_roots[graph], unproved, 0);
