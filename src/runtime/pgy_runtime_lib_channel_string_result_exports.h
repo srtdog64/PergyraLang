@@ -99,12 +99,14 @@ pgy_channel_recv_timeout_result_String(PgyChannel_String_RT *ch,
     return result;
 }
 
+/* Twin of the inline owner: an empty text the caller owns, never NULL. */
 char *
 pgy_channel_recv_val_String(PgyChannel_String_RT *ch)
 {
     PgyRuntimeChannelStringResult result =
         pgy_channel_recv_result_String(ch);
-    return result.tag == PGY_RUNTIME_CHANNEL_RESULT_OK ? result.ok : NULL;
+    return result.tag == PGY_RUNTIME_CHANNEL_RESULT_OK
+        ? result.ok : pgy_runtime_strdup("");
 }
 
 #endif /* PGY_RUNTIME_LIB_CHANNEL_STRING_RESULT_EXPORTS_H */
