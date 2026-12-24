@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-23 KST. Each run records its own source and executable.
+Checked 2026-12-24 KST. Each run records its own source and executable.
 
 ## Fixed DRV-2
 
@@ -12,9 +12,9 @@ It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
 | `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | Published the regenerated input; the `d3442084f` driver published it byte-identical in 25.11 s |
-| `47a5bbb3…` (`00375f52d`), release, both targets side by side in one idle session, one run each | C / LLVM | 2:04.30 / 2:06.01 | 119.60 / 119.26 s | 6,172,652 / 8,289,020 | Both emit the program; [record](../evidence/2026-12-23_compiler_without_manual_releases.md#fixed-drv-2) |
 | `5bd9df12…` (`87b9d67b1`), release, both targets side by side in one idle session, one run each | C / LLVM | 2:26.77 / 2:37.06 | 131.88 / 132.72 s | 5,543,000 / 7,655,268 | Both emit the program; [record](../evidence/2026-12-23_tagged_option_result.md#fixed-drv-2) |
 | `dea115a8…` (`1c7d88cfc`), release, both targets side by side in one idle session, one run each | C / LLVM | 2:09.26 / 2:11.64 | 121.39 / 121.98 s | 5,398,348 / 7,506,012 | Both emit the program; [record](../evidence/2026-12-23_cell_state_and_try_exits.md#fixed-drv-2) |
+| `d36b5b46…` (`2d296c23c`), release, both targets side by side in one idle session, second of two runs | C / LLVM | 2:14.21 / 2:14.87 | 128.15 / 126.99 s | 5,332,308 / 7,658,108 | Both emit the program; [record](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#fixed-drv-2) |
 
 Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a);
 its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
@@ -25,15 +25,15 @@ The input before it, `c5cfa16b…`, has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `1c7d88cfc` ([run](../evidence/2026-12-23_cell_state_and_try_exits.md#integration)). The rows on `87b9d67b1` were C 1,567 / 458 / 3 / 81 and LLVM 1,441 / 586 / 1 / 56 ([run](../evidence/2026-12-23_tagged_option_result.md#integration)). The rows on `00375f52d` were C 1,561 / 464 / 3 / 77 and LLVM 1,399 / 628 / 1 / 51 ([run](../evidence/2026-12-23_compiler_without_manual_releases.md#integration)). The rows on `4060f50bf` were C 1,548 / 477 / 3 / 74 and LLVM 1,295 / 733 / 0 / 45 ([run](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results)).
+2,746-program sweep on `2d296c23c` ([run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration)). The rows on `1c7d88cfc` were C 1,571 / 454 / 3 / 81 and LLVM 1,501 / 526 / 1 / 60 ([run](../evidence/2026-12-23_cell_state_and_try_exits.md#integration)). The rows on `87b9d67b1` were C 1,567 / 458 / 3 / 81 and LLVM 1,441 / 586 / 1 / 56 ([run](../evidence/2026-12-23_tagged_option_result.md#integration)). The rows on `00375f52d` were C 1,561 / 464 / 3 / 77 and LLVM 1,399 / 628 / 1 / 51 ([run](../evidence/2026-12-23_compiler_without_manual_releases.md#integration)). The rows on `4060f50bf` were C 1,548 / 477 / 3 / 74 and LLVM 1,295 / 733 / 0 / 45 ([run](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,571 | 454 | 3 | 81 |
-| Default LLVM | 1,501 | 526 | 1 | 60 |
+| Default C | 1,607 | 418 | 3 | 81 |
+| Default LLVM | 1,556 | 471 | 1 | 62 |
 
-In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 808 files, 73,956 lines at `1c7d88cfc` (805, 73,485 at `87b9d67b1`; 770, 68,976 at `4060f50bf`).
+In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 743 files, 69,319 lines at `2d296c23c` (808, 73,956 at `1c7d88cfc`; 770, 68,976 at `4060f50bf`).
 
 ## Self-host compile
 

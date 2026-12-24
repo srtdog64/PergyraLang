@@ -1,13 +1,13 @@
 # Current blocker
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-23 KST. Published revision and CI are in [main](main.md).
+Checked 2026-12-24 KST. Published revision and CI are in [main](main.md).
 Every remaining item is in the [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
 
 ## Ownership automation
 
-- The fixed MIR and the source at `1c7d88cfc`, installed entry included, reach
-  the end of both general targets ([replay](../evidence/2026-12-23_cell_state_and_try_exits.md#fixed-drv-2)). The
+- The fixed MIR and the source at `2d296c23c`, installed entry included, reach
+  the end of both general targets ([replay](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#fixed-drv-2)). The
   first driver of a checkout still comes from the default C route.
 - `CompilerRetireArrayStorage`, its caller registry and the old `?` operation
   stay until the fixed input is replaced; that input still uses them.
@@ -19,8 +19,6 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
   moves that copy to the producer (work list O4), with the seven copies the
   self-host front end misses.
 - Publishing an owned Option payload through a later return remains open.
-- An out-of-range read of an `Array` of records is unchecked on every
-  self-host route ([open](../evidence/2026-12-23_cell_state_and_try_exits.md#defects-found-later-open-in-this-change)).
 - Return provenance has two owners: native's parameter-flow summary in the
   front end, and a backend MIR walk in the self-host
   (`owned_return_parameter_origin_owner.pgy`). The self-host MIR producer
@@ -41,8 +39,8 @@ Every remaining item is in the [V1 work list](../../agent_work_directives/v1_rem
 - Distance: [2026-12-05 census](../evidence/2026-12-05_v1_distance_census.md);
   totals in [measurements](measurements.md).
 - The [12-09 sweep](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md) leaves 3 wrong default C outputs, none on LLVM.
-- Of the programs native compiles and runs, general C refuses 151 and LLVM
-  149 (212 and 210 at `87b9d67b1`).
+- Of the programs native compiles and runs, general C refuses 136 and LLVM
+  136 (151 and 149 at `1c7d88cfc`).
 - Default C keeps programs with declarations on the round trip; the general
   emitter refuses 35 of them, in eleven missing facts, and admits the same
   15 stress positives ([record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)).
