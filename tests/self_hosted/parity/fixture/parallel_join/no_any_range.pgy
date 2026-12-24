@@ -1,0 +1,5 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let w: Int = parallel (i in 0..3) join with any { give i; };
+    Log(w);
+}

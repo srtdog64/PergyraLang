@@ -1,0 +1,8 @@
+// prints 4|5|6|7|8|abcd
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let name: String = Concat("ab", "cd");
+    parallel (i in 0..5) { out[i] = StringLength(name) + i; }
+    for v in out { Log(v); }
+    Log(name);
+}

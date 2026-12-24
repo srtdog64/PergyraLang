@@ -1,0 +1,12 @@
+// prints 6|9|12|15|18
+struct Pair { a: Int; b: Int; name: String; }
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let p: Pair = Pair(3, 4, Concat("x", "y"));
+    parallel (i in 0..5) {
+        out[i] = p.a * i + p.b + StringLength(p.name);
+    }
+    for v in out {
+        Log(v);
+    }
+}

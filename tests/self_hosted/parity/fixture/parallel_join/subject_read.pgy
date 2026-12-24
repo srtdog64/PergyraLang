@@ -1,0 +1,12 @@
+// prints 14|15|16|17|18
+subject Counter {
+    var n: Int;
+    func Get(self) -> Int { return self.n; }
+    func Add(self, k: Int) -> Void { self.n = self.n + k; }
+}
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let c: Counter = Counter(7);
+    parallel (i in 0..5) { out[i] = c.Get() + c.n + i; }
+    for v in out { Log(v); }
+}

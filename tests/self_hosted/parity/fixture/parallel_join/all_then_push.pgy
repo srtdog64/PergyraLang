@@ -1,0 +1,8 @@
+// prints 1|2|3|4|5|99|1
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var ys: Array<Int> = parallel (x in xs) join with all { give x; };
+    ArrayPush(ys, 99);
+    for v in ys { Log(v); }
+    Log(xs[0]);
+}

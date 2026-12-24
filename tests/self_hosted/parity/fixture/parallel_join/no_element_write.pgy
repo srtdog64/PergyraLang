@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var xs: Array<Int> = [1, 2, 3];
+    parallel (x in xs) { x = 4; }
+    Log(xs[0]);
+}

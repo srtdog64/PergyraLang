@@ -1,0 +1,4 @@
+// refused direct MIR scalar program expression set is invalid
+func Main() -> Void {
+    Parallel_First(0, 1, 2L);
+}

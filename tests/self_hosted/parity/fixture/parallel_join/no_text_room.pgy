@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var out: Array<String> = ["a", "b"];
+    parallel (i in 0..2) { out[i] = ToString(i); }
+    Log(out[0]);
+}

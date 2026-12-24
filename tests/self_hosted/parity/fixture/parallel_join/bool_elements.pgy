@@ -1,0 +1,7 @@
+// prints 2
+func Main() -> Void {
+    let xs: Array<Bool> = [true, false, true];
+    let ch: Channel<Int> = Channel(8);
+    parallel (x in xs) { if x { ch <- 1; } }
+    Log(ChannelLength(ch));
+}

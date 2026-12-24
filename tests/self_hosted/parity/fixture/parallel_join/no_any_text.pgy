@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var xs: Array<Int> = [0, 1];
+    let w: String = parallel (x in xs) join with any { give "a"; };
+    Log(w);
+}

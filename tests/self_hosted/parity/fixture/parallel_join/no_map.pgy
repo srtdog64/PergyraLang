@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var m: HashMap<String, Int> = MapNew(); MapSet(m, "a", 1);
+    var out: Array<Int> = [0, 0];
+    parallel (i in 0..2) { out[i] = MapSize(m); }
+    Log(out[0]);
+}

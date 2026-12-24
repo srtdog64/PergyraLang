@@ -1,0 +1,10 @@
+// prints 10|6
+func FoldSum<T>(seed: T, n: Int) -> Int {
+    var xs: Array<Int> = [];
+    for k in 0..n { ArrayPush(xs, k + 1); }
+    let total: Int = parallel (x in xs) join with sum { give x; };
+    return total;
+}
+func Main() -> Void {
+    Log(FoldSum<Int>(0, 4)); Log(FoldSum<Bool>(true, 3));
+}

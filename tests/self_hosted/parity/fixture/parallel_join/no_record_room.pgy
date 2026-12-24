@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+struct Pair { a: Int; b: Int; name: String; }
+func Main() -> Void {
+    var out: Array<Pair> = [Pair(1, 2, "a")];
+    parallel (i in 0..1) { out[i] = Pair(3, 4, "b"); }
+    Log(out[0].a);
+}

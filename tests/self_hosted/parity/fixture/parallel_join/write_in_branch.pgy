@@ -1,0 +1,6 @@
+// prints 0|0|0|3|4
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) { if i > 2 { out[i] = i; } }
+    for v in out { Log(v); }
+}

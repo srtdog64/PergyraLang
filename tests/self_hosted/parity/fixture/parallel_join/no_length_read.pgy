@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) { out[i] = ArrayLength(xs); }
+    for v in out { Log(v); }
+}

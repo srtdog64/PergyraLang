@@ -1,0 +1,9 @@
+// prints arm|4|0|1|2|3|4
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    var a: Int = 0;
+    parallel (i in 0..5) { out[i] = i; }
+    parallel { a = 4; { Log("arm"); } }
+    Log(a);
+    for v in out { Log(v); }
+}

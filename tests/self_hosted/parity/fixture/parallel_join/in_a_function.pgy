@@ -1,0 +1,13 @@
+// prints 0|4|8|12|16
+func Fill(inout rows: Array<Int>, k: Int) -> Void {
+    parallel (i in 0..ArrayLength(rows)) {
+        rows[i] = i * k;
+    }
+}
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    Fill(out, 4);
+    for v in out {
+        Log(v);
+    }
+}

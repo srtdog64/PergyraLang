@@ -1,4 +1,4 @@
-// unproduced statement_native_pipeline_only
+// prints 7|7|2
 func Main() -> Void {
     var n: Int = 0;
     parallel {

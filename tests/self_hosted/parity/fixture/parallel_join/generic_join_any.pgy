@@ -1,0 +1,9 @@
+// prints 8|8
+func One<T>(seed: T) -> Int {
+    var xs: Array<Int> = [8];
+    let w: Int = parallel (x in xs) join with any { give x; };
+    return w;
+}
+func Main() -> Void {
+    Log(One<Int>(0)); Log(One<Bool>(true));
+}

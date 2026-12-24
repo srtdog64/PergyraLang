@@ -1,0 +1,9 @@
+// prints 1|2|3|4|5|5|4|3|2|1
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    var other: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) { out[i] = xs[i]; other[i] = xs[4 - i]; }
+    for v in out { Log(v); }
+    for v in other { Log(v); }
+}

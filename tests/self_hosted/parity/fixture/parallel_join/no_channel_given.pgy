@@ -1,0 +1,10 @@
+// prints 15
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let ch: Channel<Int> = Channel(8);
+    let r: Int = parallel (x in xs) join with sum {
+        ch <- x;
+        give x;
+    };
+    Log(r);
+}

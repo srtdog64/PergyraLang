@@ -1,0 +1,5 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let s: Slot<Int> = 4;
+    parallel (i in 0..2) { Log(s); }
+}

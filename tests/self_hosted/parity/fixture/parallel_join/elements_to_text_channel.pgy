@@ -1,0 +1,8 @@
+// prints 4
+func Main() -> Void {
+    let xs: Array<Int> = [7, 8];
+    let ch: Channel<String> = Channel(4);
+    parallel (x in xs) { ch <- Concat("v", ToString(x)); }
+    let a: String = <- ch; let b: String = <- ch;
+    Log(StringLength(a) + StringLength(b));
+}

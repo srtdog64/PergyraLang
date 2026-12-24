@@ -1,0 +1,6 @@
+// prints 120
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let r: Int = parallel (x in xs) join with product { give x; };
+    Log(r);
+}

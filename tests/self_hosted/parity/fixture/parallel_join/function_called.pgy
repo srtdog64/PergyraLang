@@ -1,0 +1,18 @@
+// prints 0|2|6|12|20
+func Work(a: Int, b: Int) -> Int {
+    var t: Int = 0;
+    for j in 0..a {
+        t = t + b;
+    }
+    return t;
+}
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) {
+        out[i] = Work(xs[i], i);
+    }
+    for v in out {
+        Log(v);
+    }
+}

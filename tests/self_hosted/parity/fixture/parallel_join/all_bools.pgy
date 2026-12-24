@@ -1,0 +1,10 @@
+// prints false|false|true|true|true
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let ys: Array<Bool> = parallel (x in xs) join with all {
+        give x > 2;
+    };
+    for v in ys {
+        Log(v);
+    }
+}

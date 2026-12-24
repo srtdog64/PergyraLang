@@ -1,6 +1,12 @@
+subject Counter {
+    var total: Int;
+    func Add(self, step: Int) -> Void { self.total = self.total + step; }
+}
+
 func Main() -> Void {
-    let xs: Array<Int> = [1, 2];
-    parallel (x in xs) join with all {
-        Log(x);
+    let counter: Counter = Counter(0);
+    parallel (step in 0..3) join with all {
+        counter.Add(step);
     }
+    Log(counter.total);
 }

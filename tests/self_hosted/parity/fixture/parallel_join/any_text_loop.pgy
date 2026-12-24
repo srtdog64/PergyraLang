@@ -1,0 +1,18 @@
+// prints 42
+func Main() -> Void {
+    var xs: Array<Int> = [0, 1, 2, 3];
+    let w: Int = parallel (x in xs) join with any {
+        if x != 0 {
+            var i: Int = 0;
+            while i >= 0 {
+                let t: String = "n" + ToString(i);
+                i = i + StringLength(t);
+                if i > 100000 {
+                    i = 0;
+                }
+            }
+        }
+        give 42;
+    };
+    Log(w);
+}

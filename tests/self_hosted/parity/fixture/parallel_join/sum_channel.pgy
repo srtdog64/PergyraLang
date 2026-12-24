@@ -1,0 +1,16 @@
+// prints 6|6
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(8);
+    var xs: Array<Int> = [1, 2, 3];
+    let w: Int = parallel (x in xs) join with sum {
+        ch <- x;
+        give x;
+    };
+    var t: Int = 0;
+    for k in 0..3 {
+        let v: Int = <- ch;
+        t = t + v;
+    }
+    Log(w);
+    Log(t);
+}

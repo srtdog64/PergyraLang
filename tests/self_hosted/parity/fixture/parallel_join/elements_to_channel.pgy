@@ -1,0 +1,9 @@
+// prints 55
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let ch: Channel<Int> = Channel(8);
+    parallel (x in xs) join with all { ch <- x * x; }
+    var t: Int = 0; var n: Int = 0;
+    while n < 5 { let v: Int = <- ch; t = t + v; n = n + 1; }
+    Log(t);
+}

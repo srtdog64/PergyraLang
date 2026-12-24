@@ -1,0 +1,7 @@
+// prints 0
+func Main() -> Void {
+    let ys: Array<Int> = parallel (i in 0..0) join with all {
+        give i;
+    };
+    Log(ArrayLength(ys));
+}

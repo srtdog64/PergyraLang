@@ -1,0 +1,11 @@
+// prints 15
+func Total(ref rows: Array<Int>) -> Int {
+    let r: Int = parallel (x in rows) join with sum {
+        give x;
+    };
+    return r;
+}
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    Log(Total(xs));
+}

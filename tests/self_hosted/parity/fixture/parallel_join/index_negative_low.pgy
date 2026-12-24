@@ -1,0 +1,9 @@
+// prints -2
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let ch: Channel<Int> = Channel(8);
+    parallel (i in -2..2) { ch <- i; }
+    var t: Int = 0; var n: Int = 0;
+    while n < 4 { let v: Int = <- ch; t = t + v; n = n + 1; }
+    Log(t);
+}

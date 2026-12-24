@@ -1,0 +1,7 @@
+// prints 0
+func Main() -> Void {
+    let xs: Array<Int> = [];
+    let ch: Channel<Int> = Channel(8);
+    parallel (x in xs) { ch <- x; }
+    Log(ChannelLength(ch));
+}

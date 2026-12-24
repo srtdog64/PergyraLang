@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+struct Pair { a: Int; b: Int; name: String; }
+func Main() -> Void {
+    var p: Pair = Pair(3, 4, "x");
+    parallel (i in 0..5) { p.a = i; }
+    Log(p.a);
+}

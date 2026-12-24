@@ -1,0 +1,14 @@
+// prints 1|2|3|4|5
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    if ArrayLength(out) == 5 {
+        parallel (i in 0..5) {
+            out[i] = i + 1;
+        }
+    } else {
+        Log("no");
+    }
+    for v in out {
+        Log(v);
+    }
+}

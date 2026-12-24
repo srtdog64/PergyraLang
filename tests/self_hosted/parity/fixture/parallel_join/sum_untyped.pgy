@@ -1,0 +1,6 @@
+// prints 20
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let r = parallel (x in xs) join with sum { give x + 1; };
+    Log(r);
+}

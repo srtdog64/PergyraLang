@@ -1,0 +1,5 @@
+// prints 0
+func Main() -> Void {
+    let r: Int = parallel (i in 5..5) join with sum { give i; };
+    Log(r);
+}

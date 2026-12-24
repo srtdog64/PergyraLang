@@ -1,0 +1,7 @@
+// prints 4
+func Main() -> Void {
+    var xs: Array<Int> = [];
+    for k in 0..5000 { ArrayPush(xs, 2); }
+    let w: Int = parallel (x in xs) join with any { give x * 2; };
+    Log(w);
+}

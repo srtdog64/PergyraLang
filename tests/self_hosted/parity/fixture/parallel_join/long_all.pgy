@@ -1,0 +1,8 @@
+// refused direct MIR scalar program route rejected: owner=callable-route-envelope stage=parameter-type-or-carriage
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let ys: Array<Long> = parallel (x in xs) join with all {
+        give 5L;
+    };
+    Log(ys[2]);
+}
