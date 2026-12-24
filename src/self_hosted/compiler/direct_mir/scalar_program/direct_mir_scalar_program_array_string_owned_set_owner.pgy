@@ -10,6 +10,7 @@ import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 
 func DirectMirCollectionOwnershipOperationRetiresReplacedElement(
     ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact, operation: Int
@@ -42,6 +43,69 @@ func DirectMirScalarProgramArrayStringOwnedSetAt(
     if kind != DirectMirScalarCfgOpArrayStringSet() ||
         !DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation) {
         Die("direct MIR owned String set target is invalid");
+    }
+    return true;
+}
+
+// An owned set copies its operand. The original belongs to this operation
+// only for this narrow canonical fresh-temporary slice: a heap StringConcat
+// of two literal String operands, with exactly one occurrence as the set
+// value and no result binding. A local, parameter, borrowed index, direct
+// Clone, unknown call or region concat grants no temporary-retire permission.
+// Both emitters use this decision; neither infers ownership from emitted text.
+func DirectMirScalarProgramArrayStringOwnedSetRetiresLiteralConcatSource(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int
+) -> Bool {
+    if !plan.valid || !plan.program.valid || operation < 0 ||
+        operation >= ArrayLength(plan.operation_kinds) ||
+        plan.operation_kinds[operation] != DirectMirScalarCfgOpArrayStringSet() ||
+        plan.operation_result_values[operation] != -1 ||
+        !DirectMirScalarProgramArrayStringOwnedSetAt(plan, operation, DirectMirScalarCfgOpArrayStringSet()) ||
+        !DirectMirScalarProgramOwnedStringConcatReady(plan) { return false; }
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) ||
+        plan.program.expressions.graph_counts[graph] != 3 { return false; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if start < 0 || root != start + 2 ||
+        root >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_types[root] != "String" ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprConcatString() ||
+        plan.program.expressions.node_local_rows[root] != -1 ||
+        plan.program.expressions.node_parameter_ordinals[root] != -1 ||
+        plan.program.expressions.node_callable_rows[root] != -1 {
+        return false;
+    }
+    let operands: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    if !operands.valid || operands.count != 2 ||
+        DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
+        DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 1) != start + 1 { return false; }
+    var node: Int = start;
+    while node < root {
+        if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprStringLiteral() ||
+            plan.program.expressions.node_types[node] != "String" ||
+            plan.program.expressions.node_local_rows[node] != -1 ||
+            plan.program.expressions.node_parameter_ordinals[node] != -1 ||
+            plan.program.expressions.node_callable_rows[node] != -1 { return false; }
+        let leaf: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        if !leaf.valid || leaf.count != 0 { return false; }
+        node = node + 1;
+    }
+    // Normalized graphs are disjoint. Refuse if the current graph itself is
+    // used elsewhere, so no other operation can own or retire its fresh root.
+    var scan: Int = 0;
+    while scan < ArrayLength(plan.program.operation_expression_rows) {
+        if (scan != operation && plan.program.operation_expression_rows[scan] == graph) ||
+            plan.program.operation_secondary_expression_rows[scan] == graph { return false; }
+        scan = scan + 1;
+    }
+    scan = 0;
+    while scan < ArrayLength(plan.program.block_return_expression_rows) {
+        if plan.program.block_return_expression_rows[scan] == graph ||
+            plan.program.block_condition_expression_rows[scan] == graph { return false; }
+        scan = scan + 1;
     }
     return true;
 }
