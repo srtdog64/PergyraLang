@@ -172,13 +172,26 @@ func DirectMirScalarProgramCArrayMutation(
     var output: String = Concat("    long long ", stem);
     output = Concat(output, "_index = (long long)(");
     output = Concat(output, Concat(index, ");\n    "));
+    let retire_source: Bool = DirectMirScalarProgramArrayStringOwnedSetRetiresLiteralConcatSource(plan, operation);
+    var source_value: String = value;
+    if retire_source {
+        // Evaluate the fresh operand exactly once, then retain the set's
+        // distinct copy before retiring the original temporary.
+        output = Concat(output, "const char * ");
+        output = Concat(output, Concat(stem, "_source = "));
+        output = Concat(output, Concat(source_value, ";\n    "));
+        source_value = Concat(stem, "_source");
+    }
     output = Concat(output, Concat(value_type, " "));
     output = Concat(output, Concat(stem, "_value = "));
-    output = Concat(output, Concat(cast, DirectMirScalarProgramCArrayStringSetValue(plan, operation, kind, value, runtime)));
+    output = Concat(output, Concat(cast, DirectMirScalarProgramCArrayStringSetValue(plan, operation, kind, source_value, runtime)));
     if cast != "" { output = Concat(output, ")"); }
     output = Concat(output, ";\n    "); output = Concat(output, symbol);
     output = Concat(output, Concat("(&", Concat(target_array, ", ")));
     output = Concat(output, Concat(stem, "_index, "));
     output = Concat(output, Concat(stem, "_value);\n"));
+    if retire_source {
+        output = Concat(output, Concat("    ", Concat(DirectMirScalarProgramCTextRelease(source_value), ";\n")));
+    }
     return output;
 }

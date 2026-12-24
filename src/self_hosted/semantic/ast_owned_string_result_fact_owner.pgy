@@ -5,6 +5,7 @@
 // carried for the ownership verdict, with the static copies it selects before
 // the domains and the literal copies of the paths they prove owned after them.
 import "ast_owned_string_result_return_domain_owner.pgy";
+import "ast_owned_string_result_heap_projection_owner.pgy";
 
 func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -66,6 +67,7 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     }
     SemanticAstFreshStringPathCopiesSelect(artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
         surfaces, statements, owned_paths, fresh_results);
+    SemanticAstOwnedStringHeapResultProjection(facts, fresh_results);
     facts.fresh_results = fresh_results;
     return facts;
 }

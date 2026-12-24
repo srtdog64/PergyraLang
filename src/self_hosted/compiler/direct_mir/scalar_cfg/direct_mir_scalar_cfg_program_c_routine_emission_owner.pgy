@@ -69,7 +69,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramCCollectionHandleValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarCfgCLocalDeclarationsInRange(
-        plan, int_c_type, plan.routines.local_starts[routine],
+        plan, lifetime.local_modes, int_c_type, plan.routines.local_starts[routine],
         plan.routines.local_counts[routine], routine));
     TextBuilderAppend(output, DirectMirOwnedLocalInitialization(plan, lifetime, routine, false));
     let block_start: Int = plan.routines.block_starts[routine];
