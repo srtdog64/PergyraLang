@@ -122,3 +122,38 @@ only against an obsolete main. Build and verify the exact latest clean
 combination, then publish and merge only after the required non-skipped CI
 passes. The dated evidence record documents actual runs; scope and current
 state stay in their respective existing truth owners.
+
+### 2026-12-24: integration candidate evidence (not V1 closure)
+
+Published main `d1ec25c94d60efcfd830fee35ad1edc0a9d8fef3`
+has the exact tree of the reviewed PR head `a45270f9`. CI run
+51561017996 completed 34 jobs successfully, including the non-skipped
+fixed-point and backend comparison jobs. Its freshly generated canonical
+MIR and gen2/gen3 C equality are distinct from the original frozen DRV-2
+input. Neither proves final V1 by itself.
+
+The separate test-profile candidate `b38deaf41721605346ce2cf3ed6937919aa5d37d`
+was compared against `a45270f9` using the same fresh native oracle and
+exact source hashes. Across 2,281 native-comparable programs of the 3,144
+case universe, baseline C/LLVM/both were 1,797/1,801/1,796 and candidate
+1,804/1,804/1,804; eight new common successes, zero lost successes and
+zero newly wrong executable outputs. The 697 non-executed negative
+compilation controls yielded no new publications. Candidate remaining
+477 = 329 source-to-MIR refusals + 148 backend mismatches/refusals.
+The negative controls include 64 already-publishing entries on both
+versions; this historical admission count is not a soundness claim.
+
+The 12 alternating medium-test samples over independently reproduced
+byte-identical canonical MIR and native-equivalent executable outputs
+measured C median 4.198 → 3.416 s, LLVM 4.303 → 3.667 s, and graph-plan
+C 3.333 → 2.338 s, LLVM 3.193 → 2.380 s. Peak RSS medians were
+40,428 → 39,052 KiB and 62,908 → 62,884 KiB. These are combined
+test-profile results at one fixed medium input, not release-wide speed
+estimates.
+
+The next candidate's new lifetime/retained-storage changes must be
+verified separately. Source-issued returned-formal provenance still
+needs a private carrier, canonical join and verified consumption without
+broadening raw external MIR authority. The original frozen DRV-2,
+current-source ownership, the general corpus and fixed-point CI must
+ultimately be satisfied on the same published revision.
