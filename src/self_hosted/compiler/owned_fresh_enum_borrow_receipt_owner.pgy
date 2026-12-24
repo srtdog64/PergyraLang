@@ -1,0 +1,290 @@
+// Private staged receipt: never authorizes emission by itself.
+// A fresh single-String enum constructor is lent to an Int-producing chain.
+// The call-specific proof is deliberately independent of optimistic taking.takes.
+import "owned_local_lifetime_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+
+
+// Every variant is either storage-free, or exactly one String field. No
+// record/array/map/second pointer payload is within the first slice.
+func DirectMirFreshEnumBorrowType(ref plan: DirectMirScalarCfgGraphPlan, enum_row: Int) -> Bool {
+    if enum_row < 0 || enum_row >= ArrayLength(plan.program.referenced_enum.names) ||
+        plan.program.referenced_enum.payload_flags[enum_row] != 1 { return false; }
+    var ordinal: Int = 0;
+    while ordinal < plan.program.referenced_enum.variant_counts[enum_row] {
+        let variant: Int = plan.program.referenced_enum.variant_starts[enum_row] + ordinal;
+        let count: Int = plan.program.referenced_enum.variant_param_counts[variant];
+        let start: Int = plan.program.referenced_enum.variant_param_type_starts[variant];
+        var field: Int = 0;
+        while field < count {
+            let kind: String = plan.program.referenced_enum.variant_param_types[start + field];
+            if kind == "String" {
+                if count != 1 { return false; }
+            } else if !DirectMirOwnedKnownScalarType(kind) { return false; }
+            field = field + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+// Exact one-parameter, receiver-free, scalar-return callable. This only
+// reads the final lifetime decision; a missing/consuming receipt is not borrow.
+func DirectMirFreshEnumBorrowRoutineShape(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, type_name: String) -> Bool {
+    if routine < 0 || routine >= ArrayLength(plan.routines.roles) ||
+        plan.routines.roles[routine] != DirectMirScalarCfgRoutineRoleCallable() ||
+        plan.routines.receiver_carriages[routine] != "none" ||
+        plan.routines.parameter_counts[routine] != 1 ||
+        plan.routines.return_types[routine] != "Int" ||
+        plan.routines.source_syntax_ids[routine] <= 0 { return false; }
+    let parameter: Int = plan.routines.parameter_starts[routine];
+    if parameter < 0 || parameter >= ArrayLength(lifetime.payload_parameter_consuming) ||
+        parameter >= ArrayLength(lifetime.payload_parameter_recipes) ||
+        lifetime.payload_parameter_consuming[parameter] ||
+        lifetime.payload_parameter_recipes[parameter] >= 0 ||
+        plan.routines.parameter_types[parameter] != type_name { return false; }
+    let carriage: String = plan.routines.parameter_carriages[parameter];
+    if carriage != "value" && carriage != "owner-handle" { return false; }
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        // Match lowering has no mutating operation. Definitions and phi may
+        // only create scalars; direct or indirection writes are not admitted.
+        if kind != DirectMirScalarCfgOpExpressionDefinition() &&
+            kind != DirectMirScalarCfgOpPhiValue() &&
+            kind != DirectMirScalarCfgOpConstInt() &&
+            kind != DirectMirScalarCfgOpCopyInt() &&
+            kind != DirectMirScalarCfgOpAddInt() &&
+            kind != DirectMirScalarCfgOpPhiInt() { return false; }
+        let value: Int = plan.operation_result_values[operation];
+        if value >= 0 && !DirectMirOwnedKnownScalarType(plan.value_types[value]) { return false; }
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if graph >= 0 && !DirectMirOwnedKnownScalarType(
+            plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) { return false; }
+        if plan.program.operation_secondary_expression_rows[operation] >= 0 { return false; }
+        operation = operation + 1;
+    }
+    return true;
+}
+
+// Every instance of the formal in the normalized expression forest has just
+// one use: match or entire argument to another verified routine. Every
+// String expression in the callee is a typed match binding consumed solely
+// by StringLength. Other non-scalar expressions and unknown callable kinds
+// are excluded, and no local alias/rebind/aggregate publication is admitted.
+func DirectMirFreshEnumBorrowRoutineGraphs(ref plan: DirectMirScalarCfgGraphPlan,
+    ref owners: Array<Int>, routine: Int, type_name: String, inout forwards: Array<Int>) -> Bool {
+    let parameter: Int = plan.routines.parameter_starts[routine];
+    var graph: Int = 0;
+    while graph < ArrayLength(owners) {
+        if owners[graph] == routine {
+            let start: Int = plan.program.expressions.graph_starts[graph];
+            let end: Int = start + plan.program.expressions.graph_counts[graph];
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if !DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[root]) { return false; }
+            var node: Int = start;
+            while node < end {
+                let kind: Int = plan.program.expressions.node_kinds[node];
+                let node_type: String = plan.program.expressions.node_types[node];
+                if node_type == type_name {
+                    if kind != DirectMirScalarProgramExprParameter() ||
+                        plan.program.expressions.node_parameter_ordinals[node] != 0 { return false; }
+                    var ordinal: Int = -1;
+                    let parent: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, node, ordinal);
+                    if parent < 0 || ordinal != 0 { return false; }
+                    let parent_kind: Int = plan.program.expressions.node_kinds[parent];
+                    if parent_kind == DirectMirScalarProgramExprPayloadEnumMatch() {
+                        if plan.program.expressions.node_lefts[parent] != node { return false; }
+                    } else if parent_kind == DirectMirScalarProgramExprDirectCall() {
+                        let callee: Int = plan.program.expressions.node_callable_rows[parent];
+                        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, parent);
+                        if callee < 0 || !args.valid || args.count != 1 || plan.program.expressions.node_types[parent] != "Int" { return false; }
+                        ArrayPush(forwards, callee);
+                    } else { return false; }
+                } else if node_type == "String" {
+                    if kind != DirectMirScalarProgramExprLocal() ||
+                        DirectMirOwnedPayloadEnumMatchBindingSourceParameter(plan, routine,
+                            plan.program.expressions.node_local_rows[node]) != parameter { return false; }
+                    var ordinal: Int = -1;
+                    let parent: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, node, ordinal);
+                    if parent < 0 || ordinal != 0 ||
+                        plan.program.expressions.node_kinds[parent] != DirectMirScalarProgramExprStringLength() { return false; }
+                } else if !DirectMirOwnedKnownScalarType(node_type) { return false; }
+                if kind == DirectMirScalarProgramExprDirectCall() {
+                    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                    if !args.valid || args.count != 1 ||
+                        plan.program.expressions.node_types[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0)] != type_name { return false; }
+                }
+                if kind == DirectMirScalarProgramExprCallableParameterCall() ||
+                    kind == DirectMirScalarProgramExprResourceSlotCall() ||
+                    kind == DirectMirScalarProgramExprRuntimeValueCall() { return false; }
+                node = node + 1;
+            }
+        }
+        graph = graph + 1;
+    }
+    return true;
+}
+
+// Per candidate call-site transitive closure, including loops in a caller.
+// Reject recursive routine-call cycles in this first slice; a duplicate use
+// of a non-recursive read-only formal is safe, not an extra ownership grant.
+func DirectMirFreshEnumBorrowChain(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact, ref owners: Array<Int>,
+    routine: Int, type_name: String, depth: Int, ref active: Array<Int>, inout fuel: Int) -> Bool {
+    if fuel <= 0 { return false; }
+    fuel = fuel - 1;
+    if depth > 16 || !DirectMirFreshEnumBorrowRoutineShape(plan, lifetime, routine, type_name) { return false; }
+    for previous in active { if previous == routine { return false; } }
+    var path: Array<Int> = Clone(active);
+    ArrayPush(path, routine);
+    var forwarded: Array<Int> = [];
+    if !DirectMirFreshEnumBorrowRoutineGraphs(plan, owners, routine, type_name, forwarded) { return false; }
+    for target in forwarded {
+        if !DirectMirFreshEnumBorrowChain(plan, lifetime, owners, target, type_name, depth + 1, path, fuel) { return false; }
+    }
+    return true;
+}
+
+func DirectMirFreshEnumBorrowReceiptAt(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact, ref owners: Array<Int>, graph: Int,
+    node: Int) -> Option<DirectMirFreshEnumBorrowReceipt> {
+    // The caller must have admitted and sealed this exact plan; receipt is
+    // target-neutral and does not authorize a raw source-origin claim.
+    if !plan.valid || lifetime.refusal != "" || lifetime.plan_digest != plan.digest ||
+        graph < 0 || graph >= ArrayLength(owners) || owners[graph] < 0 ||
+        node != plan.program.expressions.graph_roots[graph] ||
+        plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() ||
+        plan.program.expressions.node_types[node] != "Int" { return None; }
+    let routine: Int = plan.program.expressions.node_callable_rows[node];
+    if routine < 0 || routine >= ArrayLength(plan.routines.roles) { return None; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    if !args.valid || args.count != 1 { return None; }
+    let constructor: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0);
+    if plan.program.expressions.node_kinds[constructor] != DirectMirScalarProgramExprPayloadEnumConstructor() { return None; }
+    let type_name: String = plan.program.expressions.node_types[constructor];
+    let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(plan.program.referenced_enum, type_name);
+    if !DirectMirFreshEnumBorrowType(plan, enum_row) { return None; }
+    let variant: Int = plan.program.expressions.node_member_ordinals[constructor];
+    if variant < 0 || variant >= plan.program.referenced_enum.variant_counts[enum_row] { return None; }
+    let variant_row: Int = plan.program.referenced_enum.variant_starts[enum_row] + variant;
+    if plan.program.referenced_enum.variant_param_counts[variant_row] != 1 ||
+        plan.program.referenced_enum.variant_param_types[
+            plan.program.referenced_enum.variant_param_type_starts[variant_row]] != "String" { return None; }
+    let fields: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, constructor);
+    if !fields.valid || fields.count != 1 { return None; }
+    let payload: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, fields, 0);
+    if plan.program.expressions.node_types[payload] != "String" ||
+        plan.program.expressions.node_kinds[payload] != DirectMirScalarProgramExprDirectCall() ||
+        !DirectMirScalarProgramDirectCallReturnsOwnedString(plan, payload) { return None; }
+    var slot: Int = -1;
+    if DirectMirExpressionSingleConsumer(plan.program.expressions, graph, payload, slot) != constructor || slot != 0 { return None; }
+    slot = -1;
+    if DirectMirExpressionSingleConsumer(plan.program.expressions, graph, constructor, slot) != node || slot != 0 { return None; }
+    var uses: Int = 0; var operation: Int = 0;
+    while operation < ArrayLength(plan.program.operation_expression_rows) {
+        if plan.program.operation_secondary_expression_rows[operation] == graph { return None; }
+        if plan.program.operation_expression_rows[operation] == graph {
+            if plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() ||
+                DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation) != owners[graph] { return None; }
+            uses = uses + 1;
+        }
+        operation = operation + 1;
+    }
+    var block: Int = 0;
+    while block < ArrayLength(plan.program.block_return_expression_rows) {
+        if plan.program.block_return_expression_rows[block] == graph ||
+            plan.program.block_condition_expression_rows[block] == graph { return None; }
+        block = block + 1;
+    }
+    if uses != 1 { return None; }
+    let active: Array<Int> = [];
+    var fuel: Int = 256;
+    if !DirectMirFreshEnumBorrowChain(plan, lifetime, owners, routine, type_name, 0, active, fuel) { return None; }
+    return Some(DirectMirFreshEnumBorrowReceipt(plan.digest, owners[graph], graph, node,
+        plan.routines.parameter_starts[routine], constructor, enum_row, variant, payload));
+}
+
+
+// Issue once, after the actual sealed plan and complete lifetime owner.
+// No backend branch recomputes the borrow chain; both consume this carrier.
+func DirectMirFreshEnumBorrowPlanDigest(plan_digest: Int, ref rows: Array<DirectMirFreshEnumBorrowReceipt>) -> Int {
+    var hash: Long = DirectMirCfgHashInt(716L, plan_digest);
+    hash = DirectMirCfgHashInt(hash, ArrayLength(rows));
+    var i: Int = 0;
+    while i < ArrayLength(rows) {
+        hash = DirectMirCfgHashInt(hash, rows[i].plan_digest);
+        hash = DirectMirCfgHashInt(hash, rows[i].caller);
+        hash = DirectMirCfgHashInt(hash, rows[i].graph);
+        hash = DirectMirCfgHashInt(hash, rows[i].call_node);
+        hash = DirectMirCfgHashInt(hash, rows[i].target_formal);
+        hash = DirectMirCfgHashInt(hash, rows[i].constructor);
+        hash = DirectMirCfgHashInt(hash, rows[i].enum_row);
+        hash = DirectMirCfgHashInt(hash, rows[i].variant_ordinal);
+        hash = DirectMirCfgHashInt(hash, rows[i].payload);
+        i = i + 1;
+    }
+    return DirectMirCfgBoundedDigest(hash);
+}
+func DirectMirFreshEnumBorrowPlanFromLifetime(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact) -> DirectMirFreshEnumBorrowPlan {
+    var rows: Array<DirectMirFreshEnumBorrowReceipt> = [];
+    if !plan.program.referenced_enum.payload_present || lifetime.refusal != "" {
+        return DirectMirFreshEnumBorrowPlan(plan.digest, DirectMirFreshEnumBorrowPlanDigest(plan.digest, rows), rows);
+    }
+    var owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
+    var graph: Int = 0;
+    while graph < ArrayLength(owners) {
+        let found: Option<DirectMirFreshEnumBorrowReceipt> = DirectMirFreshEnumBorrowReceiptAt(
+            plan, lifetime, owners, graph, plan.program.expressions.graph_roots[graph]);
+        if IsSome(found) { ArrayPush(rows, UnwrapOption(found)); }
+        graph = graph + 1;
+    }
+    return DirectMirFreshEnumBorrowPlan(plan.digest, DirectMirFreshEnumBorrowPlanDigest(plan.digest, rows), rows);
+}
+func DirectMirFreshEnumBorrowPlanReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    if plan.fresh_enum_borrows.plan_digest != plan.digest ||
+        plan.fresh_enum_borrows.receipt_digest != DirectMirFreshEnumBorrowPlanDigest(
+            plan.digest, plan.fresh_enum_borrows.rows) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(plan.fresh_enum_borrows.rows) {
+        if plan.fresh_enum_borrows.rows[i].plan_digest != plan.digest ||
+            (i > 0 && plan.fresh_enum_borrows.rows[i-1].graph >= plan.fresh_enum_borrows.rows[i].graph) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+func DirectMirFreshEnumBorrowPlanRowAt(ref plan: DirectMirScalarCfgGraphPlan,
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, routine: Int
+) -> Option<DirectMirFreshEnumBorrowReceipt> {
+    let count: Int = ArrayLength(plan.fresh_enum_borrows.rows);
+    if count == 0 { return None; }
+    if plan.fresh_enum_borrows.plan_digest != plan.digest { Die("fresh enum borrow plan identity changed"); }
+    var lo: Int = 0; var hi: Int = count;
+    while lo < hi {
+        let mid: Int = lo + (hi-lo)/2;
+        if plan.fresh_enum_borrows.rows[mid].graph < graph { lo = mid + 1; }
+        else { hi = mid; }
+    }
+    if lo >= count || plan.fresh_enum_borrows.rows[lo].graph != graph { return None; }
+    let row: DirectMirFreshEnumBorrowReceipt = DirectMirFreshEnumBorrowReceipt(
+        plan.fresh_enum_borrows.rows[lo].plan_digest, plan.fresh_enum_borrows.rows[lo].caller,
+        plan.fresh_enum_borrows.rows[lo].graph, plan.fresh_enum_borrows.rows[lo].call_node,
+        plan.fresh_enum_borrows.rows[lo].target_formal, plan.fresh_enum_borrows.rows[lo].constructor,
+        plan.fresh_enum_borrows.rows[lo].enum_row, plan.fresh_enum_borrows.rows[lo].variant_ordinal,
+        plan.fresh_enum_borrows.rows[lo].payload);
+    if expressions.digest != plan.program.expressions.digest || row.caller != routine ||
+        row.call_node != expressions.graph_roots[graph] ||
+        expressions.node_kinds[row.call_node] != DirectMirScalarProgramExprDirectCall() ||
+        expressions.node_types[row.call_node] != "Int" ||
+        expressions.node_kinds[row.constructor] != DirectMirScalarProgramExprPayloadEnumConstructor() ||
+        expressions.node_member_ordinals[row.constructor] != row.variant_ordinal ||
+        expressions.node_types[row.payload] != "String" { Die("fresh enum borrow consumer identity changed"); }
+    return Some(row);
+}
