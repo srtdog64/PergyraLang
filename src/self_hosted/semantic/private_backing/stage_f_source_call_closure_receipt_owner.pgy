@@ -1,0 +1,246 @@
+// Private extraction only; no production import.
+// Private direct-call/source-assignment inventory for one reached source
+// closure. No no-store, retention, ownership, backing or admission verdict.
+// An edge tagged 0 is a zero-syntax-id direct leaf whose effects still need
+// the builtin/ABI owner. Edge 1 reaches a runtime source routine; edge 2
+// reaches a signature-only foreign declaration, hence an open premise.
+import "../ast_artifact_verdict_owner.pgy";
+import "source_typed_premises_owner.pgy";
+import "../ast_expression/ast_expression_call_identity_owner.pgy";
+import "../ast_expression/ast_expression_carried_callable_identity_owner.pgy";
+
+
+// StageF input comes from earlier typed semantic producers, not body admission.
+
+struct StageFSourceClosureCallRow {
+    let routine_id: Int; let source_id: Int; let lane: Int; let ordinal: Int;
+    let root_start: Int; let root_end: Int; let call_node: Int;
+    let callee_node: Int; let target_id: Int; let runtime_abi: Int;
+    let edge_kind: Int; let argument_start: Int; let argument_count: Int;
+}
+
+struct StageFSourceClosureAssignmentRow {
+    let routine_id: Int; let source_id: Int; let target_root: Int; let value_root: Int;
+}
+
+struct StageFSourceCallClosureReceipt {
+    let artifact_digest: Int;
+    let root_routine_id: Int;
+    let routine_ids: Array<Int>;
+    let routine_root_counts: Array<Int>;
+    let calls: Array<StageFSourceClosureCallRow>;
+    let argument_nodes: Array<Int>;
+    let argument_formals: Array<Int>;
+    let argument_modes: Array<Int>;
+    let assignments: Array<StageFSourceClosureAssignmentRow>;
+}
+
+func StageFSourceClosureRuntimeRoutineReady(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, syntax: Int) -> Bool {
+    let row_opt: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, syntax);
+    if !IsSome(row_opt) || syntax <= 0 || syntax >= artifact.count { return false; }
+    let row: Int = UnwrapOption(row_opt);
+    return signatures.runtime_callables[row] && signatures.owner_names[row] == "" &&
+        signatures.generic_counts[row] == 0 && signatures.action_contracts.body_node_ids[row] > 0 &&
+        artifact.arena.modes[syntax] >= 0 && artifact.arena.modes[syntax] != TypedAstModeCallableAsync();
+}
+
+func StageFSourceClosureContains(ref ids: Array<Int>, id: Int) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(ids) {
+        if ids[row] == id { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// All original source slots are traversed, including nested and zeroarg
+// calls. Unsupported shapes leave this PRIVATE receipt absent, not a
+// source-program refusal. Synthetic match/iteration roots are not source
+// occurrences. The root-specific queue is bounded by canonical routine count.
+func StageFSourceCallClosureReceiptIssue(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, root_routine: Int) -> Option<StageFSourceCallClosureReceipt> {
+    if !StageFSourcePremisesReady(artifact, verified) ||
+        !SemanticAstFunctionSignatureFactsMatchArtifact(artifact, verified.analysis.signatures) ||
+        !SemanticAstFunctionScopeFactsMatchArtifact(artifact, verified.analysis.function_scopes) ||
+        !SemanticAstLocalBindingFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.local_bindings) ||
+        !SemanticAstStatementFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.statements) ||
+        !SemanticAstAssignmentFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.assignments) ||
+        !SemanticAstExpressionSurfaceFactsMatchArtifact(artifact, verified.analysis.expression_surfaces) ||
+        !StageFSourceClosureRuntimeRoutineReady(artifact, verified.analysis.signatures, root_routine) { return None; }
+    let slots: Int = ArrayLength(verified.analysis.expression_surfaces.node_ids) * 3;
+    if slots > ArrayLength(verified.analysis.expression_surfaces.expression_graph.roots) ||
+        slots > ArrayLength(verified.analysis.expression_surfaces.expression_graph.has_roots) { return None; }
+    let graph_count: Int = SemanticExpressionGraphArenaNodeCount(verified.analysis.expression_surfaces.expression_graph.arena);
+    var routines: Array<Int> = [root_routine];
+    var root_counts: Array<Int> = [];
+    var calls: Array<StageFSourceClosureCallRow> = [];
+    var argument_nodes: Array<Int> = [];
+    var argument_formals: Array<Int> = [];
+    var argument_modes: Array<Int> = [];
+    var assignments: Array<StageFSourceClosureAssignmentRow> = [];
+    var cursor: Int = 0;
+    while cursor < ArrayLength(routines) {
+        if ArrayLength(routines) > ArrayLength(verified.analysis.signatures.function_node_ids) { return None; }
+        let routine: Int = routines[cursor];
+        var root_count: Int = 0;
+        var previous: Int = -1;
+        var slot: Int = 0;
+        while slot < slots {
+            if verified.analysis.expression_surfaces.expression_graph.has_roots[slot] {
+                let end: Int = verified.analysis.expression_surfaces.expression_graph.roots[slot];
+                if end <= previous || end >= graph_count { return None; }
+                let surface: Int = slot / 3;
+                if verified.analysis.expression_surfaces.function_node_ids[surface] == routine {
+                    let owner: Int = verified.analysis.expression_surfaces.node_ids[surface];
+                    let scope: Option<Int> = SemanticAstFunctionScopeNodeId(verified.analysis.function_scopes, owner);
+                    if !IsSome(scope) || UnwrapOption(scope) != routine { return None; }
+                    root_count = root_count + 1;
+                    var ordinal: Int = 0;
+                    var node: Int = previous + 1;
+                    while node <= end {
+                        if verified.analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() {
+                            let call: SemanticCallSpineView = SemanticCallSpineViewForCallNodeWithin(
+                                verified.analysis.expression_surfaces.expression_graph, node, end);
+                            if !call.ok || call.call_node != node || call.callee_node <= previous ||
+                                call.callee_node >= node || ArrayLength(call.generic_actual_type_names) != 0 { return None; }
+                            let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(verified.analysis.expression_surfaces.expression_graph, node);
+                            let name: Option<String> = SemanticExpressionGraphCallTargetName(verified.analysis.expression_surfaces.expression_graph, node);
+                            let syntax: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(verified.analysis.expression_surfaces.expression_graph, node);
+                            let abi: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(verified.analysis.expression_surfaces.expression_graph, node);
+                            let leaf: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph, call.callee_node);
+                            if !IsSome(kind) || UnwrapOption(kind) != SemanticCallTargetDirect() || !IsSome(name) ||
+                                !IsSome(leaf) || UnwrapOption(leaf) != UnwrapOption(name) ||
+                                !IsSome(syntax) || UnwrapOption(syntax) < 0 || !IsSome(abi) { return None; }
+                            let target: Int = UnwrapOption(syntax);
+                            let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+                                verified.analysis.expression_surfaces.expression_graph, call.callee_node);
+                            if !binding.ok || binding.has_ordinal { return None; }
+                            var edge_kind: Int = 0;
+                            var signature_row: Int = -1;
+                            if target == 0 {
+                                if binding.kind != SemanticExpressionBindingNone() || binding.syntax_id != 0 { return None; }
+                            } else {
+                                if binding.kind != SemanticExpressionBindingDeclaredCallable() || binding.syntax_id != target ||
+                                    UnwrapOption(abi) != 0 ||
+                                    !SemanticExpressionDeclaredCallableCarriedIdentityReady(verified.analysis.signatures,
+                                        verified.analysis.intent_signatures, UnwrapOption(name), target) { return None; }
+                                let signature_opt: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, target);
+                                if !IsSome(signature_opt) { return None; }
+                                signature_row = UnwrapOption(signature_opt);
+                                if verified.analysis.signatures.param_counts[signature_row] != ArrayLength(call.argument_nodes) { return None; }
+                                if StageFSourceClosureRuntimeRoutineReady(artifact, verified.analysis.signatures, target) {
+                                    edge_kind = 1;
+                                    if !StageFSourceClosureContains(routines, target) { ArrayPush(routines, target); }
+                                } else {
+                                    let parent: Option<Int> = TypedAstArenaParentId(artifact.arena, target);
+                                    if !IsSome(parent) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(parent), TypedAstKindExternBlockTag()) ||
+                                        verified.analysis.signatures.runtime_callables[signature_row] ||
+                                        verified.analysis.signatures.action_contracts.body_node_ids[signature_row] > 0 ||
+                                        verified.analysis.signatures.generic_counts[signature_row] != 0 { return None; }
+                                    edge_kind = 2;
+                                }
+                            }
+                            let argument_start: Int = ArrayLength(argument_nodes);
+                            var argument: Int = 0;
+                            while argument < ArrayLength(call.argument_nodes) {
+                                let actual: Int = call.argument_nodes[argument];
+                                if actual <= previous || actual > end { return None; }
+                                var formal: Int = 0; var mode: Int = -1;
+                                if signature_row >= 0 {
+                                    let formal_opt: Option<Int> = SemanticAstFunctionParamNodeAt(
+                                        verified.analysis.signatures, signature_row, argument);
+                                    if !IsSome(formal_opt) { return None; }
+                                    formal = UnwrapOption(formal_opt);
+                                    mode = verified.analysis.signatures.param_modes[verified.analysis.signatures.param_starts[signature_row] + argument];
+                                }
+                                ArrayPush(argument_nodes, actual); ArrayPush(argument_formals, formal); ArrayPush(argument_modes, mode);
+                                argument = argument + 1;
+                            }
+                            ArrayPush(calls, StageFSourceClosureCallRow(routine, owner, slot % 3, ordinal,
+                                previous + 1, end, node, call.callee_node, target, UnwrapOption(abi),
+                                edge_kind, argument_start, ArrayLength(call.argument_nodes)));
+                            ordinal = ordinal + 1;
+                        }
+                        node = node + 1;
+                    }
+                }
+                previous = end;
+            }
+            slot = slot + 1;
+        }
+        ArrayPush(root_counts, root_count);
+        var assignment: Int = 0;
+        while assignment < ArrayLength(verified.analysis.assignments.node_ids) {
+            if verified.analysis.assignments.function_node_ids[assignment] == routine {
+                let owner: Int = verified.analysis.assignments.node_ids[assignment];
+                if assignment >= ArrayLength(verified.assignment_types.node_ids) ||
+                    assignment >= ArrayLength(verified.assignment_types.verified) ||
+                    verified.assignment_types.node_ids[assignment] != owner ||
+                    verified.assignment_types.verified[assignment] != 1 { return None; }
+                let target: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces, owner, AstExpressionLaneAtom());
+                let value: Option<Int> = SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces, owner, AstExpressionLaneValue());
+                if !IsSome(target) || !IsSome(value) { return None; }
+                ArrayPush(assignments, StageFSourceClosureAssignmentRow(routine, owner, UnwrapOption(target), UnwrapOption(value)));
+            }
+            assignment = assignment + 1;
+        }
+        cursor = cursor + 1;
+    }
+    return Some(StageFSourceCallClosureReceipt(artifact.identity_digest, root_routine, routines,
+        root_counts, calls, argument_nodes, argument_formals, argument_modes, assignments));
+}
+
+func StageFSourceClosureIntsEqual(ref left: Array<Int>, ref right: Array<Int>) -> Bool {
+    if ArrayLength(left) != ArrayLength(right) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(left) {
+        if left[row] != right[row] { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// Replay on an independently parsed/admitted source artifact. Compare
+// complete ordered occurrence rows, rather than a count or graph ordinal
+// alone. No row gives mutation effects or grants a backing relation.
+func StageFSourceCallClosureReceiptReplays(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    root_routine: Int, ref receipt: StageFSourceCallClosureReceipt) -> Bool {
+    let result: Option<StageFSourceCallClosureReceipt> = StageFSourceCallClosureReceiptIssue(artifact, verified, root_routine);
+    if !IsSome(result) { return false; }
+    let actual: StageFSourceCallClosureReceipt = UnwrapOption(result);
+    if actual.artifact_digest != receipt.artifact_digest || actual.root_routine_id != receipt.root_routine_id ||
+        !StageFSourceClosureIntsEqual(actual.routine_ids, receipt.routine_ids) ||
+        !StageFSourceClosureIntsEqual(actual.routine_root_counts, receipt.routine_root_counts) ||
+        !StageFSourceClosureIntsEqual(actual.argument_nodes, receipt.argument_nodes) ||
+        !StageFSourceClosureIntsEqual(actual.argument_formals, receipt.argument_formals) ||
+        !StageFSourceClosureIntsEqual(actual.argument_modes, receipt.argument_modes) ||
+        ArrayLength(actual.calls) != ArrayLength(receipt.calls) ||
+        ArrayLength(actual.assignments) != ArrayLength(receipt.assignments) { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(actual.calls) {
+        if actual.calls[row].routine_id != receipt.calls[row].routine_id ||
+            actual.calls[row].source_id != receipt.calls[row].source_id ||
+            actual.calls[row].lane != receipt.calls[row].lane ||
+            actual.calls[row].ordinal != receipt.calls[row].ordinal ||
+            actual.calls[row].root_start != receipt.calls[row].root_start ||
+            actual.calls[row].root_end != receipt.calls[row].root_end ||
+            actual.calls[row].call_node != receipt.calls[row].call_node ||
+            actual.calls[row].callee_node != receipt.calls[row].callee_node ||
+            actual.calls[row].target_id != receipt.calls[row].target_id ||
+            actual.calls[row].runtime_abi != receipt.calls[row].runtime_abi ||
+            actual.calls[row].edge_kind != receipt.calls[row].edge_kind ||
+            actual.calls[row].argument_start != receipt.calls[row].argument_start ||
+            actual.calls[row].argument_count != receipt.calls[row].argument_count { return false; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(actual.assignments) {
+        if actual.assignments[row].routine_id != receipt.assignments[row].routine_id ||
+            actual.assignments[row].source_id != receipt.assignments[row].source_id ||
+            actual.assignments[row].target_root != receipt.assignments[row].target_root ||
+            actual.assignments[row].value_root != receipt.assignments[row].value_root { return false; }
+        row = row + 1;
+    }
+    return true;
+}

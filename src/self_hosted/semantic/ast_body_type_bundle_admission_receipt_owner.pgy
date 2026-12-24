@@ -1,6 +1,6 @@
 // Construct and validate one-time semantic body admission receipts.
 import "ast_body_type_bundle_owner.pgy";
-import "ast_collection/ast_collection_compiler_clone_projection_owner.pgy";
+import "ast_body_type_bundle_owned_collection_receipt_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_readiness_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_receipt_owner.pgy";
 import "ast_collection/ast_collection_focus_recovery_receipt_owner.pgy";
@@ -38,7 +38,9 @@ func SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
         ArrayLength(bundle.zone_carriage.fresh_local_node_ids),
         ArrayLength(bundle.zone_carriage.resource_field_paths),
         ArrayLength(bundle.zone_carriage.mutable_borrow_parameter_node_ids),
-        ArrayLength(bundle.generic_specializations.call_node_ids)
+        ArrayLength(bundle.generic_specializations.call_node_ids),
+        ArrayLength(bundle.required_map_backing.rows),
+        SemanticRequiredMapBackingFactsDigest(bundle.required_map_backing)
     );
 }
 
@@ -70,20 +72,7 @@ func SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(
             ArrayLength(bundle.assignment_types.node_ids) &&
         receipt.statement_count ==
             ArrayLength(bundle.statement_types.node_ids) &&
-        receipt.collection_formal_count == ArrayLength(
-            bundle.collection_formal_effects.inventory.formal_nodes) &&
-        receipt.collection_formal_proved_count ==
-            SemanticAstCollectionFormalEffectProvedCount(
-                bundle.collection_formal_effects) &&
-        receipt.collection_formal_effect_digest ==
-            SemanticAstCollectionFormalEffectReceiptDigest(
-                bundle.collection_formal_effects) &&
-        bundle.collection_ownership.ok &&
-        SemanticAstCollectionCompilerCloneProjectionReady(bundle.collection_focus_recovery.exclusive_copies,
-            bundle.collection_ownership.compiler_clone_expression_node_ids,
-            analysis.expression_surfaces.expression_graph) &&
-        SemanticAstCollectionFocusRecoveryReceiptMatches(
-            receipt, artifact, bundle.collection_focus_recovery) &&
+        SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(receipt, artifact, analysis, bundle) &&
         receipt.zone_resource_identity_count ==
             ArrayLength(bundle.zone_carriage.fresh_local_node_ids) &&
         receipt.zone_resource_path_count ==

@@ -5,6 +5,7 @@ import "instruction_json_artifact_writer_owner.pgy";
 import "artifact_transaction_owner.pgy";
 import "domain_runtime_assignment_json_owner.pgy";
 import "routine_param_json_projection_owner.pgy";
+import "required_map_backing_wire_schema_owner.pgy";
 
 func SelfMirJsonBlockWriteFile(
     facts: SelfMirProgramFacts,
@@ -56,8 +57,8 @@ func SelfMirJsonBlockWriteFile(
 
 func SelfMirJsonRoutineWriteFile(
     facts: SelfMirProgramFacts,
-    routine_index: Int,
-    output: Int
+    routine_index: Int, ref backing: SelfMirRequiredMapBackingProjection,
+    ref unique: Array<Int>, output: Int
 ) -> Bool {
     let rows: SelfMirRoutineRows = facts.routines;
     let emit_local_refs: Bool = SelfMirRoutineLocalRefWireRequired(
@@ -83,6 +84,9 @@ func SelfMirJsonRoutineWriteFile(
     CompilerArtifactWrite(output, JsonEmitFieldString(
         "receiver_carriage", rows.receiver_carriages[routine_index]
     ));
+    if ArrayLength(unique) != 0 {
+        CompilerArtifactWrite(output, SelfMirRequiredMapBackingRoutineFields(backing,unique,rows.node_ids[routine_index]));
+    }
     if rows.owners[routine_index] != "" {
         CompilerArtifactWrite(output, ",");
         CompilerArtifactWrite(output, JsonEmitFieldString(
@@ -316,8 +320,10 @@ func SelfMirJsonRoutineWriteFile(
 }
 
 func SelfMirProgramJsonRowsWriteFile(
-    facts: SelfMirProgramFacts, output: Int
+    facts: SelfMirProgramFacts, ref backing: SelfMirRequiredMapBackingProjection, output: Int
 ) -> Bool {
+    var unique: Array<Int> = [];
+    if !SelfMirRequiredMapBackingWireUniqueRows(backing,unique) || !SelfMirRequiredMapBackingWireProgramReady(facts,backing,unique) { return false; }
     CompilerArtifactWrite(output, "{\"schema\":\"pgy.mir.v1\",\"decls\":[");
     var declaration_i: Int = 0;
     while declaration_i < ArrayLength(facts.declarations.names) {
@@ -366,7 +372,7 @@ func SelfMirProgramJsonRowsWriteFile(
     var routine_i: Int = 0;
     while routine_i < ArrayLength(facts.routines.names) {
         if routine_i > 0 { CompilerArtifactWrite(output, ","); }
-        if !SelfMirJsonRoutineWriteFile(facts, routine_i, output) {
+        if !SelfMirJsonRoutineWriteFile(facts, routine_i, backing, unique, output) {
             return false;
         }
         routine_i = routine_i + 1;
@@ -379,8 +385,8 @@ func SelfMirProgramJsonRowsWriteFile(
     return true;
 }
 
-func SelfMirProgramJsonWriteArtifactVerified(
-    facts: SelfMirProgramFacts, output_path: String
+func SelfMirProgramJsonWriteArtifactWithBackingVerified(
+    facts: SelfMirProgramFacts, ref backing: SelfMirRequiredMapBackingProjection, output_path: String
 ) -> SelfMirArtifactCommitOutcome {
     let output: Int = SelfMirArtifactBegin(output_path);
     if output < 0 {
@@ -388,11 +394,18 @@ func SelfMirProgramJsonWriteArtifactVerified(
             output_path, ArtifactBeginTemp,
             SelfMirArtifactCommitInvalidHandleStatus(), true);
     }
-    if !SelfMirProgramJsonRowsWriteFile(facts, output) {
+    if !SelfMirProgramJsonRowsWriteFile(facts, backing, output) {
         return SelfMirArtifactAbort(output, output_path, ArtifactWriteChunks,
             SelfMirArtifactCommitWriteFailedStatus());
     }
     return SelfMirArtifactCommit(output, output_path);
+}
+
+func SelfMirProgramJsonWriteArtifactVerified(
+    facts: SelfMirProgramFacts, output_path: String
+) -> SelfMirArtifactCommitOutcome {
+    let empty: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    return SelfMirProgramJsonWriteArtifactWithBackingVerified(facts,empty,output_path);
 }
 
 func SelfMirProgramJsonWriteArtifact(

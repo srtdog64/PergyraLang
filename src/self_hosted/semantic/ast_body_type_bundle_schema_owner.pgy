@@ -14,6 +14,7 @@ import "ast_generic_specialization_fact_owner.pgy";
 import "ast_capability_fact_owner.pgy";
 import "ast_numeric_string_allocation_call_owner.pgy";
 import "ast_loop_flow_flag_fact_owner.pgy";
+import "ast_required_map_backing_facet_owner.pgy";
 
 struct SemanticAstBodyTypeBundle {
     verdict: SemanticAstBodyVerdict;
@@ -31,6 +32,7 @@ struct SemanticAstBodyTypeBundle {
     numeric_string_allocations: SemanticAstNumericStringAllocationCalls;
     owned_string_result_domains: SemanticAstOwnedStringResultFacts;
     loop_flow_flags: SemanticAstLoopFlowFlagFacts;
+    required_map_backing: SemanticRequiredMapBackingFacts;
 }
 
 func SemanticAstBodyTypeBundleAdmissionError(
@@ -68,6 +70,6 @@ func SemanticAstBodyTypeBundleAdmissionError(
         SemanticAstCapabilityFactsError(artifact, message),
         SemanticAstNumericStringAllocationCallsEmpty(),
         SemanticAstOwnedStringResultFactsEmpty(),
-        SemanticAstLoopFlowFlagFactsEmpty()
+        SemanticAstLoopFlowFlagFactsEmpty(), SemanticRequiredMapBackingFactsEmpty()
     );
 }

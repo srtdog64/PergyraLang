@@ -18,7 +18,7 @@ import "../../mir_lower/generic_specialization_fact_owner.pgy";
 import "../../mir/artifact_lower_owner.pgy";
 import "../../semantic/ast_body_type_bundle_owner.pgy";
 import "../../mir/program_json_artifact_writer_owner.pgy";
-import "../../mir/program_json_memory_projection.pgy";
+import "driver_rung2_mir_projection_owner.pgy";
 import "../machine_layer_declaration_consumer.pgy";
 import "../canonical_mir_identity_epoch_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
@@ -30,9 +30,6 @@ struct DriverRung2VerifiedFacts {
     analysis: SemanticAstArtifactAnalysis;
     body_types: SemanticAstBodyTypeBundle;
     body_type_admission: SemanticAstBodyTypeBundleAdmissionReceipt;
-}
-struct DriverRung2MirProjection {
-    facts: SelfMirProgramFacts;
 }
 func VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
     artifact: AstTreeArtifact, semantic_analysis: SemanticAstArtifactAnalysis,
@@ -109,11 +106,6 @@ func VerifyArtifactForMirProduction(artifact: AstTreeArtifact) -> DriverRung2Ver
         artifact, SemanticAstArtifactAnalyzeTyped(artifact, true), false, true
     );
 }
-func DriverRung2PressureStage(enabled: Bool, stage: String) -> Void {
-    if enabled {
-        Log(Concat("[driver-pressure-stage] ", stage));
-    }
-}
 func DriverRung2MirProjectionFromVerifiedFactsObserved(
     own artifact: AstTreeArtifact,
     verified: DriverRung2VerifiedFacts,
@@ -128,6 +120,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
     ) {
         Die("driver rung-2 verified body facts are missing or stale");
     }
+    let source_backing: SemanticRequiredMapBackingFacts = SemanticRequiredMapBackingFactsOwnedCopy(verified.body_types.required_map_backing);
     DriverRung2PressureStage(observe_pressure, "mir-facts:start");
     var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObserved(
         artifact, verified.analysis, verified.body_types.initializer_types,
@@ -149,7 +142,11 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
         Exit(1);
     }
     DriverRung2PressureStage(observe_pressure, "mir-facts:done");
-    return DriverRung2MirProjection(mir_facts);
+    var backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    if !SelfMirRequiredMapBackingProjectionFromFacts(source_backing, mir_facts, backing) {
+        Die("MIR required backing source-to-canonical identity join failed");
+    }
+    return DriverRung2MirProjection(mir_facts, backing);
 }
 
 func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
@@ -177,15 +174,6 @@ func DriverRung2MirProjectionFromAnalysisObserved(
     }
     return DriverRung2MirProjectionFromAdmittedAnalysisObserved(
         artifact, analysis, machine_declaration, observe_pressure, false, false);
-}
-
-func DriverRung2MirProjectionJson(ref projection: DriverRung2MirProjection,
-                                  observe_pressure: Bool) -> String {
-    DriverRung2PressureStage(observe_pressure, "json:start");
-    let json: String = SelfMirProgramJson(projection.facts);
-    if json == "" { Log("self-host MIR JSON projection failed closed"); Exit(1); }
-    DriverRung2PressureStage(observe_pressure, "json:done");
-    return json;
 }
 
 func CompileArtifactAnalysisToMirJsonVerifiedObserved(

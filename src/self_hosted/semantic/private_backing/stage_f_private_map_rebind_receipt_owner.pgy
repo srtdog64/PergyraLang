@@ -1,0 +1,105 @@
+// Private extraction only; no production import.
+// Private source evidence only. Absence of rebind does NOT prove no-store,
+// fresh result ownership, a backing relation, or backend admission.
+import "stage_f_source_call_closure_receipt_owner.pgy";
+import "../ast_collection/ast_collection_ownership_identity_owner.pgy";
+
+struct StageFPrivateMapRebindReceipt {
+    let artifact_digest: Int;
+    let routine_id: Int;
+    let declaration_id: Int;
+    let binding_index: Int;
+    let initializer_root: Int;
+    let assignment_count: Int;
+    let rebind_count: Int;
+    let first_rebind_id: Int;
+    let first_rebind_target: Int;
+}
+
+// The source assignment inventory is reconstructed in full, rather than
+// assuming that a supplied list of assignment rows is exhaustive. Only this
+// exact zero-arg HashMap<String, Int> candidate is represented here.
+func StageFPrivateMapRebindReceiptIssue(ref artifact: AstTreeArtifact,
+    ref verified: StageFSourceClosureVerifiedFacts, declaration: Int) -> Option<StageFPrivateMapRebindReceipt> {
+    if !StageFSourcePremisesReady(artifact, verified) ||
+        !SemanticAstAssignmentFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.assignments) ||
+        !SemanticAstLocalBindingFactsMatchArtifact(artifact, verified.analysis.signatures, verified.analysis.local_bindings) ||
+        !SemanticAstExpressionSurfaceFactsMatchArtifact(artifact, verified.analysis.expression_surfaces) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, declaration, TypedAstKindLetStmtTag()) { return None; }
+    let local_opt: Option<Int> = SemanticAstLocalBindingIndexForNode(verified.analysis.local_bindings, declaration);
+    if !IsSome(local_opt) { return None; }
+    let local_row: Int = UnwrapOption(local_opt);
+    if local_row < 0 || local_row >= ArrayLength(verified.initializer_types.node_ids) ||
+        local_row >= ArrayLength(verified.initializer_types.inferred_type_names) ||
+        local_row >= ArrayLength(verified.initializer_types.verified) ||
+        verified.initializer_types.node_ids[local_row] != declaration ||
+        verified.initializer_types.verified[local_row] != 1 ||
+        verified.analysis.local_bindings.has_declared_types[local_row] == 0 ||
+        verified.analysis.local_bindings.declared_type_names[local_row] != "HashMap<String, Int>" ||
+        verified.initializer_types.inferred_type_names[local_row] != "HashMap<String, Int>" { return None; }
+    let routine: Int = verified.analysis.local_bindings.function_node_ids[local_row];
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures, routine);
+    if !IsSome(signature) || verified.analysis.signatures.param_counts[UnwrapOption(signature)] != 0 { return None; }
+    let root_opt: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        verified.analysis.expression_surfaces, declaration, AstExpressionLaneValue());
+    if !IsSome(root_opt) { return None; }
+    let root: Int = UnwrapOption(root_opt);
+    let spine: SemanticCallSpineView = SemanticCallSpineViewFromGraph(verified.analysis.expression_surfaces.expression_graph, root);
+    if !spine.ok || ArrayLength(spine.argument_nodes) != 0 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph, spine.call_node, "MapNew") { return None; }
+    var assignment_count: Int = 0;
+    var rebind_count: Int = 0;
+    var first: Int = -1;
+    var first_target: Int = -1;
+    var row: Int = 0;
+    let count: Int = ArrayLength(verified.analysis.assignments.node_ids);
+    if count != ArrayLength(verified.assignment_types.node_ids) ||
+        count != ArrayLength(verified.assignment_types.verified) { return None; }
+    while row < count {
+        let site: Int = verified.analysis.assignments.node_ids[row];
+        if verified.assignment_types.node_ids[row] != site ||
+            verified.assignment_types.verified[row] != 1 { return None; }
+        if verified.analysis.assignments.function_node_ids[row] == routine {
+            assignment_count = assignment_count + 1;
+            let target_opt: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                verified.analysis.expression_surfaces, site, AstExpressionLaneAtom());
+            if !IsSome(target_opt) { return None; }
+            let target: Int = UnwrapOption(target_opt);
+            let kind: Option<Int> = SemanticExpressionGraphNodeKind(verified.analysis.expression_surfaces.expression_graph, target);
+            if !IsSome(kind) { return None; }
+            if UnwrapOption(kind) == AstExpressionNodeLeaf() {
+                let carried: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+                    verified.analysis.expression_surfaces.expression_graph, target);
+                if !carried.ok || carried.kind != SemanticExpressionBindingNone() || carried.syntax_id != 0 { return None; }
+                let identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+                    artifact, verified.analysis.local_bindings, verified.initializer_types.inferred_type_names,
+                    routine, site, verified.analysis.expression_surfaces.expression_graph, target);
+                if !identity.ok { return None; }
+                if identity.declaration_node_id == declaration &&
+                    identity.binding_index == verified.analysis.local_bindings.binding_indices[local_row] {
+                    rebind_count = rebind_count + 1;
+                    if first < 0 { first = site; first_target = target; }
+                }
+            } else {
+                // Non-leaf assignment is not represented by this initial
+                // private receipt. Unknown is never a non-rebind witness.
+                return None;
+            }
+        }
+        row = row + 1;
+    }
+    return Some(StageFPrivateMapRebindReceipt(artifact.identity_digest, routine, declaration,
+        verified.analysis.local_bindings.binding_indices[local_row], root, assignment_count, rebind_count, first, first_target));
+}
+
+func StageFPrivateMapRebindReceiptReplays(ref artifact: AstTreeArtifact, ref verified: StageFSourceClosureVerifiedFacts,
+    declaration: Int, ref receipt: StageFPrivateMapRebindReceipt) -> Bool {
+    let candidate: Option<StageFPrivateMapRebindReceipt> = StageFPrivateMapRebindReceiptIssue(artifact, verified, declaration);
+    if !IsSome(candidate) { return false; }
+    let actual: StageFPrivateMapRebindReceipt = UnwrapOption(candidate);
+    return actual.artifact_digest == receipt.artifact_digest && actual.routine_id == receipt.routine_id &&
+        actual.declaration_id == receipt.declaration_id && actual.binding_index == receipt.binding_index &&
+        actual.initializer_root == receipt.initializer_root && actual.assignment_count == receipt.assignment_count &&
+        actual.rebind_count == receipt.rebind_count && actual.first_rebind_id == receipt.first_rebind_id &&
+        actual.first_rebind_target == receipt.first_rebind_target;
+}

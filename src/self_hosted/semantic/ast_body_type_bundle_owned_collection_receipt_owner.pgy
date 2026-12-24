@@ -1,0 +1,32 @@
+// Collection-owned subset of the admitted body receipt. The caller retains
+// the overall admission decision and ordering; the existing effect, backing,
+// compiler-clone and focus owners retain their unchanged facts.
+import "ast_body_type_bundle_schema_owner.pgy";
+import "ast_body_type_bundle_admission_receipt_schema_owner.pgy";
+import "ast_collection/ast_collection_compiler_clone_projection_owner.pgy";
+import "ast_collection/ast_collection_formal_effect_receipt_owner.pgy";
+import "ast_collection/ast_collection_focus_recovery_receipt_owner.pgy";
+
+func SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(
+    receipt: SemanticAstBodyTypeBundleAdmissionReceipt, ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref bundle: SemanticAstBodyTypeBundle
+) -> Bool {
+    return receipt.collection_formal_count == ArrayLength(
+            bundle.collection_formal_effects.inventory.formal_nodes) &&
+        receipt.collection_formal_proved_count ==
+            SemanticAstCollectionFormalEffectProvedCount(
+                bundle.collection_formal_effects) &&
+        receipt.collection_formal_effect_digest ==
+            SemanticAstCollectionFormalEffectReceiptDigest(
+                bundle.collection_formal_effects) &&
+        SemanticRequiredMapBackingFactsReady(artifact, analysis, bundle.collection_formal_effects,
+            bundle.required_map_backing) &&
+        receipt.required_map_backing_count == ArrayLength(bundle.required_map_backing.rows) &&
+        receipt.required_map_backing_digest == SemanticRequiredMapBackingFactsDigest(bundle.required_map_backing) &&
+        bundle.collection_ownership.ok &&
+        SemanticAstCollectionCompilerCloneProjectionReady(bundle.collection_focus_recovery.exclusive_copies,
+            bundle.collection_ownership.compiler_clone_expression_node_ids,
+            analysis.expression_surfaces.expression_graph) &&
+        SemanticAstCollectionFocusRecoveryReceiptMatches(
+            receipt, artifact, bundle.collection_focus_recovery);
+}

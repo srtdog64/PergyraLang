@@ -1,0 +1,23 @@
+// Rung-2 canonical MIR fact and JSON sink.
+import "../../mir/required_map_backing_canonical_projection_owner.pgy";
+import "../../mir/program_json_memory_projection.pgy";
+
+struct DriverRung2MirProjection {
+    facts: SelfMirProgramFacts;
+    required_map_backing: SelfMirRequiredMapBackingProjection;
+}
+
+func DriverRung2PressureStage(enabled: Bool, stage: String) -> Void {
+    if enabled {
+        Log(Concat("[driver-pressure-stage] ", stage));
+    }
+}
+
+func DriverRung2MirProjectionJson(ref projection: DriverRung2MirProjection,
+                                  observe_pressure: Bool) -> String {
+    DriverRung2PressureStage(observe_pressure, "json:start");
+    let json: String = SelfMirProgramJsonWithBacking(projection.facts, projection.required_map_backing);
+    if json == "" { Log("self-host MIR JSON projection failed closed"); Exit(1); }
+    DriverRung2PressureStage(observe_pressure, "json:done");
+    return json;
+}

@@ -1,0 +1,199 @@
+// Narrow source-only required backing diagnostic/admission owner.
+import "ast_required_map_backing_blocker_owner.pgy";
+import "ast_required_map_backing_facet_owner.pgy";
+import "ast_body_verdict_owner.pgy";
+import "ast_body_post_ownership_verdict_owner.pgy";
+import "ast_borrowed_new_binding_verdict_owner.pgy";
+import "ast_returned_view_loan_verdict_owner.pgy";
+import "../hir/ast_source_location_fact_owner.pgy";
+
+// Native parameter-flow is demanded at actual call boundaries. Do not
+// refuse an uncalled declaration merely from its type. This first witness
+// handles a direct, canonical default-mode call with a checked local Array
+// actual in a synchronous caller's top-level bare-call statement.
+func SemanticRequiredMapDemandedCall(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    root: Int, formal_id: Int) -> Bool {
+    let slots: Int = ArrayLength(facts.analysis.expression_surfaces.node_ids) * 3;
+    if slots > ArrayLength(facts.analysis.expression_surfaces.expression_graph.roots) ||
+        slots > ArrayLength(facts.analysis.expression_surfaces.expression_graph.has_roots) { return false; }
+    var previous: Int = -1; var slot: Int = 0;
+    while slot < slots {
+        if facts.analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let finish: Int = facts.analysis.expression_surfaces.expression_graph.roots[slot];
+            if finish <= previous || finish >= facts.graph_count { return false; }
+            let surface: Int = slot / 3;
+            let caller: Int = facts.analysis.expression_surfaces.function_node_ids[surface];
+            let statement: Int = facts.analysis.expression_surfaces.node_ids[surface];
+            if caller != root && StageFSourceClosureRuntimeRoutineReady(artifact, facts.analysis.signatures, caller) &&
+                slot % 3 == AstExpressionLaneAtom() &&
+                StageFSourceMapCheckedStatement(artifact, facts, statement, TypedAstKindBareCallStmtTag()) {
+                let sig: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts.analysis.signatures, caller);
+                if !IsSome(sig) { return false; }
+                let caller_body: Option<Int> = SemanticAstBodyFlowBlockChild(artifact,
+                    facts.analysis.signatures.action_contracts.body_node_ids[UnwrapOption(sig)]);
+                var direct_child: Bool = false;
+                if IsSome(caller_body) {
+                    let block: Int = UnwrapOption(caller_body);
+                    var child: Int = 0;
+                    while child < artifact.arena.child_counts[block] {
+                        let site: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, child);
+                        if IsSome(site) && UnwrapOption(site) == statement { direct_child = true; }
+                        child = child + 1;
+                    }
+                }
+                if direct_child {
+                    var node: Int = previous + 1;
+                    while node <= finish {
+                        let syntax: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(facts.analysis.expression_surfaces.expression_graph, node);
+                        if IsSome(syntax) && UnwrapOption(syntax) == root &&
+                            facts.analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() {
+                            let call: SemanticCallSpineView = SemanticCallSpineViewForCallNodeWithin(
+                                facts.analysis.expression_surfaces.expression_graph, node, finish);
+                            let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(facts.analysis.expression_surfaces.expression_graph, node);
+                            let abi: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(facts.analysis.expression_surfaces.expression_graph, node);
+                            if call.ok && call.call_node == node && ArrayLength(call.generic_actual_type_names) == 0 &&
+                                ArrayLength(call.argument_nodes) == 1 && IsSome(kind) &&
+                                UnwrapOption(kind) == SemanticCallTargetDirect() && IsSome(abi) && UnwrapOption(abi) == 0 {
+                                let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(
+                                    facts.analysis.expression_surfaces.expression_graph, call.callee_node);
+                                let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                                    facts.analysis.signatures, facts.analysis.expression_surfaces.expression_graph, node, 0);
+                                if binding.ok && binding.kind == SemanticExpressionBindingDeclaredCallable() && binding.syntax_id == root && !binding.has_ordinal &&
+                                    target.ok && target.syntax_id == formal_id && target.ordinal == 0 &&
+                                    StageFSourceMapActualIdentity(artifact, facts, caller, statement, call.argument_nodes[0], "Array<String>") > 0 {
+                                    return true;
+                                }
+                            }
+                        }
+                        node = node + 1;
+                    }
+                }
+            }
+            previous = finish;
+        }
+        slot = slot + 1;
+    }
+    return false;
+}
+
+func SemanticRequiredMapDemandSignature(ref signatures: SemanticAstFunctionSignatureFacts, row: Int) -> Bool {
+    if !signatures.ok || row < 0 || row >= ArrayLength(signatures.function_node_ids) ||
+        !signatures.runtime_callables[row] || signatures.owner_names[row] != "" ||
+        signatures.generic_counts[row] != 0 || signatures.param_counts[row] != 1 ||
+        signatures.return_types[row] != "String" { return false; }
+    let start: Int = signatures.param_starts[row];
+    return start >= 0 && start < ArrayLength(signatures.param_types) && start < ArrayLength(signatures.param_modes) &&
+        signatures.param_types[start] == "Array<String>" && signatures.param_modes[start] == 0;
+}
+func SemanticRequiredMapDemandPresent(ref signatures: SemanticAstFunctionSignatureFacts) -> Bool {
+    var row: Int = 0;
+    while row < ArrayLength(signatures.function_node_ids) {
+        if SemanticRequiredMapDemandSignature(signatures, row) { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func SemanticRequiredMapBackingDiagnostic(ref artifact: AstTreeArtifact, ref facts: StageFSourceClosureVerifiedFacts,
+    root: Int, cause: Int, formal_id: Int) -> SemanticAstBodyVerdict {
+    let root_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts.analysis.signatures, root);
+    let cause_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(facts.analysis.signatures, cause);
+    if !IsSome(root_row) || !IsSome(cause_row) { return SemanticAstBodyVerdictOk(); }
+    let row: Int = UnwrapOption(cause_row);
+    let formal: Option<Int> = SemanticAstFunctionParamNodeAt(facts.analysis.signatures, row, 0);
+    if !IsSome(formal) || UnwrapOption(formal) != formal_id { return SemanticAstBodyVerdictOk(); }
+    let span: AstSourceSpan = AstSourceSpanForNode(artifact.source_modules.locations, artifact.arena, cause);
+    var location: String = "";
+    if span.known { location = Concat(" (", Concat(span.display_path, Concat(":", Concat(ToString(span.line), Concat(":", Concat(ToString(span.column), ")")))))); }
+    let detail: String = Concat("required return backing relation is incomplete or stale; first incomplete backing frame: parameter '",
+        Concat(facts.analysis.signatures.param_names[facts.analysis.signatures.param_starts[row]], Concat("' of '", Concat(facts.analysis.signatures.names[row], Concat("'", location)))));
+    let message: String = Concat("Function parameter flow summary failed closed in '",
+        Concat(facts.analysis.signatures.names[UnwrapOption(root_row)], Concat("': ", detail)));
+    // Native reports this relation uncoded. Keep the existing self-host
+    // unresolved collection-ownership classification; message is specific.
+    return SemanticAstBodyVerdictError("collection_ownership_unresolved", message, root);
+}
+
+func SemanticAstRequiredMapBackingAdmission(artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
+    initializer_types: SemanticAstInitializerTypeFacts, assignment_types: SemanticAstAssignmentTypeFacts,
+    statement_types: SemanticAstStatementTypeFacts, ref collection_effects: SemanticAstCollectionFormalEffects,
+    inout backing_rows: Array<SemanticRequiredMapNativeFacetRow>) -> SemanticAstBodyVerdict {
+    let count: Int = SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena);
+    let facts: StageFSourceClosureVerifiedFacts = StageFSourceClosureVerifiedFacts(
+        artifact.identity_digest, count, analysis, initializer_types, assignment_types, statement_types);
+    if !StageFSourcePremisesReady(artifact, facts) { return SemanticAstBodyVerdictOk(); }
+    var row: Int = 0;
+    while row < ArrayLength(facts.analysis.signatures.function_node_ids) {
+        if SemanticRequiredMapDemandSignature(facts.analysis.signatures, row) {
+            let root: Int = facts.analysis.signatures.function_node_ids[row];
+            let formal: Option<Int> = SemanticAstFunctionParamNodeAt(facts.analysis.signatures, row, 0);
+            if IsSome(formal) && SemanticRequiredMapBlock(artifact, facts, root, 2) > 0 &&
+                SemanticRequiredMapDemandedCall(artifact, facts, root, UnwrapOption(formal)) {
+                let result: Option<StageFSourceMapRequiredBackingReceipt> = StageFSourceMapRequiredBackingIssue(artifact, facts, root);
+                if IsSome(result) {
+                    let proof: StageFSourceMapRequiredBackingReceipt = UnwrapOption(result);
+                    if proof.required && proof.required_complete && proof.closure.root_closed &&
+                        ArrayLength(proof.frames) == 2 && proof.frames[1].formal_id == UnwrapOption(formal) &&
+                        SemanticAstCollectionFormalEffectsReadyFor(collection_effects, analysis.signatures) {
+                        var lookup: SemanticRequiredMapNativeFacetRow = SemanticRequiredMapNativeFacetRowEmpty();
+                        var render: SemanticRequiredMapNativeFacetRow = SemanticRequiredMapNativeFacetRowEmpty();
+                        if SemanticRequiredMapNativeFacetAt(artifact, facts, collection_effects, proof, 0, true, lookup) &&
+                            SemanticRequiredMapNativeFacetAt(artifact, facts, collection_effects, proof, 1, true, render) {
+                            ArrayPush(backing_rows, lookup);
+                            ArrayPush(backing_rows, render);
+                        }
+                    }
+                    if proof.required && !proof.required_complete && !proof.closure.root_closed &&
+                        ArrayLength(proof.frames) == 2 && ArrayLength(proof.closure.members) >= 3 &&
+                        proof.first_incomplete_routine == proof.frames[0].routine_id &&
+                        proof.first_incomplete_formal == proof.frames[0].formal_id &&
+                        proof.frames[1].formal_id == UnwrapOption(formal) &&
+                        proof.closure.members[1].dependency == proof.closure.members[2].routine_id &&
+                        proof.closure.first_open_routine == proof.closure.members[2].routine_id {
+                        let builder: Int = proof.closure.members[2].routine_id;
+                        if (proof.closure.members[2].open_effect == 3 &&
+                            SemanticRequiredMapRebindBlocker(artifact, facts, proof.closure.premises, builder)) ||
+                            (proof.closure.members[2].open_effect == 6 &&
+                            SemanticRequiredMapForeignBlocker(artifact, facts, proof.closure.premises, builder)) {
+                            return SemanticRequiredMapBackingDiagnostic(artifact, facts, root,
+                                proof.first_incomplete_routine, proof.first_incomplete_formal);
+                        }
+                    }
+                }
+            }
+        }
+        row = row + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}
+
+// Preserve the previous capability verdict and source-only gate ordering.
+func SemanticRequiredMapFinalCapabilityVerdict(artifact: AstTreeArtifact,
+    inout analysis: SemanticAstArtifactAnalysis, input_verdict: SemanticAstBodyVerdict,
+    iteration_types: SemanticAstIterationTypeFacts, match_materializations: SemanticAstMatchMaterializationFacts,
+    initializer_types: SemanticAstInitializerTypeFacts, assignment_types: SemanticAstAssignmentTypeFacts,
+    statement_types: SemanticAstStatementTypeFacts, ref resolved_leaf_types: Array<String>,
+    ref exhaustive_match_nodes: Array<Int>, require_source_body_flow: Bool,
+    require_enum_payload_variant_proof: Bool, observe_pressure: Bool,
+    ref collection_effects: SemanticAstCollectionFormalEffects,
+    inout backing_rows: Array<SemanticRequiredMapNativeFacetRow>) -> SemanticAstBodyCapabilityVerdict {
+    var verdict: SemanticAstBodyVerdict = input_verdict;
+    if verdict.ok && require_source_body_flow {
+        verdict = SemanticAstBorrowedNewBindingVerdict(analysis, initializer_types);
+    }
+    if verdict.ok && require_source_body_flow {
+        verdict = SemanticAstReturnedViewLoanVerdict(artifact, analysis, initializer_types);
+    }
+    verdict = SemanticAstBodySourceBoundaryVerdictFromFacts(
+        artifact, analysis, verdict, initializer_types, statement_types,
+        resolved_leaf_types, exhaustive_match_nodes,
+        require_source_body_flow, require_enum_payload_variant_proof, observe_pressure);
+    let capability_verdict: SemanticAstBodyCapabilityVerdict = SemanticAstBodyCapabilityVerdictFromFacts(
+        artifact, analysis, verdict, iteration_types, match_materializations, observe_pressure);
+    var result: SemanticAstBodyVerdict = capability_verdict.verdict;
+    if result.ok && require_source_body_flow && SemanticRequiredMapDemandPresent(analysis.signatures) {
+        result = SemanticAstRequiredMapBackingAdmission(
+            artifact, analysis, initializer_types, assignment_types, statement_types, collection_effects, backing_rows);
+    }
+    return SemanticAstBodyCapabilityVerdict(result, capability_verdict.capabilities);
+}

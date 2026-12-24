@@ -1,0 +1,125 @@
+// Canonical MIR projection of the exact source-owned required backing rows.
+// Does not re-analyze source or derive new mask/preservation decisions.
+// The caller must have consumed the same current body admission receipt.
+// This is an in-memory prerequisite; legacy JSON format is unchanged.
+import "../semantic/ast_required_map_backing_facet_owner.pgy";
+import "program_fact_owner.pgy";
+import "expression_graph_digest_owner.pgy";
+
+import "required_map_backing_projection_schema_owner.pgy";
+
+struct SelfMirRequiredMapBackingUse {
+    let found: Bool; let valid: Bool; let offset: Int; let digest: Int;
+}
+func SelfMirRequiredMapBackingGraphUse(ref rows: SelfMirExpressionGraphRows,
+    ref facts: SelfMirProgramFacts, instruction: Int, formal_id: Int, source_leaf: Int) -> SelfMirRequiredMapBackingUse {
+    if rows.has_roots[instruction] != 1 { return SelfMirRequiredMapBackingUse(false, true, -1, 0); }
+    let start: Int = rows.node_starts[instruction]; let count: Int = rows.node_counts[instruction];
+    let graph_count: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    if start < 0 || count <= 0 || start + count > graph_count { return SelfMirRequiredMapBackingUse(false, false, -1, 0); }
+    var offset: Int = -1; var node: Int = start;
+    while node < start + count {
+        let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(facts.expression_graph, node);
+        if !binding.ok { return SelfMirRequiredMapBackingUse(false, false, -1, 0); }
+        if binding.kind == SemanticExpressionBindingFormalParameter() {
+            if offset >= 0 || binding.syntax_id != formal_id || !binding.has_ordinal || binding.ordinal != 0 ||
+                SelfMirLandedNodeOrigin(facts.landed_node_origins, graph_count, node) != source_leaf {
+                return SelfMirRequiredMapBackingUse(false, false, -1, 0);
+            }
+            offset = node - start;
+        }
+        node = node + 1;
+    }
+    if offset < 0 { return SelfMirRequiredMapBackingUse(false, true, -1, 0); }
+    let digest: Int = SelfMirExpressionGraphDigest(rows, facts.expression_graph, instruction);
+    return SelfMirRequiredMapBackingUse(true, digest > 0, offset, digest);
+}
+
+// Canonical refusal value, consumed only when an exact join succeeds.
+func SelfMirRequiredMapBackingRowEmpty() -> SelfMirRequiredMapBackingRow {
+    return SelfMirRequiredMapBackingRow(0, 0, -1, 0, -1, -1, -1, -1, 0, -1, 0);
+}
+
+func SelfMirRequiredMapBackingFindRow(ref facts: SelfMirProgramFacts,
+    ref facet: SemanticRequiredMapNativeFacetRow, inout result: SelfMirRequiredMapBackingRow) -> Bool {
+    result = SelfMirRequiredMapBackingRowEmpty();
+    var row: Int = 0; var routine: Int = -1;
+    while row < ArrayLength(facts.routines.node_ids) {
+        if facts.routines.node_ids[row] == facet.routine_id {
+            if routine >= 0 { return false; }
+            routine = row;
+        }
+        row = row + 1;
+    }
+    if routine < 0 || facet.formal_ordinal != 0 || facts.routines.param_counts[routine] != 1 ||
+        facts.routines.generic_counts[routine] != 0 || facts.routines.owners[routine] != "" { return false; }
+    let param: Int = facts.routines.param_starts[routine];
+    if facts.routines.param_node_ids[param] != facet.formal_id || facts.routines.param_types[param] != "Array<String>" ||
+        SelfMirParamCarriageName(facts.routines.param_abi_kinds[param]) != "value" { return false; }
+    let block_start: Int = facts.routines.block_starts[routine];
+    let block_end: Int = block_start + facts.routines.block_counts[routine];
+    var block: Int = block_start; var found: Int = -1; var lane: Int = -1; var digest: Int = 0; var offset: Int = -1;
+    while block < block_end {
+        let instruction_start: Int = facts.cfg.blocks.instruction_starts[block];
+        let instruction_end: Int = instruction_start + facts.cfg.blocks.instruction_counts[block];
+        var instruction: Int = instruction_start;
+        while instruction < instruction_end {
+            let first: SelfMirRequiredMapBackingUse = SelfMirRequiredMapBackingGraphUse(facts.cfg.instructions.expr0_graphs,
+                facts, instruction, facet.formal_id, facet.formal_leaf);
+            let second: SelfMirRequiredMapBackingUse = SelfMirRequiredMapBackingGraphUse(facts.cfg.instructions.expr1_graphs,
+                facts, instruction, facet.formal_id, facet.formal_leaf);
+            if !first.valid || !second.valid || (first.found && second.found) { return false; }
+            if first.found || second.found {
+                if found >= 0 { return false; }
+                found = facts.cfg.instructions.ids[instruction];
+                if first.found { digest = first.digest; offset = first.offset; lane = 0; }
+                else { digest = second.digest; offset = second.offset; lane = 1; }
+            }
+            instruction = instruction + 1;
+        }
+        block = block + 1;
+    }
+    if found < 0 { return false; }
+    var demand: Int = 0; if facet.parameter_required { demand = 1; }
+    result = SelfMirRequiredMapBackingRow(facet.routine_id, facet.formal_id, 0, demand, facet.native_mask,
+        facet.native_array_preserved, found, lane, digest, offset, facet.dependency_formal);
+    return true;
+}
+
+
+// One exact join after canonical instruction IDs have been issued. Missing
+// source rows mean unknown coverage; present rows must join or refuse.
+// The family pairs remain ordered; a later routine wire projection must
+// deduplicate identical dependency rows, not choose an arbitrary summary.
+func SelfMirRequiredMapBackingProjectionFromFacts(
+    ref source: SemanticRequiredMapBackingFacts, ref facts: SelfMirProgramFacts,
+    inout result: SelfMirRequiredMapBackingProjection
+) -> Bool {
+    result = SelfMirRequiredMapBackingProjectionEmpty();
+    let count: Int = ArrayLength(source.rows);
+    if count == 0 {
+        if source.source_digest != 0 || source.graph_count != 0 || source.collection_digest != 0 { return false; }
+        return true;
+    }
+    if count % 2 != 0 || !facts.ok || source.source_digest <= 0 ||
+        source.graph_count <= 0 || source.graph_count > SelfMirExpressionGraphNodeCount(facts.expression_graph) {
+        return false;
+    }
+    var rows: Array<SelfMirRequiredMapBackingRow> = [];
+    var row: Int = 0;
+    while row < count {
+        var joined: SelfMirRequiredMapBackingRow = SelfMirRequiredMapBackingRowEmpty();
+        let facet: SemanticRequiredMapNativeFacetRow = SemanticRequiredMapNativeFacetRow(
+            source.rows[row].routine_id, source.rows[row].formal_id, source.rows[row].formal_ordinal,
+            source.rows[row].formal_leaf, source.rows[row].role, source.rows[row].dependency_formal,
+            source.rows[row].parameter_required, source.rows[row].element_read, source.rows[row].payload_effect,
+            source.rows[row].descriptor_effect, source.rows[row].descriptor_preserved,
+            source.rows[row].elements_preserved, source.rows[row].native_mask, source.rows[row].native_array_preserved);
+        if !SelfMirRequiredMapBackingFindRow(facts, facet, joined) { return false; }
+        ArrayPush(rows, joined);
+        row = row + 1;
+    }
+    result = SelfMirRequiredMapBackingProjection(source.source_digest,
+        source.graph_count, source.collection_digest, rows);
+    return true;
+}

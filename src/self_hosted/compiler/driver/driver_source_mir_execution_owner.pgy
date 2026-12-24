@@ -155,8 +155,8 @@ subject DriverSourceMirExecution {
             );
         DriverRung2PressureStage(observe_pressure, "json-write:start");
         let committed: SelfMirArtifactCommitOutcome =
-            SelfMirProgramJsonWriteArtifactVerified(
-                projection.facts, output_path
+            SelfMirProgramJsonWriteArtifactWithBackingVerified(
+                projection.facts, projection.required_map_backing, output_path
             );
         match committed {
             case SelfMirArtifactCommitted(receipt):

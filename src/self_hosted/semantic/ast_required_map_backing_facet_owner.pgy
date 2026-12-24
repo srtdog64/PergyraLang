@@ -1,0 +1,258 @@
+// Source-owned projection of the already-issued exact required-backing proof.
+// Same current body analysis and collection effects; no driver or MIR import.
+// Private F2 oracle remains independent for validation, but production consumers
+// never re-run source proof to reconstruct these facets.
+import "private_backing/stage_f_source_map_required_backing_owner.pgy";
+import "ast_collection/ast_collection_formal_effect_readiness_owner.pgy";
+import "ast_collection/ast_collection_formal_effect_receipt_owner.pgy";
+
+struct SemanticRequiredMapNativeFacetRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let formal_ordinal: Int;
+    let formal_leaf: Int;
+    let role: Int;
+    let dependency_formal: Int;
+    let parameter_required: Bool;
+    let element_read: Bool;
+    let payload_effect: Int;
+    let descriptor_effect: Int;
+    let descriptor_preserved: Bool;
+    let elements_preserved: Bool;
+    let native_mask: Int;
+    let native_array_preserved: Int;
+}
+
+// Independently verify ALL original expression-root intervals of this
+// exact routine. Exactly one canonical formal leaf; no hidden use.
+func SemanticRequiredMapFacetOnlyFormalLeaf(ref facts: StageFSourceClosureVerifiedFacts,
+    routine: Int, formal_id: Int) -> Int {
+    let slots: Int = ArrayLength(facts.analysis.expression_surfaces.node_ids) * 3;
+    if slots > ArrayLength(facts.analysis.expression_surfaces.expression_graph.roots) ||
+        slots > ArrayLength(facts.analysis.expression_surfaces.expression_graph.has_roots) { return -1; }
+    var previous: Int = -1; var found: Int = -1; var slot: Int = 0;
+    while slot < slots {
+        if facts.analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let finish: Int = facts.analysis.expression_surfaces.expression_graph.roots[slot];
+            if finish <= previous || finish >= facts.graph_count { return -1; }
+            if facts.analysis.expression_surfaces.function_node_ids[slot / 3] == routine {
+                var node: Int = previous + 1;
+                while node <= finish {
+                    let identity: SemanticExpressionBindingIdentityFact =
+                        SemanticExpressionGraphBindingIdentity(facts.analysis.expression_surfaces.expression_graph, node);
+                    if !identity.ok { return -1; }
+                    if identity.kind == SemanticExpressionBindingFormalParameter() {
+                        if found >= 0 || identity.syntax_id != formal_id || !identity.has_ordinal || identity.ordinal != 0 ||
+                            facts.analysis.expression_surfaces.expression_graph.arena.topology.node_kinds[node] != AstExpressionNodeLeaf() { return -1; }
+                        found = node;
+                    }
+                    node = node + 1;
+                }
+            }
+            previous = finish;
+        }
+        slot = slot + 1;
+    }
+    return found;
+}
+
+// Native preservation vocabulary (function_param_flow_fact.h): descriptor
+// and elements are distinct settled bits; element bit requires descriptor.
+func SemanticRequiredMapNativePreservationBits(descriptor: Bool, elements: Bool) -> Int {
+    if !descriptor { return 0; }
+    if elements { return 1 + 2; }
+    return 1;
+}
+
+// Canonical refusal output. The caller may consume a row only after true;
+// using an explicit scalar out value avoids a new nominal Option ABI.
+func SemanticRequiredMapNativeFacetRowEmpty() -> SemanticRequiredMapNativeFacetRow {
+    return SemanticRequiredMapNativeFacetRow(0, 0, -1, -1, 0, 0,
+        false, false, 0, 0, false, false, -1, -1);
+}
+
+func SemanticRequiredMapNativeFacetAt(ref artifact: AstTreeArtifact,
+    ref earlier: StageFSourceClosureVerifiedFacts, ref effects: SemanticAstCollectionFormalEffects,
+    ref proof: StageFSourceMapRequiredBackingReceipt, frame_at: Int,
+    dependency_complete: Bool, inout result: SemanticRequiredMapNativeFacetRow) -> Bool {
+    result = SemanticRequiredMapNativeFacetRowEmpty();
+    if frame_at < 0 || frame_at > 1 || ArrayLength(proof.frames) != 2 ||
+        ArrayLength(proof.closure.members) < 3 || ArrayLength(proof.closure.closed) < 3 ||
+        !proof.frames[frame_at].complete || !dependency_complete { return false; }
+    let routine: Int = proof.frames[frame_at].routine_id;
+    let formal_id: Int = proof.frames[frame_at].formal_id;
+    let member_at: Int = 1 - frame_at;
+    if proof.closure.members[member_at].routine_id != routine || !proof.closure.members[member_at].checked ||
+        !proof.closure.closed[member_at] || proof.frames[frame_at].formal_ordinal != 0 { return false; }
+    let role: Int = proof.closure.members[member_at].role;
+    let leaf: Int = SemanticRequiredMapFacetOnlyFormalLeaf(earlier, routine, formal_id);
+    if leaf < 0 { return false; }
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        earlier.analysis.signatures, routine, earlier.analysis.expression_surfaces.expression_graph, leaf);
+    if !formal.ok || formal.syntax_id != formal_id ||
+        formal.mode != 0 || formal.ordinal != 0 { return false; }
+    // Same current formal effect inventory, checked independently by the
+    // actual body-owned descriptor and payload producer.
+    let key: String = ToString(formal_id);
+    if !MapHas(effects.inventory.row_by_formal, key) { return false; }
+    let effect_row: Int = MapGet(effects.inventory.row_by_formal, key);
+    if effect_row < 0 || effect_row >= ArrayLength(effects.inventory.formal_nodes) ||
+        effects.inventory.formal_nodes[effect_row] != formal_id ||
+        effects.inventory.function_nodes[effect_row] != routine ||
+        effects.inventory.ordinals[effect_row] != 0 ||
+        effects.inventory.modes[effect_row] != 0 ||
+        !effects.inventory.body_ready[effect_row] ||
+        !SemanticAstCollectionFormalExecutionContextCallableReady(artifact,
+            effects.execution_contexts, routine) { return false; }
+    let payload: Int = SemanticAstCollectionFormalEffectForNode(effects.effects, formal_id);
+    let descriptor: Int = SemanticAstCollectionFormalEffectForNode(effects.descriptor_effects, formal_id);
+    // Existing formal-effect graph owner class 3 = proved read-only element
+    // use. It is not native mask bits 1|2. Unknown/mutation/opaque disqualify.
+    if payload != 3 || descriptor != 3 { return false; }
+    var indexed_read: Bool = false; var forwarded_read: Bool = false;
+    if role == 2 && frame_at == 0 {
+        let query: Int = proof.closure.members[member_at].second_call;
+        if query < 0 || query >= ArrayLength(proof.closure.premises.closure.calls) ||
+            proof.closure.premises.effects[query].effect_kind != 4 ||
+            proof.closure.premises.effects[query].receiver_declaration == formal_id ||
+            proof.closure.premises.effects[query].key_source != formal_id ||
+            proof.closure.premises.closure.calls[query].argument_count != 2 { return false; }
+        let argument: Int = proof.closure.premises.closure.calls[query].argument_start + 1;
+        if argument < 0 || argument >= ArrayLength(proof.closure.premises.closure.argument_nodes) { return false; }
+        let index_node: Int = proof.closure.premises.closure.argument_nodes[argument];
+        let selected: Option<Int> = SemanticExpressionGraphLeftChild(earlier.analysis.expression_surfaces.expression_graph, index_node);
+        if !IsSome(selected) || UnwrapOption(selected) != leaf ||
+            proof.frames[frame_at].origin_kind != 1 || proof.frames[frame_at].dependency_formal != 0 { return false; }
+        indexed_read = true;
+    }
+    if role == 3 && frame_at == 1 {
+        let call: Int = proof.frames[frame_at].dependency_call;
+        if call < 0 || call >= ArrayLength(proof.closure.premises.closure.calls) ||
+            proof.closure.premises.closure.calls[call].argument_count != 1 { return false; }
+        let argument: Int = proof.closure.premises.closure.calls[call].argument_start;
+        if argument < 0 || argument >= ArrayLength(proof.closure.premises.closure.argument_nodes) ||
+            proof.closure.premises.closure.argument_nodes[argument] != leaf ||
+            proof.closure.premises.closure.argument_formals[argument] != proof.frames[0].formal_id ||
+            proof.closure.premises.closure.argument_modes[argument] != 0 ||
+            proof.frames[frame_at].dependency_formal != proof.frames[0].formal_id ||
+            (proof.frames[frame_at].origin_kind != 2 && proof.frames[frame_at].origin_kind != 3) { return false; }
+        forwarded_read = true;
+    }
+    if !indexed_read && !forwarded_read { return false; }
+    // Native Slot access collector associates MapHas READ with receiver
+    // (the private Map), not the borrowed indexed key. A default-mode
+    // forwarding call does not produce Slot access flags. The exact closed
+    // backing frame and no-store closure discharge escape bits. No other
+    // formal occurrence exists. The complete mask is therefore NONE.
+    // Separate descriptor and element read-only evidence is current above.
+    let descriptor_kept: Bool = descriptor == 3;
+    let elements_kept: Bool = payload == 3;
+    result = SemanticRequiredMapNativeFacetRow(routine, formal_id, 0, leaf, role,
+        proof.frames[frame_at].dependency_formal, proof.frames[frame_at].required,
+        indexed_read || forwarded_read, payload, descriptor, descriptor_kept, elements_kept,
+        0, SemanticRequiredMapNativePreservationBits(descriptor_kept, elements_kept));
+    return true;
+}
+
+
+// This is the body-bundle receipt for a narrow supported family, not a
+// general flow summary. Rows occur in (Lookup, demanded Render) pairs.
+// Empty means no covered proof; it is not a known mask of zero.
+struct SemanticRequiredMapBackingFacts {
+    let source_digest: Int;
+    let graph_count: Int;
+    let collection_digest: Int;
+    let rows: Array<SemanticRequiredMapNativeFacetRow>;
+}
+func SemanticRequiredMapBackingFactsEmpty() -> SemanticRequiredMapBackingFacts {
+    let rows: Array<SemanticRequiredMapNativeFacetRow> = [];
+    return SemanticRequiredMapBackingFacts(0, 0, 0, rows);
+}
+func SemanticRequiredMapBackingFactsDigest(ref facts: SemanticRequiredMapBackingFacts) -> Int {
+    if ArrayLength(facts.rows) == 0 { return 0; }
+    var hash: Long = (facts.source_digest as Long) % 15000000L;
+    hash = (hash * 131L + (facts.graph_count as Long)) % 15000000L;
+    hash = (hash * 131L + (facts.collection_digest as Long)) % 15000000L;
+    var row: Int = 0;
+    while row < ArrayLength(facts.rows) {
+        hash = (hash * 131L + (facts.rows[row].routine_id as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].formal_id as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].formal_ordinal as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].formal_leaf as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].role as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].dependency_formal as Long)) % 15000000L;
+        if facts.rows[row].parameter_required { hash = (hash * 131L + 1L) % 15000000L; }
+        else { hash = (hash * 131L) % 15000000L; }
+        if facts.rows[row].element_read { hash = (hash * 131L + 1L) % 15000000L; }
+        else { hash = (hash * 131L) % 15000000L; }
+        hash = (hash * 131L + (facts.rows[row].payload_effect as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].descriptor_effect as Long)) % 15000000L;
+        if facts.rows[row].descriptor_preserved { hash = (hash * 131L + 1L) % 15000000L; }
+        else { hash = (hash * 131L) % 15000000L; }
+        if facts.rows[row].elements_preserved { hash = (hash * 131L + 1L) % 15000000L; }
+        else { hash = (hash * 131L) % 15000000L; }
+        hash = (hash * 131L + (facts.rows[row].native_mask as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].native_array_preserved as Long)) % 15000000L;
+        row = row + 1;
+    }
+    return (hash + 1L) as Int;
+}
+func SemanticRequiredMapBackingFactsReady(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref effects: SemanticAstCollectionFormalEffects,
+    ref facts: SemanticRequiredMapBackingFacts) -> Bool {
+    let count: Int = ArrayLength(facts.rows);
+    if count == 0 {
+        return facts.source_digest == 0 && facts.graph_count == 0 && facts.collection_digest == 0;
+    }
+    if count % 2 != 0 || facts.source_digest != artifact.identity_digest ||
+        facts.graph_count != SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena) ||
+        facts.collection_digest != SemanticAstCollectionFormalEffectReceiptDigest(effects) ||
+        !SemanticAstCollectionFormalEffectsReadyFor(effects, analysis.signatures) { return false; }
+    var row: Int = 0;
+    while row < count {
+        if facts.rows[row].routine_id <= 0 || facts.rows[row].formal_id <= 0 || facts.rows[row].formal_ordinal != 0 ||
+            facts.rows[row].formal_leaf < 0 || facts.rows[row].formal_leaf >= facts.graph_count ||
+            !facts.rows[row].element_read || facts.rows[row].payload_effect != 3 || facts.rows[row].descriptor_effect != 3 ||
+            !facts.rows[row].descriptor_preserved || !facts.rows[row].elements_preserved || facts.rows[row].native_mask != 0 ||
+            facts.rows[row].native_array_preserved != 3 { return false; }
+        if row % 2 == 0 {
+            if facts.rows[row].role != 2 || facts.rows[row].parameter_required || facts.rows[row].dependency_formal != 0 { return false; }
+        } else {
+            if facts.rows[row].role != 3 || !facts.rows[row].parameter_required || facts.rows[row].routine_id == facts.rows[row - 1].routine_id ||
+                facts.rows[row].formal_id == facts.rows[row - 1].formal_id ||
+                facts.rows[row].dependency_formal != facts.rows[row - 1].formal_id { return false; }
+        }
+        let identity: SemanticAstCollectionFormalStorageIdentity =
+            SemanticAstCollectionStringArrayFormalIdentity(analysis.signatures, facts.rows[row].routine_id,
+                analysis.expression_surfaces.expression_graph, facts.rows[row].formal_leaf);
+        if !identity.ok || identity.syntax_id != facts.rows[row].formal_id || identity.mode != 0 || identity.ordinal != 0 ||
+            SemanticAstCollectionFormalEffectForNode(effects.effects, facts.rows[row].formal_id) != 3 ||
+            SemanticAstCollectionFormalEffectForNode(effects.descriptor_effects, facts.rows[row].formal_id) != 3 { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+func SemanticRequiredMapBackingFactsFromRows(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref effects: SemanticAstCollectionFormalEffects,
+    rows: Array<SemanticRequiredMapNativeFacetRow>) -> SemanticRequiredMapBackingFacts {
+    if ArrayLength(rows) == 0 { return SemanticRequiredMapBackingFactsEmpty(); }
+    return SemanticRequiredMapBackingFacts(artifact.identity_digest,
+        SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena),
+        SemanticAstCollectionFormalEffectReceiptDigest(effects), rows);
+}
+
+// Compact source authority before the artifact/body lowering ownership boundary.
+func SemanticRequiredMapBackingFactsOwnedCopy(ref source: SemanticRequiredMapBackingFacts) -> SemanticRequiredMapBackingFacts {
+    var rows: Array<SemanticRequiredMapNativeFacetRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(source.rows) {
+        ArrayPush(rows,SemanticRequiredMapNativeFacetRow(
+            source.rows[i].routine_id, source.rows[i].formal_id, source.rows[i].formal_ordinal,
+            source.rows[i].formal_leaf, source.rows[i].role, source.rows[i].dependency_formal,
+            source.rows[i].parameter_required, source.rows[i].element_read, source.rows[i].payload_effect,
+            source.rows[i].descriptor_effect, source.rows[i].descriptor_preserved,
+            source.rows[i].elements_preserved, source.rows[i].native_mask, source.rows[i].native_array_preserved));
+        i = i + 1;
+    }
+    return SemanticRequiredMapBackingFacts(source.source_digest,source.graph_count,source.collection_digest,rows);
+}
