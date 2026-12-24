@@ -58,6 +58,8 @@ func SemanticBuiltinSignatureRows() -> Array<String> {
         "Clamp^Unknown^Unknown|Unknown|Unknown",
         "FileExists^Bool^String",
         "ToString^String^Unknown",
+        // The run of the arms of a `parallel` block, which no program writes.
+        "Parallel_Run^Void^Long",
         "ToLower^String^Unknown",
         "ToUpper^String^Unknown",
         "Upper^String^Unknown",

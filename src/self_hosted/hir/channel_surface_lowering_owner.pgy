@@ -48,6 +48,9 @@ func ChannelSurfaceOperationName(written: String) -> String {
 }
 
 func ChannelSurfaceNameTaken(name: String) -> Bool {
+    // The call that runs the arms of a `parallel` block, which the next pass
+    // (parallel_surface_lowering_owner.pgy) writes.
+    if name == "Parallel_Run" { return true; }
     if !StartsWith(name, "Channel_") { return false; }
     let operation: String = Substring(name, 8, StringLength(name) - 8);
     return operation == "Send" || operation == "Receive" || ChannelSurfaceOperationName(operation) == name ||
@@ -384,7 +387,8 @@ func AstTreeArtifactLowerChannelSurface(artifact: AstTreeArtifact) -> AstTreeArt
         node = node + 1;
     }
     if next_root != ArrayLength(artifact.expression_graphs.roots) { return artifact; }
-    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows);
+    let module_paths: Array<String> = Clone(artifact.source_modules.module_paths);
+    let lowered: AstTreeArtifact = SlotSurfaceArtifact(artifact, lines, source_nodes, rows, module_paths);
     if lowered.count != ArrayLength(lines) || !AstTreeArtifactReady(lowered) { return artifact; }
     return lowered;
 }

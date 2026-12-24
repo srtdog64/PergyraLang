@@ -6,6 +6,7 @@
 
 import "../../parser/program_parse_owner.pgy";
 import "../../hir/channel_surface_lowering_owner.pgy";
+import "../../hir/parallel_surface_lowering_owner.pgy";
 import "../../hir/slot_surface_lowering_owner.pgy";
 import "../../semantic/ast_artifact_verdict_owner.pgy";
 import "../../semantic/ast_artifact_verdict_contract_owner.pgy";
@@ -64,18 +65,26 @@ func CompileSourceTreeAdmitted(artifact: AstTreeArtifact) -> AstTreeArtifact {
     return artifact;
 }
 
+// The surface forms that have no owner after the front end, each written on
+// the forms that do. A channel statement becomes a call before a `parallel`
+// arm that holds it becomes a function, and a slot is lowered last, in the
+// function its statement ends up in.
+func CompileSourceTreeLowered(artifact: AstTreeArtifact) -> AstTreeArtifact {
+    return AstTreeArtifactLowerSlotSurface(
+        AstTreeArtifactLowerParallelSurface(AstTreeArtifactLowerChannelSurface(artifact)));
+}
+
 func CompileSourceToAstArtifact(source_path: String) -> AstTreeArtifact with caps io_read {
-    return AstTreeArtifactLowerSlotSurface(AstTreeArtifactLowerChannelSurface(
-        CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path))));
+    return CompileSourceTreeLowered(CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path)));
 }
 
 func CompileSourceToAstArtifactForPublicDiagnosticRequest(
     source_path: String,
     emit_public_json: Bool
 ) -> AstTreeArtifact with caps io_read {
-    return AstTreeArtifactLowerSlotSurface(AstTreeArtifactLowerChannelSurface(CompileSourceTreeAdmitted(
+    return CompileSourceTreeLowered(CompileSourceTreeAdmitted(
         ParseRootProgramArtifactWithDiagnosticProjection(source_path,
-            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json)))));
+            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json))));
 }
 
 // The tree of the source as written, for the requests that print it.

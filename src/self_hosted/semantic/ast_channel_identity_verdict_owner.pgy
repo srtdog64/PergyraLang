@@ -1,8 +1,10 @@
 // One binding per channel. A Channel<T> value names one runtime buffer with
 // its cursors, so a second name for it would split the deliveries. A channel
 // is an immutable local that starts from Channel(capacity), and every other
-// use names it as the receiver of a channel operation. Copies, rebinds,
-// parameters, returns, fields, payloads and elements are refused (native:
+// use names it as the receiver of a channel operation. An arm of a `parallel`
+// block names the channels of the block through `ref` parameters, because the
+// block ends after its arms. Copies, rebinds, other parameters, returns,
+// fields, payloads and elements are refused (native:
 // type_checker_builtin_owner_let_contract.c, type_checker_func_param_contract.c).
 import "ast_body_verdict_owner.pgy";
 import "ast_artifact_verdict_owner.pgy";
@@ -11,6 +13,7 @@ import "ast_expression/ast_expression_graph_call_view_owner.pgy";
 import "ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_type_name_canonical_owner.pgy";
+import "ast_signature_fact_owner.pgy";
 import "diagnostic_owner.pgy";
 import "wrapper_type_owner.pgy";
 
@@ -35,11 +38,64 @@ func SemanticChannelRefused(type_name: String, boundary: String, node_id: Int) -
         "anchored_handle_copy", "type", type_name, "boundary", boundary), node_id);
 }
 
+// The signature rows of the arms the program runs. A run is the call
+// `Parallel_Run(a() + b())` the front end writes for a `parallel` block. The
+// channels its arm calls name are marked in `admitted`.
+func SemanticChannelArms(
+    analysis: SemanticAstArtifactAnalysis, ref roots: SemanticCallSpineRoots, ref leaf_types: Array<String>,
+    inout admitted: Array<Bool>
+) -> Array<Int> {
+    let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
+    var arms: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(roots.root_nodes) {
+        if graph.arena.call_target_names[node] == "Parallel_Run" &&
+            graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() &&
+            graph.arena.identities.call_target_syntax_ids[node] == 0 {
+            let run: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, roots.root_nodes[node]);
+            var at: Int = -1;
+            if run.ok && ArrayLength(run.argument_nodes) == 1 { at = run.argument_nodes[0]; }
+            while at >= 0 {
+                var operand: Int = at;
+                at = -1;
+                if graph.arena.topology.node_kinds[operand] == AstExpressionNodeAdd() {
+                    at = graph.arena.topology.left_children[operand];
+                    operand = graph.arena.topology.right_children[operand];
+                }
+                let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, operand);
+                if !call.ok { continue; }
+                let callee: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
+                    analysis.signatures, graph.arena.identities.call_target_syntax_ids[call.call_node]);
+                if !IsSome(callee) { continue; }
+                ArrayPush(arms, UnwrapOption(callee));
+                var argument: Int = 0;
+                while argument < ArrayLength(call.argument_nodes) {
+                    let leaf: Int = call.argument_nodes[argument];
+                    if IsChannelType(leaf_types[leaf]) { ArraySet(admitted, leaf, true); }
+                    argument = argument + 1;
+                }
+            }
+        }
+        node = node + 1;
+    }
+    return arms;
+}
+
+// Whether parameter `row` is how an arm names a channel of its block.
+func SemanticChannelArmParameter(ref signatures: SemanticAstFunctionSignatureFacts, ref arms: Array<Int>, row: Int) -> Bool {
+    if signatures.param_modes[row] != 3 || !IsChannelType(signatures.param_types[row]) { return false; }
+    for arm in arms {
+        if row >= signatures.param_starts[arm] && row < signatures.param_starts[arm] + signatures.param_counts[arm] { return true; }
+    }
+    return false;
+}
+
 // Declared places that would hold or carry a channel.
-func SemanticChannelDeclaredPlaces(analysis: SemanticAstArtifactAnalysis) -> SemanticAstBodyVerdict {
+func SemanticChannelDeclaredPlaces(analysis: SemanticAstArtifactAnalysis, ref arms: Array<Int>) -> SemanticAstBodyVerdict {
     var row: Int = 0;
     while row < ArrayLength(analysis.signatures.param_types) {
-        if SemanticChannelTypeHeld(analysis.signatures.param_types[row]) {
+        if SemanticChannelTypeHeld(analysis.signatures.param_types[row]) &&
+            !SemanticChannelArmParameter(analysis.signatures, arms, row) {
             return SemanticChannelRefused(analysis.signatures.param_types[row],
                 "function parameter", analysis.signatures.param_node_ids[row]);
         }
@@ -131,18 +187,19 @@ func SemanticAstChannelIdentityVerdict(
 ) -> SemanticAstBodyVerdict {
     let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
     let count: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
-    let places: SemanticAstBodyVerdict = SemanticChannelDeclaredPlaces(analysis);
-    if !places.ok { return places; }
-    var admitted: Array<Bool> = [];
-    var node: Int = 0;
-    while node < count { ArrayPush(admitted, false); node = node + 1; }
-    let locals: SemanticAstBodyVerdict = SemanticChannelLocals(artifact, analysis, initializers, admitted);
-    if !locals.ok { return locals; }
     let roots: SemanticCallSpineRoots = SemanticCallSpineRootsFromGraph(graph);
     if !roots.ok || ArrayLength(leaf_types) != count {
         return SemanticAstBodyVerdictError("ast_artifact_invalid",
             SemanticError1("ast_artifact_invalid", "owner", "ChannelIdentity"), -1);
     }
+    var admitted: Array<Bool> = [];
+    var node: Int = 0;
+    while node < count { ArrayPush(admitted, false); node = node + 1; }
+    let arms: Array<Int> = SemanticChannelArms(analysis, roots, leaf_types, admitted);
+    let places: SemanticAstBodyVerdict = SemanticChannelDeclaredPlaces(analysis, arms);
+    if !places.ok { return places; }
+    let locals: SemanticAstBodyVerdict = SemanticChannelLocals(artifact, analysis, initializers, admitted);
+    if !locals.ok { return locals; }
     // A channel operation admits the leaf that names its receiver.
     node = 0;
     while node < count {

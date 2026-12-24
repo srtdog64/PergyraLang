@@ -290,7 +290,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_future_lifecycle_binding_owner.pgy` --
   ephemeral lexical future identities and expression transfer joins.
 - `src/self_hosted/semantic/ast_channel_identity_verdict_owner.pgy` -- one
-  binding per channel: no copy, parameter, return, field or element names it.
+  binding per channel: no copy, return, field or element names it, and only an
+  arm of a `parallel` block takes one as a `ref` parameter.
 - `src/self_hosted/semantic/ast_future_storage_admission_owner.pgy` --
   aggregate, nominal-field, enum-payload, and callable-boundary refusal for
   physically stored affine Future/RemoteFuture handles.
@@ -1568,6 +1569,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/hir/channel_surface_lowering_owner.pgy` -- channel sends,
   receives and `select` written as channel calls and branches before the
   semantic owners run.
+- `src/self_hosted/hir/parallel_surface_capture_owner.pgy` -- what an arm of a
+  `parallel` block takes from the function around it, as which parameter, and
+  which arms may run at once.
+- `src/self_hosted/hir/parallel_surface_lowering_owner.pgy` -- each arm of a
+  `parallel` block as a function of its own, and the block as the one call
+  that runs them.
 - `src/self_hosted/parser/stmt_channel_owner.pgy` -- the tree rows of `ch <- v;`
   and `<-ch;`.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
