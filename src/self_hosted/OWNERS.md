@@ -2580,6 +2580,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   type spelling facts, including nominal struct type, empty parameter-list
   spelling, and the canonical borrowed-String-view direct-pass query.
 - `src/self_hosted/codegen/runtime_abi/collection_runtime_owner.pgy` -- self-host C collection runtime symbol facts.
+- `src/self_hosted/codegen/runtime_abi/parallel_chunk_runtime_owner.pgy` -- the
+  runtime functions that split a range into chunks and start them.
 - `src/self_hosted/codegen/runtime_abi/slice_runtime_owner.pgy` -- canonical
   self-host C `Slice<T>` view and `SliceCopy` runtime ABI projection. It owns
   borrowed range shape and copy symbols, not semantic builtin admission.
@@ -3863,6 +3865,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_block_owner.pgy`
   -- the start and run function of each arm, and the function that starts the
   arms and waits for them.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_operand_owner.pgy`
+  -- the routines the parallel calls start, and the operands of a call.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_each_identity_owner.pgy`
+  -- the proof that the runs of a join write places of their own.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_each_block_owner.pgy`
+  -- the emitted text that runs an item for each index of a range and waits.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_formals_owner.pgy`
   -- the declaration and name of each formal of an emitted routine.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_routine_formals_owner.pgy`

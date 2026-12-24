@@ -1,9 +1,25 @@
 // Stable expression identities of the calls on a task: a spawned routine call,
-// an await of a scalar or of a String, Cancel, and the run of the arms of a
-// `parallel` block.
+// an await of a scalar or of a String, Cancel, the run of the arms of a
+// `parallel` block, and the two runs of one item for every index of a range:
+// one waits for all of them, the other for the first that ends.
 import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
 func DirectMirScalarProgramExprParallelRun() -> Int { return 107; }
-func DirectMirScalarProgramParallelRunName() -> String { return "Parallel_Run"; }
+func DirectMirScalarProgramExprParallelEach() -> Int { return 108; }
+func DirectMirScalarProgramExprParallelFirst() -> Int { return 109; }
+// The kind of the call the front end writes under `name`, or 0.
+func DirectMirScalarProgramParallelStartNamed(name: String) -> Int {
+    if name == "Parallel_Run" { return DirectMirScalarProgramExprParallelRun(); }
+    if name == "Parallel_Each" { return DirectMirScalarProgramExprParallelEach(); }
+    if name == "Parallel_First" { return DirectMirScalarProgramExprParallelFirst(); }
+    return 0;
+}
+func DirectMirScalarProgramParallelRangeKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprParallelEach() || kind == DirectMirScalarProgramExprParallelFirst();
+}
+// The calls that start routines and wait for them.
+func DirectMirScalarProgramParallelStartKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprParallelRun() || DirectMirScalarProgramParallelRangeKind(kind);
+}
 func DirectMirScalarProgramExprTaskSpawn() -> Int { return 217; }
 func DirectMirScalarProgramExprTaskAwait() -> Int { return 218; }
 func DirectMirScalarProgramExprTaskAwaitText() -> Int { return 219; }
@@ -11,12 +27,12 @@ func DirectMirScalarProgramExprTaskCancel() -> Int { return 220; }
 func DirectMirScalarProgramTaskCallKind(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprTaskSpawn() || kind == DirectMirScalarProgramExprTaskAwait() ||
         kind == DirectMirScalarProgramExprTaskAwaitText() || kind == DirectMirScalarProgramExprTaskCancel() ||
-        kind == DirectMirScalarProgramExprParallelRun();
+        DirectMirScalarProgramParallelStartKind(kind);
 }
 // A call that reads its String arguments and keeps none of them: the runtime
-// library's, and a spawn, which gives the task copies of its own. A run reads
-// the blocks its arm calls made.
+// library's, and a spawn, which gives the task copies of its own. A run and a
+// join read the blocks the calls of their routines made.
 func DirectMirScalarProgramReadingCallKind(kind: Int) -> Bool {
     return DirectMirScalarProgramLibraryCallKind(kind) || kind == DirectMirScalarProgramExprTaskSpawn() ||
-        kind == DirectMirScalarProgramExprParallelRun();
+        DirectMirScalarProgramParallelStartKind(kind);
 }

@@ -13,39 +13,8 @@
 // does a subject passed as itself. Two parameters of the routine may name one
 // object, so no arm changes an object behind one while another arm takes one
 // behind the other. A channel orders its own operations.
-import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_task_call_expression_kind_owner.pgy";
-
-// Whether `routine` is an arm: a run of the program lists a call of it. Only
-// the names the front end gives to arms are looked for.
-func DirectMirScalarCfgParallelArmRoutine(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
-    if routine < 0 || routine >= ArrayLength(plan.routines.names) || !StartsWith(plan.routines.names[routine], "Parallel_Arm_") {
-        return false;
-    }
-    var node: Int = 0;
-    while node < ArrayLength(plan.program.expressions.node_kinds) {
-        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParallelRun() {
-            let arms: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, node);
-            for arm in arms { if plan.program.expressions.node_callable_rows[arm] == routine { return true; } }
-        }
-        node = node + 1;
-    }
-    return false;
-}
-
-func DirectMirScalarCfgParallelOperands(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Array<Int> {
-    var rows: Array<Int> = [];
-    let view: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
-    var ordinal: Int = 0;
-    while view.valid && ordinal < view.count {
-        ArrayPush(rows, DirectMirScalarProgramArgumentViewAt(facts, view, ordinal));
-        ordinal = ordinal + 1;
-    }
-    return rows;
-}
+import "direct_mir_scalar_cfg_program_parallel_operand_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_each_identity_owner.pgy";
 
 // The places the arms before the current one take: a storage name of the
 // routine, whether it is an object the caller lent, whether its arm writes it,
@@ -101,19 +70,13 @@ func DirectMirScalarCfgParallelArgumentReady(
     return true;
 }
 
-func DirectMirScalarCfgProgramLiteralKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() ||
-        kind == DirectMirScalarProgramExprBoolLiteral() || kind == DirectMirScalarProgramExprStringLiteral() ||
-        kind == DirectMirScalarProgramExprFloatLiteral();
-}
-
 func DirectMirScalarCfgProgramParallelRunReady(ref plan: DirectMirScalarCfgGraphPlan, run: Int) -> Bool {
     var places: DirectMirScalarCfgParallelPlaces = DirectMirScalarCfgParallelPlaces([], [], [], []);
     let arms: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, run);
     var arm: Int = 0;
     while arm < ArrayLength(arms) {
         let callee: Int = plan.program.expressions.node_callable_rows[arms[arm]];
-        if !DirectMirScalarCfgParallelArmRoutine(plan, callee) ||
+        if !DirectMirScalarCfgParallelArmRoutine(plan, callee) || DirectMirScalarCfgParallelItemRoutine(plan, callee) ||
             plan.routines.return_types[callee] != CompilerAbiLayoutLongTypeName() { return false; }
         let arguments: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, arms[arm]);
         if ArrayLength(arguments) != plan.routines.parameter_counts[callee] { return false; }
@@ -128,20 +91,21 @@ func DirectMirScalarCfgProgramParallelRunReady(ref plan: DirectMirScalarCfgGraph
     return arm > 0;
 }
 
-// Every run of the row [start, end) is its root and ready, and nothing else
-// there names an arm.
+// Every run and every join of the row [start, end) is its root and ready, and
+// nothing else there names a routine they start.
 func DirectMirScalarCfgProgramParallelRunIdentityReady(
     ref plan: DirectMirScalarCfgGraphPlan, start: Int, end: Int, root: Int
 ) -> Bool {
-    let runs: Bool = plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprParallelRun();
     var arms: Array<Int> = [];
-    if runs {
-        if !DirectMirScalarCfgProgramParallelRunReady(plan, root) { return false; }
-        arms = DirectMirScalarCfgParallelOperands(plan.program.expressions, root);
+    if DirectMirScalarProgramParallelStartKind(plan.program.expressions.node_kinds[root]) {
+        if DirectMirScalarProgramParallelRangeKind(plan.program.expressions.node_kinds[root]) {
+            if !DirectMirScalarCfgProgramParallelEachReady(plan, root) { return false; }
+        } else if !DirectMirScalarCfgProgramParallelRunReady(plan, root) { return false; }
+        arms = DirectMirScalarCfgParallelStarted(plan.program.expressions, root);
     }
     var node: Int = start;
     while node < end {
-        if node != root && plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParallelRun() { return false; }
+        if node != root && DirectMirScalarProgramParallelStartKind(plan.program.expressions.node_kinds[node]) { return false; }
         if DirectMirScalarCfgParallelArmRoutine(plan, plan.program.expressions.node_callable_rows[node]) {
             var listed: Bool = false;
             for arm in arms { if arm == node { listed = true; } }

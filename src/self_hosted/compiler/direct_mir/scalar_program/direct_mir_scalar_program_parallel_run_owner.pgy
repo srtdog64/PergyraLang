@@ -12,7 +12,7 @@ func DirectMirScalarProgramTaskFolds(ref sequence: MirExpressionGraphSequence, n
     if sequence.arena.topology.node_kinds[node] == AstExpressionNodeSpawn() { return true; }
     return sequence.arena.topology.node_kinds[node] == AstExpressionNodeAdd() &&
         sequence.arena.topology.node_kinds[1] == AstExpressionNodeCall() && sequence.arena.topology.left_children[1] == 0 &&
-        sequence.arena.call_target_names[1] == DirectMirScalarProgramParallelRunName() &&
+        DirectMirScalarProgramParallelStartNamed(sequence.arena.call_target_names[1]) == DirectMirScalarProgramExprParallelRun() &&
         sequence.arena.identities.call_target_syntax_ids[1] == 0;
 }
 

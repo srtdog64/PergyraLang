@@ -26,8 +26,12 @@ func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonIn
     return false;
 }
 
+// Whether the program runs the arms of a `parallel` block or the body of a
+// join, which have no form in the round trip either.
 func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
-    return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"");
+    return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"") ||
+        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Each\"") ||
+        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_First\"");
 }
 
 func DriverRung2ScalarCSubstitutionEmitClaimed(

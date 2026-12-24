@@ -1,9 +1,9 @@
 // Where a channel value may stand in one expression row. A channel is one
 // runtime object with one owner: a constructor is the whole value of a
 // definition, and a local is named only as the channel of an operation or as
-// the argument of an arm of a `parallel` block, whose parameter is named the
-// same way. A row that copies, passes, returns or stores a channel otherwise
-// is refused.
+// the argument of a `ref` parameter, which is named the same way and ends with
+// its call or, for an arm of a `parallel` block, with the block. A row that
+// copies, passes, returns or stores a channel otherwise is refused.
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy";
 
@@ -29,10 +29,17 @@ func DirectMirScalarCfgProgramChannelIdentityReady(
             if ArrayLength(rows) == 0 { return false; }
             ArrayPush(channels, rows[0]);
         }
-        if kind == DirectMirScalarProgramExprDirectCall() &&
-            DirectMirScalarCfgParallelArmRoutine(plan, plan.program.expressions.node_callable_rows[node]) {
+        if kind == DirectMirScalarProgramExprDirectCall() {
+            let callee: Int = plan.program.expressions.node_callable_rows[node];
             let passed: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, node);
-            for argument in passed { ArrayPush(channels, argument); }
+            if callee < 0 || ArrayLength(passed) > plan.routines.parameter_counts[callee] { return false; }
+            var ordinal: Int = 0;
+            while ordinal < ArrayLength(passed) {
+                if plan.routines.parameter_carriages[plan.routines.parameter_starts[callee] + ordinal] == "readonly-ref" {
+                    ArrayPush(channels, passed[ordinal]);
+                }
+                ordinal = ordinal + 1;
+            }
         }
         node = node - 1;
     }

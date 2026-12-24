@@ -1,0 +1,234 @@
+// Whether the runs of one item routine may be at work at once.
+//
+// `Parallel_Each(low, high, item(0, ...))` runs the item once for every index
+// of the range, with the index as its first argument, so all runs share the
+// other arguments. An item therefore writes to none of them, except to an
+// array of numbers it takes through the caller's storage and reaches only as
+// `array[index]`: each run then has an element of its own. An array it only
+// reads it may read anywhere. This owner proves that from the item's own rows;
+// the front end's check (../../../hir/parallel_join_capture_owner.pgy) is no
+// fact of the MIR. That a read array does not share its elements with a
+// written one is known only when the join starts, and is checked then
+// (direct_mir_scalar_cfg_program_parallel_each_block_owner.pgy).
+//
+// The runs a `Parallel_First` starts give one value between them. Each writes
+// it at index 0 of the one array its item takes through the caller's storage,
+// which for a run is an array of its own; the first to end copies it out.
+import "direct_mir_scalar_cfg_program_parallel_operand_owner.pgy";
+import "../direct_mir_expression_graph_routine_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+
+func DirectMirScalarCfgParallelNumberArray(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutArrayIntTypeName() || type_name == CompilerAbiLayoutArrayBoolTypeName() ||
+        type_name == "Array<Long>" || type_name == "Array<Float>" || type_name == "Array<Double>";
+}
+
+// The formal of `item` that holds an array under this local or parameter, or
+// -1. A formal the item writes is also read through a local of its name.
+func DirectMirScalarCfgParallelItemArray(
+    ref plan: DirectMirScalarCfgGraphPlan, item: Int, local_row: Int, parameter: Int
+) -> Int {
+    var ordinal: Int = parameter;
+    if local_row >= 0 {
+        ordinal = SelfMirLocalRefParameterOrdinalForOwner(
+            plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[item]);
+    }
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[item] || !DirectMirScalarCfgParallelNumberArray(
+        plan.routines.parameter_types[plan.routines.parameter_starts[item] + ordinal]) { return -1; }
+    return ordinal;
+}
+
+func DirectMirScalarCfgParallelItemArrayNode(ref plan: DirectMirScalarCfgGraphPlan, item: Int, node: Int) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprParameter() {
+        return DirectMirScalarCfgParallelItemArray(plan, item, -1, plan.program.expressions.node_parameter_ordinals[node]);
+    }
+    if kind != DirectMirScalarProgramExprLocal() { return -1; }
+    return DirectMirScalarCfgParallelItemArray(plan, item, plan.program.expressions.node_local_rows[node], -1);
+}
+
+// The formals of `item` that hold an array of numbers under this carriage.
+func DirectMirScalarCfgParallelItemArrays(ref plan: DirectMirScalarCfgGraphPlan, item: Int, carriage: String) -> Array<Int> {
+    var arrays: Array<Int> = [];
+    let start: Int = plan.routines.parameter_starts[item];
+    var ordinal: Int = 1;
+    while ordinal < plan.routines.parameter_counts[item] {
+        if plan.routines.parameter_carriages[start + ordinal] == carriage &&
+            DirectMirScalarCfgParallelNumberArray(plan.routines.parameter_types[start + ordinal]) { ArrayPush(arrays, ordinal); }
+        ordinal = ordinal + 1;
+    }
+    return arrays;
+}
+
+func DirectMirScalarCfgParallelItemWrites(ref plan: DirectMirScalarCfgGraphPlan, item: Int, ordinal: Int) -> Bool {
+    return plan.routines.parameter_carriages[plan.routines.parameter_starts[item] + ordinal] == "value-result";
+}
+
+// Whether `node` is the place of a written array that belongs to one run.
+func DirectMirScalarCfgParallelIndexNode(ref plan: DirectMirScalarCfgGraphPlan, first: Bool, node: Int) -> Bool {
+    if node < 0 { return false; }
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if first { return kind == DirectMirScalarProgramExprIntLiteral() && plan.program.expressions.node_literals[node] == "0"; }
+    return kind == DirectMirScalarProgramExprParameter() && plan.program.expressions.node_parameter_ordinals[node] == 0;
+}
+
+// Every use of a taken array in the row is an element read, and of a written
+// one the read of the run's own element. The array itself may only be the
+// whole row, which its operation answers for.
+func DirectMirScalarCfgParallelItemRowReady(ref plan: DirectMirScalarCfgGraphPlan, item: Int, first: Bool, row: Int) -> Bool {
+    var node: Int = plan.program.expressions.graph_starts[row];
+    let end: Int = node + plan.program.expressions.graph_counts[row];
+    var named: Int = 0;
+    var read: Int = 0;
+    while node < end {
+        if node != plan.program.expressions.graph_roots[row] &&
+            DirectMirScalarCfgParallelItemArrayNode(plan, item, node) >= 0 { named = named + 1; }
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let reads: Bool = kind == DirectMirScalarProgramExprArrayIntIndex() ||
+            kind == DirectMirScalarProgramExprArrayBoolIndex() || kind == DirectMirScalarProgramExprArrayLongIndex();
+        let operands: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, node);
+        var at: Int = 0;
+        while at < ArrayLength(operands) {
+            let array: Int = DirectMirScalarCfgParallelItemArrayNode(plan, item, operands[at]);
+            if array >= 0 {
+                if !reads || at != 0 || ArrayLength(operands) != 2 { return false; }
+                if DirectMirScalarCfgParallelItemWrites(plan, item, array) &&
+                    !DirectMirScalarCfgParallelIndexNode(plan, first, operands[1]) { return false; }
+                read = read + 1;
+            }
+            at = at + 1;
+        }
+        node = node + 1;
+    }
+    return named == read;
+}
+
+// Whether the operation leaves the index and the taken arrays to what an item
+// may do with them. Adds one to `named` for a row that is a taken array, and
+// to `indexes` the row of an element write's index. That row is the run's own
+// place alone: what else it lists of the written element is not read from it.
+func DirectMirScalarCfgParallelItemOperationReady(
+    ref plan: DirectMirScalarCfgGraphPlan, item: Int, first: Bool, operation: Int, inout named: Int, inout indexes: Array<Int>
+) -> Bool {
+    let kind: Int = plan.operation_kinds[operation];
+    if DirectMirScalarProgramArrayMutationKind(kind) {
+        let array: Int = DirectMirScalarCfgParallelItemArray(
+            plan, item, plan.operation_left_locals[operation], plan.operation_right_locals[operation]);
+        if array < 0 { return true; }
+        let index: Int = plan.program.operation_secondary_expression_rows[operation];
+        if !DirectMirScalarProgramArraySetKind(kind) || !DirectMirScalarCfgParallelItemWrites(plan, item, array) ||
+            index < 0 || !DirectMirScalarCfgParallelIndexNode(plan, first, plan.program.expressions.graph_roots[index]) { return false; }
+        ArrayPush(indexes, index);
+        return true;
+    }
+    let result: Int = plan.operation_result_values[operation];
+    if result < 0 { return true; }
+    let local_row: Int = plan.value_local_rows[result];
+    if local_row < 0 { return !DirectMirScalarCfgParallelNumberArray(plan.value_types[result]); }
+    let defined: Int = SelfMirLocalRefParameterOrdinalForOwner(
+        plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[item]);
+    if defined == 0 { return false; }
+    let array: Int = DirectMirScalarCfgParallelItemArray(plan, item, local_row, -1);
+    if array < 0 { return true; }
+    if kind == DirectMirScalarCfgOpExpressionDefinition() {
+        let row: Int = plan.program.operation_expression_rows[operation];
+        if row < 0 || DirectMirScalarCfgParallelItemArrayNode(
+            plan, item, plan.program.expressions.graph_roots[row]) != array { return false; }
+        named = named + 1;
+        return true;
+    }
+    if kind != DirectMirScalarCfgOpPhiValue() { return false; }
+    var incoming: Int = plan.operation_phi_starts[operation];
+    let end: Int = incoming + plan.operation_phi_counts[operation];
+    while incoming < end {
+        let from: Int = plan.value_local_rows[plan.phi_incoming_values[incoming]];
+        if from < 0 || DirectMirScalarCfgParallelItemArray(plan, item, from, -1) != array { return false; }
+        incoming = incoming + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarCfgParallelItemReady(ref plan: DirectMirScalarCfgGraphPlan, item: Int) -> Bool {
+    let start: Int = plan.routines.parameter_starts[item];
+    if plan.routines.parameter_counts[item] < 1 || plan.routines.return_types[item] != CompilerAbiLayoutLongTypeName() ||
+        plan.routines.parameter_types[start] != CompilerAbiLayoutIntTypeName() ||
+        plan.routines.parameter_carriages[start] != "value" { return false; }
+    let first: Bool = DirectMirScalarCfgParallelFirstRoutine(plan, item);
+    if first && (DirectMirScalarCfgParallelStartedBy(plan, item, DirectMirScalarProgramExprParallelEach()) ||
+        ArrayLength(DirectMirScalarCfgParallelItemArrays(plan, item, "value-result")) != 1) { return false; }
+    var owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
+    var named: Int = 0;
+    var indexes: Array<Int> = [];
+    var operation: Int = plan.routines.operation_starts[item];
+    let end: Int = operation + plan.routines.operation_counts[item];
+    while operation < end {
+        if !DirectMirScalarCfgParallelItemOperationReady(plan, item, first, operation, named, indexes) { return false; }
+        operation = operation + 1;
+    }
+    if first && ArrayLength(indexes) == 0 { return false; }
+    var roots: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(owners) {
+        if owners[row] == -2 { return false; }
+        var written: Bool = false;
+        for index in indexes { if index == row { written = true; } }
+        if owners[row] == item && !written {
+            if !DirectMirScalarCfgParallelItemRowReady(plan, item, first, row) { return false; }
+            if DirectMirScalarCfgParallelItemArrayNode(plan, item, plan.program.expressions.graph_roots[row]) >= 0 {
+                roots = roots + 1;
+            }
+        }
+        row = row + 1;
+    }
+    return named == roots;
+}
+
+// Whether every run of the item may share the argument for `parameter_row`.
+func DirectMirScalarCfgParallelSharedArgumentReady(
+    ref plan: DirectMirScalarCfgGraphPlan, argument: Int, parameter_row: Int
+) -> Bool {
+    let type_name: String = Concat("", plan.program.expressions.node_types[argument]);
+    let carriage: String = Concat("", plan.routines.parameter_carriages[parameter_row]);
+    let kind: Int = plan.program.expressions.node_kinds[argument];
+    let named: Bool = kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter();
+    if DirectMirScalarCfgScalarTypeSupported(type_name) ||
+        DirectMirScalarProgramPayloadFreeEnumTypeReady(plan.program.payload_free_enum, type_name) {
+        return carriage == "value" && (named || DirectMirScalarCfgProgramLiteralKind(kind));
+    }
+    if DirectMirScalarCfgParallelNumberArray(type_name) {
+        return named && (carriage == "readonly-ref" || carriage == "value-result");
+    }
+    return named && carriage == "readonly-ref" && (CollectionChannelRuntimeTypeReady(type_name) ||
+        DirectMirScalarCfgParallelTypeFlat(plan, type_name, 0));
+}
+
+func DirectMirScalarCfgProgramParallelEachReady(ref plan: DirectMirScalarCfgGraphPlan, each: Int) -> Bool {
+    let operands: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, each);
+    if ArrayLength(operands) != 3 { return false; }
+    let item: Int = plan.program.expressions.node_callable_rows[operands[2]];
+    if !DirectMirScalarCfgParallelItemRoutine(plan, item) { return false; }
+    let arguments: Array<Int> = DirectMirScalarCfgParallelOperands(plan.program.expressions, operands[2]);
+    if ArrayLength(arguments) != plan.routines.parameter_counts[item] || ArrayLength(arguments) < 1 ||
+        plan.program.expressions.node_kinds[arguments[0]] != DirectMirScalarProgramExprIntLiteral() ||
+        !DirectMirScalarCfgParallelItemReady(plan, item) { return false; }
+    var ordinal: Int = 1;
+    while ordinal < ArrayLength(arguments) {
+        let argument: Int = arguments[ordinal];
+        if !DirectMirScalarCfgParallelSharedArgumentReady(
+            plan, argument, plan.routines.parameter_starts[item] + ordinal) { return false; }
+        // One array is one parameter of the item.
+        var other: Int = 1;
+        while other < ordinal && DirectMirScalarCfgParallelNumberArray(plan.program.expressions.node_types[argument]) {
+            if plan.program.expressions.node_kinds[arguments[other]] == plan.program.expressions.node_kinds[argument] &&
+                plan.program.expressions.node_local_rows[arguments[other]] == plan.program.expressions.node_local_rows[argument] &&
+                plan.program.expressions.node_parameter_ordinals[arguments[other]] ==
+                    plan.program.expressions.node_parameter_ordinals[argument] { return false; }
+            other = other + 1;
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
