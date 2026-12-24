@@ -1,0 +1,51 @@
+// Source-authoritative Array<String> read facts from a sealed common plan.
+// No raw MIR claim or unknown formal is entered in this index.
+import "scalar_cfg/direct_mir_scalar_cfg_current_backing_plan_readiness_owner.pgy";
+struct DirectMirArrayCurrentBackingSelection {
+    let nodes: Array<Int>;
+    var seen: Array<Bool>;
+}
+func DirectMirArrayCurrentBackingSelectionFor(ref plan: DirectMirScalarCfgGraphPlan,
+    enabled: Bool) -> DirectMirArrayCurrentBackingSelection {
+    var nodes: Array<Int> = []; var seen: Array<Bool> = [];
+    if !enabled || ArrayLength(plan.current_required_backing.rows) == 0 {
+        return DirectMirArrayCurrentBackingSelection(nodes,seen);
+    }
+    if !DirectMirCurrentBackingPlanReady(plan) { Die("current backing consumer received an invalid plan"); }
+    var flat: Int = 0;
+    while flat < ArrayLength(plan.routines.parameter_types) {
+        ArrayPush(nodes,-1); ArrayPush(seen,false); flat = flat + 1;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(plan.current_required_backing.rows) {
+        flat = plan.current_required_backing.rows[i].flat_parameter;
+        ArraySet(nodes,flat,plan.current_required_backing.rows[i].normalized_parameter_node);
+        i = i + 1;
+    }
+    return DirectMirArrayCurrentBackingSelection(nodes,seen);
+}
+func DirectMirArrayCurrentBackingParameter(ref selection: DirectMirArrayCurrentBackingSelection, flat: Int) -> Bool {
+    return flat >= 0 && flat < ArrayLength(selection.nodes) && selection.nodes[flat] >= 0;
+}
+// Only this exact normalized leaf stops participating in the legacy inference.
+// Any second or substituted use is a contradiction, not a new permission.
+func DirectMirArrayCurrentBackingParameterForLegacy(inout selection: DirectMirArrayCurrentBackingSelection,
+    flat: Int, node: Int) -> Int {
+    if !DirectMirArrayCurrentBackingParameter(selection,flat) { return flat; }
+    if selection.seen[flat] || selection.nodes[flat] != node {
+        Die("current backing consumer formal use disagrees with source receipt");
+    }
+    ArraySet(selection.seen,flat,true);
+    return -1;
+}
+func DirectMirArrayCurrentBackingObservationReady(ref selection: DirectMirArrayCurrentBackingSelection,
+    ref blocked: Array<Bool>, graph_ok: Bool) -> Bool {
+    if ArrayLength(selection.nodes) == 0 { return true; }
+    if !graph_ok || ArrayLength(blocked) != ArrayLength(selection.nodes) { return false; }
+    var flat: Int = 0;
+    while flat < ArrayLength(selection.nodes) {
+        if selection.nodes[flat] >= 0 && (!selection.seen[flat] || blocked[flat]) { return false; }
+        flat = flat + 1;
+    }
+    return true;
+}

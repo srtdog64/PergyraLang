@@ -1,0 +1,121 @@
+// Test-only current source projection: no hardcoded witness, no external MIR authority.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/mir_lower/mir_json_input_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/machine_layer_declaration_consumer.pgy";
+import "../../../src/self_hosted/mir_lower/machine_layer_current_backing_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_current_backing_consumer_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/direct_mir_array_current_backing_selection_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/direct_mir_array_storage_read_proof_owner.pgy";
+func ProbeAuthorityGuard(ref plan: DirectMirScalarCfgGraphPlan, mode: String) -> Int {
+    var selection: DirectMirArrayCurrentBackingSelection = DirectMirArrayCurrentBackingSelectionFor(plan, true);
+    let flat: Int = plan.current_required_backing.rows[0].flat_parameter;
+    let node: Int = plan.current_required_backing.rows[0].normalized_parameter_node;
+    if mode == "duplicate" {
+        if DirectMirArrayCurrentBackingParameterForLegacy(selection, flat, node) != -1 { return 31; }
+        let unexpected: Int = DirectMirArrayCurrentBackingParameterForLegacy(selection, flat, node);
+        return 32;
+    }
+    if mode == "wrong-node" {
+        let other: Int = plan.current_required_backing.rows[1].normalized_parameter_node;
+        let unexpected: Int = DirectMirArrayCurrentBackingParameterForLegacy(selection, flat, other);
+        return 33;
+    }
+    var blocked: Array<Bool> = [];
+    var i: Int = 0;
+    while i < ArrayLength(plan.routines.parameter_types) { ArrayPush(blocked, false); i = i + 1; }
+    if DirectMirArrayCurrentBackingObservationReady(selection,blocked,true) { return 34; }
+    i = 0;
+    while i < ArrayLength(plan.current_required_backing.rows) {
+        let row: DirectMirCurrentBackingPlanRow = DirectMirCurrentBackingPlanOwnedRowAt(plan.current_required_backing,i);
+        if DirectMirArrayCurrentBackingParameterForLegacy(selection,row.flat_parameter,row.normalized_parameter_node) != -1 { return 35; }
+        i = i + 1;
+    }
+    if !DirectMirArrayCurrentBackingObservationReady(selection,blocked,true) { return 36; }
+    if mode == "observation" {
+        ArraySet(blocked,flat,true);
+        if DirectMirArrayCurrentBackingObservationReady(selection,blocked,true) || DirectMirArrayCurrentBackingObservationReady(selection,blocked,false) { return 37; }
+        return 0;
+    }
+    if mode == "propagation" {
+        var target: Int = -1; i = 0;
+        while i < ArrayLength(blocked) { if !DirectMirArrayCurrentBackingParameter(selection,i) { target = i; } i = i + 1; }
+        if target < 0 { return 38; }
+        ArraySet(blocked,target,true);
+        if !DirectMirArrayCurrentBackingObservationReady(selection,blocked,true) { return 39; }
+        let sources: Array<Int> = [flat]; let targets: Array<Int> = [target];
+        var proved: HashMap<String,Int> = MapNew();
+        DirectMirArrayStorageReadProofsFill(plan,sources,targets,blocked,selection,proved);
+        return 40;
+    }
+    return 41;
+}
+func ProbePlan(ref admitted: MirMachineLayerAdmittedJsonInput) -> DirectMirScalarCfgGraphPlan {
+    let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
+    let instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
+    let admission: DirectMirScalarProgramRouteAdmission = DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, calls, instances);
+    if !DirectMirScalarProgramRouteAdmissionReady(admission) || !admission.route.claimed { Die("fixture route refused"); }
+    let route: DirectMirScalarProgramRouteFact = admission.route;
+    return DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, route);
+}
+func ProbeMutationRejected(own plan: DirectMirScalarCfgGraphPlan, mode: Int) -> Bool {
+    let a: DirectMirCurrentBackingPlanRow = DirectMirCurrentBackingPlanOwnedRowAt(plan.current_required_backing, 0);
+    let b: DirectMirCurrentBackingPlanRow = DirectMirCurrentBackingPlanOwnedRowAt(plan.current_required_backing, 1);
+    var rows: Array<DirectMirCurrentBackingPlanRow> = [];
+    ArrayPush(rows, a);
+    if mode != 0 {
+        var global: Int = b.global_row; var dependency: Int = b.dependency_flat;
+        var node: Int = b.normalized_parameter_node;
+        if mode == 1 { global = a.global_row; }
+        if mode == 2 { dependency = b.flat_parameter; }
+        if mode == 3 { node = a.normalized_parameter_node; }
+        ArrayPush(rows, DirectMirCurrentBackingPlanRow(b.routine_ordinal,b.routine_id,b.formal_id,b.flat_parameter,
+            b.instruction_id,global,b.lane,b.graph_digest,b.source_leaf_offset,b.normalized_graph,node,
+            dependency,b.required,b.mask,b.array_preserved));
+    }
+    let original_digest: Int = plan.digest;
+    let changed_facts: DirectMirCurrentBackingPlanFacts = DirectMirCurrentBackingPlanFacts(plan.current_required_backing.source_digest,
+        plan.current_required_backing.source_graph_count,plan.current_required_backing.collection_digest,rows);
+    var changed: DirectMirScalarCfgGraphPlan = plan;
+    changed.current_required_backing = changed_facts;
+    if DirectMirScalarCfgGraphPlanDigestMatches(changed, original_digest) { return false; }
+    let repaired: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgGraphPlanWithDigest(changed,DirectMirScalarCfgGraphPlanDigest(changed));
+    return !DirectMirCurrentBackingPlanReady(repaired);
+}
+func Main() -> Int with caps env, io_read {
+    let args: Array<String> = Args(); if ArrayLength(args) != 3 && ArrayLength(args) != 4 { return 99; }
+    let machine: SelfHostMachineLayerDeclaration = SelfHostMachineLayerDeclarationFromPath(args[2]);
+    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0], false);
+    let analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromAdmittedAnalysisObserved(artifact, analysis, machine, false, false, false);
+    let fixture: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionOwnedCopy(projection.required_map_backing);
+    if ArrayLength(fixture.rows) != 2 { return 11; }
+    if DriverRung2MirProjectionJson(projection, false) != ReadFile(args[1]) { return 12; }
+    var admitted: MirMachineLayerAdmittedJsonInput = MirJsonReadMachineAdmittedInput(args[1],machine);
+    let raw: DirectMirScalarCfgGraphPlan = ProbePlan(admitted);
+    if ArrayLength(raw.current_required_backing.rows) != 0 { return 2; }
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted,fixture) { return 3; }
+    let current: DirectMirScalarCfgGraphPlan = ProbePlan(admitted);
+    if !DirectMirScalarCfgGraphPlanReady(current) || !DirectMirCurrentBackingIndependentAgreement(current) ||
+        ArrayLength(current.current_required_backing.rows) != 2 ||
+        current.current_required_backing.rows[0].flat_parameter != 0 ||
+        current.current_required_backing.rows[1].flat_parameter != 1 ||
+        current.current_required_backing.rows[1].dependency_flat != 0 ||
+        current.routines.parameter_flow_masks[0] != 0 || current.routines.parameter_array_preserved[0] != 3 ||
+        current.routines.parameter_flow_masks[1] != 0 || current.routines.parameter_array_preserved[1] != 3 { return 4; }
+    let raw_map: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(raw,true,false,true);
+    let current_map: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(current,true,false,true);
+    var flat: Int = 0;
+    while flat < ArrayLength(current.routines.parameter_types) {
+        let key: String = ToString(flat); let own_key: String = DirectMirArrayStorageOwnReadKey(flat);
+        if MapHas(raw_map,key) != MapHas(current_map,key) || MapHas(raw_map,own_key) != MapHas(current_map,own_key) ||
+            (MapHas(raw_map,key) && MapGet(raw_map,key) != MapGet(current_map,key)) ||
+            (MapHas(raw_map,own_key) && MapGet(raw_map,own_key) != MapGet(current_map,own_key)) { return 10; }
+        flat = flat + 1;
+    }
+    if ArrayLength(args) == 4 { return ProbeAuthorityGuard(current,args[3]); }
+    var i: Int = 0;
+    while i < 4 { let fresh: DirectMirScalarCfgGraphPlan = ProbePlan(admitted); if !ProbeMutationRejected(fresh,i) { return 5+i; } i = i + 1; }
+    return 0;
+}

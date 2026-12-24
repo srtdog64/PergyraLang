@@ -1,0 +1,28 @@
+// Test-only agreement with the independent legacy retirement proof.
+// No map is patched and no new permission is issued by a source attachment.
+import "../direct_mir_array_storage_call_preservation_owner.pgy";
+func DirectMirCurrentBackingIndependentAgreement(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    if ArrayLength(plan.current_required_backing.rows) == 0 { return true; }
+    let text: HashMap<String, Int> = DirectMirArrayStoragePreservingParametersWithCurrentPolicy(plan,true,false,true,false);
+    let current: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan,true,false,true);
+    let plain: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, true);
+    var flat_row: Int = 0;
+    while flat_row < ArrayLength(plan.routines.parameter_types) {
+        let key: String = ToString(flat_row); let own_key: String = DirectMirArrayStorageOwnReadKey(flat_row);
+        if MapHas(current,key) != MapHas(text,key) || MapHas(current,own_key) != MapHas(text,own_key) ||
+            (MapHas(text,key) && MapGet(current,key) != MapGet(text,key)) ||
+            (MapHas(text,own_key) && MapGet(current,own_key) != MapGet(text,own_key)) { return false; }
+        flat_row = flat_row + 1;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(plan.current_required_backing.rows) {
+        let flat: Int = plan.current_required_backing.rows[i].flat_parameter;
+        let key: String = ToString(flat);
+        let own_key: String = DirectMirArrayStorageOwnReadKey(flat);
+        if !MapHas(text, key) || MapGet(text,key) != 1 || MapHas(text, own_key) || MapHas(plain, key) || MapHas(plain, own_key) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}

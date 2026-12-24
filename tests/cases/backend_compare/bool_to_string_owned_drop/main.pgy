@@ -3,12 +3,21 @@
 // literals.
 func Flag(value: Bool) -> String { return ToString(value); }
 
+func Mixed(value: Int) -> String {
+    if value < 0 { return ToString(false); }
+    return ToString(value);
+}
+
 func Main() -> Void {
     var values: Array<String> = [];
     ArrayPush(values, Flag(true));
     ArrayPush(values, Flag(false));
     Log(values[0]);
     Log(values[1]);
+    ArrayPush(values, Mixed(-1));
+    ArrayPush(values, Mixed(42));
+    Log(values[2]);
+    Log(values[3]);
     ArrayDropOwnedStrings(values);
     Log("dropped");
 }

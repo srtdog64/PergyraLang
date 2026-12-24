@@ -644,6 +644,7 @@ src/self_hosted/compiler/direct_mir/direct_mir_routine_param_fact_owner.pgy | Di
 src/self_hosted/compiler/direct_mir/direct_mir_routine_parameter_set_fact_owner.pgy | DirectMirRoutineParameterSetFact | mir.execution_graph | projection
 src/self_hosted/compiler/direct_mir/direct_mir_routine_signature_fact_owner.pgy | direct_mir_routine_signature_schema_owner.pgy | mir.generic_specialization | bridge
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_collection_operation_fact_owner.pgy | DirectMirScalarCfgCCollectionOperationEmission | projection.direct_mir_scalar_cfg_graph_plan | projection
+src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_current_backing_fact_owner.pgy | DirectMirCurrentBackingPlanFacts | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy | DirectMirScalarCfgGraphPlan | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_collection_operation_fact_owner.pgy | DirectMirScalarCfgLlvmCollectionOperationEmission | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_fact_owner.pgy | DirectMirScalarCfgProgramExtensionFact | projection.direct_mir_scalar_cfg_graph_plan | projection

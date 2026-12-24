@@ -1,0 +1,61 @@
+// Existing shared operation vetoes: no permission is issued by this scan.
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
+import "../../mir/local_ref_identity_owner.pgy";
+
+func DirectMirArrayStorageOperationVetoes(ref plan: DirectMirScalarCfgGraphPlan, inout blocked: Array<Bool>) -> Void {
+    var flat: Int = 0;
+    // Array value definitions without a local identity cannot establish that
+    // a caller descriptor was not rebound through an unmodelled SSA target.
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.parameter_counts) {
+        var operation: Int = plan.routines.operation_starts[routine];
+        var end: Int = operation + plan.routines.operation_counts[routine];
+        var unknown_definition: Bool = false;
+        var unknown_record_definition: Bool = false;
+        while operation < end {
+            let result: Int = plan.operation_result_values[operation];
+            if result >= 0 && plan.value_local_rows[result] < 0 && IsSome(SemanticArrayElementType(plan.value_types[result])) {
+                unknown_definition = true;
+            }
+            if result >= 0 && plan.value_local_rows[result] < 0 &&
+                DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.value_types[result]) >= 0 {
+                unknown_record_definition = true;
+            }
+            // A formal the routine binds again is read through a local row.
+            if result >= 0 && plan.value_local_rows[result] >= 0 {
+                let rebound: Int = SelfMirLocalRefParameterOrdinalForOwner(
+                    plan.local_ref_value_ids[plan.value_local_rows[result]], plan.routines.source_syntax_ids[routine]);
+                if rebound >= 0 { blocked[plan.routines.parameter_starts[routine] + rebound] = true; }
+            }
+            // An own formal any operation targets is retired by its callee.
+            if plan.operation_left_locals[operation] == -1 && plan.operation_right_locals[operation] >= 0 &&
+                plan.operation_right_locals[operation] < plan.routines.parameter_counts[routine] &&
+                plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] +
+                    plan.operation_right_locals[operation]] == "owner-handle" {
+                blocked[plan.routines.parameter_starts[routine] + plan.operation_right_locals[operation]] = true;
+            }
+            // A push, set or pop on a by-value parameter changes the caller's
+            // descriptor in place; a value-result parameter copies it back.
+            let target_parameter: Int = plan.operation_right_locals[operation];
+            if DirectMirScalarProgramArrayMutationKind(plan.operation_kinds[operation]) &&
+                plan.operation_left_locals[operation] == -1 && target_parameter >= 0 &&
+                target_parameter < plan.routines.parameter_counts[routine] &&
+                !DirectMirScalarProgramParameterValueResultAt(plan, routine, target_parameter) {
+                blocked[plan.routines.parameter_starts[routine] + target_parameter] = true;
+            }
+            operation = operation + 1;
+        }
+        // An unmodelled record value may alias a record parameter's storage.
+        if unknown_definition || unknown_record_definition {
+            flat = plan.routines.parameter_starts[routine]; end = flat + plan.routines.parameter_counts[routine];
+            while flat < end {
+                blocked[flat] = blocked[flat] || unknown_definition ||
+                    DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.routines.parameter_types[flat]) >= 0;
+                flat = flat + 1;
+            }
+        }
+        routine = routine + 1;
+    }
+}

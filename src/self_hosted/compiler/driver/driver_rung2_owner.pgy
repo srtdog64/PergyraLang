@@ -11,6 +11,7 @@ import "../../semantic/ast_body_type_bundle_admission_receipt_owner.pgy";
 import "../../semantic/public_diagnostic_receipt_owner.pgy";
 import "../../semantic/transaction_lowering_admission_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
+import "../../mir_lower/machine_layer_current_backing_owner.pgy";
 import "../../mir_lower/program_lower.pgy";
 import "../../mir_lower/expression_graph_fact_owner.pgy";
 import "../../mir_lower/assignment_binding_mode_fact_owner.pgy";
@@ -463,12 +464,13 @@ func CompileSourceToCVerified(
             false
         );
     let json: String = DriverRung2MirProjectionJson(projection, false);
-    return CompileMirJsonTextToCForTargetVerifiedObserved(
-        json, machine_declaration,
-        CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection()),
-        false,
-        DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource()
-    );
+    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine_declaration);
+    if !IsSome(admitted_opt) { Die("verified source MIR admission rejected"); }
+    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { Die("verified source backing receipt rejected"); }
+    return CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(admitted,
+        CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection()),false,
+        DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource());
 }
 
 func CompileMirJsonToCVerified(

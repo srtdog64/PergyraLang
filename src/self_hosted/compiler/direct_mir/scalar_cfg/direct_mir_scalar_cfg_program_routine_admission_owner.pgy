@@ -155,6 +155,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
     // instruction admission; their flags must agree with the owned CFG edges.
     let reachable: Array<Int> = MirRoutineGraphDistances(
         input.index.block_succ_true, input.index.block_succ_false, 0);
+    let result_lookup: MirRoutineResultLookup = MirRoutineResultLookupBuild(input.index, true);
     var block: Int = 0;
     while block < ArrayLength(input.index.block_starts) {
         if input.index.block_reachable[block] != (reachable[block] >= 0) {
@@ -271,7 +272,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 if DirectMirReceiverFieldPhiReady(signature, logical_record, input.index,
                         input.use_facts, global_row, local_instruction, locals.value_names) { instruction_row = instruction_row + 1; continue; }
                 operations = DirectMirScalarCfgProgramOperationsAppendPhi(
-                    operations, input.index, admitted, input.use_facts, routine_row,
+                    operations, input.index, result_lookup, admitted, input.use_facts, routine_row,
                     block, instruction_row, locals, types, logical_record,
                     payload_free_enum, referenced_enum,
                     value_offset, block_offset);

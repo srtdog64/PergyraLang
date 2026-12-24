@@ -1,25 +1,26 @@
 // LLVM control-flow projection for the right operand of `&&`, `||` and `??`,
 // which may not be evaluated.
-
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
-
 struct DirectMirScalarProgramLlvmShortCircuit {
     let matched: Bool;
     let valid: Bool;
     let instructions: String;
 }
-
 func DirectMirScalarProgramLlvmExpressionChunksJoin(
     chunks: Array<String>
 ) -> String {
-    var output: String = "";
+    if ArrayLength(chunks) == 0 { return ""; }
+    let allocator: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(1);
     var row: Int = 0;
     while row < ArrayLength(chunks) {
-        output = Concat(output, chunks[row]);
+        TextBuilderAppend(output, chunks[row]);
         row = row + 1;
     }
-    return output;
+    let result: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    return result;
 }
 
 func DirectMirScalarProgramExpressionSubtreeStart(
@@ -122,17 +123,20 @@ func DirectMirScalarProgramLlvmRightWhenNeeded(
     let entry_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "entry");
     let right_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "right");
     let merge_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "merge");
-    var right_instructions: String = "";
+    let right_allocator: Allocator = AllocatorResult();
+    let right_output: TextBuilder = TextBuilderNew(1);
     var right_exit_label: String = right_label;
     var row: Int = right_start;
     while row <= right_node {
-        right_instructions = Concat(right_instructions, chunks[row - graph_start]);
+        TextBuilderAppend(right_output, chunks[row - graph_start]);
         ArraySet(chunks, row - graph_start, "");
         if DirectMirScalarProgramLlvmNeedsShortCircuit(expressions, row, graph_start) {
             right_exit_label = DirectMirScalarProgramLlvmShortLabel(expression_row, row, "merge");
         }
         row = row + 1;
     }
+    let right_instructions: String = TextBuilderFinish(right_output, right_allocator);
+    AllocatorDestroy(right_allocator);
     var true_label: String = right_label;
     var false_label: String = merge_label;
     if stops {

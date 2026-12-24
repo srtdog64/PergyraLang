@@ -57,13 +57,14 @@ func DriverSourceMirProjectionFromAdmittedRequest(
     return projection;
 }
 
-func DriverSourceMirProducePayloadAdmitted(
+func DriverSourceMirProducePayloadAdmittedWithBacking(
     subject_identity: String,
     topology_identity: String,
     source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    request: DriverSourceMirRequest
+    request: DriverSourceMirRequest, inout current: SelfMirRequiredMapBackingProjection
 ) -> DriverSourceMirPayloadAdmission with caps io_read {
+    if current.source_digest != 0 || current.source_graph_count != 0 || current.collection_digest != 0 || ArrayLength(current.rows) != 0 { Die("source MIR requires an empty current backing carrier"); }
     let request_diagnostic: String = DriverSourceMirRequestDiagnostic(
         subject_identity, topology_identity, source_path, request
     );
@@ -94,6 +95,7 @@ func DriverSourceMirProducePayloadAdmitted(
             )
         );
     }
+    current = SelfMirRequiredMapBackingProjectionOwnedCopy(projection.required_map_backing);
     return DriverSourceMirPayloadAdmitted(
         DriverSourceMirPayloadReceipt(
             DriverSourceMirExecutionOutcomeSchema(),
@@ -102,6 +104,18 @@ func DriverSourceMirProducePayloadAdmitted(
             payload
         )
     );
+}
+
+func DriverSourceMirProducePayloadAdmitted(
+    subject_identity: String,
+    topology_identity: String,
+    source_path: String,
+    machine_declaration: SelfHostMachineLayerDeclaration,
+    request: DriverSourceMirRequest
+) -> DriverSourceMirPayloadAdmission with caps io_read {
+    var unused_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+    return DriverSourceMirProducePayloadAdmittedWithBacking(subject_identity, topology_identity,
+        source_path, machine_declaration, request, unused_backing);
 }
 
 subject DriverSourceMirExecution {

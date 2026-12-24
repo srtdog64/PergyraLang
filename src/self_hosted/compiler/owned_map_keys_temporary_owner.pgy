@@ -1,0 +1,48 @@
+// Only the direct, single-use length observer may retire a primitive key snapshot.
+// Runtime MapKeys allocates independent Long/Bool storage with the default allocator.
+// Named values, multiple consumers and nested String key ownership are not admitted here.
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
+
+func DirectMirOwnedMapKeysLengthRetirementType(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int,
+    ref users: Array<Int>
+) -> String {
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprArrayStringLength() ||
+        expressions.node_types[node] != "Int" { return ""; }
+    let start: Int = expressions.graph_starts[graph];
+    let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+    if !operands.valid || operands.count != 1 { return ""; }
+    let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, 0);
+    if child < start || child >= node || child != expressions.node_lefts[node] ||
+        child == expressions.graph_roots[graph] || users[child - start] != 1 ||
+        expressions.node_kinds[child] != DirectMirScalarProgramExprMapKeys() ||
+        !DirectMirScalarProgramHashMapNodeReady(expressions, child) { return ""; }
+    var ordinal: Int = -1;
+    if DirectMirExpressionSingleConsumer(expressions, graph, child, ordinal) != node || ordinal != 0 { return ""; }
+    let rows: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(expressions, child);
+    if ArrayLength(rows) != 1 || rows[0] < start || rows[0] >= child { return ""; }
+    let map_abi: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(expressions.node_types[rows[0]]);
+    if !map_abi.ok { return ""; }
+    if map_abi.key_type == "Long" && expressions.node_types[child] == "Array<Long>" { return "Long"; }
+    if map_abi.key_type == "Bool" && expressions.node_types[child] == "Array<Bool>" { return "Bool"; }
+    return "";
+}
+
+func DirectMirOwnedMapKeysLengthCValue(key_type: String, left: String, fallback: String) -> String {
+    if key_type == "Long" {
+        return "({ pgy_al pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.len; free(pgy_keys_snapshot.data); pgy_key_count; })";
+    }
+    if key_type == "Bool" {
+        return "({ pgy_ab pgy_keys_snapshot = (" + left + "); long long pgy_key_count = pgy_keys_snapshot.length; free(pgy_keys_snapshot.data); pgy_key_count; })";
+    }
+    return Concat("", fallback);
+}
+
+func DirectMirOwnedMapKeysLengthLlvmRelease(key_type: String, left: String, result: String) -> String {
+    var layout: String = "";
+    if key_type == "Long" { layout = "%pgy.array.long"; }
+    if key_type == "Bool" { layout = "%pgy.array.bool"; }
+    if layout == "" { return ""; }
+    return "  " + result + ".keys.data = extractvalue " + layout + " " + left + ", 0\n  call void @free(ptr " + result + ".keys.data)\n";
+}

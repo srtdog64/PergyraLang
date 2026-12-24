@@ -118,6 +118,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
     let ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact =
         DirectMirScalarProgramCollectionOwnershipTransitionFactSealOrDie(DirectMirArrayStringCallFillsAdmitted(
             routine_state.collection_ownership, routine_state.storage, routine_state.expressions, callables));
+    let backing_identities: DirectMirCurrentBackingRoutineIdentities = DirectMirCurrentBackingCaptureIdentities(admitted, route.routine_instances, partition);
     let preparation: DirectMirScalarCfgProgramExtensionPreparation = DirectMirScalarCfgProgramExtensionPreparationFromOwners(
             admitted, route, callables, routine_state.storage, ownership,
             routine_state.expressions);
@@ -136,7 +137,7 @@ func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAd
     let types: DirectMirScalarCfgValueTypePlan = value_plans.types;
     let partition_digest: Int = partition.digest;
     return DirectMirScalarCfgSealGraphPlan(
-        admitted, partition, partition_digest, locals, types,
+        admitted, backing_identities, partition, partition_digest, locals, types,
         routine_state.storage.blocks.succ_true, routine_state.storage.blocks.succ_false,
         routine_state.storage.blocks.operation_starts, routine_state.storage.blocks.operation_counts,
         routine_state.storage.blocks.condition_kinds, routine_state.storage.blocks.condition_left_values,

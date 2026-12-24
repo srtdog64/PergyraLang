@@ -1,7 +1,6 @@
 // Stable identity of one target-neutral scalar CFG plan.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_cfg_graph_receipt_identity_owner.pgy";
-
 func DirectMirScalarCfgGraphPlanDigest(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Int {
@@ -60,7 +59,7 @@ func DirectMirScalarCfgGraphPlanDigest(
     hash = DirectMirScalarCfgGraphReceiptDigestTail(hash, plan);
     hash = DirectMirScalarCfgDeferredOperationSetDigest(hash, plan.deferred_operations);
     hash = DirectMirCfgHashInt(hash, plan.string_concat_runtime_call_abi_id);
-    hash = DirectMirCfgHashInt(hash, plan.program.digest);
+    hash = DirectMirCurrentBackingPlanDigest(DirectMirCfgHashInt(hash, plan.program.digest), plan.current_required_backing);
     return DirectMirCfgBoundedDigest(hash);
 }
 func DirectMirScalarCfgGraphPlanDigestMatches(
@@ -96,6 +95,6 @@ func DirectMirScalarCfgGraphPlanWithDigest(
         plan.operation_phi_counts, plan.phi_predecessor_blocks,
         plan.phi_incoming_values, plan.range_iterations, plan.deferred_operations,
         plan.string_concat_runtime_call_abi_id, plan.program, plan.member_modes,
-        plan.string_results
+        plan.string_results, plan.current_required_backing
     );
 }

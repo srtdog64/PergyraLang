@@ -6,6 +6,7 @@ import "../../target_capability_owner.pgy";
 import "direct_mir_scalar_cfg_range_iteration_owner.pgy";
 import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
 import "direct_mir_scalar_cfg_hash_owner.pgy";
+import "direct_mir_scalar_cfg_current_backing_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_fact_owner.pgy";
 import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
 import "direct_mir_scalar_cfg_op_code_owner.pgy";
@@ -72,6 +73,7 @@ struct DirectMirScalarCfgGraphPlan {
     var member_modes: DirectMirOwnedMemberModePlan;
     // Derived at the seal from the rows above; not part of the digest.
     var string_results: DirectMirScalarProgramStringResultProvenance;
+    var current_required_backing: DirectMirCurrentBackingPlanFacts;
 }
 
 // The plan of a program the route refuses: never ready, sealed or emitted.
@@ -91,9 +93,9 @@ func DirectMirScalarCfgGraphPlanRefused() -> DirectMirScalarCfgGraphPlan {
         ints, ints, ints, ints, ints, ints, strings, strings, ints, ints, ints, ints,
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(), 0,
         DirectMirScalarCfgProgramExtensionFactEmpty(),
-        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty());
+        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty());
 }
 
 func DirectMirScalarCfgGraphPlanSchema() -> String {
-    return "pgy.selfhost.direct-mir-scalar-cfg-graph-plan.v83";
+    return "pgy.selfhost.direct-mir-scalar-cfg-graph-plan.v84";
 }

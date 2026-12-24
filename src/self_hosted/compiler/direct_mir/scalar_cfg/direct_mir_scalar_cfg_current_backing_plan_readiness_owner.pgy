@@ -1,0 +1,131 @@
+// Replay the normalized side of each source-owned proof attachment.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+
+func DirectMirCurrentBackingGraphUseReady(ref plan: DirectMirScalarCfgGraphPlan,
+    r: Int, graph: Int, required: Int) -> Bool {
+    var use_count: Int = 0; var i: Int = 0;
+    while i < ArrayLength(plan.program.operation_expression_rows) {
+        if plan.program.operation_secondary_expression_rows[i] == graph { return false; }
+        if plan.program.operation_expression_rows[i] == graph {
+            if required != 1 || i < plan.routines.operation_starts[r] ||
+                i >= plan.routines.operation_starts[r] + plan.routines.operation_counts[r] ||
+                plan.operation_kinds[i] != DirectMirScalarCfgOpExpressionDefinition() ||
+                plan.program.operation_secondary_expression_rows[i] != -1 { return false; }
+            use_count = use_count + 1;
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(plan.program.block_return_expression_rows) {
+        if plan.program.block_condition_expression_rows[i] == graph { return false; }
+        if plan.program.block_return_expression_rows[i] == graph {
+            if required != 0 || i < plan.routines.block_starts[r] ||
+                i >= plan.routines.block_starts[r] + plan.routines.block_counts[r] { return false; }
+            use_count = use_count + 1;
+        }
+        i = i + 1;
+    }
+    return use_count == 1;
+}
+func DirectMirCurrentBackingNormalizedGraph(ref facts: DirectMirScalarProgramExpressionSet, global: Int) -> Int {
+    var found: Int = -1; var i: Int = 0;
+    while i < ArrayLength(facts.graph_global_rows) {
+        if facts.graph_global_rows[i] == global {
+            if found >= 0 { return -1; }
+            found = i;
+        }
+        i = i + 1;
+    }
+    return found;
+}
+func DirectMirCurrentBackingUniqueParameterNode(ref facts: DirectMirScalarProgramExpressionSet,
+    graph: Int) -> Int {
+    var found: Int = -1;
+    var i: Int = facts.graph_starts[graph];
+    let end: Int = i + facts.graph_counts[graph];
+    while i < end {
+        if facts.node_kinds[i] == DirectMirScalarProgramExprParameter() {
+            if found >= 0 || facts.node_parameter_ordinals[i] != 0 ||
+                facts.node_types[i] != "Array<String>" { return -1; }
+            found = i;
+        }
+        i = i + 1;
+    }
+    return found;
+}
+func DirectMirCurrentBackingNormalizedRootReady(ref facts: DirectMirScalarProgramExpressionSet,
+    ref row: DirectMirCurrentBackingPlanRow, target: Int) -> Bool {
+    let graph: Int = row.normalized_graph;
+    let root: Int = facts.graph_roots[graph];
+    let arguments: DirectMirScalarProgramArgumentView =
+        DirectMirScalarProgramArgumentViewFromNode(facts, root);
+    if !arguments.valid { return false; }
+    if row.required == 0 {
+        if facts.node_kinds[root] != DirectMirScalarProgramExprMapHas() ||
+            arguments.count != 2 || row.dependency_flat != -1 { return false; }
+        let key: Int = DirectMirScalarProgramArgumentViewAt(facts, arguments, 1);
+        return key >= facts.graph_starts[graph] && key < root &&
+            facts.node_kinds[key] == DirectMirScalarProgramExprArrayStringIndex() &&
+            facts.node_lefts[key] == row.normalized_parameter_node;
+    }
+    return target >= 0 && facts.node_kinds[root] == DirectMirScalarProgramExprDirectCall() &&
+        facts.node_callable_rows[root] == target && arguments.count == 1 &&
+        DirectMirScalarProgramArgumentViewAt(facts, arguments, 0) == row.normalized_parameter_node;
+}
+func DirectMirCurrentBackingPlanReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    let count: Int = ArrayLength(plan.current_required_backing.rows);
+    if count == 0 {
+        return plan.current_required_backing.source_digest == 0 &&
+            plan.current_required_backing.source_graph_count == 0 &&
+            plan.current_required_backing.collection_digest == 0;
+    }
+    if plan.current_required_backing.source_digest <= 0 ||
+        plan.current_required_backing.source_graph_count <= 0 ||
+        plan.current_required_backing.collection_digest < 0 { return false; }
+    var i: Int = 0;
+    while i < count {
+        let row: DirectMirCurrentBackingPlanRow =
+            DirectMirCurrentBackingPlanOwnedRowAt(plan.current_required_backing, i);
+        let r: Int = row.routine_ordinal; let flat: Int = row.flat_parameter;
+        let g: Int = row.normalized_graph;
+        if r < 0 || r >= ArrayLength(plan.routines.roles) || row.routine_id <= 0 ||
+            row.formal_id <= 0 || row.instruction_id < 0 || row.global_row < 0 ||
+            row.lane != 0 || row.graph_digest <= 0 || row.source_leaf_offset < 0 ||
+            (row.required != 0 && row.required != 1) || row.mask != 0 || row.array_preserved != 3 ||
+            flat < 0 || flat >= ArrayLength(plan.routines.parameter_types) ||
+            plan.routines.source_syntax_ids[r] != row.routine_id ||
+            plan.routines.instance_keys[r] != "" || plan.routines.parameter_counts[r] != 1 ||
+            plan.routines.receiver_carriages[r] != "none" || plan.routines.receiver_owner_rows[r] != -1 ||
+            plan.routines.receiver_erasures[r] ||
+            plan.routines.parameter_starts[r] != flat ||
+            plan.routines.parameter_types[flat] != "Array<String>" ||
+            plan.routines.parameter_carriages[flat] != "value" ||
+            plan.routines.parameter_flow_masks[flat] != 0 ||
+            plan.routines.parameter_array_preserved[flat] != 3 ||
+            g < 0 || g >= ArrayLength(plan.program.expressions.graph_roots) ||
+            DirectMirCurrentBackingNormalizedGraph(plan.program.expressions, row.global_row) != g ||
+            row.normalized_parameter_node < 0 ||
+            DirectMirCurrentBackingUniqueParameterNode(plan.program.expressions, g) != row.normalized_parameter_node ||
+            !DirectMirCurrentBackingGraphUseReady(plan, r, g, row.required) { return false; }
+        var j: Int = 0; var target: Int = -1; var demanded: Bool = false;
+        while j < count {
+            if j != i && (plan.current_required_backing.rows[j].formal_id == row.formal_id ||
+                plan.current_required_backing.rows[j].flat_parameter == flat ||
+                plan.current_required_backing.rows[j].normalized_graph == g ||
+                plan.current_required_backing.rows[j].global_row == row.global_row) { return false; }
+            if row.required == 0 && plan.current_required_backing.rows[j].required == 1 &&
+                plan.current_required_backing.rows[j].dependency_flat == flat { demanded = true; }
+            if row.required == 1 && plan.current_required_backing.rows[j].flat_parameter == row.dependency_flat &&
+                plan.current_required_backing.rows[j].required == 0 {
+                if target >= 0 { return false; }
+                target = plan.current_required_backing.rows[j].routine_ordinal;
+            }
+            j = j + 1;
+        }
+        if row.required == 0 && !demanded { return false; }
+        if !DirectMirCurrentBackingNormalizedRootReady(plan.program.expressions, row, target) { return false; }
+        i = i + 1;
+    }
+    return true;
+}

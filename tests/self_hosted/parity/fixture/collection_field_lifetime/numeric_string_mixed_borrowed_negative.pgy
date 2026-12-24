@@ -1,0 +1,10 @@
+// One freeable Int conversion does not prove another, borrowed String return.
+func MakeString(value: Int, text: String) -> String {
+    if value < 0 { return ToString(text); }
+    return ToString(value);
+}
+func Main() -> Void {
+    var values: Array<String> = [];
+    ArrayPush(values, MakeString(42, "static"));
+    ArrayDropOwnedStrings(values);
+}

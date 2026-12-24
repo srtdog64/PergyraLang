@@ -14,6 +14,8 @@
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "direct_mir_record_formal_loan_owner.pgy";
 import "direct_mir_array_storage_read_proof_owner.pgy";
+import "direct_mir_array_current_backing_selection_owner.pgy";
+import "direct_mir_array_storage_operation_veto_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_hashmap_expression_location_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
@@ -44,12 +46,21 @@ func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> 
 // only the forwarding routine's descriptor, not the one its caller holds.
 func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraphPlan,
     string_elements: Bool, value_result_changes: Bool, text_loans: Bool) -> HashMap<String, Int> {
+    return DirectMirArrayStoragePreservingParametersWithCurrentPolicy(plan,string_elements,value_result_changes,text_loans,true);
+}
+func DirectMirArrayStoragePreservingParametersWithCurrentPolicy(ref plan: DirectMirScalarCfgGraphPlan,
+    string_elements: Bool, value_result_changes: Bool, text_loans: Bool, use_current: Bool) -> HashMap<String, Int> {
+    var current: DirectMirArrayCurrentBackingSelection = DirectMirArrayCurrentBackingSelectionFor(
+        plan,use_current && string_elements && !value_result_changes && text_loans);
     var proved: HashMap<String, Int> = MapNew();
     var owners: Array<Int> = [];
     DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
     var owner_graph: Int = 0;
     while owner_graph < ArrayLength(owners) {
-        if owners[owner_graph] == -2 { return proved; }
+        if owners[owner_graph] == -2 {
+            if ArrayLength(current.nodes) != 0 { Die("current backing graph owner is ambiguous"); }
+            return proved;
+        }
         owner_graph = owner_graph + 1;
     }
     var blocked: Array<Bool> = []; var walked: Array<Bool> = []; var node_parameters: Array<Int> = [];
@@ -79,6 +90,7 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
                     ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { ok = false; break; }
                 parameter = plan.routines.parameter_starts[routine] + ordinal;
                 if plan.program.expressions.node_types[node] != plan.routines.parameter_types[parameter] { ok = false; break; }
+                parameter = DirectMirArrayCurrentBackingParameterForLegacy(current,parameter,node);
             }
             ArrayPush(node_parameters, parameter);
             let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(
@@ -137,58 +149,10 @@ func DirectMirArrayStoragePreservingParameters(ref plan: DirectMirScalarCfgGraph
         }
         graph = graph + 1;
     }
-    // Array value definitions without a local identity cannot establish that
-    // a caller descriptor was not rebound through an unmodelled SSA target.
-    var routine: Int = 0;
-    while ok && routine < ArrayLength(plan.routines.parameter_counts) {
-        var operation: Int = plan.routines.operation_starts[routine];
-        var end: Int = operation + plan.routines.operation_counts[routine];
-        var unknown_definition: Bool = false;
-        var unknown_record_definition: Bool = false;
-        while operation < end {
-            let result: Int = plan.operation_result_values[operation];
-            if result >= 0 && plan.value_local_rows[result] < 0 && IsSome(SemanticArrayElementType(plan.value_types[result])) {
-                unknown_definition = true;
-            }
-            if result >= 0 && plan.value_local_rows[result] < 0 &&
-                DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.value_types[result]) >= 0 {
-                unknown_record_definition = true;
-            }
-            // A formal the routine binds again is read through a local row.
-            if result >= 0 && plan.value_local_rows[result] >= 0 {
-                let rebound: Int = SelfMirLocalRefParameterOrdinalForOwner(
-                    plan.local_ref_value_ids[plan.value_local_rows[result]], plan.routines.source_syntax_ids[routine]);
-                if rebound >= 0 { blocked[plan.routines.parameter_starts[routine] + rebound] = true; }
-            }
-            // An own formal any operation targets is retired by its callee.
-            if plan.operation_left_locals[operation] == -1 && plan.operation_right_locals[operation] >= 0 &&
-                plan.operation_right_locals[operation] < plan.routines.parameter_counts[routine] &&
-                plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] +
-                    plan.operation_right_locals[operation]] == "owner-handle" {
-                blocked[plan.routines.parameter_starts[routine] + plan.operation_right_locals[operation]] = true;
-            }
-            // A push, set or pop on a by-value parameter changes the caller's
-            // descriptor in place; a value-result parameter copies it back.
-            let target_parameter: Int = plan.operation_right_locals[operation];
-            if DirectMirScalarProgramArrayMutationKind(plan.operation_kinds[operation]) &&
-                plan.operation_left_locals[operation] == -1 && target_parameter >= 0 &&
-                target_parameter < plan.routines.parameter_counts[routine] &&
-                !DirectMirScalarProgramParameterValueResultAt(plan, routine, target_parameter) {
-                blocked[plan.routines.parameter_starts[routine] + target_parameter] = true;
-            }
-            operation = operation + 1;
-        }
-        // An unmodelled record value may alias a record parameter's storage.
-        if unknown_definition || unknown_record_definition {
-            flat = plan.routines.parameter_starts[routine]; end = flat + plan.routines.parameter_counts[routine];
-            while flat < end {
-                blocked[flat] = blocked[flat] || unknown_definition ||
-                    DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, plan.routines.parameter_types[flat]) >= 0;
-                flat = flat + 1;
-            }
-        }
-        routine = routine + 1;
+    if ok { DirectMirArrayStorageOperationVetoes(plan,blocked); }
+    if !DirectMirArrayCurrentBackingObservationReady(current,blocked,ok) {
+        Die("current backing proof conflicts with normalized operations");
     }
-    if ok { DirectMirArrayStorageReadProofsFill(plan, sources, targets, blocked, proved); }
+    if ok { DirectMirArrayStorageReadProofsFill(plan, sources, targets, blocked, current, proved); }
     return proved;
 }

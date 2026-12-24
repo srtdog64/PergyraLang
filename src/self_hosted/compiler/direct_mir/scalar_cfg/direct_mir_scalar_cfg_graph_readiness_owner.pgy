@@ -8,6 +8,7 @@ import "direct_mir_scalar_cfg_minimum_plan_shape_owner.pgy";
 import "direct_mir_scalar_cfg_operand_shape_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_program_operation_shape_owner.pgy";
+import "direct_mir_scalar_cfg_current_backing_plan_readiness_owner.pgy";
 func DirectMirScalarCfgGraphPlanReady(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
@@ -219,6 +220,7 @@ func DirectMirScalarCfgGraphPlanFailure(
     if typed != "" { return typed; }
     readiness = DirectMirScalarCfgProgramExtensionReadinessCode(plan, failed_block, exhaustive_code);
     if readiness != 0 { return "program-extension"; }
+    if !DirectMirCurrentBackingPlanReady(plan) { return "current-required-backing"; }
     if !CompilerArtifactIdentityReady(CompilerEmittedCArtifactKind(), plan.revision, plan.digest) ||
         !CompilerArtifactIdentityReady(CompilerEmittedLlvmArtifactKind(), plan.revision, plan.digest) {
         return "artifact-identity";
