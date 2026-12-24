@@ -1,0 +1,28 @@
+// prints one|9
+// leaves 1484/43
+struct Inner {
+    ids: Array<Int>;
+    name: String;
+}
+
+enum Shape { Blank, Line(Int) }
+
+struct Bag {
+    part: Array<String>;
+    pad: Array<Int>;
+}
+
+func Out(ref b: Bag) -> Bag {
+    return Clone(b);
+}
+
+func Main() -> Void {
+    var r: Bag = Bag([Concat("o", "ne")], [9]);
+    let c: Bag = Out(r);
+    for i in 0..40 {
+        ArrayPush(r.part, ToString(i));
+    }
+    ArrayPush(r.pad, 1);
+    Log(c.part[0]);
+    Log(c.pad[0]);
+}

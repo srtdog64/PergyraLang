@@ -1,0 +1,19 @@
+// A Clone returns the vessel of a record by value, so both records would
+// hold one array.
+// unproduced borrow_boundary_escape
+vessel Session {
+    ids: Array<Int>;
+}
+struct Holder {
+    session: Session;
+    tag: String;
+}
+func Copy(ref holder: Holder) -> Holder {
+    return Clone(holder);
+}
+func Main() -> Void {
+    var a: Holder = Holder(Session([1]), StringConcat("t", ""));
+    let b: Holder = Copy(a);
+    for i in 0..100 { ArrayPush(a.session.ids, i); }
+    Log(b.session.ids[0]);
+}

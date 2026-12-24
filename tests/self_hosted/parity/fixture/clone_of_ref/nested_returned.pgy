@@ -1,0 +1,25 @@
+// prints 1|t1|n1
+// leaves 46/4
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+struct Outer {
+    box: Box;
+    tags: Array<String>;
+}
+
+func Copy(ref x: Outer) -> Outer {
+    return Clone(x);
+}
+
+func Main() -> Void {
+    var a: Outer = Outer(Box([1], Concat("n", "1")), [Concat("t", "1")]);
+    let b: Outer = Copy(a);
+    ArrayPush(a.box.items, 2);
+    ArraySet(a.tags, 0, "z");
+    Log(ArrayLength(b.box.items));
+    Log(b.tags[0]);
+    Log(b.box.name);
+}

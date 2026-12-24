@@ -1,0 +1,19 @@
+// unproduced borrow_boundary_escape
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Same(ref x: Box) -> Box {
+    let c: Box = x;
+    return c;
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    let b: Box = Same(a);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.items));
+    Log(b.name);
+    Log(ArrayLength(a.items));
+}

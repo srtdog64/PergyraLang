@@ -1,0 +1,19 @@
+// prints 1|n1|2
+// leaves 15/3
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Again(ref x: Box) -> Box {
+    return Box(Clone(x.items), x.name);
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    let b: Box = Again(a);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.items));
+    Log(b.name);
+    Log(ArrayLength(a.items));
+}

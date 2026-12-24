@@ -1,0 +1,21 @@
+// prints 2|1
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Grow(inout x: Box) -> Void {
+    ArrayPush(x.items, 4);
+}
+
+func Use(ref x: Box) -> Int {
+    var c: Box = Clone(x);
+    Grow(c);
+    return ArrayLength(c.items);
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    Log(Use(a));
+    Log(ArrayLength(a.items));
+}

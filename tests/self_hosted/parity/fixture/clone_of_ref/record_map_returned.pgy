@@ -1,0 +1,21 @@
+// prints 1|1|a1
+struct Tally {
+    counts: HashMap<String, Int>;
+    name: String;
+}
+
+func Copy(ref x: Tally) -> Tally {
+    return Clone(x);
+}
+
+func Main() -> Void {
+    var counts: HashMap<String, Int> = MapNew();
+    MapSet(counts, "k", 1);
+    var a: Tally = Tally(counts, Concat("a", "1"));
+    let b: Tally = Copy(a);
+    MapSet(a.counts, "k", 2);
+    MapSet(a.counts, "j", 3);
+    Log(MapGet(b.counts, "k"));
+    Log(MapSize(b.counts));
+    Log(b.name);
+}

@@ -51,13 +51,13 @@ func CollectionMemberCaptureSourceProbe(input_path: String) -> Void with caps en
             let normal: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
-                UnwrapOption(function_node), syntax, root, false);
+                UnwrapOption(function_node), syntax, root, false, false);
             if !normal.ready || normal.binding_id != 0 || normal.readonly { Exit(1); }
             ArraySet(resolved, spine.leaf_node, "Unknown");
             let unknown: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
-                UnwrapOption(function_node), syntax, root, false);
+                UnwrapOption(function_node), syntax, root, false, false);
             let signature_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, UnwrapOption(function_node));
             if !IsSome(signature_row) { Exit(2); }
             let owner: Option<String> = SemanticAstFunctionOwnerNameAt(analysis.signatures, UnwrapOption(signature_row));
@@ -66,12 +66,12 @@ func CollectionMemberCaptureSourceProbe(input_path: String) -> Void with caps en
             let nominal: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
-                UnwrapOption(function_node), syntax, root, false);
+                UnwrapOption(function_node), syntax, root, false, false);
             let missing_types: Array<String> = [];
             let missing: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, missing_types, analysis.statements, analysis.expression_surfaces,
-                UnwrapOption(function_node), syntax, root, false);
+                UnwrapOption(function_node), syntax, root, false, false);
             // A nominal implicit field reads the routine's `self` formal storage,
             // exactly as `self.field` does, with that formal's readonly mode.
             let row: Int = UnwrapOption(signature_row);

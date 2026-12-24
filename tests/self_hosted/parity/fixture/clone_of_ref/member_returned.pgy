@@ -1,0 +1,21 @@
+// prints 2|3|1
+// leaves 11/2
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Items(ref x: Box) -> Array<Int> {
+    return Clone(x.items);
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    var b: Array<Int> = Items(a);
+    ArrayPush(a.items, 2);
+    ArrayPush(b, 7);
+    ArrayPush(b, 8);
+    Log(ArrayLength(a.items));
+    Log(ArrayLength(b));
+    Log(b[0]);
+}

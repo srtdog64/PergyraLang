@@ -1,0 +1,14 @@
+// prints 1|1
+func Copy(ref m: HashMap<String, Int>) -> HashMap<String, Int> {
+    return Clone(m);
+}
+
+func Main() -> Void {
+    var a: HashMap<String, Int> = MapNew();
+    MapSet(a, "k", 1);
+    let b: HashMap<String, Int> = Copy(a);
+    MapSet(a, "k", 2);
+    MapSet(a, "j", 3);
+    Log(MapGet(b, "k"));
+    Log(MapSize(b));
+}

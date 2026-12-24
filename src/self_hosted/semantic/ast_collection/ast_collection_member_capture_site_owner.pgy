@@ -10,6 +10,7 @@ struct SemanticAstCollectionMemberCaptureSite {
     ready: Bool;
     expression_id: Int;
     destructure: Bool;
+    cloned: Bool;
 }
 
 func SemanticAstCollectionMemberCaptureSiteForNode(
@@ -18,20 +19,20 @@ func SemanticAstCollectionMemberCaptureSiteForNode(
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     slot: Int, node: Int, root: Int
 ) -> SemanticAstCollectionMemberCaptureSite {
-    let absent: SemanticAstCollectionMemberCaptureSite = SemanticAstCollectionMemberCaptureSite(true, -1, false);
-    let invalid: SemanticAstCollectionMemberCaptureSite = SemanticAstCollectionMemberCaptureSite(false, -1, false);
+    let absent: SemanticAstCollectionMemberCaptureSite = SemanticAstCollectionMemberCaptureSite(true, -1, false, false);
+    let invalid: SemanticAstCollectionMemberCaptureSite = SemanticAstCollectionMemberCaptureSite(false, -1, false, false);
     if slot < 0 || slot / 3 >= ArrayLength(surfaces.node_ids) || node < 0 || node > root { return invalid; }
     let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
     if !IsSome(kind) { return invalid; }
     if UnwrapOption(kind) == AstExpressionNodeArrayElement() {
         let edge: SemanticArrayLiteralElementEdge = SemanticArrayLiteralElementEdgeFromGraph(surfaces.expression_graph, node);
         if !edge.ok { return invalid; }
-        return SemanticAstCollectionMemberCaptureSite(true, edge.element_node, false);
+        return SemanticAstCollectionMemberCaptureSite(true, edge.element_node, false, false);
     }
     if UnwrapOption(kind) == AstExpressionNodeStructFieldBinding() {
         let field: SemanticStructLiteralFieldView = SemanticStructLiteralFieldBindingFromGraph(surfaces.expression_graph, node);
         if !field.ok { return invalid; }
-        return SemanticAstCollectionMemberCaptureSite(true, field.value_node, false);
+        return SemanticAstCollectionMemberCaptureSite(true, field.value_node, false, false);
     }
     if UnwrapOption(kind) == AstExpressionNodeCallArgument() {
         let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, node);
@@ -39,8 +40,9 @@ func SemanticAstCollectionMemberCaptureSiteForNode(
         let field: SemanticAstCollectionConstructorFieldIdentity = SemanticAstCollectionConstructorStorageEscapeField(
             artifact, constructors, locals, inferred_types, surfaces, slot / 3, edge);
         if !field.ok { return invalid; }
-        if field.field_syntax_id > 0 || SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "Clone") {
-            return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false);
+        if field.field_syntax_id > 0 { return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false, false); }
+        if SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "Clone") {
+            return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false, true);
         }
         let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
             signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
@@ -48,7 +50,7 @@ func SemanticAstCollectionMemberCaptureSiteForNode(
             let mode: Option<Int> = SemanticAstFunctionParamModeAt(signatures, target.signature_row, target.ordinal);
             if !IsSome(mode) || UnwrapOption(mode) < 0 || UnwrapOption(mode) > 3 { return invalid; }
             if UnwrapOption(mode) == 1 || UnwrapOption(mode) == 2 {
-                return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false);
+                return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false, false);
             }
             return absent;
         }
@@ -65,7 +67,7 @@ func SemanticAstCollectionMemberCaptureSiteForNode(
         let protocol: SemanticExpressionGraphCollectionCallProtocolFact = SemanticExpressionGraphCollectionCallProtocolFromName(UnwrapOption(name));
         if SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, protocol.operation) &&
             SemanticExpressionGraphCollectionCallStoresValue(protocol) && edge.ordinal == protocol.value_argument_index {
-            return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false);
+            return SemanticAstCollectionMemberCaptureSite(true, edge.argument_node, false, false);
         }
         return absent;
     }
@@ -82,5 +84,5 @@ func SemanticAstCollectionMemberCaptureSiteForNode(
     store = store || (lane == AstExpressionLaneAuxiliary() && statement == TypedAstKindArraySetStmtTag()) ||
         (lane == AstExpressionLaneAtom() && statement == TypedAstKindValueReturnStmtTag());
     if !store { return absent; }
-    return SemanticAstCollectionMemberCaptureSite(true, node, destructure);
+    return SemanticAstCollectionMemberCaptureSite(true, node, destructure, false);
 }

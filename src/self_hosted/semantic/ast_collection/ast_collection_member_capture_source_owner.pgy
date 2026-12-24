@@ -4,13 +4,14 @@
 import "ast_collection_member_capture_provenance_owner.pgy";
 import "../tuple_type_shape_owner.pgy";
 import "ast_collection_member_path_type_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstCollectionMemberCaptureSourceForNode(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref resolved_leaf_types: Array<String>,
     ref statements: SemanticAstStatementFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    function_id: Int, syntax_id: Int, node: Int, destructure: Bool
+    function_id: Int, syntax_id: Int, node: Int, destructure: Bool, cloned: Bool
 ) -> SemanticAstCollectionMemberCaptureSource {
     let none: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSource(true, 0, false);
     let invalid: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSource(false, 0, false);
@@ -41,6 +42,9 @@ func SemanticAstCollectionMemberCaptureSourceForNode(
             SemanticTupleElementTypeFactFrom(UnwrapOption(captured_type), 0).ok;
     }
     if !aggregate { return none; }
+    // Clone only reads a value it copies whole. Of any other type its result
+    // still reaches the argument's storage.
+    if cloned && SemanticAstCollectionCloneCopiesWhole(constructors, UnwrapOption(captured_type), true, 0) { return none; }
     return SemanticAstCollectionMemberCaptureBinding(artifact, signatures, constructors, locals, inferred_types,
         resolved_leaf_types, statements, surfaces, function_id, syntax_id, spine.leaf_node, UnwrapOption(place_kind));
 }

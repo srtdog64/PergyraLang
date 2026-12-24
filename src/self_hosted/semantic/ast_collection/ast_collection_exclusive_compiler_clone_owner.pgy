@@ -9,29 +9,37 @@ import "../ast_nominal_constructor_lookup_owner.pgy";
 import "../array_type_shape_owner.pgy";
 import "../../lib/nominal_field_kind_owner.pgy";
 
-// A compiler Clone of a value of this type copies it whole: the copy shares
-// no storage with the original. This is what the C projection of a compiler
-// Clone copies deeply: a String or physical scalar, an Array of them, an
-// Option of such a value, and a struct or class whose every field is one.
-// An Array of Arrays or of structs, a map and a generic instance are copied
-// only by value, so no landing makes them independent.
-func SemanticAstCollectionExclusiveCloneCopiesWhole(
-    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, depth: Int
+// A String or a physical scalar: the element a deep Array or map copy copies.
+func SemanticAstCollectionCloneCopiesElement(name: String) -> Bool {
+    return name == "String" || name == "Int" || name == "Long" || name == "Bool" || name == "Float" ||
+        name == "Double" || name == "Char";
+}
+
+// Clone of a value of this type copies it whole: the copy shares no storage
+// with the original. This is what every projection of Clone copies deeply: a
+// String or physical scalar, an Array of them, an Option of such a value, a
+// map with such values when `maps` is set, and a struct or class whose every
+// field is one. An Array of Arrays or of structs and a generic instance are
+// copied only by value, and a subject, vessel, zone or world field keeps its
+// identity, so the copy still reaches the original's storage. An enum is not
+// proved here.
+func SemanticAstCollectionCloneCopiesWhole(
+    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, maps: Bool, depth: Int
 ) -> Bool {
     if depth > 16 { return false; }
     let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
     let name: String = canonical.canonical_name;
-    if name == "String" || name == "Int" || name == "Long" || name == "Bool" || name == "Float" ||
-        name == "Double" || name == "Char" { return true; }
+    if SemanticAstCollectionCloneCopiesElement(name) { return true; }
     let element: Option<String> = SemanticArrayElementType(name);
-    if IsSome(element) {
-        let item: String = UnwrapOption(element);
-        return item == "String" || item == "Int" || item == "Long" || item == "Bool" || item == "Float" ||
-            item == "Double" || item == "Char";
-    }
+    if IsSome(element) { return SemanticAstCollectionCloneCopiesElement(UnwrapOption(element)); }
     if StringLength(name) > 8 && StartsWith(name, "Option<") && SourceCharAt(name, StringLength(name) - 1) == ">" {
-        return SemanticAstCollectionExclusiveCloneCopiesWhole(
-            constructors, Substring(name, 7, StringLength(name) - 8), depth + 1);
+        return SemanticAstCollectionCloneCopiesWhole(
+            constructors, Substring(name, 7, StringLength(name) - 8), maps, depth + 1);
+    }
+    if maps && canonical.nominal_base_name == "HashMap" {
+        let map: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(name);
+        return map.ok && ArrayLength(map.actual_type_names) == 2 &&
+            SemanticAstCollectionCloneCopiesElement(map.actual_type_names[1]);
     }
     if name != canonical.nominal_base_name { return false; }
     let row: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, name);
@@ -42,13 +50,20 @@ func SemanticAstCollectionExclusiveCloneCopiesWhole(
     var field: Int = 0;
     while field < constructors.param_counts[UnwrapOption(row)] {
         if constructors.field_kinds[start + field] == NominalFieldKindSubjectSlot() ||
-            !SemanticAstCollectionExclusiveCloneCopiesWhole(
-                constructors, constructors.param_type_names[start + field], depth + 1) {
+            !SemanticAstCollectionCloneCopiesWhole(
+                constructors, constructors.param_type_names[start + field], maps, depth + 1) {
             return false;
         }
         field = field + 1;
     }
     return true;
+}
+
+// The types a compiler Clone lands on. A map keeps the refusal it has.
+func SemanticAstCollectionExclusiveCloneCopiesWhole(
+    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, depth: Int
+) -> Bool {
+    return SemanticAstCollectionCloneCopiesWhole(constructors, type_name, false, depth);
 }
 
 func SemanticAstCollectionExclusiveCompilerCloneCount(

@@ -1,0 +1,21 @@
+// unproduced borrow_boundary_escape
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Pick(ref x: Box, copy: Bool) -> Box {
+    if copy {
+        return Clone(x);
+    }
+    return x;
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    let b: Box = Pick(a, true);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.items));
+    Log(b.name);
+    Log(ArrayLength(a.items));
+}

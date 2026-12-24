@@ -1,0 +1,20 @@
+// prints 1|n1|2
+// leaves 11/2
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Copy(ref x: Box) -> Box {
+    let c: Box = Clone(x);
+    return c;
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    let b: Box = Copy(a);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.items));
+    Log(b.name);
+    Log(ArrayLength(a.items));
+}

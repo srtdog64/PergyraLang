@@ -1,0 +1,24 @@
+// prints 2|1|n1
+// leaves 29/6
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+struct Two {
+    left: Box;
+    right: Box;
+}
+
+func Twice(ref x: Box) -> Two {
+    return Two(Clone(x), Clone(x));
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    var b: Two = Twice(a);
+    ArrayPush(b.left.items, 5);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.left.items));
+    Log(ArrayLength(b.right.items));
+    Log(b.right.name);
+}

@@ -1,0 +1,17 @@
+// prints l1|1|l1
+class Tag {
+    let label: String;
+    let ids: Array<Int>;
+}
+
+func Copy(ref x: Tag) -> Tag {
+    return Clone(x);
+}
+
+func Main() -> Void {
+    let a: Tag = Tag(Concat("l", "1"), [1]);
+    let b: Tag = Copy(a);
+    Log(b.label);
+    Log(ArrayLength(b.ids));
+    Log(a.label);
+}

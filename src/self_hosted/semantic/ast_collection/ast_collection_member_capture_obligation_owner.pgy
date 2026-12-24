@@ -44,7 +44,7 @@ func SemanticAstCollectionMemberCaptureObligationAt(
     let value_store: Bool = slot % 3 == AstExpressionLaneValue() && (IsSome(declared) || assignment);
     let source: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
         artifact, signatures, constructors, locals, inferred_types, resolved_leaf_types,
-        statements, surfaces, function_id, syntax, site.expression_id, site.destructure);
+        statements, surfaces, function_id, syntax, site.expression_id, site.destructure, site.cloned);
     if !source.ready { return SemanticAstCollectionMemberCaptureWitness(false, witness.syntax_id, witness.expression_id); }
     if source.binding_id <= 0 || (!source.readonly &&
             !SemanticAstCollectionMemberReadonlyCaptureContains(readonly_origins, source.binding_id)) { return witness; }

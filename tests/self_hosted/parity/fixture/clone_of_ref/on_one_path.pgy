@@ -1,0 +1,24 @@
+// prints 1|n1|2|new
+// leaves 11/2
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Pick(ref x: Box, copy: Bool) -> Box {
+    if copy {
+        return Clone(x);
+    }
+    return Box([5], "new");
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    let b: Box = Pick(a, true);
+    ArrayPush(a.items, 2);
+    Log(ArrayLength(b.items));
+    Log(b.name);
+    Log(ArrayLength(a.items));
+    let c: Box = Pick(a, false);
+    Log(c.name);
+}

@@ -1,0 +1,18 @@
+// prints 2|1
+// leaves 11/2
+struct Box {
+    items: Array<Int>;
+    name: String;
+}
+
+func Count(ref x: Box) -> Int {
+    var c: Box = Clone(x);
+    ArrayPush(c.items, 9);
+    return ArrayLength(c.items);
+}
+
+func Main() -> Void {
+    var a: Box = Box([1], Concat("n", "1"));
+    Log(Count(a));
+    Log(ArrayLength(a.items));
+}

@@ -1,0 +1,26 @@
+// prints 1
+// leaves 260/2
+struct Inner {
+    ids: Array<Int>;
+    name: String;
+}
+
+enum Shape { Blank, Line(Int) }
+
+struct Bag {
+    part: Array<Int>;
+    pad: Array<Int>;
+}
+
+func Out(ref b: Bag) -> Array<Int> {
+    return Clone(b.part);
+}
+
+func Main() -> Void {
+    var r: Bag = Bag([1], [9]);
+    let c: Array<Int> = Out(r);
+    for i in 0..40 {
+        ArrayPush(r.part, i);
+    }
+    Log(c[0]);
+}

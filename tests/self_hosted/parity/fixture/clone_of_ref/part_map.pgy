@@ -1,0 +1,27 @@
+// prints 1
+struct Inner {
+    ids: Array<Int>;
+    name: String;
+}
+
+enum Shape { Blank, Line(Int) }
+
+struct Bag {
+    part: HashMap<String, Int>;
+    pad: Array<Int>;
+}
+
+func Out(ref b: Bag) -> HashMap<String, Int> {
+    return Clone(b.part);
+}
+
+func Main() -> Void {
+    var s: HashMap<String, Int> = MapNew();
+    MapSet(s, "k", 1);
+    var r: Bag = Bag(s, [9]);
+    let c: HashMap<String, Int> = Out(r);
+    for i in 0..40 {
+        MapSet(r.part, ToString(i), i);
+    }
+    Log(MapSize(c));
+}

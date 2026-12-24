@@ -1,0 +1,28 @@
+// prints true|9
+// leaves 12/2
+struct Inner {
+    ids: Array<Int>;
+    name: String;
+}
+
+enum Shape { Blank, Line(Int) }
+
+struct Bag {
+    part: Option<Int>;
+    pad: Array<Int>;
+}
+
+func Out(ref b: Bag) -> Bag {
+    return Clone(b);
+}
+
+func Main() -> Void {
+    var r: Bag = Bag(Some(4), [9]);
+    let c: Bag = Out(r);
+    for i in 0..40 {
+        r.part = None();
+    }
+    ArrayPush(r.pad, 1);
+    Log(IsSome(c.part));
+    Log(c.pad[0]);
+}
