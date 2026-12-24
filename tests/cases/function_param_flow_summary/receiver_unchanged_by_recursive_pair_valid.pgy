@@ -1,0 +1,37 @@
+// The subject keeps text a recursive pair returned; its own storage is only
+// read, and that verdict holds again when a finished frame is checked before
+// the method is evaluated in the same pass.
+func Main() -> Void {
+    let tag: Tag = Tag("abc");
+    Outer(tag, "x");
+    Print(tag.label);
+}
+
+func Outer(tag: Tag, text: String) -> Void {
+    Inner(tag, text);
+}
+
+func Inner(tag: Tag, text: String) -> Void {
+    tag.Put(text);
+}
+
+subject Tag {
+    var label: String;
+    func Put(self, text: String) -> Void {
+        label = Even(text, 2);
+    }
+}
+
+func Even(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Odd(text, k - 1);
+}
+
+func Odd(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Even(text, k - 1);
+}

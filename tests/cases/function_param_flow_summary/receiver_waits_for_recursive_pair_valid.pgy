@@ -1,0 +1,36 @@
+// A method hands its receiver's text to a recursive pair declared after every
+// caller. The pair closes first; the callers of the method are evaluated
+// again against its finished summary.
+func Main() -> Void {
+    let tag: Tag = Tag("abc");
+    Print(Outer(tag));
+}
+
+func Outer(ref tag: Tag) -> String {
+    return Inner(tag);
+}
+
+func Inner(ref tag: Tag) -> String {
+    return tag.Name();
+}
+
+class Tag {
+    let label: String;
+    func Name(self) -> String {
+        return Even(label, 3);
+    }
+}
+
+func Even(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Odd(text, k - 1);
+}
+
+func Odd(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Even(text, k - 1);
+}

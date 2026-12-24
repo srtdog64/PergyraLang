@@ -1,0 +1,24 @@
+// The receiver itself goes round the recursion: a method and a function call
+// each other with it, and a receiver summary is read only when finished.
+func Main() -> Void {
+    let tag: Tag = Tag("abc");
+    Print(Outer(tag));
+}
+
+func Outer(ref tag: Tag) -> String {
+    return tag.Name(3);
+}
+
+class Tag {
+    let label: String;
+    func Name(self, k: Int) -> String {
+        if k <= 0 {
+            return label;
+        }
+        return Again(self, k - 1);
+    }
+}
+
+func Again(ref tag: Tag, k: Int) -> String {
+    return tag.Name(k);
+}

@@ -1,0 +1,45 @@
+// The callers form a recursive pair of their own, which can close only after
+// the pair behind the method has.
+func Main() -> Void {
+    let tag: Tag = Tag("abc");
+    Print(Left(tag, 3));
+}
+
+func Left(ref tag: Tag, k: Int) -> String {
+    if k <= 0 {
+        return Inner(tag);
+    }
+    return Right(tag, k - 1);
+}
+
+func Right(ref tag: Tag, k: Int) -> String {
+    if k <= 0 {
+        return Inner(tag);
+    }
+    return Left(tag, k - 1);
+}
+
+func Inner(ref tag: Tag) -> String {
+    return tag.Name();
+}
+
+class Tag {
+    let label: String;
+    func Name(self) -> String {
+        return Even(label, 3);
+    }
+}
+
+func Even(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Odd(text, k - 1);
+}
+
+func Odd(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Even(text, k - 1);
+}

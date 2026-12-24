@@ -59,6 +59,63 @@ void function_param_flow_callee_unfinished(const SlotFunctionLookup *lookup,
         .claim_ordinal = claim_ordinal};
 }
 
+static FunctionParamFlowBackingFact *active_entry_frame(
+    FunctionParamFlowSummaryStore *store, size_t entry_index,
+    FunctionParamFlowProgramPointIndex **index)
+{
+    FunctionParamFlowSummaryEntry *entry = &store->entries[entry_index];
+    if (entry->output_producer != FUNCTION_PARAM_FLOW_OUTPUT_BACKING_FRAME ||
+        !function_param_flow_program_point_index_build(
+            store, entry->function_decl, index) ||
+        (*index)->backing_frames == NULL ||
+        entry->param_index >= (*index)->backing_frame_count) return NULL;
+    return (*index)->backing_frames[entry->param_index];
+}
+
+/* A method call reads its receiver formal's summary only once that summary is
+ * finished, so a frame holding such a call is incomplete while the method
+ * waits for a recursive group. That frame and every entry pending on it
+ * cannot close together with the group. This marks them: the group closes
+ * first, and the next pass evaluates the marked entries against its finished
+ * summaries. NULL when the marks cannot be allocated. */
+static bool *held_active_entries(FunctionParamFlowSummaryStore *store, size_t end)
+{
+    size_t start = store->active_start, count = end - start;
+    bool *held = calloc(count == 0 ? 1 : count, sizeof(*held));
+    if (held == NULL) return NULL;
+    bool grew = false;
+    for (size_t offset = 0; offset < count; offset++) {
+        FunctionParamFlowProgramPointIndex *index = NULL;
+        const FunctionParamFlowBackingFact *fact =
+            active_entry_frame(store, start + offset, &index);
+        held[offset] = fact != NULL && fact->epoch != 0 && !fact->complete &&
+            !fact->building && !fact->analysis_unsupported;
+        grew |= held[offset];
+    }
+    while (grew) {
+        grew = false;
+        for (size_t offset = 0; offset < count; offset++) {
+            if (held[offset] || !store->entries[start + offset].returned_backing_pending) continue;
+            FunctionParamFlowProgramPointIndex *index = NULL;
+            const FunctionParamFlowBackingFact *fact =
+                active_entry_frame(store, start + offset, &index);
+            for (size_t e = 0; fact != NULL && e < fact->pending_relation_count && !held[offset]; e++) {
+                const FunctionParamFlowPendingRelation *edge = &fact->pending_relations[e];
+                ASTNode *callee = NULL;
+                size_t formal = SIZE_MAX;
+                if (!function_param_flow_call_argument_claim_current(
+                        index->claims, edge->claim_ordinal, edge->call,
+                        edge->ordinal, &callee, &formal, NULL)) continue;
+                size_t target = function_param_flow_find(store, edge->callee_id, formal);
+                held[offset] = target != SIZE_MAX && target >= start &&
+                    target < end && held[target - start];
+            }
+            grew |= held[offset];
+        }
+    }
+    return held;
+}
+
 bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStore *store)
 {
     if (store == NULL || store->failed || !store->solving || store->changed ||
@@ -129,16 +186,30 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
     }
 
     size_t active_count = end - store->active_start;
+    bool *held = held_active_entries(store, end);
     bool *replay = calloc(active_count == 0 ? 1 : active_count, sizeof(*replay));
-    if (replay == NULL) {
+    if (held == NULL || replay == NULL) {
+        free(held); free(replay);
         function_param_flow_fail(store, store->entries[store->active_start].function_decl,
             "recursive backing replay set allocation failed");
         return false;
     }
+    bool closes = false, waits = false, required_waits = false;
     for (size_t i = store->active_start; i < end; i++) {
+        size_t offset = i - store->active_start;
         FunctionParamFlowSummaryEntry *entry = &store->entries[i];
+        bool required = false;
+        if (held[offset])
+            required_waits |= !function_param_flow_backing_required(store,
+                entry->function_decl, entry->param_index, &required) || required;
         if (!entry->returned_backing_pending) continue;
-        replay[i - store->active_start] = true;
+        replay[offset] = !held[offset];
+        closes |= replay[offset];
+        waits |= held[offset];
+    }
+    if (waits && !closes) {
+        free(held); free(replay);
+        return false;
     }
 
     /* Validation above observes every pending edge while all entries still
@@ -149,7 +220,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
         if (!replay[i - store->active_start]) continue;
         FunctionParamFlowProgramPointIndex *index;
         if (!function_param_flow_program_point_index_build(store, entry->function_decl, &index)) {
-            free(replay);
+            free(held); free(replay);
             return false;
         }
         FunctionParamFlowBackingFact *fact = index->backing_frames[entry->param_index];
@@ -159,7 +230,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
             (fact->outward_effects[0] & SLOT_PARAM_SUMMARY_RETURN_ESCAPE) == 0 ||
             fact->result_path.present;
         if (!fact->result_path_ready) {
-            free(replay);
+            free(held); free(replay);
             return false;
         }
         entry->returned_backing_pending = false; entry->returned_backing_unproved = false;
@@ -178,7 +249,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
     SemanticParamPublicationView publication = {0};
     if (!semantic_param_publication_admitted_view(store->ctx, &publication) ||
         !semantic_param_publication_view_current(store->ctx, &publication)) {
-        free(replay);
+        free(held); free(replay);
         return false;
     }
     for (size_t e = 0; e < publication.body_call_count; e++) {
@@ -186,7 +257,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
         if (!semantic_param_publication_body_call_at_current(
                 store->ctx, e, &edge) ||
             edge != &publication.body_calls[e]) {
-            free(replay);
+            free(held); free(replay);
             return false;
         }
     }
@@ -195,7 +266,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
     bool *backward = calloc(active_count == 0 ? 1 : active_count,
         sizeof(*backward));
     if (forward == NULL || backward == NULL) {
-        free(forward); free(backward); free(replay);
+        free(forward); free(backward); free(held); free(replay);
         function_param_flow_fail(store,
             store->entries[store->active_start].function_decl,
             "recursive backing component allocation failed");
@@ -258,7 +329,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
 
     size_t growth_bound = 1;
     for (size_t offset = 0; offset < active_count; offset++) {
-        replay[offset] = forward[offset] && backward[offset];
+        replay[offset] = forward[offset] && backward[offset] && !held[offset];
         if (!replay[offset]) continue;
         size_t i = store->active_start + offset;
         FunctionParamFlowSummaryEntry *entry = &store->entries[i];
@@ -271,7 +342,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
         if (!function_param_flow_program_point_index_build(store,
                 entry->function_decl, &index) || index->backing_frames == NULL ||
             entry->param_index >= index->backing_frame_count) {
-            free(forward); free(backward); free(replay);
+            free(forward); free(backward); free(held); free(replay);
             return false;
         }
         FunctionParamFlowBackingFact *fact =
@@ -289,7 +360,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
             !entry->output_dependencies_ready ||
             entry->output_dependencies == NULL ||
             entry->output_count != fact->destination_count) {
-            free(forward); free(backward); free(replay);
+            free(forward); free(backward); free(held); free(replay);
             return false;
         }
         size_t entry_bound = sizeof(unsigned) * CHAR_BIT +
@@ -297,7 +368,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
             FUNCTION_PARAM_FLOW_RESULT_BRANCH_LIMIT + 2;
         if (entry_bound < entry->output_count ||
             growth_bound > SIZE_MAX - entry_bound) {
-            free(forward); free(backward); free(replay);
+            free(forward); free(backward); free(held); free(replay);
             function_param_flow_fail(store, entry->function_decl,
                 "recursive backing replay growth bound overflow");
             return false;
@@ -322,7 +393,7 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
         if (!function_param_flow_program_point_index_build(store,
                 entry->function_decl, &index) || index->backing_frames == NULL ||
             entry->param_index >= index->backing_frame_count) {
-            free(replay);
+            free(held); free(replay);
             return false;
         }
         FunctionParamFlowBackingFact *fact =
@@ -424,15 +495,16 @@ bool function_param_flow_complete_pending_relations(FunctionParamFlowSummaryStor
         }
     } while (settled && grew);
     store->settling_recursive_backing = false;
-    free(replay);
+    free(held); free(replay);
     if (!settled || store->failed) {
         return false;
     }
     /* Replaying a newly visible relation can demand another formal or grow a
      * published mask/output/path.  Re-enter the ordinary closure instead of
      * sealing a partial graph; the next pass owns those new readers and any
-     * pending frames they introduce. */
-    if (any_change || store->count != end) {
+     * pending frames they introduce. An entry held back above is evaluated
+     * again for the same reason. */
+    if (any_change || store->count != end || (closes && required_waits)) {
         for (size_t i = store->active_start; i < store->count; i++)
             store->entries[i].dirty = true;
         return true;

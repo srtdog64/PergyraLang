@@ -1,0 +1,41 @@
+// Two methods in a row wait for the recursive pair, each through a receiver.
+func Main() -> Void {
+    let outer: Outer = Outer(Tag("abc"));
+    Print(Top(outer));
+}
+
+func Top(ref outer: Outer) -> String {
+    return outer.Name();
+}
+
+class Outer {
+    let tag: Tag;
+    func Name(self) -> String {
+        return Inner(tag);
+    }
+}
+
+func Inner(ref tag: Tag) -> String {
+    return tag.Name();
+}
+
+class Tag {
+    let label: String;
+    func Name(self) -> String {
+        return Even(label, 3);
+    }
+}
+
+func Even(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Odd(text, k - 1);
+}
+
+func Odd(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Even(text, k - 1);
+}

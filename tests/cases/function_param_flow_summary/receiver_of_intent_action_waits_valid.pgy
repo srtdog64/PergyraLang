@@ -1,0 +1,81 @@
+// The action of an intent step hands its own text to a recursive pair, so
+// the world method waits for the pair through the step's receiver. Its frame
+// is built again after the pair closes, before that pass has evaluated the
+// action's other formals: they are asked for, not taken as unfinished.
+struct Request {
+    name: String;
+    count: Int;
+}
+
+struct Outcome {
+    text: String;
+    ok: Bool;
+}
+
+func Main() -> Void {
+    let made: RunWorld = RunWorld();
+    let outcome: Outcome = Through(made, Request("ab", 3));
+    Print(Concat("[", Concat(outcome.text, "]")));
+}
+
+func Through(world_value: RunWorld, request: Request) -> Outcome {
+    return world_value.Execute(request);
+}
+
+world RunWorld {
+    zone running: RunZone
+    activate running
+
+    func Execute(self, request: Request) -> Outcome {
+        let run_zone: RunZone = Clone(running);
+        let run_execution: Runner = Clone(running.runner);
+        let completed: Bool = RunRequest(run_zone, run_execution, request);
+        if !completed || !IsSome(run_execution.outcome) {
+            return Outcome(request.name, false);
+        }
+        return UnwrapOption(run_execution.outcome);
+    }
+}
+
+intent RunRequest(
+    run_zone: RunZone,
+    run_execution: Runner,
+    request: Request
+) {
+    exclusive;
+    step Run {
+        using: run_zone;
+        on action_succeeded: run_execution.Run(request);
+        expect: action_succeeded;
+    }
+    success: true;
+    failure: false;
+}
+
+zone RunZone {
+    subject slot runner: Runner
+    authority runner
+}
+
+subject Runner {
+    var outcome: Option<Outcome>;
+    var prefix: String;
+    action Run(self, request: Request) -> Bool {
+        self.outcome = Some(Outcome(Even(self.prefix, request.count), true));
+        return true;
+    }
+}
+
+func Even(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Odd(text, k - 1);
+}
+
+func Odd(text: String, k: Int) -> String {
+    if k <= 0 {
+        return text;
+    }
+    return Even(text, k - 1);
+}

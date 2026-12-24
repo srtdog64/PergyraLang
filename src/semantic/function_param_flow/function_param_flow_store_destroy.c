@@ -65,9 +65,17 @@ ASTNode *function_param_flow_receiver_readonly_current(FunctionParamFlowSummaryS
     size_t at = function_param_flow_find(store, ast_node_stable_id(decl), 0);
     if (store->failed || at == SIZE_MAX) return NULL;
     const FunctionParamFlowSummaryEntry *entry = &store->entries[at];
+    /* A reused frame is checked before this pass demands every callee it
+     * names, so an entry of the closure the pass has not reached yet answers
+     * by its last evaluation, as an argument edge's does. A change there
+     * marks this frame's routine, and the seal runs only after a pass with
+     * none. */
+    bool last_evaluation = !demand && entry->state == FUNCTION_PARAM_FLOW_UNSEEN
+        && at >= store->active_start;
     if (entry->function_decl != decl || entry->analysis_unsupported
         || (entry->state != FUNCTION_PARAM_FLOW_COMPLETE
-            && !(store->solving && entry->state == FUNCTION_PARAM_FLOW_EVALUATED))
+            && !(store->solving && (last_evaluation
+                || entry->state == FUNCTION_PARAM_FLOW_EVALUATED)))
         || (entry->mask & ~SLOT_PARAM_SUMMARY_READ) != 0
         || entry->returned_backing_unproved || entry->returned_backing_pending
         || !entry->output_dependencies_ready || entry->output_dependencies == NULL
@@ -315,8 +323,13 @@ bool function_param_flow_callee_outward_effects_current(
     /* Prepared flow summaries normally own this row already. Demand it only
      * while the typed publication is still current; a post-landing or opaque
      * external query must fail closed without emitting a secondary internal
-     * "sealed inputs" diagnostic. */
-    if (entry_index == SIZE_MAX) {
+     * "sealed inputs" diagnostic. A row this pass has not evaluated yet is
+     * demanded the same way: the caller stands before its callee, and the
+     * demand also records the read that brings the caller back when the row
+     * changes. */
+    if (entry_index == SIZE_MAX ||
+        (store->solving && entry_index >= store->active_start &&
+         store->entries[entry_index].state == FUNCTION_PARAM_FLOW_UNSEEN)) {
         if (ast_func_body(decl) == NULL ||
             !semantic_param_publication_inputs_ready(lookup->ctx) ||
             !semantic_param_publication_routine_inputs_current(

@@ -1858,6 +1858,11 @@ paired = (
     ("by_value_getter_second_lend_grown_invalid", False),
     ("recursive_ref_read_only_walk_valid", True),
     ("recursive_ref_returned_input_invalid", False),
+    ("receiver_waits_for_recursive_pair_valid", True),
+    ("receiver_method_through_method_valid", True),
+    ("receiver_between_recursive_pairs_valid", True),
+    ("receiver_unchanged_by_recursive_pair_valid", True),
+    ("receiver_of_intent_action_waits_valid", True),
     ("collection_member_move_loop_local_source_valid", True),
     ("collection_member_move_loop_outer_source_invalid", False),
     ("inout_owned_param_self_flow_valid", True),
@@ -2663,7 +2668,7 @@ print("[function-param-flow-summary] native missing-return CFG refusals: PASS")
 # Preserve the existing required-backing refusal rather than recategorising
 # it as a completed backing relation or a borrow-only refusal.
 required_backing_reason = "required return backing relation is incomplete or stale"
-def required_backing_refusal(row, source):
+def required_backing_refusal(row, source, reason=required_backing_reason):
     # The refusal names the routine and the file it stands in, then the
     # reason, which may go on to name the frame the relation waited on. The
     # file is compared by identity, not by spelling.
@@ -2671,10 +2676,11 @@ def required_backing_refusal(row, source):
                          row.get("message", ""), re.S)
     return (match is not None and
             os.path.realpath(match.group(2)) == os.path.realpath(str(source)) and
-            (match.group(3) == required_backing_reason or
-             match.group(3).startswith(required_backing_reason + "; first incomplete backing frame: ")))
-for name in (
-    "opaque_builder_birth_invalid",
+            (match.group(3) == reason or
+             match.group(3).startswith(reason + "; first incomplete backing frame: ")))
+for name, reason in (
+    ("opaque_builder_birth_invalid", required_backing_reason),
+    ("receiver_in_recursive_pair_invalid", "recursive backing relations are incomplete or stale"),
 ):
     source = root / "tests/cases/function_param_flow_summary" / (name + ".pgy")
     checked = subprocess.run(
@@ -2687,7 +2693,7 @@ for name in (
         raise SystemExit(f"resource-birth unready {name} lost structured diagnostics: {output}")
     errors = [row for row in diagnostics if isinstance(row, dict) and row.get("severity") == "error"] if isinstance(diagnostics, list) else []
     owner_errors = [row for row in errors if (
-        required_backing_refusal(row, source) and
+        required_backing_refusal(row, source, reason) and
         row.get("stage") == "semantic" and "code" not in row and "cause_ir" not in row)]
     if checked.returncode != 1 or checked.stdout or '"pgy.mir.v1"' in output or not owner_errors or any(
             row not in owner_errors and (
@@ -3106,6 +3112,11 @@ for name, expected in (
     ("enum_payload_constructor_ref_field_return_valid", "owner"),
     ("enum_payload_constructor_ref_field_owner_changed_landed_valid", "owner"),
     ("inout_defers_handed_to_recursive_emitter_valid", "dd"),
+    ("receiver_waits_for_recursive_pair_valid", "abc"),
+    ("receiver_method_through_method_valid", "abc"),
+    ("receiver_between_recursive_pairs_valid", "abc"),
+    ("receiver_unchanged_by_recursive_pair_valid", "x"),
+    ("receiver_of_intent_action_waits_valid", "[]"),
     ("by_value_array_grown_by_inout_callee_landed_valid", "2"),
     ("by_value_array_grown_by_inout_callee_last_use_valid", "2"),
     ("by_value_array_handed_to_by_value_reader_valid", "6"),
