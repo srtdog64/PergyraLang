@@ -370,6 +370,11 @@ func CollectionRuntimeCArrayPushBlock(
     return Concat(block, "    a->data[a->len++] = ${value_expression};\n}\n");
 }
 
+// Shared descriptor spelling for codegen and direct MapKeys projection.
+func CollectionRuntimeCArrayLongTypeBlock() -> String {
+    return Concat("typedef struct { int64_t *data; long long len; long long cap; } ", Concat(CompilerAbiLayoutArrayLongCValueType(), ";\n"));
+}
+
 func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Bool,
                                   uses_array_map: Bool, uses_array_filter: Bool) -> String {
     let int_array_type: String = CompilerAbiLayoutArrayIntCValueType();
@@ -378,7 +383,7 @@ func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Boo
     let bool_array_type: String = CompilerAbiLayoutArrayBoolCValueType();
     var block: String = "";
     block = Concat(block, Concat("typedef struct { int32_t *data; long long len; long long cap; } ", Concat(int_array_type, ";\n")));
-    block = Concat(block, Concat("typedef struct { int64_t *data; long long len; long long cap; } ", Concat(long_array_type, ";\n")));
+    block = Concat(block, CollectionRuntimeCArrayLongTypeBlock());
     block = Concat(block, Concat("typedef struct { const char **data; long long len; long long cap; } ", Concat(string_array_type, ";\n\n")));
     block = Concat(block, Concat("static ", Concat(int_array_type, Concat(" ", Concat(CollectionRuntimeCNewFn(1), Concat("(void) { ", Concat(int_array_type, " a; a.data = NULL; a.len = 0; a.cap = 0; return a; }\n")))))));
     block = Concat(block, CollectionRuntimeCArrayPushBlock(int_array_type, "int32_t", CollectionRuntimeCPushFn(1), "v"));

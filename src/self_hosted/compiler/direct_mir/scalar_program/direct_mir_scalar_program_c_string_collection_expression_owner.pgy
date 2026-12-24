@@ -45,7 +45,7 @@ func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: Str
         if left_type == CompilerAbiLayoutArrayIntTypeName() || left_type == CompilerAbiLayoutArrayBoolTypeName() {
             return Some(Concat("((long long)(", Concat(left, ").length)")));
         }
-        if DirectMirScalarProgramCLogicalRecordArrayTypeName(logical_record, left_type) != "" {
+        if left_type == CompilerAbiLayoutArrayLongTypeName() || DirectMirScalarProgramCLogicalRecordArrayTypeName(logical_record, left_type) != "" {
             return Some(Concat("((long long)(", Concat(left, ").len)")));
         }
         return Some(Concat(runtime.array_string_length.symbol, Concat("(", Concat(left, ")"))));

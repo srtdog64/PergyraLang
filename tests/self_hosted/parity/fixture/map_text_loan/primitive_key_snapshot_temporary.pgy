@@ -1,0 +1,18 @@
+// prints 2|70|3|2|11|1
+func Main() -> Void {
+    var a: HashMap<Long, Long> = MapNew();
+    MapSet(a, 7L, 70L);
+    MapSet(a, 9L, 90L);
+    Log(ArrayLength(MapKeys(a)));
+    Log(MapGet(a, 7L));
+    MapSet(a, 11L, 110L);
+    Log(ArrayLength(MapKeys(a)));
+
+    var b: HashMap<Bool, Int> = MapNew();
+    MapSet(b, true, 11);
+    MapSet(b, false, 22);
+    Log(ArrayLength(MapKeys(b)));
+    Log(MapGet(b, true));
+    MapRemove(b, false);
+    Log(ArrayLength(MapKeys(b)));
+}

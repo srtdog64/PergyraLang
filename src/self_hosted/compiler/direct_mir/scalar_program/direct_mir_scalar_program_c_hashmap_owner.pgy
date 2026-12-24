@@ -144,6 +144,7 @@ func DirectMirScalarProgramCHashMapPreamble(
     var seen_types: Array<String> = [];
     var emitted_values: Array<String> = [];
     var output: String = "";
+    var long_keys_declared: Bool = false;
     let reached_types: Array<String> =
         DirectMirScalarProgramCHashMapReachTypes(plan);
     var row: Int = 0;
@@ -163,6 +164,10 @@ func DirectMirScalarProgramCHashMapPreamble(
                         runtime, emitted_values);
                 if DirectMirScalarProgramCHashMapTypeUsesKeys(
                         plan.program.expressions, runtime.type_name) {
+                    if runtime.key_type == "Long" && !long_keys_declared {
+                        output = output + CollectionRuntimeCArrayLongTypeBlock();
+                        long_keys_declared = true;
+                    }
                     output = output + CollectionHashMapRuntimeKeysBridgeBlock(
                         runtime, env);
                 }

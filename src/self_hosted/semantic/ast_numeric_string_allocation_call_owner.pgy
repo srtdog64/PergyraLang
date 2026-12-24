@@ -1,4 +1,4 @@
-// Numeric ToString's runtime allocation contract, keyed by the sealed call.
+// Scalar ToString's runtime allocation contract, keyed by the sealed call.
 // Heap-or-null is freeable, not non-null, nonempty, current or exclusive.
 // The identity resolver produces these rows in its existing lexical visit;
 // consumers must not recover operand types from a String result or spelling.
@@ -23,7 +23,7 @@ func SemanticAstNumericStringAllocationCallsEmpty() -> SemanticAstNumericStringA
 
 func SemanticAstNumericStringAllocationOperandType(type_name: String) -> Bool {
     return type_name == "Int" || type_name == "Long" ||
-        type_name == "Float" || type_name == "Double";
+        type_name == "Float" || type_name == "Double" || type_name == "Bool";
 }
 
 func SemanticAstNumericStringAllocationCallsReady(
@@ -49,7 +49,7 @@ func SemanticAstNumericStringAllocationCallsReady(
     return true;
 }
 
-// Non-numeric, unknown and declared ToString calls deliberately issue no row.
+// Non-allocating, unknown and declared ToString calls deliberately issue no row.
 func SemanticAstNumericStringAllocationRecordResolvedCall(
     inout facts: SemanticAstNumericStringAllocationCalls,
     ref graph: SemanticExpressionGraphFacts,

@@ -1,6 +1,7 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
+import "../../owned_map_keys_temporary_owner.pgy";
 // LLVM expression projection from the sealed scalar-program expression arena.
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
@@ -403,11 +404,10 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         }
             }
         }
-        var retired_edges: Int = retire[node - start];
-        if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
+        var retired_edges: Int = retire[node - start]; if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
         node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retire[node - start], argument_rows, values, start));
-        node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) +
-            DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
+        node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
+        if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;
     }

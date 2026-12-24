@@ -1,0 +1,7 @@
+// prints 0|0
+func Main() -> Void {
+    var a: HashMap<Long, Long> = MapNew();
+    var b: HashMap<Bool, Int> = MapNew();
+    Log(ArrayLength(MapKeys(a)));
+    Log(ArrayLength(MapKeys(b)));
+}
