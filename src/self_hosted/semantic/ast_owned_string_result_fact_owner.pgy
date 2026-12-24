@@ -66,6 +66,21 @@ func SemanticAstOwnedStringResultFactsFromResolvedFacts(
     }
     SemanticAstFreshStringPathCopiesSelect(artifact, signatures, constructors, locals, initializer_types.inferred_type_names,
         surfaces, statements, owned_paths, fresh_results);
+    // The domain closure is the allocation authority; the fresh-result plan
+    // is its loan-consumer projection, not a second spelling-based proof.
+    // Publish only heap-or-null rows and only after both copy selectors;
+    // allocator-dependent and unknown domains cannot clear an incoming loan.
+    var result_row: Int = 0;
+    while fresh_results.ok && result_row < ArrayLength(facts.function_syntax_ids) {
+        let function_id: Int = facts.function_syntax_ids[result_row];
+        if function_id > 0 && facts.domain_kinds[result_row] == 1 &&
+            facts.allocator_formal_syntax_ids[result_row] == 0 &&
+            facts.allocator_formal_ordinals[result_row] == -1 {
+            let key: String = ToString(function_id);
+            if !MapHas(fresh_results.functions, key) { MapSet(fresh_results.functions, key, 1); }
+        }
+        result_row = result_row + 1;
+    }
     facts.fresh_results = fresh_results;
     return facts;
 }

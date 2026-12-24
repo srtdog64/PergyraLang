@@ -100,6 +100,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
             var c_type: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, value_type);
             if lifetime.local_modes[owned_local] == 9 { c_type = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, value_type); }
             if lifetime.local_modes[owned_local] == DirectMirOwnedStorageElementCollectionRecipe() { c_type = DirectMirScalarProgramElementCollectionCValueType(value_type); }
+            if lifetime.local_modes[owned_local] == DirectMirOwnedMapKeysLongLocalRecipe() { c_type = "pgy_al"; }
             if c_type == "" { Die("owned local C storage type is missing"); }
             let next: String = "pgy_owned_next_${operation}";
             let expression: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,

@@ -4,6 +4,22 @@
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
 
+// A fresh primitive-key snapshot from the registered, default-allocator ABI.
+func DirectMirOwnedMapKeysSnapshotKeyType(
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, child: Int
+) -> String {
+    if child < start || child >= ArrayLength(expressions.node_kinds) ||
+        expressions.node_kinds[child] != DirectMirScalarProgramExprMapKeys() ||
+        !DirectMirScalarProgramHashMapNodeReady(expressions, child) { return ""; }
+    let rows: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(expressions, child);
+    if ArrayLength(rows) != 1 || rows[0] < start || rows[0] >= child { return ""; }
+    let map_abi: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(expressions.node_types[rows[0]]);
+    if !map_abi.ok { return ""; }
+    if map_abi.key_type == "Long" && expressions.node_types[child] == "Array<Long>" { return "Long"; }
+    if map_abi.key_type == "Bool" && expressions.node_types[child] == "Array<Bool>" { return "Bool"; }
+    return "";
+}
+
 func DirectMirOwnedMapKeysLengthRetirementType(
     ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int,
     ref users: Array<Int>
@@ -15,18 +31,10 @@ func DirectMirOwnedMapKeysLengthRetirementType(
     if !operands.valid || operands.count != 1 { return ""; }
     let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, 0);
     if child < start || child >= node || child != expressions.node_lefts[node] ||
-        child == expressions.graph_roots[graph] || users[child - start] != 1 ||
-        expressions.node_kinds[child] != DirectMirScalarProgramExprMapKeys() ||
-        !DirectMirScalarProgramHashMapNodeReady(expressions, child) { return ""; }
+        child == expressions.graph_roots[graph] || users[child - start] != 1 { return ""; }
     var ordinal: Int = -1;
     if DirectMirExpressionSingleConsumer(expressions, graph, child, ordinal) != node || ordinal != 0 { return ""; }
-    let rows: Array<Int> = DirectMirScalarProgramHashMapArgumentRows(expressions, child);
-    if ArrayLength(rows) != 1 || rows[0] < start || rows[0] >= child { return ""; }
-    let map_abi: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(expressions.node_types[rows[0]]);
-    if !map_abi.ok { return ""; }
-    if map_abi.key_type == "Long" && expressions.node_types[child] == "Array<Long>" { return "Long"; }
-    if map_abi.key_type == "Bool" && expressions.node_types[child] == "Array<Bool>" { return "Bool"; }
-    return "";
+    return DirectMirOwnedMapKeysSnapshotKeyType(expressions, start, child);
 }
 
 func DirectMirOwnedMapKeysLengthCValue(key_type: String, left: String, fallback: String) -> String {

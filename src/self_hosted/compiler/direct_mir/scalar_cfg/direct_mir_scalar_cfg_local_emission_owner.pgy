@@ -11,13 +11,14 @@ import "../scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner
 import "../scalar_program/direct_mir_scalar_program_owned_direct_parameter_type_policy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
+import "../../owned_map_keys_local_owner.pgy";
 import "../../../codegen/runtime_abi/hashmap_runtime_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_element_collection_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_task_handle_owner.pgy";
 func DirectMirScalarCfgCLocalDeclarationsInRange(
-    ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String, start: Int, count: Int, routine: Int
+    ref plan: DirectMirScalarCfgGraphPlan, ref local_modes: Array<Int>, int_c_type: String, start: Int, count: Int, routine: Int
 ) -> String {
     if int_c_type == "" || start < 0 || count < 0 || start + count >
         ArrayLength(plan.local_names) || routine < 0 || routine >= ArrayLength(plan.routines.roles) ||
@@ -25,6 +26,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         count != plan.routines.local_counts[routine] {
         Die("direct MIR scalar CFG C local range is invalid");
     }
+    if ArrayLength(local_modes) != ArrayLength(plan.local_types) { Die("direct MIR C local ownership mode shape is invalid"); }
     if count == 0 { return ""; }
     let allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(256);
@@ -56,6 +58,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayIntCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayBoolCValueType());
+        } else if plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() && local_modes[row] == DirectMirOwnedMapKeysLongLocalRecipe() { TextBuilderAppend(output, "pgy_al");
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { TextBuilderAppend(output, SliceRuntimeCTypeName("Int"));
         } else if plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() { TextBuilderAppend(output, SliceRuntimeCTypeName("String"));
         } else if enum_target_type != "" {
@@ -83,6 +86,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() ||
+            local_modes[row] == DirectMirOwnedMapKeysLongLocalRecipe() ||
             plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() || plan.local_types[row] == CompilerAbiLayoutSliceStringTypeName() ||
             enum_target_type != "" ||
             DirectMirScalarProgramLogicalRecordArrayTypeReady(
