@@ -8,15 +8,12 @@
 # precision. The Float row of the ABI layout table now says float, and
 # ToString of a Float or Double calls the floating text runtime.
 #
-# Nested defer: native runs a defer at routine exit only when its
-# registration runs on every path to that exit (or on none). Native decides
-# that on a CFG where a literal condition has one edge. This route cannot
-# decide it for a defer inside a nested block; it ran every defer at exit,
-# so a defer under a false condition ran. It now refuses a defer that is
-# not a top-level statement of its routine: under a runtime condition and
-# in a loop body. The self-host MIR folds a Bool literal condition as
-# native does, so a defer under `if false` has no MIR and that program runs
-# as on native. Top-level defers still run as on native.
+# Nested defer: the exact scalar source scope now reaches the same direct
+# GraphPlan refusal as raw MIR, not the old AST C nested-block diagnostic.
+# A registration must dominate each exit it reaches and cannot recur on a
+# loop. A runtime branch without registration on every path to its exit
+# and a recurring loop registration are still refused without artifacts.
+# Literal-false folding and top-level defer behavior remain native-equal.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -52,13 +49,105 @@ run_pair() {
 }
 
 refused_nested_defer() {
-    local name="$1" source="$2"
-    if (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" --backend=c -o "$WORK_REL/$name-default.exe") \
-        >"$WORK_DIR/$name-default.log" 2>&1; then
-        fail "default C admitted $name; a nested defer must be refused"
-    fi
-    grep -q "defer inside a nested block is outside the AST C route" "$WORK_DIR/$name-default.log" ||
+    local name="$1" source="$2" block="$3" row="$4" native_expected="$5"
+    local status backend ext leaf output mir
+    local diagnostic="CODEGEN ERROR: direct MIR scalar CFG program routine admission stage is invalid: stage=defer_exit ordinal=0 block=$block row=$row source=AST_DEFER_STMT"
+
+    # Native admission is observed, never execute these negatives. Runtime
+    # branch defer is native-refused; the loop is native-admitted only.
+    for backend in c llvm; do
+        ext=c
+        [[ "$backend" != llvm ]] || ext=ll
+        output="$WORK_REL/$name-native.$ext"
+        status=0
+        (cd "$ROOT_DIR" && "$PGY" --native-pipeline "$source" "--emit-$backend" -o "$output") \
+            >"$WORK_DIR/$name-native-$backend.log" 2>&1 || status=$?
+        if [[ "$native_expected" == refused ]]; then
+            [[ "$status" == 1 && ! -e "$ROOT_DIR/$output" ]] ||
+                fail "native $backend $name no longer refuses without an artifact"
+            grep -Fq 'defer inside dynamic if control is not beta-stable' "$WORK_DIR/$name-native-$backend.log" ||
+                fail "native $backend $name refused for another reason"
+        else
+            [[ "$status" == 0 && -s "$ROOT_DIR/$output" ]] ||
+                fail "native $backend $name no longer admits the exact loop"
+        fi
+    done
+
+    # Keep the original public default-C request, now require the exact
+    # direct refusal class rather than permitting any arbitrary failure.
+    status=0
+    (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" --backend=c \
+        -o "$WORK_REL/$name-default.exe") >"$WORK_DIR/$name-default.log" 2>&1 || status=$?
+    [[ "$status" == 1 && ! -e "$WORK_DIR/$name-default.exe" ]] ||
+        fail "default C $name admitted, crashed or published an artifact"
+    grep -Fq "$diagnostic" "$WORK_DIR/$name-default.log" ||
         { tail -20 "$WORK_DIR/$name-default.log" >&2; fail "$name was refused for another reason"; }
+
+    mir="$WORK_REL/$name.mir.json"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$mir") \
+        >"$WORK_DIR/$name-mir.log" 2>&1 || fail "$name has no verified canonical MIR"
+    python3 - "$ROOT_DIR/$mir" "$block" "$row" "$name" <<'PYDEFER'
+import json
+import sys
+
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+registration, absolute_row = map(int, sys.argv[2:4])
+routines = doc["routines"]
+assert len(routines) == 1 and routines[0]["name"] == "Main"
+blocks = routines[0]["blocks"]
+by_id = {b["id"]: b for b in blocks}
+assert len(by_id) == len(blocks)
+rows = [(b["id"], i) for b in blocks for i in b["instructions"]]
+matches = [(at, bid, i) for at, (bid, i) in enumerate(rows)
+           if i.get("source_type") == "AST_DEFER_STMT"]
+assert len(matches) == 1
+at, bid, inst = matches[0]
+assert at == absolute_row and bid == registration
+assert inst["kind"] == "stmt" and inst["arg0"] == "Log"
+assert by_id[registration]["reachable"]
+def edges(bid):
+    return [by_id[bid][k] for k in ("succ_true", "succ_false") if k in by_id[bid]]
+def reached(starts, excluded=None):
+    todo, seen = list(starts), set()
+    while todo:
+        at = todo.pop()
+        if at == excluded or at in seen:
+            continue
+        assert at in by_id
+        seen.add(at)
+        todo.extend(edges(at))
+    return seen
+if sys.argv[4] == "runtime_branch_defer":
+    # The registration reaches a terminal also reachable without it.
+    bypass = reached([0], registration)
+    through = reached([registration])
+    assert any(not edges(b) for b in bypass & through)
+else:
+    assert sys.argv[4] == "loop_defer_continue_current"
+    assert registration in reached(edges(registration))
+PYDEFER
+
+    # Both current-source and raw backends must give the exact same refusal
+    # and publish nothing. No refused target (including native) is run.
+    for leaf in source-c default-c source-llvm raw-c raw-llvm; do
+        local -a args
+        output=""
+        case "$leaf" in
+            source-c) output="$WORK_REL/$name-source.c"; args=(--emit-c-artifact-verified "$source" "$output");;
+            default-c) args=("$source");;
+            source-llvm) output="$WORK_REL/$name-source.ll"; args=(--emit-source-llvm-ir-verified "$source" -o "$output");;
+            raw-c) output="$WORK_REL/$name-raw.c"; args=(--mir-json-backend=c "$mir" -o "$output");;
+            raw-llvm) output="$WORK_REL/$name-raw.ll"; args=(--mir-json-backend=llvm "$mir" -o "$output");;
+        esac
+        status=0
+        (cd "$ROOT_DIR" && "$DRIVER" "${args[@]}") >"$WORK_DIR/$name-$leaf.out" \
+            2>"$WORK_DIR/$name-$leaf.err" || status=$?
+        [[ "$status" == 1 ]] || fail "$leaf $name accepted or crashed"
+        printf '%s\n' "$diagnostic" | cmp -s - "$WORK_DIR/$name-$leaf.out" ||
+            fail "$leaf $name did not issue the exact defer_exit refusal"
+        [[ ! -s "$WORK_DIR/$name-$leaf.err" ]] || fail "$leaf $name wrote unexpected stderr"
+        [[ -z "$output" || ! -e "$ROOT_DIR/$output" ]] || fail "$leaf $name published an artifact"
+    done
 }
 
 for name in float_arith_chain float_to_string_precision long_unary_minus mixed_param_types; do
@@ -79,8 +168,8 @@ func Main() -> Void {
     Log(2);
 }
 EOF
-refused_nested_defer runtime_branch_defer "$WORK_REL/runtime_branch_defer/main.pgy"
-refused_nested_defer loop_defer_continue_current "$CASES/loop_defer_continue_current/main.pgy"
+refused_nested_defer runtime_branch_defer "$WORK_REL/runtime_branch_defer/main.pgy" 1 2 refused
+refused_nested_defer loop_defer_continue_current "$CASES/loop_defer_continue_current/main.pgy" 2 3 admitted
 [[ "$(run_pair branch_defer_skipped "$CASES/branch_defer_skipped/main.pgy")" == "2" ]] ||
     fail "branch_defer_skipped ran the defer under if false"
 
