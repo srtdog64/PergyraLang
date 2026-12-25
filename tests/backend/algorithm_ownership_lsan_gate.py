@@ -27,6 +27,8 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--gcc", default="gcc")
     parser.add_argument("--llc", default="llc")
+    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy"),
+                        default="algorithms")
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.error("real Linux LeakSanitizer required; unsupported platform is not a pass")
@@ -44,6 +46,7 @@ def main():
     receipt = {
         "schema": "pergyra.algorithm-regression-lsan-result.v1",
         "success": False,
+        "scope": args.scope,
         "native_sha": sha(native.read_bytes()),
         "driver_sha": sha(driver.read_bytes()),
         "registry_sha": sha(manifest.read_bytes()) if manifest.is_file() else None,
@@ -251,6 +254,21 @@ def main():
         print("FAIL:", exc, file=sys.stderr)
         return 1
 
+    # Separate exact contract regression; never add or remove algorithm inventory
+    # entries, and never accept an arbitrary input path for executable testing.
+    if args.scope == "inout-literal-copy":
+        name = "inout_borrowed_then_copy"
+        src = Path("tests/self_hosted/parity/fixture/collection_field_lifetime/"
+                   "inout_borrowed_then_copy_negative.pgy")
+        expected = b"2\n"
+        pin = {
+            "source_sha256": "adad457c7770fb9d3b421c0e5ba75280301dfd11440c8e6baefdf456835059d8",
+            "expected_stdout_sha256": sha(expected),
+        }
+        if (root / src).is_symlink() or not (root / src).is_file() or sha((root / src).read_bytes()) != pin["source_sha256"]:
+            failure("registry_failure", name, "contract source bytes drifted")
+            return 1
+        inputs = {name: (src, expected, pin)}
     # Runtime objects used by native oracle (plain) and LSan self-host legs.
     native_rt = out / "native-runtime.o"
     self_rt = out / "sanitized-runtime.o"

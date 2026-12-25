@@ -716,6 +716,12 @@ jobs:
             --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
             --work .tmp/algorithm-ownership-lsan
 
+      - name: Run exact inout literal-copy contract with real LeakSanitizer
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --scope inout-literal-copy --work .tmp/inout-literal-copy-lsan
+
       - name: Archive algorithm sanitizer receipts and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -727,6 +733,11 @@ jobs:
             .tmp/algorithm-ownership-lsan/**/*.stdout
             .tmp/algorithm-ownership-lsan/**/*.stderr
             .tmp/algorithm-ownership-lsan/**/*.exit
+            .tmp/inout-literal-copy-lsan/receipt.json
+            .tmp/inout-literal-copy-lsan/**/*.command.json
+            .tmp/inout-literal-copy-lsan/**/*.stdout
+            .tmp/inout-literal-copy-lsan/**/*.stderr
+            .tmp/inout-literal-copy-lsan/**/*.exit
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7

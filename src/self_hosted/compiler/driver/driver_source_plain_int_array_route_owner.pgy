@@ -8,6 +8,7 @@ import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 import "../../mir_lower/routine_fact_index_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+import "driver_rung2_scalar_c_substitution_owner.pgy";
 import "../direct_mir/direct_mir_routine_signature_fact_owner.pgy";
 
 struct DriverSourcePlainIntArrayScope {
@@ -119,9 +120,8 @@ func DriverSourcePlainIntArrayScopeFromAnalysis(ref artifact: AstTreeArtifact,
 func DriverSourcePlainIntArrayEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
     // A claimed failure is terminal. Never reinterpret it through legacy AST.
-    let emission: CompilerEmissionOutcome = CompileAdmittedDirectMirForTargetObserved(admitted,target,false);
-    match emission {
-        case CompilerEmissionProduced(produced): return produced;
-        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
-    }
+    let produced: Option<CompilerEmissionArtifact> =
+        DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);
+    if !IsSome(produced) { Die("claimed ordinary array C emission missing"); }
+    return UnwrapOption(produced);
 }
