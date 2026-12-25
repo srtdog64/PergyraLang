@@ -1,0 +1,42 @@
+import "ast_collection_formal_element_copy_plan_owner.pgy";
+import "ast_collection_formal_effect_fact_owner.pgy";
+import "ast_collection_formal_execution_context_owner.pgy";
+import "../ast_initializer_type_fact_owner.pgy";
+import "../ast_owned_string_result_domain_owner.pgy";
+
+// Compatibility surface: existing tests and standalone consumers retain
+// exactly the former no-copy semantics. Only body production has constructors
+// and the mutable clone-selection owner.
+func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref scopes: SemanticAstFunctionScopeFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref owned_string_results: SemanticAstOwnedStringResultFacts,
+    ref owned_store_expression_node_ids: Array<Int>, ref order: SemanticExpressionGraphSurfaceOrder
+) -> SemanticAstCollectionFormalEffects {
+    let no_entry_copies: SemanticAstFormalElementCopyRows = SemanticAstFormalElementCopyRowsForCurrentEmpty(
+        artifact.identity_digest, artifact.count, SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena));
+    return SemanticAstCollectionFormalEffectsWithEntryCopies(artifact, signatures, scopes, locals,
+        initializer_types, surfaces, statements, owned_string_results, owned_store_expression_node_ids, order, no_entry_copies);
+}
+func SemanticAstCollectionFormalEffectsWithOwnedStoreAndEntryCopies(
+    artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref scopes: SemanticAstFunctionScopeFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    ref owned_string_results: SemanticAstOwnedStringResultFacts, ref owned_store_expression_node_ids: Array<Int>,
+    ref order: SemanticExpressionGraphSurfaceOrder, inout owned_clone_nodes: Array<Int>
+) -> SemanticAstCollectionFormalEffects {
+    let entry_copies: SemanticAstFormalElementCopyRows = SemanticAstFormalElementCopyRowsFromFacts(
+        artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces, statements);
+    if !SemanticAstFormalElementCopyPlanStoreReady(entry_copies, owned_store_expression_node_ids) {
+        return SemanticAstCollectionFormalEffectsEmpty();
+    }
+    let effects: SemanticAstCollectionFormalEffects = SemanticAstCollectionFormalEffectsWithEntryCopies(
+        artifact, signatures, scopes, locals, initializer_types, surfaces, statements, owned_string_results,
+        owned_store_expression_node_ids, order, entry_copies);
+    if !effects.ok || !SemanticAstFormalElementCopyPlanPublish(effects.formal_element_copies, owned_store_expression_node_ids, owned_clone_nodes) {
+        return SemanticAstCollectionFormalEffectsEmpty();
+    }
+    return effects;
+}

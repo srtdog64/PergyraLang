@@ -2,7 +2,7 @@
 // integer becomes the nearest Float, and a Float becomes an integer through the
 // checked runtime conversion, which panics on NaN and on a value outside the
 // target's range. A cast to the operand's own type is the value. Double has no
-// `as` cast natively, so none is admitted here.
+// source `as` cast natively; only the typed value boundary may issue widening.
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_fact_owner.pgy";
@@ -55,13 +55,21 @@ func DirectMirScalarProgramFloatingCastNodeReady(
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
     if kind != DirectMirScalarProgramExprTypeNameFloat() && kind != DirectMirScalarProgramExprCastIntegerToFloat() &&
-        kind != DirectMirScalarProgramExprCastFloatToInteger() && kind != DirectMirScalarProgramExprCastToSameType() { return None; }
+        kind != DirectMirScalarProgramExprCastFloatToInteger() && kind != DirectMirScalarProgramExprCastToSameType() &&
+        kind != DirectMirScalarProgramExprWidenFloatToDouble() { return None; }
     let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
     if facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
         facts.node_member_ordinals[node] != -1 || facts.node_callable_rows[node] != -1 { return Some(false); }
     if kind == DirectMirScalarProgramExprTypeNameFloat() {
         return Some(facts.node_types[node] == CompilerAbiLayoutFloatTypeName() &&
             facts.node_literals[node] == CompilerAbiLayoutFloatTypeName() && left == -1 && right == -1);
+    }
+    if kind == DirectMirScalarProgramExprWidenFloatToDouble() {
+        return Some(left >= 0 && left < node && right == -1 &&
+            facts.node_types[left] == CompilerAbiLayoutFloatTypeName() &&
+            facts.node_types[node] == CompilerAbiLayoutDoubleTypeName() &&
+            facts.node_literals[node] == "" && facts.node_runtime_call_abi_ids[node] == -1 &&
+            DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node) < 0);
     }
     if left < 0 || right < 0 || left >= node || right >= node || facts.node_literals[node] != "" { return Some(false); }
     if kind == DirectMirScalarProgramExprCastToSameType() {
@@ -85,6 +93,7 @@ func DirectMirScalarProgramCFloatingCastValue(kind: Int, type_name: String, left
     if kind == DirectMirScalarProgramExprTypeNameFloat() { return Some(""); }
     if kind == DirectMirScalarProgramExprCastToSameType() { return Some("(" + left + ")"); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() { return Some("((float)(" + left + "))"); }
+    if kind == DirectMirScalarProgramExprWidenFloatToDouble() { return Some("((double)(" + left + "))"); }
     if kind != DirectMirScalarProgramExprCastFloatToInteger() { return None; }
     let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatToIntegerRuntimeFact(type_name);
     if !abi.ok { Die("direct MIR scalar C Float conversion ABI is missing"); }
@@ -102,6 +111,9 @@ func DirectMirScalarProgramLlvmFloatingCastAt(
     if kind == DirectMirScalarProgramExprCastToSameType() { return DirectMirScalarProgramLlvmStringExpression(true, left != "", "", left); }
     if kind == DirectMirScalarProgramExprCastIntegerToFloat() {
         return DirectMirScalarProgramLlvmStringExpression(true, left != "", "  " + result + " = sitofp i64 " + left + " to float\n", result);
+    }
+    if kind == DirectMirScalarProgramExprWidenFloatToDouble() {
+        return DirectMirScalarProgramLlvmStringExpression(true, left != "", "  " + result + " = fpext float " + left + " to double\n", result);
     }
     if kind != DirectMirScalarProgramExprCastFloatToInteger() { return DirectMirScalarProgramLlvmStringExpressionMissing(); }
     let abi: CompilerRuntimeCallAbiFact = DirectMirScalarProgramFloatToIntegerRuntimeFact(type_name);

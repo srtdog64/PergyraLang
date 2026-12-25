@@ -1,0 +1,67 @@
+import "ast_collection_formal_element_copy_entry_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+
+func SemanticAstFormalElementCopyRowsFromFacts(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts) -> SemanticAstFormalElementCopyRows {
+    let graph_count: Int = SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    var facts: SemanticAstFormalElementCopyRows = SemanticAstFormalElementCopyRowsForCurrentEmpty(
+        artifact.identity_digest, artifact.count, graph_count);
+    let n: Int = ArrayLength(signatures.function_node_ids);
+    if !facts.ok || !signatures.ok || !constructors.ok || !locals.ok || !surfaces.ok ||
+        !statements.ok || !surfaces.expression_graph.ok || !surfaces.expression_graph.arena.shape_ready ||
+        signatures.artifact_node_count != artifact.count || locals.artifact_node_count != artifact.count ||
+        constructors.artifact_node_count != artifact.count || signatures.action_contracts.artifact_node_count != artifact.count ||
+        surfaces.artifact_node_count != artifact.count || statements.artifact_node_count != artifact.count ||
+        ArrayLength(signatures.owner_names) != n || ArrayLength(signatures.generic_counts) != n ||
+        ArrayLength(signatures.runtime_callables) != n || ArrayLength(signatures.param_counts) != n ||
+        ArrayLength(signatures.param_starts) != n || ArrayLength(signatures.return_types) != n ||
+        ArrayLength(signatures.receiver_source_param_offsets) != n ||
+        ArrayLength(signatures.param_types) != ArrayLength(signatures.param_node_ids) ||
+        ArrayLength(signatures.param_modes) != ArrayLength(signatures.param_node_ids) ||
+        ArrayLength(inferred_types) != ArrayLength(locals.node_ids) {
+        facts.ok = false; return facts;
+    }
+    var i: Int = 0;
+    while i < n {
+        if !SemanticAstRuntimeCallableSignatureRowReady(signatures, i) {
+            facts.ok = false; return facts;
+        }
+        let selected: Option<SemanticAstFormalElementCopyRow> = SemanticAstFormalElementCopyEntryForSignature(
+            artifact, signatures, constructors, locals, inferred_types, surfaces, statements, i);
+        if IsSome(selected) {
+            let row: SemanticAstFormalElementCopyRow = UnwrapOption(selected);
+            let key: String = ToString(row.element_node);
+            if MapHas(facts.row_by_element, key) { facts.ok = false; return facts; }
+            MapSet(facts.row_by_element, key, ArrayLength(facts.rows));
+            ArrayPush(facts.rows, row);
+        }
+        i = i + 1;
+    }
+    facts.ok = SemanticAstFormalElementCopyRowsShapeReady(facts);
+    return facts;
+}
+func SemanticAstFormalElementCopyPlanStoreReady(ref facts: SemanticAstFormalElementCopyRows,
+    ref owned_store_nodes: Array<Int>) -> Bool {
+    if !SemanticAstFormalElementCopyRowsShapeReady(facts) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(facts.rows) {
+        if facts.rows[i].mutation_kind != 4 || !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                owned_store_nodes, facts.rows[i].mutation_value_node) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+func SemanticAstFormalElementCopyPlanPublish(ref facts: SemanticAstFormalElementCopyRows,
+    ref owned_store_nodes: Array<Int>, inout clone_nodes: Array<Int>) -> Bool {
+    if !SemanticAstFormalElementCopyPlanStoreReady(facts, owned_store_nodes) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(facts.rows) {
+        let node: Int = facts.rows[i].element_node;
+        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, node) &&
+            !SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, node) { return false; }
+        i = i + 1;
+    }
+    return true;
+}

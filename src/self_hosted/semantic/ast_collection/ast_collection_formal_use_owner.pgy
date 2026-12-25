@@ -15,9 +15,9 @@ import "ast_collection_formal_use_entry_owner.pgy";
 import "ast_collection_owned_push_leaf_resolution_owner.pgy";
 import "ast_collection_formal_alias_closure_owner.pgy";
 import "ast_collection_iteration_string_loan_owner.pgy";
-import "ast_collection_formal_clone_observation_owner.pgy";
+import "ast_collection_formal_element_copy_observation_owner.pgy";
 
-func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
+func SemanticAstCollectionFormalEffectsWithEntryCopies(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref scopes: SemanticAstFunctionScopeFacts,
@@ -27,12 +27,12 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
     ref statements: SemanticAstStatementFacts,
     ref owned_string_results: SemanticAstOwnedStringResultFacts,
     ref owned_store_expression_node_ids: Array<Int>,
-    ref order: SemanticExpressionGraphSurfaceOrder
+    ref order: SemanticExpressionGraphSurfaceOrder, own entry_copies: SemanticAstFormalElementCopyRows
 ) -> SemanticAstCollectionFormalEffects {
     let inventory: SemanticAstCollectionFormalEffectInventory =
         SemanticAstCollectionFormalEffectInventoryFromSignatures(signatures);
     // The canonical shape check must precede every parameter-row consumer.
-    if !inventory.ok { return SemanticAstCollectionFormalEffectsEmpty(); }
+    if !inventory.ok || !SemanticAstFormalElementCopyObservationReady(artifact, surfaces, entry_copies, inventory, owned_store_expression_node_ids) { return SemanticAstCollectionFormalEffectsEmpty(); }
     let contexts: SemanticAstCollectionFormalExecutionContexts =
         SemanticAstCollectionFormalExecutionContextsWithSurfaceOrder(
             artifact, signatures.function_node_ids, scopes, surfaces, order);
@@ -40,13 +40,14 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
     if !contexts.ok { return SemanticAstCollectionFormalEffectsEmpty(); }
     var effects: HashMap<String, Int> = MapNew();
     var descriptor_effects: HashMap<String, Int> = MapNew();
+    var seen_entry_copies: HashMap<String, Int> = MapNew();
     // An empty, validated String-sequence formal inventory has no element-use
     // obligations. Unrelated plain-array uses belong to their storage owner.
     let borrowed_text: HashMap<String, Int> = SemanticAstStringFormalBorrowOnlyFacts(artifact, signatures, surfaces);
     if inventory.ok && ArrayLength(inventory.formal_nodes) == 0 {
         let no_owned_push: HashMap<String, Int> = MapNew();
         return SemanticAstCollectionFormalEffects(
-            contexts.ok, inventory, effects, descriptor_effects, no_owned_push, contexts, borrowed_text);
+            contexts.ok, inventory, effects, descriptor_effects, no_owned_push, contexts, borrowed_text, entry_copies);
     }
     let formal_rows: HashMap<String, Int> = inventory.row_by_formal;
     var blocked: Array<Bool> = [];
@@ -304,16 +305,9 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
                             }
                             // A borrow-only user String formal admits the
                             // element exactly as a borrowed builtin argument.
-                            observed_element = element_rows[node] == borrowed_row || (argument.ok &&
-                                argument.argument_node == child_node &&
-                                ((IsSome(identity) &&
-                                SemanticBuiltinArgumentBorrowedForIdentity(
-                                    UnwrapOption(identity), argument.ordinal)) ||
-                                SemanticAstStringFormalBorrowedArgument(signatures,
-                                    surfaces.expression_graph, borrowed_text,
-                                    argument.call_node, argument.ordinal) ||
-                                SemanticAstCollectionFormalCloneElementObservation(signatures,
-                                    inventory, surfaces, argument, borrowed_row, child_node, last + 1, root)));
+                            observed_element = SemanticAstCollectionFormalArgumentObservedWithEntryCopy(signatures, entry_copies,
+                                inventory, surfaces, argument, borrowed_text, identity, element_rows[node] == borrowed_row,
+                                borrowed_row, child_node, last + 1, root, node, slot, seen_entry_copies, ok);
                         }
                         if borrowed_row >= 0 && !observed_element &&
                             (!escape_free[borrowed_row] || owning_consumer) &&
@@ -526,7 +520,8 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
         ArrayLength(owned_push_leaf_disqualified) == count &&
         ArrayLength(iterated) == count &&
         ArrayLength(sources) == ArrayLength(targets);
-    ok = ok && SemanticAstIterationFormalReadsResolve(iterated, mutations, shallow_mutations, forwarding_counts,
+    ok = ok && MapSize(seen_entry_copies) == ArrayLength(entry_copies.rows) &&
+        SemanticAstIterationFormalReadsResolve(iterated, mutations, shallow_mutations, forwarding_counts,
         escape_free, blocked, owned_push_leaf_disqualified, element_reads, text_escapes);
     var fixed_point_status: SemanticAstCollectionFormalEffectResolutionStatus =
         SemanticAstCollectionFormalEffectResolutionStatus(ok);
@@ -542,5 +537,5 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
             forwarding_counts, owned_push_leaf_disqualified,
             sources, targets, ok);
     return SemanticAstCollectionFormalEffects(
-        ok, inventory, effects, descriptor_effects, owned_push_leaf_formals, contexts, borrowed_text);
+        ok, inventory, effects, descriptor_effects, owned_push_leaf_formals, contexts, borrowed_text, entry_copies);
 }

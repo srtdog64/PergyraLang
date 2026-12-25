@@ -1,0 +1,44 @@
+func Source(value: Float) -> Float {
+    return value;
+}
+func Widen(value: Float) -> Double {
+    return Source(value);
+}
+func WidenLocal(value: Float) -> Double {
+    return value;
+}
+func Literal() -> Double {
+    return 2.5;
+}
+func NegativeLiteral() -> Double {
+    return -2.5;
+}
+func ExistingDouble() -> Double {
+    let d: Double = 2.25;
+    return d;
+}
+func ForwardDouble() -> Double {
+    return ExistingDouble();
+}
+func Main() -> Void {
+    let seed: Float = 16777217.0;
+    let expected: Double = 16777216.0;
+    var widened: Double = Source(seed);
+    Log(ToString(widened == expected));
+    let direct: Double = seed;
+    Log(ToString(direct == expected));
+    Log(ToString(WidenLocal(seed) == expected));
+    widened = seed;
+    Log(ToString(widened == expected));
+    let step: Double = 1.0;
+    Log(ToString(widened + step > widened));
+    widened = Source(2.5);
+    let half: Double = 2.5;
+    Log(ToString(widened == half));
+    Log(ToString(Widen(seed) == expected));
+    Log(ToString(Literal() == half));
+    let negative: Double = -2.5;
+    Log(ToString(NegativeLiteral() == negative));
+    let exact: Double = 2.25;
+    Log(ToString(ForwardDouble() == exact));
+}

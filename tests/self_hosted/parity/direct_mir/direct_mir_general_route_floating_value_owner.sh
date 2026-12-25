@@ -4,6 +4,7 @@
 # results, ToString, `as` casts between Float and Int or Long, the Float
 # runtime functions (Sqrt, Pow ... Log2, ToFloat) and Abs, Min, Max and Clamp,
 # and Float and Double record fields. ToFloat of a fresh String frees it.
+# Float-to-Double value boundaries preserve f32 rounding before f64 use.
 # Float is f32 on both native backends, so the general LLVM route keeps it
 # in an f32 register and the general C route writes a literal as native C
 # does, the cast of its double value; 16777217 then rounds to 16777216 on
@@ -421,7 +422,8 @@ expect_run() {
     shift 2
     local legs=("${LEGS[@]}")
     [[ "$#" -eq 0 ]] || legs=("$@")
-    printf '%s\n' "$expected_out" >"$WORK_DIR/$name.expected"
+    if [[ -n "$expected_out" ]]; then printf '%s\n' "$expected_out" >"$WORK_DIR/$name.expected";
+    else : >"$WORK_DIR/$name.expected"; fi
     for leg in "${legs[@]}"; do
         compile "$name" "$leg" ||
             { cat "$WORK_DIR/$name-$leg.compile.log" >&2; fail "$leg did not compile $name"; }
@@ -516,8 +518,18 @@ expect_run double_record $'150.000000\n-0.500000' native-c default-c default-llv
 expect_run long_literal $'5\n14\n-3'
 expect_run float_option '1.500000'
 
+# The original corpus refusal and observable f32 -> f64 probe are both
+# required. Each expect_run executes both native oracles first.
+cp "$ROOT_DIR/src/self_hosted/semantic/fixture/valid_float_arith.pgy" "$WORK_DIR/float_widen_original.pgy"
+cp "$ROOT_DIR/tests/self_hosted/parity/fixture/floating_value_widening/probes.pgy" "$WORK_DIR/float_widen_probes.pgy"
+expect_run float_widen_original ''
+expect_run float_widen_probes $'true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue'
+
+bash "$ROOT_DIR/tests/self_hosted/parity/direct_mir/direct_mir_float_widening_controls.sh" \
+    "$ROOT_DIR" "$WORK_REL" "$DRIVER"
+
 expect_panic float_cast_range '1' 'float-to-int conversion out of range' native-c native-llvm default-llvm direct-c
 
 expect_named_refusal float_array $'2.250000\n3' 'type=Array<Float>'
 
-echo "[$LABEL] 15 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 1 neighbour refused by name: PASS"
+echo "[$LABEL] 17 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 1 neighbour refused by name: PASS"

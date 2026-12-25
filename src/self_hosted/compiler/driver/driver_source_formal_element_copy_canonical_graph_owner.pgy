@@ -1,0 +1,70 @@
+// Replay exact typed source occurrence on the one validated canonical graph.
+import "driver_source_formal_element_copy_scope_owner.pgy";
+
+func DriverFormalCopyCanonicalKind(ref graph: SemanticExpressionGraphFacts, node: Int, expected: Int) -> Bool {
+    return DriverFormalCopyInt(SemanticExpressionGraphNodeKind(graph,node)) == expected;
+}
+func DriverFormalCopyCanonicalFormal(ref graph: SemanticExpressionGraphFacts, node: Int, formal_id: Int, ordinal: Int) -> Bool {
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph,node);
+    return binding.ok && binding.kind == SemanticExpressionBindingFormalParameter() &&
+        binding.syntax_id == formal_id && binding.has_ordinal && binding.ordinal == ordinal &&
+        DriverFormalCopyCanonicalKind(graph,node,AstExpressionNodeLeaf());
+}
+func DriverFormalCopyCanonicalOrigin(ref facts: SelfMirProgramFacts, node: Int, expected: Int) -> Bool {
+    let n: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    return node>=0 && node<n && SelfMirLandedNodeOrigin(facts.landed_node_origins,n,node)==expected;
+}
+func DriverFormalCopyCanonicalDecl(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope) -> Int {
+    var row: Int=0; var found: Int=-1;
+    while row<ArrayLength(facts.declarations.source_syntax_ids) {
+        if facts.declarations.source_syntax_ids[row]==witness.constructor_id {
+            if found>=0 { return -1; }
+            found=row;
+        }
+        row=row+1;
+    }
+    if found<0 || facts.declarations.kinds[found]!="struct" || facts.declarations.nominal_kinds[found]!="struct" ||
+        facts.declarations.field_counts[found]!=1 || facts.declarations.method_counts[found]!=0 ||
+        facts.declarations.generic_counts[found]!=0 { return -1; }
+    let f: Int=facts.declarations.field_starts[found];
+    if facts.declarations.field_source_syntax_ids[f]!=witness.field_id || facts.declarations.field_types[f]!="String" { return -1; }
+    return found;
+}
+func DriverFormalCopyCanonicalLetGraph(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope, ins: Int) -> Bool {
+    let root: Int=facts.cfg.instructions.expr0_graphs.roots[ins];
+    if facts.cfg.instructions.expr0_graphs.has_roots[ins]!=1 || !DriverFormalCopyCanonicalOrigin(facts,root,witness.root) { return false; }
+    let ctor: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,root);
+    if !ctor.ok || ArrayLength(ctor.argument_nodes)!=1 || !DriverFormalCopyCanonicalOrigin(facts,ctor.call_node,witness.call_node) ||
+        DriverFormalCopyInt(SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,ctor.call_node))!=witness.constructor_id { return false; }
+    let clone_root: Int=ctor.argument_nodes[0];
+    let clone: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,clone_root);
+    if !clone.ok || ArrayLength(clone.argument_nodes)!=1 ||
+        !DriverFormalCopyCanonicalOrigin(facts,clone.call_node,-1) || !DriverFormalCopyCanonicalOrigin(facts,clone_root,-1) ||
+        DriverFormalCopyInt(SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,clone.call_node))!=0 ||
+        DriverFormalCopyInt(SemanticExpressionGraphRuntimeCallAbiId(facts.expression_graph,clone.call_node))!=0 ||
+        DriverFormalCopyInt(SemanticExpressionGraphCallTargetKind(facts.expression_graph,clone.call_node))!=SemanticCallTargetDirect() { return false; }
+    let spelling: Option<String> =SemanticExpressionGraphCallTargetName(facts.expression_graph,clone.call_node);
+    if !IsSome(spelling)||UnwrapOption(spelling)!="Clone" { return false; }
+    let elem: Int=clone.argument_nodes[0];
+    if !DriverFormalCopyCanonicalKind(facts.expression_graph,elem,AstExpressionNodeIndex()) || !DriverFormalCopyCanonicalOrigin(facts,elem,witness.element_node) { return false; }
+    let receiver: Int=DriverFormalCopyInt(SemanticExpressionGraphLeftChild(facts.expression_graph,elem));
+    let index: Int=DriverFormalCopyInt(SemanticExpressionGraphRightChild(facts.expression_graph,elem));
+    if !DriverFormalCopyCanonicalOrigin(facts,receiver,witness.source_receiver_node) || !DriverFormalCopyCanonicalOrigin(facts,index,witness.source_index_node) ||
+        !DriverFormalCopyCanonicalFormal(facts.expression_graph,receiver,witness.formal_id,witness.ordinal) ||
+        !DriverFormalCopyCanonicalKind(facts.expression_graph,index,AstExpressionNodeIntegerLiteral()) { return false; }
+    return true;
+}
+func DriverFormalCopyCanonicalSetGraph(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope, ins: Int) -> Bool {
+    if facts.cfg.instructions.collection_mutation_target_graphs.has_roots[ins]!=1 ||
+        facts.cfg.instructions.expr0_graphs.has_roots[ins]!=1 || facts.cfg.instructions.expr1_graphs.has_roots[ins]!=1 { return false; }
+    let target: Int=facts.cfg.instructions.collection_mutation_target_graphs.roots[ins];
+    let idx: Int=facts.cfg.instructions.expr1_graphs.roots[ins];
+    let value: Int=facts.cfg.instructions.expr0_graphs.roots[ins];
+    return DriverFormalCopyCanonicalOrigin(facts,target,witness.mutation_target_node) &&
+        DriverFormalCopyCanonicalOrigin(facts,idx,witness.mutation_index_node) && DriverFormalCopyCanonicalOrigin(facts,value,witness.mutation_value_node) &&
+        DriverFormalCopyCanonicalFormal(facts.expression_graph,target,witness.formal_id,witness.ordinal) &&
+        DriverFormalCopyCanonicalKind(facts.expression_graph,idx,AstExpressionNodeIntegerLiteral()) &&
+        facts.collection_ownership_receipts.effect_kinds[ins]==4 &&
+        facts.collection_ownership_receipts.receiver_binding_syntax_ids[ins]==witness.formal_id &&
+        facts.collection_ownership_receipts.source_binding_syntax_ids[ins]==0;
+}

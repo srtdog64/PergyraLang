@@ -6,5 +6,6 @@
 # result or a member.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../../.."
-exec bash tests/self_hosted/parity/direct_mir/direct_mir_ownership_cases.sh \
+bash tests/self_hosted/parity/direct_mir/direct_mir_ownership_cases.sh \
     direct-mir-loop-binding tests/self_hosted/parity/fixture/loop_binding
+exec bash tests/self_hosted/parity/direct_mir/direct_mir_signed_range_owner.sh

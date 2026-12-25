@@ -1,0 +1,128 @@
+import "ast_collection_formal_element_copy_schema_owner.pgy";
+import "ast_collection_constructor_storage_escape_owner.pgy";
+import "ast_collection_execution_context_fact_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_statement_fact_owner.pgy";
+import "../ast_expression/ast_expression_graph_view_owner.pgy";
+
+func SemanticAstFormalElementCopyEntryPrefix(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, signature: Int) -> Option<Int> {
+    if !SemanticAstRuntimeCallableSignatureRowReady(signatures, signature) ||
+        signature >= ArrayLength(signatures.owner_names) || signature >= ArrayLength(signatures.generic_counts) ||
+        !signatures.runtime_callables[signature] || signatures.owner_names[signature] != "" ||
+        signatures.generic_counts[signature] != 0 || signatures.param_counts[signature] != 1 ||
+        signatures.receiver_source_param_offsets[signature] != 0 || signatures.return_types[signature] != "Void" {
+        return None;
+    }
+    let parameter: Int = signatures.param_starts[signature];
+    let fn: Int = signatures.function_node_ids[signature];
+    if signatures.param_types[parameter] != "Array<String>" || signatures.param_modes[parameter] != 1 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, fn, TypedAstKindFuncDeclTag()) ||
+        fn < 0 || fn >= ArrayLength(artifact.arena.modes) || artifact.arena.modes[fn] < 0 ||
+        artifact.arena.modes[fn] == TypedAstModeCallableAsync() { return None; }
+    let contract: Option<Int> = SemanticAstActionContractIndexForNode(signatures.action_contracts, fn);
+    if !IsSome(contract) { return None; }
+    let action: Int = UnwrapOption(contract);
+    if !signatures.action_contracts.ok || action >= ArrayLength(signatures.action_contracts.body_node_ids) ||
+        action >= ArrayLength(signatures.action_contracts.is_actions) || signatures.action_contracts.is_actions[action] {
+        return None;
+    }
+    return SemanticAstBodyFlowBlockChild(artifact, signatures.action_contracts.body_node_ids[action]);
+}
+
+func SemanticAstFormalElementCopyExactFormal(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref graph: SemanticExpressionGraphFacts, signature: Int, node: Int) -> Bool {
+    let identity: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionStringArrayFormalIdentity(
+        signatures, signatures.function_node_ids[signature], graph, node);
+    return identity.ok && identity.signature_row == signature && identity.ordinal == 0 && identity.mode == 1 &&
+        identity.syntax_id == signatures.param_node_ids[signatures.param_starts[signature]];
+}
+
+func SemanticAstFormalElementCopyEntryForSignature(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    signature: Int) -> Option<SemanticAstFormalElementCopyRow> {
+    let block: Option<Int> = SemanticAstFormalElementCopyEntryPrefix(artifact, signatures, signature);
+    if !IsSome(block) { return None; }
+    let b: Int = UnwrapOption(block);
+    let holder: Option<Int> = TypedAstArenaChildAt(artifact.arena, b, 0);
+    let mutation: Option<Int> = TypedAstArenaChildAt(artifact.arena, b, 1);
+    if !IsSome(holder) || !IsSome(mutation) { return None; }
+    let h: Int = UnwrapOption(holder);
+    let m: Int = UnwrapOption(mutation);
+    let fn: Int = signatures.function_node_ids[signature];
+    if !TypedAstArenaNodeKindIs(artifact.arena, h, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, m, TypedAstKindArraySetStmtTag()) { return None; }
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, h);
+    let local_index: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, h);
+    let statement: Option<Int> = SemanticAstStatementIndexForNode(statements, m);
+    if !IsSome(mode) || UnwrapOption(mode) != 0 || !IsSome(local_index) || !IsSome(statement) { return None; }
+    let row: Int = UnwrapOption(local_index);
+    let mr: Int = UnwrapOption(statement);
+    if row >= ArrayLength(inferred_types) || row >= ArrayLength(locals.function_node_ids) ||
+        row >= ArrayLength(locals.scope_node_ids) || row >= ArrayLength(locals.binding_kinds) ||
+        row >= ArrayLength(locals.binding_indices) || row >= ArrayLength(locals.binding_arities) ||
+        locals.function_node_ids[row] != fn || locals.scope_node_ids[row] != b ||
+        locals.binding_kinds[row] != SemanticAstLocalBindingKindNormal() ||
+        locals.binding_indices[row] != 0 || locals.binding_arities[row] != 1 ||
+        mr >= ArrayLength(statements.function_node_ids) || mr >= ArrayLength(statements.scope_node_ids) ||
+        mr >= ArrayLength(statements.kind_tags) || statements.function_node_ids[mr] != fn ||
+        statements.scope_node_ids[mr] != b || statements.kind_tags[mr] != TypedAstKindArraySetStmtTag() {
+        return None;
+    }
+    let sr: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces, h);
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, h, AstExpressionLaneValue());
+    let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, m, AstExpressionLaneAtom());
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, m, AstExpressionLaneAuxiliary());
+    if !IsSome(sr) || !IsSome(root) || !IsSome(target) || !IsSome(value) { return None; }
+    let surface: Int = UnwrapOption(sr);
+    let r: Int = UnwrapOption(root);
+    if surface >= ArrayLength(surfaces.function_node_ids) || surfaces.function_node_ids[surface] != fn ||
+        !SemanticAstFormalElementCopyExactFormal(signatures, surfaces.expression_graph, signature, UnwrapOption(target)) {
+        return None;
+    }
+    let spine: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, r);
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, r);
+    if !spine.ok || ArrayLength(spine.argument_nodes) != 1 || ArrayLength(spine.generic_actual_type_names) != 0 ||
+        !edge.ok || edge.call_node != spine.call_node || edge.ordinal != 0 ||
+        edge.argument_node != spine.argument_nodes[0] { return None; }
+    let element: Int = edge.argument_node;
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, element);
+    let left: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, element);
+    let right: Option<Int> = SemanticExpressionGraphRightChild(surfaces.expression_graph, element);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() ||
+        !IsSome(left) || !IsSome(right) ||
+        !SemanticAstFormalElementCopyExactFormal(signatures, surfaces.expression_graph, signature, UnwrapOption(left)) {
+        return None;
+    }
+    let index_kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, UnwrapOption(right));
+    let text: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, UnwrapOption(right));
+    if !IsSome(index_kind) || UnwrapOption(index_kind) != AstExpressionNodeIntegerLiteral() ||
+        !IsSome(text) || !AstExpressionIntegerLiteralPayloadReady(UnwrapOption(text)) ||
+        StartsWith(UnwrapOption(text), "-") { return None; }
+    let count: Int = SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    if !surfaces.expression_graph.arena.shape_ready || element < 0 || element >= count ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_rows) != count ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_multiplicities) != count ||
+        surfaces.expression_graph.arena.consumer_rows[element] != r ||
+        surfaces.expression_graph.arena.consumer_multiplicities[element] != 1 { return None; }
+    let field: SemanticAstCollectionConstructorFieldIdentity = SemanticAstCollectionConstructorStorageEscapeField(
+        artifact, constructors, locals, inferred_types, surfaces, surface, edge);
+    if !field.ok || field.constructor_syntax_id <= 0 || field.field_syntax_id <= 0 ||
+        field.field_type_name != "String" || field.constructor_row < 0 { return None; }
+    let cr: Int = field.constructor_row;
+    if cr >= ArrayLength(constructors.nominal_kinds) || cr >= ArrayLength(constructors.param_counts) ||
+        cr >= ArrayLength(constructors.names) || cr >= ArrayLength(constructors.return_type_names) ||
+        constructors.nominal_kinds[cr] != "struct" || constructors.param_counts[cr] != 1 ||
+        constructors.names[cr] != constructors.return_type_names[cr] ||
+        inferred_types[row] != constructors.return_type_names[cr] { return None; }
+    let nargs: Option<Int> = SemanticAstNominalConstructorArgumentCountAt(constructors, cr);
+    if !IsSome(nargs) || UnwrapOption(nargs) != 1 ||
+        !SemanticAstCollectionSynchronousStraightLineFunction(statements, fn) { return None; }
+    return Some(SemanticAstFormalElementCopyRow(fn,
+        signatures.param_node_ids[signatures.param_starts[signature]], 0, b, h, surface, r,
+        element, r, edge.call_node, field.constructor_syntax_id, field.field_syntax_id, m,
+        4, UnwrapOption(value)));
+}

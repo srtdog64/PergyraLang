@@ -22,5 +22,5 @@ func SemanticAstCollectionFormalEffectReceiptDigest(
             (descriptor * 13) + effect + 1) % 15000000;
         row = row + 1;
     }
-    return digest;
+    return SemanticAstFormalElementCopyRowsDigest(digest, facts.formal_element_copies);
 }

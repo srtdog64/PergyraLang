@@ -22,7 +22,7 @@ func SemanticAstCollectionFormalEffectsFromResolvedFacts(artifact: AstTreeArtifa
                 signatures),
             no_effects, no_descriptors, no_owned_push_leaf_formals,
             SemanticAstCollectionFormalExecutionContexts(
-                false, 0, 0, candidates, unsafe_functions), no_effects);
+                false, 0, 0, candidates, unsafe_functions), no_effects, SemanticAstFormalElementCopyRowsEmpty());
     }
     return SemanticAstCollectionFormalEffectsWithReadyBuiltinRetention(
         artifact, signatures, scopes, locals, initializer_types, surfaces,

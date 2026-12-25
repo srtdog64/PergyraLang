@@ -1,0 +1,79 @@
+import "ast_collection_formal_clone_observation_owner.pgy";
+import "ast_collection_formal_element_copy_plan_owner.pgy";
+import "ast_collection_formal_effect_readiness_owner.pgy";
+import "../ast_builtin_argument_retention_call_fact_owner.pgy";
+import "../ast_string_formal_borrow_owner.pgy";
+
+func SemanticAstFormalElementCopyObservationReady(ref artifact: AstTreeArtifact,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: SemanticAstFormalElementCopyRows,
+    ref inventory: SemanticAstCollectionFormalEffectInventory, ref owned_store_nodes: Array<Int>) -> Bool {
+    return copies.artifact_digest == artifact.identity_digest && copies.artifact_count == artifact.count &&
+        copies.graph_count == SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena) &&
+        SemanticAstFormalElementCopyRowsMatchInventory(copies, inventory) &&
+        SemanticAstFormalElementCopyPlanStoreReady(copies, owned_store_nodes);
+}
+
+func SemanticAstFormalElementCopyObserve(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref copies: SemanticAstFormalElementCopyRows, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref argument: SemanticCallArgumentEdgeView,
+    row: Int, child: Int, start: Int, root: Int, node: Int, slot: Int,
+    inout seen: HashMap<String, Int>, inout status: Bool) -> Bool {
+    if ArrayLength(copies.rows) == 0 { return false; }
+    let key: String = ToString(child);
+    if !MapHas(copies.row_by_element, key) { return false; }
+    let index: Int = MapGet(copies.row_by_element, key);
+    let count: Int = ArrayLength(inventory.formal_nodes);
+    if index < 0 || index >= ArrayLength(copies.rows) || row < 0 || row >= count ||
+        MapHas(seen, key) || !argument.ok || argument.ordinal != 0 || argument.argument_node != child ||
+        child < start || child >= root || node != root || slot < 0 || slot % 3 != AstExpressionLaneValue() ||
+        slot / 3 >= ArrayLength(surfaces.node_ids) || slot / 3 >= ArrayLength(surfaces.function_node_ids) ||
+        row >= ArrayLength(inventory.function_nodes) || row >= ArrayLength(inventory.ordinals) ||
+        row >= ArrayLength(inventory.modes) || row >= ArrayLength(inventory.body_ready) {
+        status = false; return false;
+    }
+    if copies.rows[index].element_node != child || copies.rows[index].root != root || copies.rows[index].consumer_node != node ||
+        copies.rows[index].call_node != argument.call_node || copies.rows[index].call_node < start || copies.rows[index].call_node >= child ||
+        copies.rows[index].surface_row != slot / 3 || copies.rows[index].let_id != surfaces.node_ids[slot / 3] ||
+        copies.rows[index].function_id != surfaces.function_node_ids[slot / 3] ||
+        copies.rows[index].function_id != inventory.function_nodes[row] || copies.rows[index].formal_id != inventory.formal_nodes[row] ||
+        copies.rows[index].ordinal != inventory.ordinals[row] || copies.rows[index].ordinal != 0 || inventory.modes[row] != 1 ||
+        !inventory.body_ready[row] || copies.rows[index].mutation_kind != 4 {
+        status = false; return false;
+    }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, child);
+    let receiver: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, child);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() || !IsSome(receiver) ||
+        UnwrapOption(receiver) < start || UnwrapOption(receiver) >= child ||
+        child >= ArrayLength(surfaces.expression_graph.arena.consumer_rows) ||
+        child >= ArrayLength(surfaces.expression_graph.arena.consumer_multiplicities) ||
+        surfaces.expression_graph.arena.consumer_rows[child] != node ||
+        surfaces.expression_graph.arena.consumer_multiplicities[child] != 1 {
+        status = false; return false;
+    }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, copies.rows[index].function_id);
+    if !IsSome(signature) || !SemanticAstRuntimeCallableSignatureRowReady(signatures, UnwrapOption(signature)) ||
+        !SemanticAstFormalElementCopyExactFormal(signatures, surfaces.expression_graph, UnwrapOption(signature), UnwrapOption(receiver)) {
+        status = false; return false;
+    }
+    MapSet(seen, key, 1);
+    return true;
+}
+
+// Same prior observation policy, plus the exact entry copy. Do not short
+// circuit before recording a supplied copy: completeness checks require one
+// observed occurrence even when an old independent predicate would succeed.
+func SemanticAstCollectionFormalArgumentObservedWithEntryCopy(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref copies: SemanticAstFormalElementCopyRows, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref argument: SemanticCallArgumentEdgeView,
+    ref borrowed_text: HashMap<String, Int>, identity: Option<String>, already_observed: Bool,
+    row: Int, child: Int, start: Int, root: Int, node: Int, slot: Int,
+    inout seen: HashMap<String, Int>, inout status: Bool) -> Bool {
+    let selected: Bool = SemanticAstFormalElementCopyObserve(signatures, copies, inventory, surfaces,
+        argument, row, child, start, root, node, slot, seen, status);
+    return selected || already_observed || (argument.ok && argument.argument_node == child &&
+        ((IsSome(identity) && SemanticBuiltinArgumentBorrowedForIdentity(UnwrapOption(identity), argument.ordinal)) ||
+        SemanticAstStringFormalBorrowedArgument(signatures, surfaces.expression_graph, borrowed_text,
+            argument.call_node, argument.ordinal) ||
+        SemanticAstCollectionFormalCloneElementObservation(signatures, inventory, surfaces,
+            argument, row, child, start, root)));
+}

@@ -13,7 +13,7 @@ func DirectMirScalarProgramExprCastLongToInt() -> Int { return 87; }
 func DirectMirScalarProgramNumericCastKind(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprCastIntToLong() || kind == DirectMirScalarProgramExprCastLongToInt() ||
         kind == DirectMirScalarProgramExprCastIntegerToFloat() || kind == DirectMirScalarProgramExprCastFloatToInteger() ||
-        kind == DirectMirScalarProgramExprCastToSameType();
+        kind == DirectMirScalarProgramExprCastToSameType() || kind == DirectMirScalarProgramExprWidenFloatToDouble();
 }
 
 func DirectMirScalarProgramNumericCastExpressionKindFact(

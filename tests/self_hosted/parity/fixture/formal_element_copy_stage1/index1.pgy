@@ -1,0 +1,16 @@
+// A constructor call takes an element of an inout Array<String> formal, then
+// an owned ArraySet on the formal frees that element. Prints first 77.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let row = Row(items[1]);
+    ArraySet(items, 1, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Hold(items);
+}
