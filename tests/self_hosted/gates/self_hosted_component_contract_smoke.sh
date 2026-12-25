@@ -586,6 +586,7 @@ require_max_lines "src/self_hosted/semantic/ast_expression/ast_expression_call_r
 require_max_lines "src/self_hosted/semantic/ast_assignment_fact_owner.pgy" 600
 require_max_lines \
     "src/self_hosted/semantic/ast_assignment_target_graph_owner.pgy" 80
+require_responsibility_owner_max_lines "src/self_hosted/semantic/array_storage_owned_string_drop_read_owner.pgy"
 require_responsibility_owner_max_lines "src/self_hosted/semantic/ast_assignment_type_fact_owner.pgy"
 require_responsibility_owner_max_lines "src/self_hosted/semantic/ast_statement_fact_owner.pgy"
 require_max_lines "src/self_hosted/semantic/ast_expression/ast_expression_verdict_fact_owner.pgy" 80

@@ -1,0 +1,81 @@
+// Negative-only exact direct local deep-drop followed by descriptor read.
+import "array_storage_returned_formal_caller_owner.pgy";
+import "ast_collection/ast_collection_ownership_receipt_owner.pgy";
+import "ast_collection/ast_collection_ownership_state_owner.pgy";
+import "ast_collection/ast_collection_ownership_identity_owner.pgy";
+import "ast_body_flow_verdict_owner.pgy";
+import "ast_statement_type_query_owner.pgy";
+import "ast_expression/ast_expression_call_identity_owner.pgy";
+
+func SemanticArrayStorageOwnedDropLocal(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, site: Int, builtin_name: String) -> SemanticAstLocalBindingIdentity {
+    let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(analysis.expression_surfaces,site);
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneAtom());
+    if !IsSome(surface)||!IsSome(root)||IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneValue()))||IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneAuxiliary())) {return SemanticAstLocalBindingIdentityUnresolved();}
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph,UnwrapOption(root));
+    if !call.ok||ArrayLength(call.argument_nodes)!=1||ArrayLength(call.generic_actual_type_names)!=0||!SemanticAstCollectionOwnershipBuiltinCall(analysis.expression_surfaces.expression_graph,call.call_node,builtin_name){return SemanticAstLocalBindingIdentityUnresolved();}
+    let root_kind: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph,UnwrapOption(root));
+    let root_left: Option<Int> = SemanticExpressionGraphLeftChild(analysis.expression_surfaces.expression_graph,UnwrapOption(root));
+    let root_right: Option<Int> = SemanticExpressionGraphRightChild(analysis.expression_surfaces.expression_graph,UnwrapOption(root));
+    if !IsSome(root_kind)||UnwrapOption(root_kind)!=AstExpressionNodeCallArgument()||!IsSome(root_left)||UnwrapOption(root_left)!=call.call_node||!IsSome(root_right)||UnwrapOption(root_right)!=call.argument_nodes[0]{return SemanticAstLocalBindingIdentityUnresolved();}
+    let identity: SemanticExpressionCallIdentity=SemanticExpressionCallIdentityForNode(analysis.expression_surfaces,call.call_node);
+    if !identity.ok||identity.owner_node_id!=site||identity.lane!=AstExpressionLaneAtom()||identity.local_call_ordinal!=0{return SemanticAstLocalBindingIdentityUnresolved();}
+    let replay: Option<Int> = SemanticExpressionCallNodeForIdentity(analysis.expression_surfaces,site,identity.lane,identity.local_call_ordinal);
+    if !IsSome(replay)||UnwrapOption(replay)!=call.call_node{return SemanticAstLocalBindingIdentityUnresolved();}
+    let graph_binding: SemanticExpressionBindingIdentityFact=SemanticExpressionGraphBindingIdentity(analysis.expression_surfaces.expression_graph,call.argument_nodes[0]);
+    if !graph_binding.ok||graph_binding.kind!=SemanticExpressionBindingNone()||graph_binding.syntax_id!=0{return SemanticAstLocalBindingIdentityUnresolved();}
+    let binding: SemanticAstLocalBindingIdentity=SemanticAstCollectionOwnershipLocalForArgument(artifact,analysis.local_bindings,initializers.inferred_type_names,analysis.expression_surfaces,UnwrapOption(surface),call.argument_nodes[0]);
+    if !binding.ok||binding.row<0||binding.row>=ArrayLength(initializers.node_ids)||binding.row>=ArrayLength(initializers.verified)||binding.row>=ArrayLength(initializers.inferred_type_names)||binding.row>=ArrayLength(analysis.local_bindings.binding_kinds)||binding.row>=ArrayLength(analysis.local_bindings.binding_arities)||binding.type_name!="Array<String>"||binding.binding_index!=0||initializers.node_ids[binding.row]!=binding.declaration_node_id||initializers.verified[binding.row]!=1||initializers.inferred_type_names[binding.row]!="Array<String>"||analysis.local_bindings.binding_kinds[binding.row]!=SemanticAstLocalBindingKindNormal()||analysis.local_bindings.binding_arities[binding.row]!=1{return SemanticAstLocalBindingIdentityUnresolved();}
+    return binding;
+}
+
+func SemanticArrayStorageOwnedDropObserved(ref ownership: SemanticAstCollectionOwnershipVerdict,ref binding: SemanticAstLocalBindingIdentity,site:Int) -> Bool {
+    if !ownership.ok||!SemanticAstCollectionOwnershipReceiptRowsReady(ownership.receipts){return false;}
+    var matches:Int=0;var i:Int=0;
+    while i<ArrayLength(ownership.receipts.owner_node_ids){
+        if ownership.receipts.function_syntax_ids[i]==binding.function_node_id&&ownership.receipts.owner_node_ids[i]==site&&ownership.receipts.lanes[i]==AstExpressionLaneAtom()&&ownership.receipts.local_call_ordinals[i]==0 {
+            if ownership.receipts.effect_kinds[i]!=SemanticAstCollectionOwnershipEffectDrop()||ownership.receipts.receiver_binding_syntax_ids[i]!=binding.declaration_node_id||ownership.receipts.source_binding_syntax_ids[i]!=0{return false;}
+            matches=matches+1;
+        }
+        i=i+1;
+    }
+    if matches==1{return true;}if matches!=0{return false;}
+    // Call-result deepdrop records final retirement instead of a drop receipt.
+    let count:Int=ArrayLength(ownership.binding_syntax_ids);
+    if ArrayLength(ownership.function_syntax_ids)!=count||ArrayLength(ownership.source_binding_syntax_ids)!=count||ArrayLength(ownership.origins)!=count||ArrayLength(ownership.dispositions)!=count||ArrayLength(ownership.element_ownerships)!=count||ArrayLength(ownership.member_path_counts)!=count{return false;}
+    i=0;matches=0;
+    while i<count{
+        if ownership.function_syntax_ids[i]==binding.function_node_id&&ownership.binding_syntax_ids[i]==binding.declaration_node_id {
+            if ownership.origins[i]!=SemanticAstCollectionOriginCallResult()||ownership.dispositions[i]!=SemanticAstCollectionDispositionRetired()||ownership.element_ownerships[i]!=SemanticAstCollectionOwnershipOwnedElements()||ownership.source_binding_syntax_ids[i]!=0||ownership.member_path_counts[i]!=0{return false;}
+            matches=matches+1;
+        }i=i+1;
+    }return matches==1;
+}
+
+func SemanticArrayStorageOwnedDropReadVerdict(ref artifact:AstTreeArtifact,ref analysis:SemanticAstArtifactAnalysis,ref initializers:SemanticAstInitializerTypeFacts,ref statements:SemanticAstStatementTypeFacts,ref ownership:SemanticAstCollectionOwnershipVerdict,require_source_body_flow:Bool)->SemanticAstBodyVerdict{
+    if !require_source_body_flow||!analysis.verdict.ok||!analysis.statements.ok||!initializers.ok||!statements.ok||!ownership.ok{return SemanticAstBodyVerdictOk();}
+    // Statement rows are syntax-ordered candidates only. The exact direct
+    // body child ordinal join below proves the adjacent execution occurrence.
+    if ArrayLength(analysis.statements.kind_tags)!=ArrayLength(analysis.statements.node_ids)||ArrayLength(analysis.statements.function_node_ids)!=ArrayLength(analysis.statements.node_ids){return SemanticAstBodyVerdictOk();}
+    var i:Int=0;
+    while i+1<ArrayLength(analysis.statements.node_ids){
+        if analysis.statements.kind_tags[i]==TypedAstKindBareCallStmtTag()&&analysis.statements.kind_tags[i+1]==TypedAstKindLogStmtTag()&&analysis.statements.function_node_ids[i]==analysis.statements.function_node_ids[i+1]{
+            let drop_site:Int=analysis.statements.node_ids[i];let read_site:Int=analysis.statements.node_ids[i+1];
+            let dropped:SemanticAstLocalBindingIdentity=SemanticArrayStorageOwnedDropLocal(artifact,analysis,initializers,drop_site,"ArrayDropOwnedStrings");
+            if dropped.ok{
+                let read_binding:SemanticAstLocalBindingIdentity=SemanticArrayStorageOwnedDropLocal(artifact,analysis,initializers,read_site,"ArrayLength");
+                if SemanticAstLocalBindingIdentityEqual(dropped,read_binding){
+                    let sig:Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures,dropped.function_node_id);
+                    if IsSome(sig){
+                        let block:Option<Int> = SemanticAstBodyFlowBlockChild(artifact,analysis.signatures.action_contracts.body_node_ids[UnwrapOption(sig)]);
+                        if IsSome(block){
+                            let b:Int=UnwrapOption(block);let di:Int=SemanticArrayStorageReturnedFormalChildOrdinal(artifact,b,drop_site);let ri:Int=SemanticArrayStorageReturnedFormalChildOrdinal(artifact,b,read_site);let birth:Int=SemanticArrayStorageReturnedFormalChildOrdinal(artifact,b,dropped.declaration_node_id);
+                            let dt:Option<String> =SemanticAstStatementTypeForNode(statements,drop_site,TypedAstKindBareCallStmtTag(),false);let rt:Option<String> =SemanticAstStatementTypeForNode(statements,read_site,TypedAstKindLogStmtTag(),false);
+                            if birth>=0&&di>birth&&ri==di+1&&IsSome(dt)&&UnwrapOption(dt)=="Void"&&IsSome(rt)&&UnwrapOption(rt)=="Int"&&SemanticArrayStorageOwnedDropObserved(ownership,dropped,drop_site){return SemanticAstBodyVerdictError("move_from_released","ArrayDropOwnedStrings: binding was moved or released",read_site);}
+                        }
+                    }
+                }
+            }
+        }i=i+1;
+    }return SemanticAstBodyVerdictOk();
+}
