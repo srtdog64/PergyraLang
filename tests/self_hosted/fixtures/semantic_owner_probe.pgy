@@ -28,6 +28,7 @@ import "mir_runtime_abi_local_type_scalar_probe.pgy";
 import "mir_unique_use_snapshot_probe.pgy";
 import "nominal_constructor_source_arity_probe.pgy";
 import "semantic_query_reuse_probe.pgy";
+import "dir_intent_source_receipt_probe.pgy";
 
 func Main() -> Void with caps env, io_read, io_write {
     let all: Array<String> = Args();
@@ -62,5 +63,6 @@ func Main() -> Void with caps env, io_read, io_write {
     if selected == "mir-unique-use-snapshot" { MirUniqueUseSnapshotProbeMain(rest); return; }
     if selected == "nominal-constructor-source-arity" { NominalConstructorSourceArityProbeMain(rest); return; }
     if selected == "semantic-query-reuse" { SemanticQueryReuseProbeMain(rest); return; }
+    if selected == "dir-intent-source-receipt" { DirIntentReceiptProbeMain(rest); return; }
     Die(Concat("unknown semantic owner probe mode: ", selected));
 }

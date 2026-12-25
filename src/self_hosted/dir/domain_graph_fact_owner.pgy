@@ -253,7 +253,11 @@ func SelfDirDomainGraphFactsFromArtifact(
         }
         i = i + 1;
     }
-    if !required { return SelfDirDomainGraphFactsAbsent(); }
+    if !required {
+        return SelfDirDomainGraphFacts(
+            false, true, "", 0, 0, 0, "", 0,
+            SelfDirDomainTopologyRowsEmpty(), SelfDirZoneStateRowsEmpty(), intents);
+    }
     if !AstTreeArtifactReady(artifact) || artifact.count <= 0 ||
         !TypedAstArenaNodeKindIs(
             artifact.arena, 0, TypedAstKindProgramTag()
