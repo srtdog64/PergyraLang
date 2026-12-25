@@ -20,6 +20,7 @@ import "../../mir/artifact_lower_owner.pgy";
 import "../../semantic/ast_body_type_bundle_owner.pgy";
 import "../../mir/program_json_artifact_writer_owner.pgy";
 import "driver_rung2_mir_projection_owner.pgy";
+import "../../mir/current_projection_boundary_canonical_fact_owner.pgy";
 import "../machine_layer_declaration_consumer.pgy";
 import "../canonical_mir_identity_epoch_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
@@ -109,11 +110,11 @@ func VerifyArtifactForMirProduction(artifact: AstTreeArtifact) -> DriverRung2Ver
         artifact, SemanticAstArtifactAnalyzeTyped(artifact, true), false, true
     );
 }
-func DriverRung2MirProjectionFromVerifiedFactsObserved(
+func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
     own artifact: AstTreeArtifact,
     verified: DriverRung2VerifiedFacts,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool, verify_reuse: Bool
+    observe_pressure: Bool, verify_reuse: Bool,boundary_enabled: Bool
 ) -> DriverRung2MirProjection {
     // Bind reuse to the exact artifact and body facts; a stale receipt is not
     // permission to reconstruct a second semantic answer here.
@@ -139,14 +140,15 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
         origin_count = ArrayLength(origins.rows);
     }
     DriverRung2PressureStage(observe_pressure, "mir-facts:start");
-    var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObserved(
+    var source_projection: SelfMirCurrentProjectionCandidate=SelfMirCurrentProjectionCandidateInvalid();
+    var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
         artifact, verified.analysis, verified.body_types.initializer_types,
         verified.body_types.iteration_types,
         verified.body_types.assignment_types, verified.body_types.match_materializations,
         verified.body_types.statement_types, verified.body_types.collection_ownership,
         verified.body_types.generic_specializations,
         verified.body_types.loop_flow_flags,
-        machine_declaration, observe_pressure, verify_reuse
+        machine_declaration, observe_pressure, verify_reuse,boundary_enabled&&current_source,verified.body_types.zone_carriage,source_projection
     );
     SelfMirArtifactPressureStage(observe_pressure, "canonical-ids:start");
     mir_facts = SelfMirCanonicalInstructionIds(mir_facts);
@@ -171,13 +173,23 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
             Die("MIR returned-formal origin source-to-canonical identity join failed");
         }
     }
-    return DriverRung2MirProjection(mir_facts, backing, canonical_origins);
+    var boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
+    if source_projection.valid{
+        boundary=SelfMirCurrentProjectionBoundaryFromCanonical(mir_facts,source_projection);
+    } else if !SelfMirCurrentProjectionCandidateInvalidReady(source_projection){Die("invalid source projection sentinel");}
+    return DriverRung2MirProjection(mir_facts, backing, canonical_origins,boundary);
 }
 
-func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
+// Preserve the existing verified/O4 entry; no projection shape is issued.
+func DriverRung2MirProjectionFromVerifiedFactsObserved(own artifact: AstTreeArtifact,verified: DriverRung2VerifiedFacts,
+    machine_declaration: SelfHostMachineLayerDeclaration,observe_pressure: Bool,verify_reuse: Bool) -> DriverRung2MirProjection {
+    return DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(artifact,verified,machine_declaration,
+        observe_pressure,verify_reuse,false);
+}
+func DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(
     own artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     machine_declaration: SelfHostMachineLayerDeclaration, observe_pressure: Bool, emit_json_diagnostic: Bool,
-    verify_reuse: Bool
+    verify_reuse: Bool,boundary_enabled: Bool
 ) -> DriverRung2MirProjection {
     DriverRung2PressureStage(observe_pressure, "verify:start");
     let verified: DriverRung2VerifiedFacts = VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
@@ -185,11 +197,19 @@ func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
             emit_json_diagnostic
         );
     DriverRung2PressureStage(observe_pressure, "verify:done");
-    return DriverRung2MirProjectionFromVerifiedFactsObserved(
-        artifact, verified, machine_declaration, observe_pressure, verify_reuse
+    return DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
+        artifact, verified, machine_declaration, observe_pressure, verify_reuse,boundary_enabled
     );
 }
 
+// Legacy and existing O4/current-backing callers retain their own evidence;
+ // only explicit current source C/LLVM asks for projection-chain shape.
+func DriverRung2MirProjectionFromAdmittedAnalysisObserved(own artifact: AstTreeArtifact,analysis: SemanticAstArtifactAnalysis,
+    machine_declaration: SelfHostMachineLayerDeclaration,observe_pressure: Bool,emit_json_diagnostic: Bool,
+    verify_reuse: Bool) -> DriverRung2MirProjection {
+    return DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(artifact,analysis,machine_declaration,
+        observe_pressure,emit_json_diagnostic,verify_reuse,false);
+}
 func DriverRung2MirProjectionFromAnalysisObserved(
     own artifact: AstTreeArtifact, analysis: SemanticAstArtifactAnalysis,
     machine_declaration: SelfHostMachineLayerDeclaration, observe_pressure: Bool

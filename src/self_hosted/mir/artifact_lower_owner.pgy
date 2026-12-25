@@ -21,6 +21,7 @@ import "../semantic/ast_generic_specialization_query_owner.pgy";
 import "../semantic/role_operator_resolution_owner.pgy";
 import "region_site_projection_owner.pgy";
 import "compiler_clone_landing_owner.pgy";
+import "current_projection_boundary_source_fact_owner.pgy";
 func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtifactAnalysis,
     ref input: SelfMirRoutineInput, signature_index: Int, build: SelfMirRoutineBuild,
     initializer_types: SemanticAstInitializerTypeFacts,
@@ -281,7 +282,7 @@ func SelfMirArtifactRoutinePressureStage(
     }
 }
 
-func SelfMirProgramFactsBeforeCanonicalIdsObserved(
+func SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
     own artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis,
     initializer_types: SemanticAstInitializerTypeFacts,
@@ -292,7 +293,9 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
     generic_specializations: SemanticAstGenericSpecializationFacts,
     loop_flow_flags: SemanticAstLoopFlowFlagFacts,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool, verify_reuse: Bool
+    observe_pressure: Bool, verify_reuse: Bool,
+    boundary_enabled: Bool,ref zone_carriage: SemanticAstZoneValueCarriageVerdict,
+    inout boundary: SelfMirCurrentProjectionCandidate
 ) -> SelfMirProgramFacts {
     // The routine appends only carry the semantic graph; it joins the facts
     // once they stop growing, so no append shares the analysis' storage.
@@ -338,6 +341,10 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis, verify_reuse);
     let domain_facts: SelfMirProgramFacts = domain_projection.facts;
     if !domain_facts.ok { return domain_facts; }
+    if boundary_enabled {
+        if !SelfMirCurrentProjectionCandidateInvalidReady(boundary){Die("source projection candidate carrier is not empty");}
+        boundary=SelfMirCurrentProjectionCandidateFromSource(artifact,analysis,zone_carriage,initializer_types,assignment_types,statement_types,domain_facts);
+    }
     SelfMirArtifactPressureStage(observe_pressure, "domain-projection:done");
     let declarations: SelfMirDeclarationRows = domain_facts.declarations;
     let domain_graph: SelfDirDomainGraphFacts =
@@ -476,6 +483,26 @@ func SelfMirProgramFactsBeforeCanonicalIdsObserved(
         SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
     facts.expression_graph = analysis.expression_surfaces.expression_graph;
     return SelfMirCompilerCloneLandingApply(facts);
+}
+
+func SelfMirProgramFactsBeforeCanonicalIdsObserved(
+    own artifact: AstTreeArtifact,
+    analysis: SemanticAstArtifactAnalysis,
+    initializer_types: SemanticAstInitializerTypeFacts,
+    iteration_types: SemanticAstIterationTypeFacts, assignment_types: SemanticAstAssignmentTypeFacts,
+    match_materializations: SemanticAstMatchMaterializationFacts,
+    statement_types: SemanticAstStatementTypeFacts,
+    collection_ownership: SemanticAstCollectionOwnershipVerdict,
+    generic_specializations: SemanticAstGenericSpecializationFacts,
+    loop_flow_flags: SemanticAstLoopFlowFlagFacts,
+    machine_declaration: SelfHostMachineLayerDeclaration,
+    observe_pressure: Bool, verify_reuse: Bool
+) -> SelfMirProgramFacts {
+    let disabled: SemanticAstZoneValueCarriageVerdict=SemanticAstZoneValueCarriageVerdictError("not-requested","source projection boundary not requested",0);
+    var boundary: SelfMirCurrentProjectionCandidate=SelfMirCurrentProjectionCandidateInvalid();
+    return SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(artifact,analysis,initializer_types,iteration_types,assignment_types,
+        match_materializations,statement_types,collection_ownership,generic_specializations,loop_flow_flags,machine_declaration,
+        observe_pressure,verify_reuse,false,disabled,boundary);
 }
 
 func SelfMirProgramFactsFromReadyArtifactObserved(

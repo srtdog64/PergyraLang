@@ -12,6 +12,7 @@ import "direct_mir_pressure_observation_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 import "../../mir_lower/machine_layer_current_backing_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
 import "../../mir_lower/generic_instance_plan_owner.pgy";
 
 func CompileAdmittedDirectMirForTargetObserved(
@@ -130,12 +131,12 @@ func CompileMirJsonTextToDirectBackendVerifiedObserved(
     return emission;
 }
 
-func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
+func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObservedWithBoundary(
     mir_json: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     target_projection: CompilerTargetProjectionFact,
     observe_pressure: Bool, ref current_backing: SelfMirRequiredMapBackingProjection,
-    ref returned_formal: DirectMirReturnedFormalCurrentPayload
+    ref returned_formal: DirectMirReturnedFormalCurrentPayload,ref current_boundary: SelfMirCurrentProjectionBoundary
 ) -> CompilerEmissionOutcome {
     DirectMirPressureStage(observe_pressure, "input:start");
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
@@ -150,12 +151,23 @@ func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
     if !MirMachineLayerAttachCurrentSourceBacking(admitted, current_backing) { Die("verified source backing receipt rejected"); }
     if DirectMirReturnedFormalCurrentPayloadIsEmpty(returned_formal) { Die("verified source returned-formal receipt missing"); }
     if !MirMachineLayerAttachCurrentReturnedFormal(admitted, mir_json, returned_formal) { Die("verified source returned-formal receipt rejected"); }
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,current_boundary){Die("verified source projection boundary rejected");}
     let emission: CompilerEmissionOutcome =
         CompileAdmittedDirectMirForTargetObserved(
             admitted, target_projection, observe_pressure
         );
     DirectMirPressureStage(observe_pressure, "projection:done");
     return emission;
+}
+
+// Existing O4 current-source route proof remains independent; absence of
+// projection-chain shape does not confer or remove returned-formal authority.
+func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(mir_json: String,machine_declaration: SelfHostMachineLayerDeclaration,
+    target_projection: CompilerTargetProjectionFact,observe_pressure: Bool,ref current_backing: SelfMirRequiredMapBackingProjection,
+    ref returned_formal: DirectMirReturnedFormalCurrentPayload) -> CompilerEmissionOutcome {
+    let boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
+    return CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObservedWithBoundary(mir_json,machine_declaration,target_projection,
+        observe_pressure,current_backing,returned_formal,boundary);
 }
 
 // With verify_reuse every read the admitted input answers from a sealed

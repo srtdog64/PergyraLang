@@ -1,0 +1,261 @@
+// Observe only the exact typed source boundary. No analysis reconstruction or admission grant.
+import "current_projection_boundary_shape_fact_owner.pgy";
+import "routine_input_owner.pgy";
+import "../semantic/ast_artifact_verdict_owner.pgy";
+import "../semantic/ast_zone_value_carriage_verdict_owner.pgy";
+import "../semantic/ast_statement_type_fact_owner.pgy";
+import "../semantic/ast_local_binding_identity_owner.pgy";
+import "../semantic/ast_expression/ast_expression_call_identity_owner.pgy";
+
+struct SelfMirCurrentProjectionReceiverSource {
+    let valid: Bool;
+    let caller: Int;
+    let binding: Int;
+    let root: Int;
+    let zone_name: String;
+    let binding_name: String;
+    let zone_owner: Int;
+    let subject_decl: Int;
+}
+func SelfMirCurrentProjectionReceiverSourceInvalid() -> SelfMirCurrentProjectionReceiverSource { return SelfMirCurrentProjectionReceiverSource(false,0,0,0,"","",0,0); }
+func SelfMirCurrentProjectionReceiverSourceInvalidReady(ref v: SelfMirCurrentProjectionReceiverSource) -> Bool { return !v.valid&&v.caller==0&&v.binding==0&&v.root==0&&v.zone_name==""&&v.binding_name==""&&v.zone_owner==0&&v.subject_decl==0; }
+struct SelfMirCurrentProjectionReceiverCall {
+    let valid: Bool;
+    let site: Int;
+    let root: Int;
+    let call_node: Int;
+    let receiver_leaf: Int;
+    let target: Int;
+    let formal: Int;
+}
+func SelfMirCurrentProjectionReceiverCallInvalid() -> SelfMirCurrentProjectionReceiverCall { return SelfMirCurrentProjectionReceiverCall(false,0,0,0,0,0,0); }
+func SelfMirCurrentProjectionReceiverCallInvalidReady(ref v: SelfMirCurrentProjectionReceiverCall) -> Bool { return !v.valid&&v.site==0&&v.root==0&&v.call_node==0&&v.receiver_leaf==0&&v.target==0&&v.formal==0; }
+func SelfMirCurrentProjectionReceiverSourceFromFacts(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref zone_carriage: SemanticAstZoneValueCarriageVerdict,ref initializer_types: SemanticAstInitializerTypeFacts, ref shape: SelfMirCurrentProjectionChainShape, zone_name: String) -> SelfMirCurrentProjectionReceiverSource {
+    if !shape.valid||!zone_carriage.ok || ArrayLength(zone_carriage.fresh_local_node_ids)!=1 ||
+        ArrayLength(zone_carriage.resource_path_starts)!=1 || ArrayLength(zone_carriage.resource_path_counts)!=1 ||
+        zone_carriage.resource_path_starts[0]!=0 || zone_carriage.resource_path_counts[0]!=1 ||
+        ArrayLength(zone_carriage.resource_field_paths)!=1 || zone_carriage.resource_field_paths[0]!="" ||
+        ArrayLength(zone_carriage.mutable_borrow_parameter_node_ids)!=0 || ArrayLength(analysis.local_bindings.node_ids)!=1 {return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let binding: Int = zone_carriage.fresh_local_node_ids[0];
+    if binding!=analysis.local_bindings.node_ids[0] || analysis.local_bindings.binding_indices[0]!=0 ||
+        analysis.local_bindings.binding_kinds[0]!=SemanticAstLocalBindingKindNormal() || analysis.local_bindings.binding_arities[0]!=1 ||
+        ArrayLength(initializer_types.node_ids)!=1||initializer_types.node_ids[0]!=binding || initializer_types.verified[0]!=1 ||
+        initializer_types.inferred_type_names[0]!=zone_name{return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let caller: Int = analysis.local_bindings.function_node_ids[0];
+    let sig: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures,caller);
+    if !IsSome(sig){return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let sr: Int = UnwrapOption(sig);
+    if analysis.signatures.owner_names[sr]!="" || analysis.signatures.names[sr]!="Main" ||
+        analysis.signatures.param_counts[sr]!=0 || analysis.signatures.generic_counts[sr]!=0 ||
+        analysis.signatures.return_types[sr]!="Void"{return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let root_opt: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,binding,AstExpressionLaneValue());
+    if !IsSome(root_opt){return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let root: Int = UnwrapOption(root_opt);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph,root);
+    if !call.ok||ArrayLength(call.argument_nodes)!=1{return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(analysis.expression_surfaces.expression_graph,call.call_node);
+    let inner: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph,call.argument_nodes[0]);
+    if !IsSome(target)||UnwrapOption(target)!=shape.owner||!inner.ok||ArrayLength(inner.argument_nodes)!=1{return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    let inner_target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(analysis.expression_surfaces.expression_graph,inner.call_node);
+    let leaf_kind: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph,inner.argument_nodes[0]);
+    if !IsSome(inner_target)||UnwrapOption(inner_target)!=shape.subject_decl||!IsSome(leaf_kind)||UnwrapOption(leaf_kind)!=AstExpressionNodeIntegerLiteral(){return SelfMirCurrentProjectionReceiverSourceInvalid();}
+    return SelfMirCurrentProjectionReceiverSource(true,caller,binding,root,Concat("",zone_name),Concat("",analysis.local_bindings.names[0]),shape.owner,shape.subject_decl);
+}
+func SelfMirCurrentProjectionReceiverCallFromSite(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializer_types: SemanticAstInitializerTypeFacts, ref shape: SelfMirCurrentProjectionChainShape, ref s: SelfMirCurrentProjectionReceiverSource, site: Int) -> SelfMirCurrentProjectionReceiverCall {
+    if !shape.valid||!s.valid||site<=s.binding{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let ro: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneAtom());
+    if !IsSome(ro){return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let root: Int = UnwrapOption(ro);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph,root);
+    if !call.ok||call.call_node!=root||ArrayLength(call.argument_nodes)!=0{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(analysis.expression_surfaces.expression_graph,call.callee_node);
+    if !member.ok{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNode(analysis.expression_surfaces,call.call_node);
+    if !identity.ok||identity.owner_node_id!=site||identity.lane!=AstExpressionLaneAtom()||identity.local_call_ordinal!=0{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let replay: Option<Int> = SemanticExpressionCallNodeForIdentity(analysis.expression_surfaces,site,identity.lane,identity.local_call_ordinal);
+    if !IsSome(replay)||UnwrapOption(replay)!=call.call_node{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let selected: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,analysis.local_bindings,
+        initializer_types.inferred_type_names,s.caller,site,analysis.expression_surfaces.expression_graph,member.receiver_node);
+    if !selected.ok||selected.row!=0||selected.function_node_id!=s.caller||selected.declaration_node_id!=s.binding||
+        selected.binding_index!=0||selected.type_name!=s.zone_name{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let target_opt: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(analysis.expression_surfaces.expression_graph,call.call_node);
+    let kind_opt: Option<Int> = SemanticExpressionGraphCallTargetKind(analysis.expression_surfaces.expression_graph,call.call_node);
+    if !IsSome(target_opt)||!IsSome(kind_opt)||UnwrapOption(kind_opt)!=SemanticCallTargetMember(){return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let target: Int = UnwrapOption(target_opt);
+    let sig: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures,target);
+    let parent: Option<Int> = TypedAstArenaParentId(artifact.arena,target);
+    if !IsSome(sig)||!IsSome(parent)||UnwrapOption(parent)!=shape.owner{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let sr: Int = UnwrapOption(sig);
+    if !SemanticAstRuntimeCallableSignatureRowReady(analysis.signatures,sr)||!analysis.signatures.runtime_callables[sr]||
+        analysis.signatures.owner_names[sr]!=s.zone_name||analysis.signatures.receiver_source_param_offsets[sr]!=1||
+        analysis.signatures.param_counts[sr]!=1||analysis.signatures.generic_counts[sr]!=0||analysis.signatures.return_types[sr]!="Void"{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    let p: Int = analysis.signatures.param_starts[sr];
+    if analysis.signatures.param_names[p]!="self"||analysis.signatures.param_types[p]!=s.zone_name{return SelfMirCurrentProjectionReceiverCallInvalid();}
+    return SelfMirCurrentProjectionReceiverCall(true,site,root,call.call_node,member.receiver_node,target,analysis.signatures.param_node_ids[p]);
+}
+struct SelfMirCurrentProjectionBoundaryEffects {
+    let valid: Bool;
+    let write_site: Int;
+    let write_target: Int;
+    let write_value: Int;
+    let read_site: Int;
+    let read_value: Int;
+}
+func SelfMirCurrentProjectionBoundaryEffectsInvalid() -> SelfMirCurrentProjectionBoundaryEffects { return SelfMirCurrentProjectionBoundaryEffects(false,0,0,0,0,0); }
+func SelfMirCurrentProjectionBoundaryEffectsInvalidReady(ref v: SelfMirCurrentProjectionBoundaryEffects) -> Bool { return !v.valid&&v.write_site==0&&v.write_target==0&&v.write_value==0&&v.read_site==0&&v.read_value==0; }
+func SelfMirCurrentProjectionSourceNominalRow(ref rows: SemanticAstNominalConstructorFacts, syntax: Int) -> Int {
+    var found: Int=-1;var i: Int=0;
+    while i<ArrayLength(rows.node_ids){
+        if rows.node_ids[i]==syntax{if found>=0{return -1;}found=i;}i=i+1;
+    }
+    return found;
+}
+func SelfMirCurrentProjectionSourceFieldRow(ref rows: SemanticAstNominalConstructorFacts, nominal: Int, syntax: Int) -> Int {
+    if nominal<0||nominal>=ArrayLength(rows.node_ids){return -1;}
+    var found: Int=-1;var i: Int=rows.param_starts[nominal];let end: Int=i+rows.param_counts[nominal];
+    while i<end {
+        if rows.field_source_syntax_ids[i]==syntax{if found>=0{return -1;}found=i;}i=i+1;
+    }
+    return found;
+}
+// Only a bare receiver field in a method whose exact source owner and sole
+// self formal were already proved; no local shadows or explicit self aliases.
+func SelfMirCurrentProjectionSourceTwoMemberPath(ref graph: SemanticExpressionGraphFacts, root: Int,
+    ref rows: SemanticAstNominalConstructorFacts, zone: Int, slot: Int, decl: Int, field: Int) -> Bool {
+    let z: Int=SelfMirCurrentProjectionSourceNominalRow(rows,zone);let d: Int=SelfMirCurrentProjectionSourceNominalRow(rows,decl);
+    let s: Int=SelfMirCurrentProjectionSourceFieldRow(rows,z,slot);let f: Int=SelfMirCurrentProjectionSourceFieldRow(rows,d,field);
+    if s<0||f<0||rows.param_type_names[s]!=rows.names[d]||rows.param_type_names[f]!="Int"{return false;}
+    let path: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(graph,root);
+    if !path.ok{return false;}
+    let sk: Option<Int> = SemanticExpressionGraphNodeKind(graph,path.receiver_node);
+    let st: Option<String> = SemanticExpressionGraphNodeText(graph,path.receiver_node);
+    let ft: Option<String> = SemanticExpressionGraphNodeText(graph,path.member_node);
+    if !IsSome(sk)||UnwrapOption(sk)!=AstExpressionNodeLeaf()||!IsSome(st)||!IsSome(ft){return false;}
+    // Field spelling resolves only within the already identified exact source
+    // nominal row. Downstream receipt uses syntax IDs, not spelling.
+    var sm: Int=0;var fm: Int=0;var i: Int=rows.param_starts[z];
+    while i<rows.param_starts[z]+rows.param_counts[z]{if rows.field_names[i]==UnwrapOption(st){sm=sm+1;}i=i+1;}
+    i=rows.param_starts[d];
+    while i<rows.param_starts[d]+rows.param_counts[d]{if rows.field_names[i]==UnwrapOption(ft){fm=fm+1;}i=i+1;}
+    return sm==1&&fm==1&&rows.field_names[s]==UnwrapOption(st)&&rows.field_names[f]==UnwrapOption(ft);
+}
+func SelfMirCurrentProjectionBoundarySourceEffects(ref analysis: SemanticAstArtifactAnalysis, ref assignment_types: SemanticAstAssignmentTypeFacts,ref statement_types: SemanticAstStatementTypeFacts,
+    ref shape: SelfMirCurrentProjectionChainShape, ref write_call: SelfMirCurrentProjectionReceiverCall, ref read_call: SelfMirCurrentProjectionReceiverCall) -> SelfMirCurrentProjectionBoundaryEffects {
+    if !shape.valid||!write_call.valid||!read_call.valid||ArrayLength(analysis.assignments.node_ids)!=1||ArrayLength(assignment_types.node_ids)!=1||
+        analysis.assignments.function_node_ids[0]!=write_call.target||assignment_types.node_ids[0]!=analysis.assignments.node_ids[0]||
+        analysis.assignments.target_is_indexed[0]!=0||analysis.assignments.operations[0]!=0||
+        assignment_types.verified[0]!=1||assignment_types.target_binding_modes[0]!="mutable_owner_field"||
+        assignment_types.target_type_names[0]!="Int"||assignment_types.inferred_type_names[0]!="Int"{return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    let site: Int=analysis.assignments.node_ids[0];
+    let tr: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneAtom());
+    let vr: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,site,AstExpressionLaneValue());
+    if !IsSome(tr)||!IsSome(vr){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    let target: Int=UnwrapOption(tr);let value: Int=UnwrapOption(vr);
+    if !SelfMirCurrentProjectionSourceTwoMemberPath(analysis.expression_surfaces.expression_graph,target,analysis.constructors,
+        shape.owner,shape.subject_slot,shape.subject_decl,shape.subject_field){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    let k: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph,value);
+    let l: Option<Int> = SemanticExpressionGraphLeftChild(analysis.expression_surfaces.expression_graph,value);
+    let r: Option<Int> = SemanticExpressionGraphRightChild(analysis.expression_surfaces.expression_graph,value);
+    if !IsSome(k)||UnwrapOption(k)!=AstExpressionNodeAdd()||!IsSome(l)||!IsSome(r)||
+        !SelfMirCurrentProjectionSourceTwoMemberPath(analysis.expression_surfaces.expression_graph,UnwrapOption(l),analysis.constructors,
+            shape.owner,shape.subject_slot,shape.subject_decl,shape.subject_field){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    let rk: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph,UnwrapOption(r));
+    if !IsSome(rk)||UnwrapOption(rk)!=AstExpressionNodeIntegerLiteral(){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    var read_site: Int=-1;var i: Int=0;
+    while i<ArrayLength(analysis.statements.node_ids){
+        if analysis.statements.function_node_ids[i]==write_call.target{return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+        if analysis.statements.function_node_ids[i]==read_call.target{
+            if read_site>=0||analysis.statements.kind_tags[i]!=TypedAstKindLogStmtTag(){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+            read_site=analysis.statements.node_ids[i];
+        }
+        i=i+1;
+    }
+    if read_site<=0{return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    let read_root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,read_site,AstExpressionLaneAtom());
+    if !IsSome(read_root)||!SelfMirCurrentProjectionSourceTwoMemberPath(analysis.expression_surfaces.expression_graph,UnwrapOption(read_root),analysis.constructors,
+        shape.owner,shape.final_slot,shape.final_decl,shape.final_field){return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    var matches: Int=0;i=0;
+    while i<ArrayLength(statement_types.node_ids){
+        if statement_types.node_ids[i]==read_site{
+            if statement_types.verified[i]!=1||statement_types.inferred_type_names[i]!="Int"{return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+            matches=matches+1;
+        }
+        i=i+1;
+    }
+    if matches!=1{return SelfMirCurrentProjectionBoundaryEffectsInvalid();}
+    return SelfMirCurrentProjectionBoundaryEffects(true,site,target,value,read_site,UnwrapOption(read_root));
+}
+
+struct SelfMirCurrentProjectionCandidate {
+    let valid: Bool;
+    let artifact_digest: Int;let authority: Int;
+    let shape: SelfMirCurrentProjectionChainShape;
+    let receiver: SelfMirCurrentProjectionReceiverSource;
+    let first_call: SelfMirCurrentProjectionReceiverCall;
+    let second_call: SelfMirCurrentProjectionReceiverCall;
+    let effects: SelfMirCurrentProjectionBoundaryEffects;
+}
+func SelfMirCurrentProjectionCandidateInvalid() -> SelfMirCurrentProjectionCandidate { return SelfMirCurrentProjectionCandidate(false,0,0,SelfMirCurrentProjectionChainShapeInvalid(),SelfMirCurrentProjectionReceiverSourceInvalid(),SelfMirCurrentProjectionReceiverCallInvalid(),SelfMirCurrentProjectionReceiverCallInvalid(),SelfMirCurrentProjectionBoundaryEffectsInvalid()); }
+func SelfMirCurrentProjectionCandidateInvalidReady(ref v: SelfMirCurrentProjectionCandidate) -> Bool { return !v.valid&&v.artifact_digest==0&&v.authority==0&&SelfMirCurrentProjectionChainShapeInvalidReady(v.shape)&&SelfMirCurrentProjectionReceiverSourceInvalidReady(v.receiver)&&SelfMirCurrentProjectionReceiverCallInvalidReady(v.first_call)&&SelfMirCurrentProjectionReceiverCallInvalidReady(v.second_call)&&SelfMirCurrentProjectionBoundaryEffectsInvalidReady(v.effects); }
+// Restrict to direct body occurrences, never a nested if/return or an untracked
+// statement that happens to preserve the same visible source graph.
+func SelfMirCurrentProjectionDirectBody(ref artifact: AstTreeArtifact,fn: Int,ref expected: Array<Int>) -> Bool {
+    let block: Option<Int> = SelfMirFunctionBodyBlock(artifact.arena,fn);
+    if !IsSome(block){return false;}
+    let b: Int=UnwrapOption(block);
+    var i: Int=0;
+    while i<ArrayLength(expected){
+        let child: Option<Int> = TypedAstArenaChildAt(artifact.arena,b,i);
+        if !IsSome(child)||UnwrapOption(child)!=expected[i]{return false;}
+        i=i+1;
+    }
+    return !IsSome(TypedAstArenaChildAt(artifact.arena,b,i));
+}
+func SelfMirCurrentProjectionCandidateFromSource(ref artifact: AstTreeArtifact,ref analysis: SemanticAstArtifactAnalysis,
+    ref zone_carriage: SemanticAstZoneValueCarriageVerdict,ref initializer_types: SemanticAstInitializerTypeFacts,
+    ref assignment_types: SemanticAstAssignmentTypeFacts,ref statement_types: SemanticAstStatementTypeFacts,ref facts: SelfMirProgramFacts) -> SelfMirCurrentProjectionCandidate {
+    // The only production caller holds the verified body admission receipt.
+    // Scope filter is cheap and refuses arbitrary full-driver programs.
+    if ArrayLength(analysis.zone_authorities.authority_node_ids)!=1||
+        ArrayLength(facts.declarations.names)!=4||SemanticAstFunctionSignatureCount(analysis.signatures)!=3||
+        ArrayLength(facts.parallel_captures.source_stable_ids)!=0||
+        ArrayLength(facts.generic_specializations.source_owner_node_ids)!=0||
+        analysis.zone_authorities.required_ability_counts[0]!=0||
+        !SemanticAstZoneAuthorityFactsAdmittedReady(artifact.count,analysis.roles,analysis.zone_authorities){return SelfMirCurrentProjectionCandidateInvalid();}
+    let owner: Int=analysis.zone_authorities.owner_zone_node_ids[0];
+    let slot: Int=analysis.zone_authorities.subject_slot_node_ids[0];
+    let authority: Int=analysis.zone_authorities.authority_node_ids[0];
+    let shape: SelfMirCurrentProjectionChainShape=SelfMirCurrentProjectionShapeFromFacts(facts,owner,slot);
+    if !shape.valid{return SelfMirCurrentProjectionCandidateInvalid();}
+    let zone: Int=SelfMirCurrentProjectionDeclById(facts.declarations,owner);
+    if zone<0{return SelfMirCurrentProjectionCandidateInvalid();}
+    let receiver: SelfMirCurrentProjectionReceiverSource=SelfMirCurrentProjectionReceiverSourceFromFacts(artifact,analysis,zone_carriage,initializer_types,shape,facts.declarations.names[zone]);
+    if !receiver.valid{return SelfMirCurrentProjectionCandidateInvalid();}
+    var a: SelfMirCurrentProjectionReceiverCall=SelfMirCurrentProjectionReceiverCallInvalid();var b: SelfMirCurrentProjectionReceiverCall=SelfMirCurrentProjectionReceiverCallInvalid();
+    var i: Int=0;
+    while i<ArrayLength(analysis.statements.node_ids){
+        if analysis.statements.function_node_ids[i]==receiver.caller{
+            if analysis.statements.kind_tags[i]!=TypedAstKindBareCallStmtTag(){return SelfMirCurrentProjectionCandidateInvalid();}
+            let co: SelfMirCurrentProjectionReceiverCall= SelfMirCurrentProjectionReceiverCallFromSite(artifact,analysis,initializer_types,shape,receiver,analysis.statements.node_ids[i]);
+            if !co.valid{return SelfMirCurrentProjectionCandidateInvalid();}
+            if !a.valid{a=co;}
+            else if !b.valid{b=co;}
+            else{return SelfMirCurrentProjectionCandidateInvalid();}
+        }
+        i=i+1;
+    }
+    if !a.valid||!b.valid{return SelfMirCurrentProjectionCandidateInvalid();}
+    let first: SelfMirCurrentProjectionReceiverCall=a;
+    let second: SelfMirCurrentProjectionReceiverCall=b;
+    if first.site>=second.site||first.target==second.target||first.formal==second.formal{return SelfMirCurrentProjectionCandidateInvalid();}
+    let effect: SelfMirCurrentProjectionBoundaryEffects=SelfMirCurrentProjectionBoundarySourceEffects(analysis,assignment_types,statement_types,shape,first,second);
+    if !effect.valid{return SelfMirCurrentProjectionCandidateInvalid();}
+    let main_body: Array<Int> = [receiver.binding,first.site,second.site];
+    let write_body: Array<Int> = [effect.write_site];let read_body: Array<Int> = [effect.read_site];
+    if !SelfMirCurrentProjectionDirectBody(artifact,receiver.caller,main_body)||
+        !SelfMirCurrentProjectionDirectBody(artifact,first.target,write_body)||
+        !SelfMirCurrentProjectionDirectBody(artifact,second.target,read_body){return SelfMirCurrentProjectionCandidateInvalid();}
+    return SelfMirCurrentProjectionCandidate(true,artifact.identity_digest,authority,shape,receiver,first,second,effect);
+}

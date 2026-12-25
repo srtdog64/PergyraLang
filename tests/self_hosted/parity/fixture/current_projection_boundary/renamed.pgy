@@ -1,0 +1,28 @@
+subject Actor {
+    var value: Int;
+}
+object Mirror {
+    value: Int;
+}
+object FinalView {
+    value: Int;
+}
+zone Region {
+    subject slot actor: Actor
+    object slot mirror: Mirror
+    object slot finalView: FinalView
+    authority actor
+    refresh finalView from mirror by actor
+    refresh mirror from actor by actor
+    func Tick(self) -> Void {
+        actor.value = actor.value + 5;
+    }
+    func ReadValue(self) -> Void {
+        Log(finalView.value);
+    }
+}
+func Main() -> Void {
+    let region = Region(Actor(7));
+    region.Tick();
+    region.ReadValue();
+}

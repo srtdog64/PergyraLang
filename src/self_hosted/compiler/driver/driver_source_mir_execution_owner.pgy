@@ -34,7 +34,7 @@ func DriverSourceMirRequestDiagnostic(
 func DriverSourceMirProjectionFromAdmittedRequest(
     source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
-    request: DriverSourceMirRequest
+    request: DriverSourceMirRequest,boundary_enabled: Bool
 ) -> DriverRung2MirProjection with caps io_read {
     let observe_pressure: Bool =
         DriverSourceMirRequestObservesPressure(request);
@@ -50,10 +50,10 @@ func DriverSourceMirProjectionFromAdmittedRequest(
         SemanticAstArtifactAnalyzeTyped(artifact, true);
     DriverRung2PressureStage(observe_pressure, "semantic:done");
     let projection: DriverRung2MirProjection =
-        DriverRung2MirProjectionFromAdmittedAnalysisObserved(
+        DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(
         artifact, analysis, machine_declaration, observe_pressure,
         DriverSourceMirRequestEmitsJsonDiagnostic(request),
-        DriverSourceMirRequestVerifiesReuse(request)
+        DriverSourceMirRequestVerifiesReuse(request),boundary_enabled
     );
     return projection;
 }
@@ -64,9 +64,11 @@ func DriverSourceMirProducePayloadAdmittedWithBacking(
     source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     request: DriverSourceMirRequest, inout current: SelfMirRequiredMapBackingProjection,
-    inout returned_formal: DirectMirReturnedFormalCurrentPayload
+    inout returned_formal: DirectMirReturnedFormalCurrentPayload,
+    inout boundary: SelfMirCurrentProjectionBoundary,boundary_enabled: Bool
 ) -> DriverSourceMirPayloadAdmission with caps io_read {
     if !DirectMirReturnedFormalCurrentPayloadIsEmpty(returned_formal) { Die("source MIR requires an empty returned-formal carrier"); }
+    if !SelfMirCurrentProjectionBoundaryEmptyReady(boundary){Die("source projection boundary requires an empty carrier");}
     if current.source_digest != 0 || current.source_graph_count != 0 || current.collection_digest != 0 || ArrayLength(current.rows) != 0 { Die("source MIR requires an empty current backing carrier"); }
     let request_diagnostic: String = DriverSourceMirRequestDiagnostic(
         subject_identity, topology_identity, source_path, request
@@ -83,7 +85,7 @@ func DriverSourceMirProducePayloadAdmittedWithBacking(
     }
     let projection: DriverRung2MirProjection =
         DriverSourceMirProjectionFromAdmittedRequest(
-            source_path, machine_declaration, request
+            source_path, machine_declaration, request,boundary_enabled
         );
     let payload: String = DriverRung2MirProjectionJson(
         projection, DriverSourceMirRequestObservesPressure(request)
@@ -100,6 +102,7 @@ func DriverSourceMirProducePayloadAdmittedWithBacking(
     }
     current = SelfMirRequiredMapBackingProjectionOwnedCopy(projection.required_map_backing);
     returned_formal = DriverSourceReturnedFormalReceiptOrDie(projection, payload);
+    boundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,payload);
     return DriverSourceMirPayloadAdmitted(
         DriverSourceMirPayloadReceipt(
             DriverSourceMirExecutionOutcomeSchema(),
@@ -119,8 +122,9 @@ func DriverSourceMirProducePayloadAdmitted(
 ) -> DriverSourceMirPayloadAdmission with caps io_read {
     var unused_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
     var unused_returned_formal: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
+    var unused_boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
     return DriverSourceMirProducePayloadAdmittedWithBacking(subject_identity, topology_identity,
-        source_path, machine_declaration, request, unused_backing, unused_returned_formal);
+        source_path, machine_declaration, request, unused_backing, unused_returned_formal,unused_boundary,false);
 }
 
 subject DriverSourceMirExecution {
@@ -170,7 +174,7 @@ subject DriverSourceMirExecution {
             DriverSourceMirRequestObservesPressure(request);
         let projection: DriverRung2MirProjection =
             DriverSourceMirProjectionFromAdmittedRequest(
-                source_path, machine_declaration, request
+                source_path, machine_declaration, request,false
             );
         DriverRung2PressureStage(observe_pressure, "json-write:start");
         let committed: SelfMirArtifactCommitOutcome =

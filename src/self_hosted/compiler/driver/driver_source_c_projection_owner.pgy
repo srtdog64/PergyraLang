@@ -2,6 +2,7 @@
 import "driver_rung2_owner.pgy";
 import "driver_source_returned_formal_receipt_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
 
 func CompileSourceToCVerified(
     source_path: String,
@@ -12,9 +13,9 @@ func CompileSourceToCVerified(
     let analysis: SemanticAstArtifactAnalysis =
         SemanticAstArtifactAnalyzeTyped(artifact, true);
     let projection: DriverRung2MirProjection =
-        DriverRung2MirProjectionFromAdmittedAnalysisObserved(
+        DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(
             artifact, analysis, machine_declaration, false, emit_json_diagnostic,
-            false
+            false,true
         );
     let json: String = DriverRung2MirProjectionJson(projection, false);
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine_declaration);
@@ -23,6 +24,8 @@ func CompileSourceToCVerified(
     if !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { Die("verified source backing receipt rejected"); }
     let returned_formal: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, json);
     if !MirMachineLayerAttachCurrentReturnedFormal(admitted, json, returned_formal) { Die("verified source returned-formal receipt rejected"); }
+    let boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,boundary){Die("verified source projection boundary rejected");}
     return CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(admitted,
         CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection()),false,
         DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource());

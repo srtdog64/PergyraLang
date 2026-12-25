@@ -14,8 +14,8 @@ func CanonicalizeMirArtifactWithAdmittedTopology(
     let constructors: SemanticAstNominalConstructorFacts =
         verified.analysis.constructors;
     let projection: DriverRung2MirProjection =
-        DriverRung2MirProjectionFromVerifiedFactsObserved(
-            artifact, verified, machine_declaration, false, false
+        DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
+            artifact, verified, machine_declaration, false, false,false
         );
     var facts: SelfMirProgramFacts = projection.facts;
     // Rebind the admitted identities, not the ownership decisions. Missing

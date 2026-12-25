@@ -1,0 +1,147 @@
+// Replay a source candidate on the one canonical semantic MIR graph, before JSON.
+import "current_projection_boundary_schema_fact_owner.pgy";
+import "current_projection_boundary_source_fact_owner.pgy";
+import "expression_graph_digest_owner.pgy";
+
+func SelfMirCurrentProjectionReceiverRoutineRow(ref facts: SelfMirProgramFacts, syntax: Int) -> Int {
+    var i: Int=0;var found: Int=-1;
+    while i<ArrayLength(facts.routines.node_ids){
+        if facts.routines.node_ids[i]==syntax{if found>=0{return -1;}found=i;}i=i+1;
+    }
+    return found;
+}
+func SelfMirCurrentProjectionReceiverCanonicalTargetReady(ref facts: SelfMirProgramFacts, ref source: SelfMirCurrentProjectionReceiverSource,
+    ref call: SelfMirCurrentProjectionReceiverCall) -> Bool {
+    if !source.valid||!call.valid{return false;}
+    let r: Int=SelfMirCurrentProjectionReceiverRoutineRow(facts,call.target);
+    if r<0||facts.routines.kinds[r]!="method"||facts.routines.owners[r]!=source.zone_name||
+        facts.routines.receiver_carriages[r]!=CallableReceiverCarriageMutableIdentity()||
+        facts.routines.param_counts[r]!=1||facts.routines.generic_counts[r]!=0||facts.routines.return_types[r]!="Void"{return false;}
+    let p: Int=facts.routines.param_starts[r];
+    // Canonical self's ordinary type/ABI row stays empty/value; never fill it here.
+    return facts.routines.param_names[p]=="self"&&facts.routines.param_node_ids[p]==call.formal&&
+        facts.routines.param_types[p]==""&&facts.routines.param_abi_kinds[p]==0;
+}
+func SelfMirCurrentProjectionReceiverCanonicalCallReady(ref facts: SelfMirProgramFacts, ref call: SelfMirCurrentProjectionReceiverCall,
+    global_row: Int, def_row: Int, graph_count: Int) -> Bool {
+    if !call.valid||facts.cfg.instructions.kinds[global_row]!="stmt"||facts.cfg.instructions.source_types[global_row]!="AST_CALL"||
+        facts.cfg.instructions.expr0_graphs.has_roots[global_row]!=1||facts.cfg.instructions.expr1_graphs.has_roots[global_row]!=0||
+        facts.cfg.local_refs.expr0_counts[global_row]!=0||facts.cfg.instructions.use_counts[global_row]!=1||
+        facts.cfg.instructions.uses[facts.cfg.instructions.use_starts[global_row]]!=facts.cfg.instructions.results[def_row]{return false;}
+    let root: Int=facts.cfg.instructions.expr0_graphs.roots[global_row];
+    if root<0||root>=graph_count||SelfMirLandedNodeOrigin(facts.landed_node_origins,graph_count,root)!=call.root{return false;}
+    let gs: Int=facts.cfg.instructions.expr0_graphs.node_starts[global_row];
+    let ge: Int=gs+facts.cfg.instructions.expr0_graphs.node_counts[global_row];
+    if gs<0||ge>graph_count||root<gs||root>=ge{return false;}
+    var i: Int=gs;var cn: Int=-1;var leaf: Int=-1;
+    while i<ge{
+        let o: Int=SelfMirLandedNodeOrigin(facts.landed_node_origins,graph_count,i);
+        if o==call.call_node{if cn>=0{return false;}cn=i;}
+        if o==call.receiver_leaf{if leaf>=0{return false;}leaf=i;}
+        i=i+1;
+    }
+    if cn!=root||leaf<0{return false;}
+    let spine: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,root);
+    if !spine.ok||spine.call_node!=cn||ArrayLength(spine.argument_nodes)!=0{return false;}
+    let member: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(facts.expression_graph,spine.callee_node);
+    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,cn);
+    let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(facts.expression_graph,cn);
+    return member.ok&&member.receiver_node==leaf&&IsSome(target)&&UnwrapOption(target)==call.target&&
+        IsSome(kind)&&UnwrapOption(kind)==SemanticCallTargetMember()&&SelfMirExpressionGraphDigest(facts.cfg.instructions.expr0_graphs,facts.expression_graph,global_row)>0;
+}
+func SelfMirCurrentProjectionReceiverCanonicalReady(ref facts: SelfMirProgramFacts, ref s: SelfMirCurrentProjectionReceiverSource,
+    ref a: SelfMirCurrentProjectionReceiverCall, ref b: SelfMirCurrentProjectionReceiverCall) -> Bool {
+    if !s.valid||!a.valid||!b.valid{return false;}
+    let r: Int=SelfMirCurrentProjectionReceiverRoutineRow(facts,s.caller);
+    if r<0||a.target==b.target||a.formal==b.formal||a.site>=b.site||
+        !SelfMirCurrentProjectionReceiverCanonicalTargetReady(facts,s,a)||!SelfMirCurrentProjectionReceiverCanonicalTargetReady(facts,s,b)||
+        facts.routines.param_counts[r]!=0||facts.routines.block_counts[r]!=1||facts.routines.local_counts[r]!=1||
+        facts.routines.owners[r]!=""||facts.routines.receiver_carriages[r]!=CallableReceiverCarriageNone(){return false;}
+    let l: Int=facts.routines.local_starts[r];
+    if facts.routines.local_binding_syntax_ids[l]!=s.binding||facts.routines.local_names[l]!=s.binding_name||
+        facts.routines.local_types[l]!=s.zone_name{return false;}
+    let block: Int=facts.routines.block_starts[r];
+    let start: Int=facts.cfg.blocks.instruction_starts[block];
+    if facts.cfg.blocks.instruction_counts[block]!=4||facts.cfg.blocks.reachable[block]!=1{return false;}
+    let def_row: Int=start;let ar: Int=start+1;let br: Int=start+2;let rr: Int=start+3;
+    let n: Int=SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    if facts.cfg.instructions.kinds[def_row]!="def"||facts.cfg.instructions.names[def_row]!="ssa-def"||
+        facts.cfg.instructions.source_types[def_row]!="AST_LET_DECL"||facts.cfg.instructions.results[def_row]==""||
+        facts.cfg.instructions.abi_type_names[def_row]!=s.zone_name||facts.cfg.instructions.expr0_graphs.has_roots[def_row]!=1||
+        facts.cfg.instructions.expr1_graphs.has_roots[def_row]!=0||facts.cfg.instructions.use_counts[def_row]!=0||
+        facts.cfg.local_refs.primary_refs[def_row]!=SelfMirLocalRef("declaration",s.binding,0){return false;}
+    let root: Int=facts.cfg.instructions.expr0_graphs.roots[def_row];
+    if root<0||root>=n||SelfMirLandedNodeOrigin(facts.landed_node_origins,n,root)!=s.root{return false;}
+    let ctor: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,root);
+    if !ctor.ok||ArrayLength(ctor.argument_nodes)!=1{return false;}
+    let ctor_target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,ctor.call_node);
+    let nested: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,ctor.argument_nodes[0]);
+    if !IsSome(ctor_target)||UnwrapOption(ctor_target)!=s.zone_owner||!nested.ok||ArrayLength(nested.argument_nodes)!=1{return false;}
+    let nested_target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,nested.call_node);
+    if !IsSome(nested_target)||UnwrapOption(nested_target)!=s.subject_decl{return false;}
+    let digest: Int=SelfMirExpressionGraphDigest(facts.cfg.instructions.expr0_graphs,facts.expression_graph,def_row);
+    if digest<=0||facts.cfg.instructions.results[ar]!=""||facts.cfg.instructions.results[br]!=""||
+        facts.cfg.instructions.results[rr]!=""||facts.cfg.instructions.kinds[rr]!="return"||
+        facts.cfg.instructions.source_types[rr]!="AST_RETURN_VOID"||facts.cfg.instructions.use_counts[rr]!=0||
+        !SelfMirCurrentProjectionReceiverCanonicalCallReady(facts,a,ar,def_row,n)||!SelfMirCurrentProjectionReceiverCanonicalCallReady(facts,b,br,def_row,n){return false;}
+    return true;
+}
+
+func SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(ref facts: SelfMirProgramFacts, syntax: Int) -> Int {
+    let r: Int=SelfMirCurrentProjectionReceiverRoutineRow(facts,syntax);
+    if r<0||facts.routines.param_counts[r]!=1||facts.routines.local_counts[r]!=0||facts.routines.block_counts[r]!=1{return -1;}
+    let block: Int=facts.routines.block_starts[r];
+    if facts.cfg.blocks.reachable[block]!=1||facts.cfg.blocks.instruction_counts[block]!=2{return -1;}
+    let i: Int=facts.cfg.blocks.instruction_starts[block];let rr: Int=i+1;
+    if facts.cfg.instructions.kinds[rr]!="return"||facts.cfg.instructions.source_types[rr]!="AST_RETURN_VOID"||
+        facts.cfg.instructions.use_counts[rr]!=0||facts.cfg.instructions.expr0_graphs.has_roots[rr]!=0{return -1;}
+    return i;
+}
+func SelfMirCurrentProjectionBoundaryCanonicalGraphReady(ref facts: SelfMirProgramFacts, ref rows: SelfMirExpressionGraphRows, i: Int, source_root: Int) -> Bool {
+    if rows.has_roots[i]!=1{return false;}
+    let root: Int=rows.roots[i];let n: Int=SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    return root>=0&&root<n&&SelfMirLandedNodeOrigin(facts.landed_node_origins,n,root)==source_root&&
+        SelfMirExpressionGraphDigest(rows,facts.expression_graph,i)>0;
+}
+func SelfMirCurrentProjectionBoundaryCanonicalEffects(ref facts: SelfMirProgramFacts, ref shape: SelfMirCurrentProjectionChainShape,
+    ref a: SelfMirCurrentProjectionReceiverCall, ref b: SelfMirCurrentProjectionReceiverCall, ref effects: SelfMirCurrentProjectionBoundaryEffects) -> Bool {
+    if !shape.valid||!a.valid||!b.valid||!effects.valid{return false;}
+    let wi: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,a.target);let ri: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,b.target);
+    if wi<0||ri<0||wi==ri||facts.cfg.instructions.kinds[wi]!="def"||facts.cfg.instructions.names[wi]!="ssa-def"||
+        facts.cfg.instructions.source_types[wi]!="AST_ASSIGNMENT"||facts.cfg.instructions.arg1s[wi]!="owner_field"||
+        facts.cfg.instructions.abi_type_names[wi]!="Int"||
+        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr0_graphs,wi,effects.write_value)||
+        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr1_graphs,wi,effects.write_target)||
+        facts.cfg.instructions.kinds[ri]!="stmt"||facts.cfg.instructions.source_types[ri]!="AST_CALL"||facts.cfg.instructions.arg0s[ri]!="Log"||
+        facts.cfg.instructions.expr1_graphs.has_roots[ri]!=0||facts.cfg.instructions.use_counts[ri]!=0||
+        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr0_graphs,ri,effects.read_value){return false;}
+    return true;
+}
+
+func SelfMirCurrentProjectionBoundaryFromCanonical(ref facts: SelfMirProgramFacts,
+    ref source: SelfMirCurrentProjectionCandidate) -> SelfMirCurrentProjectionBoundary {
+    if !source.valid||!source.shape.valid||!source.receiver.valid||!source.first_call.valid||!source.second_call.valid||!source.effects.valid{Die("current projection source candidate is invalid");}
+    let shape: SelfMirCurrentProjectionChainShape=SelfMirCurrentProjectionShapeFromFacts(facts,source.shape.owner,source.shape.subject_slot);
+    if !shape.valid{Die("current projection source/canonical shape refused");}
+    if source.artifact_digest==0||source.authority<=0||!SelfMirCurrentProjectionShapeEqual(source.shape,shape)||
+        !SelfMirCurrentProjectionReceiverCanonicalReady(facts,source.receiver,source.first_call,source.second_call)||
+        !SelfMirCurrentProjectionBoundaryCanonicalEffects(facts,shape,source.first_call,source.second_call,source.effects)||
+        ArrayLength(facts.routines.node_ids)!=3||ArrayLength(facts.parallel_captures.source_stable_ids)!=0||
+        ArrayLength(facts.generic_specializations.source_owner_node_ids)!=0{Die("current projection source/canonical identity refused");}
+    let r: Int=SelfMirCurrentProjectionReceiverRoutineRow(facts,source.receiver.caller);
+    let start: Int=facts.cfg.blocks.instruction_starts[facts.routines.block_starts[r]];
+    let wi: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,source.first_call.target);
+    let ri: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,source.second_call.target);
+    // Source-only AST/root/leaf/authority identities were checked above; never
+    // expose them as an unattestable machine-admitted grant. Retain only
+    // canonical-verifiable shape on the current-source path.
+    return SelfMirCurrentProjectionBoundary(true,
+        shape.owner,shape.subject_slot,shape.middle_slot,shape.final_slot,
+        shape.first_directive,shape.second_directive,shape.subject_decl,shape.middle_decl,shape.final_decl,
+        shape.subject_field,shape.middle_field,shape.final_field,
+        source.receiver.caller,source.receiver.binding,
+        source.first_call.target,source.first_call.formal,source.second_call.target,source.second_call.formal,
+        start,start+1,start+2,wi,ri,
+        facts.cfg.instructions.ids[start],facts.cfg.instructions.ids[start+1],facts.cfg.instructions.ids[start+2],
+        facts.cfg.instructions.ids[wi],facts.cfg.instructions.ids[ri],"");
+}

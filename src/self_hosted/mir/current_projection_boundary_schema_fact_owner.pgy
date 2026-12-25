@@ -1,0 +1,81 @@
+// Canonical shape observation from current-source producer only. Not a raw wire schema, source authority, executable or lifetime approval.
+struct SelfMirCurrentProjectionBoundary {
+    let present: Bool;
+    let owner: Int;
+    let subject_slot: Int;
+    let middle_slot: Int;
+    let final_slot: Int;
+    let first_directive: Int;
+    let second_directive: Int;
+    let subject_decl: Int;
+    let middle_decl: Int;
+    let final_decl: Int;
+    let subject_field: Int;
+    let middle_field: Int;
+    let final_field: Int;
+    let caller: Int;
+    let binding: Int;
+    let first_target: Int;
+    let first_formal: Int;
+    let second_target: Int;
+    let second_formal: Int;
+    let constructor_row: Int;
+    let first_call_row: Int;
+    let second_call_row: Int;
+    let write_row: Int;
+    let read_row: Int;
+    let constructor_id: Int;
+    let first_call_id: Int;
+    let second_call_id: Int;
+    let write_id: Int;
+    let read_id: Int;
+    let canonical_payload: String;
+}
+func SelfMirCurrentProjectionBoundaryEmpty() -> SelfMirCurrentProjectionBoundary {
+    return SelfMirCurrentProjectionBoundary(false,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,"");
+}
+func SelfMirCurrentProjectionBoundaryEmptyReady(ref fact: SelfMirCurrentProjectionBoundary) -> Bool {
+    return !fact.present && fact.canonical_payload=="" &&
+        fact.owner==0 &&
+        fact.subject_slot==0 &&
+        fact.middle_slot==0 &&
+        fact.final_slot==0 &&
+        fact.first_directive==0 &&
+        fact.second_directive==0 &&
+        fact.subject_decl==0 &&
+        fact.middle_decl==0 &&
+        fact.final_decl==0 &&
+        fact.subject_field==0 &&
+        fact.middle_field==0 &&
+        fact.final_field==0 &&
+        fact.caller==0 &&
+        fact.binding==0 &&
+        fact.first_target==0 &&
+        fact.first_formal==0 &&
+        fact.second_target==0 &&
+        fact.second_formal==0 &&
+        fact.constructor_row==0 &&
+        fact.first_call_row==0 &&
+        fact.second_call_row==0 &&
+        fact.write_row==0 &&
+        fact.read_row==0 &&
+        fact.constructor_id==0 &&
+        fact.first_call_id==0 &&
+        fact.second_call_id==0 &&
+        fact.write_id==0 &&
+        fact.read_id==0;
+}
+func SelfMirCurrentProjectionBoundaryWithPayload(ref fact: SelfMirCurrentProjectionBoundary,payload: String) -> SelfMirCurrentProjectionBoundary {
+    return SelfMirCurrentProjectionBoundary(fact.present,
+        fact.owner,fact.subject_slot,fact.middle_slot,fact.final_slot,fact.first_directive,
+        fact.second_directive,fact.subject_decl,fact.middle_decl,fact.final_decl,fact.subject_field,
+        fact.middle_field,fact.final_field,fact.caller,fact.binding,fact.first_target,
+        fact.first_formal,fact.second_target,fact.second_formal,fact.constructor_row,fact.first_call_row,
+        fact.second_call_row,fact.write_row,fact.read_row,fact.constructor_id,fact.first_call_id,
+        fact.second_call_id,fact.write_id,fact.read_id,Concat("",payload));
+}
+func SelfMirCurrentProjectionBoundaryBind(ref fact: SelfMirCurrentProjectionBoundary,payload: String) -> SelfMirCurrentProjectionBoundary {
+    if !fact.present {if !SelfMirCurrentProjectionBoundaryEmptyReady(fact){Die("empty projection boundary is malformed");}return SelfMirCurrentProjectionBoundaryEmpty();}
+    if fact.canonical_payload!=""||payload==""{Die("source projection boundary payload is malformed");}
+    return SelfMirCurrentProjectionBoundaryWithPayload(fact,payload);
+}
