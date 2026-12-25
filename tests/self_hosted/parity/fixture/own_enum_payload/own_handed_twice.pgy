@@ -1,5 +1,5 @@
 // prints 4
-// leaves 3/1
+// Fresh payload retires after its final read; no leak is expected.
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 enum Req { Text(String), Count(Int), Nothing }
 func Take(own r: Req) -> Int { match r { case Text(t): return StringLength(t); case Count(n): return n; case Nothing: return 0; } }
