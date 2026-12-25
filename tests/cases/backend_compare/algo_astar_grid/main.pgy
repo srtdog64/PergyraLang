@@ -1,0 +1,161 @@
+// Low-level A* (A-star) 2D grid pathfinding with Manhattan heuristic,
+// flat 1D arrays, binary min-heap open set, and path reconstruction.
+
+func AbsInt(x: Int) -> Int {
+    if x < 0 { return 0 - x; }
+    return x;
+}
+
+func Heuristic(idx: Int, gx: Int, gy: Int, width: Int) -> Int {
+    let x: Int = idx % width;
+    let y: Int = idx / width;
+    return AbsInt(x - gx) + AbsInt(y - gy);
+}
+
+func HeapSwap(inout cells: Array<Int>, inout fscores: Array<Int>, a: Int, b: Int) -> Void {
+    let tc: Int = cells[a];
+    let tf: Int = fscores[a];
+    ArraySet(cells, a, cells[b]);
+    ArraySet(fscores, a, fscores[b]);
+    ArraySet(cells, b, tc);
+    ArraySet(fscores, b, tf);
+}
+
+func OpenPush(
+    inout cells: Array<Int>,
+    inout fscores: Array<Int>,
+    inout size: Int,
+    cell: Int,
+    f: Int
+) -> Void {
+    if size < ArrayLength(cells) {
+        ArraySet(cells, size, cell);
+        ArraySet(fscores, size, f);
+    } else {
+        ArrayPush(cells, cell);
+        ArrayPush(fscores, f);
+    }
+    var i: Int = size;
+    size = size + 1;
+    while i > 0 {
+        let p: Int = (i - 1) / 2;
+        if fscores[p] <= fscores[i] { break; }
+        HeapSwap(cells, fscores, p, i);
+        i = p;
+    }
+}
+
+func OpenPop(
+    inout cells: Array<Int>,
+    inout fscores: Array<Int>,
+    inout size: Int
+) -> Int {
+    let top: Int = cells[0];
+    size = size - 1;
+    if size > 0 {
+        ArraySet(cells, 0, cells[size]);
+        ArraySet(fscores, 0, fscores[size]);
+        var i: Int = 0;
+        while true {
+            let l: Int = i * 2 + 1;
+            let r: Int = i * 2 + 2;
+            var smallest: Int = i;
+            if l < size && fscores[l] < fscores[smallest] { smallest = l; }
+            if r < size && fscores[r] < fscores[smallest] { smallest = r; }
+            if smallest == i { break; }
+            HeapSwap(cells, fscores, i, smallest);
+            i = smallest;
+        }
+    }
+    return top;
+}
+
+func Main() -> Void {
+    let w: Int = 8;
+    let h: Int = 8;
+    let total: Int = w * h;
+    let inf: Int = 1000000000;
+
+    // 8x8 grid: 0 = passable, 1 = wall (two staggered barriers forcing S-curve)
+    var grid: Array<Int> = [];
+    var g_score: Array<Int> = [];
+    var closed: Array<Int> = [];
+    var parent: Array<Int> = [];
+    var i: Int = 0;
+    while i < total {
+        ArrayPush(grid, 0);
+        ArrayPush(g_score, inf);
+        ArrayPush(closed, 0);
+        ArrayPush(parent, -1);
+        i = i + 1;
+    }
+
+    // Wall 1: x=2, y=0..5
+    var y: Int = 0;
+    while y <= 5 {
+        ArraySet(grid, y * w + 2, 1);
+        y = y + 1;
+    }
+    // Wall 2: x=5, y=2..7
+    y = 2;
+    while y <= 7 {
+        ArraySet(grid, y * w + 5, 1);
+        y = y + 1;
+    }
+
+    let start: Int = 0;
+    let goal: Int = 7 * w + 7;
+    let gx: Int = 7;
+    let gy: Int = 7;
+
+    ArraySet(g_score, start, 0);
+    var open_cells: Array<Int> = [];
+    var open_f: Array<Int> = [];
+    var open_size: Int = 0;
+    OpenPush(open_cells, open_f, open_size, start, Heuristic(start, gx, gy, w));
+
+    let dx: Array<Int> = [1, -1, 0, 0];
+    let dy: Array<Int> = [0, 0, 1, -1];
+    var expanded: Int = 0;
+
+    while open_size > 0 {
+        let cur: Int = OpenPop(open_cells, open_f, open_size);
+        if closed[cur] == 1 { continue; }
+        ArraySet(closed, cur, 1);
+        expanded = expanded + 1;
+        if cur == goal { break; }
+
+        let cx: Int = cur % w;
+        let cy: Int = cur / w;
+        var d: Int = 0;
+        while d < 4 {
+            let nx: Int = cx + dx[d];
+            let ny: Int = cy + dy[d];
+            if nx >= 0 && nx < w && ny >= 0 && ny < h {
+                let next_cell: Int = ny * w + nx;
+                if grid[next_cell] == 0 && closed[next_cell] == 0 {
+                    let tentative_g: Int = g_score[cur] + 1;
+                    if tentative_g < g_score[next_cell] {
+                        ArraySet(g_score, next_cell, tentative_g);
+                        ArraySet(parent, next_cell, cur);
+                        let f: Int = tentative_g + Heuristic(next_cell, gx, gy, w);
+                        OpenPush(open_cells, open_f, open_size, next_cell, f);
+                    }
+                }
+            }
+            d = d + 1;
+        }
+    }
+
+    // Verify shortest path distance and path reconstruction
+    Log(g_score[goal]);
+    var steps: Int = 0;
+    var p: Int = goal;
+    while p != start && p != -1 {
+        p = parent[p];
+        steps = steps + 1;
+    }
+    Log(steps);
+    if p == start { Log(1); } else { Log(0); }
+    if expanded > 0 && expanded < total { Log(1); } else { Log(0); }
+}

@@ -1,0 +1,113 @@
+// Hard-tier: Aho-Corasick multi-pattern automaton (Trie + BFS failure links + output propagation).
+
+func CharIdx(ch: String) -> Int {
+    let alpha: String = "abcdefghijklmnopqrstuvwxyz";
+    return StringIndexOf(alpha, ch);
+}
+
+func AcAlloc(inout trans: Array<Int>, inout fallback: Array<Int>, inout out_cnt: Array<Int>) -> Int {
+    let id: Int = ArrayLength(fallback);
+    ArrayPush(fallback, 0);
+    ArrayPush(out_cnt, 0);
+    var c: Int = 0;
+    while c < 26 {
+        ArrayPush(trans, -1);
+        c = c + 1;
+    }
+    return id;
+}
+
+func AcAddPattern(
+    inout trans: Array<Int>,
+    inout fallback: Array<Int>,
+    inout out_cnt: Array<Int>,
+    pat: String
+) -> Void {
+    var cur: Int = 0;
+    let n: Int = StringLength(pat);
+    var i: Int = 0;
+    while i < n {
+        let c: Int = CharIdx(Substring(pat, i, 1));
+        let slot: Int = cur * 26 + c;
+        var nxt: Int = trans[slot];
+        if nxt == -1 {
+            nxt = AcAlloc(trans, fallback, out_cnt);
+            ArraySet(trans, slot, nxt);
+        }
+        cur = nxt;
+        i = i + 1;
+    }
+    ArraySet(out_cnt, cur, out_cnt[cur] + 1);
+}
+
+func AcBuild(inout trans: Array<Int>, inout fallback: Array<Int>, inout out_cnt: Array<Int>) -> Void {
+    var q: Array<Int> = [];
+    var c: Int = 0;
+    while c < 26 {
+        let nxt: Int = trans[c];
+        if nxt != -1 {
+            ArraySet(fallback, nxt, 0);
+            ArrayPush(q, nxt);
+        } else {
+            ArraySet(trans, c, 0);
+        }
+        c = c + 1;
+    }
+    var qf: Int = 0;
+    while qf < ArrayLength(q) {
+        let u: Int = q[qf];
+        qf = qf + 1;
+        let f: Int = fallback[u];
+        ArraySet(out_cnt, u, out_cnt[u] + out_cnt[f]);
+        c = 0;
+        while c < 26 {
+            let slot: Int = u * 26 + c;
+            let v: Int = trans[slot];
+            if v != -1 {
+                ArraySet(fallback, v, trans[f * 26 + c]);
+                ArrayPush(q, v);
+            } else {
+                ArraySet(trans, slot, trans[f * 26 + c]);
+            }
+            c = c + 1;
+        }
+    }
+}
+
+func AcCountMatches(ref trans: Array<Int>, ref out_cnt: Array<Int>, text: String) -> Int {
+    var state: Int = 0;
+    var total: Int = 0;
+    let n: Int = StringLength(text);
+    var i: Int = 0;
+    while i < n {
+        let c: Int = CharIdx(Substring(text, i, 1));
+        if c >= 0 {
+            state = trans[state * 26 + c];
+            total = total + out_cnt[state];
+        } else {
+            state = 0;
+        }
+        i = i + 1;
+    }
+    return total;
+}
+
+func Main() -> Void {
+    var trans: Array<Int> = [];
+    var fallback: Array<Int> = [];
+    var out_cnt: Array<Int> = [];
+    let root: Int = AcAlloc(trans, fallback, out_cnt);
+    if root != 0 { Log(-1); }
+
+    // Classic Aho-Corasick patterns: "he", "she", "his", "hers"
+    AcAddPattern(trans, fallback, out_cnt, "he");
+    AcAddPattern(trans, fallback, out_cnt, "she");
+    AcAddPattern(trans, fallback, out_cnt, "his");
+    AcAddPattern(trans, fallback, out_cnt, "hers");
+    AcBuild(trans, fallback, out_cnt);
+
+    // "ushers": "she"(1), "he"(1), "hers"(1) -> 3 matches
+    Log(AcCountMatches(trans, out_cnt, "ushers"));
+    // "ahishers": "his"(1), "she"(1), "he"(1), "hers"(1) -> 4 matches
+    Log(AcCountMatches(trans, out_cnt, "ahishers"));
+}

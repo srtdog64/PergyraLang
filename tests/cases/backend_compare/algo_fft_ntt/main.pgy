@@ -1,0 +1,133 @@
+// Ultra-hard: Number Theoretic Transform (NTT) polynomial multiplication
+// mod p = 12289 (primitive root g = 11, 12289^2 < 2^31-1 so 32-bit Int safe),
+// cross-checked against O(N^2) schoolbook convolution.
+
+func ModPow(base_in: Int, exp_in: Int, modv: Int) -> Int {
+    var res: Int = 1;
+    var base: Int = base_in % modv;
+    var exp: Int = exp_in;
+    while exp > 0 {
+        if exp % 2 == 1 {
+            res = (res * base) % modv;
+        }
+        base = (base * base) % modv;
+        exp = exp / 2;
+    }
+    return res;
+}
+
+func Ntt(inout a: Array<Int>, invert: Bool, modv: Int, root: Int) -> Void {
+    let n: Int = ArrayLength(a);
+    // Bit-reversal permutation
+    var j: Int = 0;
+    var i: Int = 1;
+    while i < n {
+        var bit: Int = n / 2;
+        while j >= bit {
+            j = j - bit;
+            bit = bit / 2;
+        }
+        j = j + bit;
+        if i < j {
+            let tmp: Int = a[i];
+            ArraySet(a, i, a[j]);
+            ArraySet(a, j, tmp);
+        }
+        i = i + 1;
+    }
+
+    var len: Int = 2;
+    while len <= n {
+        var wlen: Int = ModPow(root, (modv - 1) / len, modv);
+        if invert {
+            wlen = ModPow(wlen, modv - 2, modv);
+        }
+        var start: Int = 0;
+        while start < n {
+            var w: Int = 1;
+            var k: Int = 0;
+            let half: Int = len / 2;
+            while k < half {
+                let u: Int = a[start + k];
+                let v: Int = (a[start + k + half] * w) % modv;
+                var sum: Int = u + v;
+                if sum >= modv { sum = sum - modv; }
+                var diff: Int = u - v;
+                if diff < 0 { diff = diff + modv; }
+                ArraySet(a, start + k, sum);
+                ArraySet(a, start + k + half, diff);
+                w = (w * wlen) % modv;
+                k = k + 1;
+            }
+            start = start + len;
+        }
+        len = len * 2;
+    }
+
+    if invert {
+        let inv_n: Int = ModPow(n, modv - 2, modv);
+        i = 0;
+        while i < n {
+            ArraySet(a, i, (a[i] * inv_n) % modv);
+            i = i + 1;
+        }
+    }
+}
+
+func Main() -> Void {
+    let modv: Int = 12289;
+    let root: Int = 11;
+    let p: Array<Int> = [1, 2, 3, 4, 5];
+    let q: Array<Int> = [6, 7, 8, 9];
+    let out_len: Int = ArrayLength(p) + ArrayLength(q) - 1;
+    let ntt_n: Int = 16;
+
+    var fa: Array<Int> = [];
+    var fb: Array<Int> = [];
+    var i: Int = 0;
+    while i < ntt_n {
+        if i < ArrayLength(p) { ArrayPush(fa, p[i]); } else { ArrayPush(fa, 0); }
+        if i < ArrayLength(q) { ArrayPush(fb, q[i]); } else { ArrayPush(fb, 0); }
+        i = i + 1;
+    }
+
+    Ntt(fa, false, modv, root);
+    Ntt(fb, false, modv, root);
+    i = 0;
+    while i < ntt_n {
+        ArraySet(fa, i, (fa[i] * fb[i]) % modv);
+        i = i + 1;
+    }
+    Ntt(fa, true, modv, root);
+
+    // Cross-check against O(N^2) naive convolution
+    var naive: Array<Int> = [];
+    i = 0;
+    while i < out_len {
+        ArrayPush(naive, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(p) {
+        var j: Int = 0;
+        while j < ArrayLength(q) {
+            ArraySet(naive, i + j, (naive[i + j] + p[i] * q[j]) % modv);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+
+    var equal: Int = 1;
+    var checksum: Int = 0;
+    i = 0;
+    while i < out_len {
+        if fa[i] != naive[i] { equal = 0; }
+        checksum = checksum + fa[i];
+        i = i + 1;
+    }
+    // (1+2+3+4+5)*(6+7+8+9) = 15 * 30 = 450
+    Log(equal);
+    Log(checksum);
+    Log(fa[0]);
+    Log(fa[out_len - 1]);
+}

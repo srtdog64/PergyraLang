@@ -1,0 +1,143 @@
+// Hard-tier: Binary Lifting LCA (2^k sparse jump table on tree + O(log N) path distance).
+
+func AddUndir(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int
+) -> Void {
+    let e1: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, e1);
+
+    let e2: Int = ArrayLength(to);
+    ArrayPush(to, u);
+    ArrayPush(next, head[v]);
+    ArraySet(head, v, e2);
+}
+
+func BuildLca(
+    n: Int,
+    log_n: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref next: Array<Int>,
+    inout depth: Array<Int>,
+    inout up: Array<Int>
+) -> Void {
+    var visited: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(visited, 0);
+        i = i + 1;
+    }
+    var q: Array<Int> = [0];
+    ArraySet(visited, 0, 1);
+    ArraySet(depth, 0, 0);
+    ArraySet(up, 0 * log_n + 0, 0);
+
+    var qf: Int = 0;
+    while qf < ArrayLength(q) {
+        let u: Int = q[qf];
+        qf = qf + 1;
+        var e: Int = head[u];
+        while e != -1 {
+            let v: Int = to[e];
+            if visited[v] == 0 {
+                ArraySet(visited, v, 1);
+                ArraySet(depth, v, depth[u] + 1);
+                ArraySet(up, v * log_n + 0, u);
+                var k: Int = 1;
+                while k < log_n {
+                    let mid: Int = up[v * log_n + (k - 1)];
+                    ArraySet(up, v * log_n + k, up[mid * log_n + (k - 1)]);
+                    k = k + 1;
+                }
+                ArrayPush(q, v);
+            }
+            e = next[e];
+        }
+    }
+}
+
+func QueryLca(log_n: Int, ref depth: Array<Int>, ref up: Array<Int>, a_in: Int, b_in: Int) -> Int {
+    var a: Int = a_in;
+    var b: Int = b_in;
+    if depth[a] < depth[b] {
+        let tmp: Int = a;
+        a = b;
+        b = tmp;
+    }
+    var diff: Int = depth[a] - depth[b];
+    var k: Int = 0;
+    while diff > 0 {
+        if diff % 2 == 1 {
+            a = up[a * log_n + k];
+        }
+        diff = diff / 2;
+        k = k + 1;
+    }
+    if a == b { return a; }
+    k = log_n - 1;
+    while k >= 0 {
+        if up[a * log_n + k] != up[b * log_n + k] {
+            a = up[a * log_n + k];
+            b = up[b * log_n + k];
+        }
+        k = k - 1;
+    }
+    return up[a * log_n + 0];
+}
+
+func Main() -> Void {
+    // 10-node tree rooted at 0:
+    // 0-1, 0-2, 1-3, 1-4, 2-5, 2-6, 4-7, 4-8, 7-9
+    let n: Int = 10;
+    let log_n: Int = 4;
+    var head: Array<Int> = [];
+    var depth: Array<Int> = [];
+    var up: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(head, -1);
+        ArrayPush(depth, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < n * log_n {
+        ArrayPush(up, 0);
+        i = i + 1;
+    }
+    var to: Array<Int> = [];
+    var next: Array<Int> = [];
+    AddUndir(head, to, next, 0, 1);
+    AddUndir(head, to, next, 0, 2);
+    AddUndir(head, to, next, 1, 3);
+    AddUndir(head, to, next, 1, 4);
+    AddUndir(head, to, next, 2, 5);
+    AddUndir(head, to, next, 2, 6);
+    AddUndir(head, to, next, 4, 7);
+    AddUndir(head, to, next, 4, 8);
+    AddUndir(head, to, next, 7, 9);
+
+    BuildLca(n, log_n, head, to, next, depth, up);
+
+    // LCA(9, 8) = 4, dist(9, 8) = 3 + 2 - 2*1? depth[9]=4, depth[8]=3, depth[4]=2 -> dist = 3
+    let l1: Int = QueryLca(log_n, depth, up, 9, 8);
+    let d1: Int = depth[9] + depth[8] - 2 * depth[l1];
+    // LCA(9, 6) = 0, dist(9, 6) = 4 + 2 - 0 = 6
+    let l2: Int = QueryLca(log_n, depth, up, 9, 6);
+    let d2: Int = depth[9] + depth[6] - 2 * depth[l2];
+    // LCA(3, 9) = 1, dist(3, 9) = 2 + 4 - 2*1 = 4
+    let l3: Int = QueryLca(log_n, depth, up, 3, 9);
+    let d3: Int = depth[3] + depth[9] - 2 * depth[l3];
+
+    Log(l1);
+    Log(d1);
+    Log(l2);
+    Log(d2);
+    Log(l3);
+    Log(d3);
+}

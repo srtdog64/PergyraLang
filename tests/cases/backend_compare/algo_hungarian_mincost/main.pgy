@@ -1,0 +1,89 @@
+// Hard-tier: Hungarian Algorithm (Kuhn-Munkres O(N^3) min-cost bipartite assignment).
+
+func HungarianMinCost(n: Int, ref cost: Array<Int>) -> Int {
+    let inf: Int = 1000000000;
+    var u: Array<Int> = [];
+    var v: Array<Int> = [];
+    var p: Array<Int> = [];
+    var way: Array<Int> = [];
+    var i: Int = 0;
+    while i <= n {
+        ArrayPush(u, 0);
+        ArrayPush(v, 0);
+        ArrayPush(p, 0);
+        ArrayPush(way, 0);
+        i = i + 1;
+    }
+
+    var row: Int = 1;
+    while row <= n {
+        ArraySet(p, 0, row);
+        var j0: Int = 0;
+        var minv: Array<Int> = [];
+        var used: Array<Int> = [];
+        var k: Int = 0;
+        while k <= n {
+            ArrayPush(minv, inf);
+            ArrayPush(used, 0);
+            k = k + 1;
+        }
+        while true {
+            ArraySet(used, j0, 1);
+            let i0: Int = p[j0];
+            var delta: Int = inf;
+            var j1: Int = 0;
+            var j: Int = 1;
+            while j <= n {
+                if used[j] == 0 {
+                    let cur: Int = cost[(i0 - 1) * n + (j - 1)] - u[i0] - v[j];
+                    if cur < minv[j] {
+                        ArraySet(minv, j, cur);
+                        ArraySet(way, j, j0);
+                    }
+                    if minv[j] < delta {
+                        delta = minv[j];
+                        j1 = j;
+                    }
+                }
+                j = j + 1;
+            }
+            j = 0;
+            while j <= n {
+                if used[j] == 1 {
+                    ArraySet(u, p[j], u[p[j]] + delta);
+                    ArraySet(v, j, v[j] - delta);
+                } else {
+                    ArraySet(minv, j, minv[j] - delta);
+                }
+                j = j + 1;
+            }
+            j0 = j1;
+            if p[j0] == 0 { break; }
+        }
+        while true {
+            let j1: Int = way[j0];
+            ArraySet(p, j0, p[j1]);
+            j0 = j1;
+            if j0 == 0 { break; }
+        }
+        row = row + 1;
+    }
+
+    return 0 - v[0];
+}
+
+func Main() -> Void {
+    // 4x4 assignment cost matrix:
+    // [9, 2, 7, 8]
+    // [6, 4, 3, 7]
+    // [5, 8, 1, 8]
+    // [7, 6, 9, 4]
+    // Optimal assignment: (0->1:2) + (1->0:6) + (2->2:1) + (3->3:4) = 13
+    let cost: Array<Int> = [
+        9, 2, 7, 8,
+        6, 4, 3, 7,
+        5, 8, 1, 8,
+        7, 6, 9, 4
+    ];
+    Log(HungarianMinCost(4, cost));
+}

@@ -1,0 +1,104 @@
+// Low-level Kahn's topological sort with CSR adjacency list,
+// flat array queue, and cycle detection.
+
+func AddDirEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    inout indeg: Array<Int>,
+    u: Int,
+    v: Int
+) -> Void {
+    let idx: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, idx);
+    ArraySet(indeg, v, indeg[v] + 1);
+}
+
+func RunKahn(
+    n: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref next: Array<Int>,
+    inout indeg: Array<Int>,
+    inout order: Array<Int>
+) -> Int {
+    var queue: Array<Int> = [];
+    var q_front: Int = 0;
+    var i: Int = 0;
+    while i < n {
+        if indeg[i] == 0 {
+            ArrayPush(queue, i);
+        }
+        i = i + 1;
+    }
+    var visited: Int = 0;
+    while q_front < ArrayLength(queue) {
+        let u: Int = queue[q_front];
+        q_front = q_front + 1;
+        ArrayPush(order, u);
+        visited = visited + 1;
+        var e: Int = head[u];
+        while e != -1 {
+            let v: Int = to[e];
+            let next_deg: Int = indeg[v] - 1;
+            ArraySet(indeg, v, next_deg);
+            if next_deg == 0 {
+                ArrayPush(queue, v);
+            }
+            e = next[e];
+        }
+    }
+    return visited;
+}
+
+func Main() -> Void {
+    // 1. Valid DAG (6 nodes)
+    var head1: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var to1: Array<Int> = [];
+    var next1: Array<Int> = [];
+    var indeg1: Array<Int> = [0, 0, 0, 0, 0, 0];
+    AddDirEdge(head1, to1, next1, indeg1, 5, 2);
+    AddDirEdge(head1, to1, next1, indeg1, 5, 0);
+    AddDirEdge(head1, to1, next1, indeg1, 4, 0);
+    AddDirEdge(head1, to1, next1, indeg1, 4, 1);
+    AddDirEdge(head1, to1, next1, indeg1, 2, 3);
+    AddDirEdge(head1, to1, next1, indeg1, 3, 1);
+
+    var order1: Array<Int> = [];
+    let visited1: Int = RunKahn(6, head1, to1, next1, indeg1, order1);
+    Log(visited1);
+
+    // Verify topological invariant: pos[u] < pos[v] for all edges
+    var pos: Array<Int> = [0, 0, 0, 0, 0, 0];
+    var k: Int = 0;
+    while k < ArrayLength(order1) {
+        ArraySet(pos, order1[k], k);
+        k = k + 1;
+    }
+    var valid: Int = 1;
+    var u: Int = 0;
+    while u < 6 {
+        var e: Int = head1[u];
+        while e != -1 {
+            if pos[u] >= pos[to1[e]] { valid = 0; }
+            e = next1[e];
+        }
+        u = u + 1;
+    }
+    Log(valid);
+
+    // 2. Cyclic graph (3 nodes: 0 -> 1 -> 2 -> 0) must visit 0 nodes
+    var head2: Array<Int> = [-1, -1, -1];
+    var to2: Array<Int> = [];
+    var next2: Array<Int> = [];
+    var indeg2: Array<Int> = [0, 0, 0];
+    AddDirEdge(head2, to2, next2, indeg2, 0, 1);
+    AddDirEdge(head2, to2, next2, indeg2, 1, 2);
+    AddDirEdge(head2, to2, next2, indeg2, 2, 0);
+
+    var order2: Array<Int> = [];
+    let visited2: Int = RunKahn(3, head2, to2, next2, indeg2, order2);
+    Log(visited2);
+}

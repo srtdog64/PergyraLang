@@ -1,0 +1,103 @@
+// Low-level in-place Quicksort (Lomuto partition) vs Bottom-up Mergesort.
+
+func Swap(inout a: Array<Int>, i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    ArraySet(a, i, a[j]);
+    ArraySet(a, j, t);
+}
+
+func Partition(inout a: Array<Int>, lo: Int, hi: Int) -> Int {
+    let pivot: Int = a[hi];
+    var i: Int = lo;
+    var j: Int = lo;
+    while j < hi {
+        if a[j] <= pivot {
+            Swap(a, i, j);
+            i = i + 1;
+        }
+        j = j + 1;
+    }
+    Swap(a, i, hi);
+    return i;
+}
+
+func QuickSort(inout a: Array<Int>, lo: Int, hi: Int) -> Void {
+    if lo >= hi { return; }
+    let p: Int = Partition(a, lo, hi);
+    if p > lo { QuickSort(a, lo, p - 1); }
+    if p < hi { QuickSort(a, p + 1, hi); }
+}
+
+func MinInt(a: Int, b: Int) -> Int {
+    if a < b { return a; }
+    return b;
+}
+
+func MergeSortBottomUp(inout a: Array<Int>) -> Void {
+    let n: Int = ArrayLength(a);
+    var aux: Array<Int> = [];
+    var k: Int = 0;
+    while k < n {
+        ArrayPush(aux, a[k]);
+        k = k + 1;
+    }
+    var width: Int = 1;
+    while width < n {
+        var left: Int = 0;
+        while left < n {
+            let mid: Int = MinInt(left + width, n);
+            let right: Int = MinInt(left + width * 2, n);
+            var i: Int = left;
+            var j: Int = mid;
+            var dst: Int = left;
+            while i < mid && j < right {
+                if a[i] <= a[j] {
+                    ArraySet(aux, dst, a[i]);
+                    i = i + 1;
+                } else {
+                    ArraySet(aux, dst, a[j]);
+                    j = j + 1;
+                }
+                dst = dst + 1;
+            }
+            while i < mid {
+                ArraySet(aux, dst, a[i]);
+                i = i + 1;
+                dst = dst + 1;
+            }
+            while j < right {
+                ArraySet(aux, dst, a[j]);
+                j = j + 1;
+                dst = dst + 1;
+            }
+            var c: Int = left;
+            while c < right {
+                ArraySet(a, c, aux[c]);
+                c = c + 1;
+            }
+            left = left + width * 2;
+        }
+        width = width * 2;
+    }
+}
+
+func Main() -> Void {
+    var a: Array<Int> = [42, -5, 17, 0, 99, 17, 3, -100, 8, 8, 1, 55, 23, -1, 14, 7];
+    var b: Array<Int> = [42, -5, 17, 0, 99, 17, 3, -100, 8, 8, 1, 55, 23, -1, 14, 7];
+
+    QuickSort(a, 0, ArrayLength(a) - 1);
+    MergeSortBottomUp(b);
+
+    var equal: Int = 1;
+    var sorted: Int = 1;
+    var i: Int = 0;
+    while i < ArrayLength(a) {
+        if a[i] != b[i] { equal = 0; }
+        if i > 0 && a[i - 1] > a[i] { sorted = 0; }
+        i = i + 1;
+    }
+    Log(equal);
+    Log(sorted);
+    Log(a[0]);
+    Log(a[ArrayLength(a) - 1]);
+}

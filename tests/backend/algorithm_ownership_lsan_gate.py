@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Registered algorithm compiler/ownership regression gate (Linux, no skips).
+Native C/LLVM are the output oracle; every admitted self-host artifact must
+pass exact-output execution AND real ASan/UBSan/LSan (detect_leaks=1).
+LLVM is emitted to a verified object by llc; its runtime/link is sanitized
+and LSan observes heap allocations. Generated LLVM IR is not ASan-instrumented.
+A calibration that cannot detect leaks is an infrastructure FAILURE.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--native", type=Path, default=Path("bin/pgy"))
+    parser.add_argument("--driver", type=Path, default=Path("bin/pgy-self-driver"))
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--gcc", default="gcc")
+    parser.add_argument("--llc", default="llc")
+    args = parser.parse_args()
+    if sys.platform != "linux":
+        parser.error("real Linux LeakSanitizer required; unsupported platform is not a pass")
+    root = args.root.resolve()
+    native = (root / args.native).resolve()
+    driver = (root / args.driver).resolve()
+    work = args.work
+    if work.is_absolute() or not work.parts or work.parts[0] != ".tmp" or ".." in work.parts:
+        parser.error("work must be a fresh relative .tmp directory")
+    out = root / work
+    if out.exists():
+        parser.error("work must not exist")
+    out.mkdir(parents=True)
+    manifest = root / "tests/fixtures/algorithm_regression_manifest.json"
+    receipt = {
+        "schema": "pergyra.algorithm-regression-lsan-result.v1",
+        "success": False,
+        "native_sha": sha(native.read_bytes()),
+        "driver_sha": sha(driver.read_bytes()),
+        "registry_sha": sha(manifest.read_bytes()) if manifest.is_file() else None,
+        "machine_manifest_sha": None,
+        "llvm_scope": "llc object + sanitized runtime/link; LSan real heap checker; generated IR access not ASan-instrumented",
+        "calibration": {},
+        "rows": {},
+        "failures": [],
+    }
+    def checkpoint():
+        (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    checkpoint()
+
+    sanitizer = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    cflags = [
+        "-std=c11", "-O0", "-g", "-fwrapv", "-fno-strict-aliasing",
+        "-D_POSIX_C_SOURCE=200809L", "-D_XOPEN_SOURCE=700",
+        "-D_DEFAULT_SOURCE", "-DPGY_RUNTIME_MAX_FILE_BYTES=2147483647u",
+        "-Isrc", "-Isrc/runtime", "-pthread",
+    ]
+    env = os.environ.copy()
+    for key in ("LD_PRELOAD", "LD_LIBRARY_PATH", "ASAN_OPTIONS",
+                "UBSAN_OPTIONS", "LSAN_OPTIONS", "LSAN_SUPPRESSIONS"):
+        env.pop(key, None)
+    env["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1:exitcode=86"
+    env["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+    # Not a suppression: ignore stale stack/register roots in this process-exit
+    # gate. All algorithm results must be released, not merely stack-reachable.
+    env["LSAN_OPTIONS"] = "exitcode=87:use_stacks=0:use_registers=0"
+    receipt["sanitizer_options"] = {
+        k: env[k] for k in ("ASAN_OPTIONS", "UBSAN_OPTIONS", "LSAN_OPTIONS")
+    }
+
+    def run(folder, label, command, artifact=None):
+        cmd = list(map(str, command))
+        (folder / (label + ".command.json")).write_text(json.dumps(cmd) + "\n")
+        if artifact is not None and artifact.exists():
+            raise RuntimeError("refuse stale artifact: " + str(artifact))
+        started = time.monotonic()
+        try:
+            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=180)
+            status, stdout, stderr = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired as e:
+            status, stdout, stderr = 124, e.stdout or b"", e.stderr or b""
+        except OSError as e:
+            status, stdout, stderr = 127, b"", str(e).encode()
+        (folder / (label + ".stdout")).write_bytes(stdout)
+        (folder / (label + ".stderr")).write_bytes(stderr)
+        (folder / (label + ".exit")).write_text(str(status) + "\n")
+        row = {
+            "status": status,
+            "stdout_sha": sha(stdout),
+            "stderr_sha": sha(stderr),
+            "seconds": round(time.monotonic() - started, 3),
+        }
+        if artifact is not None:
+            row["artifact_sha"] = sha(artifact.read_bytes()) if artifact.is_file() else None
+        return status, stdout, stderr, row
+
+    def successful(result, artifact=False):
+        return result[0] == 0 and (not artifact or bool(result[3].get("artifact_sha")))
+
+    def failure(kind, case, leg):
+        receipt["failures"].append({"kind": kind, "case": case, "leg": leg})
+        checkpoint()
+
+    def infrastructure_fatal(stderr):
+        lower = stderr.lower()
+        return b"leaksanitizer has encountered a fatal error" in lower or b"ptrace" in lower
+
+    def execute_kind(result, expected):
+        if infrastructure_fatal(result[2]):
+            return "lsan_infrastructure_failure"
+        if b"LeakSanitizer: detected memory leaks" in result[2]:
+            return "memory_leak"
+        if b"AddressSanitizer" in result[2] or b"runtime error:" in result[2]:
+            return "memory_or_undefined_behavior"
+        if result[0] != 0:
+            return "execution_failed"
+        if result[1] != expected or result[2]:
+            return "stdout_or_stderr_mismatch"
+        return None
+
+    driver_manifest = driver.with_name(driver.name + '.machine-layer-manifest.json')
+    if not driver_manifest.is_file():
+        failure('toolchain_failure', 'installed-driver', 'missing machine manifest')
+        return 1
+    receipt['machine_manifest_sha'] = sha(driver_manifest.read_bytes())
+    for command in (args.gcc, args.llc):
+        tool = run(out, Path(command).name + '-version', [command, '--version'])
+        if tool[0] != 0:
+            failure('toolchain_failure', 'toolchain', command)
+            return 1
+    checkpoint()
+
+    # Real positive+negative LeakSanitizer calibration, no user code.
+    cal = out / "calibration"
+    cal.mkdir()
+    cal_source = cal / "ownership.c"
+    cal_source.write_text(
+        "#include <stdlib.h>\n"
+        "#ifndef DELIBERATE_LEAK\n#define DELIBERATE_LEAK 0\n#endif\n"
+        "int main(void) {\n"
+        "  unsigned char *p = malloc(37); if (!p) return 99;\n"
+        "  *(volatile unsigned char *)p = 1;\n"
+        "  if (!DELIBERATE_LEAK) free(p);\n"
+        "  return 0;\n"
+        "}\n"
+    )
+    for leaked in (False, True):
+        label = "leaked" if leaked else "freed"
+        exe = cal / (label + ".exe")
+        build = run(cal, label + ".build",
+                    [args.gcc, *cflags, *sanitizer, "-no-pie",
+                     "-DDELIBERATE_LEAK=" + str(int(leaked)), cal_source, "-o", exe], exe)
+        receipt["calibration"][label + ".build"] = build[3]
+        if not successful(build, True):
+            failure("lsan_infrastructure_failure", "calibration", label + ".build")
+            return 1
+        run_result = run(cal, label + ".run", [exe])
+        receipt["calibration"][label + ".run"] = run_result[3]
+        if leaked:
+            ok = (run_result[0] == 87 and not run_result[1]
+                  and b"LeakSanitizer: detected memory leaks" in run_result[2]
+                  and b"37 byte(s)" in run_result[2]
+                  and not infrastructure_fatal(run_result[2]))
+        else:
+            ok = run_result[0] == 0 and not run_result[1] and not run_result[2]
+        if not ok:
+            failure("lsan_infrastructure_failure", "calibration", label + ".run")
+            print("FAIL: LeakSanitizer calibration did not observe the required result", file=sys.stderr)
+            return 1
+    # Independently calibrate the exact LLVM-object + sanitizer-link route.
+    # No IR sanitizer attribute is needed for malloc/free interception.
+    for leaked in (False, True):
+        label = "llvm-leaked" if leaked else "llvm-freed"
+        ir, obj, exe = cal / (label + ".ll"), cal / (label + ".o"), cal / (label + ".exe")
+        ir.write_text(
+            "declare ptr @malloc(i64)\n"
+            "declare void @free(ptr)\n"
+            "define i32 @main() {\n"
+            "entry:\n  %p = call ptr @malloc(i64 37)\n"
+            "  %nil = icmp eq ptr %p, null\n"
+            "  br i1 %nil, label %failed, label %ok\n"
+            "failed:\n  ret i32 99\n"
+            "ok:\n  store volatile i8 1, ptr %p\n"
+            + ("" if leaked else "  call void @free(ptr %p)\n")
+            + "  ret i32 0\n}\n"
+        )
+        compiled = run(cal, label + ".object", [args.llc, "-filetype=obj",
+                       "-relocation-model=pic", ir, "-o", obj], obj)
+        receipt["calibration"][label + ".object"] = compiled[3]
+        if not successful(compiled, True):
+            failure("lsan_infrastructure_failure", "calibration", label + ".object")
+            return 1
+        build = run(cal, label + ".build",
+                    [args.gcc, "-g", "-O0", *sanitizer, "-no-pie", obj, "-o", exe], exe)
+        receipt["calibration"][label + ".build"] = build[3]
+        if not successful(build, True):
+            failure("lsan_infrastructure_failure", "calibration", label + ".build")
+            return 1
+        run_result = run(cal, label + ".run", [exe])
+        receipt["calibration"][label + ".run"] = run_result[3]
+        if leaked:
+            ok = (run_result[0] == 87 and not run_result[1]
+                  and b"LeakSanitizer: detected memory leaks" in run_result[2]
+                  and b"37 byte(s)" in run_result[2]
+                  and not infrastructure_fatal(run_result[2]))
+        else:
+            ok = run_result[0] == 0 and not run_result[1] and not run_result[2]
+        if not ok:
+            failure("lsan_infrastructure_failure", "calibration", label + ".run")
+            return 1
+    receipt["calibration"]["verified"] = True
+    checkpoint()
+
+    # Exact registration: adding a folder without its output and hash receipt,
+    # deleting a registered folder, or editing either file fails the gate.
+    try:
+        registry = json.loads(manifest.read_text())
+        if registry.get("schema") != "pergyra.algorithm-regression.v1":
+            raise ValueError("invalid algorithm registry schema")
+        entries = {}
+        for row in registry["fixtures"]:
+            name = row["case"]
+            if not re.fullmatch(r"algo_[a-z0-9_]+", name) or name in entries:
+                raise ValueError("invalid or duplicate algorithm case: " + str(name))
+            entries[name] = row
+        case_root = root / "tests/cases/backend_compare"
+        discovered = {p.name for p in case_root.glob("algo_*") if p.is_dir()}
+        if not entries or set(entries) != discovered:
+            raise ValueError("algorithm registry differs from discovered fixture directories")
+        inputs = {}
+        for name, row in entries.items():
+            folder = case_root / name
+            src, expected_path = folder / "main.pgy", folder / "expected.stdout"
+            if folder.is_symlink() or src.is_symlink() or expected_path.is_symlink():
+                raise ValueError("algorithm fixture cannot be a symlink: " + name)
+            source, expected = src.read_bytes(), expected_path.read_bytes()
+            if sha(source) != row["source_sha256"] or sha(expected) != row["expected_stdout_sha256"]:
+                raise ValueError("algorithm fixture bytes drifted: " + name)
+            inputs[name] = (src.relative_to(root), expected, row)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        failure("registry_failure", "registry", str(exc))
+        print("FAIL:", exc, file=sys.stderr)
+        return 1
+
+    # Runtime objects used by native oracle (plain) and LSan self-host legs.
+    native_rt = out / "native-runtime.o"
+    self_rt = out / "sanitized-runtime.o"
+    for label, rt, san in (("native-runtime", native_rt, []),
+                           ("sanitized-runtime", self_rt, sanitizer)):
+        result = run(out, label, [args.gcc, *cflags, *san, "-DPGY_LLVM_ENABLED",
+                                "-c", "src/runtime/pgy_runtime_lib.c", "-o", rt], rt)
+        receipt[label] = result[3]
+        if not successful(result, True):
+            failure("toolchain_failure", "runtime", label)
+            return 1
+    checkpoint()
+
+    for name in sorted(inputs):
+        src, expected, pin = inputs[name]
+        folder = out / name
+        folder.mkdir()
+        rel = folder.relative_to(root)
+        row = {
+            "source_sha": pin["source_sha256"],
+            "expected_stdout_sha": pin["expected_stdout_sha256"],
+            "native_oracle_ready": False, "legs": {}, "pass": False,
+        }
+        receipt["rows"][name] = row
+        checkpoint()
+        before = len(receipt["failures"])
+
+        def leg(label, cmd, artifact=None):
+            result = run(folder, label, cmd, artifact)
+            row["legs"][label] = result[3]
+            checkpoint()
+            return result
+
+        def build(label, kind, artifact, sanitized):
+            exe = folder / (label + ".exe")
+            san = sanitizer if sanitized else []
+            if kind == "c":
+                result = leg(label + ".build", [args.gcc, "-x", "c", *cflags,
+                    *san, "-no-pie", artifact, "-o", exe, "-lm"], exe)
+            else:
+                obj = folder / (label + ".o")
+                result = leg(label + ".object", [args.llc, "-filetype=obj",
+                    "-relocation-model=pic", artifact, "-o", obj], obj)
+                if not successful(result, True):
+                    failure("llvm_object_failure", name, label)
+                    return None
+                rt = self_rt if sanitized else native_rt
+                result = leg(label + ".build", [args.gcc, "-g", "-O0", *san,
+                    "-no-pie", obj, rt, "-pthread", "-lm", "-o", exe], exe)
+            if not successful(result, True):
+                failure("artifact_build_failure", name, label)
+                return None
+            return exe
+
+        # No self-host generated program runs before fresh native C+LLVM
+        # agree with the committed exact stdout for that fixture.
+        nc, nl = folder / "native.c", folder / "native.ll"
+        cn = leg("native-C.emit", [native, "--native-pipeline", src,
+                                  "--emit-c", "-o", nc], nc)
+        ln = leg("native-LLVM.emit", [native, "--native-pipeline", src,
+                                     "--emit-llvm", "-o", nl], nl)
+        if not (successful(cn, True) and successful(ln, True)):
+            failure("native_oracle_refused", name, "native.emit")
+            continue
+        ce, le = build("native-C", "c", nc, False), build("native-LLVM", "llvm", nl, False)
+        if ce is None or le is None:
+            continue
+        cr, lr = leg("native-C.run", [ce]), leg("native-LLVM.run", [le])
+        if any(q[0] != 0 or q[1] != expected or q[2] for q in (cr, lr)):
+            failure("native_oracle_mismatch", name, "native.run")
+            continue
+        row["native_oracle_ready"] = True
+        checkpoint()
+
+        mir, sc, sl = folder / "source.mir.json", folder / "source.c", folder / "source.ll"
+        dc, rc, rl = folder / "default.c", folder / "raw.c", folder / "raw.ll"
+        m = leg("source-MIR.emit", [driver, "--emit-mir-json-verified", src,
+                                   "-o", mir.relative_to(root)], mir)
+        c = leg("source-C.emit", [driver, "--emit-c-artifact-verified", src,
+                                 sc.relative_to(root)], sc)
+        l = leg("source-LLVM.emit", [driver, "--emit-source-llvm-ir-verified", src,
+                                    "-o", sl.relative_to(root)], sl)
+        default = leg("default-C.emit", [driver, src])
+        if default[0] == 0 and default[1]:
+            dc.write_bytes(default[1])
+            row["default_c_artifact_sha"] = sha(default[1])
+        routes = [("source-C", "c", sc, successful(c, True)),
+                  ("source-LLVM", "llvm", sl, successful(l, True)),
+                  ("default-C", "c", dc, default[0] == 0 and dc.is_file())]
+        if successful(m, True):
+            rawc = leg("raw-C.emit", [driver, "--mir-json-backend=c",
+                                    mir.relative_to(root), "-o", rc.relative_to(root)], rc)
+            rawl = leg("raw-LLVM.emit", [driver, "--mir-json-backend=llvm",
+                                       mir.relative_to(root), "-o", rl.relative_to(root)], rl)
+            routes.extend([("raw-C", "c", rc, successful(rawc, True)),
+                           ("raw-LLVM", "llvm", rl, successful(rawl, True))])
+        else:
+            failure("selfhost_source_mir_refused", name, "source-MIR")
+        # Every available self-host route executes real LSan; a refusal is a
+        # failure, not an exemption. No known-refusal or sanitizer suppression.
+        for label, kind, artifact, emitted in routes:
+            if not emitted:
+                failure("selfhost_artifact_refused", name, label)
+                continue
+            exe = build(label, kind, artifact, True)
+            if exe is None:
+                continue
+            result = leg(label + ".run", [exe])
+            problem = execute_kind(result, expected)
+            if problem:
+                failure(problem, name, label + ".run")
+            else:
+                row[label + "_exact_lsan"] = True
+            checkpoint()
+        row["pass"] = (before == len(receipt["failures"]) and len(routes) == 5
+                       and all(row.get(label + "_exact_lsan") for label, _, _, _ in routes))
+        checkpoint()
+
+    receipt["success"] = (receipt["calibration"].get("verified")
+                         and set(receipt["rows"]) == set(inputs)
+                         and all(row["pass"] for row in receipt["rows"].values())
+                         and not receipt["failures"])
+    checkpoint()
+    print(json.dumps({"success": receipt["success"], "fixtures": len(inputs),
+                      "failures": receipt["failures"], "receipt": str(out / "receipt.json")}))
+    return 0 if receipt["success"] else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

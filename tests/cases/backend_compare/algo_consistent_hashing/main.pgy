@@ -1,0 +1,110 @@
+// Distributed systems: Consistent Hashing Ring with virtual nodes,
+// binary search lookup, and minimal key-remapping verification on node join.
+
+func HashKey(seed: Int, x: Int) -> Int {
+    var h: Int = (seed * 131 + x * 257 + 17) % 10007;
+    if h < 0 { h = h + 10007; }
+    h = (h * 37 + 911) % 10007;
+    if h < 0 { h = h + 10007; }
+    return h;
+}
+
+func SortRing(inout hashes: Array<Int>, inout owners: Array<Int>) -> Void {
+    let n: Int = ArrayLength(hashes);
+    var i: Int = 1;
+    while i < n {
+        let kh: Int = hashes[i];
+        let ko: Int = owners[i];
+        var j: Int = i - 1;
+        while j >= 0 && hashes[j] > kh {
+            ArraySet(hashes, j + 1, hashes[j]);
+            ArraySet(owners, j + 1, owners[j]);
+            j = j - 1;
+        }
+        ArraySet(hashes, j + 1, kh);
+        ArraySet(owners, j + 1, ko);
+        i = i + 1;
+    }
+}
+
+func RingAddNode(
+    inout hashes: Array<Int>,
+    inout owners: Array<Int>,
+    node_id: Int,
+    vnodes: Int
+) -> Void {
+    var v: Int = 0;
+    while v < vnodes {
+        let h: Int = HashKey(node_id * 100 + v + 1, node_id * 17 + v * 31);
+        ArrayPush(hashes, h);
+        ArrayPush(owners, node_id);
+        v = v + 1;
+    }
+    SortRing(hashes, owners);
+}
+
+func RingLookup(ref hashes: Array<Int>, ref owners: Array<Int>, key_hash: Int) -> Int {
+    let n: Int = ArrayLength(hashes);
+    var lo: Int = 0;
+    var hi: Int = n;
+    while lo < hi {
+        let mid: Int = (lo + hi) / 2;
+        if hashes[mid] < key_hash {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if lo == n { return owners[0]; }
+    return owners[lo];
+}
+
+func Main() -> Void {
+    var hashes: Array<Int> = [];
+    var owners: Array<Int> = [];
+    let vnodes: Int = 8;
+
+    // 3 initial shard servers (0, 1, 2)
+    RingAddNode(hashes, owners, 0, vnodes);
+    RingAddNode(hashes, owners, 1, vnodes);
+    RingAddNode(hashes, owners, 2, vnodes);
+
+    let key_count: Int = 120;
+    var before_owner: Array<Int> = [];
+    var load3: Array<Int> = [0, 0, 0];
+    var k: Int = 0;
+    while k < key_count {
+        let kh: Int = HashKey(7, k + 1);
+        let owner: Int = RingLookup(hashes, owners, kh);
+        ArrayPush(before_owner, owner);
+        ArraySet(load3, owner, load3[owner] + 1);
+        k = k + 1;
+    }
+
+    // All 3 servers received traffic
+    var all_used: Int = 1;
+    if load3[0] == 0 || load3[1] == 0 || load3[2] == 0 { all_used = 0; }
+
+    // Add 4th server (node 3): keys should only move to node 3 (never between 0,1,2)
+    RingAddNode(hashes, owners, 3, vnodes);
+    var moved_to_new: Int = 0;
+    var bad_move: Int = 0;
+    k = 0;
+    while k < key_count {
+        let kh: Int = HashKey(7, k + 1);
+        let after_owner: Int = RingLookup(hashes, owners, kh);
+        if after_owner != before_owner[k] {
+            if after_owner == 3 {
+                moved_to_new = moved_to_new + 1;
+            } else {
+                bad_move = bad_move + 1;
+            }
+        }
+        k = k + 1;
+    }
+
+    // Invariants: all_used=1, bad_move=0, moved_to_new in (0, key_count/2)
+    Log(all_used);
+    Log(bad_move);
+    if moved_to_new > 0 && moved_to_new < key_count / 2 { Log(1); } else { Log(0); }
+}
