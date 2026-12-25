@@ -1,0 +1,16 @@
+func Replace(inout rows: Array<String>, text: String) -> Void {
+    let held: String = Clone(text);
+    ArraySet(rows, 0, Clone(held));
+    Log(held);
+    ArraySet(rows, 1, Clone("literal"));
+    ArraySet(rows, 2, Clone(text));
+    Log(text);
+}
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("old", "0"));
+    ArrayPushOwnedString(rows, Concat("old", "1"));
+    ArrayPushOwnedString(rows, Concat("old", "2"));
+    Replace(rows, "held");
+    Log(rows[0]); Log(rows[1]); Log(rows[2]);
+}

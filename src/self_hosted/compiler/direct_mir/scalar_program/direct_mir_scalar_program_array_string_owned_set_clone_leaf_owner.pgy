@@ -1,0 +1,31 @@
+// The exact scalar leaf whose Clone result is independent heap text.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+func DirectMirScalarProgramOwnedSetCloneLeafReady(ref plan: DirectMirScalarCfgGraphPlan,
+    operation: Int, leaf: Int) -> Bool {
+    if !plan.routines.valid || leaf < 0 || leaf >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_types[leaf] != "String" ||
+        plan.program.expressions.node_lefts[leaf] != -1 || plan.program.expressions.node_rights[leaf] != -1 ||
+        plan.program.expressions.node_callable_rows[leaf] != -1 || plan.program.expressions.node_member_ordinals[leaf] != -1 ||
+        plan.program.expressions.node_runtime_call_abi_ids[leaf] != -1 { return false; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+    if routine < 0 { return false; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, leaf);
+    if !args.valid || args.count != 0 { return false; }
+    let kind: Int = plan.program.expressions.node_kinds[leaf];
+    let local_row: Int = plan.program.expressions.node_local_rows[leaf];
+    let parameter: Int = plan.program.expressions.node_parameter_ordinals[leaf];
+    let literal: String = plan.program.expressions.node_literals[leaf];
+    if kind == DirectMirScalarProgramExprParameter() {
+        let row: Int = DirectMirScalarProgramStringResultParameterRow(plan, leaf, routine);
+        return local_row == -1 && literal == "" && row >= 0 && plan.routines.parameter_types[row] == "String";
+    }
+    if kind == DirectMirScalarProgramExprLocal() {
+        return local_row >= 0 && local_row < ArrayLength(plan.local_types) && plan.local_types[local_row] == "String" &&
+            parameter == -1 && literal == "" && DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) == routine;
+    }
+    return kind == DirectMirScalarProgramExprStringLiteral() && local_row == -1 && parameter == -1 &&
+        DirectMirScalarProgramLiteralEmbeddable(literal);
+}

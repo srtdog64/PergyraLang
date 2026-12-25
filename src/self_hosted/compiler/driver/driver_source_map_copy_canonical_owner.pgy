@@ -29,7 +29,7 @@ func DriverSourceMapCopyGetterReady(ref routines:MirProgramRoutineIndex,ref inde
     if !DriverSourceMapCopyBuiltinGraph(graph,6,"MapGet",2){return false;}
     let spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
     let formal:SemanticExpressionBindingIdentityFact=SemanticExpressionGraphBindingIdentity(graph,spine.argument_nodes[0]);
-    let text_value:Option<String>=SemanticExpressionGraphNodeText(graph,spine.argument_nodes[0]);
+    let text_value:Option<String> = SemanticExpressionGraphNodeText(graph,spine.argument_nodes[0]);
     return DriverSourceMapCopyNode(graph,spine.argument_nodes[0],AstExpressionNodeLeaf())&&formal.ok&&formal.kind==SemanticExpressionBindingFormalParameter()&&formal.syntax_id==formal_id&&formal.has_ordinal&&formal.ordinal==0&&IsSome(text_value)&&UnwrapOption(text_value)==signature.param.name&&DriverSourceMapCopyNode(graph,spine.argument_nodes[1],AstExpressionNodeStringLiteral());
 }
 func DriverSourceMapCopyCallerReady(ref routines:MirProgramRoutineIndex,ref index:MirRoutineFactIndex,ref signature:DirectMirRoutineSignatureFact,ref proof:SemanticAstMapCopyWitness,ref getter_index:MirRoutineFactIndex,ref getter:DirectMirRoutineSignatureFact)->Bool {

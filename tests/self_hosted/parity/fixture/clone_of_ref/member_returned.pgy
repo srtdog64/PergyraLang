@@ -1,5 +1,5 @@
 // prints 2|3|1
-// leaves 11/2
+// Independently owned storage retires on exit.
 struct Box {
     items: Array<Int>;
     name: String;

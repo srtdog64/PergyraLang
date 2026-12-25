@@ -1,5 +1,5 @@
 // prints 3|2|t|t
-// leaves 26/3
+// leaves 8/1
 struct Inner { items: Array<Int>; tag: String; }
 struct Outer { inner: Inner; n: Int; }
 func Part(outer: Outer) -> Inner { return outer.inner; }

@@ -1,0 +1,31 @@
+struct Data {
+    indices: Array<Int>;
+    bits: Array<Bool>;
+    label: String;
+}
+struct Journal { meta: Data; }
+func Probe(stop: Bool) -> Int {
+    let original: Journal = Journal(Data([4, 9], [true, false], Concat("root", "-D")));
+    var copied: Journal = Clone(original);
+    var i: Int = 0;
+    while i < 64 {
+        ArrayPush(copied.meta.indices, i);
+        ArrayPush(copied.meta.bits, true);
+        i = i + 1;
+    }
+    ArraySet(copied.meta.indices, 0, 999);
+    ArraySet(copied.meta.bits, 0, false);
+    if original.meta.indices[0] != 4 || ArrayLength(original.meta.indices) != 2 ||
+        !original.meta.bits[0] || ArrayLength(original.meta.bits) != 2 ||
+        copied.meta.indices[0] != 999 || copied.meta.bits[0] ||
+        ArrayLength(copied.meta.indices) != 66 || ArrayLength(copied.meta.bits) != 66 ||
+        copied.meta.label != "root-D" { return 1; }
+    if stop { return 2; }
+    Log(copied.meta.label);
+    return 3;
+}
+func Main() -> Int {
+    Log(Probe(true));
+    Log(Probe(false));
+    return 0;
+}

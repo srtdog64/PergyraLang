@@ -1,5 +1,5 @@
 // prints 1|n1|2
-// leaves 15/3
+// leaves 4/1
 struct Box {
     items: Array<Int>;
     name: String;

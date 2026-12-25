@@ -197,9 +197,19 @@
       "expected_stdout_sha256": "f21442cfe859c540b51225ad2cd7f8760c9f77ada67947b3c0f34e64d323cbc0"
     },
     {
+      "case": "algo_nested_primitive_member_clone",
+      "source_sha256": "8fcbab6bcb20954fc61d5093c938017afc3a6524f1d6e74d49dc5ff4549daddd",
+      "expected_stdout_sha256": "75181db6f3145fa9e831500b473926aa4337f3628954accbbbea309853baca68"
+    },
+    {
       "case": "algo_nqueens_backtracking",
       "source_sha256": "cc6928aa2308d7ef52599c2b505f3d9f30c70d5062f0f4b69b3213c80be3df9d",
       "expected_stdout_sha256": "7251f188eb13267205762e5231893d09301de2105a6b2a3c36992fa9daf64102"
+    },
+    {
+      "case": "algo_owned_string_set_clone_leaf",
+      "source_sha256": "1228634072558c0bd7a4762aa3822a8e3d793b107a717db08481364a6b26f977",
+      "expected_stdout_sha256": "4ac52a7b8444d104fddb8da66e5be0f736ad970179f3a420b7145222de4d1e8f"
     },
     {
       "case": "algo_persistent_tree_rc_arena",

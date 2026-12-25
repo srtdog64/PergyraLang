@@ -11,6 +11,7 @@ import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_array_string_owned_set_clone_leaf_owner.pgy";
 
 func DirectMirCollectionOwnershipOperationRetiresReplacedElement(
     ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact, operation: Int
@@ -49,7 +50,7 @@ func DirectMirScalarProgramArrayStringOwnedSetAt(
 
 // An owned set copies its operand. Retire only a unique fresh heap root:
 // two static literal operands of StringConcat, or a direct StringClone of
-// one typed parameter. Neither the parameter nor stored copy is retired here.
+// one exact typed leaf. Neither the leaf nor stored copy is retired here.
 // Both emitters use the same proof and do not infer ownership from text.
 func DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int
@@ -80,16 +81,9 @@ func DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(
             plan.program.expressions.node_rights[root] != -1 ||
             !operands.valid || operands.count != 1 ||
             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
-            plan.program.expressions.node_kinds[start] != DirectMirScalarProgramExprParameter() ||
-            plan.program.expressions.node_types[start] != "String" ||
-            plan.program.expressions.node_local_rows[start] != -1 ||
-            plan.program.expressions.node_parameter_ordinals[start] < 0 ||
-            plan.program.expressions.node_callable_rows[start] != -1 ||
-            plan.program.expressions.node_member_ordinals[start] != -1 ||
-            plan.program.expressions.node_literals[start] != "" { return false; }
-        let leaf: DirectMirScalarProgramArgumentView =
-            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, start);
-        if !leaf.valid || leaf.count != 0 { return false; }
+            plan.program.expressions.node_member_ordinals[root] != -1 ||
+            plan.program.expressions.node_literals[root] != "" ||
+            !DirectMirScalarProgramOwnedSetCloneLeafReady(plan, operation, start) { return false; }
     } else {
         if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprConcatString() ||
             !operands.valid || operands.count != 2 ||
