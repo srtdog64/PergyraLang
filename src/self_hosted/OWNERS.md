@@ -47,6 +47,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_call_target_owner.pgy` -- Exact physical readonly call-target identity and declared boundary only; no mode-only lifetime grant.
 - `src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy` -- Exact own-formal storage-release obligations and borrowed-call escape policy.
 - `src/self_hosted/semantic/array_storage_release_verdict_owner.pgy` -- Exclusive named storage provenance and source use-after-release refusal.
+- `src/self_hosted/semantic/array_storage_owned_string_drop_read_owner.pgy` -- Current-source adjacent typed deep-drop and exact same-declaration descriptor read refusal; existing drop event or owned call-result retired row only, no wire receipt or raw grant.
 - `src/self_hosted/semantic/array_storage_retained_nominal_keep_owner.pgy` -- Exact current-source negative-only retained nominal Array descriptor handoff and subsequent reuse refusal; no move, release, Clone or raw authority.
 - `src/self_hosted/semantic/array_storage_release_provenance_owner.pgy` -- Read-only exact own-formal and literal local provenance; creates no release authority or lifetime ledger.
 - `src/self_hosted/semantic/array_storage_release_call_transition_owner.pgy` -- Ordered non-release call argument transition on the verdict scan's existing escape, retirement, site and returned-formal transfer ledgers; no separate proof inventory.
