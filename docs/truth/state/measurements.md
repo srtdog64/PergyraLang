@@ -1,9 +1,9 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-24 KST. Each run records its own source and executable.
-
-## Fixed DRV-2
+Checked 2026-12-25 KST. Each run records its own source and executable.
+**Latest integration:** [verified combination](../evidence/2026-12-25_verified_combination.md): PR #10 35/35 and calibrated LSan 29/29 on the exact tree of `cce152559`; separate main push pending. Compiler-source-scale LLVM SIGKILL137/HWM 8,270,776 KiB and raw node projection 30 s HOLD remain; 120 s retries are native-equivalent. No new comparable whole-corpus or frozen timing on this main.
+## Fixed DRV-2 (historical source anchors)
 
 The active input is 377,264,796 bytes, SHA-256 `9d809a103efffbf6c3227fe0a1671e5be73a0a02893a51b58c93a8c01c5cf183`.
 It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
