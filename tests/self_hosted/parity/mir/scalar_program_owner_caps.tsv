@@ -1,6 +1,7 @@
 # Scalar-program owner path|hard line cap. This file is the sole shared cap SoT.
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_fact_owner.pgy|117
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy|300
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_receipt_owner.pgy|130
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_record_field_array_abi_owner.pgy|90
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_route_envelope_owner.pgy|140
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy|60
@@ -278,6 +279,7 @@ src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_llv
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_llvm_operation_owner.pgy|168
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_option_int_try_owner.pgy|70
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_projection_owner.pgy|80
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_execution_projection_owner.pgy|100
 src/self_hosted/compiler/direct_mir/direct_mir_routine_parameter_set_fact_owner.pgy|140
 src/self_hosted/compiler/direct_mir/direct_mir_routine_parameter_set_admission_owner.pgy|70
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_signature_owner.pgy|155
@@ -370,3 +372,7 @@ src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_rol
 src/self_hosted/compiler/direct_mir/direct_mir_expression_graph_routine_owner.pgy|45
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_match_guard_condition_owner.pgy|100
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_intent_clause_expression_owner.pgy|175
+src/self_hosted/compiler/owned_array_string_literal_clone_temporary_owner.pgy|40
+src/self_hosted/compiler/owned_array_string_literal_clone_spine_owner.pgy|40
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_slice_expression_owner.pgy|270
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_owned_set_owner.pgy|180

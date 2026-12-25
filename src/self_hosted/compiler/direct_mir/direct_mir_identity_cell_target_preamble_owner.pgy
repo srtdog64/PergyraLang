@@ -2,26 +2,28 @@
 
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_identity_cell_projection_owner.pgy";
+import "direct_mir_projection_execution_c_owner.pgy";
+import "direct_mir_projection_execution_llvm_owner.pgy";
 import "direct_mir_identity_cell_state_emission_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_c_tagged_copy_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_tagged_copy_owner.pgy";
 
-func DirectMirIdentityCellCTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+func DirectMirIdentityCellCTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan) -> String {
     let copied: Array<Int> = DirectMirIdentityCellRegionCopyRoots(plan);
     let family: DirectMirScalarProgramTaggedCopyFamily = DirectMirScalarProgramCTaggedRegionFamily();
     return DirectMirIdentityCellPreamble(
-            plan.program.logical_record, plan.program.referenced_enum, false) +
+            plan.program.logical_record, plan.program.referenced_enum, false,execution) +
         DirectMirScalarProgramCTaggedCopies(
             plan.program.logical_record, plan.program.referenced_enum, copied, family) +
-        DirectMirIdentityCellStatePreamble(plan, false);
+        DirectMirIdentityCellStatePreamble(plan, false)+DirectMirProjectionCExecutionHelpers(plan,execution);
 }
 
-func DirectMirIdentityCellLlvmTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+func DirectMirIdentityCellLlvmTargetPreamble(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan) -> String {
     let copied: Array<Int> = DirectMirIdentityCellRegionCopyRoots(plan);
     return DirectMirScalarCfgRegionLlvmDefinitions(plan) +
         DirectMirIdentityCellPreamble(
-            plan.program.logical_record, plan.program.referenced_enum, true) +
+            plan.program.logical_record, plan.program.referenced_enum, true,execution) +
         DirectMirScalarProgramLlvmTaggedRegionCopies(
             plan.program.logical_record, plan.program.referenced_enum, copied) +
-        DirectMirIdentityCellStatePreamble(plan, true);
+        DirectMirIdentityCellStatePreamble(plan, true)+DirectMirProjectionLlvmExecutionHelpers(plan,execution);
 }

@@ -2,6 +2,7 @@
 import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
+import "../../owned_array_string_literal_clone_temporary_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
 
 func DirectMirScalarProgramLlvmSequenceRetireInstructions(
@@ -25,5 +26,8 @@ func DirectMirScalarProgramLlvmSequenceRetireInstructions(
     }
     node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
     if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
+    if DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users) {
+        node_instructions = node_instructions + "  call void @free(ptr " + result + ".data)\n";
+    }
     return node_instructions;
 }

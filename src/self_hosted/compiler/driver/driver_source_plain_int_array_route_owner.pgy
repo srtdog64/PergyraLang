@@ -1,0 +1,127 @@
+// Current-source-only ordinary Int-array C migration; no raw authority.
+// The scope identifies fresh literal binding births, not a retirement recipe.
+// The existing direct GraphPlan and lifetime owner alone decide execution.
+import "../../semantic/ast_artifact_verdict_owner.pgy";
+import "../../semantic/ast_builtin_argument_retention_call_fact_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "../../mir_lower/routine_fact_index_owner.pgy";
+import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+import "../direct_mir/direct_mir_routine_signature_fact_owner.pgy";
+
+struct DriverSourcePlainIntArrayScope {
+    let source_digest: Int;
+    let artifact_count: Int;
+    // (routine syntax id, binding syntax id, literal subtree start, root).
+    let births: Array<Int>;
+    // (routine syntax id, immutable String literal binding syntax id).
+    let static_strings: Array<Int>;
+}
+func DriverSourcePlainIntArrayScopeEmpty() -> DriverSourcePlainIntArrayScope {
+    return DriverSourcePlainIntArrayScope(0,0,[],[]);
+}
+func DriverSourcePlainIntArrayScalar(type_name: String) -> Bool {
+    return type_name == "Int" || type_name == "Bool";
+}
+func DriverSourcePlainIntArrayCallReady(ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, node: Int, static_text: Bool) -> Bool {
+    let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(surfaces.expression_graph,node);
+    let identity: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph,node);
+    if !IsSome(kind) || UnwrapOption(kind) != SemanticCallTargetDirect() || !IsSome(identity) { return false; }
+    let issued: Int = UnwrapOption(identity);
+    if issued > 0 { return IsSome(SemanticAstFunctionSignatureIndexForNode(signatures,issued)); }
+    if issued != 0 { return false; }
+    let named: Option<String> = SemanticExpressionGraphCallTargetName(surfaces.expression_graph,node);
+    if !IsSome(named) { return false; }
+    let target: String = UnwrapOption(named);
+    if target == "ArrayLength" || target == "ArrayPush" || target == "ArraySet" || target == "Log" { return true; }
+    if !static_text || (target != "StringLength" && target != "StringIndexOf" && target != "Substring") { return false; }
+    let runtime_id: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(surfaces.expression_graph,node);
+    if !IsSome(runtime_id) || UnwrapOption(runtime_id) != 0 { return false; }
+    let identity_name: Option<String> = SemanticAstBuiltinArgumentRetentionIdentityForCall(surfaces,node);
+    if !IsSome(identity_name) { return false; }
+    return (target == "StringLength" && UnwrapOption(identity_name) == "STRING_LENGTH") ||
+        (target == "StringIndexOf" && UnwrapOption(identity_name) == "STRING_INDEX_OF") ||
+        (target == "Substring" && UnwrapOption(identity_name) == "SUBSTRING");
+}
+func DriverSourcePlainIntArrayGraphReady(ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref births: Array<Int>, static_text: Bool) -> Bool {
+    if !surfaces.expression_graph.ok { return false; }
+    var node: Int = 0;
+    while node < ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) {
+        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[node];
+        if AstExpressionNodeIsArrayLiteralSpine(kind) {
+            var matched: Int = 0; var row: Int = 0;
+            while row < ArrayLength(births) {
+                if node >= births[row+2] && node <= births[row+3] { matched = matched + 1; }
+                row = row + 4;
+            }
+            if matched != 1 { return false; }
+        } else if kind == AstExpressionNodeCall() {
+            if !DriverSourcePlainIntArrayCallReady(surfaces,signatures,node,static_text) { return false; }
+        } else if !(kind >= AstExpressionNodeLeaf() && kind <= AstExpressionNodeNegate()) &&
+            kind != AstExpressionNodeCallArgument() && kind != AstExpressionNodeIntegerLiteral() &&
+            kind != AstExpressionNodeBoolLiteral() && !(static_text && kind == AstExpressionNodeStringLiteral()) { return false; }
+        node = node + 1;
+    }
+    return true;
+}
+func DriverSourcePlainIntArrayScopeFromAnalysis(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis) -> DriverSourcePlainIntArrayScope {
+    if !analysis.verdict.ok || !analysis.local_bindings.ok || !analysis.signatures.ok ||
+        analysis.verdict.artifact_identity_digest != artifact.identity_digest { return DriverSourcePlainIntArrayScopeEmpty(); }
+    var row: Int = 0;
+    while row < ArrayLength(analysis.signatures.function_node_ids) {
+        if analysis.signatures.owner_names[row] != "" || analysis.signatures.generic_counts[row] != 0 {
+            return DriverSourcePlainIntArrayScopeEmpty(); }
+        row = row + 1;
+    }
+    var births: Array<Int> = [];
+    var static_strings: Array<Int> = [];
+    row = 0;
+    while row < ArrayLength(analysis.local_bindings.node_ids) {
+        let type_name: String = analysis.local_bindings.declared_type_names[row];
+        if analysis.local_bindings.has_declared_types[row] != 1 ||
+            (!DriverSourcePlainIntArrayScalar(type_name) && type_name != "Array<Int>" && type_name != "String") {
+            return DriverSourcePlainIntArrayScopeEmpty(); }
+        if type_name == "Array<Int>" || type_name == "String" {
+            let binding_id: Int = analysis.local_bindings.node_ids[row];
+            let routine_id: Int = analysis.local_bindings.function_node_ids[row];
+            if binding_id <= 0 || binding_id >= artifact.count || routine_id <= 0 || routine_id >= artifact.count ||
+                analysis.local_bindings.binding_kinds[row] != SemanticAstLocalBindingKindNormal() ||
+                analysis.local_bindings.binding_indices[row] != 0 || analysis.local_bindings.binding_arities[row] != 1 {
+                return DriverSourcePlainIntArrayScopeEmpty(); }
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,binding_id,AstExpressionLaneValue());
+            if !IsSome(root) { return DriverSourcePlainIntArrayScopeEmpty(); }
+            let value_node: Int = UnwrapOption(root);
+            let kind: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph,value_node);
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(analysis.expression_surfaces.expression_graph,value_node);
+            if !IsSome(kind) || !IsSome(start) {
+                return DriverSourcePlainIntArrayScopeEmpty(); }
+            if type_name == "String" {
+                let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena,binding_id);
+                if !IsSome(mode) || UnwrapOption(mode) != 0 || UnwrapOption(kind) != AstExpressionNodeStringLiteral() ||
+                    UnwrapOption(start) != value_node { return DriverSourcePlainIntArrayScopeEmpty(); }
+                ArrayPush(static_strings,routine_id); ArrayPush(static_strings,binding_id);
+            } else {
+                if !AstExpressionNodeIsArrayLiteralSpine(UnwrapOption(kind)) { return DriverSourcePlainIntArrayScopeEmpty(); }
+                ArrayPush(births,routine_id); ArrayPush(births,binding_id);
+                ArrayPush(births,UnwrapOption(start)); ArrayPush(births,value_node);
+            }
+        }
+        row = row + 1;
+    }
+    if ArrayLength(births) == 0 || !DriverSourcePlainIntArrayGraphReady(
+            analysis.expression_surfaces,analysis.signatures,births,ArrayLength(static_strings) > 0) { return DriverSourcePlainIntArrayScopeEmpty(); }
+    return DriverSourcePlainIntArrayScope(artifact.identity_digest,artifact.count,births,static_strings);
+}
+func DriverSourcePlainIntArrayEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
+    target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
+    // A claimed failure is terminal. Never reinterpret it through legacy AST.
+    let emission: CompilerEmissionOutcome = CompileAdmittedDirectMirForTargetObserved(admitted,target,false);
+    match emission {
+        case CompilerEmissionProduced(produced): return produced;
+        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
+    }
+}

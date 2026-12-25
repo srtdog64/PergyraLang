@@ -1,0 +1,45 @@
+// Target-neutral execution data, issued only by source/graph replay.
+struct DirectMirProjectionExecutionPlan {
+    let present: Bool;
+    let graph_checksum: Int;
+    let scope_checksum: Int;
+    let zone_cell: Int;
+    let subject_cell: Int;
+    let middle_record: Int;
+    let final_record: Int;
+    let subject_slot: Int;
+    let middle_slot: Int;
+    let final_slot: Int;
+    let generation_member: Int;
+    let middle_state_start: Int;
+    let final_state_start: Int;
+    let first_runtime: Int;
+    let second_runtime: Int;
+    let first_assignment: Int;
+    let second_assignment: Int;
+    let constructor_op: Int;
+    let constructor_node: Int;
+    let write_op: Int;
+    let read_op: Int;
+    let write_routine: Int;
+    let read_routine: Int;
+}
+func DirectMirProjectionExecutionPlanEmpty() -> DirectMirProjectionExecutionPlan {
+    return DirectMirProjectionExecutionPlan(false,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1);
+}
+struct DirectMirProjectionExecutionEdge {
+    let source_is_cell: Bool;
+    let source_slot: Int;
+    let source_field: Int;
+    let target_slot: Int;
+    let target_field: Int;
+    let state_start: Int;
+    let next_state_start: Int;
+}
+func DirectMirProjectionExecutionEdgeAt(ref execution: DirectMirProjectionExecutionPlan,ordinal: Int) -> DirectMirProjectionExecutionEdge {
+    if ordinal==0{return DirectMirProjectionExecutionEdge(true,execution.subject_slot,0,execution.middle_slot,0,execution.middle_state_start,execution.final_state_start);}
+    if ordinal==1{return DirectMirProjectionExecutionEdge(false,execution.middle_slot,0,execution.final_slot,0,execution.final_state_start,-1);}
+    Die("projection execution edge ordinal is invalid");
+    return DirectMirProjectionExecutionEdge(false,-1,-1,-1,-1,-1,-1);
+}
+func DirectMirProjectionExecutionRefreshCause() -> Int {return 1;}

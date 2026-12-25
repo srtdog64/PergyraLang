@@ -21,6 +21,7 @@ fail() { echo "[collection-borrowed-descriptor-read] $*; evidence=$REL" >&2; exi
 125	src/self_hosted/semantic/ast_collection/ast_collection_call_argument_verdict_owner.pgy
 415	src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy
 600	src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy
+250	src/self_hosted/semantic/ast_collection/ast_collection_inout_reused_literal_copy_owner.pgy
 222	src/self_hosted/semantic/ast_collection/ast_collection_call_argument_effect_verdict_owner.pgy
 200	src/self_hosted/semantic/ast_collection/ast_collection_call_effect_owner.pgy
 170	src/self_hosted/semantic/ast_collection/ast_collection_formal_descriptor_retention_owner.pgy

@@ -1,0 +1,97 @@
+// A member-move field entry proof cannot be reused after a reachable
+// shallow literal store in the same enclosing loop. This narrow negative
+// proof only covers an immediate joining conditional; other cases retain
+// their existing admission and do not acquire any new ownership authority.
+import "ast_collection_ownership_identity_owner.pgy";
+import "ast_collection_ownership_state_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "ast_collection_definition_query_owner.pgy";
+import "ast_collection_aggregate_field_entry_requirement_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_list_element_release_fact_owner.pgy";
+import "ast_collection_call_retirement_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+
+func SemanticAstCollectionLoopMemberStoreReachesCall(
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    loop_id: Int, set_site: Int, call_site: Int
+) -> Bool {
+    let set_block: Option<Int> = TypedAstArenaParentId(artifact.arena, set_site);
+    if !IsSome(set_block) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(set_block), TypedAstKindBlockTag()) ||
+        artifact.arena.child_counts[UnwrapOption(set_block)] != 1 { return false; }
+    let then_node: Option<Int> = TypedAstArenaParentId(artifact.arena, UnwrapOption(set_block));
+    if !IsSome(then_node) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(then_node), TypedAstKindThenTag()) { return false; }
+    let branch: Option<Int> = TypedAstArenaParentId(artifact.arena, UnwrapOption(then_node));
+    if !IsSome(branch) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(branch), TypedAstKindIfStmtTag()) ||
+        SemanticAstBodyFlowLiteralText(surfaces, UnwrapOption(branch), AstExpressionLaneAtom(), AstExpressionNodeBoolLiteral()) == "false" { return false; }
+    let body: Option<Int> = TypedAstArenaParentId(artifact.arena, call_site);
+    let branch_body: Option<Int> = TypedAstArenaParentId(artifact.arena, UnwrapOption(branch));
+    if !IsSome(body) || !IsSome(branch_body) || UnwrapOption(body) != UnwrapOption(branch_body) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(body), TypedAstKindBlockTag()) ||
+        !SemanticAstCollectionNodeEnclosedBy(artifact, UnwrapOption(body), loop_id) { return false; }
+    var i: Int = 0;
+    while i + 1 < artifact.arena.child_counts[UnwrapOption(body)] {
+        let child: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(body), i);
+        let next_child: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(body), i+1);
+        if !IsSome(child) || !IsSome(next_child) { return false; }
+        if UnwrapOption(child) == UnwrapOption(branch) && UnwrapOption(next_child) == call_site { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+func SemanticAstCollectionLoopMemberBorrowedStoreProved(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface_row: Int, edge: SemanticCallArgumentEdgeView,
+    ref binding: SemanticAstLocalBindingIdentity, formal: Int, effect: Int,
+    ref owned_push_leaf_formals: HashMap<String, Int>, ref field_requirements: SemanticAstCollectionAggregateFieldEntryRequirements,
+    ref origins: Array<Int>, ref definitions: SemanticAstCollectionDefinitionFacts,
+    ref current_definitions: Array<Int>, ref clone_nodes: Array<Int>
+) -> Bool {
+    if !binding.ok || effect != 2 || formal <= 0 || !MapHas(owned_push_leaf_formals, ToString(formal)) { return false; }
+    let row: Int = binding.row;
+    if row < 0 || row >= definitions.local_count || origins[row] != SemanticAstCollectionOriginMemberMove() ||
+        current_definitions[row] != row || binding.binding_index != 0 || binding.type_name != "Array<String>" { return false; }
+    let decl: Int = locals.node_ids[row];
+    if binding.declaration_node_id != decl || definitions.syntax_ids[row] != decl || definitions.binding_rows[row] != row { return false; }
+    let req: Int = SemanticAstCollectionAggregateFieldEntryIndexRow(field_requirements.row_by_local, decl);
+    if req < 0 || req >= ArrayLength(field_requirements.effect_masks) || field_requirements.formal_modes[req] != 0 ||
+        !SemanticAstCollectionAggregateRequirementHasEffect(field_requirements.effect_masks[req], SemanticAstCollectionAggregateFieldEntryEffectOwnedPush()) { return false; }
+    let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !target.ok || target.syntax_id != formal { return false; }
+    let mode: Option<Int> = SemanticAstFunctionParamModeAt(signatures, target.signature_row, target.ordinal);
+    if !IsSome(mode) || UnwrapOption(mode) != 1 { return false; }
+    let call_site: Int = surfaces.node_ids[surface_row];
+    let fn: Int = surfaces.function_node_ids[surface_row];
+    let loop_id: Int = SemanticAstCollectionEnclosingLoop(artifact, call_site, fn);
+    if loop_id < 0 || SemanticAstCollectionNodeEnclosedBy(artifact, decl, loop_id) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, call_site, TypedAstKindBareCallStmtTag()) { return false; }
+    var w: Int = 0;
+    while w < ArrayLength(definitions.binding_rows) {
+        if w != row && definitions.binding_rows[w] == row { return false; }
+        w = w + 1;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(surfaces.node_ids) {
+        let site: Int = surfaces.node_ids[i];
+        if surfaces.function_node_ids[i] == fn && TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindArraySetStmtTag()) &&
+            SemanticAstCollectionEnclosingLoop(artifact, site, fn) == loop_id &&
+            SemanticAstCollectionLoopMemberStoreReachesCall(artifact, surfaces, loop_id, site, call_site) {
+            let receiver: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, site, AstExpressionLaneAtom());
+            let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, site, AstExpressionLaneAuxiliary());
+            if IsSome(receiver) && IsSome(value) &&
+                surfaces.expression_graph.arena.topology.node_kinds[UnwrapOption(receiver)] == AstExpressionNodeLeaf() &&
+                surfaces.expression_graph.arena.topology.node_kinds[UnwrapOption(value)] == AstExpressionNodeStringLiteral() &&
+                !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, UnwrapOption(value)) {
+                let stored: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+                    artifact, locals, inferred_types, surfaces, i, UnwrapOption(receiver));
+                if stored.ok && stored.row == row && stored.declaration_node_id == decl &&
+                    stored.function_node_id == fn && stored.binding_index == 0 { return true; }
+            }
+        }
+        i = i + 1;
+    }
+    return false;
+}

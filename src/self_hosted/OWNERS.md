@@ -59,6 +59,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_path_owner.pgy` -- CFG order of an Array storage release against the uses of its binding: uses after it and blocks whose paths reach it.
 - `src/self_hosted/compiler/direct_mir/direct_mir_array_storage_call_preservation_owner.pgy` -- Independently admit exact MIR value-result descriptor preservation before caller storage release; with String elements it proves Array<String> descriptors for the cleanup policy, and an in-place change of a by-value parameter is never preservation.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy` -- Whether a direct MIR Array<String> local's storage is still held by a constructor, binding, store or callee parameter the preservation proof does not prove observed, or is an alias of an inout or ref parameter member grown in place and not stored back; the cleanup policy refuses to release either.
+- `src/self_hosted/compiler/owned_array_string_literal_clone_temporary_owner.pgy` --
+  Shared C/LLVM decision for a unique direct Clone of an all-static String
+  literal. Retires the temporary descriptor backing only after deep copy;
+  never releases static elements, a named source or any unknown ownership.
+- `src/self_hosted/compiler/owned_array_string_literal_clone_spine_owner.pgy` --
+  Exact static leaf and canonical dead-prefix identity for the immediate
+  root Clone temporary; checks every prefix operand and consumer count.
 - `src/self_hosted/compiler/direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy` -- Plain MIR element lifetime policy for storage-only release; owner handles remain excluded.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_storage_release_expression_kind_owner.pgy` -- Public storage-release expression ID 146; existing IDs stay stable.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_array_value_parameter_policy_owner.pgy` -- Bounded Int/Bool owned-descriptor carriage over captured ABI layout.
@@ -641,6 +648,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   no deferred cleanup or duplicate event scan.
   Stable local-binding identity owns Array<String> element facts; MIR and
   backends cannot infer them from projected type spelling.
+- `src/self_hosted/semantic/ast_collection/ast_collection_inout_reused_literal_copy_owner.pgy` --
+  Exact mutable borrowed-element literal initializer Clone preselection when
+  a required inout writer and later direct use share the same local identity.
+  Consumes existing definition/storage/effect and formal obligation facts;
+  no release permission, raw authority or bypass of ordinary Clone replay.
+- `src/self_hosted/semantic/ast_collection/ast_collection_loop_member_borrowed_store_owner.pgy` --
+  Exact negative proof of a shallow literal store immediately joining a
+  required owned-push call in the same loop, for the same member-move
+  declaration. No new ownership permission or wire fact.
 - `src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy` -- ordered
   statement/call/value transitions and finalization over those admitted facts.
   It fills the existing typed verdict on every normal exit and returns Void;
@@ -2194,6 +2210,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/mir/current_projection_boundary_source_fact_owner.pgy` -- typed source scoped constructor, receiver, write/read identity; no semantic reconstruction.
 - `src/self_hosted/mir/current_projection_boundary_canonical_fact_owner.pgy` -- one canonical landed-graph replay; no receiver or execution grant.
 - `src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy` -- exact same-source canonical payload and admitted identity attachment; external MIR remains empty.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_normalization_scope_fact_owner.pgy -- exact source scoped prospective topology/runtime-row bijection; no dispatch or executable grant.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_normalized_candidate_fact_owner.pgy -- private normalized graph/receiver/lifetime observation; not an executable plan.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_normalized_local_identity_owner.pgy -- private typed source declaration to unique SSA value-local join; no raw, receiver or executable authority.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_plan_owner.pgy -- source-only shared physical action plan; exact replay of typed normalization and ordered runtime assignments; no raw authority.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_schema_owner.pgy -- target-neutral ordered edge and state-member action data; no authority issuance.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_c_owner.pgy -- C helper projection of checked shared execution plan; instance-local state and exact operation hooks.
+- src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_llvm_owner.pgy -- LLVM helper projection of same checked shared execution plan; exact typed GEP and state/action order.
 - `src/self_hosted/mir_lower/machine_layer_fact_owner.pgy` -- checked
   machine-contact projection validation for MIR JSON rows; it is the sole full
   readiness and semantic cross-seal boundary for the intent execution plan.
@@ -3579,6 +3602,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   neither owner claims or diagnoses by fixture name, display spelling, block
   count, routine-array order, or an exact routine count. The terminal consumer
   must not rescan MIR or replace that receipt with a coarse unsupported string.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_receipt_owner.pgy` --
+  immutable route-admission receipt and terminal refusal formatting, kept apart
+  from the one-pass admission scan; no new route decision.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy`
   -- normalized typed expression-DAG arena shared by every program routine,
   including String concat/equality/inequality and routine-qualified calls.
@@ -4757,6 +4783,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   selected-target boundary that issues one sealed GraphPlan and never retries a
   returned-Array, Option, terminal-graph, or native backend path. Opt-in
   receipts bracket the one GraphPlan build and the one target emission.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_execution_projection_owner.pgy` --
+  shared selected-target GraphPlan and source-issued execution-plan verification,
+  lifetime proof and terminal C/LLVM emission; public wrappers delegate here.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_loop_flow_admission_owner.pgy`
   -- scalar execution receipt over the existing loop-summary/CFG projection
   owner. The current pure-Int slice accepts while or a sealed range receipt,
@@ -4864,10 +4893,21 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   JSON inputs converge on one `AstTreeArtifact` verifier. For file-backed MIR,
   it snapshots the topology receipt and machine declaration, completes the
   typed codegen view, then retires the raw JSON input before C emission.
+- `src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy` --
+  bounded current-source C route claim for declaration-free primitive functions
+  and fresh literal Array<Int> local births. Joins source binding identities to
+  admitted canonical rows and selects the existing shared GraphPlan/lifetime
+  emitter; no raw claim, release recipe, or legacy retry on claimed refusal.
+- `src/self_hosted/compiler/driver/driver_source_plain_int_array_canonical_owner.pgy` --
+  Replays the exact source array births and immutable static String local
+  pairs against the canonical routine/binding inventory. Checks ordinary
+  types and declaration-only storage, without granting raw MIR authority.
 - `src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy` --
   terminal C substitution claim owner for direct scalar GraphPlan programs.
   Any admitted collection-ownership row forces this owner to either emit from
   the sealed MIR plan or fail closed; it cannot return to AST reconstruction.
+  The exact current-source projection normalization scope claims before legacy
+  declaration filtering; both C and LLVM consume the same executable plan.
 - `src/self_hosted/compiler/driver/driver_rung2_enum_payload_variant_admission_owner.pgy`
   -- distinguishes a source-produced MIR whose source-semantic active-variant
   proof was consumed from external MIR that must be re-proved after semantic

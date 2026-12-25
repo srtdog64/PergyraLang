@@ -1,0 +1,63 @@
+// Prospective shared execution plan for the exact source-issued normalized slice.
+// Empty is never execution authority; no raw constructor, target dispatch or emission.
+import "direct_mir_projection_normalized_candidate_fact_owner.pgy";
+import "direct_mir_identity_cell_state_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_physical_target_owner.pgy";
+
+import "direct_mir_projection_execution_schema_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
+// Field ordinals come from the existing declaration facts, never from names
+// or graph row order. Current ABI is a private inline Int logical record.
+// Generation stays at the existing index; each state has ready/dirty/epoch/cause.
+func DirectMirProjectionExecutionPlanFromAdmitted(ref admitted: MirMachineLayerAdmittedJsonInput,ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirProjectionExecutionPlan {
+    let scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
+    let normalized: DirectMirProjectionNormalizedCandidate=DirectMirProjectionNormalizedCandidateFromPlan(admitted,scope,plan);
+    if !scope.valid||!normalized.valid||normalized.caller!=plan.routines.entrypoint_ordinal||
+       DirectMirScalarCfgDeferredOperation(plan.deferred_operations,normalized.constructor_op)||
+       DirectMirScalarCfgDeferredOperation(plan.deferred_operations,normalized.write_op)||
+       DirectMirScalarCfgDeferredOperation(plan.deferred_operations,normalized.read_op){return DirectMirProjectionExecutionPlanEmpty();}
+    let zone: Int=normalized.owner_cell;
+    let subject_cell: Int=DirectMirProjectionNormalizedCellById(plan.program.logical_record.identity_cells,admitted.current_projection_boundary.subject_decl);
+    if subject_cell<0||zone<0||zone==subject_cell||
+       ArrayLength(plan.program.logical_record.identity_cells.names)!=2||
+       ArrayLength(plan.program.logical_record.names)!=2||
+       DirectMirIdentityCellSnapshotsRequired(plan.program.logical_record,plan.program.referenced_enum,zone)||
+       DirectMirIdentityCellSnapshotsRequired(plan.program.logical_record,plan.program.referenced_enum,subject_cell){return DirectMirProjectionExecutionPlanEmpty();}
+    let subject_slot: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.subject_slot);
+    let middle_slot: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.middle_slot);
+    let final_slot: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.final_slot);
+    let name: String=plan.program.logical_record.identity_cells.names[zone];
+    let middle_type: String=DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,name,middle_slot);
+    let final_type: String=DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,name,final_slot);
+    let middle_record: Int=DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record,middle_type);
+    let final_record: Int=DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record,final_type);
+    if middle_record<0||final_record<0||middle_record==final_record||
+       !DirectMirScalarProgramLogicalRecordPhysicalTargetReady(plan.program.logical_record,middle_record)||
+       !DirectMirScalarProgramLogicalRecordPhysicalTargetReady(plan.program.logical_record,final_record){return DirectMirProjectionExecutionPlanEmpty();}
+    let generation: Int=plan.program.logical_record.identity_cells.field_counts[zone];
+    let constructor_node: Int=DirectMirProjectionNormalizedRoot(plan,normalized.constructor_op);
+    return DirectMirProjectionExecutionPlan(true,plan.digest,scope.checksum,zone,subject_cell,middle_record,final_record,
+        subject_slot,middle_slot,final_slot,generation,generation+1,generation+5,scope.first_runtime,scope.second_runtime,
+        scope.first_assignment,scope.second_assignment,normalized.constructor_op,constructor_node,normalized.write_op,
+        normalized.read_op,normalized.first,normalized.second);
+}
+// Exact replay against admitted source and graph; equality of checksums alone
+// does not grant authority. Both backends will consume this same checked plan.
+func DirectMirProjectionExecutionPlanReady(ref admitted: MirMachineLayerAdmittedJsonInput,ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan) -> Bool {
+    if !execution.present{return false;}
+    let actual: DirectMirProjectionExecutionPlan=DirectMirProjectionExecutionPlanFromAdmitted(admitted,plan);
+    return actual.present&&actual.graph_checksum==execution.graph_checksum&&actual.scope_checksum==execution.scope_checksum&&
+        actual.zone_cell==execution.zone_cell&&actual.subject_cell==execution.subject_cell&&
+        actual.middle_record==execution.middle_record&&actual.final_record==execution.final_record&&
+        actual.subject_slot==execution.subject_slot&&actual.middle_slot==execution.middle_slot&&actual.final_slot==execution.final_slot&&
+        actual.generation_member==execution.generation_member&&actual.middle_state_start==execution.middle_state_start&&
+        actual.final_state_start==execution.final_state_start&&actual.first_runtime==execution.first_runtime&&
+        actual.second_runtime==execution.second_runtime&&actual.first_assignment==execution.first_assignment&&
+        actual.second_assignment==execution.second_assignment&&actual.constructor_op==execution.constructor_op&&
+        actual.constructor_node==execution.constructor_node&&actual.write_op==execution.write_op&&actual.read_op==execution.read_op&&
+        actual.write_routine==execution.write_routine&&actual.read_routine==execution.read_routine;
+}
+func DirectMirProjectionExecutionPlanForScope(ref admitted: MirMachineLayerAdmittedJsonInput,ref plan: DirectMirScalarCfgGraphPlan,ref scope: DirectMirProjectionNormalizationScope) -> DirectMirProjectionExecutionPlan {
+    if !scope.valid{return DirectMirProjectionExecutionPlanEmpty();}
+    return DirectMirProjectionExecutionPlanFromAdmitted(admitted,plan);
+}

@@ -1,6 +1,7 @@
 import "../../owned_local_lifetime_emission_owner.pgy";
 // Range-aware LLVM projection for every routine in the scalar program GraphPlan.
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
+import "../direct_mir_projection_execution_llvm_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_array_long_owner.pgy";
@@ -45,7 +46,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan
 ) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
@@ -99,7 +100,9 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             if emitted == "" && !DirectMirScalarCfgOpJoins(plan.operation_kinds[operation]) {
                 Die("direct MIR scalar program LLVM operation is unsupported");
             }
+            TextBuilderAppend(output, DirectMirProjectionLlvmOperationPrefix(execution,routine,operation));
             TextBuilderAppend(output, emitted);
+            TextBuilderAppend(output, DirectMirProjectionLlvmOperationSuffix(plan,execution,routine,operation));
             operation = operation + 1;
         }
         TextBuilderAppend(output, DirectMirScalarCfgRangeLlvmBlockEffects(

@@ -8,6 +8,7 @@ import "ast_collection_descriptor_retention_entry_owner.pgy";
 import "ast_collection_call_storage_status_owner.pgy";
 import "ast_collection_formal_execution_entry_owner.pgy";
 import "ast_collection_call_handoff_owner.pgy";
+import "ast_collection_loop_member_borrowed_store_owner.pgy";
 
 func SemanticAstCollectionCallArgumentVerdict(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -59,6 +60,10 @@ func SemanticAstCollectionCallArgumentVerdict(
                         edge.call_node]),
                 "type", "Array<String>"),
             surfaces.node_ids[surface_row], edge.argument_node);
+    }
+    if SemanticAstCollectionLoopMemberBorrowedStoreProved(artifact, signatures, locals, inferred_types,
+            surfaces, surface_row, edge, binding, formal, effect, owned_push_leaf_formals, field_requirements, origins, definitions, current_definitions, compiler_clone_expression_node_ids) {
+        return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape", SemanticError2("borrow_boundary_escape", "boundary", "member_owned_push_after_loop_borrowed_store", "type", "Array<String>"), surfaces.node_ids[surface_row], edge.argument_node);
     }
     var unknown: Bool = false;
     var current_definition: Int = -1;

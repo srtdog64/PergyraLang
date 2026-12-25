@@ -254,6 +254,13 @@ require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_b
 require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_source_fact_owner.pgy"
 require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_canonical_fact_owner.pgy"
 require_responsibility_owner_max_lines "src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_normalization_scope_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_normalized_candidate_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_normalized_local_identity_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_plan_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_schema_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_c_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_llvm_owner.pgy"
 require_max_lines "tests/self_hosted/fixtures/current_projection_boundary_source_probe.pgy" 85
 require_max_lines "tests/self_hosted/parity/domain/current_projection_boundary_source_owner.sh" 60
 require_max_lines "tests/self_hosted/parity/domain/current_projection_boundary_source_owner.py" 100
@@ -1876,6 +1883,8 @@ require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir
 # responsibility instead of raising its cap.
 for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy:600 \
+    src/self_hosted/semantic/ast_collection/ast_collection_inout_reused_literal_copy_owner.pgy:250 \
+    src/self_hosted/semantic/ast_collection/ast_collection_loop_member_borrowed_store_owner.pgy:105 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy:415 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_owner.pgy:240 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_loan_argument_copy_owner.pgy:68 \
@@ -1994,6 +2003,8 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy:485 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy:136 \
+    src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy:180 \
+    src/self_hosted/compiler/driver/driver_source_plain_int_array_canonical_owner.pgy:100 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:165 \

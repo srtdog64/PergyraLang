@@ -1,0 +1,27 @@
+// A normalized static String literal creates its own borrowed-element
+// descriptor. Only its unique, immediate root Clone may retire that backing
+// after copying; its static text leaves are never released.
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
+import "owned_array_string_literal_clone_spine_owner.pgy";
+
+func DirectMirOwnedArrayStringLiteralCloneRetires(
+    ref facts: DirectMirScalarProgramExpressionSet, graph: Int,
+    node: Int, ref users: Array<Int>
+) -> Bool {
+    if graph < 0 || graph >= ArrayLength(facts.graph_roots) ||
+        node < 0 || node >= ArrayLength(facts.node_kinds) ||
+        facts.node_kinds[node] != DirectMirScalarProgramExprArrayClone() ||
+        facts.node_types[node] != "Array<String>" || node != facts.graph_roots[graph] { return false; }
+    let start: Int = facts.graph_starts[graph];
+    let child: Int = facts.node_lefts[node];
+    if start < 0 || child <= start || child != node - 1 ||
+        facts.graph_counts[graph] != node - start + 1 ||
+        ArrayLength(users) != facts.graph_counts[graph] || facts.node_rights[node] != -1 ||
+        !DirectMirScalarProgramArrayStringLiteralNodeReady(facts, child) ||
+        users[child-start] != 1 { return false; }
+    var ordinal: Int = -1;
+    if DirectMirExpressionSingleConsumer(facts, graph, child, ordinal) != node || ordinal != 0 { return false; }
+    let leaves: Array<Int> = DirectMirScalarProgramArrayStringLiteralOperandRows(facts, child);
+    return DirectMirOwnedArrayStringLiteralCloneLeavesReady(facts,start,child,users,leaves);
+}

@@ -2,6 +2,7 @@ import "../../owned_local_lifetime_emission_owner.pgy";
 // Direct scalar-C routine emission.
 
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
+import "../direct_mir_projection_execution_c_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_slice_expression_owner.pgy";
@@ -38,7 +39,7 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    target: CompilerTargetProjectionFact) -> String {
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, DirectMirScalarCfgProgramCSignature(plan, routine, int_c_type, false, array_string_projection));
@@ -90,7 +91,9 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
             if emitted == "" && !DirectMirScalarCfgOpJoins(plan.operation_kinds[operation]) {
                 Die("direct MIR scalar program C operation is unsupported");
             }
+            TextBuilderAppend(output, DirectMirProjectionCOperationPrefix(execution,routine,operation));
             TextBuilderAppend(output, emitted);
+            TextBuilderAppend(output, DirectMirProjectionCOperationSuffix(plan,execution,routine,operation));
             operation = operation + 1;
         }
         TextBuilderAppend(output, DirectMirScalarCfgRangeCBlockEffects(

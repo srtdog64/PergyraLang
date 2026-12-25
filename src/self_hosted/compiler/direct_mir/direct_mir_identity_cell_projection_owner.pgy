@@ -2,6 +2,7 @@
 // Each constructor has one routine-frame cell. Field initialization is ordered;
 // the cell address, never a record copy, flows through local and call values.
 import "direct_mir_identity_cell_fact_owner.pgy";
+import "direct_mir_projection_execution_schema_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
@@ -79,7 +80,7 @@ func DirectMirIdentityCellLlvmFieldType(
 func DirectMirIdentityCellPreamble(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
-    llvm: Bool
+    llvm: Bool, ref execution: DirectMirProjectionExecutionPlan
 ) -> String {
     if !DirectMirIdentityCellFactsReady(records.identity_cells) { Die("identity cell declaration receipt is invalid"); }
     let count: Int = ArrayLength(records.identity_cells.names);
@@ -123,6 +124,21 @@ func DirectMirIdentityCellPreamble(
             if llvm && field > 0 { output = Concat(output, ", "); }
             if llvm { output = Concat(output, "i32"); }
             else { output = Concat(output, "uint32_t pgy_generation; "); }
+        }
+        if execution.present && row==execution.zone_cell {
+            if records.identity_cells.nominal_kinds[row]!="zone"||field!=execution.generation_member||
+                DirectMirIdentityCellSnapshotsRequired(records,referenced_enum,row){Die("projection execution storage receipt is invalid");}
+            var state: Int=0;
+            while state<2 {
+                let edge: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,state);
+                let state_member_start: Int=edge.state_start;
+                if llvm {output=output+", i1, i1, i32, i32";}
+                else {
+                    let dirty: Int=state_member_start+1;let epoch: Int=state_member_start+2;let cause: Int=state_member_start+3;
+                    output=output+"bool pgy_projection_state_${state_member_start}; bool pgy_projection_state_${dirty}; uint32_t pgy_projection_state_${epoch}; int32_t pgy_projection_state_${cause}; ";
+                }
+                state=state+1;
+            }
         }
         if DirectMirIdentityCellSnapshotsRequired(records, referenced_enum, row) {
             let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();

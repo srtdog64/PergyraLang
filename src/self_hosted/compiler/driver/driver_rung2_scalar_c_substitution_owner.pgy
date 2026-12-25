@@ -2,6 +2,7 @@
 // dispatch --mir-json-backend=c uses. Other C families retain their existing
 // owner; a claimed failure never retries.
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+import "../direct_mir/direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
@@ -32,6 +33,20 @@ func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput
     return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"");
 }
 
+func DriverRung2ScalarCSubstitutionEmitClaimed(
+    ref admitted: MirMachineLayerAdmittedJsonInput, target: CompilerTargetProjectionFact
+) -> Option<CompilerEmissionArtifact> {
+    // The C substitution has no typed refusal consumer: a refusal ends it.
+    let emission: CompilerEmissionOutcome =
+        CompileAdmittedDirectMirForTargetObserved(admitted, target, false);
+    var artifact: Option<CompilerEmissionArtifact> = None;
+    match emission {
+        case CompilerEmissionProduced(produced): artifact = Some(produced);
+        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
+    }
+    return artifact;
+}
+
 func DriverRung2ScalarCSubstitutionIfClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact
@@ -46,6 +61,12 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     // channel or a parallel run has this owner alone.
     if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) ||
         !JsonArrayObjectFactTableReady(admitted.document.declarations) { return None; }
+    // Only the current-source sidecar can issue this scoped claim. The shared
+    // route replays normalization and the execution plan; refusal never retries.
+    if admitted.current_projection_boundary.present {
+        let projection_scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
+        if projection_scope.valid{return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);}
+    }
     let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted);
     if !route_required && JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
     var identity_required: Bool = false;
@@ -82,13 +103,5 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     if !route_required && !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
         return None;
     }
-    // The C substitution has no typed refusal consumer: a refusal ends it.
-    let emission: CompilerEmissionOutcome =
-        CompileAdmittedDirectMirForTargetObserved(admitted, target, false);
-    var artifact: Option<CompilerEmissionArtifact> = None;
-    match emission {
-        case CompilerEmissionProduced(produced): artifact = Some(produced);
-        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
-    }
-    return artifact;
+    return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);
 }

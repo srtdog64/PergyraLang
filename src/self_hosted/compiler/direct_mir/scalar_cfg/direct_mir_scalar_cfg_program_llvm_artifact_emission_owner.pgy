@@ -15,7 +15,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String,
-    target: CompilerTargetProjectionFact
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan
 ) -> String {
     let int_size: Int = DirectMirScalarLlvmFormatByteCount(int_line_format);
     let string_size: Int =
@@ -71,7 +71,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprTaggedVariantPayload())));
     // An element's size is known only after every type it holds is defined.
     TextBuilderAppend(output, DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(plan, target));
-    TextBuilderAppend(output, DirectMirIdentityCellLlvmTargetPreamble(plan));
+    TextBuilderAppend(output, DirectMirIdentityCellLlvmTargetPreamble(plan,execution));
     TextBuilderAppend(output, DirectMirScalarCfgIntentLlvmPreamble(plan));
     TextBuilderAppend(output, CompilerRuntimeValueLlvmLocalPreamble(plan.local_types, plan.routines.parameter_types));
     TextBuilderAppend(output,
@@ -143,7 +143,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRoutine(
             plan, lifetime, routine, formatted_print, process_exit, runtime,
             int_line_format, string_line_format, array_string_projection, array_int_projection,
-            target));
+            target,execution));
         routine = routine + 1;
     }
     let program: String = TextBuilderFinish(output, output_allocator);

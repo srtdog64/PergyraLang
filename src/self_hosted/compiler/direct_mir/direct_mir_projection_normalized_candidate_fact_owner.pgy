@@ -1,0 +1,148 @@
+// Private observation only: no executable action/layout or emission authority.
+import "direct_mir_projection_normalization_scope_fact_owner.pgy";
+import "direct_mir_projection_normalized_local_identity_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_graph_readiness_owner.pgy";
+import "direct_mir_identity_cell_lifetime_owner.pgy";
+import "direct_mir_identity_cell_store_readiness_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+struct DirectMirProjectionNormalizedCandidate {
+    let valid: Bool;
+    let graph_checksum: Int;
+    let scope_checksum: Int;
+    let owner_cell: Int;
+    let caller: Int;
+    let first: Int;
+    let second: Int;
+    let local_row: Int;
+    let constructor_op: Int;
+    let call_first_op: Int;
+    let call_second_op: Int;
+    let write_op: Int;
+    let read_op: Int;
+}
+func DirectMirProjectionNormalizedCandidateEmpty() -> DirectMirProjectionNormalizedCandidate {
+    return DirectMirProjectionNormalizedCandidate(false,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1);
+}
+func DirectMirProjectionNormalizedRoutine(ref plan: DirectMirScalarCfgGraphPlan,syntax: Int) -> Int {
+    var found: Int=-1;var r: Int=0;
+    while r<ArrayLength(plan.routines.source_syntax_ids){
+        if plan.routines.source_syntax_ids[r]==syntax{if found>=0{return -1;}found=r;}
+        r=r+1;
+    }
+    return found;
+}
+func DirectMirProjectionNormalizedOperation(ref plan: DirectMirScalarCfgGraphPlan,routine: Int,global_row: Int,kind: Int) -> Int {
+    var found: Int=-1;var op: Int=plan.routines.operation_starts[routine];
+    while op<plan.routines.operation_starts[routine]+plan.routines.operation_counts[routine]{
+        let graph: Int=plan.program.operation_expression_rows[op];
+        if graph>=0&&graph<ArrayLength(plan.program.expressions.graph_global_rows)&&plan.program.expressions.graph_global_rows[graph]==global_row{
+            if found>=0||plan.operation_kinds[op]!=kind{return -1;}
+            found=op;
+        }
+        op=op+1;
+    }
+    return found;
+}
+func DirectMirProjectionNormalizedRoot(ref plan: DirectMirScalarCfgGraphPlan,op: Int) -> Int {
+    return plan.program.expressions.graph_roots[plan.program.operation_expression_rows[op]];
+}
+func DirectMirProjectionNormalizedSingleArg(ref expressions: DirectMirScalarProgramExpressionSet,node: Int) -> Int {
+    let args: DirectMirScalarProgramArgumentView=DirectMirScalarProgramArgumentViewFromNode(expressions,node);
+    if !args.valid||args.count!=1{return -1;}
+    return DirectMirScalarProgramArgumentViewAt(expressions,args,0);
+}
+func DirectMirProjectionNormalizedCellById(ref cells: DirectMirIdentityCellFacts,syntax: Int) -> Int {
+    var found: Int=-1;var i: Int=0;
+    while i<ArrayLength(cells.source_syntax_ids){
+        if cells.source_syntax_ids[i]==syntax{if found>=0{return -1;}found=i;}
+        i=i+1;
+    }
+    return found;
+}
+func DirectMirProjectionNormalizedSlotOrdinal(ref cells: DirectMirIdentityCellFacts,cell: Int,syntax: Int) -> Int {
+    var i: Int=0;var found: Int=-1;
+    while i<cells.field_counts[cell]{
+        if cells.field_source_syntax_ids[cells.field_starts[cell]+i]==syntax{if found>=0{return -1;}found=i;}
+        i=i+1;
+    }
+    return found;
+}
+func DirectMirProjectionNormalizedCallReady(ref plan: DirectMirScalarCfgGraphPlan,op: Int,target: Int,local_row: Int,zone_type: String) -> Bool {
+    let root: Int=DirectMirProjectionNormalizedRoot(plan,op);
+    let a: Int=DirectMirProjectionNormalizedSingleArg(plan.program.expressions,root);
+    return plan.program.expressions.node_kinds[root]==DirectMirScalarProgramExprDirectCall()&&
+        plan.program.expressions.node_callable_rows[root]==target&&a>=0&&
+        plan.program.expressions.node_kinds[a]==DirectMirScalarProgramExprLocal()&&
+        plan.program.expressions.node_local_rows[a]==local_row&&plan.program.expressions.node_types[a]==zone_type&&
+        DirectMirIdentityCellReceiverParameterReady(plan,target,0);
+}
+func DirectMirProjectionNormalizedMemberPathReady(ref expressions: DirectMirScalarProgramExpressionSet,root: Int,slot: Int,field: Int,outer_kind: Int,zone_type: String,held_type: String) -> Bool {
+    if root<0||expressions.node_kinds[root]!=outer_kind||expressions.node_member_ordinals[root]!=field||expressions.node_types[root]!="Int"{return false;}
+    let held: Int=expressions.node_lefts[root];
+    if held<0||expressions.node_kinds[held]!=DirectMirScalarProgramExprIdentityCellMember()||
+        expressions.node_member_ordinals[held]!=slot||expressions.node_types[held]!=held_type{return false;}
+    let self_row: Int=expressions.node_lefts[held];
+    return self_row>=0&&expressions.node_kinds[self_row]==DirectMirScalarProgramExprParameter()&&
+        expressions.node_parameter_ordinals[self_row]==0&&expressions.node_types[self_row]==zone_type;
+}
+func DirectMirProjectionNormalizedCandidateFromPlan(ref admitted: MirMachineLayerAdmittedJsonInput,ref scope: DirectMirProjectionNormalizationScope,ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirProjectionNormalizedCandidate {
+    if !DirectMirProjectionNormalizationScopeReady(admitted,scope)||!DirectMirScalarCfgGraphPlanReady(plan)||
+        !DirectMirIdentityCellLifetimeReady(plan)||plan.mir_digest!=DirectMirCfgMirDigest(admitted.routines.source_json)||ArrayLength(plan.routines.source_syntax_ids)!=3{
+        return DirectMirProjectionNormalizedCandidateEmpty();}
+    let zone: Int=DirectMirProjectionNormalizedCellById(plan.program.logical_record.identity_cells,admitted.current_projection_boundary.owner);
+    let subject_cell: Int=DirectMirProjectionNormalizedCellById(plan.program.logical_record.identity_cells,admitted.current_projection_boundary.subject_decl);
+    if zone<0||subject_cell<0||zone==subject_cell||plan.program.logical_record.identity_cells.declaration_rows[zone]!=scope.owner_decl||
+        plan.program.logical_record.identity_cells.field_counts[zone]!=3||plan.program.logical_record.identity_cells.field_counts[subject_cell]!=1{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let slot: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.subject_slot);
+    let mid: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.middle_slot);
+    let final: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,zone,admitted.current_projection_boundary.final_slot);
+    let source_field: Int=DirectMirProjectionNormalizedSlotOrdinal(plan.program.logical_record.identity_cells,subject_cell,admitted.current_projection_boundary.subject_field);
+    if slot<0||mid<0||final<0||slot==mid||slot==final||mid==final||source_field!=0{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let zone_type: String=plan.program.logical_record.identity_cells.names[zone];let subject_type: String=plan.program.logical_record.identity_cells.names[subject_cell];
+    if DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,zone_type,slot)!=subject_type||
+        DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,subject_type,source_field)!="Int"{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let final_type: String=DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,zone_type,final);
+    let middle_type: String=DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,zone_type,mid);
+    let final_record: Int=DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record,final_type);
+    let middle_record: Int=DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record,middle_type);
+    if final_record<0||middle_record<0||final_record==middle_record||plan.program.logical_record.field_counts[final_record]!=1||
+        plan.program.logical_record.field_counts[middle_record]!=1||
+        plan.program.logical_record.source_syntax_ids[final_record]!=admitted.current_projection_boundary.final_decl||plan.program.logical_record.source_syntax_ids[middle_record]!=admitted.current_projection_boundary.middle_decl||
+        plan.program.logical_record.field_source_syntax_ids[plan.program.logical_record.field_starts[final_record]]!=admitted.current_projection_boundary.final_field||
+        plan.program.logical_record.field_source_syntax_ids[plan.program.logical_record.field_starts[middle_record]]!=admitted.current_projection_boundary.middle_field||
+        plan.program.logical_record.physical.layout_ids[final_record]!=0||plan.program.logical_record.physical.layout_ids[middle_record]!=0||
+        DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record,final_type,0)!="Int"||
+        DirectMirScalarProgramLogicalRecordFieldType(plan.program.logical_record,middle_type,0)!="Int"{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let caller: Int=DirectMirProjectionNormalizedRoutine(plan,admitted.current_projection_boundary.caller);let first: Int=DirectMirProjectionNormalizedRoutine(plan,admitted.current_projection_boundary.first_target);let second: Int=DirectMirProjectionNormalizedRoutine(plan,admitted.current_projection_boundary.second_target);
+    if caller<0||first<0||second<0||caller==first||caller==second||first==second||
+        plan.routines.source_rows[caller]!=MirCurrentProjectionRoutineRow(admitted.routines,admitted.current_projection_boundary.caller)||
+        plan.routines.source_rows[first]!=MirCurrentProjectionRoutineRow(admitted.routines,admitted.current_projection_boundary.first_target)||
+        plan.routines.source_rows[second]!=MirCurrentProjectionRoutineRow(admitted.routines,admitted.current_projection_boundary.second_target)||
+        plan.routines.receiver_owner_rows[first]!=scope.owner_decl||plan.routines.receiver_owner_rows[second]!=scope.owner_decl||
+        plan.routines.block_counts[caller]!=1||plan.routines.block_counts[first]!=1||plan.routines.block_counts[second]!=1||
+        plan.routines.local_counts[caller]!=1||plan.routines.parameter_counts[caller]!=0||
+        plan.routines.parameter_counts[first]!=1||plan.routines.parameter_counts[second]!=1{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let binding: Int=plan.routines.local_starts[caller];
+    if !DirectMirProjectionNormalizedSourceLocalReady(admitted,plan,caller,binding,zone_type)||plan.local_types[binding]!=zone_type{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let ctor: Int=DirectMirProjectionNormalizedOperation(plan,caller,admitted.current_projection_boundary.constructor_row,DirectMirScalarCfgOpExpressionDefinition());
+    let ca: Int=DirectMirProjectionNormalizedOperation(plan,caller,admitted.current_projection_boundary.first_call_row,DirectMirScalarCfgOpExpressionStatement());
+    let cb: Int=DirectMirProjectionNormalizedOperation(plan,caller,admitted.current_projection_boundary.second_call_row,DirectMirScalarCfgOpExpressionStatement());
+    let write: Int=DirectMirProjectionNormalizedOperation(plan,first,admitted.current_projection_boundary.write_row,DirectMirScalarCfgOpIdentityCellStore());
+    let read: Int=DirectMirProjectionNormalizedOperation(plan,second,admitted.current_projection_boundary.read_row,DirectMirScalarCfgOpExpressionLog());
+    if ctor<0||ca<=ctor||cb<=ca||write<0||read<0||!DirectMirProjectionNormalizedCallReady(plan,ca,first,binding,zone_type)||
+        !DirectMirProjectionNormalizedCallReady(plan,cb,second,binding,zone_type)||!DirectMirIdentityCellStoreReady(plan,write,first){return DirectMirProjectionNormalizedCandidateEmpty();}
+    let result: Int=plan.operation_result_values[ctor];let root: Int=DirectMirProjectionNormalizedRoot(plan,ctor);
+    let nested: Int=DirectMirProjectionNormalizedSingleArg(plan.program.expressions,root);
+    if result<0||plan.value_local_rows[result]!=binding||nested<0||
+        plan.program.expressions.node_kinds[root]!=DirectMirScalarProgramExprIdentityCellConstructor()||plan.program.expressions.node_types[root]!=zone_type||
+        plan.program.expressions.node_kinds[nested]!=DirectMirScalarProgramExprIdentityCellConstructor()||plan.program.expressions.node_types[nested]!=subject_type{return DirectMirProjectionNormalizedCandidateEmpty();}
+    let place_graph: Int=plan.program.operation_secondary_expression_rows[write];let place: Int=DirectMirIdentityCellStorePlace(plan,write);
+    let rhs: Int=DirectMirProjectionNormalizedRoot(plan,write);let read_root: Int=DirectMirProjectionNormalizedRoot(plan,read);
+    if place_graph<0||plan.program.expressions.graph_global_rows[place_graph]!=admitted.current_projection_boundary.write_row||
+        !DirectMirProjectionNormalizedMemberPathReady(plan.program.expressions,place,slot,source_field,DirectMirScalarProgramExprIdentityCellMember(),zone_type,subject_type)||
+        (plan.program.expressions.node_kinds[rhs]!=DirectMirScalarProgramExprAddInt()&&plan.program.expressions.node_kinds[rhs]!=DirectMirScalarProgramExprCheckedAddInt())||
+        !DirectMirProjectionNormalizedMemberPathReady(plan.program.expressions,plan.program.expressions.node_lefts[rhs],slot,source_field,DirectMirScalarProgramExprIdentityCellMember(),zone_type,subject_type)||
+        plan.program.expressions.node_rights[rhs]<0||plan.program.expressions.node_kinds[plan.program.expressions.node_rights[rhs]]!=DirectMirScalarProgramExprIntLiteral()||
+        !DirectMirProjectionNormalizedMemberPathReady(plan.program.expressions,read_root,final,0,DirectMirScalarProgramExprLogicalRecordMember(),zone_type,final_type){return DirectMirProjectionNormalizedCandidateEmpty();}
+    return DirectMirProjectionNormalizedCandidate(true,plan.digest,scope.checksum,zone,caller,first,second,binding,ctor,ca,cb,write,read);
+}

@@ -42,7 +42,7 @@ func DirectMirScalarCfgEmitProgramC(
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
-    target: CompilerTargetProjectionFact) -> String {
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output,
@@ -129,7 +129,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarCfgProgramCOpaqueReadonlyZonePreamble(
             plan.program.opaque_readonly_zones));
-    TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan));
+    TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan,execution));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
         plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
     TextBuilderAppend(output, DirectMirScalarCfgReturnCopyCPreamble(plan, lifetime.return_clones, runtime.string_concat));
@@ -173,7 +173,7 @@ func DirectMirScalarCfgEmitProgramC(
         TextBuilderAppend(output, DirectMirScalarCfgProgramCRoutine(
             plan, lifetime, routine, formatted_print, process_exit, runtime,
             int_line_format, string_line_format, int_c_type,
-            array_string_projection, target));
+            array_string_projection, target,execution));
         routine = routine + 1;
     }
     let program: String = TextBuilderFinish(output, output_allocator);

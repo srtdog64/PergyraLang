@@ -1,4 +1,5 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "../../owned_array_string_literal_clone_temporary_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
 import "direct_mir_scalar_program_c_retirement_sequence_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
@@ -79,7 +80,8 @@ func DirectMirScalarProgramCExpressionValues(
         left = ordered.left; right = ordered.right;
         prelude = Concat(prelude, ordered.prelude);
         var value: String = "";
-        let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments);
+        let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments,
+            DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users));
         let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left);
         let floating_value: Option<String> = DirectMirScalarProgramCFloatingExpression(kind, left, right, expressions.node_literals[node], expressions.node_runtime_call_abi_ids[node], arguments);
         let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, referenced_enum, node, arguments, retire[node - start]);

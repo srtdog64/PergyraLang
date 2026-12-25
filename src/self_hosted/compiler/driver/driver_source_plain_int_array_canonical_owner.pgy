@@ -1,0 +1,91 @@
+// Replay the current-source scope against exact canonical routine/binding identities.
+import "driver_source_plain_int_array_route_owner.pgy";
+
+func DriverSourcePlainIntArrayRoutineClaimCount(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref proof: DriverSourcePlainIntArrayScope, routine: Int) -> Int {
+    let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines,routine);
+    let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactAt(
+        admitted.routines,routine,MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines,routine,0));
+    if !index.valid || !DirectMirRoutineSignatureFactReady(signature) || signature.kind != "function" ||
+        (signature.return_type != "Void" && !DriverSourcePlainIntArrayScalar(signature.return_type)) ||
+        index.declared_source_local_count != ArrayLength(index.source_local_types) { return -1; }
+    var at: Int = 0;
+    while at < signature.param_count {
+        let type_name: String = signature.parameters.type_names[at];
+        let carriage: String = signature.parameters.carriages[at];
+        if type_name == "Array<Int>" {
+            if carriage != "readonly-ref" && carriage != "value-result" { return -1; }
+        } else if type_name == "String" {
+            if ArrayLength(proof.static_strings) == 0 || (carriage != "value" && carriage != "readonly-ref") { return -1; }
+        } else if !DriverSourcePlainIntArrayScalar(type_name) || (carriage != "value" && carriage != "value-result") { return -1; }
+        at = at + 1;
+    }
+    var array_count: Int = 0; var string_count: Int = 0; at = 0;
+    while at < ArrayLength(index.source_local_types) {
+        let type_name: String = index.source_local_types[at];
+        if type_name == "Array<Int>" {
+            var matches: Int = 0; var row: Int = 0;
+            while row < ArrayLength(proof.births) {
+                if proof.births[row] == signature.source_syntax_id && proof.births[row+1] == index.source_local_binding_syntax_ids[at] {
+                    matches = matches + 1;
+                }
+                row = row + 4;
+            }
+            if matches != 1 { return -1; }
+            array_count = array_count + 1;
+        } else if type_name == "String" {
+            var matches: Int = 0; var row: Int = 0;
+            while row < ArrayLength(proof.static_strings) {
+                if proof.static_strings[row] == signature.source_syntax_id && proof.static_strings[row+1] == index.source_local_binding_syntax_ids[at] {
+                    matches = matches + 1;
+                }
+                row = row + 2;
+            }
+            if matches != 1 { return -1; }
+            string_count = string_count + 1;
+        } else if !DriverSourcePlainIntArrayScalar(type_name) { return -1; }
+        at = at + 1;
+    }
+    // Exact ordinary definitions, no array descriptor reassignment; no new
+    // storage handling here. GraphPlan still validates all identities and calls.
+    var array_defs: Int = 0; var string_defs: Int = 0; at = 0;
+    while at < ArrayLength(index.instruction_facts.starts) {
+        let global_row: Int = index.instruction_facts.global_start + at;
+        let kind: String = admitted.routines.instruction_kinds[global_row];
+        let source_kind: String = admitted.routines.instruction_source_types[global_row];
+        let type_name: String = admitted.routines.instruction_abi_type_names[global_row];
+        if kind == "def" {
+            if source_kind != "AST_LET_DECL" && source_kind != "AST_ASSIGNMENT" { return -1; }
+            if type_name == "Array<Int>" {
+                if source_kind != "AST_LET_DECL" { return -1; }
+                array_defs = array_defs + 1;
+            } else if type_name == "String" {
+                if source_kind != "AST_LET_DECL" || index.instruction_facts.names[at] != "ssa-def" { return -1; }
+                string_defs = string_defs + 1;
+            } else if !DriverSourcePlainIntArrayScalar(type_name) { return -1; }
+        } else if kind == "stmt" {
+            let operation: String = index.instruction_facts.arg0s[at];
+            if operation != "" && operation != "Log" && operation != "ArrayPush" && operation != "ArraySet" { return -1; }
+        } else if kind != "branch" && kind != "phi" && kind != "return" { return -1; }
+        at = at + 1;
+    }
+    if array_defs != array_count || string_defs != string_count { return -1; }
+    return array_count + string_count;
+}
+func DriverSourcePlainIntArrayClaimed(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref proof: DriverSourcePlainIntArrayScope) -> Bool {
+    if proof.source_digest <= 0 || proof.artifact_count <= 0 || ArrayLength(proof.births) == 0 ||
+        ArrayLength(proof.births) % 4 != 0 || ArrayLength(proof.static_strings) % 2 != 0 || !IsSome(admitted.current_returned_formal) ||
+        !JsonArrayObjectFactTableReady(admitted.document.declarations) ||
+        JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return false; }
+    let current: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);
+    if current.origins.source_digest != proof.source_digest || current.artifact_count != proof.artifact_count ||
+        ArrayLength(current.origins.rows) != 0 || !DirectMirReturnedFormalCurrentSourceReady(current) { return false; }
+    var count: Int = 0; var row: Int = 0;
+    while row < MirProgramRoutineIndexCount(admitted.routines) {
+        let admitted_count: Int = DriverSourcePlainIntArrayRoutineClaimCount(admitted,proof,row);
+        if admitted_count < 0 { return false; }
+        count = count + admitted_count; row = row + 1;
+    }
+    return count == ArrayLength(proof.births) / 4 + ArrayLength(proof.static_strings) / 2;
+}
