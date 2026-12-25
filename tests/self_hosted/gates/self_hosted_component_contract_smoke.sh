@@ -249,6 +249,14 @@ for mir_producer_owner in \
     program_json_artifact_writer_owner.pgy; do
     require_max_lines "src/self_hosted/mir/$mir_producer_owner" 600
 done
+require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_schema_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_shape_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_source_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/mir/current_projection_boundary_canonical_fact_owner.pgy"
+require_responsibility_owner_max_lines "src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy"
+require_max_lines "tests/self_hosted/fixtures/current_projection_boundary_source_probe.pgy" 85
+require_max_lines "tests/self_hosted/parity/domain/current_projection_boundary_source_owner.sh" 60
+require_max_lines "tests/self_hosted/parity/domain/current_projection_boundary_source_owner.py" 100
 require_max_lines "tests/self_hosted/fixtures/mir_json_writer_roles_only.pgy" 15
 require_max_lines "src/self_hosted/compiler/canonical_mir_source_module_epoch_owner.pgy" 80
 require_max_lines "src/self_hosted/mir_lower/program_lower.pgy" 220

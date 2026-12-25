@@ -2188,6 +2188,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   a validated strictly-forward CFG and the canonical false-start merge for a
   terminal true arm with exactly one incoming edge; every non-proven graph
   continues through the exact query, never a numeric-backedge guess.
+- `src/self_hosted/mir/current_projection_boundary_schema_fact_owner.pgy` -- immutable narrow current-source identity carrier, payload binding; no raw wire or execution.
+- `src/self_hosted/mir/current_projection_boundary_shape_fact_owner.pgy` -- typed domain declaration/slot/assignment chain observation from already-produced facts.
+- `src/self_hosted/mir/current_projection_boundary_source_fact_owner.pgy` -- typed source scoped constructor, receiver, write/read identity; no semantic reconstruction.
+- `src/self_hosted/mir/current_projection_boundary_canonical_fact_owner.pgy` -- one canonical landed-graph replay; no receiver or execution grant.
+- `src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy` -- exact same-source canonical payload and admitted identity attachment; external MIR remains empty.
 - `src/self_hosted/mir_lower/machine_layer_fact_owner.pgy` -- checked
   machine-contact projection validation for MIR JSON rows; it is the sole full
   readiness and semantic cross-seal boundary for the intent execution plan.

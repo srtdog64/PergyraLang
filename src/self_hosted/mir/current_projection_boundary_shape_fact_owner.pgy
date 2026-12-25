@@ -1,0 +1,126 @@
+// Bounded source declaration/edge identity observation, never route authority.
+import "program_fact_owner.pgy";
+import "domain_runtime_assignment_fact_owner.pgy";
+
+struct SelfMirCurrentProjectionChainShape {
+    let valid: Bool;
+    let owner: Int;
+    let subject_slot: Int;
+    let middle_slot: Int;
+    let final_slot: Int;
+    let first_directive: Int;
+    let second_directive: Int;
+    let subject_decl: Int;
+    let middle_decl: Int;
+    let final_decl: Int;
+    let subject_field: Int;
+    let middle_field: Int;
+    let final_field: Int;
+    let graph_id: String;
+}
+func SelfMirCurrentProjectionChainShapeInvalid() -> SelfMirCurrentProjectionChainShape { return SelfMirCurrentProjectionChainShape(false,0,0,0,0,0,0,0,0,0,0,0,0,""); }
+func SelfMirCurrentProjectionChainShapeInvalidReady(ref v: SelfMirCurrentProjectionChainShape) -> Bool { return !v.valid&&v.owner==0&&v.subject_slot==0&&v.middle_slot==0&&v.final_slot==0&&v.first_directive==0&&v.second_directive==0&&v.subject_decl==0&&v.middle_decl==0&&v.final_decl==0&&v.subject_field==0&&v.middle_field==0&&v.final_field==0&&v.graph_id==""; }
+func SelfMirCurrentProjectionDeclById(ref rows: SelfMirDeclarationRows, syntax: Int) -> Int {
+    var found: Int = -1; var i: Int = 0;
+    while i < ArrayLength(rows.source_syntax_ids) {
+        if rows.source_syntax_ids[i] == syntax {
+            if found >= 0 { return -1; }
+            found = i;
+        }
+        i = i+1;
+    }
+    return found;
+}
+func SelfMirCurrentProjectionSingleIntField(ref rows: SelfMirDeclarationRows, declaration: Int, kind: String) -> Int {
+    if declaration < 0 || declaration >= ArrayLength(rows.names) || rows.nominal_kinds[declaration] != kind ||
+        rows.field_counts[declaration] != 1 || rows.generic_counts[declaration] != 0 { return -1; }
+    let field: Int = rows.field_starts[declaration];
+    if rows.field_kinds[field] != NominalFieldKindField() || rows.field_types[field] != "Int" { return -1; }
+    return rows.field_source_syntax_ids[field];
+}
+func SelfMirCurrentProjectionEdgeIndex(ref top: SelfMirDomainTopologyFacts, from_id: Int, to_id: Int) -> Int {
+    var found: Int = -1; var i: Int = 0;
+    while i < top.row_count {
+        if top.source_slot_source_syntax_ids[i] == ToString(from_id) &&
+            top.projection_slot_source_syntax_ids[i] == ToString(to_id) {
+            if found >= 0 { return -1; }
+            found = i;
+        }
+        i = i+1;
+    }
+    return found;
+}
+func SelfMirCurrentProjectionAssignmentReady(ref members: SelfMirDomainProjectionMemberAssignmentFacts,
+    owner: Int, directive: Int, from_slot: Int, to_slot: Int, from_decl: Int, to_decl: Int, from_field: Int, to_field: Int) -> Bool {
+    var found: Int = -1;var i: Int = 0;
+    while i < ArrayLength(members.directive_source_syntax_ids) {
+        if members.directive_source_syntax_ids[i] == directive {
+            if found >= 0 { return false; }
+            found=i;
+        }
+        i=i+1;
+    }
+    if found<0 || members.owner_source_syntax_ids[found]!=owner || members.operations[found]!="refresh" ||
+        members.source_slot_source_syntax_ids[found]!=from_slot || members.projection_slot_source_syntax_ids[found]!=to_slot ||
+        members.source_declaration_source_syntax_ids[found]!=from_decl || members.target_declaration_source_syntax_ids[found]!=to_decl ||
+        members.target_field_source_syntax_ids[found]!=to_field || members.target_field_type_names[found]!="Int" ||
+        members.source_leaf_type_names[found]!="Int" || members.explicit_maps[found]!=0 || members.source_path_segment_counts[found]!=1 { return false; }
+    let r: Int = members.source_path_segment_starts[found];
+    return members.source_path_segment_source_syntax_ids[r]==from_field && members.source_path_segment_type_names[r]=="Int";
+}
+// Derive the exact physical declaration/edge/member shape from existing typed
+// producer facts, no hardcoded names, source spelling or digest authorization.
+func SelfMirCurrentProjectionShapeFromFacts(ref facts: SelfMirProgramFacts, owner: Int, subject_slot: Int) -> SelfMirCurrentProjectionChainShape {
+    if !facts.ok||!facts.domain_runtime_assignments.ok||!facts.domain_runtime_assignments.present||
+        ArrayLength(facts.domain_runtime_assignments.participant_roles.roles)!=0{return SelfMirCurrentProjectionChainShapeInvalid();}
+    return SelfMirCurrentProjectionShapeFromRows(facts.domain_topology,facts.declarations,facts.domain_runtime_assignments.projection_members,owner,subject_slot);
+}
+func SelfMirCurrentProjectionShapeFromRows(ref top: SelfMirDomainTopologyFacts, ref rows: SelfMirDeclarationRows,
+    ref members: SelfMirDomainProjectionMemberAssignmentFacts, owner: Int, subject_slot: Int) -> SelfMirCurrentProjectionChainShape {
+    if !top.present||!top.ok||top.row_count!=2||!members.ok||ArrayLength(members.directive_source_syntax_ids)!=2{return SelfMirCurrentProjectionChainShapeInvalid();}
+    let zone: Int = SelfMirCurrentProjectionDeclById(rows,owner);
+    if zone<0||rows.nominal_kinds[zone]!="zone"||rows.uses_pointer_self[zone]!=1||rows.field_counts[zone]!=3||
+        rows.generic_counts[zone]!=0||rows.method_counts[zone]!=2||rows.zone_authorities.declaration_counts[zone]!=1 {return SelfMirCurrentProjectionChainShapeInvalid();}
+    let auth: Int = rows.zone_authorities.declaration_starts[zone];
+    if rows.zone_authorities.required_ability_counts[auth]!=0 {return SelfMirCurrentProjectionChainShapeInvalid();}
+    var first: Int = -1;var second: Int = -1;var i: Int = 0;
+    while i<top.row_count {
+        if top.owner_source_syntax_ids[i]!=ToString(owner)||top.kinds[i]!="refresh"||
+            top.participant_slot_source_syntax_ids[i]!=ToString(subject_slot) {return SelfMirCurrentProjectionChainShapeInvalid();}
+        if top.source_slot_source_syntax_ids[i]==ToString(subject_slot) {
+            if first>=0{return SelfMirCurrentProjectionChainShapeInvalid();}first=i;
+        }
+        i=i+1;
+    }
+    if first<0{return SelfMirCurrentProjectionChainShapeInvalid();}
+    let middle: Int = ToInt(top.projection_slot_source_syntax_ids[first]);
+    let other: Int = 1-first;
+    let final_slot: Int = ToInt(top.projection_slot_source_syntax_ids[other]);
+    second=SelfMirCurrentProjectionEdgeIndex(top,middle,final_slot);
+    if second!=other||middle<=0||final_slot<=0||subject_slot==middle||subject_slot==final_slot||middle==final_slot{return SelfMirCurrentProjectionChainShapeInvalid();}
+    let a: Int = SelfMirDomainRuntimeFieldRow(rows,zone,top.source_slot_names[first],subject_slot);
+    let b: Int = SelfMirDomainRuntimeFieldRow(rows,zone,top.projection_slot_names[first],middle);
+    let c: Int = SelfMirDomainRuntimeFieldRow(rows,zone,top.projection_slot_names[second],final_slot);
+    if a<0||b<0||c<0||rows.field_kinds[a]!=NominalFieldKindSubjectSlot()||
+        rows.field_kinds[b]!=NominalFieldKindObjectSlot()||rows.field_kinds[c]!=NominalFieldKindObjectSlot()||
+        rows.zone_authorities.subject_slot_names[auth]!=rows.field_names[a] {return SelfMirCurrentProjectionChainShapeInvalid();}
+    let ad: Int = SelfMirDomainRuntimeDeclarationIndex(rows,rows.field_types[a]);
+    let bd: Int = SelfMirDomainRuntimeDeclarationIndex(rows,rows.field_types[b]);
+    let cd: Int = SelfMirDomainRuntimeDeclarationIndex(rows,rows.field_types[c]);
+    let af: Int = SelfMirCurrentProjectionSingleIntField(rows,ad,"subject");
+    let bf: Int = SelfMirCurrentProjectionSingleIntField(rows,bd,"object");
+    let cf: Int = SelfMirCurrentProjectionSingleIntField(rows,cd,"object");
+    if af<=0||bf<=0||cf<=0||ad==bd||ad==cd||bd==cd{return SelfMirCurrentProjectionChainShapeInvalid();}
+    let aid: Int = rows.source_syntax_ids[ad];let bid: Int = rows.source_syntax_ids[bd];let cid: Int = rows.source_syntax_ids[cd];
+    let fdir: Int = ToInt(top.source_syntax_ids[first]);let sdir: Int = ToInt(top.source_syntax_ids[second]);
+    if fdir<=0||sdir<=0||fdir==sdir||
+        !SelfMirCurrentProjectionAssignmentReady(members,owner,fdir,subject_slot,middle,aid,bid,af,bf)||
+        !SelfMirCurrentProjectionAssignmentReady(members,owner,sdir,middle,final_slot,bid,cid,bf,cf){return SelfMirCurrentProjectionChainShapeInvalid();}
+    return SelfMirCurrentProjectionChainShape(true,owner,subject_slot,middle,final_slot,fdir,sdir,aid,bid,cid,af,bf,cf,Concat("",top.domain_graph_id));
+}
+func SelfMirCurrentProjectionShapeEqual(ref a: SelfMirCurrentProjectionChainShape, ref b: SelfMirCurrentProjectionChainShape) -> Bool {
+    return a.valid&&b.valid&&a.owner==b.owner&&a.subject_slot==b.subject_slot&&a.middle_slot==b.middle_slot&&a.final_slot==b.final_slot&&
+        a.first_directive==b.first_directive&&a.second_directive==b.second_directive&&a.subject_decl==b.subject_decl&&
+        a.middle_decl==b.middle_decl&&a.final_decl==b.final_decl&&a.subject_field==b.subject_field&&
+        a.middle_field==b.middle_field&&a.final_field==b.final_field&&a.graph_id==b.graph_id;
+}

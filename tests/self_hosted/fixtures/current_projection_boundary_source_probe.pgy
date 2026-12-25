@@ -1,0 +1,52 @@
+// Exercise actual source owner and current-sidecar attachment, no program emission.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+func MutatedProjectionShape(ref fact: SelfMirCurrentProjectionBoundary,selector: Int) -> SelfMirCurrentProjectionBoundary {
+    var ci: Int=fact.constructor_id;var bi: Int=fact.binding;var fi: Int=fact.first_formal;var mf: Int=fact.middle_field;var wr: Int=fact.write_row;
+    if selector==1{ci=ci+1;}else if selector==2{bi=bi+1;}else if selector==3{fi=fi+1;}else if selector==4{mf=mf+1;}else if selector==5{wr=wr+1;}
+    return SelfMirCurrentProjectionBoundary(true,
+        fact.owner,fact.subject_slot,fact.middle_slot,fact.final_slot,fact.first_directive,
+        fact.second_directive,fact.subject_decl,fact.middle_decl,fact.final_decl,fact.subject_field,
+        mf,fact.final_field,fact.caller,bi,fact.first_target,
+        fi,fact.second_target,fact.second_formal,fact.constructor_row,fact.first_call_row,
+        fact.second_call_row,wr,fact.read_row,ci,fact.first_call_id,
+        fact.second_call_id,fact.write_id,fact.read_id,Concat("",fact.canonical_payload));
+}
+
+func Main() -> Int with caps env, io_read, io_write {
+    let args: Array<String> = Args();
+    if ArrayLength(args)!=4{return 99;}
+    let absent: SelfMirCurrentProjectionCandidate=SelfMirCurrentProjectionCandidateInvalid();
+    if !SelfMirCurrentProjectionCandidateInvalidReady(absent){return 20;}
+    let machine: SelfHostMachineLayerDeclaration=SelfHostMachineLayerDeclarationFromPath(args[1]);
+    if !SelfHostMachineLayerDeclarationReady(machine){return 2;}
+    let artifact: AstTreeArtifact=CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0],false);
+    let analysis: SemanticAstArtifactAnalysis=SemanticAstArtifactAnalyzeTyped(artifact,true);
+    let projection: DriverRung2MirProjection=DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(artifact,analysis,machine,false,false,true,true);
+    let json: String=DriverRung2MirProjectionJson(projection,false);
+    let fact: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
+    if args[2]=="0" {
+        if !SelfMirCurrentProjectionBoundaryEmptyReady(fact){return 3;}
+        Log("CURRENT_PROJECTION_OUTSIDE");return 0;
+    }
+    if args[2]!="1"||!fact.present{return 4;}
+    let raw: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine);
+    if !IsSome(raw){return 5;}
+    var admitted: MirMachineLayerAdmittedJsonInput=UnwrapOption(raw);
+    if !SelfMirCurrentProjectionBoundaryEmptyReady(admitted.current_projection_boundary)||IsSome(admitted.current_returned_formal){return 6;}
+    let wrong_payload: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryWithPayload(fact,Concat(" ",json));
+    if MirCurrentProjectionBoundaryReady(admitted,wrong_payload){return 7;}
+    var mutation: Int=1;
+    while mutation<=5{
+        let forged: SelfMirCurrentProjectionBoundary=MutatedProjectionShape(fact,mutation);
+        if MirCurrentProjectionBoundaryReady(admitted,forged){return 8;}
+        mutation=mutation+1;
+    }
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,fact)||
+        !admitted.current_projection_boundary.present||IsSome(admitted.current_returned_formal)||
+        MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,fact){return 9;}
+    WriteFile(args[3],json);
+    Log("CURRENT_PROJECTION_RECEIPT "+ToString(fact.owner)+" "+ToString(fact.subject_slot)+" "+ToString(fact.middle_slot)+" "+ToString(fact.final_slot)+" "+
+        ToString(fact.first_directive)+" "+ToString(fact.second_directive)+" "+ToString(fact.caller)+" "+ToString(fact.binding)+" "+ToString(fact.first_target)+" "+ToString(fact.first_formal)+" "+ToString(fact.second_target)+" "+ToString(fact.second_formal));
+    Log("CURRENT_PROJECTION_RAW_EMPTY_WRONG_PAYLOAD_FIVE_COORDINATES_DUPLICATE_ATTACH_REFUSED");
+    return 0;
+}

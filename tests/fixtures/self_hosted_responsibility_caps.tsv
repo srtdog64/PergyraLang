@@ -25,3 +25,9 @@ src/self_hosted/semantic/ast_signature_fact_owner.pgy|619
 src/self_hosted/semantic/ast_signature_type_expression_fact_owner.pgy|677
 # Exact current-source retained nominal Array negative boundary; no new fact authority.
 src/self_hosted/semantic/array_storage_retained_nominal_keep_owner.pgy|350
+# Current-source projection boundary observation; never a route grant.
+src/self_hosted/mir/current_projection_boundary_schema_fact_owner.pgy|115
+src/self_hosted/mir/current_projection_boundary_shape_fact_owner.pgy|130
+src/self_hosted/mir/current_projection_boundary_source_fact_owner.pgy|255
+src/self_hosted/mir/current_projection_boundary_canonical_fact_owner.pgy|155
+src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy|140

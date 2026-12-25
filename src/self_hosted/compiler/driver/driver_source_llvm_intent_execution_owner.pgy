@@ -39,11 +39,12 @@ subject DriverSourceLlvmIntentExecution {
         }
         var returned_formal: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
         var current_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+        var current_boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
         let source_admission: DriverSourceMirPayloadAdmission =
             DriverSourceMirProducePayloadAdmittedWithBacking(
                 source_execution.identity,
                 source_execution.topology_identity,
-                source_path, machine_declaration, source_request, current_backing, returned_formal
+                source_path, machine_declaration, source_request, current_backing, returned_formal,current_boundary,true
             );
         match source_admission {
             case DriverSourceMirPayloadDenied(rejection):
@@ -58,7 +59,7 @@ subject DriverSourceLlvmIntentExecution {
                     DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
                         direct_execution.identity, source_receipt,
                         source_path, output_path, machine_declaration,
-                        source_request, current_backing, returned_formal
+                        source_request, current_backing, returned_formal,current_boundary
                     );
                 match publication {
                     case DriverLlvmPayloadPublished(receipt):
