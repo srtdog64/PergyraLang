@@ -16,7 +16,7 @@ func O4DirectProbeCommit(path: String, payload: String) -> Bool with caps io_wri
 func O4DirectProbeEmit(json: String, machine: SelfHostMachineLayerDeclaration,
     target: CompilerTargetProjectionFact, current_mode: Bool,
     ref backing: SelfMirRequiredMapBackingProjection,
-    ref packet: Option<DirectMirReturnedFormalCurrentPayload>) -> CompilerEmissionOutcome {
+    ref packet: DirectMirReturnedFormalCurrentPayload) -> CompilerEmissionOutcome {
     if current_mode {
         return CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
             json, machine, target, false, backing, packet);
@@ -53,10 +53,9 @@ func Main() -> Int with caps env, io_read, io_write {
     let packet: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, json);
     Log("O4_ROWS " + ToString(ArrayLength(packet.origins.rows)));
     if !O4DirectProbeCommit(args[4], json) { return 97; }
-    let carried: Option<DirectMirReturnedFormalCurrentPayload> = Some(packet);
     Log("O4_PHASE direct:start");
     let outcome: CompilerEmissionOutcome = O4DirectProbeEmit(
-        json, machine, target, comparison_mode == "current", projection.required_map_backing, carried);
+        json, machine, target, comparison_mode == "current", projection.required_map_backing, packet);
     match outcome {
         case CompilerEmissionRouteRefused(refusal):
             Log("O4_PHASE direct:refused");

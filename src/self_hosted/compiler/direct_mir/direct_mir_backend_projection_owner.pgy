@@ -135,7 +135,7 @@ func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
     machine_declaration: SelfHostMachineLayerDeclaration,
     target_projection: CompilerTargetProjectionFact,
     observe_pressure: Bool, ref current_backing: SelfMirRequiredMapBackingProjection,
-    ref returned_formal: Option<DirectMirReturnedFormalCurrentPayload>
+    ref returned_formal: DirectMirReturnedFormalCurrentPayload
 ) -> CompilerEmissionOutcome {
     DirectMirPressureStage(observe_pressure, "input:start");
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
@@ -148,9 +148,8 @@ func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
     var admitted: MirMachineLayerAdmittedJsonInput =
         UnwrapOption(admitted_opt);
     if !MirMachineLayerAttachCurrentSourceBacking(admitted, current_backing) { Die("verified source backing receipt rejected"); }
-    if !IsSome(returned_formal) { Die("verified source returned-formal receipt missing"); }
-    let origins: DirectMirReturnedFormalCurrentPayload = UnwrapOption(returned_formal);
-    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, mir_json, origins) { Die("verified source returned-formal receipt rejected"); }
+    if DirectMirReturnedFormalCurrentPayloadIsEmpty(returned_formal) { Die("verified source returned-formal receipt missing"); }
+    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, mir_json, returned_formal) { Die("verified source returned-formal receipt rejected"); }
     let emission: CompilerEmissionOutcome =
         CompileAdmittedDirectMirForTargetObserved(
             admitted, target_projection, observe_pressure

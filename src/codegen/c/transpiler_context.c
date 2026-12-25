@@ -199,15 +199,17 @@ transpiler_set_backend_error_v(TranspilerCtx *ctx, const char *code,
     va_copy(ap2, ap);
     needed = vsnprintf(NULL, 0, fmt, ap2);
     va_end(ap2);
-    if (needed < 0)
-        return;
-
-    msg = malloc((size_t)needed + 1);
-    if (msg == NULL)
-        return;
-
-    vsnprintf(msg, (size_t)needed + 1, fmt, ap);
-    ctx->backend_error = msg;
+    msg = needed < 0 ? NULL : malloc((size_t)needed + 1);
+    if (msg == NULL) {
+        /* Preserve fail-closed error state even under allocation pressure.
+         * This storage is part of ctx and never individually freed. */
+        const char fallback[] = "C backend could not allocate diagnostic storage";
+        memcpy(ctx->backend_error_fallback, fallback, sizeof(fallback));
+        ctx->backend_error = ctx->backend_error_fallback;
+    } else {
+        vsnprintf(msg, (size_t)needed + 1, fmt, ap);
+        ctx->backend_error = msg;
+    }
     if (code != NULL && ctx->backend_error_code == NULL)
         ctx->backend_error_code = code;
 }
@@ -480,7 +482,9 @@ transpiler_ctx_destroy(TranspilerCtx *ctx)
     codebuf_destroy(ctx->wrappers);
     transpiler_decl_header_lookup_projection_destroy(
         ctx->decl_header_lookup_projection);
-    free(ctx->backend_error);
+    if (ctx->backend_error != ctx->backend_error_fallback)
+        free(ctx->backend_error);
+    free(ctx->option_specs);
     pgy_arena_set_last_consumer(&ctx->arena, "c-transpiler");
     pgy_arena_set_release_point(&ctx->arena, "c-transpiler-destroy");
     pgy_arena_destroy(&ctx->arena);

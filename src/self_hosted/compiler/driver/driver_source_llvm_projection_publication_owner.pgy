@@ -13,7 +13,7 @@ func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
     machine_declaration: SelfHostMachineLayerDeclaration,
     source_request: DriverSourceMirRequest,
     ref current_backing: SelfMirRequiredMapBackingProjection,
-    ref returned_formal: Option<DirectMirReturnedFormalCurrentPayload>
+    ref returned_formal: DirectMirReturnedFormalCurrentPayload
 ) -> DriverLlvmPayloadPublicationOutcome with caps io_write {
     if execution_identity != DriverRung2ExecutionOwnerIdentity() {
         return DriverLlvmPayloadPublicationRejected(

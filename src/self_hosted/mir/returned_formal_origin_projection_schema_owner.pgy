@@ -22,3 +22,17 @@ struct DirectMirReturnedFormalCurrentPayload {
     let artifact_count: Int;
     let origins: SelfMirReturnedFormalOriginProjection;
 }
+
+// Internal out carrier only. An outside-scope *issued* packet still has
+// source digests and an artifact count; the vacant carrier grants nothing.
+func DirectMirReturnedFormalCurrentPayloadEmpty() -> DirectMirReturnedFormalCurrentPayload {
+    let rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    return DirectMirReturnedFormalCurrentPayload(0, 0, 0,
+        SelfMirReturnedFormalOriginProjection(0, 0, 0, rows));
+}
+
+func DirectMirReturnedFormalCurrentPayloadIsEmpty(ref packet: DirectMirReturnedFormalCurrentPayload) -> Bool {
+    return packet.mir_digest == 0 && packet.json_length == 0 && packet.artifact_count == 0 &&
+        packet.origins.source_digest == 0 && packet.origins.source_receipt_digest == 0 &&
+        packet.origins.source_graph_count == 0 && ArrayLength(packet.origins.rows) == 0;
+}

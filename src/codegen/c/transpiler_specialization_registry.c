@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -106,6 +107,62 @@ transpiler_specialization_inner_is_unbound_param(TranspilerCtx *ctx,
     return applied[0] >= 'A' && applied[0] <= 'Z' && applied[1] == '\0';
 }
 
+/* Reserve one more row without changing the old allocation on failure.
+ * Counts and capacities use size_t; no arbitrary specialization ceiling. */
+static void *
+transpiler_specialization_reserve_one(void *rows, size_t count,
+                                     size_t *capacity, size_t row_size)
+{
+    size_t limit, next;
+    void *grown;
+
+    if (capacity == NULL || row_size == 0)
+        return NULL;
+    limit = SIZE_MAX / row_size;
+    if (count > *capacity || *capacity > limit || count >= limit)
+        return NULL;
+    if (count < *capacity)
+        return rows;
+
+    next = *capacity;
+    if (next == 0)
+        next = limit < 8 ? limit : 8;
+    else if (next > limit / 2)
+        next = limit;
+    else
+        next *= 2;
+    if (next <= count)
+        return NULL;
+    grown = realloc(rows, next * row_size);
+    if (grown != NULL)
+        *capacity = next;
+    return grown;
+}
+
+/* The source type renderer may include spaces in constructed signatures;
+ * compare canonical alias-resolved/substituted names without those spaces.
+ * Do not use the lossy C suffix as the source type identity. */
+static bool
+transpiler_specialization_source_names_same(const char *left, const char *right)
+{
+    for (;;) {
+        while (*left == ' ') left++;
+        while (*right == ' ') right++;
+        if (*left != *right) return false;
+        if (*left == '\0') return true;
+        left++;
+        right++;
+    }
+}
+
+static bool
+transpiler_option_runtime_predefined(const char *name)
+{
+    return strcmp(name, "Int") == 0 || strcmp(name, "Float") == 0
+        || strcmp(name, "Double") == 0 || strcmp(name, "Bool") == 0
+        || strcmp(name, "String") == 0;
+}
+
 void
 ensure_option_specialization_to(TranspilerCtx *ctx, CodeBuf *dst,
                                 const char *inner_type)
@@ -114,8 +171,12 @@ ensure_option_specialization_to(TranspilerCtx *ctx, CodeBuf *dst,
     const char *some_tag;
     const char *none_tag;
     const char *some_field;
+    OptionSpecEntry row = {0};
+    OptionSpecEntry *grown;
+    size_t previous_length;
 
-    if (ctx == NULL || dst == NULL || inner_type == NULL)
+    if (ctx == NULL || dst == NULL || inner_type == NULL
+        || ctx->backend_error != NULL)
         return;
     char inner_alias[256];
     inner_type = transpiler_type_name_resolve_aliases(ctx, inner_type,
@@ -135,46 +196,49 @@ ensure_option_specialization_to(TranspilerCtx *ctx, CodeBuf *dst,
         return;
     }
 
-    if (strcmp(inner_type, "Int") == 0
-        || strcmp(inner_type, "Float") == 0
-        || strcmp(inner_type, "Double") == 0
-        || strcmp(inner_type, "Bool") == 0
-        || strcmp(inner_type, "String") == 0) {
+    if (transpiler_option_runtime_predefined(inner_type))
         return;
-    }
 
     char suffix[128];
-    sanitize_c_suffix(inner_type, suffix, sizeof(suffix));
-
-    for (int i = 0; i < ctx->option_spec_count; i++) {
-        if (strcmp(ctx->option_specs_suffix[i], suffix) == 0)
-            return;
-    }
-    if (ctx->option_spec_count >= 32) {
-        transpiler_set_backend_error(
-            ctx,
-            "too many Option<T> specializations in one translation unit; limit is %d while lowering Option<%s>",
-            32, inner_type);
-        return;
-    }
-
     char ctype_buf[128];
-    if (!transpiler_copy_c_type_or_user_type_name(inner_type, ctype_buf,
-            sizeof(ctype_buf))) {
+    if (!sanitize_c_suffix(inner_type, suffix, sizeof(suffix))
+        || !transpiler_copy_c_type_or_user_type_name(inner_type, ctype_buf,
+            sizeof(ctype_buf))
+        || !transpiler_specialization_copy_spec_name(row.suffix,
+            sizeof(row.suffix), suffix)
+        || !transpiler_specialization_copy_spec_name(row.source_name,
+            sizeof(row.source_name), inner_type)
+        || !transpiler_specialization_copy_spec_name(row.inner_ctype,
+            sizeof(row.inner_ctype), ctype_buf)) {
         transpiler_specialization_spec_name_too_long(ctx, inner_type);
         return;
     }
 
-    if (!transpiler_specialization_copy_spec_name(
-            ctx->option_specs_suffix[ctx->option_spec_count],
-            sizeof(ctx->option_specs_suffix[0]), suffix)
-        || !transpiler_specialization_copy_spec_name(
-            ctx->option_specs_inner_ctype[ctx->option_spec_count],
-            sizeof(ctx->option_specs_inner_ctype[0]), ctype_buf)) {
-        transpiler_specialization_spec_name_too_long(ctx, inner_type);
+    /* A generated type must not collide with an existing runtime ABI name;
+     * e.g. a nominal Int_ is not the runtime Int specialization. */
+    if (transpiler_option_runtime_predefined(suffix)) {
+        transpiler_set_backend_error_with_hints(ctx,
+            PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
+            PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
+            "Option<T> specialization suffix collision: %s and runtime %s",
+            inner_type, suffix);
         return;
     }
-    ctx->option_spec_count++;
+    for (size_t i = 0; i < ctx->option_spec_count; i++) {
+        const OptionSpecEntry *entry = &ctx->option_specs[i];
+        if (strcmp(entry->suffix, suffix) != 0)
+            continue;
+        if (transpiler_specialization_source_names_same(entry->source_name,
+                    row.source_name)
+            && strcmp(entry->inner_ctype, row.inner_ctype) == 0)
+            return;
+        transpiler_set_backend_error_with_hints(ctx,
+            PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
+            PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
+            "Option<T> specialization suffix collision: %s and %s -> %s",
+            entry->source_name, inner_type, suffix);
+        return;
+    }
 
     some_tag = pgy_codegen_match_variant_c_option_tag(PGY_MATCH_VARIANT_SOME);
     none_tag = pgy_codegen_match_variant_c_option_tag(PGY_MATCH_VARIANT_NONE_CTOR);
@@ -185,6 +249,17 @@ ensure_option_specialization_to(TranspilerCtx *ctx, CodeBuf *dst,
         return;
     }
 
+    grown = transpiler_specialization_reserve_one(ctx->option_specs,
+        ctx->option_spec_count, &ctx->option_spec_capacity,
+        sizeof(*ctx->option_specs));
+    if (grown == NULL) {
+        transpiler_set_backend_error(ctx,
+            "cannot allocate Option<T> specialization registry while lowering Option<%s>",
+            inner_type);
+        return;
+    }
+    ctx->option_specs = grown;
+    previous_length = dst->len;
     codebuf_write(dst,
         "\n/* PGY_OPTION_%s */\n"
         "#pragma GCC diagnostic push\n"
@@ -204,6 +279,15 @@ ensure_option_specialization_to(TranspilerCtx *ctx, CodeBuf *dst,
         suffix, some_tag,
         suffix, none_tag,
         suffix, suffix, suffix);
+    /* CodeBuf has a void write interface; failed reserve writes nothing.
+     * Publish the registry row only once the generated declaration exists. */
+    if (dst->len <= previous_length) {
+        transpiler_set_backend_error(ctx,
+            "cannot emit Option<T> specialization while lowering Option<%s>",
+            inner_type);
+        return;
+    }
+    ctx->option_specs[ctx->option_spec_count++] = row;
 }
 
 void

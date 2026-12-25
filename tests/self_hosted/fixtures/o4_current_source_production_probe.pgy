@@ -34,12 +34,16 @@ func Main() -> Int with caps env, io_read {
     if !IsSome(raw_opt) { return 2; }
     let raw: MirMachineLayerAdmittedJsonInput = UnwrapOption(raw_opt);
     if IsSome(raw.current_returned_formal) { return 3; }
+    let vacant: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
+    if !DirectMirReturnedFormalCurrentPayloadIsEmpty(vacant) || DirectMirReturnedFormalCurrentPayloadIsEmpty(packet) { return 15; }
     var raw_joined: Option<DirectMirReturnedFormalCurrentPlan> = None;
     let raw_plan: DirectMirScalarCfgGraphPlan = O4ProductionPlan(raw, raw_joined);
     if IsSome(raw_joined) { return 4; }
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json, machine);
     if !IsSome(admitted_opt) { return 5; }
     var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
+    if MirMachineLayerAttachCurrentReturnedFormal(admitted, json, vacant) ||
+        IsSome(admitted.current_returned_formal) { return 16; }
     if MirMachineLayerAttachCurrentReturnedFormal(admitted, Concat(json, " "), packet) { return 6; }
     // The seed Clone array ABI supports primitive arrays only. Copy the
     // eight scalar fields via the current receipt's existing typed row view.

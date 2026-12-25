@@ -1926,6 +1926,7 @@ $(BASH) -c "if [ -d '$(BUILD_DIR)' ]; then find '$(BUILD_DIR)' -type f \( -name 
 endef
 ALL_DEP_FILES = $(ALL_BUILD_OBJECTS:.o=.d) $(BUILD_DIR)/tests/readonly_map_query_fact_phase_unit.d $(BUILD_DIR)/tests/flow_rows_check_memo_unit.d $(BUILD_DIR)/tests/flow_closure_worklist_unit.d $(BUILD_DIR)/tests/collection_owned_local_transition_unit.d
 ALL_DEP_FILES += $(LANDING_ALLOC_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/tests/ownership_landing_allocation_unit.d
+ALL_DEP_FILES += $(BUILD_DIR)/tests/native_option_registry_context.d $(BUILD_DIR)/tests/native_option_specialization_allocation_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/module_source_snapshot_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/driver_diag_identity_unit.d
 ifeq ($(LLVM_ENABLED),1)
@@ -2454,7 +2455,27 @@ test-semantic: $(SEMANTIC_TEST) operator-overload-rules-test
 	@echo "=== Semantic Analyzer Test ==="
 	PGY_SEMPERF_VERIFY_CLASSIFY_MEMO=1 $(call pgy_run_native,$(SEMANTIC_TEST))
 
-test-transpile: $(TRANSPILE_TEST)
+# Test-only native registry/context object substitutions. Follow the
+# ownership_landing_allocation_unit architecture, without production switches.
+OPTION_ALLOC_REPLACED_OBJECTS = $(BUILD_DIR)/codegen/c/transpiler_context.o $(BUILD_DIR)/codegen/c/transpiler_specialization_registry.o
+
+$(BUILD_DIR)/tests/native_option_registry_context.o: $(SRC_DIR)/codegen/c/transpiler_context.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dmalloc=pgy_option_test_malloc -Drealloc=pgy_option_test_realloc -Dfree=pgy_option_test_free -c $< -o $@
+
+$(BUILD_DIR)/tests/native_option_specialization_allocation_unit.o: tests/backend/native_option_specialization_allocation_unit.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -I$(SRC_DIR) -c $< -o $@
+
+$(BIN_DIR)/native_option_specialization_allocation_unit$(EXEEXT): $(filter-out $(OPTION_ALLOC_REPLACED_OBJECTS),$(FRONTEND_OBJECTS)) $(BUILD_DIR)/tests/native_option_registry_context.o $(BUILD_DIR)/tests/native_option_specialization_allocation_unit.o | $(BIN_DIR)
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(call pgy_link,$(LDFLAGS_LLVM) $(THREAD_LINK_LIB) -lm)
+
+.PHONY: native-option-specialization-allocation-test
+native-option-specialization-allocation-test: $(BIN_DIR)/native_option_specialization_allocation_unit$(EXEEXT)
+	$(call pgy_run_native,$(BIN_DIR)/native_option_specialization_allocation_unit$(EXEEXT))
+
+test-transpile: $(TRANSPILE_TEST) native-option-specialization-allocation-test
 	@echo "=== C Backend Test ==="
 	@$(call pgy_mkdir_p,$(abspath $(BUILD_DIR)/tmp))
 	PGY_TEST_TMPDIR="$(abspath $(BUILD_DIR)/tmp)" $(call pgy_run_native,$(TRANSPILE_TEST))
@@ -2836,7 +2857,7 @@ ASAN_PGY       ?= $(ASAN_BIN_DIR)/pgy$(EXEEXT)
 # the use-after-free the singleton registry bug produced, and the shape pgy-lsp
 # runs in. test_mir also crosses the DIR destruction boundary before validating
 # and serializing MIR, so borrowed cross-stage identity strings are observable.
-ASAN_UNIT_BATTERIES ?= test_air test_semantic test_parser test_mir ownership_landing_allocation_unit
+ASAN_UNIT_BATTERIES ?= test_air test_semantic test_parser test_mir ownership_landing_allocation_unit native_option_specialization_allocation_unit
 ASAN_UNIT_BINARIES  := $(addprefix $(ASAN_BIN_DIR)/,$(addsuffix $(EXEEXT),$(ASAN_UNIT_BATTERIES)))
 
 # TSan is a separate instrumentation lane. It cannot be combined with ASan,

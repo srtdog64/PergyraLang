@@ -37,7 +37,7 @@ subject DriverSourceLlvmIntentExecution {
             );
             return false;
         }
-        var returned_formal: Option<DirectMirReturnedFormalCurrentPayload> = None;
+        var returned_formal: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
         var current_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
         let source_admission: DriverSourceMirPayloadAdmission =
             DriverSourceMirProducePayloadAdmittedWithBacking(

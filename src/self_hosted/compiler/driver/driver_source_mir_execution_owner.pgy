@@ -64,9 +64,9 @@ func DriverSourceMirProducePayloadAdmittedWithBacking(
     source_path: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     request: DriverSourceMirRequest, inout current: SelfMirRequiredMapBackingProjection,
-    inout returned_formal: Option<DirectMirReturnedFormalCurrentPayload>
+    inout returned_formal: DirectMirReturnedFormalCurrentPayload
 ) -> DriverSourceMirPayloadAdmission with caps io_read {
-    if IsSome(returned_formal) { Die("source MIR requires an empty returned-formal carrier"); }
+    if !DirectMirReturnedFormalCurrentPayloadIsEmpty(returned_formal) { Die("source MIR requires an empty returned-formal carrier"); }
     if current.source_digest != 0 || current.source_graph_count != 0 || current.collection_digest != 0 || ArrayLength(current.rows) != 0 { Die("source MIR requires an empty current backing carrier"); }
     let request_diagnostic: String = DriverSourceMirRequestDiagnostic(
         subject_identity, topology_identity, source_path, request
@@ -99,7 +99,7 @@ func DriverSourceMirProducePayloadAdmittedWithBacking(
         );
     }
     current = SelfMirRequiredMapBackingProjectionOwnedCopy(projection.required_map_backing);
-    returned_formal = Some(DriverSourceReturnedFormalReceiptOrDie(projection, payload));
+    returned_formal = DriverSourceReturnedFormalReceiptOrDie(projection, payload);
     return DriverSourceMirPayloadAdmitted(
         DriverSourceMirPayloadReceipt(
             DriverSourceMirExecutionOutcomeSchema(),
@@ -118,7 +118,7 @@ func DriverSourceMirProducePayloadAdmitted(
     request: DriverSourceMirRequest
 ) -> DriverSourceMirPayloadAdmission with caps io_read {
     var unused_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
-    var unused_returned_formal: Option<DirectMirReturnedFormalCurrentPayload> = None;
+    var unused_returned_formal: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
     return DriverSourceMirProducePayloadAdmittedWithBacking(subject_identity, topology_identity,
         source_path, machine_declaration, request, unused_backing, unused_returned_formal);
 }

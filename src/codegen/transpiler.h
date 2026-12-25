@@ -136,6 +136,15 @@ typedef struct
     char suffix[128];
 } CollectionSpecEntry;
 
+/* One Option specialization owns its canonical source and emitted C names.
+ * The vector is per translation unit, independent of Result/collection. */
+typedef struct
+{
+    char suffix[128];
+    char source_name[256];
+    char inner_ctype[128];
+} OptionSpecEntry;
+
 typedef struct
 {
     char name[128];
@@ -291,9 +300,9 @@ typedef struct
 
     /* Option<T> specializations for user-defined inner types beyond the
      * runtime-predefined Int/Bool/String. Same pattern as Result. */
-    char   option_specs_suffix[32][128];     /* e.g. "Status" */
-    char   option_specs_inner_ctype[32][128];/* e.g. "Status" */
-    int    option_spec_count;
+    OptionSpecEntry *option_specs;
+    size_t option_spec_count;
+    size_t option_spec_capacity;
 
     /* Tuple type specializations. Each entry is a unique set of
      * pergyra-element-type-names (strings), emitted as a C struct:
@@ -335,6 +344,9 @@ typedef struct
     ASTNode *expected_callable_type;
 
     char *backend_error;
+    /* Non-allocating fallback: a diagnostic allocation failure must still
+     * stop every consumer that tests backend_error before publishing. */
+    char backend_error_fallback[96];
     /* Stable diagnostic code attached to backend_error. non-owning; must
      * be a string literal (e.g. "PGY_MIR_UNRESOLVED_LOCAL"). NULL when
      * the failing site has not been assigned a code. Propagated to
