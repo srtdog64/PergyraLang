@@ -1,0 +1,222 @@
+// Robin Hood open-addressed string table: distance stealing, backward-shift
+// deletion, resize/reinsert, and detached owned snapshots.
+func KeyFor(id: Int) -> String {
+    return Concat("key:", ToString(id));
+}
+func Home(id: Int, cap: Int) -> Int {
+    // Deliberately clustered homes and wraparound.
+    return ((id % 5) * 7 + 3) % cap;
+}
+func InitTable(inout keys: Array<String>, inout ids: Array<Int>,
+    inout values: Array<Int>, inout distance: Array<Int>, cap: Int) -> Void {
+    var i: Int = 0;
+    while i < cap {
+        ArrayPushOwnedString(keys, Concat("vacant", ":"));
+        ArrayPush(ids, -1);
+        ArrayPush(values, 0);
+        ArrayPush(distance, -1);
+        i = i + 1;
+    }
+}
+func Find(ref ids: Array<Int>, ref distance: Array<Int>, id: Int) -> Int {
+    let cap: Int = ArrayLength(ids);
+    var at: Int = Home(id, cap);
+    var probe: Int = 0;
+    while probe < cap {
+        if ids[at] == -1 || distance[at] < probe { return -1; }
+        if ids[at] == id { return at; }
+        at = (at + 1) % cap;
+        probe = probe + 1;
+    }
+    return -1;
+}
+// Only new IDs enter Place. Duplicate update is handled by Put.
+func Place(inout keys: Array<String>, inout ids: Array<Int>,
+    inout values: Array<Int>, inout distance: Array<Int>,
+    id: Int, key: String, value: Int) -> Void {
+    let cap: Int = ArrayLength(ids);
+    var pending_id: Int = id;
+    var pending_key: String = Clone(key);
+    var pending_value: Int = value;
+    var pending_distance: Int = 0;
+    var at: Int = Home(id, cap);
+    var steps: Int = 0;
+    while steps < cap {
+        if ids[at] == -1 {
+            ArraySet(keys, at, Clone(pending_key));
+            ArraySet(ids, at, pending_id);
+            ArraySet(values, at, pending_value);
+            ArraySet(distance, at, pending_distance);
+            return;
+        }
+        if distance[at] < pending_distance {
+            let displaced_id: Int = ids[at];
+            let displaced_key: String = Clone(keys[at]);
+            let displaced_value: Int = values[at];
+            let displaced_distance: Int = distance[at];
+            ArraySet(keys, at, Clone(pending_key));
+            ArraySet(ids, at, pending_id);
+            ArraySet(values, at, pending_value);
+            ArraySet(distance, at, pending_distance);
+            pending_id = displaced_id;
+            pending_key = Clone(displaced_key);
+            pending_value = displaced_value;
+            pending_distance = displaced_distance;
+        }
+        at = (at + 1) % cap;
+        pending_distance = pending_distance + 1;
+        steps = steps + 1;
+    }
+    Log(-999);
+}
+func Grow(inout keys: Array<String>, inout ids: Array<Int>,
+    inout values: Array<Int>, inout distance: Array<Int>) -> Void {
+    let old_cap: Int = ArrayLength(ids);
+    var old_keys: Array<String> = [];
+    var old_ids: Array<Int> = [];
+    var old_values: Array<Int> = [];
+    var i: Int = 0;
+    while i < old_cap {
+        if ids[i] != -1 {
+            ArrayPush(old_keys, Clone(keys[i]));
+            ArrayPush(old_ids, ids[i]);
+            ArrayPush(old_values, values[i]);
+        }
+        ArraySet(keys, i, Concat("vacant", ":"));
+        ArraySet(ids, i, -1);
+        ArraySet(values, i, 0);
+        ArraySet(distance, i, -1);
+        i = i + 1;
+    }
+    // Preserve the caller descriptor and extend its backing in place.
+    // All detached old key copies stay live across table growth.
+    InitTable(keys, ids, values, distance, old_cap);
+    i = 0;
+    while i < ArrayLength(old_ids) {
+        Place(keys, ids, values, distance, old_ids[i], old_keys[i], old_values[i]);
+        i = i + 1;
+    }
+}
+func Put(inout keys: Array<String>, inout ids: Array<Int>,
+    inout values: Array<Int>, inout distance: Array<Int>,
+    inout live: Int, id: Int, value: Int) -> Void {
+    let existing: Int = Find(ids, distance, id);
+    if existing >= 0 { ArraySet(values, existing, value); return; }
+    if (live + 1) * 4 > ArrayLength(ids) * 3 { Grow(keys, ids, values, distance); }
+    let key: String = KeyFor(id);
+    Place(keys, ids, values, distance, id, key, value);
+    live = live + 1;
+}
+func Erase(inout keys: Array<String>, inout ids: Array<Int>,
+    inout values: Array<Int>, inout distance: Array<Int>,
+    inout live: Int, id: Int) -> Int {
+    var hole: Int = Find(ids, distance, id);
+    if hole < 0 { return 0; }
+    let cap: Int = ArrayLength(ids);
+    var at: Int = (hole + 1) % cap;
+    while ids[at] != -1 && distance[at] > 0 {
+        let moving_key: String = Clone(keys[at]);
+        ArraySet(keys, hole, Clone(moving_key));
+        ArraySet(ids, hole, ids[at]);
+        ArraySet(values, hole, values[at]);
+        ArraySet(distance, hole, distance[at] - 1);
+        hole = at;
+        at = (at + 1) % cap;
+    }
+    ArraySet(keys, hole, Concat("vacant", ":"));
+    ArraySet(ids, hole, -1);
+    ArraySet(values, hole, 0);
+    ArraySet(distance, hole, -1);
+    live = live - 1;
+    return 1;
+}
+func Check(ref keys: Array<String>, ref ids: Array<Int>,
+    ref values: Array<Int>, ref distance: Array<Int>, live: Int) -> Int {
+    let cap: Int = ArrayLength(ids);
+    if ArrayLength(keys)!=cap || ArrayLength(values)!=cap || ArrayLength(distance)!=cap { return 0; }
+    var seen: Int = 0;
+    var at: Int = 0;
+    while at < cap {
+        if ids[at] == -1 {
+            if distance[at] != -1 { return 0; }
+        } else {
+            let home: Int = Home(ids[at], cap);
+            if distance[at] != (at-home+cap)%cap { return 0; }
+            if Find(ids,distance,ids[at]) != at { return 0; }
+            let expected_key: String = KeyFor(ids[at]);
+            if keys[at] != expected_key { return 0; }
+            seen = seen + 1;
+        }
+        at = at + 1;
+    }
+    if seen == live { return 1; }
+    return 0;
+}
+func Main() -> Void {
+    var keys: Array<String> = [];
+    var ids: Array<Int> = [];
+    var values: Array<Int> = [];
+    var distance: Array<Int> = [];
+    var live: Int = 0;
+    InitTable(keys,ids,values,distance,8);
+    var id: Int = 0;
+    while id < 64 {
+        Put(keys,ids,values,distance,live,id,id*3+7);
+        id = id + 1;
+    }
+    let before: Int = Check(keys,ids,values,distance,live);
+    let snapshot: String = Clone(keys[Find(ids,distance,17)]);
+    var removed: Int = 0;
+    id = 0;
+    while id < 64 {
+        removed = removed + Erase(keys,ids,values,distance,live,id);
+        id = id + 3;
+    }
+    removed = removed + Erase(keys,ids,values,distance,live,17);
+    let duplicate: Int = Erase(keys,ids,values,distance,live,17);
+    var absent: Int = 0;
+    id = 0;
+    while id < 64 {
+        if Find(ids,distance,id)<0 { absent = absent + 1; }
+        id = id + 1;
+    }
+    let after_delete: Int = Check(keys,ids,values,distance,live);
+    id = 0;
+    while id < 64 {
+        Put(keys,ids,values,distance,live,id,id*5+1);
+        id = id + 3;
+    }
+    Put(keys,ids,values,distance,live,17,777);
+    id = 0;
+    while id < 64 {
+        Put(keys,ids,values,distance,live,id,1000+id);
+        id = id + 2;
+    }
+    var sum: Int = 0;
+    var matches: Int = 0;
+    id = 0;
+    while id < 64 {
+        let slot: Int = Find(ids,distance,id);
+        var expected: Int = id*3+7;
+        if id%2==0 { expected = 1000+id; }
+        else if id==17 { expected = 777; }
+        else if id%3==0 { expected = id*5+1; }
+        if slot>=0 {
+            sum = sum + values[slot];
+            if values[slot] == expected { matches = matches + 1; }
+        }
+        id = id + 1;
+    }
+    Log(ArrayLength(ids));
+    Log(live);
+    Log(removed);
+    Log(duplicate);
+    Log(absent);
+    Log(before);
+    Log(after_delete);
+    Log(Check(keys,ids,values,distance,live));
+    Log(matches);
+    Log(sum);
+    Log(snapshot == "key:17");
+    Log(Find(ids,distance,101)==-1);
+}

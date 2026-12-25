@@ -1,0 +1,98 @@
+// Undirected Tarjan low link with paired edge IDs, including parallel edges.
+// Adjacency is built in O(V+E), DFS scans each directed edge once.
+func CutDfs(
+    u: Int, parent_edge: Int, ref head: Array<Int>, ref to: Array<Int>,
+    ref next: Array<Int>, inout disc: Array<Int>, inout low: Array<Int>,
+    inout cut: Array<Int>, inout timer: Int, inout bridge_count: Int
+) -> Void {
+    timer = timer + 1;
+    ArraySet(disc, u, timer);
+    ArraySet(low, u, timer);
+    var children: Int = 0;
+    var e: Int = head[u];
+    while e != -1 {
+        // Both directed entries of an undirected edge share e / 2.
+        if e / 2 != parent_edge {
+            let v: Int = to[e];
+            if disc[v] == 0 {
+                children = children + 1;
+                CutDfs(v, e / 2, head, to, next, disc, low, cut, timer, bridge_count);
+                if low[v] < low[u] { ArraySet(low, u, low[v]); }
+                if low[v] > disc[u] { bridge_count = bridge_count + 1; }
+                if parent_edge != -1 && low[v] >= disc[u] { ArraySet(cut, u, 1); }
+            } else {
+                if disc[v] < low[u] { ArraySet(low, u, disc[v]); }
+            }
+        }
+        e = next[e];
+    }
+    if parent_edge == -1 && children > 1 { ArraySet(cut, u, 1); }
+}
+
+func ReportCuts(n: Int, ref a: Array<Int>, ref b: Array<Int>) -> Void {
+    var head: Array<Int> = [];
+    var to: Array<Int> = [];
+    var next: Array<Int> = [];
+    var disc: Array<Int> = [];
+    var low: Array<Int> = [];
+    var cut: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(head, -1);
+        ArrayPush(disc, 0);
+        ArrayPush(low, 0);
+        ArrayPush(cut, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(a) {
+        let u: Int = a[i];
+        let v: Int = b[i];
+        let p: Int = ArrayLength(to);
+        ArrayPush(to, v);
+        ArrayPush(next, head[u]);
+        ArraySet(head, u, p);
+        let q: Int = ArrayLength(to);
+        ArrayPush(to, u);
+        ArrayPush(next, head[v]);
+        ArraySet(head, v, q);
+        i = i + 1;
+    }
+    var timer: Int = 0;
+    var bridges: Int = 0;
+    i = 0;
+    while i < n {
+        if disc[i] == 0 {
+            CutDfs(i, -1, head, to, next, disc, low, cut, timer, bridges);
+        }
+        i = i + 1;
+    }
+    var cuts: Int = 0;
+    var cut_sum: Int = 0;
+    i = 0;
+    while i < n {
+        if cut[i] == 1 {
+            cuts = cuts + 1;
+            cut_sum = cut_sum + i + 1;
+        }
+        i = i + 1;
+    }
+    Log(bridges);
+    Log(cuts);
+    Log(cut_sum);
+}
+
+func Main() -> Void {
+    // Triangle plus bridge, parallel pair, final leaf, disconnected pair, isolated node.
+    let a: Array<Int> = [0,1,2,2,3,3,4,6];
+    let b: Array<Int> = [1,2,0,3,4,4,5,7];
+    ReportCuts(9, a, b);
+    // Tree including DFS root articulation.
+    let c: Array<Int> = [0,0,0,3,3];
+    let d: Array<Int> = [1,2,3,4,5];
+    ReportCuts(6, c, d);
+    // Cycle with no cuts or bridges.
+    let e: Array<Int> = [0,1,2,3];
+    let f: Array<Int> = [1,2,3,0];
+    ReportCuts(4, e, f);
+}

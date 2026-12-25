@@ -1,5 +1,5 @@
 // prints 1
-// leaves 260/2
+// Independently owned storage retires on exit.
 struct Inner {
     ids: Array<Int>;
     name: String;

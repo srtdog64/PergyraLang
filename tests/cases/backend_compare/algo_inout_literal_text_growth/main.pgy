@@ -1,0 +1,17 @@
+// Literal String is read only; the caller owns the array grown in the callee.
+func Grow(text: String, inout rows: Array<Int>) -> Int {
+    let n: Int = StringLength(text);
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(rows, CharCode(text, n, i));
+        i = i + 1;
+    }
+    return ArrayLength(rows);
+}
+func Main() -> Void {
+    var rows: Array<Int> = [];
+    Log(Grow("abba", rows));
+    Log(rows[0]);
+    Log(rows[2]);
+    Log(rows[3]);
+}

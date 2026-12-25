@@ -1,0 +1,171 @@
+// Persistent sparse segment tree with reference-counted physical slots.
+// An owned child edge is transferred into each fresh parent; shared edges
+// retain once. Physical slot generation invalidates retired handles.
+struct VersionMeta { indices: Array<Int>; label: String; }
+struct Journal { meta: VersionMeta; }
+
+func RetainNode(inout counts: Array<Int>, node: Int) -> Void {
+    if node >= 0 { ArraySet(counts, node, counts[node] + 1); }
+}
+func ValueAt(ref sums: Array<Int>, node: Int) -> Int {
+    if node < 0 { return 0; }
+    return sums[node];
+}
+func LeftAt(ref lefts: Array<Int>, node: Int) -> Int {
+    if node < 0 { return -1; }
+    return lefts[node];
+}
+func RightAt(ref rights: Array<Int>, node: Int) -> Int {
+    if node < 0 { return -1; }
+    return rights[node];
+}
+func NewNode(inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout sums: Array<Int>, inout counts: Array<Int>,
+    inout generations: Array<Int>, inout free_slots: Array<Int>,
+    inout labels: Array<String>, l: Int, r: Int, value: Int, label: String) -> Int {
+    var slot: Int = -1;
+    if ArrayLength(free_slots) > 0 {
+        slot = free_slots[ArrayLength(free_slots) - 1];
+        ArrayPop(free_slots);
+        if counts[slot] != 0 { Log("FAIL reused live slot"); Exit(1); }
+        ArraySet(generations, slot, generations[slot] + 1);
+        ArraySet(lefts, slot, l);
+        ArraySet(rights, slot, r);
+        ArraySet(sums, slot, value);
+        ArraySet(counts, slot, 1);
+        ArraySet(labels, slot, Clone(label));
+    } else {
+        slot = ArrayLength(counts);
+        ArrayPush(lefts, l);
+        ArrayPush(rights, r);
+        ArrayPush(sums, value);
+        ArrayPush(counts, 1);
+        ArrayPush(generations, 1);
+        ArrayPush(labels, Clone(label));
+    }
+    return slot;
+}
+func UpdateVersion(inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout sums: Array<Int>, inout counts: Array<Int>,
+    inout generations: Array<Int>, inout free_slots: Array<Int>,
+    inout labels: Array<String>, old: Int, lo: Int, hi: Int,
+    pos: Int, value: Int, label: String) -> Int {
+    if lo == hi {
+        return NewNode(lefts, rights, sums, counts, generations, free_slots, labels, -1, -1, value, label);
+    }
+    let mid: Int = (lo + hi) / 2;
+    var l: Int = LeftAt(lefts, old);
+    var r: Int = RightAt(rights, old);
+    if pos <= mid {
+        l = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, l, lo, mid, pos, value, label);
+        RetainNode(counts, r);
+    } else {
+        r = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, r, mid + 1, hi, pos, value, label);
+        RetainNode(counts, l);
+    }
+    let total: Int = ValueAt(sums, l) + ValueAt(sums, r);
+    return NewNode(lefts, rights, sums, counts, generations, free_slots, labels, l, r, total, label);
+}
+func QueryVersion(ref lefts: Array<Int>, ref rights: Array<Int>,
+    ref sums: Array<Int>, node: Int, lo: Int, hi: Int, a: Int, b: Int) -> Int {
+    if node < 0 || b < lo || hi < a { return 0; }
+    if a <= lo && hi <= b { return sums[node]; }
+    let mid: Int = (lo + hi) / 2;
+    let l: Int = lefts[node];
+    let r: Int = rights[node];
+    let x: Int = QueryVersion(lefts, rights, sums, l, lo, mid, a, b);
+    let y: Int = QueryVersion(lefts, rights, sums, r, mid + 1, hi, a, b);
+    return x + y;
+}
+func ReleaseNode(ref lefts: Array<Int>, ref rights: Array<Int>,
+    inout counts: Array<Int>, inout free_slots: Array<Int>,
+    inout labels: Array<String>, node: Int) -> Void {
+    if node < 0 { return; }
+    if counts[node] <= 0 { Log("FAIL duplicate release"); Exit(1); }
+    let remaining: Int = counts[node] - 1;
+    ArraySet(counts, node, remaining);
+    if remaining == 0 {
+        let l: Int = lefts[node];
+        let r: Int = rights[node];
+        ReleaseNode(lefts, rights, counts, free_slots, labels, l);
+        ReleaseNode(lefts, rights, counts, free_slots, labels, r);
+        // Retire the old owned text upon logical release, never while live.
+        ArraySet(labels, node, Clone("retired"));
+        ArrayPush(free_slots, node);
+    }
+}
+func HandleLive(ref counts: Array<Int>, ref generations: Array<Int>, node: Int, generation: Int) -> Bool {
+    if node < 0 || node >= ArrayLength(counts) { return false; }
+    return counts[node] > 0 && generations[node] == generation;
+}
+func Main() -> Int {
+    var lefts: Array<Int> = [];
+    var rights: Array<Int> = [];
+    var sums: Array<Int> = [];
+    var counts: Array<Int> = [];
+    var generations: Array<Int> = [];
+    var free_slots: Array<Int> = [];
+    var labels: Array<String> = [];
+    let a: Int = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, -1, 0, 7, 1, 5, "A");
+    let b: Int = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, a, 0, 7, 6, 7, "B");
+    let c: Int = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, b, 0, 7, 1, -2, "C");
+    let qa: Int = QueryVersion(lefts, rights, sums, a, 0, 7, 0, 7);
+    let qb: Int = QueryVersion(lefts, rights, sums, b, 0, 7, 0, 7);
+    let qc: Int = QueryVersion(lefts, rights, sums, c, 0, 7, 0, 7);
+    if qa != 5 || qb != 12 || qc != 5 { Log("FAIL branch persistence"); return 1; }
+    Log(qa); Log(qb); Log(qc);
+    let old_generation: Int = generations[b];
+    let saved_label: String = Clone(labels[b]);
+    ReleaseNode(lefts, rights, counts, free_slots, labels, a);
+    ReleaseNode(lefts, rights, counts, free_slots, labels, b);
+    let d: Int = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, c, 0, 7, 6, 9, "D");
+    if HandleLive(counts, generations, b, old_generation) || generations[b] != old_generation + 1 || labels[b] != "D" || saved_label != "B" { Log("FAIL generation or detached text"); return 2; }
+    if QueryVersion(lefts, rights, sums, c, 0, 7, 0, 7) != 5 || QueryVersion(lefts, rights, sums, d, 0, 7, 0, 7) != 7 { Log("FAIL reused branch"); return 3; }
+    Log(QueryVersion(lefts, rights, sums, d, 0, 7, 0, 7));
+    Log(QueryVersion(lefts, rights, sums, d, 0, 7, 0, 3));
+    Log(saved_label); Log(labels[b]);
+    var branches: Array<Int> = [];
+    var checksum: Int = 0;
+    var i: Int = 0;
+    while i < 32 {
+        let branch: Int = UpdateVersion(lefts, rights, sums, counts, generations, free_slots, labels, d, 0, 7, i % 8, i, "branch");
+        ArrayPush(branches, branch);
+        let observed: Int = QueryVersion(lefts, rights, sums, branch, 0, 7, 0, 7);
+        var expected: Int = 7 + i;
+        if i % 8 == 1 { expected = expected + 2; }
+        if i % 8 == 6 { expected = expected - 9; }
+        if observed != expected { Log("FAIL branch sum"); return 4; }
+        checksum = checksum + observed;
+        i = i + 1;
+    }
+    if checksum != 692 || ArrayLength(counts) != 139 || QueryVersion(lefts, rights, sums, d, 0, 7, 0, 7) != 7 { Log("FAIL arena growth"); return 5; }
+    Log(checksum); Log(ArrayLength(counts));
+    // Deep nested aggregate clone: owner-free metadata, but independently
+    // allocated descriptor and String. Resize copy repeatedly, not original.
+    let original: Journal = Journal(VersionMeta([d, generations[d]], Concat("root", "-D")));
+    var copied: Journal = Clone(original);
+    i = 0;
+    while i < 64 { ArrayPush(copied.meta.indices, i); i = i + 1; }
+    ArraySet(copied.meta.indices, 0, 999);
+    if original.meta.indices[0] != d || ArrayLength(original.meta.indices) != 2 || ArrayLength(copied.meta.indices) != 66 || copied.meta.label != "root-D" { Log("FAIL nested clone"); return 6; }
+    Log(original.meta.indices[0]); Log(ArrayLength(original.meta.indices)); Log(ArrayLength(copied.meta.indices)); Log(copied.meta.label);
+    i = ArrayLength(branches) - 1;
+    while i >= 0 {
+        let branch: Int = branches[i];
+        ReleaseNode(lefts, rights, counts, free_slots, labels, branch);
+        i = i - 1;
+    }
+    ReleaseNode(lefts, rights, counts, free_slots, labels, c);
+    ReleaseNode(lefts, rights, counts, free_slots, labels, d);
+    i = 0;
+    while i < ArrayLength(counts) {
+        if counts[i] != 0 { Log("FAIL leaked logical edge"); return 7; }
+        i = i + 1;
+    }
+    if ArrayLength(free_slots) != ArrayLength(counts) { Log("FAIL free list count"); return 8; }
+    Log(ArrayLength(free_slots));
+    ArrayDropOwnedStrings(labels);
+    Log(saved_label);
+    Log("PERSISTENT_ARENA_OK");
+    return 0;
+}

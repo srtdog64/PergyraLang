@@ -640,6 +640,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   identity from an `Array.Slice` initializer to later Array storage mutation and
   rejects Push/Pop while that borrowed view is live without conflating sibling
   fields of the same root.
+- `src/self_hosted/semantic/ast_collection/ast_collection_forwarded_set_drop_guard_owner.pgy` --
+  Rejects explicit deep drop after an exact forwarded owned-set sink whose
+  concrete incoming actual proof is absent; never issues ownership.
 - `src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy` --
   admission/preparation and caller-owned scratch lifetime boundary. It delegates
   once to the ordered scan, then retires indexed-borrow scratch and continuing-
@@ -653,6 +656,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   a required inout writer and later direct use share the same local identity.
   Consumes existing definition/storage/effect and formal obligation facts;
   no release permission, raw authority or bypass of ordinary Clone replay.
+- `src/self_hosted/semantic/ast_collection/ast_collection_map_payload_initializer_copy_owner.pgy` --
+  Bounded caller-initializer copy selection for a verified single ref getter
+  returning a String from one known map backing, followed by a mutation of
+  that backing and an immutable held read. The ordered map loan scan and
+  existing canonical Clone projection retain authority.
 - `src/self_hosted/semantic/ast_collection/ast_collection_loop_member_borrowed_store_owner.pgy` --
   Exact negative proof of a shallow literal store immediately joining a
   required owned-push call in the same loop, for the same member-move
@@ -4898,10 +4906,28 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   and fresh literal Array<Int> local births. Joins source binding identities to
   admitted canonical rows and selects the existing shared GraphPlan/lifetime
   emitter; no raw claim, release recipe, or legacy retry on claimed refusal.
+- `src/self_hosted/compiler/driver/driver_source_plain_int_array_literal_text_owner.pgy` --
+  Verifies literal-only String actuals and borrow-only builtin observations by
+  sealed source call/argument/formal identities for the fresh Int-array route.
+  No raw authority or retirement recipe.
 - `src/self_hosted/compiler/driver/driver_source_plain_int_array_canonical_owner.pgy` --
   Replays the exact source array births and immutable static String local
   pairs against the canonical routine/binding inventory. Checks ordinary
   types and declaration-only storage, without granting raw MIR authority.
+- `src/self_hosted/compiler/driver/driver_source_scalar_only_route_owner.pgy` --
+  Current-source scope for ordinary Int/Bool functions with exact routine,
+  parameter and local identities; no array, String, raw or generic authority.
+- `src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy` --
+  Replays exact scalar source identities and the existing direct control-flow
+  route claim; the direct GraphPlan retains execution authority.
+- `src/self_hosted/compiler/driver/driver_source_map_copy_route_owner.pgy` --
+  Private source scope reuses the selected typed map loan clone witness;
+  it issues no raw MIR authority.
+- `src/self_hosted/compiler/driver/driver_source_map_copy_graph_owner.pgy` --
+  Replays the exact canonical call graph, clone ledger and ordered SSA uses.
+- `src/self_hosted/compiler/driver/driver_source_map_copy_canonical_owner.pgy` --
+  Joins the current source map loan witness to the typed canonical graph and
+  existing terminal direct C plan, without allowing legacy fallback.
 - `src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy` --
   terminal C substitution claim owner for direct scalar GraphPlan programs.
   Any admitted collection-ownership row forces this owner to either emit from

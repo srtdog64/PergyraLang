@@ -1,0 +1,77 @@
+// Deterministic strong Miller-Rabin in the bounded positive Int domain n <= 32767.
+// Products of residues fit 32-bit Int; trial division is an independent oracle.
+// Pseudoprimes and Carmichael numbers stress nontrivial witness paths.
+func ModPow(a_in: Int, exp_in: Int, n: Int) -> Int {
+    var a: Int = a_in % n;
+    var exp: Int = exp_in;
+    var value: Int = 1;
+    while exp > 0 {
+        if exp % 2 == 1 { value = (value * a) % n; }
+        a = (a * a) % n;
+        exp = exp / 2;
+    }
+    return value;
+}
+
+func IsWitness(base: Int, n: Int, d: Int, s: Int) -> Bool {
+    if base % n == 0 { return false; }
+    var x: Int = ModPow(base, d, n);
+    if x == 1 || x == n - 1 { return false; }
+    var r: Int = 1;
+    while r < s {
+        x = (x * x) % n;
+        if x == n - 1 { return false; }
+        if x == 1 { return true; }
+        r = r + 1;
+    }
+    return true;
+}
+
+func PrimeFlag(n: Int) -> Int {
+    if n < 2 { return 0; }
+    if n == 2 { return 1; }
+    if n % 2 == 0 { return 0; }
+    var d: Int = n - 1;
+    var s: Int = 0;
+    while d % 2 == 0 {
+        d = d / 2;
+        s = s + 1;
+    }
+    let bases: Array<Int> = [2, 3, 5, 7, 11];
+    var i: Int = 0;
+    while i < ArrayLength(bases) {
+        if IsWitness(bases[i], n, d, s) { return 0; }
+        i = i + 1;
+    }
+    return 1;
+}
+
+func TrialFlag(n: Int) -> Int {
+    if n < 2 { return 0; }
+    var d: Int = 2;
+    while d * d <= n {
+        if n % d == 0 { return 0; }
+        d = d + 1;
+    }
+    return 1;
+}
+
+func Main() -> Void {
+    let cases: Array<Int> = [0, 1, 2, 3, 4, 341, 561, 1105, 1729, 2047, 7919, 32749, 32719, 32767];
+    var i: Int = 0;
+    while i < ArrayLength(cases) {
+        Log(PrimeFlag(cases[i]));
+        i = i + 1;
+    }
+    var count: Int = 0;
+    var mismatches: Int = 0;
+    var n: Int = 0;
+    while n <= 1000 {
+        let result: Int = PrimeFlag(n);
+        count = count + result;
+        if result != TrialFlag(n) { mismatches = mismatches + 1; }
+        n = n + 1;
+    }
+    Log(count);
+    Log(mismatches);
+}

@@ -1,0 +1,108 @@
+// A typed local record Clone with later primitive member mutation needs the
+// canonical direct lifetime consumer rather than reconstructed AST cleanup.
+import "../../semantic/ast_artifact_verdict_owner.pgy";
+import "../../semantic/ast_body_type_bundle_schema_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_ownership_identity_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_constructor_handoff_owner.pgy";
+import "../../semantic/ast_nominal_constructor_lookup_owner.pgy";
+
+func DriverRung2LegacyPrimitiveCloneLocal(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref body: SemanticAstBodyTypeBundle,
+    function_id: Int, site: Int, leaf: Int) -> SemanticAstLocalBindingIdentity {
+    let identity: SemanticExpressionBindingIdentityFact =
+        SemanticExpressionGraphBindingIdentity(analysis.expression_surfaces.expression_graph, leaf);
+    if !identity.ok || identity.kind != SemanticExpressionBindingNone() ||
+        identity.syntax_id != 0 || identity.has_ordinal { return SemanticAstLocalBindingIdentityUnresolved(); }
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact, analysis.local_bindings, body.initializer_types.inferred_type_names,
+        function_id, site, analysis.expression_surfaces.expression_graph, leaf);
+    if !binding.ok || binding.function_node_id != function_id || binding.row < 0 ||
+        binding.row >= ArrayLength(body.initializer_types.node_ids) ||
+        binding.row >= ArrayLength(body.initializer_types.verified) ||
+        body.initializer_types.node_ids[binding.row] != binding.declaration_node_id ||
+        body.initializer_types.verified[binding.row] != 1 ||
+        analysis.local_bindings.binding_kinds[binding.row] != SemanticAstLocalBindingKindNormal() {
+        return SemanticAstLocalBindingIdentityUnresolved();
+    }
+    return binding;
+}
+
+func DriverRung2LegacyPrimitiveCloneBirth(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref body: SemanticAstBodyTypeBundle,
+    ref binding: SemanticAstLocalBindingIdentity, site: Int) -> Bool {
+    if !SemanticAstCollectionStatementFollows(artifact, binding.declaration_node_id,
+        site, binding.function_node_id) { return false; }
+    let initializer: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        analysis.expression_surfaces, binding.declaration_node_id, AstExpressionLaneValue());
+    if !IsSome(initializer) { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+        analysis.expression_surfaces.expression_graph, UnwrapOption(initializer));
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 ||
+        ArrayLength(call.generic_actual_type_names) != 0 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(analysis.expression_surfaces.expression_graph,
+            call.call_node, "Clone") { return false; }
+    let original: SemanticAstLocalBindingIdentity = DriverRung2LegacyPrimitiveCloneLocal(
+        artifact, analysis, body, binding.function_node_id, binding.declaration_node_id, call.argument_nodes[0]);
+    return original.ok && original.declaration_node_id != binding.declaration_node_id &&
+        original.type_name == binding.type_name;
+}
+
+func DriverRung2LegacyPrimitiveMemberCloneAt(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref body: SemanticAstBodyTypeBundle,
+    function_id: Int, site: Int, root: Int) -> Bool {
+    var reversed_fields: Array<Int> = [];
+    var leaf: Int = root;
+    var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(
+        analysis.expression_surfaces.expression_graph, leaf);
+    while member.ok && ArrayLength(reversed_fields) < 64 {
+        ArrayPush(reversed_fields, member.member_node);
+        leaf = member.receiver_node;
+        member = SemanticMemberAccessViewFromGraph(analysis.expression_surfaces.expression_graph, leaf);
+    }
+    if member.ok || ArrayLength(reversed_fields) == 0 { return false; }
+    let binding: SemanticAstLocalBindingIdentity = DriverRung2LegacyPrimitiveCloneLocal(
+        artifact, analysis, body, function_id, site, leaf);
+    if !binding.ok { return false; }
+    var field_type: String = binding.type_name;
+    var field_index: Int = ArrayLength(reversed_fields) - 1;
+    while field_index >= 0 {
+        let owner: Option<Int> = SemanticAstNominalConstructorIndexForName(analysis.constructors, field_type);
+        let name: Option<String> = SemanticExpressionGraphNodeText(
+            analysis.expression_surfaces.expression_graph, reversed_fields[field_index]);
+        if !IsSome(owner) || !IsSome(name) ||
+            analysis.constructors.nominal_kinds[UnwrapOption(owner)] != "struct" { return false; }
+        let field: Option<Int> = SemanticAstNominalConstructorFieldRowForName(
+            analysis.constructors, UnwrapOption(owner), UnwrapOption(name));
+        if !IsSome(field) || UnwrapOption(field) >= ArrayLength(analysis.constructors.field_source_syntax_ids) ||
+            UnwrapOption(field) >= ArrayLength(analysis.constructors.param_type_names) ||
+            analysis.constructors.field_source_syntax_ids[UnwrapOption(field)] <= 0 { return false; }
+        field_type = Concat("", analysis.constructors.param_type_names[UnwrapOption(field)]);
+        field_index = field_index - 1;
+    }
+    if field_type != "Array<Int>" && field_type != "Array<Bool>" { return false; }
+    return DriverRung2LegacyPrimitiveCloneBirth(artifact, analysis, body, binding, site);
+}
+
+func DriverRung2LegacyPrimitiveMemberCloneRequired(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref body: SemanticAstBodyTypeBundle) -> Bool {
+    if !body.verdict.ok || !body.statement_types.ok || !body.initializer_types.ok ||
+        !analysis.constructors.ok || !analysis.local_bindings.ok ||
+        !analysis.expression_surfaces.ok { return false; }
+    var row: Int = 0;
+    while row < ArrayLength(body.statement_types.node_ids) {
+        let site: Int = body.statement_types.node_ids[row];
+        let kind: Int = body.statement_types.kind_tags[row];
+        if body.statement_types.verified[row] == 1 &&
+            (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArraySetStmtTag() ||
+             kind == TypedAstKindArrayPopStmtTag()) {
+            let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(analysis.expression_surfaces, site);
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                analysis.expression_surfaces, site, AstExpressionLaneAtom());
+            if IsSome(surface) && IsSome(root) &&
+                DriverRung2LegacyPrimitiveMemberCloneAt(artifact, analysis, body,
+                    analysis.expression_surfaces.function_node_ids[UnwrapOption(surface)], site, UnwrapOption(root)) { return true; }
+        }
+        row = row + 1;
+    }
+    return false;
+}

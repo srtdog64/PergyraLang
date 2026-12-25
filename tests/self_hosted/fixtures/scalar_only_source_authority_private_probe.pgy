@@ -1,0 +1,68 @@
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_returned_formal_receipt_owner.pgy";
+import "../../../src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
+func ScalarProbeCopy(ref values: Array<Int>) -> Array<Int> {
+    var copied: Array<Int> = [];
+    var at: Int = 0;
+    while at < ArrayLength(values) { ArrayPush(copied,values[at]); at = at + 1; }
+    return copied;
+}
+func ScalarProbeMutated(ref scope: DriverSourceScalarOnlyScope, mode: Int) -> DriverSourceScalarOnlyScope {
+    var rs: Array<Int> = ScalarProbeCopy(scope.routines);
+    var ps: Array<Int> = ScalarProbeCopy(scope.parameters);
+    var ls: Array<Int> = ScalarProbeCopy(scope.locals);
+    if mode == 0 { ArraySet(rs,0,rs[0]+1); }
+    if mode == 1 { ArraySet(ps,2,ps[2]+1); }
+    if mode == 2 { ArraySet(ls,1,ls[1]+1); }
+    if mode == 3 {
+        ArraySet(ls,3,ls[0]); ArraySet(ls,4,ls[1]); ArraySet(ls,5,ls[2]);
+    }
+    return DriverSourceScalarOnlyScope(scope.source_digest,scope.artifact_count,rs,ps,ls);
+}
+func ScalarProbeScope(path: String) -> DriverSourceScalarOnlyScope with caps io_read {
+    let art: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(path,false);
+    let initial: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(art,true);
+    let checked: DriverRung2VerifiedFacts = VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(art,initial,false,false,true,true,false);
+    return DriverSourceScalarOnlyScopeFromAnalysis(art,checked.analysis);
+}
+func Main() -> Int with caps env,io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args)!=6 { return 99; }
+    let machine: SelfHostMachineLayerDeclaration = SelfHostMachineLayerDeclarationFromPath(args[2]);
+    if !SelfHostMachineLayerDeclarationReady(machine){return 1;}
+    let expected: Bool = ToInt(args[4]) == 1;
+    let art: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0],false);
+    let initial: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(art,true);
+    let checked: DriverRung2VerifiedFacts = VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(art,initial,false,false,true,true,false);
+    let scope: DriverSourceScalarOnlyScope = DriverSourceScalarOnlyScopeFromAnalysis(art,checked.analysis);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(art,checked,machine,false,false,true);
+    let json: String = DriverRung2MirProjectionJson(projection,false);
+    if json != ReadFile(args[3]) { return 2; }
+    let raw: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine);
+    if !IsSome(raw){return 3;}
+    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(raw);
+    if IsSome(admitted.current_returned_formal)||DriverSourceScalarOnlyClaimed(admitted,scope){return 4;}
+    let packet: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection,json);
+    if ArrayLength(packet.origins.rows)!=ToInt(args[5]){return 5;}
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted,projection.required_map_backing)||!MirMachineLayerAttachCurrentReturnedFormal(admitted,json,packet){return 6;}
+    let boundary: SelfMirCurrentProjectionBoundary = SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,boundary){return 7;}
+    if DriverSourceScalarOnlyClaimed(admitted,scope)!=expected {return 8;}
+    if expected {
+        let foreign: DriverSourceScalarOnlyScope = ScalarProbeScope(args[1]);
+        if foreign.source_digest<=0||foreign.source_digest==scope.source_digest||DriverSourceScalarOnlyClaimed(admitted,foreign){return 9;}
+        if ArrayLength(scope.routines)<3||ArrayLength(scope.parameters)<5||ArrayLength(scope.locals)<6{return 10;}
+        var mode: Int = 0;
+        while mode<4 {
+            let changed: DriverSourceScalarOnlyScope = ScalarProbeMutated(scope,mode);
+            if DriverSourceScalarOnlyClaimed(admitted,changed){return 11;}
+            mode=mode+1;
+        }
+        if !DriverSourceScalarOnlyClaimed(admitted,scope){return 12;}
+    }
+    Log("SCALAR_SOURCE_RAW_PAIR_OK");
+    Log(expected);
+    Log(ArrayLength(packet.origins.rows));
+    return 0;
+}

@@ -3,6 +3,7 @@
 // identity enter the existing direct MIR route; a direct refusal is terminal.
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 import "driver_pipeline_owner.pgy";
+import "driver_rung2_legacy_primitive_member_clone_owner.pgy";
 import "../../semantic/ast_artifact_verdict_owner.pgy";
 import "../../semantic/ast_body_type_bundle_schema_owner.pgy";
 import "../../semantic/ast_collection/ast_collection_constructor_storage_escape_owner.pgy";
@@ -200,7 +201,8 @@ func DriverRung2LegacyKeptCollectionEmitIfRequired(
     ref body: SemanticAstBodyTypeBundle, ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact, observe_pressure: Bool
 ) -> Option<CompilerEmissionArtifact> {
-    if !DriverRung2LegacyKeptCollectionRouteRequired(artifact, analysis, body) { return None; }
+    if !DriverRung2LegacyPrimitiveMemberCloneRequired(artifact, analysis, body) &&
+        !DriverRung2LegacyKeptCollectionRouteRequired(artifact, analysis, body) { return None; }
     let guarded: CompilerEmissionOutcome = CompileAdmittedDirectMirForTargetObserved(admitted, target, observe_pressure);
     var result: Option<CompilerEmissionArtifact> = None;
     match guarded {

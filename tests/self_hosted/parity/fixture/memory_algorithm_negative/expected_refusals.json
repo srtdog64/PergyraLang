@@ -1,0 +1,26 @@
+[
+  {
+    "source": "persistent_explicit_drop_invalid.pgy",
+    "sha256": "5bb2e9572ede68cfd82bdc1c8b2de4a4134746ba88380d2d63ae8cb636420d3e",
+    "native_expected": "ArrayDropOwnedStrings requires preserved array storage; a prior call may retain or rebind the descriptor",
+    "selfhost_expected": "unproved_forwarded_owned_set_deep_drop",
+    "native_error_count": 1,
+    "selfhost_code": "borrow_boundary_escape"
+  },
+  {
+    "source": "robinhood_rebind_unproved_invalid.pgy",
+    "sha256": "4ab47dcc791d36086de8d85ca563627a0b5670f3dc8c6758866434a16d7b229d",
+    "native_expected": "Array argument call requires preserved array storage; a prior call may retain or rebind the descriptor",
+    "selfhost_expected": "unproved_inout_copy_entry",
+    "native_error_count": 14,
+    "selfhost_code": "borrow_boundary_escape"
+  },
+  {
+    "source": "forwarded_set_drop.pgy",
+    "sha256": "616fdd521daedbf2dd0fb7d1ba83d28b9477e875b4e266e0867f09e08e142ac3",
+    "native_expected": "ArrayDropOwnedStrings requires preserved array storage; a prior call may retain or rebind the descriptor",
+    "native_error_count": 1,
+    "selfhost_code": "borrow_boundary_escape",
+    "selfhost_expected": "unproved_forwarded_owned_set_deep_drop"
+  }
+]

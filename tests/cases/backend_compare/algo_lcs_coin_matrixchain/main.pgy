@@ -1,0 +1,127 @@
+// LCS row DP; unbounded coin change (combinations and minimum); matrix-chain DP.
+func Lcs(ref a: Array<Int>, ref b: Array<Int>) -> Int {
+    let n: Int = ArrayLength(a);
+    let m: Int = ArrayLength(b);
+    let stride: Int = m + 1;
+    var dp: Array<Int> = [];
+    var k: Int = 0;
+    while k < (n + 1) * stride {
+        ArrayPush(dp, 0);
+        k = k + 1;
+    }
+    var i: Int = 1;
+    while i <= n {
+        var j: Int = 1;
+        while j <= m {
+            var best: Int = dp[(i - 1) * stride + j];
+            let left: Int = dp[i * stride + j - 1];
+            if left > best { best = left; }
+            if a[i - 1] == b[j - 1] {
+                best = dp[(i - 1) * stride + j - 1] + 1;
+            }
+            ArraySet(dp, i * stride + j, best);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return dp[n * stride + m];
+}
+
+func CoinWays(ref coins: Array<Int>, amount: Int) -> Int {
+    var dp: Array<Int> = [1];
+    var t: Int = 1;
+    while t <= amount {
+        ArrayPush(dp, 0);
+        t = t + 1;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(coins) {
+        let c: Int = coins[i];
+        t = c;
+        while t <= amount {
+            ArraySet(dp, t, dp[t] + dp[t - c]);
+            t = t + 1;
+        }
+        i = i + 1;
+    }
+    return dp[amount];
+}
+
+func CoinMin(ref coins: Array<Int>, amount: Int) -> Int {
+    let inf: Int = amount + 1;
+    var dp: Array<Int> = [0];
+    var t: Int = 1;
+    while t <= amount {
+        ArrayPush(dp, inf);
+        t = t + 1;
+    }
+    t = 1;
+    while t <= amount {
+        var i: Int = 0;
+        while i < ArrayLength(coins) {
+            let c: Int = coins[i];
+            if c <= t {
+                let cand: Int = dp[t - c] + 1;
+                if cand < dp[t] { ArraySet(dp, t, cand); }
+            }
+            i = i + 1;
+        }
+        t = t + 1;
+    }
+    if dp[amount] == inf { return -1; }
+    return dp[amount];
+}
+
+func MatrixChain(ref dimensions: Array<Int>) -> Int {
+    let n: Int = ArrayLength(dimensions) - 1;
+    if n <= 1 { return 0; }
+    var dp: Array<Int> = [];
+    var k: Int = 0;
+    while k < n * n {
+        ArrayPush(dp, 0);
+        k = k + 1;
+    }
+    var len: Int = 2;
+    while len <= n {
+        var i: Int = 0;
+        while i + len <= n {
+            let j: Int = i + len - 1;
+            var best: Int = 1000000000;
+            var split: Int = i;
+            while split < j {
+                let cand: Int = dp[i * n + split] + dp[(split + 1) * n + j]
+                    + dimensions[i] * dimensions[split + 1] * dimensions[j + 1];
+                if cand < best { best = cand; }
+                split = split + 1;
+            }
+            ArraySet(dp, i * n + j, best);
+            i = i + 1;
+        }
+        len = len + 1;
+    }
+    return dp[n - 1];
+}
+
+func Main() -> Void {
+    let a: Array<Int> = [1,2,3,2,4,1,2];
+    let b: Array<Int> = [2,4,3,1,2,1];
+    let c: Array<Int> = [7,7,7];
+    let d: Array<Int> = [7,7];
+    let e: Array<Int> = [];
+    Log(Lcs(a, b));
+    Log(Lcs(c, d));
+    Log(Lcs(e, b));
+    let coins: Array<Int> = [1,3,4];
+    let impossible: Array<Int> = [4,6];
+    Log(CoinWays(coins, 6));
+    Log(CoinMin(coins, 6));
+    Log(CoinWays(impossible, 7));
+    Log(CoinMin(impossible, 7));
+    Log(CoinWays(coins, 0));
+    let dims: Array<Int> = [30,35,15,5,10,20,25];
+    let dims2: Array<Int> = [10,30,5,60];
+    let single: Array<Int> = [4,9];
+    Log(MatrixChain(dims));
+    Log(MatrixChain(dims2));
+    Log(MatrixChain(single));
+}

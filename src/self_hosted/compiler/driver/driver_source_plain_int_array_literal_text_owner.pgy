@@ -1,0 +1,52 @@
+import "../../semantic/ast_string_formal_borrow_owner.pgy";
+// Source-only static text proof, not retirement permission. Every String
+// formal receives a literal at every direct call; every use is a known reader.
+func DriverSourcePlainIntArrayLiteralTextReady(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts) -> Bool {
+    var formals: HashMap<String,Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(signatures.function_node_ids) {
+        var ordinal: Int = 0;
+        while ordinal < signatures.param_counts[row] {
+            let p: Int = signatures.param_starts[row]+ordinal;
+            if signatures.param_types[p] == "String" {
+                if (signatures.param_modes[p]!=0 && signatures.param_modes[p]!=3) ||
+                    !SemanticAstFunctionTextEscapeFree(artifact,signatures,row) { return false; }
+                MapSet(formals,ToString(signatures.param_node_ids[p]),1);
+            }
+            ordinal = ordinal+1;
+        }
+        row = row+1;
+    }
+    if MapSize(formals)==0 { return false; }
+    let count: Int = SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    if !surfaces.expression_graph.ok || !surfaces.expression_graph.arena.shape_ready ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_rows)!=count ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_multiplicities)!=count { return false; }
+    var seen_literal: Bool = false; var node: Int = 0;
+    while node < count {
+        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[node];
+        let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(surfaces.expression_graph,node);
+        let formal: Bool = binding.ok && binding.kind==SemanticExpressionBindingFormalParameter() && MapHas(formals,ToString(binding.syntax_id));
+        if formal || kind==AstExpressionNodeStringLiteral() {
+            if surfaces.expression_graph.arena.consumer_multiplicities[node]!=1 { return false; }
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph,surfaces.expression_graph.arena.consumer_rows[node]);
+            if !edge.ok || edge.argument_node!=node { return false; }
+            if formal {
+                let identity: Option<String> = SemanticAstBuiltinArgumentRetentionIdentityForCall(surfaces,edge.call_node);
+                if edge.ordinal!=0 || !IsSome(identity) || (UnwrapOption(identity)!="STRING_LENGTH" && UnwrapOption(identity)!="CHAR_CODE") { return false; }
+            } else {
+                let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(signatures,surfaces.expression_graph,edge.call_node,edge.ordinal);
+                if !target.ok || !MapHas(formals,ToString(target.syntax_id)) { return false; }
+                seen_literal = true;
+            }
+        } else if kind==AstExpressionNodeCallArgument() {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph,node);
+            if !edge.ok { return false; }
+            let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(signatures,surfaces.expression_graph,edge.call_node,edge.ordinal);
+            if target.ok && MapHas(formals,ToString(target.syntax_id)) && surfaces.expression_graph.arena.topology.node_kinds[edge.argument_node]!=AstExpressionNodeStringLiteral() { return false; }
+        }
+        node = node+1;
+    }
+    return seen_literal;
+}

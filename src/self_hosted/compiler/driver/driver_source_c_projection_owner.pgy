@@ -3,6 +3,8 @@ import "driver_rung2_owner.pgy";
 import "driver_source_returned_formal_receipt_owner.pgy";
 import "driver_source_plain_int_array_route_owner.pgy";
 import "driver_source_plain_int_array_canonical_owner.pgy";
+import "driver_source_scalar_only_canonical_owner.pgy";
+import "driver_source_map_copy_canonical_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
 
@@ -21,6 +23,8 @@ func CompileSourceToCVerified(
     // analysis has only the unsealed call target capture.
     let plain_arrays: DriverSourcePlainIntArrayScope =
         DriverSourcePlainIntArrayScopeFromAnalysis(artifact,verified.analysis);
+    let scalar_only: DriverSourceScalarOnlyScope = DriverSourceScalarOnlyScopeFromAnalysis(artifact,verified.analysis);
+    let map_copy: DriverSourceMapCopyScope = DriverSourceMapCopyScopeFromVerified(artifact,verified);
     let projection: DriverRung2MirProjection =
         DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
             artifact, verified, machine_declaration, false, false, true);
@@ -34,6 +38,11 @@ func CompileSourceToCVerified(
     let boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
     if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,boundary){Die("verified source projection boundary rejected");}
     let target: CompilerTargetProjectionFact = CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection());
+    if map_copy.witness.valid {
+        if !DriverSourceMapCopyClaimed(admitted,map_copy,json) { Die("verified map loan canonical join mismatch"); }
+        return DriverSourcePlainIntArrayEmit(admitted,target);
+    }
+    if DriverSourceScalarOnlyClaimed(admitted,scalar_only) { return DriverSourcePlainIntArrayEmit(admitted,target); }
     if DriverSourcePlainIntArrayClaimed(admitted,plain_arrays) {
         return DriverSourcePlainIntArrayEmit(admitted,target);
     }

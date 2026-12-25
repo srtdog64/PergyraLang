@@ -1,0 +1,6 @@
+func CountText(text: String) -> Int {
+    return StringLength(text);
+}
+func Main() -> Void {
+    Log(7);
+}

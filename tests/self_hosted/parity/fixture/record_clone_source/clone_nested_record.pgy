@@ -1,5 +1,5 @@
 // prints make|a4|3|7|4
-// leaves 42/7
+// leaves 15/3
 struct Inner { a: String; b: Array<Int>; }
 struct Outer { inner: Inner; k: Int; other: Inner; }
 func Make(n: Int) -> Outer { Log("make"); return Outer(Inner(Concat("a", ToString(n)), [n, 2]), n, Inner("lit", [7])); }

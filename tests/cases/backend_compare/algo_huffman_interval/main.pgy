@@ -1,0 +1,114 @@
+// Huffman optimal weighted path cost and greedy interval scheduling.
+// The heap's live prefix contracts on removal; it reuses allocated slots on insertion.
+
+func Swap(inout a: Array<Int>, i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    ArraySet(a, i, a[j]);
+    ArraySet(a, j, t);
+}
+
+func MinSift(inout heap: Array<Int>, pos: Int, count: Int) -> Void {
+    var root: Int = pos;
+    while true {
+        let left: Int = root * 2 + 1;
+        if left >= count { break; }
+        let right: Int = left + 1;
+        var small: Int = left;
+        if right < count && heap[right] < heap[left] { small = right; }
+        if heap[root] <= heap[small] { break; }
+        Swap(heap, root, small);
+        root = small;
+    }
+}
+
+func PopMin(inout heap: Array<Int>, inout count: Int) -> Int {
+    let result: Int = heap[0];
+    count = count - 1;
+    if count > 0 {
+        ArraySet(heap, 0, heap[count]);
+        MinSift(heap, 0, count);
+    }
+    return result;
+}
+
+func InsertMin(inout heap: Array<Int>, inout count: Int, value: Int) -> Void {
+    var pos: Int = count;
+    ArraySet(heap, pos, value);
+    count = count + 1;
+    while pos > 0 {
+        let parent: Int = (pos - 1) / 2;
+        if heap[parent] <= heap[pos] { break; }
+        Swap(heap, pos, parent);
+        pos = parent;
+    }
+}
+
+func HuffmanCost(ref weights: Array<Int>) -> Int {
+    var heap: Array<Int> = [];
+    var i: Int = 0;
+    while i < ArrayLength(weights) {
+        ArrayPush(heap, weights[i]);
+        i = i + 1;
+    }
+    var count: Int = ArrayLength(heap);
+    i = count / 2 - 1;
+    while i >= 0 {
+        MinSift(heap, i, count);
+        i = i - 1;
+    }
+    var cost: Int = 0;
+    while count > 1 {
+        let a: Int = PopMin(heap, count);
+        let b: Int = PopMin(heap, count);
+        let merged: Int = a + b;
+        cost = cost + merged;
+        InsertMin(heap, count, merged);
+    }
+    return cost;
+}
+
+func Schedule(inout starts: Array<Int>, inout ends: Array<Int>) -> Int {
+    // Stable insertion sort by finish time, then greedy selection.
+    var i: Int = 1;
+    while i < ArrayLength(starts) {
+        var j: Int = i;
+        while j > 0 {
+            if ends[j - 1] <= ends[j] { break; }
+            Swap(ends, j - 1, j);
+            Swap(starts, j - 1, j);
+            j = j - 1;
+        }
+        i = i + 1;
+    }
+    var count: Int = 0;
+    var finish: Int = 0;
+    i = 0;
+    while i < ArrayLength(starts) {
+        if count == 0 || starts[i] >= finish {
+            count = count + 1;
+            finish = ends[i];
+        }
+        i = i + 1;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let normal: Array<Int> = [5, 9, 12, 13, 16, 45];
+    let equal: Array<Int> = [1, 1, 1, 1];
+    let singleton: Array<Int> = [9];
+    let no_weights: Array<Int> = [];
+    Log(HuffmanCost(normal));
+    Log(HuffmanCost(equal));
+    Log(HuffmanCost(singleton));
+    Log(HuffmanCost(no_weights));
+    var starts: Array<Int> = [5, 0, 8, 1, 6, 3, 5];
+    var ends: Array<Int> = [9, 6, 9, 4, 10, 5, 7];
+    var adjacent_starts: Array<Int> = [0, -4, 2, -2];
+    var adjacent_ends: Array<Int> = [2, -2, 3, 0];
+    var empty_starts: Array<Int> = [];
+    var empty_ends: Array<Int> = [];
+    Log(Schedule(starts, ends));
+    Log(Schedule(adjacent_starts, adjacent_ends));
+    Log(Schedule(empty_starts, empty_ends));
+}

@@ -1,0 +1,351 @@
+// Deterministic binary buddy arena over indexed storage.
+// Handles encode generation and tree node, never a raw address.
+// The reference audit walks live tree extents and every payload cell.
+func BuddySpan(capacity: Int, node: Int) -> Int {
+    var width: Int = capacity;
+    var cursor: Int = node;
+    while cursor > 1 {
+        width = width / 2;
+        cursor = cursor / 2;
+    }
+    return width;
+}
+
+func BuddyOffset(capacity: Int, node: Int) -> Int {
+    let width: Int = BuddySpan(capacity, node);
+    let first: Int = capacity / width;
+    return (node - first) * width;
+}
+
+func BuddyMax(a: Int, b: Int) -> Int {
+    if a > b { return a; }
+    return b;
+}
+
+func BuddyRefresh(inout states: Array<Int>, inout avail: Array<Int>, capacity: Int, node: Int) -> Void {
+    var parent: Int = node / 2;
+    while parent > 0 {
+        let left: Int = parent * 2;
+        let right: Int = left + 1;
+        if states[left] == 0 && states[right] == 0 {
+            ArraySet(states, parent, 0);
+            ArraySet(avail, parent, BuddySpan(capacity, parent));
+        } else {
+            ArraySet(states, parent, 1);
+            ArraySet(avail, parent, BuddyMax(avail[left], avail[right]));
+        }
+        parent = parent / 2;
+    }
+}
+
+func BuddyAlloc(inout states: Array<Int>, inout avail: Array<Int>, inout generations: Array<Int>, capacity: Int, request: Int) -> Int {
+    if request <= 0 || request > capacity { return -1; }
+    if avail[1] < request { return -1; }
+    var required: Int = 1;
+    while required < request { required = required * 2; }
+    var node: Int = 1;
+    var width: Int = capacity;
+    while width > required {
+        let left: Int = node * 2;
+        let right: Int = left + 1;
+        width = width / 2;
+        if states[node] == 0 {
+            // Reopen children after coalesce without resetting their generations.
+            ArraySet(states, node, 1);
+            ArraySet(states, left, 0);
+            ArraySet(states, right, 0);
+            ArraySet(avail, left, width);
+            ArraySet(avail, right, width);
+        }
+        if avail[left] >= required { node = left; }
+        else { node = right; }
+    }
+    ArraySet(states, node, 2);
+    ArraySet(avail, node, 0);
+    let generation: Int = generations[node] + 1;
+    ArraySet(generations, node, generation);
+    BuddyRefresh(states, avail, capacity, node);
+    return generation * 256 + node;
+}
+
+func BuddyValid(ref states: Array<Int>, ref generations: Array<Int>, handle: Int) -> Bool {
+    if handle < 256 { return false; }
+    let node: Int = handle % 256;
+    if node <= 0 || node >= ArrayLength(states) { return false; }
+    return states[node] == 2 && generations[node] == handle / 256;
+}
+
+func BuddyWrite(ref states: Array<Int>, ref generations: Array<Int>, inout payload: Array<Int>, capacity: Int, handle: Int, stamp: Int) -> Bool {
+    if !BuddyValid(states, generations, handle) { return false; }
+    let node: Int = handle % 256;
+    let width: Int = BuddySpan(capacity, node);
+    let offset: Int = BuddyOffset(capacity, node);
+    var i: Int = 0;
+    while i < width {
+        ArraySet(payload, offset + i, stamp * 100 + i);
+        i = i + 1;
+    }
+    return true;
+}
+
+func BuddyRelease(inout states: Array<Int>, inout avail: Array<Int>, ref generations: Array<Int>, inout payload: Array<Int>, capacity: Int, handle: Int) -> Bool {
+    if !BuddyValid(states, generations, handle) { return false; }
+    let node: Int = handle % 256;
+    let width: Int = BuddySpan(capacity, node);
+    let offset: Int = BuddyOffset(capacity, node);
+    var i: Int = 0;
+    while i < width {
+        ArraySet(payload, offset + i, 0);
+        i = i + 1;
+    }
+    ArraySet(states, node, 0);
+    ArraySet(avail, node, width);
+    BuddyRefresh(states, avail, capacity, node);
+    return true;
+}
+
+// An independent audit, not the buddy tree's allocation decision.
+// Walk exactly the live frontier, then verify every active handle and cell.
+func BuddyAudit(ref states: Array<Int>, ref avail: Array<Int>, ref generations: Array<Int>, ref payload: Array<Int>, ref handles: Array<Int>, ref stamps: Array<Int>, capacity: Int) -> Bool {
+    if ArrayLength(states) != 2 * capacity || ArrayLength(avail) != ArrayLength(states) ||
+        ArrayLength(generations) != ArrayLength(states) || ArrayLength(payload) != capacity ||
+        ArrayLength(handles) != ArrayLength(stamps) { return false; }
+    var frontier: Array<Int> = [1];
+    var cursor: Int = 0;
+    var free_sum: Int = 0;
+    var busy_sum: Int = 0;
+    var largest: Int = 0;
+    while cursor < ArrayLength(frontier) {
+        let node: Int = frontier[cursor];
+        if node <= 0 || node >= ArrayLength(states) { return false; }
+        let width: Int = BuddySpan(capacity, node);
+        if states[node] == 0 {
+            if avail[node] != width { return false; }
+            free_sum = free_sum + width;
+            largest = BuddyMax(largest, width);
+        } else if states[node] == 2 {
+            if avail[node] != 0 || generations[node] <= 0 { return false; }
+            busy_sum = busy_sum + width;
+        } else if states[node] == 1 {
+            if width <= 1 { return false; }
+            let left: Int = node * 2;
+            let right: Int = left + 1;
+            if right >= ArrayLength(states) { return false; }
+            if states[left] == 0 && states[right] == 0 { return false; }
+            if avail[node] != BuddyMax(avail[left], avail[right]) { return false; }
+            ArrayPush(frontier, left);
+            ArrayPush(frontier, right);
+        } else { return false; }
+        cursor = cursor + 1;
+    }
+    if free_sum + busy_sum != capacity || largest != avail[1] { return false; }
+
+    var seen: Array<Int> = [];
+    var cell: Int = 0;
+    while cell < capacity { ArrayPush(seen, 0); cell = cell + 1; }
+    var covered: Int = 0;
+    var slot: Int = 0;
+    while slot < ArrayLength(handles) {
+        let handle: Int = handles[slot];
+        if handle != -1 {
+            if !BuddyValid(states, generations, handle) { return false; }
+            let node: Int = handle % 256;
+            let width: Int = BuddySpan(capacity, node);
+            let offset: Int = BuddyOffset(capacity, node);
+            if offset < 0 || offset + width > capacity { return false; }
+            var i: Int = 0;
+            while i < width {
+                let position: Int = offset + i;
+                if seen[position] != 0 || payload[position] != stamps[slot] * 100 + i { return false; }
+                ArraySet(seen, position, 1);
+                covered = covered + 1;
+                i = i + 1;
+            }
+        }
+        slot = slot + 1;
+    }
+    if covered != busy_sum { return false; }
+    cell = 0;
+    while cell < capacity {
+        if seen[cell] == 0 && payload[cell] != 0 { return false; }
+        cell = cell + 1;
+    }
+    return true;
+}
+
+func BuddyExpect(inout errors: Int, passed: Bool) -> Void {
+    if !passed { errors = errors + 1; }
+}
+
+func BuddyUsed(ref payload: Array<Int>) -> Int {
+    var count: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(payload) {
+        if payload[i] != 0 { count = count + 1; }
+        i = i + 1;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let capacity: Int = 64;
+    var states: Array<Int> = [];
+    var avail: Array<Int> = [];
+    var generations: Array<Int> = [];
+    var payload: Array<Int> = [];
+    var handles: Array<Int> = [];
+    var stamps: Array<Int> = [];
+    var errors: Int = 0;
+    ArrayPush(states, 0);
+    ArrayPush(avail, 0);
+    ArrayPush(generations, 0);
+    var i: Int = 1;
+    while i < capacity * 2 {
+        ArrayPush(states, 0);
+        ArrayPush(avail, BuddySpan(capacity, i));
+        ArrayPush(generations, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < capacity { ArrayPush(payload, 0); i = i + 1; }
+    BuddyExpect(errors, BuddyAlloc(states, avail, generations, capacity, 0) == -1);
+    BuddyExpect(errors, BuddyAlloc(states, avail, generations, capacity, 65) == -1);
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, -1));
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, 384));
+
+    // Fill the complete arena, then leave 32 free cells in four isolated holes.
+    i = 0;
+    while i < 8 {
+        let handle: Int = BuddyAlloc(states, avail, generations, capacity, 8);
+        BuddyExpect(errors, handle == 264 + i);
+        ArrayPush(handles, handle);
+        ArrayPush(stamps, i + 1);
+        BuddyExpect(errors, BuddyWrite(states, generations, payload, capacity, handle, i + 1));
+        i = i + 1;
+    }
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, handles, stamps, capacity));
+    BuddyExpect(errors, BuddyAlloc(states, avail, generations, capacity, 1) == -1);
+    let stale: Int = handles[0];
+    i = 0;
+    while i < 8 {
+        BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, handles[i]));
+        ArraySet(handles, i, -1);
+        i = i + 2;
+    }
+    BuddyExpect(errors, BuddyUsed(payload) == 32);
+    BuddyExpect(errors, avail[1] == 8);
+    let fragmented: Int = BuddyAlloc(states, avail, generations, capacity, 16);
+    BuddyExpect(errors, fragmented == -1);
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, stale));
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, handles, stamps, capacity));
+    Log(avail[1]);
+    Log(fragmented);
+
+    // Coalesce one exact buddy pair; request 9 must occupy its 16-cell block.
+    BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, handles[1]));
+    ArraySet(handles, 1, -1);
+    let merged: Int = BuddyAlloc(states, avail, generations, capacity, 9);
+    BuddyExpect(errors, merged == 260);
+    ArrayPush(handles, merged);
+    ArrayPush(stamps, 9);
+    BuddyExpect(errors, BuddyWrite(states, generations, payload, capacity, merged, 9));
+    BuddyExpect(errors, !BuddyWrite(states, generations, payload, capacity, stale, 99));
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, handles, stamps, capacity));
+    Log(merged);
+    i = 0;
+    while i < ArrayLength(handles) {
+        if handles[i] >= 0 {
+            BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, handles[i]));
+            ArraySet(handles, i, -1);
+        }
+        i = i + 1;
+    }
+    BuddyExpect(errors, avail[1] == capacity);
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, handles, stamps, capacity));
+
+    // Same physical node, different generation; stale/forged handles must fail.
+    let whole: Int = BuddyAlloc(states, avail, generations, capacity, capacity);
+    BuddyExpect(errors, whole == 257);
+    BuddyExpect(errors, BuddyWrite(states, generations, payload, capacity, whole, 10));
+    BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, whole));
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, whole));
+    let whole_again: Int = BuddyAlloc(states, avail, generations, capacity, capacity);
+    BuddyExpect(errors, whole_again == 513);
+    BuddyExpect(errors, BuddyWrite(states, generations, payload, capacity, whole_again, 11));
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, whole));
+    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, whole_again + 256));
+    BuddyExpect(errors, !BuddyWrite(states, generations, payload, capacity, whole, 99));
+    ArrayPush(handles, whole_again);
+    ArrayPush(stamps, 11);
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, handles, stamps, capacity));
+    BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, whole_again));
+    ArraySet(handles, ArrayLength(handles) - 1, -1);
+    Log(whole);
+    Log(whole_again);
+
+    // Deterministic pressure: 96 mixed size requests, circular active-slot
+    // retirement, metadata generations reused, history arrays grow repeatedly.
+    var history: Array<Int> = [];
+    var history_stamps: Array<Int> = [];
+    var success: Int = 0;
+    var failed: Int = 0;
+    var retired: Int = 0;
+    var checksum: Int = 0;
+    var high_water: Int = 0;
+    var step: Int = 0;
+    while step < 96 {
+        let length: Int = ArrayLength(history);
+        if length > 0 && step % 3 != 0 {
+            var slot: Int = (step * 7 + 3) % length;
+            var scanned: Int = 0;
+            while scanned < length {
+                if history[slot] >= 0 {
+                    let old: Int = history[slot];
+                    BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, old));
+                    ArraySet(history, slot, -1);
+                    BuddyExpect(errors, !BuddyRelease(states, avail, generations, payload, capacity, old));
+                    retired = retired + 1;
+                    break;
+                }
+                slot = (slot + 1) % length;
+                scanned = scanned + 1;
+            }
+        }
+        let request: Int = 1 + (step * 7 + 3) % 19;
+        let handle: Int = BuddyAlloc(states, avail, generations, capacity, request);
+        ArrayPush(history, handle);
+        ArrayPush(history_stamps, 20 + step);
+        if handle >= 0 {
+            success = success + 1;
+            checksum = checksum + handle;
+            BuddyExpect(errors, BuddyWrite(states, generations, payload, capacity, handle, 20 + step));
+        } else { failed = failed + 1; }
+        high_water = BuddyMax(high_water, BuddyUsed(payload));
+        BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, history, history_stamps, capacity));
+        step = step + 1;
+    }
+    var final_live: Int = 0;
+    i = 0;
+    while i < ArrayLength(history) {
+        if history[i] >= 0 {
+            final_live = final_live + 1;
+            BuddyExpect(errors, BuddyRelease(states, avail, generations, payload, capacity, history[i]));
+            ArraySet(history, i, -1);
+            retired = retired + 1;
+        }
+        i = i + 1;
+    }
+    BuddyExpect(errors, BuddyAudit(states, avail, generations, payload, history, history_stamps, capacity));
+    BuddyExpect(errors, success + failed == 96 && retired == success);
+    BuddyExpect(errors, avail[1] == capacity && BuddyUsed(payload) == 0);
+
+    Log(success);
+    Log(failed);
+    Log(retired);
+    Log(checksum);
+    Log(high_water);
+    Log(final_live);
+    Log(avail[1]);
+    Log(BuddyUsed(payload));
+    Log(errors);
+}

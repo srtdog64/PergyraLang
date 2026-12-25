@@ -11,9 +11,10 @@
 # - A member initializer copied before growth carries the Clone at its
 #   exact MIR expression. Default C applies it and runs under ASan, and
 #   direct LLVM copies the record and runs it.
-# - A pooled String that escapes or is read after destruction, a String
-#   element read after its Array was handed to `own`, and a loan held while
-#   its map changes are refused on both legs with no artifact.
+# - A pooled String that escapes or is read after destruction and a String
+#   element read after its Array was handed to `own` are refused on both legs.
+# - The exact straight-line map getter loan now lands a compiler Clone
+#   before mutation; unsupported aliased, looping and remove loans still refuse.
 # - Neighbours that share nothing still compile and run on both legs.
 # - A member store of a scalar names no storage, so the scalar local is not
 #   another holder of the grown record (direct LLVM used to refuse it). A
@@ -129,19 +130,34 @@ func Pick(i: Int) -> Int {
 }
 func Main() -> Int { Print(ToString(Pick(1))); return 0; }
 EOF
-# A String a callee returns from the map it is handed lends that map; the
-# map changes while Main still holds it.
-cat >"$WORK_DIR/map_loan_mutated.pgy" <<'EOF'
-func ReadValue(ref values: HashMap<String, String>) -> String { return MapGet(values, "key"); }
-func Main() -> Int {
-    var values: HashMap<String, String> = MapNew();
-    MapSet(values, "key", Concat("a", "b"));
-    let held: String = ReadValue(values);
-    MapSet(values, "key", Concat("c", "d"));
-    Print(held);
-    return 0;
+# The exact straight-line map getter loan is a pinned snapshot regression.
+# Keep the original fixture bytes, not a hand-written explicit Clone.
+MAP_FIXTURE="$ROOT_DIR/tests/self_hosted/parity/fixture/map_payload_copy/original.pgy"
+cp "$MAP_FIXTURE" "$WORK_DIR/map_loan_mutated.pgy"
+printf 'ab' >"$WORK_DIR/map_loan_mutated.expected"
+# The source claim must not cover structural changes in the getter's caller.
+# Preserve previously verified negative controls with the same loan origin.
+python3 - "$WORK_DIR" <<'PYMAP'
+import hashlib
+import sys
+from pathlib import Path
+
+work = Path(sys.argv[1])
+original = (work / "map_loan_mutated.pgy").read_bytes()
+assert hashlib.sha256(original).hexdigest() == "9d8f8f8cc035d1437ec71d33b109db848799a35479fe6f15906ec5f7cc6dada4"
+old = b'    MapSet(values, "key", Concat("c", "d"));\n'
+assert original.count(old) == 1
+variants = {
+    "map_loan_alias": (b'    var alias_map: HashMap<String, String> = values;\n'
+                       b'    MapSet(alias_map, "key", Concat("c", "d"));\n'),
+    "map_loan_loop": (b'    var i: Int = 0;\n    while i < 2 {\n'
+                      b'        MapSet(values, "key", Concat("c", "d"));\n'
+                      b'        i = i + 1;\n    }\n'),
 }
-EOF
+for name, replacement in variants.items():
+    (work / (name + ".pgy")).write_bytes(original.replace(old, replacement))
+PYMAP
+cp "$ROOT_DIR/tests/self_hosted/parity/fixture/deferred_read/map_remove.pgy" "$WORK_DIR/map_loan_remove.pgy"
 # Neighbours: an inout grower, a pool text read (also by a borrow-only
 # formal) before its destroy, and a String element read before the hand-off.
 cat >"$WORK_DIR/neighbours.pgy" <<'EOF'
@@ -244,6 +260,83 @@ run() {
         fail "$name output drifted on $backend: $(cat "$WORK_DIR/$name-$backend.run")"
 }
 
+run_map_exact() {
+    local backend="$1" lane="$2"
+    local -a args=()
+    [[ "$lane" != native ]] || args+=(--native-pipeline)
+    local output="$WORK_REL/map_loan_mutated-$lane-$backend.exe"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" "${args[@]}" \
+        "$WORK_REL/map_loan_mutated.pgy" "--backend=$backend" -o "$output") \
+        >"$WORK_DIR/map-$lane-$backend.log" 2>&1 || fail "map $lane $backend did not compile"
+    (cd "$ROOT_DIR" && timeout 30 "$ROOT_DIR/$output") \
+        >"$WORK_DIR/map-$lane-$backend.run" 2>"$WORK_DIR/map-$lane-$backend.err" ||
+        fail "map $lane $backend did not execute"
+    [[ ! -s "$WORK_DIR/map-$lane-$backend.err" ]] || fail "map $lane $backend wrote stderr"
+    cmp -s "$WORK_DIR/map_loan_mutated.expected" "$WORK_DIR/map-$lane-$backend.run" ||
+        fail "map $lane $backend output drifted"
+}
+
+# Both native oracles must execute and agree before any self-host target runs.
+run_map_exact c native
+run_map_exact llvm native
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/map_loan_mutated.pgy" \
+        -o "$WORK_REL/map_loan_mutated.mir.json") >"$WORK_DIR/map-mir.log" 2>&1 ||
+    fail "map loan has no verified canonical MIR"
+python3 - "$WORK_DIR/map_loan_mutated.mir.json" <<'PYMAP'
+import json
+import sys
+
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+routines = doc["routines"]
+assert len(routines) == 2
+caller = next(r for r in routines if r["name"] == "Main")
+getter = next(r for r in routines if r["name"] == "ReadValue")
+ledger = caller["call_handoff"]
+assert ledger["complete"] and ledger["clone_count"] == len(ledger["clones"]) == 1
+assert ledger["class_count"] == ledger["action_count"] == 0
+clone = ledger["clones"][0]
+assert clone["site"] >= 0 and clone["binding_syntax_id"] == 0
+assert clone["callee"] == "" and clone["argument_index"] == -1
+assert all(r["call_handoff"]["clone_count"] == 0 for r in routines if r is not caller)
+rows = [i for b in caller["blocks"] for i in b["instructions"]
+        if i["kind"] == "def" and i.get("arg0") == "held"]
+assert len(rows) == 1 and rows[0]["abi_type_name"] == "String"
+row = rows[0]
+g = row["expr0_graph"]
+nodes = g["nodes"]
+assert len(nodes) == 7 and g["root"] == 6
+outer = nodes[g["root"]]
+assert outer["kind"] == "call_argument"
+callee, inner = nodes[outer["left"]], nodes[outer["right"]]
+assert callee["kind"] == "call" and callee["call_target_kind"] == "direct"
+assert callee["call_target_name"] == "Clone" and callee["call_target_syntax_id"] == 0
+assert callee["runtime_call_abi_id"] == 0 and inner["kind"] == "call_argument"
+get, actual = nodes[inner["left"]], nodes[inner["right"]]
+assert get["kind"] == "call" and get["call_target_kind"] == "direct"
+assert get["call_target_name"] == getter["name"]
+assert get["call_target_syntax_id"] == getter["source_syntax_id"] > 0
+assert actual["kind"] == "leaf" and actual["text"] == "values"
+assert row["uses"] == ["values.1"] and row["expr0"] == "Clone(ReadValue(values))"
+PYMAP
+# A legacy C fallback is not a passing result: source/default/raw bytes must
+# agree for the exact compiler copy, as in the separate strict LSan gate.
+(cd "$ROOT_DIR" && "$DRIVER" --emit-c-artifact-verified "$WORK_REL/map_loan_mutated.pgy" \
+        "$WORK_REL/map-source.c") >"$WORK_DIR/map-source-c.log" 2>&1 || fail "map source C refused"
+(cd "$ROOT_DIR" && "$DRIVER" "$WORK_REL/map_loan_mutated.pgy") \
+        >"$WORK_DIR/map-default.c" 2>"$WORK_DIR/map-default-c.log" || fail "map default C refused"
+(cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend=c "$WORK_REL/map_loan_mutated.mir.json" \
+        -o "$WORK_REL/map-raw.c") >"$WORK_DIR/map-raw-c.log" 2>&1 || fail "map raw C refused"
+(cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$WORK_REL/map_loan_mutated.pgy" \
+        -o "$WORK_REL/map-source.ll") >"$WORK_DIR/map-source-llvm.log" 2>&1 || fail "map source LLVM refused"
+(cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend=llvm "$WORK_REL/map_loan_mutated.mir.json" \
+        -o "$WORK_REL/map-raw.ll") >"$WORK_DIR/map-raw-llvm.log" 2>&1 || fail "map raw LLVM refused"
+[[ -s "$WORK_DIR/map-source.c" && -s "$WORK_DIR/map-source.ll" ]] || fail "map artifacts missing"
+cmp -s "$WORK_DIR/map-source.c" "$WORK_DIR/map-default.c" &&
+    cmp -s "$WORK_DIR/map-source.c" "$WORK_DIR/map-raw.c" &&
+    cmp -s "$WORK_DIR/map-source.ll" "$WORK_DIR/map-raw.ll" || fail "map direct artifacts differ"
+run_map_exact c selfhost
+run_map_exact llvm selfhost
+
 # The copies land on the round-trip C route and on the direct MIR LLVM route.
 run formal_member_grown c
 run formal_member_grown llvm
@@ -298,7 +391,9 @@ for flag in --emit-c --emit-llvm; do
     refuse pool_text_returned "$flag" "$extension" "$LEAVES"
     refuse pool_text_read_after_destroy "$flag" "$extension" "$DESTROYED"
     refuse element_after_own_release "$flag" "$extension" "$RELEASED"
-    refuse map_loan_mutated "$flag" "$extension" "$MAPLOAN"
+    refuse map_loan_alias "$flag" "$extension" "$MAPLOAN"
+    refuse map_loan_loop "$flag" "$extension" "$MAPLOAN"
+    refuse map_loan_remove "$flag" "$extension" "$MAPLOAN"
 done
 run neighbours c
 run neighbours llvm
@@ -309,4 +404,4 @@ refuse array_member_store_grown --emit-llvm ll "$DIRECT"
 refuse field_store_ref_return --emit-llvm ll "$DIRECT"
 refuse copy_other_side_changed --emit-llvm ll "$DIRECT"
 
-echo "[$LABEL] PASS landed=3+3 refused=9+2 admitted=2x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+3+2 refused=13+2 admitted=2x2+1 evidence=$WORK_REL"

@@ -326,6 +326,7 @@ src/self_hosted/compiler/owned_storage_exclusive_take_owner.pgy|60
 src/self_hosted/compiler/owned_record_storage_sharing_owner.pgy|197
 src/self_hosted/compiler/owned_record_held_storage_owner.pgy|73
 src/self_hosted/compiler/owned_record_member_growth_owner.pgy|87
+src/self_hosted/compiler/owned_primitive_member_mutation_owner.pgy|30
 src/self_hosted/compiler/owned_returned_member_growth_owner.pgy|270
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_case_math_builtin_signature_owner.pgy|47
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_case_math_expression_kind_owner.pgy|15
@@ -376,3 +377,4 @@ src/self_hosted/compiler/owned_array_string_literal_clone_temporary_owner.pgy|40
 src/self_hosted/compiler/owned_array_string_literal_clone_spine_owner.pgy|40
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_slice_expression_owner.pgy|270
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_owned_set_owner.pgy|180
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_owned_set_clone_leaf_owner.pgy|45

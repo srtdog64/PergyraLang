@@ -1,5 +1,5 @@
 // prints bye|1|61
-// leaves 256/1
+// Fresh nested array retires at the owning routine exit.
 struct Box {
     items: Array<Int>;
     n: Int;

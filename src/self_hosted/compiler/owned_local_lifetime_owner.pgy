@@ -31,6 +31,7 @@ import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
 import "owned_record_storage_sharing_owner.pgy";
 import "owned_record_member_growth_owner.pgy";
+import "owned_primitive_member_mutation_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
 import "owned_stale_storage_access_owner.pgy";
 import "owned_moved_field_exit_owner.pgy";
@@ -179,7 +180,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 // stored element with backing also needs a transfer recipe.
                 let record_buffer: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(operation_kind) &&
                     (DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) > 0 ||
-                     DirectMirOwnedLocalStorageMode(plan, plan.local_types[left], 0) == 9);
+                     DirectMirOwnedLocalStorageMode(plan, plan.local_types[left], 0) == 9) ||
+                    DirectMirOwnedPrimitiveMemberMutationPreserves(plan, operation, left);
                 if !record_buffer && !(DirectMirScalarProgramLocalArrayMutationKind(operation_kind) &&
                     DirectMirScalarProgramArrayMutationTargetTypeReady(operation_kind, plan.local_types[left])) { blocked[left] = true; }
             }

@@ -1,0 +1,103 @@
+import "driver_source_map_copy_route_owner.pgy";
+import "driver_source_map_copy_graph_owner.pgy";
+import "../../mir_lower/routine_fact_index_owner.pgy";
+import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../direct_mir/direct_mir_routine_signature_fact_owner.pgy";
+
+func DriverSourceMapCopySingleBlock(ref index:MirRoutineFactIndex,count:Int)->Bool {
+    return index.valid && ArrayLength(index.block_reachable)==1 && index.block_reachable[0] && ArrayLength(index.block_instruction_counts)==1 && index.block_instruction_counts[0]==count && ArrayLength(index.instruction_facts.starts)==count && index.instruction_facts.global_start>=0;
+}
+func DriverSourceMapCopySignature(ref signature:DirectMirRoutineSignatureFact)->Bool {
+    return DirectMirRoutineSignatureFactReady(signature)&&signature.kind=="function"&&signature.source_parameter_offset==0&&signature.receiver_carriage=="none"&&!signature.receiver_erased&&!signature.internal_array_retirement;
+}
+func DriverSourceMapCopyLocalIndex(ref index:MirRoutineFactIndex,id:Int,map_value:Bool)->Int {
+    var found:Int=-1; var row:Int=0;
+    while row<ArrayLength(index.source_local_binding_syntax_ids){
+        if index.source_local_binding_syntax_ids[row]==id {
+            if found>=0 || (map_value&&!SemanticAstMapCopyStringMapType(index.source_local_types[row])) || (!map_value&&index.source_local_types[row]!="String"){return -1;}
+            found=row;
+        } row=row+1;
+    }
+    return found;
+}
+func DriverSourceMapCopyGetterReady(ref routines:MirProgramRoutineIndex,ref index:MirRoutineFactIndex,ref signature:DirectMirRoutineSignatureFact,formal_id:Int)->Bool {
+    if !DriverSourceMapCopySignature(signature)||signature.return_type!="String"||signature.param_count!=1||signature.param.source_syntax_id!=formal_id||signature.param.carriage!="readonly-ref"||signature.param.resource!="none"||signature.param.pass_shape!="direct"||signature.param.abi_layout_id!=0||signature.param.abi_required||!SemanticAstMapCopyStringMapType(signature.param.type_name)||signature.param.type_name!=signature.param.abi_type_name||!DriverSourceMapCopySingleBlock(index,1)||index.declared_source_local_count!=0||ArrayLength(index.source_local_types)!=0||ArrayLength(index.collection_ownership_facts.binding_syntax_ids)!=0||!DriverSourceMapCopyLedger(routines,signature.row,-1){return false;}
+    let global_row:Int=index.instruction_facts.global_start;
+    let uses:MirRoutineInstructionUseFacts=BuildMirRoutineInstructionUseFacts(routines,signature.row);
+    if !MirRoutineInstructionUseFactsReady(uses,1)||MirRoutineInstructionUseCountAtGlobal(uses,global_row)!=0||routines.instruction_kinds[global_row]!="return"||routines.instruction_source_types[global_row]!="AST_CALL"||routines.instruction_abi_type_names[global_row]!="String"||index.instruction_facts.results[0]!=""{return false;}
+    let graph:SemanticExpressionGraphFacts=DriverSourceMapCopyGraph(routines,global_row);
+    if !DriverSourceMapCopyBuiltinGraph(graph,6,"MapGet",2){return false;}
+    let spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
+    let formal:SemanticExpressionBindingIdentityFact=SemanticExpressionGraphBindingIdentity(graph,spine.argument_nodes[0]);
+    let text_value:Option<String> = SemanticExpressionGraphNodeText(graph,spine.argument_nodes[0]);
+    return DriverSourceMapCopyNode(graph,spine.argument_nodes[0],AstExpressionNodeLeaf())&&formal.ok&&formal.kind==SemanticExpressionBindingFormalParameter()&&formal.syntax_id==formal_id&&formal.has_ordinal&&formal.ordinal==0&&IsSome(text_value)&&UnwrapOption(text_value)==signature.param.name&&DriverSourceMapCopyNode(graph,spine.argument_nodes[1],AstExpressionNodeStringLiteral());
+}
+func DriverSourceMapCopyCallerReady(ref routines:MirProgramRoutineIndex,ref index:MirRoutineFactIndex,ref signature:DirectMirRoutineSignatureFact,ref proof:SemanticAstMapCopyWitness,ref getter_index:MirRoutineFactIndex,ref getter:DirectMirRoutineSignatureFact)->Bool {
+    if !DriverSourceMapCopySignature(signature)||signature.return_type!="Int"||signature.param_count!=0||!DriverSourceMapCopySingleBlock(index,6)||index.declared_source_local_count!=2||ArrayLength(index.source_local_types)!=2||ArrayLength(index.source_local_names)!=2||ArrayLength(index.source_local_binding_syntax_ids)!=2||ArrayLength(index.collection_ownership_facts.binding_syntax_ids)!=0||!DriverSourceMapCopyLedger(routines,signature.row,proof.clone_site){return false;}
+    let map_row:Int=DriverSourceMapCopyLocalIndex(index,proof.map_binding,true);
+    let held_row:Int=DriverSourceMapCopyLocalIndex(index,proof.held_binding,false);
+    if map_row<0||held_row<0||map_row==held_row{return false;}
+    let map_name:String=index.source_local_names[map_row]; let held_name:String=index.source_local_names[held_row];
+    let map_ssa:String=index.instruction_facts.results[0]; let held_ssa:String=index.instruction_facts.results[2];
+    if map_name==held_name||map_ssa==held_ssa||!MirSsaNameMatches(map_ssa,map_name,false)||!MirSsaNameMatches(held_ssa,held_name,false){return false;}
+    let uses:MirRoutineInstructionUseFacts=BuildMirRoutineInstructionUseFacts(routines,signature.row);
+    if !MirRoutineInstructionUseFactsReady(uses,6){return false;}
+    let base:Int=index.instruction_facts.global_start;
+    var row:Int=0;
+    while row<6 {
+        let global_row:Int=base+row;
+        let kind:String=routines.instruction_kinds[global_row]; let source_kind:String=routines.instruction_source_types[global_row];
+        if row==0||row==2 {
+            if kind!="def"||source_kind!="AST_LET_DECL"{return false;}
+            if row==0 {
+                if index.instruction_facts.names[row]!="mutable-def"||index.instruction_facts.arg0s[row]!=map_name||!SemanticAstMapCopyStringMapType(routines.instruction_abi_type_names[global_row])||MirRoutineInstructionUseCountAtGlobal(uses,global_row)!=0{return false;}
+            } else {
+                if index.instruction_facts.names[row]!="ssa-def"||index.instruction_facts.arg0s[row]!=held_name||routines.instruction_abi_type_names[global_row]!="String"||!DriverSourceMapCopyUse(uses,global_row,map_ssa){return false;}
+            }
+        } else if row==5 {
+            if kind!="return"||source_kind!="AST_IDENTIFIER"||routines.instruction_abi_type_names[global_row]!="Int"||index.instruction_facts.results[row]!=""||MirRoutineInstructionUseCountAtGlobal(uses,global_row)!=0{return false;}
+        } else {
+            if kind!="stmt"||source_kind!="AST_CALL"||index.instruction_facts.results[row]!=""{return false;}
+            if row==4 {if !DriverSourceMapCopyUse(uses,global_row,held_ssa){return false;}}
+            else if !DriverSourceMapCopyUse(uses,global_row,map_ssa){return false;}
+        }
+        row=row+1;
+    }
+    let get_graph:SemanticExpressionGraphFacts=DriverSourceMapCopyGraph(routines,getter_index.instruction_facts.global_start);
+    if !DriverSourceMapCopyBuiltinGraph(get_graph,6,"MapGet",2){return false;}
+    let get_spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(get_graph,get_graph.roots[0]);
+    row=0;
+    while row<6 {
+        let graph:SemanticExpressionGraphFacts=DriverSourceMapCopyGraph(routines,base+row);
+        if row==0 {if !DriverSourceMapCopyBuiltinGraph(graph,2,"MapNew",0){return false;}}
+        else if row==1||row==3 {if !DriverSourceMapCopySetGraph(graph,map_name,get_graph,get_spine.argument_nodes[1]){return false;}}
+        else if row==2 {if !DriverSourceMapCopyCloneGraph(graph,map_name,proof.callee,getter.name){return false;}}
+        else if row==4 {
+            if !DriverSourceMapCopyBuiltinGraph(graph,4,"Print",1){return false;}
+            let print_spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
+            if !DriverSourceMapCopyLocalLeaf(graph,print_spine.argument_nodes[0],held_name){return false;}
+        } else if !DriverSourceMapCopyGraphSize(graph,1)||!DriverSourceMapCopyNode(graph,0,AstExpressionNodeIntegerLiteral()){return false;}
+        row=row+1;
+    }
+    return true;
+}
+func DriverSourceMapCopyClaimed(ref admitted:MirMachineLayerAdmittedJsonInput,ref proof:DriverSourceMapCopyScope,source_json:String)->Bool {
+    if source_json!=admitted.routines.source_json||!proof.witness.valid||proof.digest<=0||proof.artifact_count<=0||proof.graph_count<=0||proof.witness.clone_site<0||proof.witness.clone_site>=proof.graph_count||!IsSome(admitted.current_returned_formal)||!JsonArrayObjectFactTableReady(admitted.document.declarations)||JsonArrayObjectFactCount(admitted.document.declarations)!=0||MirProgramRoutineIndexCount(admitted.routines)!=2{return false;}
+    let current:DirectMirReturnedFormalCurrentPayload=UnwrapOption(admitted.current_returned_formal);
+    if current.json_length!=StringLength(source_json)||current.mir_digest!=0||current.origins.source_digest!=proof.digest||current.artifact_count!=proof.artifact_count||current.origins.source_graph_count!=proof.graph_count||ArrayLength(current.origins.rows)!=0||!DirectMirReturnedFormalCurrentSourceReady(current){return false;}
+    var caller_row:Int=-1; var getter_row:Int=-1; var row:Int=0;
+    while row<2 {
+        let id:String=admitted.routines.source_syntax_ids[row];
+        if id==ToString(proof.witness.caller)&&caller_row<0 {caller_row=row;}
+        else if id==ToString(proof.witness.callee)&&getter_row<0 {getter_row=row;}
+        else {return false;}
+        row=row+1;
+    }
+    if caller_row<0||getter_row<0||caller_row==getter_row{return false;}
+    let getter_index:MirRoutineFactIndex=BuildMirRoutineFactIndex(admitted.routines,getter_row);
+    let getter:DirectMirRoutineSignatureFact=DirectMirRoutineSignatureFactAt(admitted.routines,getter_row,MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines,getter_row,0));
+    if getter.source_syntax_id!=proof.witness.callee||!DriverSourceMapCopyGetterReady(admitted.routines,getter_index,getter,proof.witness.formal){return false;}
+    let caller_index:MirRoutineFactIndex=BuildMirRoutineFactIndex(admitted.routines,caller_row);
+    let caller:DirectMirRoutineSignatureFact=DirectMirRoutineSignatureFactAt(admitted.routines,caller_row,MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines,caller_row,0));
+    return caller.source_syntax_id==proof.witness.caller&&DriverSourceMapCopyCallerReady(admitted.routines,caller_index,caller,proof.witness,getter_index,getter);
+}
