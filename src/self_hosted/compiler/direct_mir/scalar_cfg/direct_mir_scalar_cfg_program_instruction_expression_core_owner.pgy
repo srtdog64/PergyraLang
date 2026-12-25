@@ -21,7 +21,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     graph_field: String, inout use_offset: Int,
     require_all_uses: Bool, expected_type: String, source_root: Int,
-    allow_process_exit_wrapper: Bool
+    allow_process_exit_wrapper: Bool, allow_int_widening: Bool
 ) -> Option<Int> {
     let expression_row: Int = ArrayLength(expressions.graph_starts);
     var lane: Int = -1;
@@ -39,7 +39,7 @@ func DirectMirScalarCfgProgramAppendTypedExpressionCore(
             caller_ordinal, logical_record,
             payload_free_enum, referenced_enum, use_offset,
             require_all_uses && !guarded, expected_type, false, source_root,
-            allow_process_exit_wrapper);
+            allow_process_exit_wrapper, allow_int_widening);
     // The admission may have grown the set before it failed: every exit
     // hands the caller the set it returned, never the stale one.
     if !admission.valid {

@@ -1,10 +1,12 @@
 // Rung-2 canonical MIR fact and JSON sink.
 import "../../mir/required_map_backing_canonical_projection_owner.pgy";
 import "../../mir/program_json_memory_projection.pgy";
+import "../../mir/returned_formal_origin_canonical_projection_owner.pgy";
 
 struct DriverRung2MirProjection {
     facts: SelfMirProgramFacts;
     required_map_backing: SelfMirRequiredMapBackingProjection;
+    returned_formal_origins: Option<SelfMirReturnedFormalOriginProjection>;
 }
 
 func DriverRung2PressureStage(enabled: Bool, stage: String) -> Void {

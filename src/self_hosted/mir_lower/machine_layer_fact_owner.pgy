@@ -8,6 +8,7 @@
 
 import "json_fact_read.pgy";
 import "../mir/required_map_backing_projection_schema_owner.pgy";
+import "../mir/returned_formal_origin_projection_schema_owner.pgy";
 import "domain_topology_fact_owner.pgy";
 import "domain_topology_graph_plan_owner.pgy";
 import "domain_runtime_assignment_fact_owner.pgy";
@@ -53,6 +54,7 @@ struct MirMachineLayerAdmittedJsonInput {
     let intent_execution_plan: MirIntentExecutionPlan;
     let domain_runtime_admission: MirDomainRuntimeAdmittedDocument;
     var current_required_map_backing: SelfMirRequiredMapBackingProjection;
+    var current_returned_formal: Option<DirectMirReturnedFormalCurrentPayload>;
 }
 
 func MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(
@@ -438,7 +440,7 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         machine_declaration, document, domain_topology,
         domain_topology_plan, domain_runtime_assignments,
         domain_runtime_plan, routines, intent_execution_plan,
-        domain_admission, SelfMirRequiredMapBackingProjectionEmpty()
+        domain_admission, SelfMirRequiredMapBackingProjectionEmpty(), None
     ));
 }
 

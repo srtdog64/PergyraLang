@@ -1,0 +1,13 @@
+func Relay(rows: Array<Int>) -> Array<Int> { return rows; }
+func OwnRelay(own rows: Array<Int>) -> Array<Int> { return rows; }
+func Main() -> Int {
+    let rows: Array<Int> = [3];
+    let result: Array<Int> = Relay(rows);
+    Log(result[0]);
+    ArrayDrop(result);
+    let ownRows: Array<Int> = [7];
+    let ownResult: Array<Int> = OwnRelay(ownRows);
+    Log(ownResult[0]);
+    ArrayDrop(ownResult);
+    return 0;
+}

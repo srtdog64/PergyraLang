@@ -1,0 +1,6 @@
+// The routine meets O4 shape; the caller still loses the cleanup recipe.
+func Relay(rows: Array<Int>) -> Array<Int> { return rows; }
+func Main() -> Void {
+    let rows: Array<Int> = [3];
+    Relay(rows);
+}

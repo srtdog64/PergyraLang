@@ -1,0 +1,90 @@
+// Probe the actual shared projection comparison without mutating GraphPlan.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_returned_formal_receipt_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_current_returned_formal_projection_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
+
+func O4ProductionPlan(ref admitted: MirMachineLayerAdmittedJsonInput,
+    inout joined: Option<DirectMirReturnedFormalCurrentPlan>) -> DirectMirScalarCfgGraphPlan {
+    let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
+    let instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
+    if !calls.valid || !instances.valid { Die("O4 probe generic inventory refused"); }
+    let admission: DirectMirScalarProgramRouteAdmission = DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, calls, instances);
+    if !DirectMirScalarProgramRouteAdmissionReady(admission) || !admission.route.claimed { Die("O4 probe route refused"); }
+    let identities: Option<DirectMirReturnedFormalCurrentIdentities> =
+        DirectMirReturnedFormalCurrentCaptureOrDie(admitted, admission.route.routine_instances);
+    let plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, admission.route);
+    joined = DirectMirReturnedFormalCurrentProofOrDie(plan, admitted, identities);
+    return plan;
+}
+func Main() -> Int with caps env, io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args) != 2 { return 99; }
+    let expected: Int = ToInt(args[1]);
+    let machine: SelfHostMachineLayerDeclaration = SelfHostMachineLayerDeclarationEmpty();
+    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0], false);
+    let verified: DriverRung2VerifiedFacts = VerifyArtifactForMirProduction(artifact);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+        artifact, verified, machine, false, false);
+    let json: String = DriverRung2MirProjectionJson(projection, false);
+    let packet: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, json);
+    if ArrayLength(packet.origins.rows) != expected { return 1; }
+    let raw_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json, machine);
+    if !IsSome(raw_opt) { return 2; }
+    let raw: MirMachineLayerAdmittedJsonInput = UnwrapOption(raw_opt);
+    if IsSome(raw.current_returned_formal) { return 3; }
+    var raw_joined: Option<DirectMirReturnedFormalCurrentPlan> = None;
+    let raw_plan: DirectMirScalarCfgGraphPlan = O4ProductionPlan(raw, raw_joined);
+    if IsSome(raw_joined) { return 4; }
+    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json, machine);
+    if !IsSome(admitted_opt) { return 5; }
+    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
+    if MirMachineLayerAttachCurrentReturnedFormal(admitted, Concat(json, " "), packet) { return 6; }
+    // The seed Clone array ABI supports primitive arrays only. Copy the
+    // eight scalar fields via the current receipt's existing typed row view.
+    var wrong_rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    var wrong_index: Int = 0;
+    while wrong_index < ArrayLength(packet.origins.rows) {
+        ArrayPush(wrong_rows, DirectMirReturnedFormalCurrentRowAt(packet.origins, wrong_index));
+        wrong_index = wrong_index + 1;
+    }
+    let wrong: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayload(
+        packet.mir_digest + 1, packet.json_length, packet.artifact_count,
+        SelfMirReturnedFormalOriginProjection(packet.origins.source_digest, packet.origins.source_receipt_digest,
+            packet.origins.source_graph_count, wrong_rows));
+    if MirMachineLayerAttachCurrentReturnedFormal(admitted, json, wrong) { return 7; }
+    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, json, packet) ||
+        !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { return 8; }
+    if MirMachineLayerAttachCurrentReturnedFormal(admitted, json, packet) { return 9; }
+    var current_joined: Option<DirectMirReturnedFormalCurrentPlan> = None;
+    let plan: DirectMirScalarCfgGraphPlan = O4ProductionPlan(admitted, current_joined);
+    if !IsSome(current_joined) { return 10; }
+    let joined: DirectMirReturnedFormalCurrentPlan = UnwrapOption(current_joined);
+    if joined.plan_digest != plan.digest || joined.mir_digest != raw_plan.mir_digest ||
+        joined.source_receipt_digest != packet.origins.source_receipt_digest ||
+        ArrayLength(joined.rows) != expected { return 11; }
+    var raw_exits: Array<Int> = []; var current_exits: Array<Int> = [];
+    var legacy: Array<Int> = DirectMirOwnedResultParameterOrdinals(raw_plan, raw_exits);
+    var current: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, current_exits);
+    DirectMirOwnedFormalRebindResults(raw_plan, legacy); DirectMirOwnedFormalRebindResults(plan, current);
+    if ArrayLength(legacy) != ArrayLength(current) || ArrayLength(raw_exits) != ArrayLength(current_exits) { return 12; }
+    var i: Int = 0;
+    while i < ArrayLength(legacy) {
+        if legacy[i] != current[i] { return 13; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(raw_exits) {
+        if raw_exits[i] != current_exits[i] { return 14; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(joined.rows) {
+        Log("routine=" + ToString(joined.rows[i].routine_id) + " global=" + ToString(joined.rows[i].global_row) +
+            " node=" + ToString(joined.rows[i].normalized_node) + " ordinal=" + ToString(joined.rows[i].ordinal));
+        i = i + 1;
+    }
+    Log("O4 actual production plan current rows=" + ToString(expected) + " legacy unchanged");
+    return 0;
+}

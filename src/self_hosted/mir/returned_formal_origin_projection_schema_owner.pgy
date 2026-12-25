@@ -1,0 +1,24 @@
+// Private in-memory origin carrier. Never serialized into public MIR.
+struct SelfMirReturnedFormalOriginRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let ordinal: Int;
+    let mode: Int;
+    let return_site: Int;
+    let source_leaf: Int;
+    let canonical_instruction: Int;
+    let graph_digest: Int;
+}
+struct SelfMirReturnedFormalOriginProjection {
+    let source_digest: Int;
+    let source_receipt_digest: Int;
+    let source_graph_count: Int;
+    let rows: Array<SelfMirReturnedFormalOriginRow>;
+}
+
+struct DirectMirReturnedFormalCurrentPayload {
+    let mir_digest: Int;
+    let json_length: Int;
+    let artifact_count: Int;
+    let origins: SelfMirReturnedFormalOriginProjection;
+}

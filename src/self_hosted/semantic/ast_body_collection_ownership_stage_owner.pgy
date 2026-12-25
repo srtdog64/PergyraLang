@@ -4,6 +4,7 @@ import "ast_artifact_verdict_owner.pgy";
 import "ast_body_verdict_owner.pgy";
 import "ast_body_flow_verdict_owner.pgy";
 import "ast_collection/ast_collection_ownership_verdict_owner.pgy";
+import "ast_collection/ast_collection_permanent_option_result_guard_owner.pgy";
 import "ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
 
 func SemanticAstBodyCollectionOwnershipStage(
@@ -43,6 +44,8 @@ func SemanticAstBodyCollectionOwnershipStage(
             ownership.syntax_node_id);
         return;
     }
+    body_verdict = SemanticAstPermanentOptionResultGuard(artifact, analysis, initializer_types, ownership.compiler_clone_expression_node_ids);
+    if !body_verdict.ok { return; }
     var graph: SemanticExpressionGraphFacts =
         analysis.expression_surfaces.expression_graph;
     let attached: Bool = SemanticExpressionGraphCompilerCloneLandingsAttach(

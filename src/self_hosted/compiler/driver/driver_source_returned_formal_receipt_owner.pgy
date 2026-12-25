@@ -1,0 +1,17 @@
+// Source-only paired receipt constructor. Called with just-serialized projection.
+import "driver_rung2_mir_projection_owner.pgy";
+import "../../air/mir_cfg_identity_owner.pgy";
+
+func DriverSourceReturnedFormalReceiptOrDie(ref projection: DriverRung2MirProjection,
+    json: String) -> DirectMirReturnedFormalCurrentPayload {
+    if !IsSome(projection.returned_formal_origins) || json == "" {
+        Die("current source returned-formal receipt is missing");
+    }
+    let origins: SelfMirReturnedFormalOriginProjection = UnwrapOption(projection.returned_formal_origins);
+    // Current outside-scope has no authority to grant; avoid hashing huge
+    // payloads twice just to communicate absence of covered rows.
+    var digest: Int = 0;
+    if ArrayLength(origins.rows) > 0 { digest = DirectMirCfgMirDigest(json); }
+    return DirectMirReturnedFormalCurrentPayload(digest, StringLength(json),
+        projection.facts.artifact_node_count, origins);
+}

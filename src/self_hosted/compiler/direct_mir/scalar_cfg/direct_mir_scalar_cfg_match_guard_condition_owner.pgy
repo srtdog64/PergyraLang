@@ -50,7 +50,7 @@ func DirectMirScalarCfgMatchGuardJoin(
         instruction, uses, index, global_row, local_instruction, locals, types, wire,
         local_offset, parameter_types, signature, callables, routine_instances,
         caller_ordinal, logical_record, payload_free_enum, referenced_enum, use_offset,
-        require_all_uses, CompilerAbiLayoutBoolTypeName(), false, -1, false);
+        require_all_uses, CompilerAbiLayoutBoolTypeName(), false, -1, false, false);
     if !admission.valid {
         if !failure.present { failure = admission.failure; }
         expressions = admission.facts;

@@ -48,12 +48,12 @@ func DirectMirScalarCfgProgramAppendDefinition(
             logical_record, payload_free_enum,
             referenced_enum, signature, types.value_types[result]);
     } else {
-        expression_row_opt = DirectMirScalarCfgProgramAppendTypedExpression(
+        expression_row_opt = DirectMirScalarCfgProgramAppendValueBoundaryExpression(
             expressions, failure, instruction, uses, index, global_row, local_instruction,
             locals, types, wire, local_offset, parameter_types, signature,
             callables, routine_instances, caller_ordinal, logical_record,
             payload_free_enum, referenced_enum, 0,
-            types.value_types[result], false);
+            types.value_types[result]);
     }
     if !IsSome(expression_row_opt) {
         return DirectMirScalarCfgProgramDefinitionAdmission(

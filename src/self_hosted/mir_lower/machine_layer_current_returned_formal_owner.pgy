@@ -1,0 +1,113 @@
+// Current source receipt attachment. Raw JSON never issues this sidecar.
+import "machine_layer_fact_owner.pgy";
+import "current_required_map_backing_claim_owner.pgy";
+import "program_sealed_member_read_owner.pgy";
+import "../semantic/ast_returned_formal_origin_fact_owner.pgy";
+import "../air/mir_cfg_identity_owner.pgy";
+
+func DirectMirReturnedFormalCurrentRowAt(ref origins: SelfMirReturnedFormalOriginProjection,
+    i: Int) -> SelfMirReturnedFormalOriginRow {
+    return SelfMirReturnedFormalOriginRow(origins.rows[i].routine_id, origins.rows[i].formal_id,
+        origins.rows[i].ordinal, origins.rows[i].mode, origins.rows[i].return_site,
+        origins.rows[i].source_leaf, origins.rows[i].canonical_instruction, origins.rows[i].graph_digest);
+}
+
+// Reproduce the exact source receipt digest from its projected original rows.
+// The expected digest originates at source admission, never at the wire.
+func DirectMirReturnedFormalCurrentSourceReady(ref packet: DirectMirReturnedFormalCurrentPayload) -> Bool {
+    if packet.origins.source_digest <= 0 || packet.artifact_count <= 0 ||
+        packet.origins.source_receipt_digest <= 0 || packet.origins.source_graph_count < 0 { return false; }
+    var rows: Array<SemanticAstReturnedFormalOriginRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(packet.origins.rows) {
+        let row: SelfMirReturnedFormalOriginRow = DirectMirReturnedFormalCurrentRowAt(packet.origins, i);
+        if row.routine_id <= 0 || row.routine_id >= packet.artifact_count ||
+            row.formal_id <= 0 || row.formal_id >= packet.artifact_count ||
+            row.return_site <= 0 || row.return_site >= packet.artifact_count ||
+            row.source_leaf < 0 || row.source_leaf >= packet.origins.source_graph_count ||
+            row.ordinal != 0 || (row.mode != 0 && row.mode != 2) ||
+            row.canonical_instruction != 0 || row.graph_digest <= 0 { return false; }
+        var j: Int = 0;
+        while j < i {
+            if packet.origins.rows[j].routine_id == row.routine_id ||
+                packet.origins.rows[j].formal_id == row.formal_id ||
+                packet.origins.rows[j].return_site == row.return_site ||
+                packet.origins.rows[j].source_leaf == row.source_leaf { return false; }
+            j = j + 1;
+        }
+        ArrayPush(rows, SemanticAstReturnedFormalOriginRow(row.routine_id, row.formal_id, row.ordinal,
+            row.mode, row.return_site, row.source_leaf));
+        i = i + 1;
+    }
+    let source: SemanticAstReturnedFormalOriginFacts = SemanticAstReturnedFormalOriginFacts(
+        packet.origins.source_digest, packet.artifact_count, packet.origins.source_graph_count, rows);
+    return SemanticAstReturnedFormalOriginFactsDigest(source) == packet.origins.source_receipt_digest;
+}
+
+func DirectMirReturnedFormalCurrentWireKind(ref table: JsonObjectFactTable, field: String, kind: String) -> Bool {
+    let value: Option<String> = JsonObjectFactValueKind(table, field);
+    return IsSome(value) && UnwrapOption(value) == kind;
+}
+
+func DirectMirReturnedFormalCurrentWireGlobal(ref index: MirProgramRoutineIndex,
+    routine: Int, ref row: SelfMirReturnedFormalOriginRow) -> Int {
+    if !MirProgramRoutineIndexRowReady(index, routine) ||
+        index.source_syntax_ids[routine] != ToString(row.routine_id) ||
+        index.routine_block_counts[routine] != 1 { return -1; }
+    let routine_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(index.source_json,
+        index.source_json_extent, index.starts[routine], index.ends[routine]);
+    let params: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(routine_table, "params");
+    if !JsonArrayObjectFactTableReady(params) || JsonArrayObjectFactCount(params) != 1 ||
+        !JsonObjectFactStringFieldEquals(routine_table, "kind", "function") ||
+        !JsonObjectFactStringFieldEquals(routine_table, "receiver_carriage", "none") ||
+        !JsonObjectFactStringFieldEquals(routine_table, "return", "Array<Int>") { return -1; }
+    let formal: JsonObjectFactTable = JsonArrayObjectFactAt(params, 0);
+    var carriage: String = "value"; if row.mode == 2 { carriage = "owner-handle"; }
+    if !MirCurrentBackingWireNumber(formal, "source_syntax_id", row.formal_id) ||
+        !JsonObjectFactStringFieldEquals(formal, "type", "Array<Int>") ||
+        !JsonObjectFactStringFieldEquals(formal, "carriage", carriage) { return -1; }
+    let block: Int = index.routine_block_starts[routine];
+    if index.block_instruction_counts[block] != 1 { return -1; }
+    let global: Int = MirProgramRoutineIndexGlobalInstructionRow(index, routine, 0, 0);
+    if global < 0 || index.instruction_kinds[global] != "return" { return -1; }
+    let op: JsonObjectFactTable = JsonObjectFactTable(true, index.source_json, index.source_json_extent,
+        index.instruction_starts[global], MirProgramInstructionObjectEnd(index, global));
+    if !MirCurrentBackingWireNumber(op, "id", row.canonical_instruction) ||
+        !JsonObjectFactStringFieldEquals(op, "abi_type_name", "Array<Int>") ||
+        !DirectMirReturnedFormalCurrentWireKind(op, "expr1_graph", "null") { return -1; }
+    let graph: JsonObjectFactTable = JsonObjectFactObjectTable(op, "expr0_graph");
+    if !MirCurrentBackingWireNumber(graph, "root", 0) ||
+        !MirCurrentBackingWireNumber(graph, "digest", row.graph_digest) { return -1; }
+    let nodes: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(graph, "nodes");
+    if !JsonArrayObjectFactTableReady(nodes) || JsonArrayObjectFactCount(nodes) != 1 { return -1; }
+    let leaf: JsonObjectFactTable = JsonArrayObjectFactAt(nodes, 0);
+    if !JsonObjectFactStringFieldEquals(leaf, "kind", "leaf") ||
+        !JsonObjectFactStringFieldEquals(leaf, "binding_kind", "formal_parameter") ||
+        !MirCurrentBackingWireNumber(leaf, "binding_syntax_id", row.formal_id) ||
+        !MirCurrentBackingWireNumber(leaf, "binding_ordinal", row.ordinal) ||
+        !DirectMirReturnedFormalCurrentWireKind(leaf, "left", "null") ||
+        !DirectMirReturnedFormalCurrentWireKind(leaf, "right", "null") { return -1; }
+    return global;
+}
+
+func MirMachineLayerAttachCurrentReturnedFormal(inout admitted: MirMachineLayerAdmittedJsonInput,
+    payload: String, ref expected: DirectMirReturnedFormalCurrentPayload) -> Bool {
+    if IsSome(admitted.current_returned_formal) ||
+        payload != admitted.routines.source_json ||
+        expected.json_length != StringLength(payload) ||
+        !DirectMirReturnedFormalCurrentSourceReady(expected) ||
+        (ArrayLength(expected.origins.rows) > 0 && expected.mir_digest != DirectMirCfgMirDigest(payload)) ||
+        (ArrayLength(expected.origins.rows) == 0 && expected.mir_digest != 0) { return false; }
+    // Copy only compact scalar rows, never retain/copy the JSON payload here.
+    var rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(expected.origins.rows) {
+        ArrayPush(rows, DirectMirReturnedFormalCurrentRowAt(expected.origins, i));
+        i = i + 1;
+    }
+    admitted.current_returned_formal = Some(DirectMirReturnedFormalCurrentPayload(
+        expected.mir_digest, expected.json_length, expected.artifact_count,
+        SelfMirReturnedFormalOriginProjection(expected.origins.source_digest, expected.origins.source_receipt_digest,
+            expected.origins.source_graph_count, rows)));
+    return true;
+}
