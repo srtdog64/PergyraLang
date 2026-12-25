@@ -1,0 +1,93 @@
+// String linear scans: Z-function and Manacher odd-length palindromes.
+
+func ZTotal(s: String) -> Int {
+    let n: Int = StringLength(s);
+    var z: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(z, 0); i = i + 1; }
+    var l: Int = 0;
+    var r: Int = 0;
+    i = 1;
+    while i < n {
+        if i <= r {
+            let k: Int = i - l;
+            let bound: Int = r - i + 1;
+            if z[k] < bound { ArraySet(z, i, z[k]); } else { ArraySet(z, i, bound); }
+        }
+        while i + z[i] < n && CharCode(s, n, z[i]) == CharCode(s, n, i + z[i]) {
+            ArraySet(z, i, z[i] + 1);
+        }
+        if i + z[i] - 1 > r { l = i; r = i + z[i] - 1; }
+        i = i + 1;
+    }
+    var total: Int = 0;
+    i = 0;
+    while i < n {
+        total = total + z[i];
+        i = i + 1;
+    }
+    return total;
+}
+
+func ZBest(s: String) -> Int {
+    let n: Int = StringLength(s);
+    var z: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(z, 0); i = i + 1; }
+    var l: Int = 0;
+    var r: Int = 0;
+    i = 1;
+    while i < n {
+        if i <= r {
+            let k: Int = i - l;
+            let bound: Int = r - i + 1;
+            if z[k] < bound { ArraySet(z, i, z[k]); } else { ArraySet(z, i, bound); }
+        }
+        while i + z[i] < n && CharCode(s, n, z[i]) == CharCode(s, n, i + z[i]) {
+            ArraySet(z, i, z[i] + 1);
+        }
+        if i + z[i] - 1 > r { l = i; r = i + z[i] - 1; }
+        i = i + 1;
+    }
+    var best: Int = 0;
+    i = 0;
+    while i < n {
+        if z[i] > best { best = z[i]; }
+        i = i + 1;
+    }
+    return best;
+}
+
+func ManacherOdd(s: String) -> Int {
+    let n: Int = StringLength(s);
+    var p: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(p, 0); i = i + 1; }
+    var l: Int = 0;
+    var r: Int = -1;
+    var best: Int = 0;
+    i = 0;
+    while i < n {
+        var k: Int = 1;
+        if i <= r {
+            let mirror: Int = l + r - i;
+            let bound: Int = r - i + 1;
+            if p[mirror] < bound { k = p[mirror]; } else { k = bound; }
+        }
+        while i - k >= 0 && i + k < n && CharCode(s, n, i - k) == CharCode(s, n, i + k) {
+            k = k + 1;
+        }
+        ArraySet(p, i, k);
+        if i + k - 1 > r { l = i - k + 1; r = i + k - 1; }
+        if 2 * k - 1 > best { best = 2 * k - 1; }
+        i = i + 1;
+    }
+    return best;
+}
+
+func Main() -> Void {
+    Log(ZTotal("aabxaab"));
+    Log(ZBest("aabxaab"));
+    Log(ManacherOdd("abacabad"));
+    Log(ManacherOdd("level"));
+}

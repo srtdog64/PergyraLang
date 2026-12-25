@@ -9,8 +9,8 @@ Checked 2026-12-25 KST; [published revision and CI](main.md),
 
 - PR #10 on the exact tree of `cce152559` passed all 35 PR jobs, including
   codegen and installed-driver fixed-point checks, native oracle, compare
-  shards and strict LSan 28 algorithm + 1 contract. Its separate main push CI
-  is pending. This does not close V1 or prove every program leak-free.
+  shards and strict LSan 28 algorithm + 1 contract. Current external six-test
+  addition `e25cd555` (34 + 1) awaits fresh hosted CI; V1/global leak freedom remain open.
 - Compiler-source-scale LLVM: two PR #8 attempts were killed (137,
   maximum observed HWM 8,270,776 KiB), without an emitted artifact. The
   cause is unconfirmed. PR #9/10 establish no compiler-scale LLVM pass.

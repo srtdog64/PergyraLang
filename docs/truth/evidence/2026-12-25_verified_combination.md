@@ -14,9 +14,11 @@ PR synthetic CI, historical fixed replay, and unpublished candidate tests.
 | [#7](https://github.com/srtdog64/PergyraLang/pull/7) | `24191329` | [51731716151](https://github.com/srtdog64/PergyraLang/actions/runs/51731716151) | 34 success, none skipped |
 | [#8](https://github.com/srtdog64/PergyraLang/pull/8) | `01ad360a9be95ee9226da2f7e0010d2e6c2f6ba3` | [51757201087](https://github.com/srtdog64/PergyraLang/actions/runs/51757201087) | 34 success, none skipped; last fully green main at this check |
 | [#9](https://github.com/srtdog64/PergyraLang/pull/9) | `ceb96d72a9fa78e96e6eb7fe9fe0362a4499ea2b` | [51766895675](https://github.com/srtdog64/PergyraLang/actions/runs/51766895675) | 33 success, macOS capacity cancelled; overall failure |
-| [#10](https://github.com/srtdog64/PergyraLang/pull/10) | `cce152559ae394598c354edc63bfaea356298315` | [51795148961](https://github.com/srtdog64/PergyraLang/actions/runs/51795148961) | pending: 2 success, 3 active (codegen, Windows, Rocq), 1 macOS queued at the latest check |
+| [#10](https://github.com/srtdog64/PergyraLang/pull/10) | `cce152559ae394598c354edc63bfaea356298315` | [51795148961](https://github.com/srtdog64/PergyraLang/actions/runs/51795148961) | 27 success, 7 cancelled (capacity and newer main concurrency), 1 active at the 23:20 check; no code failure inferred |
 
-A capacity cancellation is not a code failure, but is not a fully green push.
+External follow-up `e25cd5552dc6fe3a739b8f1b1779b21202bc2553` (tree `4de6f23273464bdaa59491dfb7aee02fecdb5337`) is the current checked main. Its 14 test-only changes add six registered pairs: BFS/Prim, bracket/RPN, edit-distance/LIS, N-Queens/subset-sum, sieve/modular, and Z/Manacher. The prior 28 registry rows and separate inout contract are unchanged; all 34 source/stdout hashes and local bytes match. Registry SHA-256 `9afa6c0b71825bbe19713fd2083c802d9d6f7237c7bb2c32fcaf804d40b4da8e`. [New main CI 51798719484](https://github.com/srtdog64/PergyraLang/actions/runs/51798719484) is pending; prior run cancellation explicitly cited higher-priority `ci-refs/heads/main` concurrency. Neither cancellation nor the external commit message constitutes hosted 34 + 1 verification.
+
+A capacity or supersession cancellation is not a code failure, but is not a fully green push.
 PR #10 was merged by normal verified merge at 22:51 KST: parents
 `ceb96d72a9fa78e96e6eb7fe9fe0362a4499ea2b` and
 `e3c193a582d40c722b47482a297b21fb44eea1c5`, tested tree
@@ -97,7 +99,7 @@ with SIGKILL/exit 137, maximum observed HWM **8,270,776 KiB**, no artifact.
 Cause not established. PR #9 and #10 do not add a successful full
 compiler-source-scale LLVM artifact. This is not the historical 377 MB
 frozen DRV-2 replay; that replay succeeded at `dd8683aeb`, but no fresh
-frozen replay or whole-corpus census has been recorded for `cce152559`.
+frozen replay or whole-corpus census has been recorded for current `e25cd555`.
 
 The 30 s HOLD is case 2373:
 `tests/cases/raw_view_ownership/node_projection_probe.pgy`, source SHA-256

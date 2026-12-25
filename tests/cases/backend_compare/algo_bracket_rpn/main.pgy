@@ -1,0 +1,56 @@
+// Stack algorithms: bracket nesting depth and reverse Polish expression evaluation.
+
+func BalancedDepth(s: String) -> Int {
+    let n: Int = StringLength(s);
+    var depth: Int = 0;
+    var best: Int = 0;
+    var i: Int = 0;
+    while i < n {
+        let c: Int = CharCode(s, n, i);
+        if c == 40 {
+            depth = depth + 1;
+            if depth > best { best = depth; }
+        } else if c == 41 {
+            depth = depth - 1;
+            if depth < 0 { return -1; }
+        }
+        i = i + 1;
+    }
+    if depth != 0 { return -1; }
+    return best;
+}
+
+func EvalRpn(ref tokens: Array<String>) -> Int {
+    let n: Int = ArrayLength(tokens);
+    var stack: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(stack, 0); i = i + 1; }
+    var sp: Int = 0;
+    i = 0;
+    while i < n {
+        let t: String = tokens[i];
+        if t == "+" || t == "-" || t == "*" || t == "/" {
+            let b: Int = stack[sp - 1];
+            let a: Int = stack[sp - 2];
+            var r: Int = 0;
+            if t == "+" { r = a + b; } else if t == "-" { r = a - b; } else if t == "*" { r = a * b; } else { r = a / b; }
+            ArraySet(stack, sp - 2, r);
+            sp = sp - 1;
+        } else {
+            ArraySet(stack, sp, ToInt(t));
+            sp = sp + 1;
+        }
+        i = i + 1;
+    }
+    return stack[sp - 1];
+}
+
+func Main() -> Void {
+    Log(BalancedDepth("((()())())"));
+    Log(BalancedDepth("(()"));
+    Log(BalancedDepth(")("));
+    let tokens: Array<String> = ["5", "1", "2", "+", "4", "*", "+", "3", "-"];
+    Log(EvalRpn(tokens));
+    let tokens2: Array<String> = ["8", "1", "2", "+", "3", "*"];
+    Log(EvalRpn(tokens2));
+}
