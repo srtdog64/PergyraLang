@@ -1,0 +1,77 @@
+// Greedy algorithms: Huffman merge cost and interval scheduling.
+
+func HuffmanCost(ref weights: Array<Int>) -> Int {
+    let n: Int = ArrayLength(weights);
+    var active: Array<Int> = [];
+    var costs: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(active, 1);
+        ArrayPush(costs, weights[i]);
+        i = i + 1;
+    }
+    var remaining: Int = n;
+    var total: Int = 0;
+    while remaining > 1 {
+        var a: Int = -1;
+        i = 0;
+        while i < ArrayLength(costs) {
+            if active[i] == 1 && (a == -1 || costs[i] < costs[a]) { a = i; }
+            i = i + 1;
+        }
+        ArraySet(active, a, 0);
+        var b: Int = -1;
+        i = 0;
+        while i < ArrayLength(costs) {
+            if active[i] == 1 && (b == -1 || costs[i] < costs[b]) { b = i; }
+            i = i + 1;
+        }
+        ArraySet(active, b, 0);
+        let merged: Int = costs[a] + costs[b];
+        total = total + merged;
+        ArrayPush(costs, merged);
+        ArrayPush(active, 1);
+        remaining = remaining - 1;
+    }
+    return total;
+}
+
+func MaxActivities(ref starts: Array<Int>, ref ends: Array<Int>) -> Int {
+    let n: Int = ArrayLength(starts);
+    var order: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(order, i); i = i + 1; }
+    i = 0;
+    while i < n {
+        var best: Int = i;
+        var j: Int = i + 1;
+        while j < n {
+            if ends[order[j]] < ends[order[best]] { best = j; }
+            j = j + 1;
+        }
+        let tmp: Int = order[i];
+        ArraySet(order, i, order[best]);
+        ArraySet(order, best, tmp);
+        i = i + 1;
+    }
+    var count: Int = 0;
+    var last_end: Int = -1000000000;
+    i = 0;
+    while i < n {
+        let idx: Int = order[i];
+        if starts[idx] >= last_end {
+            count = count + 1;
+            last_end = ends[idx];
+        }
+        i = i + 1;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let weights: Array<Int> = [5, 9, 12, 13, 16, 45];
+    Log(HuffmanCost(weights));
+    let starts: Array<Int> = [1, 3, 0, 5, 8, 5];
+    let ends: Array<Int> = [2, 4, 6, 7, 9, 9];
+    Log(MaxActivities(starts, ends));
+}

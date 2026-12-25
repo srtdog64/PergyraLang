@@ -1,6 +1,6 @@
 # 2026-12-25 — verified combination and remaining scale/ownership gaps
 
-Date of observation: 2026-12-25 KST. This is a run record, not a new V1
+Date of observation: 2026-12-25–26 KST. This is a run record, not a new V1
 closure decision. Exact revision and workflow identities distinguish push CI,
 PR synthetic CI, historical fixed replay, and unpublished candidate tests.
 
@@ -12,11 +12,47 @@ PR synthetic CI, historical fixed replay, and unpublished candidate tests.
 | [#6](https://github.com/srtdog64/PergyraLang/pull/6) | `4fe11b7e` | [51680953500](https://github.com/srtdog64/PergyraLang/actions/runs/51680953500) | 34 success, none skipped |
 | [#5](https://github.com/srtdog64/PergyraLang/pull/5) | `5056459e` | [51700384367](https://github.com/srtdog64/PergyraLang/actions/runs/51700384367) | 33 success, macOS capacity cancelled |
 | [#7](https://github.com/srtdog64/PergyraLang/pull/7) | `24191329` | [51731716151](https://github.com/srtdog64/PergyraLang/actions/runs/51731716151) | 34 success, none skipped |
-| [#8](https://github.com/srtdog64/PergyraLang/pull/8) | `01ad360a9be95ee9226da2f7e0010d2e6c2f6ba3` | [51757201087](https://github.com/srtdog64/PergyraLang/actions/runs/51757201087) | 34 success, none skipped; last fully green main at this check |
+| [#8](https://github.com/srtdog64/PergyraLang/pull/8) | `01ad360a9be95ee9226da2f7e0010d2e6c2f6ba3` | [51757201087](https://github.com/srtdog64/PergyraLang/actions/runs/51757201087) | 34 success, none skipped |
 | [#9](https://github.com/srtdog64/PergyraLang/pull/9) | `ceb96d72a9fa78e96e6eb7fe9fe0362a4499ea2b` | [51766895675](https://github.com/srtdog64/PergyraLang/actions/runs/51766895675) | 33 success, macOS capacity cancelled; overall failure |
-| [#10](https://github.com/srtdog64/PergyraLang/pull/10) | `cce152559ae394598c354edc63bfaea356298315` | [51795148961](https://github.com/srtdog64/PergyraLang/actions/runs/51795148961) | 27 success, 7 cancelled (capacity and newer main concurrency), 1 active at the 23:20 check; no code failure inferred |
+| [#10](https://github.com/srtdog64/PergyraLang/pull/10) | `cce152559ae394598c354edc63bfaea356298315` | [51795148961](https://github.com/srtdog64/PergyraLang/actions/runs/51795148961) | 28 success, 7 cancelled (capacity and newer main concurrency); no code failure inferred |
 
-External follow-up `e25cd5552dc6fe3a739b8f1b1779b21202bc2553` (tree `4de6f23273464bdaa59491dfb7aee02fecdb5337`) is the current checked main. Its 14 test-only changes add six registered pairs: BFS/Prim, bracket/RPN, edit-distance/LIS, N-Queens/subset-sum, sieve/modular, and Z/Manacher. The prior 28 registry rows and separate inout contract are unchanged; all 34 source/stdout hashes and local bytes match. Registry SHA-256 `9afa6c0b71825bbe19713fd2083c802d9d6f7237c7bb2c32fcaf804d40b4da8e`. [New main CI 51798719484](https://github.com/srtdog64/PergyraLang/actions/runs/51798719484) is pending; prior run cancellation explicitly cited higher-priority `ci-refs/heads/main` concurrency. Neither cancellation nor the external commit message constitutes hosted 34 + 1 verification.
+External follow-up `e25cd5552dc6fe3a739b8f1b1779b21202bc2553`
+(tree `4de6f23273464bdaa59491dfb7aee02fecdb5337`) added six registered
+test-only pairs: BFS/Prim, bracket/RPN, edit-distance/LIS, N-Queens/subset-sum,
+sieve/modular, and Z/Manacher. The prior 28 registry rows and separate inout
+contract were unchanged. All 34 source/stdout pins matched actual local bytes.
+Registry SHA-256 `9afa6c0b71825bbe19713fd2083c802d9d6f7237c7bb2c32fcaf804d40b4da8e`.
+[Main CI 51798719484](https://github.com/srtdog64/PergyraLang/actions/runs/51798719484)
+completed 35/35 actual success, none skipped, including allocated macOS and
+final fixed-point join. The prior PR #10 main run cancellation explicitly
+cited higher-priority `ci-refs/heads/main` concurrency.
+
+### Hosted 34 + 1 LSan on e25cd555
+
+[Actual job 160153789932](https://github.com/srtdog64/PergyraLang/actions/runs/51798719484/job/160153789932)
+and [artifact 17855099250](https://github.com/srtdog64/PergyraLang/actions/runs/51798719484/artifacts/17855099250):
+both exact calibrated scopes passed. All 34 algorithms and 1 pinned inout
+literal-copy contract passed the source C/default C/source LLVM/raw C/raw
+LLVM exact LSan flags and the native oracle comparison; 850 + 25 legs
+returned status 0, no failures. Algorithm receipt SHA-256
+`68ba1666ea1d3905827fd6bdd7edf70f32d0b65f612890271bda08a9bf642052`;
+inout receipt SHA-256
+`67a31a9f937b57007b73fd3ccd5e24ff70e52dbca58111c5ffb6292421e6916a`.
+Real LSan uses exit 87, use_stacks=0, use_registers=0; generated LLVM IR
+access is not ASan-instrumented. This is scoped hosted evidence, not
+global leak freedom.
+
+The second external follow-up `39c81a47a3f05fe37df479a2452c0c37f253808d`
+(tree `c105fe5d6b41f5a0d9c079555535b753a9cab7eb`) is current main.
+Its exact 14 test-only paths (+472/-0) add six registered source/stdout
+pairs: bipartite matching, bridges/articulation, BST operations,
+heapsort/counting sort, Huffman/intervals, LCS/coin change. All prior
+34 manifest entries are unchanged and all 40 source/stdout pins match
+actual local bytes. Registry SHA-256
+`098b9c74bf2167eccf44b7ab0e7aab312e3b32944ed366e80d88d876d13ad23f`.
+The pinned inout contract is unchanged. [New main CI 51810126013](https://github.com/srtdog64/PergyraLang/actions/runs/51810126013)
+was in progress at 01:03 KST; hosted 40 + 1 and full current main push
+success are pending.
 
 A capacity or supersession cancellation is not a code failure, but is not a fully green push.
 PR #10 was merged by normal verified merge at 22:51 KST: parents
@@ -99,7 +135,7 @@ with SIGKILL/exit 137, maximum observed HWM **8,270,776 KiB**, no artifact.
 Cause not established. PR #9 and #10 do not add a successful full
 compiler-source-scale LLVM artifact. This is not the historical 377 MB
 frozen DRV-2 replay; that replay succeeded at `dd8683aeb`, but no fresh
-frozen replay or whole-corpus census has been recorded for current `e25cd555`.
+frozen replay or whole-corpus census has been recorded for current `39c81a47`.
 
 The 30 s HOLD is case 2373:
 `tests/cases/raw_view_ownership/node_projection_probe.pgy`, source SHA-256
