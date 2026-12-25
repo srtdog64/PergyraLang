@@ -1,0 +1,61 @@
+// Distributed storage / cache-penetration guard: Bloom Filter
+// (k=3 independent hash functions over flat bit array, zero false negatives invariant).
+
+func BloomHash(x: Int, mul: Int, add: Int, m: Int) -> Int {
+    var h: Int = (x * mul + add) % m;
+    if h < 0 { h = h + m; }
+    return h;
+}
+
+func BloomAdd(inout bits: Array<Int>, m: Int, key: Int) -> Void {
+    ArraySet(bits, BloomHash(key, 31, 7, m), 1);
+    ArraySet(bits, BloomHash(key, 73, 19, m), 1);
+    ArraySet(bits, BloomHash(key, 137, 43, m), 1);
+}
+
+func BloomMightContain(ref bits: Array<Int>, m: Int, key: Int) -> Int {
+    if bits[BloomHash(key, 31, 7, m)] == 0 { return 0; }
+    if bits[BloomHash(key, 73, 19, m)] == 0 { return 0; }
+    if bits[BloomHash(key, 137, 43, m)] == 0 { return 0; }
+    return 1;
+}
+
+func Main() -> Void {
+    let m: Int = 256;
+    var bits: Array<Int> = [];
+    var i: Int = 0;
+    while i < m {
+        ArrayPush(bits, 0);
+        i = i + 1;
+    }
+
+    // Insert 20 keys: 10, 20, ..., 200
+    i = 1;
+    while i <= 20 {
+        BloomAdd(bits, m, i * 10);
+        i = i + 1;
+    }
+
+    // Invariant 1: Zero false negatives for all inserted keys
+    var fn_count: Int = 0;
+    i = 1;
+    while i <= 20 {
+        if BloomMightContain(bits, m, i * 10) == 0 {
+            fn_count = fn_count + 1;
+        }
+        i = i + 1;
+    }
+
+    // Invariant 2: Most non-inserted keys (1001..1050) are rejected
+    var rejected: Int = 0;
+    i = 1001;
+    while i <= 1050 {
+        if BloomMightContain(bits, m, i) == 0 {
+            rejected = rejected + 1;
+        }
+        i = i + 1;
+    }
+
+    Log(fn_count); // Must be 0
+    if rejected >= 40 { Log(1); } else { Log(0); }
+}

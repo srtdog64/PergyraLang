@@ -1,0 +1,126 @@
+// Low-level Segment Tree (iterative bottom-up) vs Fenwick Tree (BIT).
+// Verifies point updates and range sum queries match across both structures.
+
+func SegBuild(inout tree: Array<Int>, ref src: Array<Int>, n: Int) -> Void {
+    var i: Int = 0;
+    while i < n * 2 {
+        ArrayPush(tree, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < n {
+        ArraySet(tree, n + i, src[i]);
+        i = i + 1;
+    }
+    i = n - 1;
+    while i >= 1 {
+        ArraySet(tree, i, tree[i * 2] + tree[i * 2 + 1]);
+        i = i - 1;
+    }
+}
+
+func SegUpdate(inout tree: Array<Int>, n: Int, pos: Int, val: Int) -> Void {
+    var idx: Int = pos + n;
+    ArraySet(tree, idx, val);
+    idx = idx / 2;
+    while idx >= 1 {
+        ArraySet(tree, idx, tree[idx * 2] + tree[idx * 2 + 1]);
+        idx = idx / 2;
+    }
+}
+
+func SegQuery(ref tree: Array<Int>, n: Int, l_in: Int, r_in: Int) -> Int {
+    var l: Int = l_in + n;
+    var r: Int = r_in + n + 1;
+    var acc: Int = 0;
+    while l < r {
+        if l % 2 == 1 {
+            acc = acc + tree[l];
+            l = l + 1;
+        }
+        if r % 2 == 1 {
+            r = r - 1;
+            acc = acc + tree[r];
+        }
+        l = l / 2;
+        r = r / 2;
+    }
+    return acc;
+}
+
+func LowBit(x: Int) -> Int {
+    var bit: Int = 1;
+    var t: Int = x;
+    while t > 0 && t % 2 == 0 {
+        t = t / 2;
+        bit = bit * 2;
+    }
+    return bit;
+}
+
+func BitAdd(inout bit: Array<Int>, n: Int, idx_in: Int, delta: Int) -> Void {
+    var i: Int = idx_in + 1;
+    while i <= n {
+        ArraySet(bit, i, bit[i] + delta);
+        i = i + LowBit(i);
+    }
+}
+
+func BitPrefix(ref bit: Array<Int>, idx_in: Int) -> Int {
+    var i: Int = idx_in + 1;
+    var acc: Int = 0;
+    while i > 0 {
+        acc = acc + bit[i];
+        i = i - LowBit(i);
+    }
+    return acc;
+}
+
+func BitRange(ref bit: Array<Int>, l: Int, r: Int) -> Int {
+    if l == 0 { return BitPrefix(bit, r); }
+    return BitPrefix(bit, r) - BitPrefix(bit, l - 1);
+}
+
+func Main() -> Void {
+    var arr: Array<Int> = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3];
+    let n: Int = ArrayLength(arr);
+
+    var seg: Array<Int> = [];
+    SegBuild(seg, arr, n);
+
+    var bit: Array<Int> = [];
+    var i: Int = 0;
+    while i <= n {
+        ArrayPush(bit, 0);
+        i = i + 1;
+    }
+    i = 0;
+    while i < n {
+        BitAdd(bit, n, i, arr[i]);
+        i = i + 1;
+    }
+
+    // Initial range [2, 7] -> 4+1+5+9+2+6 = 27
+    let q1_seg: Int = SegQuery(seg, n, 2, 7);
+    let q1_bit: Int = BitRange(bit, 2, 7);
+    Log(q1_seg);
+    if q1_seg == q1_bit { Log(1); } else { Log(0); }
+
+    // Point update: arr[4] = 20 (delta +15), arr[7] = 1 (delta -5)
+    BitAdd(bit, n, 4, 20 - arr[4]);
+    ArraySet(arr, 4, 20);
+    SegUpdate(seg, n, 4, 20);
+
+    BitAdd(bit, n, 7, 1 - arr[7]);
+    ArraySet(arr, 7, 1);
+    SegUpdate(seg, n, 7, 1);
+
+    // Updated range [2, 7] -> 27 + 15 - 5 = 37, full range [0, 9] -> 39 + 10 = 49
+    let q2_seg: Int = SegQuery(seg, n, 2, 7);
+    let q2_bit: Int = BitRange(bit, 2, 7);
+    let q3_seg: Int = SegQuery(seg, n, 0, 9);
+    let q3_bit: Int = BitRange(bit, 0, 9);
+    Log(q2_seg);
+    Log(q3_seg);
+    if q2_seg == q2_bit && q3_seg == q3_bit { Log(1); } else { Log(0); }
+}

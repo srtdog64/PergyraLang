@@ -1,0 +1,250 @@
+// A mutable local with a literal borrowed-element initializer can be copied
+// once, before its first required inout writer, if every later use of the same
+// binding is a direct ordered writer or a nonescaping log read. The ordinary
+// compiler clone landing/definition owners remain responsible for real facts.
+import "ast_collection_call_effect_owner.pgy";
+import "ast_collection_unshared_local_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_value_fact_build_owner.pgy";
+import "ast_collection_formal_effect_fact_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+import "../ast_expression/ast_expression_call_identity_owner.pgy";
+import "../ast_string_formal_borrow_owner.pgy";
+
+func SemanticAstCollectionReusedLiteralOrdinal(ref artifact: AstTreeArtifact, block: Int, site: Int) -> Int {
+    if block <= 0 || block >= artifact.count || site <= 0 || site >= artifact.count { return -1; }
+    var i: Int = 0;
+    while i < artifact.arena.child_counts[block] {
+        let child: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, i);
+        if !IsSome(child) { return -1; }
+        if UnwrapOption(child) == site { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func SemanticAstCollectionReusedLiteralRead(ref graph: SemanticExpressionGraphFacts, root: Int, leaf: Int) -> Bool {
+    if graph.arena.topology.node_kinds[root] == AstExpressionNodeIndex() {
+        let base: Option<Int> = SemanticExpressionGraphLeftChild(graph, root);
+        let idx: Option<Int> = SemanticExpressionGraphRightChild(graph, root);
+        return IsSome(base) && UnwrapOption(base) == leaf && IsSome(idx) &&
+            graph.arena.topology.node_kinds[UnwrapOption(idx)] == AstExpressionNodeIntegerLiteral();
+    }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root);
+    return call.ok && SemanticAstCollectionOwnershipBuiltinCall(graph, call.call_node, "ArrayLength") &&
+        ArrayLength(call.argument_nodes) == 1 && call.argument_nodes[0] == leaf;
+}
+
+func SemanticAstCollectionReusedLiteralCall(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref requirements: HashMap<String, Int>, ref formal_effects: SemanticAstCollectionFormalEffects,
+    ref effects: SemanticAstCollectionCallEffectFacts, site: Int, root: Int, leaf: Int
+) -> Bool {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, root);
+    if !call.ok { return false; }
+    let consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, leaf, root);
+    if consumer < 0 || surfaces.expression_graph.arena.topology.node_kinds[consumer] != AstExpressionNodeCallArgument() { return false; }
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, consumer);
+    if !edge.ok || edge.argument_node != leaf || edge.call_node != call.call_node { return false; }
+    let target: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !target.ok || SemanticAstCollectionSourceArrayFormalForArgument(
+            signatures, surfaces.expression_graph, edge.call_node, edge.ordinal) != target.syntax_id { return false; }
+    let mode: Option<Int> = SemanticAstFunctionParamModeAt(signatures, target.signature_row, target.ordinal);
+    let key: String = ToString(target.syntax_id);
+    if !IsSome(mode) || UnwrapOption(mode) != 1 ||
+        signatures.param_types[signatures.param_starts[target.signature_row] + target.ordinal] != "Array<String>" ||
+        (!MapHas(requirements, key) && !MapHas(formal_effects.owned_push_leaf_formals, key)) || !MapHas(formal_effects.effects, key) ||
+        MapGet(formal_effects.effects, key) != 2 ||
+        SemanticAstCollectionFormalRetainsDescriptor(effects.formal_descriptor_retention, target.syntax_id) { return false; }
+    let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNode(surfaces, edge.call_node);
+    if !identity.ok || identity.owner_node_id != site || identity.lane != AstExpressionLaneAtom() { return false; }
+    let replay: Option<Int> = SemanticExpressionCallNodeForIdentity(
+        surfaces, identity.owner_node_id, identity.lane, identity.local_call_ordinal);
+    return IsSome(replay) && UnwrapOption(replay) == edge.call_node;
+}
+
+func SemanticAstCollectionReusedLiteralRoot(
+    ref artifact: AstTreeArtifact, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref definitions: SemanticAstCollectionDefinitionFacts,
+    row: Int
+) -> Int {
+    if row < 0 || row >= definitions.local_count || inferred_types[row] != "Array<String>" ||
+        locals.binding_kinds[row] != SemanticAstLocalBindingKindNormal() ||
+        locals.binding_indices[row] != 0 || locals.binding_arities[row] != 1 { return -1; }
+    let decl: Int = locals.node_ids[row];
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, decl, AstExpressionLaneValue());
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, decl);
+    if !IsSome(root) || !IsSome(mode) || UnwrapOption(mode) != 1 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, decl, TypedAstKindLetStmtTag()) ||
+        !SemanticAstCollectionOwnershipLiteralIsBorrowed(surfaces.expression_graph, UnwrapOption(root)) ||
+        !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, "Array<String>", 0) { return -1; }
+    if definitions.syntax_ids[row] != decl || definitions.binding_rows[row] != row ||
+        definitions.value_nodes[row] != UnwrapOption(root) || definitions.own_sources[row] != 0 ||
+        definitions.local_sources[row] != -1 || !definitions.fresh[row] || definitions.join_previous[row] { return -1; }
+    return UnwrapOption(root);
+}
+
+func SemanticAstCollectionReusedLiteralUses(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref requirements: HashMap<String, Int>,
+    ref formal_effects: SemanticAstCollectionFormalEffects, ref effects: SemanticAstCollectionCallEffectFacts,
+    ref surface_starts: HashMap<String, Int>, ref surface_ends: HashMap<String, Int>,
+    row: Int, block: Int, birth: Int
+) -> Bool {
+    let decl: Int = locals.node_ids[row];
+    let fn: Int = locals.function_node_ids[row];
+    let key: String = ToString(fn);
+    if !MapHas(surface_starts, key) || !MapHas(surface_ends, key) { return false; }
+    let first: Int = MapGet(surface_starts, key);
+    let last: Int = MapGet(surface_ends, key);
+    if first < 0 || last <= first || last > ArrayLength(surfaces.node_ids) ||
+        last * 3 > ArrayLength(surfaces.expression_graph.roots) { return false; }
+    var slot: Int = first * 3;
+    var prior: Int = birth;
+    var seen: Int = 0;
+    while slot < last * 3 {
+        let surface: Int = slot / 3;
+        if surfaces.function_node_ids[surface] != fn { return false; }
+        if surfaces.expression_graph.has_roots[slot] {
+            let end: Int = surfaces.expression_graph.roots[slot];
+            let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, end);
+            if !IsSome(start) { return false; }
+            var node: Int = UnwrapOption(start);
+            while node <= end {
+                if surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() {
+                    let binding: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+                        artifact, locals, inferred_types, surfaces, surface, node);
+                    if binding.ok && binding.row == row {
+                        let site: Int = surfaces.node_ids[surface];
+                        let ord: Int = SemanticAstCollectionReusedLiteralOrdinal(artifact, block, site);
+                        if binding.declaration_node_id != decl || binding.function_node_id != fn ||
+                            binding.binding_index != 0 || ord <= prior || slot % 3 != AstExpressionLaneAtom() { return false; }
+                        let writer: Bool = TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindBareCallStmtTag()) &&
+                            SemanticAstCollectionReusedLiteralCall(signatures, surfaces, requirements, formal_effects, effects, site, end, node);
+                        let reader: Bool = seen > 0 && TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindLogStmtTag()) &&
+                            SemanticAstCollectionReusedLiteralRead(surfaces.expression_graph, end, node);
+                        if !writer && !reader { return false; }
+                        prior = ord;
+                        seen = seen + 1;
+                    }
+                }
+                node = node + 1;
+            }
+        }
+        slot = slot + 1;
+    }
+    return seen >= 2;
+}
+
+func SemanticAstCollectionReusedLiteralCandidate(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref storage: SemanticAstCollectionStorageAuthorityFacts,
+    ref effects: SemanticAstCollectionCallEffectFacts, ref formal_effects: SemanticAstCollectionFormalEffects,
+    ref requirements: HashMap<String, Int>, ref copies: HashMap<String, Int>,
+    ref surface_starts: HashMap<String, Int>, ref surface_ends: HashMap<String, Int>, row: Int
+) -> Int {
+    let root: Int = SemanticAstCollectionReusedLiteralRoot(artifact, constructors, locals, inferred_types, surfaces, definitions, row);
+    if root < 0 { return -1; }
+    let decl: Int = locals.node_ids[row];
+    let fn: Int = locals.function_node_ids[row];
+    if SemanticAstCollectionDefinitionStorageSource(storage, definitions, row, row) != decl ||
+        effects.definition_unknown_sites[row] != -1 || effects.definition_storage_escape_sites[row] != -1 ||
+        effects.definition_descriptor_retiring_sites[row] != -1 || effects.definition_retiring_sites[row] != -1 { return -1; }
+    let dkey: String = ToString(decl);
+    if MapHas(copies, Concat("d:", dkey)) ||
+        SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", dkey)) != 0 ||
+        SemanticAstCollectionExclusiveCopyCount(copies, Concat("from:", dkey)) != 0 ||
+        SemanticAstCollectionExclusiveCopyCount(copies, Concat("into:", dkey)) != 0 { return -1; }
+    var w: Int = 0;
+    while w < ArrayLength(definitions.binding_rows) {
+        if w != row && definitions.binding_rows[w] == row { return -1; }
+        w = w + 1;
+    }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, fn);
+    if !IsSome(signature) { return -1; }
+    let block_opt: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, signatures.action_contracts.body_node_ids[UnwrapOption(signature)]);
+    if !IsSome(block_opt) { return -1; }
+    let block: Int = UnwrapOption(block_opt);
+    let birth: Int = SemanticAstCollectionReusedLiteralOrdinal(artifact, block, decl);
+    if birth < 0 { return -1; }
+    var child_i: Int = 0;
+    while child_i < artifact.arena.child_counts[block] {
+        let child: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, child_i);
+        if !IsSome(child) { return -1; }
+        let site: Int = UnwrapOption(child);
+        if !TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindLetStmtTag()) &&
+            !TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindBareCallStmtTag()) &&
+            !TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindLogStmtTag()) { return -1; }
+        child_i = child_i + 1;
+    }
+    if !SemanticAstCollectionReusedLiteralUses(artifact, signatures, locals, inferred_types,
+            surfaces, requirements, formal_effects, effects, surface_starts, surface_ends, row, block, birth) { return -1; }
+    return root;
+}
+
+// This is a conservative preselection only, not a release fact or override of
+// the call guard. All ordinary post-landing analyses run after it.
+func SemanticAstCollectionLandReusedBorrowedLiteralCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref formal_effects: SemanticAstCollectionFormalEffects,
+    ref requirements: HashMap<String, Int>, ref copies: HashMap<String, Int>,
+    ref surface_starts: HashMap<String, Int>, ref surface_ends: HashMap<String, Int>, inout landed: Array<Int>
+) -> Bool {
+    var row: Int = 0;
+    var potential: Bool = false;
+    while row < definitions.local_count {
+        if SemanticAstCollectionReusedLiteralRoot(artifact, constructors, locals, inferred_types, surfaces, definitions, row) >= 0 {
+            potential = true;
+        }
+        row = row + 1;
+    }
+    if !potential || !formal_effects.ok { return false; }
+    let storage: SemanticAstCollectionStorageAuthorityFacts =
+        SemanticAstCollectionStorageAuthorityFromDefinitions(signatures, locals, surfaces, definitions);
+    if !storage.ok { return false; }
+    let effects: SemanticAstCollectionCallEffectFacts = SemanticAstCollectionCallEffectFactsFromResolvedFacts(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, formal_effects.inventory.row_by_formal,
+        formal_effects.inventory.modes, formal_effects.effects, definitions, storage);
+    if !SemanticAstCollectionCallEffectFactsReady(effects, definitions.local_count) { return false; }
+    row = 0;
+    var changed: Bool = false;
+    while row < definitions.local_count {
+        let root: Int = SemanticAstCollectionReusedLiteralCandidate(
+            artifact, signatures, constructors, locals, inferred_types, surfaces, definitions, storage,
+            effects, formal_effects, requirements, copies, surface_starts, surface_ends, row);
+        if root >= 0 && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, root) {
+            changed = SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, root) || changed;
+        }
+        row = row + 1;
+    }
+    return changed;
+}
+
+// Re-enter the same exclusive-value owner only when a real copy was selected.
+// Preserve the original growth inventory just as the existing copy fixedpoint.
+func SemanticAstCollectionApplyReusedBorrowedLiteralCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref formal_effects: SemanticAstCollectionFormalEffects,
+    ref requirements: HashMap<String, Int>, ref assignments: SemanticAstAssignmentFacts,
+    ref statements: SemanticAstStatementFacts, inout values: SemanticAstCollectionExclusiveValueFacts,
+    inout landed: Array<Int>
+) -> Bool {
+    if !SemanticAstCollectionLandReusedBorrowedLiteralCopies(
+            artifact, signatures, constructors, locals, inferred_types, surfaces, definitions, formal_effects,
+            requirements, values.copies, values.surface_starts, values.surface_ends, landed) { return true; }
+    let first_growth_sites: HashMap<String, Int> = values.growth_sites;
+    values = SemanticAstCollectionExclusiveValueFactsFrom(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, assignments, statements, landed);
+    values.growth_sites = first_growth_sites;
+    return values.ok;
+}

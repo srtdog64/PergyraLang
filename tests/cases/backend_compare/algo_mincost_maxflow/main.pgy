@@ -1,0 +1,133 @@
+// Ultra-hard composite: Min-Cost Max-Flow (SPFA shortest augmenting path + residual graph).
+
+func AddMcmfEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout cap: Array<Int>,
+    inout cost: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int,
+    c: Int,
+    w: Int
+) -> Void {
+    let e1: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(cap, c);
+    ArrayPush(cost, w);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, e1);
+
+    let e2: Int = ArrayLength(to);
+    ArrayPush(to, u);
+    ArrayPush(cap, 0);
+    ArrayPush(cost, 0 - w);
+    ArrayPush(next, head[v]);
+    ArraySet(head, v, e2);
+}
+
+func RevEdge(e: Int) -> Int {
+    if e % 2 == 0 { return e + 1; }
+    return e - 1;
+}
+
+func MinInt(a: Int, b: Int) -> Int {
+    if a < b { return a; }
+    return b;
+}
+
+func Main() -> Void {
+    let n: Int = 5;
+    let s: Int = 0;
+    let t: Int = 4;
+    let inf: Int = 1000000000;
+
+    var head: Array<Int> = [-1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var cap: Array<Int> = [];
+    var cost: Array<Int> = [];
+    var next: Array<Int> = [];
+
+    // 5-node network:
+    // 0->1 (cap 3, cost 1), 0->2 (cap 2, cost 2)
+    // 1->2 (cap 1, cost 1), 1->3 (cap 2, cost 3)
+    // 2->3 (cap 2, cost 1), 2->4 (cap 1, cost 4)
+    // 3->4 (cap 4, cost 1)
+    // Max flow = 5:
+    //   0->1->2->3->4: flow 1, cost 1+1+1+1 = 4
+    //   0->2->3->4:    flow 1, cost 2+1+1 = 4
+    //   0->1->3->4:    flow 2, cost (1+3+1)*2 = 10
+    //   0->2->4:       flow 1, cost 2+4 = 6
+    // Total min cost = 24
+    AddMcmfEdge(head, to, cap, cost, next, 0, 1, 3, 1);
+    AddMcmfEdge(head, to, cap, cost, next, 0, 2, 2, 2);
+    AddMcmfEdge(head, to, cap, cost, next, 1, 2, 1, 1);
+    AddMcmfEdge(head, to, cap, cost, next, 1, 3, 2, 3);
+    AddMcmfEdge(head, to, cap, cost, next, 2, 3, 2, 1);
+    AddMcmfEdge(head, to, cap, cost, next, 2, 4, 1, 4);
+    AddMcmfEdge(head, to, cap, cost, next, 3, 4, 4, 1);
+
+    var dist: Array<Int> = [0, 0, 0, 0, 0];
+    var in_q: Array<Int> = [0, 0, 0, 0, 0];
+    var prev_v: Array<Int> = [-1, -1, -1, -1, -1];
+    var prev_e: Array<Int> = [-1, -1, -1, -1, -1];
+
+    var total_flow: Int = 0;
+    var total_cost: Int = 0;
+
+    while true {
+        var i: Int = 0;
+        while i < n {
+            ArraySet(dist, i, inf);
+            ArraySet(in_q, i, 0);
+            ArraySet(prev_v, i, -1);
+            ArraySet(prev_e, i, -1);
+            i = i + 1;
+        }
+        ArraySet(dist, s, 0);
+        var q: Array<Int> = [s];
+        ArraySet(in_q, s, 1);
+        var qf: Int = 0;
+        while qf < ArrayLength(q) {
+            let u: Int = q[qf];
+            qf = qf + 1;
+            ArraySet(in_q, u, 0);
+            var e: Int = head[u];
+            while e != -1 {
+                let v: Int = to[e];
+                if cap[e] > 0 && dist[u] + cost[e] < dist[v] {
+                    ArraySet(dist, v, dist[u] + cost[e]);
+                    ArraySet(prev_v, v, u);
+                    ArraySet(prev_e, v, e);
+                    if in_q[v] == 0 {
+                        ArrayPush(q, v);
+                        ArraySet(in_q, v, 1);
+                    }
+                }
+                e = next[e];
+            }
+        }
+        if dist[t] >= inf { break; }
+
+        var push: Int = inf;
+        var cur: Int = t;
+        while cur != s {
+            let pe: Int = prev_e[cur];
+            push = MinInt(push, cap[pe]);
+            cur = prev_v[cur];
+        }
+        cur = t;
+        while cur != s {
+            let pe: Int = prev_e[cur];
+            let re: Int = RevEdge(pe);
+            ArraySet(cap, pe, cap[pe] - push);
+            ArraySet(cap, re, cap[re] + push);
+            cur = prev_v[cur];
+        }
+        total_flow = total_flow + push;
+        total_cost = total_cost + push * dist[t];
+    }
+
+    Log(total_flow);
+    Log(total_cost);
+}

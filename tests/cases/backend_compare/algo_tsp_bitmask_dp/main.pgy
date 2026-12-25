@@ -1,0 +1,91 @@
+// Ultra-hard: Held-Karp Bitmask DP for Traveling Salesman Problem (TSP)
+// with optimal tour reconstruction and cost verification.
+
+func HasBit(mask: Int, bit_val: Int) -> Bool {
+    return (mask / bit_val) % 2 == 1;
+}
+
+func Main() -> Void {
+    // 5-city symmetric/asymmetric distance matrix (start and end at city 0)
+    let n: Int = 5;
+    let inf: Int = 1000000000;
+    let dist: Array<Int> = [
+        0, 10, 15, 20, 25,
+        10, 0, 35, 25, 17,
+        15, 35, 0, 30, 28,
+        20, 25, 30, 0, 12,
+        25, 17, 28, 12, 0
+    ];
+    let pow2: Array<Int> = [1, 2, 4, 8, 16, 32];
+    let total_masks: Int = 32; // 2^5
+
+    var dp: Array<Int> = [];
+    var prev_city: Array<Int> = [];
+    var i: Int = 0;
+    while i < total_masks * n {
+        ArrayPush(dp, inf);
+        ArrayPush(prev_city, -1);
+        i = i + 1;
+    }
+
+    // Start at city 0 with mask = 1 (bit 0 set)
+    ArraySet(dp, 1 * n + 0, 0);
+
+    var mask: Int = 1;
+    while mask < total_masks {
+        if HasBit(mask, pow2[0]) {
+            var u: Int = 0;
+            while u < n {
+                let cur_cost: Int = dp[mask * n + u];
+                if cur_cost < inf && HasBit(mask, pow2[u]) {
+                    var v: Int = 1;
+                    while v < n {
+                        if !HasBit(mask, pow2[v]) {
+                            let next_mask: Int = mask + pow2[v];
+                            let cand: Int = cur_cost + dist[u * n + v];
+                            let slot: Int = next_mask * n + v;
+                            if cand < dp[slot] {
+                                ArraySet(dp, slot, cand);
+                                ArraySet(prev_city, slot, u);
+                            }
+                        }
+                        v = v + 1;
+                    }
+                }
+                u = u + 1;
+            }
+        }
+        mask = mask + 1;
+    }
+
+    let full_mask: Int = total_masks - 1;
+    var best_cost: Int = inf;
+    var last_city: Int = -1;
+    var end_c: Int = 1;
+    while end_c < n {
+        let total: Int = dp[full_mask * n + end_c] + dist[end_c * n + 0];
+        if total < best_cost {
+            best_cost = total;
+            last_city = end_c;
+        }
+        end_c = end_c + 1;
+    }
+
+    // Reconstruct tour and verify cost equals best_cost
+    var cur_mask: Int = full_mask;
+    var cur_c: Int = last_city;
+    var recon_cost: Int = dist[last_city * n + 0];
+    var visited_cnt: Int = 1;
+    while cur_c != 0 {
+        let p: Int = prev_city[cur_mask * n + cur_c];
+        recon_cost = recon_cost + dist[p * n + cur_c];
+        cur_mask = cur_mask - pow2[cur_c];
+        cur_c = p;
+        visited_cnt = visited_cnt + 1;
+    }
+
+    // Optimal tour: 0 -> 1 (10) -> 4 (17) -> 3 (12) -> 2 (30) -> 0 (15) = 84
+    Log(best_cost);
+    Log(recon_cost);
+    Log(visited_cnt);
+}

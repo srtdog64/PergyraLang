@@ -1,0 +1,91 @@
+// Low-level O(1) LRU Cache using index-based doubly linked list arena + HashMap.
+
+func DetachNode(inout prev: Array<Int>, inout next: Array<Int>, idx: Int) -> Void {
+    let p: Int = prev[idx];
+    let n: Int = next[idx];
+    ArraySet(next, p, n);
+    ArraySet(prev, n, p);
+}
+
+func InsertAfterHead(inout prev: Array<Int>, inout next: Array<Int>, idx: Int) -> Void {
+    // Sentinel head = 0, sentinel tail = 1
+    let first: Int = next[0];
+    ArraySet(prev, idx, 0);
+    ArraySet(next, idx, first);
+    ArraySet(prev, first, idx);
+    ArraySet(next, 0, idx);
+}
+
+func LruGet(
+    inout index_map: HashMap<String, Int>,
+    inout prev: Array<Int>,
+    inout next: Array<Int>,
+    ref vals: Array<Int>,
+    key: String
+) -> Int {
+    if !MapHas(index_map, key) { return -1; }
+    let idx: Int = MapGet(index_map, key);
+    DetachNode(prev, next, idx);
+    InsertAfterHead(prev, next, idx);
+    return vals[idx];
+}
+
+func LruPut(
+    inout index_map: HashMap<String, Int>,
+    inout prev: Array<Int>,
+    inout next: Array<Int>,
+    inout keys: Array<String>,
+    inout vals: Array<Int>,
+    inout size: Int,
+    cap: Int,
+    key: String,
+    val: Int
+) -> Void {
+    if MapHas(index_map, key) {
+        let idx: Int = MapGet(index_map, key);
+        ArraySet(vals, idx, val);
+        DetachNode(prev, next, idx);
+        InsertAfterHead(prev, next, idx);
+        return;
+    }
+    var slot: Int = -1;
+    if size >= cap {
+        // Evict LRU node (prev[tail])
+        slot = prev[1];
+        let old_key: String = keys[slot];
+        MapRemove(index_map, old_key);
+        DetachNode(prev, next, slot);
+        ArraySet(keys, slot, Clone(key));
+        ArraySet(vals, slot, val);
+    } else {
+        slot = ArrayLength(vals);
+        ArrayPush(keys, Clone(key));
+        ArrayPush(vals, val);
+        ArrayPush(prev, -1);
+        ArrayPush(next, -1);
+        size = size + 1;
+    }
+    InsertAfterHead(prev, next, slot);
+    MapSet(index_map, key, slot);
+}
+
+func Main() -> Void {
+    // Sentinels: 0 = head, 1 = tail
+    var prev: Array<Int> = [-1, 0];
+    var next: Array<Int> = [1, -1];
+    var keys: Array<String> = ["", ""];
+    var vals: Array<Int> = [0, 0];
+    var index_map: HashMap<String, Int> = MapNew();
+    var size: Int = 0;
+    let cap: Int = 2;
+
+    LruPut(index_map, prev, next, keys, vals, size, cap, "a", 10);
+    LruPut(index_map, prev, next, keys, vals, size, cap, "b", 20);
+    Log(LruGet(index_map, prev, next, vals, "a")); // 10 (a becomes MRU)
+    LruPut(index_map, prev, next, keys, vals, size, cap, "c", 30); // evicts b
+    Log(LruGet(index_map, prev, next, vals, "b")); // -1
+    LruPut(index_map, prev, next, keys, vals, size, cap, "d", 40); // evicts a
+    Log(LruGet(index_map, prev, next, vals, "a")); // -1
+    Log(LruGet(index_map, prev, next, vals, "c")); // 30
+    Log(LruGet(index_map, prev, next, vals, "d")); // 40
+}

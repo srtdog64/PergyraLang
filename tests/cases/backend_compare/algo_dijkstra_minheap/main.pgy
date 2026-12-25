@@ -1,0 +1,137 @@
+// Low-level Dijkstra shortest path with CSR adjacency lists and binary min-heap.
+// Zero manual drops; compiler-owned collection lifetime.
+
+func AddEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout weight: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int,
+    w: Int
+) -> Void {
+    let idx: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(weight, w);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, idx);
+}
+
+func HeapSwap(inout nodes: Array<Int>, inout dists: Array<Int>, a: Int, b: Int) -> Void {
+    let tn: Int = nodes[a];
+    let td: Int = dists[a];
+    ArraySet(nodes, a, nodes[b]);
+    ArraySet(dists, a, dists[b]);
+    ArraySet(nodes, b, tn);
+    ArraySet(dists, b, td);
+}
+
+func HeapPush(
+    inout nodes: Array<Int>,
+    inout dists: Array<Int>,
+    inout size: Int,
+    node: Int,
+    dist: Int
+) -> Void {
+    if size < ArrayLength(nodes) {
+        ArraySet(nodes, size, node);
+        ArraySet(dists, size, dist);
+    } else {
+        ArrayPush(nodes, node);
+        ArrayPush(dists, dist);
+    }
+    var i: Int = size;
+    size = size + 1;
+    while i > 0 {
+        let p: Int = (i - 1) / 2;
+        if dists[p] <= dists[i] { break; }
+        HeapSwap(nodes, dists, p, i);
+        i = p;
+    }
+}
+
+func HeapPop(
+    inout nodes: Array<Int>,
+    inout dists: Array<Int>,
+    inout size: Int
+) -> Int {
+    let top_node: Int = nodes[0];
+    size = size - 1;
+    if size > 0 {
+        ArraySet(nodes, 0, nodes[size]);
+        ArraySet(dists, 0, dists[size]);
+        var i: Int = 0;
+        while true {
+            let l: Int = i * 2 + 1;
+            let r: Int = i * 2 + 2;
+            var smallest: Int = i;
+            if l < size && dists[l] < dists[smallest] { smallest = l; }
+            if r < size && dists[r] < dists[smallest] { smallest = r; }
+            if smallest == i { break; }
+            HeapSwap(nodes, dists, i, smallest);
+            i = smallest;
+        }
+    }
+    return top_node;
+}
+
+func Main() -> Void {
+    let n: Int = 6;
+    let inf: Int = 1000000000;
+    var head: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var weight: Array<Int> = [];
+    var next: Array<Int> = [];
+
+    // Directed weighted graph
+    AddEdge(head, to, weight, next, 0, 1, 7);
+    AddEdge(head, to, weight, next, 0, 2, 9);
+    AddEdge(head, to, weight, next, 0, 5, 14);
+    AddEdge(head, to, weight, next, 1, 2, 10);
+    AddEdge(head, to, weight, next, 1, 3, 15);
+    AddEdge(head, to, weight, next, 2, 3, 11);
+    AddEdge(head, to, weight, next, 2, 5, 2);
+    AddEdge(head, to, weight, next, 3, 4, 6);
+    AddEdge(head, to, weight, next, 5, 4, 9);
+
+    var dist: Array<Int> = [0, inf, inf, inf, inf, inf];
+    var parent: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var heap_nodes: Array<Int> = [];
+    var heap_dists: Array<Int> = [];
+    var heap_size: Int = 0;
+
+    HeapPush(heap_nodes, heap_dists, heap_size, 0, 0);
+
+    while heap_size > 0 {
+        let d: Int = heap_dists[0];
+        let u: Int = HeapPop(heap_nodes, heap_dists, heap_size);
+        if d > dist[u] { continue; }
+        var e: Int = head[u];
+        while e != -1 {
+            let v: Int = to[e];
+            let nd: Int = d + weight[e];
+            if nd < dist[v] {
+                ArraySet(dist, v, nd);
+                ArraySet(parent, v, u);
+                HeapPush(heap_nodes, heap_dists, heap_size, v, nd);
+            }
+            e = next[e];
+        }
+    }
+
+    // Expected shortest distances from 0: 0, 7, 9, 20, 20, 11
+    var i: Int = 0;
+    while i < n {
+        Log(dist[i]);
+        i = i + 1;
+    }
+
+    // Reconstruct path length from 0 to 4 (0 -> 2 -> 5 -> 4, hops = 3)
+    var hops: Int = 0;
+    var cur: Int = 4;
+    while cur != 0 && cur != -1 {
+        cur = parent[cur];
+        hops = hops + 1;
+    }
+    Log(hops);
+}

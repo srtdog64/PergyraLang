@@ -1,0 +1,29 @@
+// Private read-only value-local identity join. No wire, target or receiver authority.
+import "direct_mir_projection_normalization_scope_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
+import "../../mir_lower/routine_result_definition_fact_owner.pgy";
+import "../../mir_lower/routine_instruction_use_fact_owner.pgy";
+
+func DirectMirProjectionNormalizedSsaValueReady(ref ids:Array<String>,ref types:Array<String>,ref locals:Array<Int>,ref blocks:Array<Int>,start:Int,count:Int,binding:Int,result_id:String,zone_type:String,block:Int)->Bool{
+    if count!=1||start<0||start>=ArrayLength(ids)||start>=ArrayLength(types)||start>=ArrayLength(locals)||start>=ArrayLength(blocks)||result_id==""{return false;}
+    return ids[start]==result_id&&types[start]==zone_type&&locals[start]==binding&&blocks[start]==block;
+}
+func DirectMirProjectionNormalizedSourceLocalReady(ref admitted:MirMachineLayerAdmittedJsonInput,ref plan:DirectMirScalarCfgGraphPlan,caller:Int,binding:Int,zone_type:String)->Bool{
+    if !admitted.current_projection_boundary.present||!MirCurrentProjectionBoundaryReady(admitted,admitted.current_projection_boundary)||caller<0||caller>=ArrayLength(plan.routines.source_rows)||binding<0||binding>=ArrayLength(plan.local_ref_kinds)||binding>=ArrayLength(plan.local_ref_value_ids)||binding>=ArrayLength(plan.local_ref_syntax_ids){return false;}
+    let routine_row:Int=plan.routines.source_rows[caller];
+    if routine_row!=MirCurrentProjectionRoutineRow(admitted.routines,admitted.current_projection_boundary.caller)||routine_row<0{return false;}
+    let index:MirRoutineFactIndex=BuildMirRoutineFactIndex(admitted.routines,routine_row);
+    if !index.valid||index.source_syntax_id!=ToString(admitted.current_projection_boundary.caller)||index.declared_source_local_count!=1||ArrayLength(index.source_local_binding_syntax_ids)!=1||ArrayLength(index.source_local_types)!=1||index.source_local_binding_syntax_ids[0]!=admitted.current_projection_boundary.binding||index.source_local_types[0]!=zone_type||ArrayLength(index.collection_ownership_facts.binding_syntax_ids)!=0{return false;}
+    let no_params:Array<String> = [];
+    let wire:DirectMirScalarCfgWireLocalRefs=DirectMirScalarCfgWireLocalRefsFromOwners(admitted,index,no_params);
+    if !wire.valid||wire.required||!MirRoutineInstructionFactBundleReady(index.instruction_facts,1)||ArrayLength(index.instruction_facts.results)!=4||index.instruction_facts.global_start!=admitted.current_projection_boundary.constructor_row||index.instruction_facts.results[0]==""||index.instruction_facts.results[1]!=""||index.instruction_facts.results[2]!=""||index.instruction_facts.results[3]!=""{return false;}
+    let result_id:String=index.instruction_facts.results[0];
+    let definition:MirRoutineResultDefinitionFact=MirRoutineFactIndexUniqueResultDefinition(index,result_id);
+    if !MirRoutineResultDefinitionFactReady(definition)||definition.global_row!=admitted.current_projection_boundary.constructor_row||definition.block_id!=0||definition.block_instruction_row!=0{return false;}
+    let uses:MirRoutineInstructionUseFacts=BuildMirRoutineInstructionUseFacts(admitted.routines,routine_row);
+    if !MirRoutineInstructionUseFactsReady(uses,4)||uses.global_start!=definition.global_row||admitted.current_projection_boundary.first_call_row!=definition.global_row+1||admitted.current_projection_boundary.second_call_row!=definition.global_row+2||uses.instruction_counts[0]!=0||uses.instruction_counts[1]!=1||uses.instruction_counts[2]!=1||uses.instruction_counts[3]!=0||ArrayLength(uses.values)!=2||uses.values[0]!=result_id||uses.values[1]!=result_id{return false;}
+    // Value local has no syntax id; the scope's exact source canonical definition supplies the SSA identity.
+    return plan.local_ref_kinds[binding]==DirectMirScalarCfgLocalRefValue()&&plan.local_ref_syntax_ids[binding]==-1&&plan.local_ref_value_ids[binding]==result_id&&
+        DirectMirProjectionNormalizedSsaValueReady(plan.value_names,plan.value_types,plan.value_local_rows,plan.value_definition_blocks,plan.routines.value_starts[caller],plan.routines.value_counts[caller],binding,result_id,zone_type,plan.routines.block_starts[caller]);
+}

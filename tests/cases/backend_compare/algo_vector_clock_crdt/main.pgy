@@ -1,0 +1,85 @@
+// Distributed systems: Vector Clock causality comparison (happens-before vs concurrent)
+// + PN-Counter CRDT merge (verifying commutativity and idempotence).
+
+func MaxInt(a: Int, b: Int) -> Int {
+    if a > b { return a; }
+    return b;
+}
+
+// Returns: -1 if a < b (a happens-before b), 1 if a > b, 0 if equal, 2 if concurrent
+func CompareVectorClock(ref a: Array<Int>, ref b: Array<Int>) -> Int {
+    var a_lt_b: Bool = false;
+    var b_lt_a: Bool = false;
+    var i: Int = 0;
+    while i < ArrayLength(a) {
+        if a[i] < b[i] { a_lt_b = true; }
+        if a[i] > b[i] { b_lt_a = true; }
+        i = i + 1;
+    }
+    if a_lt_b && b_lt_a { return 2; }
+    if a_lt_b { return -1; }
+    if b_lt_a { return 1; }
+    return 0;
+}
+
+func MergeVectorClock(inout dst: Array<Int>, ref src: Array<Int>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(dst) {
+        ArraySet(dst, i, MaxInt(dst[i], src[i]));
+        i = i + 1;
+    }
+}
+
+func PnValue(ref pos: Array<Int>, ref neg: Array<Int>) -> Int {
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(pos) {
+        total = total + pos[i] - neg[i];
+        i = i + 1;
+    }
+    return total;
+}
+
+func Main() -> Void {
+    // 3-node Vector Clocks
+    var vc_a: Array<Int> = [1, 0, 0];
+    var vc_b: Array<Int> = [1, 1, 0]; // received from A, then local event
+    var vc_c: Array<Int> = [0, 0, 1]; // independent event on C
+
+    Log(CompareVectorClock(vc_a, vc_b)); // -1 (A -> B)
+    Log(CompareVectorClock(vc_b, vc_c)); // 2  (B || C concurrent)
+
+    // After C merges B and ticks its own clock, B happens-before C
+    MergeVectorClock(vc_c, vc_b);
+    ArraySet(vc_c, 2, vc_c[2] + 1);
+    Log(CompareVectorClock(vc_b, vc_c)); // -1 (B -> C)
+
+    // PN-Counter CRDT across 3 replicas
+    // Replica 1: +5 on node 0, -2 on node 0 (local net = 3)
+    var p1: Array<Int> = [5, 0, 0];
+    var n1: Array<Int> = [2, 0, 0];
+    // Replica 2: +4 on node 1, -1 on node 2 (local net = 3)
+    var p2: Array<Int> = [0, 4, 0];
+    var n2: Array<Int> = [0, 0, 1];
+
+    // Merge(1, 2) vs Merge(2, 1) -> commutative & idempotent, global value = (5+4) - (2+1) = 6
+    var m12_p: Array<Int> = [5, 0, 0];
+    var m12_n: Array<Int> = [2, 0, 0];
+    MergeVectorClock(m12_p, p2);
+    MergeVectorClock(m12_n, n2);
+
+    var m21_p: Array<Int> = [0, 4, 0];
+    var m21_n: Array<Int> = [0, 0, 1];
+    MergeVectorClock(m21_p, p1);
+    MergeVectorClock(m21_n, n1);
+
+    let v12: Int = PnValue(m12_p, m12_n);
+    let v21: Int = PnValue(m21_p, m21_n);
+    // Idempotence: merging p2/n2 again must not change value
+    MergeVectorClock(m12_p, p2);
+    MergeVectorClock(m12_n, n2);
+    let v_idem: Int = PnValue(m12_p, m12_n);
+
+    Log(v12);
+    if v12 == v21 && v12 == v_idem { Log(1); } else { Log(0); }
+}

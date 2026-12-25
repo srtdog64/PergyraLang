@@ -1,0 +1,176 @@
+// Ultra-hard composite: 2-SAT solver (implication graph + Tarjan SCC + truth assignment verification).
+
+func AddImpEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int
+) -> Void {
+    let idx: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, idx);
+}
+
+func NegLit(lit: Int) -> Int {
+    if lit % 2 == 0 { return lit + 1; }
+    return lit - 1;
+}
+
+func AddClause(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    a: Int,
+    b: Int
+) -> Void {
+    // (a OR b) <=> (~a -> b) AND (~b -> a)
+    AddImpEdge(head, to, next, NegLit(a), b);
+    AddImpEdge(head, to, next, NegLit(b), a);
+}
+
+func MinInt(a: Int, b: Int) -> Int {
+    if a < b { return a; }
+    return b;
+}
+
+func SccDfs(
+    u: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref next: Array<Int>,
+    inout disc: Array<Int>,
+    inout low: Array<Int>,
+    inout on_stack: Array<Int>,
+    inout st: Array<Int>,
+    inout st_top: Int,
+    inout timer: Int,
+    inout comp: Array<Int>,
+    inout comp_cnt: Int
+) -> Void {
+    timer = timer + 1;
+    ArraySet(disc, u, timer);
+    ArraySet(low, u, timer);
+    if st_top < ArrayLength(st) {
+        ArraySet(st, st_top, u);
+    } else {
+        ArrayPush(st, u);
+    }
+    st_top = st_top + 1;
+    ArraySet(on_stack, u, 1);
+
+    var e: Int = head[u];
+    while e != -1 {
+        let v: Int = to[e];
+        if disc[v] == 0 {
+            SccDfs(v, head, to, next, disc, low, on_stack, st, st_top, timer, comp, comp_cnt);
+            ArraySet(low, u, MinInt(low[u], low[v]));
+        } else if on_stack[v] == 1 {
+            ArraySet(low, u, MinInt(low[u], disc[v]));
+        }
+        e = next[e];
+    }
+
+    if low[u] == disc[u] {
+        comp_cnt = comp_cnt + 1;
+        while true {
+            st_top = st_top - 1;
+            let w: Int = st[st_top];
+            ArraySet(on_stack, w, 0);
+            ArraySet(comp, w, comp_cnt);
+            if w == u { break; }
+        }
+    }
+}
+
+func Solve2Sat(
+    num_vars: Int,
+    ref clause_a: Array<Int>,
+    ref clause_b: Array<Int>,
+    inout assignment: Array<Int>
+) -> Int {
+    let nodes: Int = num_vars * 2;
+    var head: Array<Int> = [];
+    var disc: Array<Int> = [];
+    var low: Array<Int> = [];
+    var on_stack: Array<Int> = [];
+    var comp: Array<Int> = [];
+    var i: Int = 0;
+    while i < nodes {
+        ArrayPush(head, -1);
+        ArrayPush(disc, 0);
+        ArrayPush(low, 0);
+        ArrayPush(on_stack, 0);
+        ArrayPush(comp, 0);
+        i = i + 1;
+    }
+    var to: Array<Int> = [];
+    var next: Array<Int> = [];
+    i = 0;
+    while i < ArrayLength(clause_a) {
+        AddClause(head, to, next, clause_a[i], clause_b[i]);
+        i = i + 1;
+    }
+
+    var st: Array<Int> = [];
+    var st_top: Int = 0;
+    var timer: Int = 0;
+    var comp_cnt: Int = 0;
+    i = 0;
+    while i < nodes {
+        if disc[i] == 0 {
+            SccDfs(i, head, to, next, disc, low, on_stack, st, st_top, timer, comp, comp_cnt);
+        }
+        i = i + 1;
+    }
+
+    var v: Int = 0;
+    while v < num_vars {
+        let t_comp: Int = comp[v * 2];
+        let f_comp: Int = comp[v * 2 + 1];
+        if t_comp == f_comp { return 0; }
+        // Tarjan assigns smaller comp id to sink SCC (later in topological order)
+        if t_comp < f_comp {
+            ArraySet(assignment, v, 1);
+        } else {
+            ArraySet(assignment, v, 0);
+        }
+        v = v + 1;
+    }
+    return 1;
+}
+
+func EvalLit(lit: Int, ref assignment: Array<Int>) -> Int {
+    let val: Int = assignment[lit / 2];
+    if lit % 2 == 0 { return val; }
+    return 1 - val;
+}
+
+func Main() -> Void {
+    // Literal encoding: x_i = 2*i, ~x_i = 2*i + 1
+    // Instance 1 (SAT, 3 vars): (x0 OR x1) AND (~x0 OR x2) AND (~x1 OR ~x2) AND (x0 OR ~x2)
+    let ca1: Array<Int> = [0, 1, 3, 0];
+    let cb1: Array<Int> = [2, 4, 5, 5];
+    var assign1: Array<Int> = [0, 0, 0];
+    let sat1: Int = Solve2Sat(3, ca1, cb1, assign1);
+    Log(sat1);
+
+    // Verify all clauses satisfied
+    var verified: Int = 1;
+    var i: Int = 0;
+    while i < ArrayLength(ca1) {
+        if EvalLit(ca1[i], assign1) == 0 && EvalLit(cb1[i], assign1) == 0 {
+            verified = 0;
+        }
+        i = i + 1;
+    }
+    Log(verified);
+
+    // Instance 2 (UNSAT, 2 vars): (x0 OR x1) AND (~x0 OR x1) AND (x0 OR ~x1) AND (~x0 OR ~x1)
+    let ca2: Array<Int> = [0, 1, 0, 1];
+    let cb2: Array<Int> = [2, 2, 3, 3];
+    var assign2: Array<Int> = [0, 0];
+    let sat2: Int = Solve2Sat(2, ca2, cb2, assign2);
+    Log(sat2);
+}

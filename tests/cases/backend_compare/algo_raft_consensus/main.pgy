@@ -1,0 +1,104 @@
+// Distributed systems: Raft Consensus Simulator (5-node cluster).
+// Verifies leader election quorum, log replication commit_index advancement,
+// and split-brain safety under a 2 vs 3 network partition.
+
+func CountQuorumVotes(
+    n: Int,
+    candidate: Int,
+    cand_term: Int,
+    cand_log_len: Int,
+    ref alive_mask: Array<Int>,
+    inout terms: Array<Int>,
+    inout voted_for: Array<Int>,
+    ref log_len: Array<Int>
+) -> Int {
+    var votes: Int = 0;
+    var i: Int = 0;
+    while i < n {
+        if alive_mask[i] == 1 {
+            if cand_term > terms[i] {
+                ArraySet(terms, i, cand_term);
+                ArraySet(voted_for, i, -1);
+            }
+            let can_vote: Bool = voted_for[i] == -1 || voted_for[i] == candidate;
+            let up_to_date: Bool = cand_log_len >= log_len[i];
+            if cand_term == terms[i] && can_vote && up_to_date {
+                ArraySet(voted_for, i, candidate);
+                votes = votes + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return votes;
+}
+
+func ReplicateAndCommit(
+    n: Int,
+    leader: Int,
+    leader_term: Int,
+    ref alive_mask: Array<Int>,
+    inout terms: Array<Int>,
+    inout log_len: Array<Int>,
+    inout commit_idx: Array<Int>
+) -> Int {
+    let target_len: Int = log_len[leader];
+    var acks: Int = 0;
+    var i: Int = 0;
+    while i < n {
+        if alive_mask[i] == 1 && leader_term >= terms[i] {
+            ArraySet(terms, i, leader_term);
+            ArraySet(log_len, i, target_len);
+            acks = acks + 1;
+        }
+        i = i + 1;
+    }
+    // Majority quorum for 5 nodes is 3
+    if acks >= (n / 2) + 1 {
+        i = 0;
+        while i < n {
+            if alive_mask[i] == 1 {
+                ArraySet(commit_idx, i, target_len);
+            }
+            i = i + 1;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+func Main() -> Void {
+    let n: Int = 5;
+    let quorum: Int = 3;
+    var terms: Array<Int> = [0, 0, 0, 0, 0];
+    var voted_for: Array<Int> = [-1, -1, -1, -1, -1];
+    var log_len: Array<Int> = [0, 0, 0, 0, 0];
+    var commit_idx: Array<Int> = [0, 0, 0, 0, 0];
+
+    // Phase 1: Full cluster healthy, node 0 wins election in term 1
+    let all_alive: Array<Int> = [1, 1, 1, 1, 1];
+    let votes1: Int = CountQuorumVotes(n, 0, 1, 0, all_alive, terms, voted_for, log_len);
+    if votes1 >= quorum { Log(1); } else { Log(0); }
+
+    // Leader 0 appends 3 entries and replicates to majority
+    ArraySet(log_len, 0, 3);
+    let committed1: Int = ReplicateAndCommit(n, 0, 1, all_alive, terms, log_len, commit_idx);
+    Log(committed1);
+    Log(commit_idx[0]);
+
+    // Phase 2: Network partition {0, 1} (minority) vs {2, 3, 4} (majority)
+    // Minority leader 0 appends entry 4 -> MUST NOT commit (only 2 acks < 3)
+    let minority: Array<Int> = [1, 1, 0, 0, 0];
+    ArraySet(log_len, 0, 4);
+    let committed_min: Int = ReplicateAndCommit(n, 0, 1, minority, terms, log_len, commit_idx);
+    Log(committed_min);
+    Log(commit_idx[0]); // Still 3
+
+    // Majority partition elects node 2 in term 2 (3 votes >= 3) and commits entry 4
+    let majority: Array<Int> = [0, 0, 1, 1, 1];
+    let votes2: Int = CountQuorumVotes(n, 2, 2, log_len[2], majority, terms, voted_for, log_len);
+    if votes2 >= quorum { Log(1); } else { Log(0); }
+    ArraySet(log_len, 2, 4);
+    let committed_maj: Int = ReplicateAndCommit(n, 2, 2, majority, terms, log_len, commit_idx);
+    Log(committed_maj);
+    Log(commit_idx[2]); // Advances to 4
+}

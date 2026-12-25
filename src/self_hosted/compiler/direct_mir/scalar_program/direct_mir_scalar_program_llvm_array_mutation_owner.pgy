@@ -190,7 +190,7 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
     output = Concat(output, Concat(
         value_type, Concat(" ", stored_value)));
     output = Concat(output, ")\n");
-    if DirectMirScalarProgramArrayStringOwnedSetRetiresLiteralConcatSource(plan, operation) {
+    if DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(plan, operation) {
         // 'value' is the original SSA pointer, never the copy stored above.
         output = Concat(output, DirectMirScalarProgramLlvmTextRelease(value));
     }

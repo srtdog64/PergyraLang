@@ -1,5 +1,6 @@
 // Sole arbitrary-routine issuer for the one immutable scalar GraphPlan.
 import "direct_mir_scalar_cfg_program_routine_admission_owner.pgy";
+import "../direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 import "direct_mir_scalar_cfg_graph_plan_seal_owner.pgy";
 import "direct_mir_scalar_cfg_program_admission_owner.pgy";
@@ -18,13 +19,24 @@ func DirectMirScalarCfgProgramGraphPlanFromAdmitted(ref admitted: MirMachineLaye
 // route cannot emit; the seal stays the one terminal return.
 func DirectMirScalarCfgProgramGraphPlanAdmission(ref admitted: MirMachineLayerAdmittedJsonInput, own route: DirectMirScalarProgramRouteFact,
     inout refusal: String) -> DirectMirScalarCfgGraphPlan {
+    let scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeEmpty();
+    return DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(admitted,route,refusal,scope);
+}
+// Existing dispatch never calls this with a nonempty scope. No emitter grant.
+func DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(ref admitted: MirMachineLayerAdmittedJsonInput, own route: DirectMirScalarProgramRouteFact,
+    inout refusal: String,ref scope: DirectMirProjectionNormalizationScope) -> DirectMirScalarCfgGraphPlan {
+    let scoped: Bool=scope.valid&&DirectMirProjectionNormalizationScopeReady(admitted,scope);
+    if scope.valid&&!scoped{Die("direct MIR provisional projection normalization scope refused");}
     if !DirectMirScalarProgramRouteFactReady(route) {
         Die("direct MIR scalar CFG program route is invalid"); }
     var cell: Int = 0;
     while cell < ArrayLength(route.logical_record.identity_cells.names) {
         if route.logical_record.identity_cells.nominal_kinds[cell] == "zone" &&
             !MirDomainTopologyGraphPlanIsEmpty(admitted.domain_topology_plan) {
-            Die("direct MIR Zone topology requires an executable boundary plan");
+            if !scoped||route.logical_record.identity_cells.declaration_rows[cell]!=scope.owner_decl||
+                route.logical_record.identity_cells.source_syntax_ids[cell]!=admitted.current_projection_boundary.owner {
+                Die("direct MIR Zone topology requires an executable boundary plan");
+            }
         }
         cell = cell + 1;
     }

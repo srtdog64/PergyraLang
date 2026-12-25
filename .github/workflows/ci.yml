@@ -33,11 +33,11 @@ jobs:
           bash scripts/ci_change_scope_owner.sh "$base_sha" "${{ github.sha }}"
 
   build-linux:
-    needs: [classify-changes, backend-compare-toolchain-linux]
-    # backend-compare-toolchain-linux is intentionally skipped for Markdown-only
-    # changes. `always()` keeps this mandatory documentation gate runnable while
-    # still failing closed on a missing/failed toolchain for source changes.
-    if: ${{ always() && needs.classify-changes.result == 'success' && (needs.classify-changes.outputs.markdown_only == 'true' || needs.backend-compare-toolchain-linux.result == 'success') }}
+    needs: [classify-changes, backend-compare-toolchain-linux, algorithm-ownership-lsan-linux]
+    # Keep the mandatory check name and run it even when a dependency failed
+    # or was skipped. The first step validates the exact scope and results;
+    # a skipped full-path sanitizer is a failure, not a passing check.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     # Push feedback owns build, core runtime, and platform-independent contract
     # evidence. The 117-step platform ladder remains in Platform full. The
@@ -49,6 +49,33 @@ jobs:
     # the independent job below owns the four self-host contract steps.
     timeout-minutes: 45
     steps:
+      - name: Require classified scope and full-path ownership evidence
+        env:
+          CLASSIFY_RESULT: ${{ needs.classify-changes.result }}
+          RUN_FULL: ${{ needs.classify-changes.outputs.run_full }}
+          MARKDOWN_ONLY: ${{ needs.classify-changes.outputs.markdown_only }}
+          TOOLCHAIN_RESULT: ${{ needs.backend-compare-toolchain-linux.result }}
+          ALGORITHM_LSAN_RESULT: ${{ needs.algorithm-ownership-lsan-linux.result }}
+        run: |
+          if [[ "$CLASSIFY_RESULT" != success ]]; then
+            echo "Change classification did not succeed: $CLASSIFY_RESULT" >&2
+            exit 1
+          fi
+          case "$RUN_FULL:$MARKDOWN_ONLY" in
+            false:true)
+              ;;
+            true:false)
+              if [[ "$TOOLCHAIN_RESULT" != success || "$ALGORITHM_LSAN_RESULT" != success ]]; then
+                echo "Required full-path evidence missing: toolchain=$TOOLCHAIN_RESULT algorithm-lsan=$ALGORITHM_LSAN_RESULT" >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Invalid classified CI scope: $RUN_FULL:$MARKDOWN_ONLY" >&2
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v6
 
       - name: Install dependencies
@@ -653,6 +680,67 @@ jobs:
             PGY_BACKEND_COMPARE_SHARD_TOTAL=20 \
             PGY_BACKEND_COMPARE_SHARD_INDEX="${{ matrix.shard }}" \
             llvm-test-backend-compare
+
+  algorithm-ownership-lsan-linux:
+    needs: [classify-changes, backend-compare-toolchain-linux]
+    if: needs.classify-changes.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux LeakSanitizer and LLVM toolchain
+        timeout-minutes: 10
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev
+
+      - name: Download the exact installed compiler pair
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-compare-linux-toolchain
+          path: bin
+
+      - name: Admit the exact installed compiler pair
+        run: |
+          chmod +x bin/pgy bin/pgy-self-driver
+          test -x bin/pgy
+          test -x bin/pgy-self-driver
+          test -s bin/pgy-self-driver.machine-layer-manifest.json
+
+      - name: Run all registered algorithm regressions with real LeakSanitizer
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --work .tmp/algorithm-ownership-lsan
+
+      - name: Run exact inout literal-copy contract with real LeakSanitizer
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --scope inout-literal-copy --work .tmp/inout-literal-copy-lsan
+
+      - name: Archive algorithm sanitizer receipts and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: algorithm-ownership-lsan-linux-evidence
+          path: |
+            .tmp/algorithm-ownership-lsan/receipt.json
+            .tmp/algorithm-ownership-lsan/**/*.command.json
+            .tmp/algorithm-ownership-lsan/**/*.stdout
+            .tmp/algorithm-ownership-lsan/**/*.stderr
+            .tmp/algorithm-ownership-lsan/**/*.exit
+            .tmp/inout-literal-copy-lsan/receipt.json
+            .tmp/inout-literal-copy-lsan/**/*.command.json
+            .tmp/inout-literal-copy-lsan/**/*.stdout
+            .tmp/inout-literal-copy-lsan/**/*.stderr
+            .tmp/inout-literal-copy-lsan/**/*.exit
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   build-windows:
     needs: classify-changes

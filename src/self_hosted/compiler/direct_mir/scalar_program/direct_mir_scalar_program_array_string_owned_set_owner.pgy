@@ -47,13 +47,11 @@ func DirectMirScalarProgramArrayStringOwnedSetAt(
     return true;
 }
 
-// An owned set copies its operand. The original belongs to this operation
-// only for this narrow canonical fresh-temporary slice: a heap StringConcat
-// of two literal String operands, with exactly one occurrence as the set
-// value and no result binding. A local, parameter, borrowed index, direct
-// Clone, unknown call or region concat grants no temporary-retire permission.
-// Both emitters use this decision; neither infers ownership from emitted text.
-func DirectMirScalarProgramArrayStringOwnedSetRetiresLiteralConcatSource(
+// An owned set copies its operand. Retire only a unique fresh heap root:
+// two static literal operands of StringConcat, or a direct StringClone of
+// one typed parameter. Neither the parameter nor stored copy is retired here.
+// Both emitters use the same proof and do not infer ownership from text.
+func DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int
 ) -> Bool {
     if !plan.valid || !plan.program.valid || operation < 0 ||
@@ -63,35 +61,52 @@ func DirectMirScalarProgramArrayStringOwnedSetRetiresLiteralConcatSource(
         !DirectMirScalarProgramArrayStringOwnedSetAt(plan, operation, DirectMirScalarCfgOpArrayStringSet()) ||
         !DirectMirScalarProgramOwnedStringConcatReady(plan) { return false; }
     let graph: Int = plan.program.operation_expression_rows[operation];
-    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) ||
-        plan.program.expressions.graph_counts[graph] != 3 { return false; }
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    let count: Int = plan.program.expressions.graph_counts[graph];
+    if count != 2 && count != 3 { return false; }
     let start: Int = plan.program.expressions.graph_starts[graph];
     let root: Int = plan.program.expressions.graph_roots[graph];
-    if start < 0 || root != start + 2 ||
+    if start < 0 || root != start + count - 1 ||
         root >= ArrayLength(plan.program.expressions.node_kinds) ||
         plan.program.expressions.node_types[root] != "String" ||
-        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprConcatString() ||
         plan.program.expressions.node_local_rows[root] != -1 ||
         plan.program.expressions.node_parameter_ordinals[root] != -1 ||
-        plan.program.expressions.node_callable_rows[root] != -1 {
-        return false;
-    }
+        plan.program.expressions.node_callable_rows[root] != -1 { return false; }
     let operands: DirectMirScalarProgramArgumentView =
         DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
-    if !operands.valid || operands.count != 2 ||
-        DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
-        DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 1) != start + 1 { return false; }
-    var node: Int = start;
-    while node < root {
-        if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprStringLiteral() ||
-            plan.program.expressions.node_types[node] != "String" ||
-            plan.program.expressions.node_local_rows[node] != -1 ||
-            plan.program.expressions.node_parameter_ordinals[node] != -1 ||
-            plan.program.expressions.node_callable_rows[node] != -1 { return false; }
+    if count == 2 {
+        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprStringClone() ||
+            plan.program.expressions.node_lefts[root] != start ||
+            plan.program.expressions.node_rights[root] != -1 ||
+            !operands.valid || operands.count != 1 ||
+            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
+            plan.program.expressions.node_kinds[start] != DirectMirScalarProgramExprParameter() ||
+            plan.program.expressions.node_types[start] != "String" ||
+            plan.program.expressions.node_local_rows[start] != -1 ||
+            plan.program.expressions.node_parameter_ordinals[start] < 0 ||
+            plan.program.expressions.node_callable_rows[start] != -1 ||
+            plan.program.expressions.node_member_ordinals[start] != -1 ||
+            plan.program.expressions.node_literals[start] != "" { return false; }
         let leaf: DirectMirScalarProgramArgumentView =
-            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, start);
         if !leaf.valid || leaf.count != 0 { return false; }
-        node = node + 1;
+    } else {
+        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprConcatString() ||
+            !operands.valid || operands.count != 2 ||
+            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
+            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 1) != start + 1 { return false; }
+        var node: Int = start;
+        while node < root {
+            if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprStringLiteral() ||
+                plan.program.expressions.node_types[node] != "String" ||
+                plan.program.expressions.node_local_rows[node] != -1 ||
+                plan.program.expressions.node_parameter_ordinals[node] != -1 ||
+                plan.program.expressions.node_callable_rows[node] != -1 { return false; }
+            let leaf: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+            if !leaf.valid || leaf.count != 0 { return false; }
+            node = node + 1;
+        }
     }
     // Normalized graphs are disjoint. Refuse if the current graph itself is
     // used elsewhere, so no other operation can own or retire its fresh root.

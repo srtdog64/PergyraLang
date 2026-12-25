@@ -697,6 +697,12 @@ for backend in c llvm; do
                 # ToString(String), shadowed/unknown and reassigned sources
                 # still use the strict negative branch below.
                 printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
+            inout_borrowed_then_copy_negative.pgy)
+                # Historical name: native accepted this copy-on-reuse case.
+                # The source now lands an independent owned literal copy before
+                # the inout writer. Hosted strict sanitizer regression separately
+                # checks native output and all five actual backend routes.
+                printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
             *_negative.pgy) printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
             *_positive.pgy|member_formal_identity_input.pgy|field_ctor_identity_input.pgy|main.pgy|intent_zone_authority_transition.pgy) printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
             *) echo "unclassified inout fixture: $name" >&2; exit 1 ;;

@@ -1,0 +1,85 @@
+// Server resilience: Circuit Breaker state machine (Closed=0, Open=1, HalfOpen=2)
+// + bounded exponential backoff calculator.
+
+func BackoffMs(attempt: Int, base_ms: Int, max_ms: Int) -> Int {
+    var delay: Int = base_ms;
+    var i: Int = 0;
+    while i < attempt {
+        if delay >= max_ms / 2 {
+            return max_ms;
+        }
+        delay = delay * 2;
+        i = i + 1;
+    }
+    if delay > max_ms { return max_ms; }
+    return delay;
+}
+
+func CbCanExecute(
+    inout state: Int,
+    open_until: Int,
+    now: Int
+) -> Int {
+    if state == 0 { return 1; }
+    if state == 1 {
+        if now >= open_until {
+            state = 2; // Transition Open -> HalfOpen
+            return 1;
+        }
+        return 0;
+    }
+    // HalfOpen permits probe
+    return 1;
+}
+
+func CbRecordResult(
+    inout state: Int,
+    inout err_streak: Int,
+    inout open_until: Int,
+    now: Int,
+    succeeded: Bool,
+    err_threshold: Int,
+    cooldown: Int
+) -> Void {
+    if succeeded {
+        err_streak = 0;
+        state = 0; // HalfOpen or Closed -> Closed
+        return;
+    }
+    err_streak = err_streak + 1;
+    if state == 2 || err_streak >= err_threshold {
+        state = 1; // Open
+        open_until = now + cooldown;
+    }
+}
+
+func Main() -> Void {
+    var state: Int = 0;      // Closed
+    var err_streak: Int = 0;
+    var open_until: Int = 0;
+    let threshold: Int = 3;
+    let cooldown: Int = 10;
+
+    // 3 consecutive failures at t=1,2,3 -> trips circuit Open until t=13
+    CbRecordResult(state, err_streak, open_until, 1, false, threshold, cooldown);
+    CbRecordResult(state, err_streak, open_until, 2, false, threshold, cooldown);
+    CbRecordResult(state, err_streak, open_until, 3, false, threshold, cooldown);
+    Log(state);                                        // 1 (Open)
+    Log(CbCanExecute(state, open_until, 10));          // 0 (still Open)
+
+    // At t=13 cooldown expires -> HalfOpen (2), probe fails -> re-opens until t=23
+    Log(CbCanExecute(state, open_until, 13));          // 1 (now HalfOpen)
+    Log(state);                                        // 2
+    CbRecordResult(state, err_streak, open_until, 13, false, threshold, cooldown);
+    Log(state);                                        // 1 (re-opened)
+
+    // At t=25 cooldown expires -> HalfOpen, probe succeeds -> Closed (0)
+    Log(CbCanExecute(state, open_until, 25));          // 1
+    CbRecordResult(state, err_streak, open_until, 25, true, threshold, cooldown);
+    Log(state);                                        // 0 (Closed)
+
+    // Exponential backoff with cap: base=100, max=1000 -> attempt 0:100, 3:800, 5:1000
+    Log(BackoffMs(0, 100, 1000));
+    Log(BackoffMs(3, 100, 1000));
+    Log(BackoffMs(5, 100, 1000));
+}

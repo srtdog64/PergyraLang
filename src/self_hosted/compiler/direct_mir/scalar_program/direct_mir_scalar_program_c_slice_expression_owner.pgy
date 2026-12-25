@@ -76,7 +76,7 @@ func DirectMirScalarProgramCArrayCloneBlock(
 
 func DirectMirScalarProgramCSliceExpression(
     kind: Int, result_type: String, left_type: String,
-    left: String, right: String, arguments: Array<String>
+    left: String, right: String, arguments: Array<String>, retire_clone_literal: Bool
 ) -> Option<String> {
     if kind != DirectMirScalarProgramExprArraySlice() &&
         kind != DirectMirScalarProgramExprSliceCopy() &&
@@ -99,6 +99,12 @@ func DirectMirScalarProgramCSliceExpression(
         let clone_fn: String = CollectionRuntimeCCloneFn(
             CollectionRuntimeKindCode("Array" + UnwrapOption(element)));
         if clone_fn == "" { Die("direct MIR C Array Clone runtime symbol is missing"); }
+        if retire_clone_literal {
+            if left_type != CompilerAbiLayoutArrayStringTypeName() { Die("invalid literal clone retirement"); }
+            return Some("({ ${c_type} _pgy_clone_source = ${left}; " +
+                "${c_type} _pgy_clone_result = ${clone_fn}(&_pgy_clone_source); " +
+                "free(_pgy_clone_source.data); _pgy_clone_result; })");
+        }
         return Some("({ ${c_type} _pgy_clone_source = ${left}; " +
             "${clone_fn}(&_pgy_clone_source); })");
     }

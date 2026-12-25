@@ -1,0 +1,36 @@
+// Nested literal normalization appends each source prefix, but only the final
+// literal is live. Admit only exact static leaves and dead canonical prefixes.
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
+
+func DirectMirOwnedArrayStringLiteralCloneLeavesReady(ref facts: DirectMirScalarProgramExpressionSet,
+    start: Int, child: Int, ref users: Array<Int>, ref leaves: Array<Int>) -> Bool {
+    let count: Int = ArrayLength(leaves);
+    if count <= 0 || start < 0 || child <= start || child >= ArrayLength(facts.node_kinds) ||
+        child - start >= ArrayLength(users) { return false; }
+    let flat: Bool = child - start == count;
+    if !flat && (child - start + 1) % 2 != 0 { return false; }
+    if !flat && (child - start + 1) / 2 != count { return false; }
+    var at: Int = 0;
+    while at < count {
+        var leaf: Int = start + at;
+        var expected_users: Int = 1;
+        if !flat { leaf = start + 2 * at; expected_users = count - at; }
+        if leaves[at] != leaf || facts.node_kinds[leaf] != DirectMirScalarProgramExprStringLiteral() ||
+            users[leaf-start] != expected_users { return false; }
+        if !flat {
+            let prefix: Int = leaf + 1;
+            if !DirectMirScalarProgramArrayStringLiteralNodeReady(facts,prefix) ||
+                (prefix != child && users[prefix-start] != 0) ||
+                (prefix == child && users[prefix-start] != 1) { return false; }
+            let prefix_leaves: Array<Int> = DirectMirScalarProgramArrayStringLiteralOperandRows(facts,prefix);
+            if ArrayLength(prefix_leaves) != at + 1 { return false; }
+            var ordinal: Int = 0;
+            while ordinal <= at {
+                if prefix_leaves[ordinal] != leaves[ordinal] { return false; }
+                ordinal = ordinal + 1;
+            }
+        }
+        at = at + 1;
+    }
+    return true;
+}

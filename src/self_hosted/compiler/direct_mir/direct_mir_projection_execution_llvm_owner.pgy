@@ -1,0 +1,72 @@
+// LLVM rendering of the same admitted edge/state data used by C.
+import "direct_mir_projection_execution_schema_owner.pgy";
+import "direct_mir_identity_cell_projection_owner.pgy";
+func DirectMirProjectionLlvmStatePtr(zone_type: String,member: Int,tag: String) -> String {
+    return "  %"+tag+" = getelementptr "+zone_type+", ptr %cell, i32 0, i32 "+ToString(member)+"\n";
+}
+func DirectMirProjectionLlvmInvalidate(zone_type: String,state_start: Int,tag: String) -> String {
+    return DirectMirProjectionLlvmStatePtr(zone_type,state_start,tag+".ready")+
+        DirectMirProjectionLlvmStatePtr(zone_type,state_start+1,tag+".dirty")+
+        "  store i1 false, ptr %"+tag+".ready\n  store i1 true, ptr %"+tag+".dirty\n";
+}
+func DirectMirProjectionLlvmRefresh(zone_type: String,source_type: String,target_type: String,ref edge: DirectMirProjectionExecutionEdge,tag: String,next_label: String) -> String {
+    var output: String=DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start,tag+".ready")+
+        DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start+1,tag+".dirty")+
+        DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start+2,tag+".epoch")+
+        DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start+3,tag+".cause")+
+        "  %"+tag+".isdirty = load i1, ptr %"+tag+".dirty\n  br i1 %"+tag+".isdirty, label %"+tag+".refresh, label %"+tag+".check\n"+tag+".refresh:\n"+
+        "  store i1 false, ptr %"+tag+".ready\n"+
+        "  %"+tag+".source = getelementptr "+zone_type+", ptr %cell, i32 0, i32 "+ToString(edge.source_slot)+"\n";
+    var source_ptr: String="%"+tag+".source";
+    if edge.source_is_cell {
+        source_ptr="%"+tag+".source.cell";
+        output=output+"  "+source_ptr+" = load ptr, ptr %"+tag+".source\n";
+    }
+    output=output+"  %"+tag+".source.field = getelementptr "+source_type+", ptr "+source_ptr+", i32 0, i32 "+ToString(edge.source_field)+"\n"+
+        "  %"+tag+".value = load i64, ptr %"+tag+".source.field\n"+
+        "  %"+tag+".target = getelementptr "+zone_type+", ptr %cell, i32 0, i32 "+ToString(edge.target_slot)+"\n"+
+        "  %"+tag+".target.field = getelementptr "+target_type+", ptr %"+tag+".target, i32 0, i32 "+ToString(edge.target_field)+"\n"+
+        "  store i64 %"+tag+".value, ptr %"+tag+".target.field\n  store i1 true, ptr %"+tag+".ready\n  store i1 false, ptr %"+tag+".dirty\n"+
+        "  %"+tag+".old = load i32, ptr %"+tag+".epoch\n  %"+tag+".next = add i32 %"+tag+".old, 1\n  store i32 %"+tag+".next, ptr %"+tag+".epoch\n"+
+        "  store i32 "+ToString(DirectMirProjectionExecutionRefreshCause())+", ptr %"+tag+".cause\n";
+    if edge.next_state_start>=0{output=output+DirectMirProjectionLlvmInvalidate(zone_type,edge.next_state_start,tag+".dependent");}
+    return output+"  br label %"+tag+".check\n"+tag+".check:\n  %"+tag+".isready = load i1, ptr %"+tag+".ready\n"+
+        "  br i1 %"+tag+".isready, label %"+next_label+", label %invalid\n";
+}
+func DirectMirProjectionLlvmExecutionHelpers(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan) -> String {
+    if !execution.present{return "";}
+    let zone_type: String=DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells,plan.program.logical_record.identity_cells.names[execution.zone_cell]);
+    let subject_type: String=DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells,plan.program.logical_record.identity_cells.names[execution.subject_cell]);
+    let middle_type: String=DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record,plan.program.logical_record.names[execution.middle_record]);
+    let final_type: String=DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record,plan.program.logical_record.names[execution.final_record]);
+    let first: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,0);
+    let second: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,1);
+    var init: String="";var i: Int=0;
+    while i<2{
+        let edge: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,i);
+        let tag: String="init."+ToString(i);
+        init=init+DirectMirProjectionLlvmInvalidate(zone_type,edge.state_start,tag)+
+            DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start+2,tag+".epoch")+
+            DirectMirProjectionLlvmStatePtr(zone_type,edge.state_start+3,tag+".cause")+
+            "  store i32 0, ptr %"+tag+".epoch\n  store i32 0, ptr %"+tag+".cause\n";
+        i=i+1;
+    }
+    return "declare void @llvm.trap()\ndefine internal void @pgy.projection.init(ptr %cell) {\nentry:\n"+init+"  ret void\n}\n"+
+        "define internal void @pgy.projection.invalidate(ptr %cell) {\nentry:\n"+DirectMirProjectionLlvmInvalidate(zone_type,first.state_start,"invalidate")+"  ret void\n}\n"+
+        "define internal void @pgy.projection.sync(ptr %cell) {\nentry:\n"+DirectMirProjectionLlvmRefresh(zone_type,subject_type,middle_type,first,"first","second")+
+        "second:\n"+DirectMirProjectionLlvmRefresh(zone_type,middle_type,final_type,second,"last","done")+
+        "done:\n  ret void\ninvalid:\n  call void @llvm.trap()\n  unreachable\n}\n";
+}
+func DirectMirProjectionLlvmOperationPrefix(ref execution: DirectMirProjectionExecutionPlan,routine: Int,operation: Int) -> String {
+    if execution.present&&routine==execution.read_routine&&operation==execution.read_op{return "  call void @pgy.projection.sync(ptr %pgy.param.0)\n";}
+    return "";
+}
+func DirectMirProjectionLlvmOperationSuffix(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan,routine: Int,operation: Int) -> String {
+    if !execution.present{return "";}
+    if routine==plan.routines.entrypoint_ordinal&&operation==execution.constructor_op {
+        let local_row: Int=plan.value_local_rows[plan.operation_result_values[operation]];
+        return "  %pgy.projection.init.cell = load ptr, ptr %pgy.local.${local_row}, align 8\n  call void @pgy.projection.init(ptr %pgy.projection.init.cell)\n";
+    }
+    if routine==execution.write_routine&&operation==execution.write_op{return "  call void @pgy.projection.invalidate(ptr %pgy.param.0)\n";}
+    return "";
+}

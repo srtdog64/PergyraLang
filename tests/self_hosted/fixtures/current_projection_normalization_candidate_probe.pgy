@@ -1,0 +1,111 @@
+// Private diagnostic only: issues no backend output or executable route.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/direct_mir_projection_normalized_candidate_fact_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_plan_owner.pgy";
+func NormalizationProbeMutated(ref scope: DirectMirProjectionNormalizationScope,mode: Int) -> DirectMirProjectionNormalizationScope {
+    var a: Int=scope.subject_node;var b: Int=scope.middle_node;var c: Int=scope.final_node;
+    var first: Int=scope.first_runtime;var second: Int=scope.second_runtime;
+    var m: Int=scope.first_assignment;var n: Int=scope.second_assignment;
+    var graph: String=Concat("",scope.graph_id);
+    if mode==0{graph=Concat(graph,"1");}
+    if mode==1{second=first;}
+    if mode==2{n=m;}
+    if mode==3{b=a;}
+    if mode==4{b=c;c=scope.middle_node;}
+    let changed: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScope(true,0,graph,scope.owner_decl,a,b,c,first,second,m,n);
+    return DirectMirProjectionNormalizationScopeSeal(changed);
+}
+func NormalizationProbeGeneralRefused(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
+    let calls: MirGenericCallOccurrenceIndex=MirGenericCallOccurrenceIndexFromDocument(admitted.document,admitted.routines);
+    let instances: GenericInstanceClosure=MirGenericInstanceClosureFromOccurrences(calls);
+    if !calls.valid||!instances.valid{return false;}
+    let route: DirectMirScalarProgramRouteAdmission=DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted,calls,instances);
+    return DirectMirScalarProgramRouteAdmissionReady(route)&&!route.route.claimed&&
+        route.owner=="callable-route-envelope"&&route.stage=="parameter-type-or-carriage"&&
+        route.parameter_ordinal==0&&route.carriage=="mutable-identity"&&
+        ArrayLength(admitted.domain_topology.owner_names)>0&&route.type_name==admitted.domain_topology.owner_names[0];
+}
+func Main() -> Int with caps env,io_read,io_write {
+    let args: Array<String> =Args();
+    if ArrayLength(args)!=4{return 99;}
+    let machine: SelfHostMachineLayerDeclaration=SelfHostMachineLayerDeclarationFromPath(args[2]);
+    if !SelfHostMachineLayerDeclarationReady(machine){return 2;}
+    if args[0]=="raw" {
+        let raw: Option<MirMachineLayerAdmittedJsonInput> =MirMachineLayerAdmitJsonInput(ReadFile(args[1]),machine);
+        if !IsSome(raw){Log("RAW_INPUT_REFUSED");return 0;}
+        let admitted: MirMachineLayerAdmittedJsonInput=UnwrapOption(raw);
+        let actual: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
+        let invented_row: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScope(true,0,"1",0,0,1,2,0,1,0,1);
+        let invented: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeSeal(invented_row);
+        if actual.valid||DirectMirProjectionNormalizationScopeReady(admitted,invented)||!SelfMirCurrentProjectionBoundaryEmptyReady(admitted.current_projection_boundary){return 3;}
+        Log("RAW_NO_NORMALIZATION_SCOPE");return 0;
+    }
+    if args[0]!="source"{return 98;}
+    let artifact: AstTreeArtifact=CompileSourceToAstArtifactForPublicDiagnosticRequest(args[1],false);
+    let analysis: SemanticAstArtifactAnalysis=SemanticAstArtifactAnalyzeTyped(artifact,true);
+    let projection: DriverRung2MirProjection=DriverRung2MirProjectionFromAdmittedAnalysisObservedWithBoundary(artifact,analysis,machine,false,false,true,true);
+    let json: String=DriverRung2MirProjectionJson(projection,false);
+    let boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
+    if !boundary.present{return 4;}
+    let raw: Option<MirMachineLayerAdmittedJsonInput> =MirMachineLayerAdmitJsonInput(json,machine);
+    if !IsSome(raw){return 5;}
+    var admitted: MirMachineLayerAdmittedJsonInput=UnwrapOption(raw);
+    let absent: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
+    if absent.valid||!NormalizationProbeGeneralRefused(admitted){return 6;}
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,boundary)||!NormalizationProbeGeneralRefused(admitted){return 7;}
+    let scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
+    if !DirectMirProjectionNormalizationScopeReady(admitted,scope)||IsSome(admitted.current_returned_formal)||ArrayLength(admitted.current_required_map_backing.rows)!=0{return 8;}
+    var mode: Int=0;
+    while mode<5 {
+        let changed: DirectMirProjectionNormalizationScope=NormalizationProbeMutated(scope,mode);
+        if changed.checksum!=DirectMirProjectionNormalizationScopeChecksum(changed)||DirectMirProjectionNormalizationScopeReady(admitted,changed){return 9;}
+        mode=mode+1;
+    }
+    WriteFile(args[3],json);
+    Log("NORMALIZATION_SCOPE_ONLY "+scope.graph_id+" "+ToString(scope.first_runtime)+" "+ToString(scope.second_runtime)+" "+ToString(scope.first_assignment)+" "+ToString(scope.second_assignment));
+    Log("NORMALIZATION_SCOPE_FIVE_REPAIRED_MUTATIONS_AND_GENERAL_RAW_REFUSAL");
+    let calls: MirGenericCallOccurrenceIndex=MirGenericCallOccurrenceIndexFromDocument(admitted.document,admitted.routines);
+    let instances: GenericInstanceClosure=MirGenericInstanceClosureFromOccurrences(calls);
+    if !calls.valid||!instances.valid{return 10;}
+    let route: DirectMirScalarProgramRouteAdmission=DirectMirScalarProgramRouteAdmissionWithNormalizationScope(admitted,calls,instances,scope);
+    if !DirectMirScalarProgramRouteAdmissionReady(route){return 11;}
+    if !route.route.claimed {
+        let denied: CodegenRouteRefusal=DirectMirScalarProgramRouteAdmissionRefusal(route);
+        Log(denied.message);return 11;
+    }
+    var refusal: String="";
+    let plan: DirectMirScalarCfgGraphPlan=DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(admitted,route.route,refusal,scope);
+    if refusal!=""{Log(refusal);return 12;}
+    let caller_row:Int=DirectMirProjectionNormalizedRoutine(plan,admitted.current_projection_boundary.caller);
+    if caller_row<0{return 14;}
+    let local_row:Int=plan.routines.local_starts[caller_row];
+    let result_id:String=plan.local_ref_value_ids[local_row];let zone_type:String=plan.local_types[local_row];
+    let value_row:Int=plan.routines.value_starts[caller_row];let block_row:Int=plan.routines.block_starts[caller_row];
+    if !DirectMirProjectionNormalizedSourceLocalReady(admitted,plan,caller_row,local_row,zone_type){return 14;}
+    if !DirectMirProjectionNormalizedSsaValueReady(plan.value_names,plan.value_types,plan.value_local_rows,plan.value_definition_blocks,value_row,plan.routines.value_counts[caller_row],local_row,result_id,zone_type,block_row)||
+        DirectMirProjectionNormalizedSsaValueReady(plan.value_names,plan.value_types,plan.value_local_rows,plan.value_definition_blocks,value_row,plan.routines.value_counts[caller_row],local_row,Concat(result_id,".forged"),zone_type,block_row){return 15;}
+    let duplicate_ids:Array<String> = [Concat("",result_id),Concat("",result_id)];let duplicate_types:Array<String> = [Concat("",zone_type),Concat("",zone_type)];
+    let duplicate_locals:Array<Int> = [local_row,local_row];let duplicate_blocks:Array<Int> = [block_row,block_row];
+    if DirectMirProjectionNormalizedSsaValueReady(duplicate_ids,duplicate_types,duplicate_locals,duplicate_blocks,0,2,local_row,result_id,zone_type,block_row){return 15;}
+    Log("NORMALIZATION_LOCAL_LINK_FORGED_RESULT_AND_DUPLICATE_REFUSED");
+    let candidate: DirectMirProjectionNormalizedCandidate=DirectMirProjectionNormalizedCandidateFromPlan(admitted,scope,plan);
+    if !candidate.valid{return 13;}
+    Log("NORMALIZED_CANDIDATE_NO_EMISSION "+ToString(candidate.graph_checksum)+" "+ToString(candidate.scope_checksum)+" "+ToString(candidate.constructor_op)+" "+ToString(candidate.call_first_op)+" "+ToString(candidate.call_second_op)+" "+ToString(candidate.write_op)+" "+ToString(candidate.read_op));
+    let execution: DirectMirProjectionExecutionPlan=DirectMirProjectionExecutionPlanFromAdmitted(admitted,plan);
+    if !DirectMirProjectionExecutionPlanReady(admitted,plan,execution){return 16;}
+    let swapped: DirectMirProjectionExecutionPlan=DirectMirProjectionExecutionPlan(execution.present,execution.graph_checksum,execution.scope_checksum,
+        execution.zone_cell,execution.subject_cell,execution.middle_record,execution.final_record,execution.subject_slot,execution.middle_slot,execution.final_slot,
+        execution.generation_member,execution.middle_state_start,execution.final_state_start,execution.second_runtime,execution.first_runtime,
+        execution.second_assignment,execution.first_assignment,execution.constructor_op,execution.constructor_node,execution.write_op,execution.read_op,
+        execution.write_routine,execution.read_routine);
+    if DirectMirProjectionExecutionPlanReady(admitted,plan,swapped){return 17;}
+    let raw_again: Option<MirMachineLayerAdmittedJsonInput> =MirMachineLayerAdmitJsonInput(json,machine);
+    if !IsSome(raw_again){return 18;}
+    let raw_admitted: MirMachineLayerAdmittedJsonInput=UnwrapOption(raw_again);
+    let raw_execution: DirectMirProjectionExecutionPlan=DirectMirProjectionExecutionPlanFromAdmitted(raw_admitted,plan);
+    if raw_execution.present||DirectMirProjectionExecutionPlanReady(raw_admitted,plan,execution){return 18;}
+    Log("PROJECTION_EXECUTION_PLAN_ORDERED_AND_RAW_REFUSED "+ToString(execution.subject_slot)+" "+ToString(execution.middle_slot)+" "+ToString(execution.final_slot)+" "+ToString(execution.generation_member)+" "+ToString(execution.middle_state_start)+" "+ToString(execution.final_state_start));
+    return 0;
+}

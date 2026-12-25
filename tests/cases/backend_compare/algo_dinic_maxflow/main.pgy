@@ -1,0 +1,136 @@
+// Hard-tier: Dinic's Maximum Flow (BFS level graph + DFS with current-arc ptr[]).
+
+func AddFlowEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout cap: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int,
+    c: Int
+) -> Void {
+    let e1: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(cap, c);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, e1);
+
+    let e2: Int = ArrayLength(to);
+    ArrayPush(to, u);
+    ArrayPush(cap, 0);
+    ArrayPush(next, head[v]);
+    ArraySet(head, v, e2);
+}
+
+func RevEdge(e: Int) -> Int {
+    if e % 2 == 0 { return e + 1; }
+    return e - 1;
+}
+
+func MinInt(a: Int, b: Int) -> Int {
+    if a < b { return a; }
+    return b;
+}
+
+func DinicBfs(
+    n: Int,
+    s: Int,
+    t: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref cap: Array<Int>,
+    ref next: Array<Int>,
+    inout level: Array<Int>
+) -> Bool {
+    var i: Int = 0;
+    while i < n {
+        ArraySet(level, i, -1);
+        i = i + 1;
+    }
+    ArraySet(level, s, 0);
+    var q: Array<Int> = [s];
+    var qf: Int = 0;
+    while qf < ArrayLength(q) {
+        let u: Int = q[qf];
+        qf = qf + 1;
+        var e: Int = head[u];
+        while e != -1 {
+            let v: Int = to[e];
+            if cap[e] > 0 && level[v] == -1 {
+                ArraySet(level, v, level[u] + 1);
+                ArrayPush(q, v);
+            }
+            e = next[e];
+        }
+    }
+    return level[t] != -1;
+}
+
+func DinicDfs(
+    u: Int,
+    t: Int,
+    pushed: Int,
+    ref to: Array<Int>,
+    inout cap: Array<Int>,
+    ref next: Array<Int>,
+    ref level: Array<Int>,
+    inout ptr: Array<Int>
+) -> Int {
+    if pushed == 0 || u == t { return pushed; }
+    var e: Int = ptr[u];
+    while e != -1 {
+        ArraySet(ptr, u, e);
+        let v: Int = to[e];
+        if level[v] == level[u] + 1 && cap[e] > 0 {
+            let tr: Int = DinicDfs(v, t, MinInt(pushed, cap[e]), to, cap, next, level, ptr);
+            if tr > 0 {
+                ArraySet(cap, e, cap[e] - tr);
+                let re: Int = RevEdge(e);
+                ArraySet(cap, re, cap[re] + tr);
+                return tr;
+            }
+        }
+        e = next[e];
+    }
+    ArraySet(ptr, u, -1);
+    return 0;
+}
+
+func Main() -> Void {
+    // Classic CLRS 6-node flow network (source=0, sink=5): max flow = 23
+    let n: Int = 6;
+    let inf: Int = 1000000000;
+    var head: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var cap: Array<Int> = [];
+    var next: Array<Int> = [];
+
+    AddFlowEdge(head, to, cap, next, 0, 1, 16);
+    AddFlowEdge(head, to, cap, next, 0, 2, 13);
+    AddFlowEdge(head, to, cap, next, 1, 2, 10);
+    AddFlowEdge(head, to, cap, next, 2, 1, 4);
+    AddFlowEdge(head, to, cap, next, 1, 3, 12);
+    AddFlowEdge(head, to, cap, next, 3, 2, 9);
+    AddFlowEdge(head, to, cap, next, 2, 4, 14);
+    AddFlowEdge(head, to, cap, next, 4, 3, 7);
+    AddFlowEdge(head, to, cap, next, 3, 5, 20);
+    AddFlowEdge(head, to, cap, next, 4, 5, 4);
+
+    var level: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var ptr: Array<Int> = [-1, -1, -1, -1, -1, -1];
+    var flow: Int = 0;
+
+    while DinicBfs(n, 0, 5, head, to, cap, next, level) {
+        var i: Int = 0;
+        while i < n {
+            ArraySet(ptr, i, head[i]);
+            i = i + 1;
+        }
+        while true {
+            let pushed: Int = DinicDfs(0, 5, inf, to, cap, next, level, ptr);
+            if pushed == 0 { break; }
+            flow = flow + pushed;
+        }
+    }
+    Log(flow);
+}

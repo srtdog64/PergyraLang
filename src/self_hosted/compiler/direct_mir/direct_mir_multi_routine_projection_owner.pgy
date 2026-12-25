@@ -2,6 +2,7 @@
 import "scalar_program/direct_mir_scalar_program_projection_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
 import "direct_mir_pressure_observation_owner.pgy";
+import "direct_mir_projection_normalization_scope_fact_owner.pgy";
 func CompileAdmittedDirectMirMultiRoutineForTarget(
     ref admitted: MirMachineLayerAdmittedJsonInput, target_projection: CompilerTargetProjectionFact) -> CodegenRoutePayload {
     let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
@@ -20,8 +21,9 @@ func CompileAdmittedDirectMirMultiRoutineForTargetObserved(
         target_projection, CompilerTargetCpuLlvmProjection());
     if !is_c && !is_llvm { Die("direct MIR multi-routine projection rejected the program graph"); }
     DirectMirPressureStage(observe_pressure, "scalar-route:start");
+    let scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
     let scalar_program_admission: DirectMirScalarProgramRouteAdmission =
-        DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, generic_calls, generic_instances);
+        DirectMirScalarProgramRouteAdmissionWithNormalizationScope(admitted, generic_calls, generic_instances,scope);
     if !DirectMirScalarProgramRouteAdmissionReady(scalar_program_admission) {
         Die("direct MIR scalar program route admission receipt is invalid");
     }
@@ -30,9 +32,9 @@ func CompileAdmittedDirectMirMultiRoutineForTargetObserved(
     DirectMirPressureStage(observe_pressure, "scalar-route:done");
     let scalar_program_route: DirectMirScalarProgramRouteFact = scalar_program_admission.route;
     if scalar_program_route.claimed {
-        return CompileAdmittedDirectMirScalarProgramForTargetObserved(
+        return CompileAdmittedDirectMirScalarProgramForTargetWithScope(
             admitted, scalar_program_route, target_projection,
-            observe_pressure
+            observe_pressure,scope
         );
     }
     // The general route declined the program: it is refused with the

@@ -1,0 +1,50 @@
+// C rendering of the admitted two-edge execution plan. No source/graph inference.
+import "direct_mir_projection_execution_schema_owner.pgy";
+import "direct_mir_identity_cell_projection_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_c_operand_owner.pgy";
+func DirectMirProjectionCState(member: Int) -> String {
+    return "cell->pgy_projection_state_${member}";
+}
+func DirectMirProjectionCInvalidate(state_start: Int) -> String {
+    return DirectMirProjectionCState(state_start)+" = false; "+DirectMirProjectionCState(state_start+1)+" = true; ";
+}
+func DirectMirProjectionCRefresh(ref edge: DirectMirProjectionExecutionEdge) -> String {
+    let ready: String=DirectMirProjectionCState(edge.state_start);
+    let dirty: String=DirectMirProjectionCState(edge.state_start+1);
+    let epoch: String=DirectMirProjectionCState(edge.state_start+2);
+    let cause: String=DirectMirProjectionCState(edge.state_start+3);
+    var source_value: String="cell->field_${edge.source_slot}.field_${edge.source_field}";
+    if edge.source_is_cell {source_value="cell->field_${edge.source_slot}->field_${edge.source_field}";}
+    var output: String="    if ("+dirty+") { "+ready+" = false; cell->field_${edge.target_slot}.field_${edge.target_field} = "+source_value+"; "+ready+" = true; "+dirty+" = false; "+epoch+"++; "+cause+" = "+ToString(DirectMirProjectionExecutionRefreshCause())+"; ";
+    if edge.next_state_start>=0 {output=output+DirectMirProjectionCInvalidate(edge.next_state_start);}
+    return output+"}\n";
+}
+func DirectMirProjectionCExecutionHelpers(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan) -> String {
+    if !execution.present{return "";}
+    let cell_type: String=DirectMirIdentityCellCType(plan.program.logical_record.identity_cells,plan.program.logical_record.identity_cells.names[execution.zone_cell]);
+    let first: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,0);
+    let second: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,1);
+    var init: String="";var i: Int=0;
+    while i<2 {
+        let edge: DirectMirProjectionExecutionEdge=DirectMirProjectionExecutionEdgeAt(execution,i);
+        init=init+DirectMirProjectionCInvalidate(edge.state_start)+DirectMirProjectionCState(edge.state_start+2)+" = 0; "+DirectMirProjectionCState(edge.state_start+3)+" = 0; ";
+        i=i+1;
+    }
+    return "static inline void pgy_projection_init("+cell_type+" *cell) { "+init+"}\n"+
+        "static inline void pgy_projection_invalidate("+cell_type+" *cell) { "+DirectMirProjectionCInvalidate(first.state_start)+"}\n"+
+        "static inline void pgy_projection_sync("+cell_type+" *cell) {\n"+DirectMirProjectionCRefresh(first)+
+        "    if (!"+DirectMirProjectionCState(first.state_start)+") abort();\n"+DirectMirProjectionCRefresh(second)+
+        "    if (!"+DirectMirProjectionCState(second.state_start)+") abort();\n}\n";
+}
+func DirectMirProjectionCOperationPrefix(ref execution: DirectMirProjectionExecutionPlan,routine: Int,operation: Int) -> String {
+    if execution.present&&routine==execution.read_routine&&operation==execution.read_op{return "    pgy_projection_sync(pgy_param_0);\n";}
+    return "";
+}
+func DirectMirProjectionCOperationSuffix(ref plan: DirectMirScalarCfgGraphPlan,ref execution: DirectMirProjectionExecutionPlan,routine: Int,operation: Int) -> String {
+    if !execution.present{return "";}
+    if routine==plan.routines.entrypoint_ordinal&&operation==execution.constructor_op {
+        return "    pgy_projection_init("+DirectMirScalarCfgCLocal(plan,plan.operation_result_values[operation])+");\n";
+    }
+    if routine==execution.write_routine&&operation==execution.write_op{return "    pgy_projection_invalidate(pgy_param_0);\n";}
+    return "";
+}
