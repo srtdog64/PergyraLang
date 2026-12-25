@@ -1,0 +1,9 @@
+func ReadValue(ref values: HashMap<String, String>) -> String { return MapGet(values, "key"); }
+func Main() -> Int {
+    var values: HashMap<String, String> = MapNew();
+    MapSet(values, "key", Concat("a", "b"));
+    let held: String = ReadValue(values);
+    MapSet(values, "key", Concat("c", "d"));
+    Print(held);
+    return 0;
+}

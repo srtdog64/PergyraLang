@@ -1,0 +1,116 @@
+// A verified current-source scope for ordinary Int/Bool routines only.
+// No raw MIR claim and no new ownership, ABI or execution permission.
+import "../../semantic/ast_artifact_verdict_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+
+struct DriverSourceScalarOnlyScope {
+    let source_digest: Int;
+    let artifact_count: Int;
+    // routine syntax id, return kind, parameter count
+    let routines: Array<Int>;
+    // routine id, ordinal, formal syntax id, type kind, source mode
+    let parameters: Array<Int>;
+    // routine id, local binding syntax id, type kind
+    let locals: Array<Int>;
+}
+func DriverSourceScalarOnlyScopeEmpty() -> DriverSourceScalarOnlyScope {
+    return DriverSourceScalarOnlyScope(0,0,[],[],[]);
+}
+func DriverSourceScalarOnlyType(type_name: String) -> Int {
+    if type_name == "Int" { return 1; }
+    if type_name == "Bool" { return 2; }
+    if type_name == "Void" { return 3; }
+    return 0;
+}
+func DriverSourceScalarOnlyValueKind(kind: Int) -> Bool {
+    return kind == 1 || kind == 2;
+}
+func DriverSourceScalarOnlyGraphReady(ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts) -> Bool {
+    if !surfaces.expression_graph.ok { return false; }
+    var node: Int = 0;
+    while node < ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) {
+        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[node];
+        if kind == AstExpressionNodeCall() {
+            let target_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(surfaces.expression_graph,node);
+            let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph,node);
+            let runtime: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(surfaces.expression_graph,node);
+            if !IsSome(target_kind) || UnwrapOption(target_kind) != SemanticCallTargetDirect() ||
+                !IsSome(target) || UnwrapOption(target) <= 0 || !IsSome(runtime) ||
+                UnwrapOption(runtime) != 0 || !IsSome(SemanticAstFunctionSignatureIndexForNode(signatures,UnwrapOption(target))) {
+                return false;
+            }
+        } else if !(kind >= AstExpressionNodeLeaf() && kind <= AstExpressionNodeNegate() &&
+                kind != AstExpressionNodeIndex()) && kind != AstExpressionNodeCallArgument() &&
+                kind != AstExpressionNodeIntegerLiteral() && kind != AstExpressionNodeBoolLiteral() {
+            return false;
+        }
+        node = node + 1;
+    }
+    return true;
+}
+func DriverSourceScalarOnlyScopeFromAnalysis(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis) -> DriverSourceScalarOnlyScope {
+    if !analysis.verdict.ok || !analysis.local_bindings.ok || !analysis.signatures.ok ||
+        analysis.verdict.artifact_identity_digest != artifact.identity_digest {
+        return DriverSourceScalarOnlyScopeEmpty();
+    }
+    var routines: Array<Int> = [];
+    var parameters: Array<Int> = [];
+    var locals: Array<Int> = [];
+    var routine_ids: HashMap<String, Int> = MapNew();
+    var local_ids: HashMap<String, Int> = MapNew();
+    var formal_ids: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(analysis.signatures.function_node_ids) {
+        let id: Int = analysis.signatures.function_node_ids[row];
+        let kind: Int = DriverSourceScalarOnlyType(analysis.signatures.return_types[row]);
+        let start: Int = analysis.signatures.param_starts[row];
+        let count: Int = analysis.signatures.param_counts[row];
+        if id <= 0 || id >= artifact.count || MapHas(routine_ids,ToString(id)) || kind == 0 ||
+            analysis.signatures.owner_names[row] != "" || !analysis.signatures.runtime_callables[row] ||
+            analysis.signatures.generic_counts[row] != 0 || analysis.signatures.receiver_source_param_offsets[row] != 0 ||
+            start < 0 || count < 0 || start + count > ArrayLength(analysis.signatures.param_node_ids) {
+            return DriverSourceScalarOnlyScopeEmpty();
+        }
+        MapSet(routine_ids,ToString(id),1);
+        ArrayPush(routines,id); ArrayPush(routines,kind); ArrayPush(routines,count);
+        var ordinal: Int = 0;
+        while ordinal < count {
+            let at: Int = start+ordinal;
+            let formal: Int = analysis.signatures.param_node_ids[at];
+            let formal_type: Int = DriverSourceScalarOnlyType(analysis.signatures.param_types[at]);
+            let mode: Int = analysis.signatures.param_modes[at];
+            if formal <= 0 || formal >= artifact.count || MapHas(formal_ids,ToString(formal)) ||
+                !DriverSourceScalarOnlyValueKind(formal_type) || (mode != 0 && mode != 1) {
+                return DriverSourceScalarOnlyScopeEmpty();
+            }
+            MapSet(formal_ids,ToString(formal),1);
+            ArrayPush(parameters,id); ArrayPush(parameters,ordinal); ArrayPush(parameters,formal);
+            ArrayPush(parameters,formal_type); ArrayPush(parameters,mode);
+            ordinal = ordinal + 1;
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(analysis.local_bindings.node_ids) {
+        let binding: Int = analysis.local_bindings.node_ids[row];
+        let routine: Int = analysis.local_bindings.function_node_ids[row];
+        let kind: Int = DriverSourceScalarOnlyType(analysis.local_bindings.declared_type_names[row]);
+        if binding <= 0 || binding >= artifact.count || !MapHas(routine_ids,ToString(routine)) ||
+            MapHas(local_ids,ToString(binding)) || analysis.local_bindings.has_declared_types[row] != 1 ||
+            !DriverSourceScalarOnlyValueKind(kind) ||
+            analysis.local_bindings.binding_kinds[row] != SemanticAstLocalBindingKindNormal() ||
+            analysis.local_bindings.binding_indices[row] != 0 || analysis.local_bindings.binding_arities[row] != 1 {
+            return DriverSourceScalarOnlyScopeEmpty();
+        }
+        MapSet(local_ids,ToString(binding),1);
+        ArrayPush(locals,routine); ArrayPush(locals,binding); ArrayPush(locals,kind);
+        row = row + 1;
+    }
+    if ArrayLength(routines) == 0 || !DriverSourceScalarOnlyGraphReady(analysis.expression_surfaces,analysis.signatures) {
+        return DriverSourceScalarOnlyScopeEmpty();
+    }
+    return DriverSourceScalarOnlyScope(artifact.identity_digest,artifact.count,routines,parameters,locals);
+}

@@ -1,0 +1,82 @@
+// Kuhn augmenting-path matching; recursive reassignment, no greedy-only shortcut.
+func Augment(
+    u: Int, right_count: Int, ref graph: Array<Int>,
+    inout owner: Array<Int>, inout seen: Array<Int>
+) -> Bool {
+    var v: Int = 0;
+    while v < right_count {
+        if graph[u * right_count + v] != 0 && seen[v] == 0 {
+            ArraySet(seen, v, 1);
+            let old: Int = owner[v];
+            if old == -1 {
+                ArraySet(owner, v, u);
+                return true;
+            }
+            if Augment(old, right_count, graph, owner, seen) {
+                ArraySet(owner, v, u);
+                return true;
+            }
+        }
+        v = v + 1;
+    }
+    return false;
+}
+
+func Match(left_count: Int, right_count: Int, ref graph: Array<Int>) -> Int {
+    var owner: Array<Int> = [];
+    var seen: Array<Int> = [];
+    var v: Int = 0;
+    while v < right_count {
+        ArrayPush(owner, -1);
+        ArrayPush(seen, 0);
+        v = v + 1;
+    }
+    var matched: Int = 0;
+    var u: Int = 0;
+    while u < left_count {
+        v = 0;
+        while v < right_count {
+            ArraySet(seen, v, 0);
+            v = v + 1;
+        }
+        if Augment(u, right_count, graph, owner, seen) {
+            matched = matched + 1;
+        }
+        u = u + 1;
+    }
+    // Validate all recorded edges and reject any repeated left endpoint.
+    var used: Array<Int> = [];
+    u = 0;
+    while u < left_count {
+        ArrayPush(used, 0);
+        u = u + 1;
+    }
+    var counted: Int = 0;
+    v = 0;
+    while v < right_count {
+        let x: Int = owner[v];
+        if x != -1 {
+            if x < 0 || x >= left_count { return -1; }
+            if used[x] != 0 || graph[x * right_count + v] == 0 { return -1; }
+            ArraySet(used, x, 1);
+            counted = counted + 1;
+        }
+        v = v + 1;
+    }
+    if counted != matched { return -1; }
+    return matched;
+}
+
+func Main() -> Void {
+    // Early greedy choices must be displaced to match all four left nodes.
+    let a: Array<Int> = [1,1,0,0, 1,0,0,0, 0,1,1,0, 0,0,1,1];
+    let b: Array<Int> = [1,0,0, 1,0,0, 0,1,0, 0,1,0, 0,0,0];
+    let c: Array<Int> = [0,0,0,0];
+    let d: Array<Int> = [1,1,1,1,1, 1,1,1,1,1, 1,1,1,1,1];
+    Log(Match(4, 4, a));
+    Log(Match(5, 3, b));
+    Log(Match(2, 2, c));
+    Log(Match(3, 5, d));
+    // Repeat after different-sized allocations; no retained matcher state.
+    Log(Match(4, 4, a));
+}

@@ -621,6 +621,28 @@ jobs:
           PGY_SELFHOST_CC: gcc
         run: bash tests/self_hosted/parity/driver/self_host_compiler_build.sh
 
+      - name: Verify source-only scalar authority
+        env:
+          PGY_BIN: ${{ github.workspace }}/bin/pgy
+          PGY_SELF_DRIVER_BIN: ${{ github.workspace }}/bin/pgy-self-driver
+          PGY_CODEGEN_BIN: ${{ github.workspace }}/.tmp/self_hosted/codegen/bootstrap/gen2.exe
+          PGY_SELFHOST_CC: gcc
+        run: bash tests/self_hosted/parity/driver/scalar_only_source_authority_owner.sh
+
+      - name: Archive scalar authority evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scalar-source-authority-linux
+          path: |
+            .tmp/self_hosted/scalar-source-authority.*/inputs.sha256
+            .tmp/self_hosted/scalar-source-authority.*/receipt.txt
+            .tmp/self_hosted/scalar-source-authority.*/*.stdout
+            .tmp/self_hosted/scalar-source-authority.*/*.stderr
+            .tmp/self_hosted/scalar-source-authority.*/*.args
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Publish the installed compiler pair
         uses: actions/upload-artifact@v4
         with:
@@ -722,6 +744,19 @@ jobs:
             --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
             --scope inout-literal-copy --work .tmp/inout-literal-copy-lsan
 
+      - name: Run exact map payload-copy contracts with real LeakSanitizer
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --scope map-payload-copy --work .tmp/map-payload-copy-lsan
+
+      - name: Require exact memory algorithm semantic refusals (compile only)
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/backend/memory_algorithm_negative_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --work .tmp/memory-algorithm-negative
+
       - name: Archive algorithm sanitizer receipts and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -738,6 +773,16 @@ jobs:
             .tmp/inout-literal-copy-lsan/**/*.stdout
             .tmp/inout-literal-copy-lsan/**/*.stderr
             .tmp/inout-literal-copy-lsan/**/*.exit
+            .tmp/map-payload-copy-lsan/receipt.json
+            .tmp/map-payload-copy-lsan/**/*.command.json
+            .tmp/map-payload-copy-lsan/**/*.stdout
+            .tmp/map-payload-copy-lsan/**/*.stderr
+            .tmp/map-payload-copy-lsan/**/*.exit
+            .tmp/memory-algorithm-negative/receipt.json
+            .tmp/memory-algorithm-negative/**/*.command.json
+            .tmp/memory-algorithm-negative/**/*.stdout
+            .tmp/memory-algorithm-negative/**/*.stderr
+            .tmp/memory-algorithm-negative/**/*.exit
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7

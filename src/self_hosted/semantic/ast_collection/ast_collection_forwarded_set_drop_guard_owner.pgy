@@ -1,0 +1,137 @@
+// Separate negative-only source guard for an explicit deep drop after passing
+// a stable local to an inout Set sink with no concrete incoming actual.
+// This consumes issued typed receipts; it never grants element ownership.
+import "ast_collection_ownership_verdict_carrier_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+import "ast_collection_definition_fact_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "../ast_expression/ast_expression_call_identity_owner.pgy";
+import "../diagnostic_owner.pgy";
+
+func SemanticAstForwardedSetDropStableLocal(ref definitions:SemanticAstCollectionDefinitionFacts,row:Int)->Bool {
+    if !definitions.ok || row<0 || row>=definitions.local_count || row>=ArrayLength(definitions.binding_rows) || definitions.binding_rows[row]!=row {return false;}
+    var at:Int=definitions.local_count;
+    while at<ArrayLength(definitions.binding_rows){if definitions.binding_rows[at]==row{return false;} at=at+1;}
+    return true;
+}
+func SemanticAstForwardedSetDropSameBlock(ref artifact:AstTreeArtifact,prior:Int,drop_site:Int)->Bool {
+    if prior<=0 || drop_site<=prior || drop_site>=artifact.count{return false;}
+    let a:Option<Int> = TypedAstArenaParentId(artifact.arena,prior);
+    let b:Option<Int> = TypedAstArenaParentId(artifact.arena,drop_site);
+    return IsSome(a)&&IsSome(b)&&UnwrapOption(a)==UnwrapOption(b)&&TypedAstArenaNodeKindIs(artifact.arena,UnwrapOption(a),TypedAstKindBlockTag());
+}
+func SemanticAstForwardedSetDropGuard(ref artifact:AstTreeArtifact,ref signatures:SemanticAstFunctionSignatureFacts,
+    ref locals:SemanticAstLocalBindingFacts,ref inferred_types:Array<String>,ref surfaces:SemanticAstExpressionSurfaceFacts,
+    ref roots:SemanticCallSpineRoots,ref definitions:SemanticAstCollectionDefinitionFacts,
+    ref verdict:SemanticAstCollectionOwnershipVerdict)->SemanticAstCollectionOwnershipVerdict {
+    if !verdict.ok || !SemanticAstCollectionOwnershipReceiptRowsReady(verdict.receipts){return SemanticAstCollectionOwnershipVerdictOk();}
+    var has_drop:Bool=false; var row:Int=0;
+    while row<ArrayLength(verdict.receipts.effect_kinds){if verdict.receipts.effect_kinds[row]==SemanticAstCollectionOwnershipEffectDrop(){has_drop=true;} row=row+1;}
+    if !has_drop{return SemanticAstCollectionOwnershipVerdictOk();}
+    var set_formals:HashMap<String,Int> = MapNew();
+    row=0;
+    while row<ArrayLength(verdict.receipts.effect_kinds){
+        if verdict.receipts.effect_kinds[row]==SemanticAstCollectionOwnershipEffectOwnedStringSet() && verdict.receipts.local_call_ordinals[row]==-1 && verdict.receipts.lanes[row]==AstExpressionLaneAtom(){
+            let target:Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces,verdict.receipts.owner_node_ids[row],AstExpressionLaneAtom());
+            if IsSome(target){
+                let formal:SemanticAstCollectionFormalStorageIdentity=SemanticAstCollectionStringArrayFormalIdentity(signatures,verdict.receipts.function_syntax_ids[row],surfaces.expression_graph,UnwrapOption(target));
+                if formal.ok && formal.mode==1 && formal.syntax_id==verdict.receipts.receiver_binding_syntax_ids[row]{MapSet(set_formals,ToString(formal.syntax_id),1);}
+            }
+        }
+        row=row+1;
+    }
+    if MapSize(set_formals)==0{return SemanticAstCollectionOwnershipVerdictOk();}
+    var possible_concrete:HashMap<String,Int> = MapNew();
+    var forwarded_in:HashMap<String,Int> = MapNew();
+    var sources:Array<Int> = []; var targets:Array<Int> = [];
+    // Local call observations for later exact drop join; not an ownership fact.
+    var local_rows:Array<Int> = []; var sites:Array<Int> = []; var formal_ids:Array<Int> = [];
+    var last:Int=-1; var slot:Int=0;
+    while slot<ArrayLength(surfaces.expression_graph.roots){
+        if surfaces.expression_graph.has_roots[slot]{
+            let root:Int=surfaces.expression_graph.roots[slot];
+            let fn:Int=surfaces.function_node_ids[slot/3];
+            let site:Int=surfaces.node_ids[slot/3];
+            var node:Int=last+1;
+            while node<=root {
+                if surfaces.expression_graph.arena.topology.node_kinds[node]==AstExpressionNodeCall(){
+                    let spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(surfaces.expression_graph,roots.root_nodes[node]);
+                    if spine.ok && spine.call_node==node {
+                        var arg:Int=0;
+                        while arg<ArrayLength(spine.argument_nodes){
+                            let target:SemanticAstCollectionArgumentFormalTarget=SemanticAstCollectionArgumentFormalTargetForArgument(signatures,surfaces.expression_graph,node,arg);
+                            if target.ok {
+                                let target_type:Option<String> = SemanticAstFunctionParamTypeAt(signatures,target.signature_row,target.ordinal);
+                                let target_mode:Option<Int> = SemanticAstFunctionParamModeAt(signatures,target.signature_row,target.ordinal);
+                                if IsSome(target_type)&&IsSome(target_mode)&&UnwrapOption(target_mode)==1&&SemanticAstCollectionOwnershipIsStringArray(UnwrapOption(target_type)){
+                                    let key:String=ToString(target.syntax_id);
+                                    let source:SemanticAstCollectionFormalStorageIdentity=SemanticAstCollectionStringArrayFormalIdentity(signatures,fn,surfaces.expression_graph,spine.argument_nodes[arg]);
+                                    if source.ok && source.mode==1 {
+                                        ArrayPush(sources,source.syntax_id); ArrayPush(targets,target.syntax_id); MapSet(forwarded_in,key,1);
+                                    } else {
+                                        MapSet(possible_concrete,key,1);
+                                        if roots.root_nodes[node]==root && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(verdict.compiler_clone_expression_node_ids,spine.argument_nodes[arg]){
+                                            let binding:SemanticAstLocalBindingIdentity=SemanticAstCollectionOwnershipLocalForArgument(artifact,locals,inferred_types,surfaces,slot/3,spine.argument_nodes[arg]);
+                                            if binding.ok && binding.function_node_id==fn && SemanticAstForwardedSetDropStableLocal(definitions,binding.row){
+                                                ArrayPush(local_rows,binding.row); ArrayPush(sites,site); ArrayPush(formal_ids,target.syntax_id);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            arg=arg+1;
+                        }
+                    }
+                }
+                node=node+1;
+            }
+            last=root;
+        }
+        slot=slot+1;
+    }
+    var missing:HashMap<String,Int> = MapNew();
+    var edge:Int=0;
+    while edge<ArrayLength(targets){
+        let key:String=ToString(targets[edge]);
+        if MapHas(set_formals,key)&&MapHas(forwarded_in,key)&&!MapHas(possible_concrete,key){MapSet(missing,key,1);}
+        edge=edge+1;
+    }
+    if MapSize(missing)==0{return SemanticAstCollectionOwnershipVerdictOk();}
+    var changed:Bool=true; var remaining:Int=ArrayLength(sources)+1;
+    while changed&&remaining>0 {
+        changed=false; edge=0;
+        while edge<ArrayLength(sources){
+            let source_key:String=ToString(sources[edge]);
+            if MapHas(missing,ToString(targets[edge]))&&!MapHas(missing,source_key){MapSet(missing,source_key,1); changed=true;}
+            edge=edge+1;
+        }
+        remaining=remaining-1;
+    }
+    row=0;
+    while row<ArrayLength(verdict.receipts.effect_kinds){
+        if verdict.receipts.effect_kinds[row]==SemanticAstCollectionOwnershipEffectDrop(){
+            let drop_site:Int=verdict.receipts.owner_node_ids[row];
+            let call:Option<Int> = SemanticExpressionCallNodeForIdentity(surfaces,drop_site,verdict.receipts.lanes[row],verdict.receipts.local_call_ordinals[row]);
+            if IsSome(call)&&SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,UnwrapOption(call),"ArrayDropOwnedStrings"){
+                var at:Int=0;
+                while at<ArrayLength(local_rows){
+                    let local_row:Int=local_rows[at];
+                    if MapHas(missing,ToString(formal_ids[at]))&&locals.node_ids[local_row]==verdict.receipts.receiver_binding_syntax_ids[row]&&locals.function_node_ids[local_row]==verdict.receipts.function_syntax_ids[row]&&SemanticAstForwardedSetDropSameBlock(artifact,sites[at],drop_site){
+                        return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",SemanticError2("borrow_boundary_escape","boundary","unproved_forwarded_owned_set_deep_drop","type","Array<String>"),drop_site,UnwrapOption(call));
+                    }
+                    at=at+1;
+                }
+            }
+        }
+        row=row+1;
+    }
+    return SemanticAstCollectionOwnershipVerdictOk();
+}
+func SemanticAstForwardedSetDropGuardIntoVerdict(ref artifact:AstTreeArtifact,ref signatures:SemanticAstFunctionSignatureFacts,
+    ref locals:SemanticAstLocalBindingFacts,ref inferred_types:Array<String>,ref surfaces:SemanticAstExpressionSurfaceFacts,
+    ref roots:SemanticCallSpineRoots,ref definitions:SemanticAstCollectionDefinitionFacts,
+    inout verdict:SemanticAstCollectionOwnershipVerdict)->Void {
+    let guarded:SemanticAstCollectionOwnershipVerdict=SemanticAstForwardedSetDropGuard(artifact,signatures,locals,inferred_types,surfaces,roots,definitions,verdict);
+    if !guarded.ok {verdict=guarded;}
+}

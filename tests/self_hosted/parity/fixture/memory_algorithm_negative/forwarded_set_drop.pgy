@@ -1,0 +1,12 @@
+func Replace(inout rows: Array<String>, value: String) -> Void {
+    ArraySet(rows, 0, Clone(value));
+}
+func Forward(inout rows: Array<String>, value: String) -> Void {
+    Replace(rows, value);
+}
+func Main() -> Void {
+    var rows: Array<String> = [];
+    ArrayPushOwnedString(rows, Concat("x", "y"));
+    Forward(rows, "z");
+    ArrayDropOwnedStrings(rows);
+}

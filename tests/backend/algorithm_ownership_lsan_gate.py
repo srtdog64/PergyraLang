@@ -27,7 +27,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--gcc", default="gcc")
     parser.add_argument("--llc", default="llc")
-    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy"),
+    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy"),
                         default="algorithms")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -269,6 +269,22 @@ def main():
             failure("registry_failure", name, "contract source bytes drifted")
             return 1
         inputs = {name: (src, expected, pin)}
+    elif args.scope == "map-payload-copy":
+        folder = Path("tests/self_hosted/parity/fixture/map_payload_copy")
+        map_cases = (
+            ("map_payload_copy_original", "original.pgy",
+             "9d8f8f8cc035d1437ec71d33b109db848799a35479fe6f15906ec5f7cc6dada4", b"ab"),
+            ("map_payload_copy_renamed", "renamed.pgy",
+             "5b374c335b8092688bf16b282078e765299098783b79371596553a2cca9dd27d", b"hello world"),
+        )
+        inputs = {}
+        for name, filename, source_sha, expected in map_cases:
+            src = folder / filename
+            if (root / folder).is_symlink() or (root / src).is_symlink() or not (root / src).is_file() or sha((root / src).read_bytes()) != source_sha:
+                failure("registry_failure", name, "map contract source bytes drifted")
+                return 1
+            pin = {"source_sha256": source_sha, "expected_stdout_sha256": sha(expected)}
+            inputs[name] = (src, expected, pin)
     # Runtime objects used by native oracle (plain) and LSan self-host legs.
     native_rt = out / "native-runtime.o"
     self_rt = out / "sanitized-runtime.o"
@@ -367,6 +383,28 @@ def main():
                            ("raw-LLVM", "llvm", rl, successful(rawl, True))])
         else:
             failure("selfhost_source_mir_refused", name, "source-MIR")
+        # These exact registered scalar and caller-owned array sources have a
+        # verified current-source direct claim, rather than legacy reconstruction.
+        if name in ("algo_circuit_breaker_retry", "algo_token_bucket_limiter",
+                     "algo_inout_empty_array_growth", "algo_inout_literal_text_growth",
+                     "algo_z_manacher_inout"):
+            scalar_exact = (all(p.is_file() and p.stat().st_size > 0 for p in (sc, dc, rc, sl, rl))
+                            and sc.read_bytes() == dc.read_bytes() == rc.read_bytes()
+                            and sl.read_bytes() == rl.read_bytes())
+            row["scalar_direct_source_raw_equal"] = scalar_exact
+            if not scalar_exact:
+                failure("scalar_direct_artifact_mismatch", name, "source/default/raw")
+            checkpoint()
+        # The two exact current-source Map loan copy witnesses must use the
+        # same emitted direct artifact; a legacy fallback is a failure.
+        if args.scope == "map-payload-copy":
+            map_exact = (all(p.is_file() and p.stat().st_size > 0 for p in (sc, dc, rc, sl, rl))
+                         and sc.read_bytes() == dc.read_bytes() == rc.read_bytes()
+                         and sl.read_bytes() == rl.read_bytes())
+            row["map_direct_source_raw_equal"] = map_exact
+            if not map_exact:
+                failure("map_direct_artifact_mismatch", name, "source/default/raw")
+            checkpoint()
         # Every available self-host route executes real LSan; a refusal is a
         # failure, not an exemption. No known-refusal or sanitizer suppression.
         for label, kind, artifact, emitted in routes:

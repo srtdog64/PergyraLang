@@ -6,6 +6,7 @@ import "../../semantic/ast_builtin_argument_retention_call_fact_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_call_target_fact_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
 import "../../mir_lower/routine_fact_index_owner.pgy";
+import "driver_source_plain_int_array_literal_text_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 import "driver_rung2_scalar_c_substitution_owner.pgy";
@@ -18,15 +19,17 @@ struct DriverSourcePlainIntArrayScope {
     let births: Array<Int>;
     // (routine syntax id, immutable String literal binding syntax id).
     let static_strings: Array<Int>;
+    // Every String formal receives literal text and only reads it.
+    let literal_string_arguments: Bool;
 }
 func DriverSourcePlainIntArrayScopeEmpty() -> DriverSourcePlainIntArrayScope {
-    return DriverSourcePlainIntArrayScope(0,0,[],[]);
+    return DriverSourcePlainIntArrayScope(0,0,[],[],false);
 }
 func DriverSourcePlainIntArrayScalar(type_name: String) -> Bool {
     return type_name == "Int" || type_name == "Bool";
 }
 func DriverSourcePlainIntArrayCallReady(ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref signatures: SemanticAstFunctionSignatureFacts, node: Int, static_text: Bool) -> Bool {
+    ref signatures: SemanticAstFunctionSignatureFacts, node: Int, static_text: Bool, literal_text: Bool) -> Bool {
     let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(surfaces.expression_graph,node);
     let identity: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph,node);
     if !IsSome(kind) || UnwrapOption(kind) != SemanticCallTargetDirect() || !IsSome(identity) { return false; }
@@ -37,17 +40,18 @@ func DriverSourcePlainIntArrayCallReady(ref surfaces: SemanticAstExpressionSurfa
     if !IsSome(named) { return false; }
     let target: String = UnwrapOption(named);
     if target == "ArrayLength" || target == "ArrayPush" || target == "ArraySet" || target == "Log" { return true; }
-    if !static_text || (target != "StringLength" && target != "StringIndexOf" && target != "Substring") { return false; }
+    if !static_text || (target != "StringLength" && target != "StringIndexOf" && target != "Substring" && !(literal_text && target == "CharCode")) { return false; }
     let runtime_id: Option<Int> = SemanticExpressionGraphRuntimeCallAbiId(surfaces.expression_graph,node);
     if !IsSome(runtime_id) || UnwrapOption(runtime_id) != 0 { return false; }
     let identity_name: Option<String> = SemanticAstBuiltinArgumentRetentionIdentityForCall(surfaces,node);
     if !IsSome(identity_name) { return false; }
     return (target == "StringLength" && UnwrapOption(identity_name) == "STRING_LENGTH") ||
         (target == "StringIndexOf" && UnwrapOption(identity_name) == "STRING_INDEX_OF") ||
-        (target == "Substring" && UnwrapOption(identity_name) == "SUBSTRING");
+        (target == "Substring" && UnwrapOption(identity_name) == "SUBSTRING") ||
+        (literal_text && target == "CharCode" && UnwrapOption(identity_name) == "CHAR_CODE");
 }
 func DriverSourcePlainIntArrayGraphReady(ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref signatures: SemanticAstFunctionSignatureFacts, ref births: Array<Int>, static_text: Bool) -> Bool {
+    ref signatures: SemanticAstFunctionSignatureFacts, ref births: Array<Int>, static_text: Bool, literal_text: Bool) -> Bool {
     if !surfaces.expression_graph.ok { return false; }
     var node: Int = 0;
     while node < ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) {
@@ -60,7 +64,7 @@ func DriverSourcePlainIntArrayGraphReady(ref surfaces: SemanticAstExpressionSurf
             }
             if matched != 1 { return false; }
         } else if kind == AstExpressionNodeCall() {
-            if !DriverSourcePlainIntArrayCallReady(surfaces,signatures,node,static_text) { return false; }
+            if !DriverSourcePlainIntArrayCallReady(surfaces,signatures,node,static_text,literal_text) { return false; }
         } else if !(kind >= AstExpressionNodeLeaf() && kind <= AstExpressionNodeNegate()) &&
             kind != AstExpressionNodeCallArgument() && kind != AstExpressionNodeIntegerLiteral() &&
             kind != AstExpressionNodeBoolLiteral() && !(static_text && kind == AstExpressionNodeStringLiteral()) { return false; }
@@ -113,9 +117,11 @@ func DriverSourcePlainIntArrayScopeFromAnalysis(ref artifact: AstTreeArtifact,
         }
         row = row + 1;
     }
-    if ArrayLength(births) == 0 || !DriverSourcePlainIntArrayGraphReady(
-            analysis.expression_surfaces,analysis.signatures,births,ArrayLength(static_strings) > 0) { return DriverSourcePlainIntArrayScopeEmpty(); }
-    return DriverSourcePlainIntArrayScope(artifact.identity_digest,artifact.count,births,static_strings);
+    if ArrayLength(births)==0 { return DriverSourcePlainIntArrayScopeEmpty(); }
+    let literal_text: Bool = ArrayLength(static_strings)==0 && DriverSourcePlainIntArrayLiteralTextReady(artifact,analysis.signatures,analysis.expression_surfaces);
+    if !DriverSourcePlainIntArrayGraphReady(analysis.expression_surfaces,analysis.signatures,births,
+            ArrayLength(static_strings)>0 || literal_text,literal_text) { return DriverSourcePlainIntArrayScopeEmpty(); }
+    return DriverSourcePlainIntArrayScope(artifact.identity_digest,artifact.count,births,static_strings,literal_text);
 }
 func DriverSourcePlainIntArrayEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {

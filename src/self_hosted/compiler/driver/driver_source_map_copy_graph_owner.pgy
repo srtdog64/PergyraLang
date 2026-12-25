@@ -1,0 +1,75 @@
+import "../../semantic/ast_collection/ast_collection_map_payload_initializer_copy_owner.pgy";
+import "../../mir_lower/program_instruction_expression_index_owner.pgy";
+import "../../mir_lower/expression_graph_sequence_owner.pgy";
+import "../../mir_lower/call_handoff_row_fact_owner.pgy";
+import "../../mir_lower/routine_instruction_use_fact_owner.pgy";
+import "../../mir_lower/ssa_identity_owner.pgy";
+
+func DriverSourceMapCopyGraph(ref routines:MirProgramRoutineIndex,row:Int)->SemanticExpressionGraphFacts {
+    let fact:MirProgramInstructionExpressionFact=MirProgramInstructionExpressionIndexAt(routines.instruction_expressions,row);
+    let table:JsonObjectFactTable=MirProgramInstructionExpressionGraphTable(routines.source_json,routines.source_json_extent,fact,0);
+    let sequence:MirExpressionGraphSequence=MirExpressionGraphSequenceAppend(MirExpressionGraphSequenceEmpty(),table);
+    if !sequence.ok || ArrayLength(sequence.roots)!=1 { return SemanticExpressionGraphFactsEmpty(); }
+    return SemanticExpressionGraphFacts(true,sequence.roots,[true],sequence.arena);
+}
+func DriverSourceMapCopyNode(ref graph:SemanticExpressionGraphFacts,node:Int,kind:Int)->Bool {
+    let k:Option<Int>=SemanticExpressionGraphNodeKind(graph,node);
+    return IsSome(k)&&UnwrapOption(k)==kind;
+}
+func DriverSourceMapCopyGraphSize(ref graph:SemanticExpressionGraphFacts,count:Int)->Bool {
+    return graph.ok && ArrayLength(graph.roots)==1 && SemanticExpressionGraphArenaNodeCount(graph.arena)==count && graph.roots[0]==count-1;
+}
+func DriverSourceMapCopyLocalLeaf(ref graph:SemanticExpressionGraphFacts,node:Int,name:String)->Bool {
+    if !DriverSourceMapCopyNode(graph,node,AstExpressionNodeLeaf()){ return false; }
+    let binding:SemanticExpressionBindingIdentityFact=SemanticExpressionGraphBindingIdentity(graph,node);
+    let text_value:Option<String>=SemanticExpressionGraphNodeText(graph,node);
+    return binding.ok && binding.kind==SemanticExpressionBindingNone() && binding.syntax_id==0 && !binding.has_ordinal && IsSome(text_value) && UnwrapOption(text_value)==name;
+}
+func DriverSourceMapCopyUse(ref facts:MirRoutineInstructionUseFacts,row:Int,expected:String)->Bool {
+    if MirRoutineInstructionUseCountAtGlobal(facts,row)!=1 { return false; }
+    let issued:Option<String>=MirRoutineInstructionUseAtGlobal(facts,row,0);
+    return IsSome(issued)&&UnwrapOption(issued)==expected;
+}
+func DriverSourceMapCopyLedger(ref routines:MirProgramRoutineIndex,row:Int,site:Int)->Bool {
+    if MirCallHandoffRoutineStage(routines,row)!="" { return false; }
+    let fields:Array<String>=["call_handoff"];
+    let members:MirProgramSealedMembers=MirProgramRoutineMembers(routines,row,fields);
+    var bounds:Array<Int>=[0,0];
+    if MirProgramSealedMemberCount(members,fields,"call_handoff")!=1 || !MirProgramSealedMemberValueBounds(members,fields,"call_handoff",bounds){return false;}
+    let start:Int=bounds[0]; let end:Int=bounds[1];
+    if !JsonObjectBoolFieldEqualsWithin(routines.source_json,routines.source_json_extent,start,end,"complete",true) || MirCallHandoffInteger(routines.source_json,routines.source_json_extent,start,end,"class_count",0)!=0 || MirCallHandoffInteger(routines.source_json,routines.source_json_extent,start,end,"action_count",0)!=0 {return false;}
+    let count:Int=MirCallHandoffInteger(routines.source_json,routines.source_json_extent,start,end,"clone_count",0);
+    if site<0 {return count==0;}
+    if count!=1 {return false;}
+    var clone_bounds:Array<Int>=[0,0];
+    if !MirObjectArrayObjectBoundsAt(routines.source_json,routines.source_json_extent,start,end,"clones",0,clone_bounds){return false;}
+    let callee_name:Option<String>=MirCallHandoffString(routines.source_json,routines.source_json_extent,clone_bounds[0],clone_bounds[1],"callee");
+    return IsSome(callee_name)&&UnwrapOption(callee_name)=="" && MirCallHandoffInteger(routines.source_json,routines.source_json_extent,clone_bounds[0],clone_bounds[1],"site",0)==site && MirCallHandoffInteger(routines.source_json,routines.source_json_extent,clone_bounds[0],clone_bounds[1],"binding_syntax_id",0)==0 && MirCallHandoffInteger(routines.source_json,routines.source_json_extent,clone_bounds[0],clone_bounds[1],"argument_index",-1)==-1;
+}
+func DriverSourceMapCopyBuiltinGraph(ref graph:SemanticExpressionGraphFacts,count:Int,name:String,arity:Int)->Bool {
+    if !DriverSourceMapCopyGraphSize(graph,count){return false;}
+    let spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
+    return spine.ok && ArrayLength(spine.argument_nodes)==arity && ArrayLength(spine.generic_actual_type_names)==0 && SemanticAstCollectionOwnershipBuiltinCall(graph,spine.call_node,name);
+}
+func DriverSourceMapCopySetGraph(ref graph:SemanticExpressionGraphFacts,map_name:String,ref getter_graph:SemanticExpressionGraphFacts,key_node:Int)->Bool {
+    if !DriverSourceMapCopyBuiltinGraph(graph,13,"MapSet",3){return false;}
+    let spine:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
+    if !DriverSourceMapCopyLocalLeaf(graph,spine.argument_nodes[0],map_name) || !DriverSourceMapCopyNode(graph,spine.argument_nodes[1],AstExpressionNodeStringLiteral()) {return false;}
+    let key:Option<String>=SemanticExpressionGraphNodeText(graph,spine.argument_nodes[1]);
+    let expected:Option<String>=SemanticExpressionGraphNodeText(getter_graph,key_node);
+    if !IsSome(key)||!IsSome(expected)||UnwrapOption(key)!=UnwrapOption(expected){return false;}
+    let value:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,spine.argument_nodes[2]);
+    return value.ok && ArrayLength(value.argument_nodes)==2 && ArrayLength(value.generic_actual_type_names)==0 && SemanticAstCollectionOwnershipBuiltinCall(graph,value.call_node,"Concat") && DriverSourceMapCopyNode(graph,value.argument_nodes[0],AstExpressionNodeStringLiteral()) && DriverSourceMapCopyNode(graph,value.argument_nodes[1],AstExpressionNodeStringLiteral());
+}
+func DriverSourceMapCopyCloneGraph(ref graph:SemanticExpressionGraphFacts,map_name:String,callee_id:Int,callee_name:String)->Bool {
+    if !DriverSourceMapCopyBuiltinGraph(graph,7,"Clone",1){return false;}
+    let outer:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,graph.roots[0]);
+    let inner:SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,outer.argument_nodes[0]);
+    if !inner.ok || ArrayLength(inner.argument_nodes)!=1 || ArrayLength(inner.generic_actual_type_names)!=0 || !DriverSourceMapCopyLocalLeaf(graph,inner.argument_nodes[0],map_name){return false;}
+    let kind:Option<Int>=SemanticExpressionGraphCallTargetKind(graph,inner.call_node);
+    let syntax:Option<Int>=SemanticExpressionGraphCallTargetSyntaxId(graph,inner.call_node);
+    let name:Option<String>=SemanticExpressionGraphCallTargetName(graph,inner.call_node);
+    let abi:Option<Int>=SemanticExpressionGraphRuntimeCallAbiId(graph,inner.call_node);
+    let binding:SemanticExpressionBindingIdentityFact=SemanticExpressionGraphBindingIdentity(graph,inner.callee_node);
+    return IsSome(kind)&&UnwrapOption(kind)==SemanticCallTargetDirect() && IsSome(syntax)&&UnwrapOption(syntax)==callee_id && IsSome(name)&&UnwrapOption(name)==callee_name && IsSome(abi)&&UnwrapOption(abi)==0 && binding.ok && binding.kind==SemanticExpressionBindingDeclaredCallable() && binding.syntax_id==callee_id && !binding.has_ordinal;
+}

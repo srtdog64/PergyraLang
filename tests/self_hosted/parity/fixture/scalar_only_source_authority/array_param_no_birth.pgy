@@ -1,0 +1,6 @@
+func CountRows(ref rows: Array<Int>) -> Int {
+    return ArrayLength(rows);
+}
+func Main() -> Void {
+    Log(7);
+}

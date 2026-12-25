@@ -1,0 +1,42 @@
+import "driver_rung2_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_map_payload_initializer_copy_owner.pgy";
+import "../../semantic/ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
+
+// This private source receipt shares the selector; canonical/raw input alone cannot issue it.
+struct DriverSourceMapCopyScope {
+    let digest: Int;
+    let artifact_count: Int;
+    let graph_count: Int;
+    let witness: SemanticAstMapCopyWitness;
+}
+func DriverSourceMapCopyScopeEmpty() -> DriverSourceMapCopyScope {
+    return DriverSourceMapCopyScope(0,0,0,SemanticAstMapCopyWitnessInvalid());
+}
+func DriverSourceMapCopyScopeFromVerified(ref artifact: AstTreeArtifact,
+    ref verified: DriverRung2VerifiedFacts) -> DriverSourceMapCopyScope {
+    if !verified.require_source_body_flow ||
+        !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(verified.body_type_admission,artifact,verified.analysis,verified.body_types) ||
+        ArrayLength(verified.analysis.signatures.function_node_ids) != 2 ||
+        ArrayLength(verified.analysis.local_bindings.node_ids) != 2 {
+        return DriverSourceMapCopyScopeEmpty();
+    }
+    var found: SemanticAstMapCopyWitness = SemanticAstMapCopyWitnessInvalid();
+    var row: Int = 0;
+    while row < 2 {
+        let witness: SemanticAstMapCopyWitness = SemanticAstMapCopyCandidate(artifact,
+            verified.analysis.signatures,verified.analysis.constructors,verified.analysis.local_bindings,
+            verified.body_types.initializer_types,verified.analysis.expression_surfaces,verified.analysis.assignments,row);
+        if witness.valid {
+            if found.valid { return DriverSourceMapCopyScopeEmpty(); }
+            found = witness;
+        }
+        row = row + 1;
+    }
+    if !found.valid { return DriverSourceMapCopyScopeEmpty(); }
+    if ArrayLength(verified.body_types.collection_ownership.compiler_clone_expression_node_ids) != 1 ||
+        verified.body_types.collection_ownership.compiler_clone_expression_node_ids[0] != found.clone_site ||
+        !SemanticExpressionGraphCompilerCloneAt(verified.analysis.expression_surfaces.expression_graph,found.clone_site) {
+        Die("verified map loan clone witness mismatch");
+    }
+    return DriverSourceMapCopyScope(artifact.identity_digest,artifact.count,verified.body_type_admission.expression_graph_node_count,found);
+}

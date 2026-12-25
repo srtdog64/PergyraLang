@@ -1,0 +1,324 @@
+// AVL tree in a fixed-capacity index arena with generation-checked handles.
+// No manual drops. The arena arrays own their backing storage; helpers mutate
+// fixed slots. Insert, delete, all four rotation families, duplicate/missing
+// keys, stale handles, pool exhaustion, and complete reclamation are checked.
+
+func AvlHeight(ref heights: Array<Int>, node: Int) -> Int {
+    if node == -1 { return 0; }
+    return heights[node];
+}
+
+func AvlRefresh(ref left: Array<Int>, ref right: Array<Int>,
+    inout heights: Array<Int>, node: Int) -> Void {
+    let a: Int = AvlHeight(heights, left[node]);
+    let b: Int = AvlHeight(heights, right[node]);
+    var h: Int = a;
+    if b > a { h = b; }
+    ArraySet(heights, node, h + 1);
+}
+
+func AvlTilt(ref left: Array<Int>, ref right: Array<Int>,
+    ref heights: Array<Int>, node: Int) -> Int {
+    return AvlHeight(heights, left[node]) - AvlHeight(heights, right[node]);
+}
+
+func AvlRotateRight(inout left: Array<Int>, inout right: Array<Int>,
+    inout heights: Array<Int>, top: Int) -> Int {
+    let pivot: Int = left[top];
+    let middle: Int = right[pivot];
+    ArraySet(left, top, middle);
+    ArraySet(right, pivot, top);
+    AvlRefresh(left, right, heights, top);
+    AvlRefresh(left, right, heights, pivot);
+    return pivot;
+}
+
+func AvlRotateLeft(inout left: Array<Int>, inout right: Array<Int>,
+    inout heights: Array<Int>, top: Int) -> Int {
+    let pivot: Int = right[top];
+    let middle: Int = left[pivot];
+    ArraySet(right, top, middle);
+    ArraySet(left, pivot, top);
+    AvlRefresh(left, right, heights, top);
+    AvlRefresh(left, right, heights, pivot);
+    return pivot;
+}
+
+func AvlBalance(inout left: Array<Int>, inout right: Array<Int>,
+    inout heights: Array<Int>, node: Int) -> Int {
+    AvlRefresh(left, right, heights, node);
+    let t: Int = AvlTilt(left, right, heights, node);
+    if t > 1 {
+        let child: Int = left[node];
+        if AvlTilt(left, right, heights, child) < 0 {
+            let new_child: Int = AvlRotateLeft(left, right, heights, child);
+            ArraySet(left, node, new_child);
+        }
+        return AvlRotateRight(left, right, heights, node);
+    }
+    if t < -1 {
+        let child: Int = right[node];
+        if AvlTilt(left, right, heights, child) > 0 {
+            let new_child: Int = AvlRotateRight(left, right, heights, child);
+            ArraySet(right, node, new_child);
+        }
+        return AvlRotateLeft(left, right, heights, node);
+    }
+    return node;
+}
+
+func AvlAlloc(inout keys: Array<Int>, inout left: Array<Int>,
+    inout right: Array<Int>, inout heights: Array<Int>,
+    inout lives: Array<Int>, inout gens: Array<Int>,
+    inout next_free: Array<Int>, inout free_head: Int, key: Int) -> Int {
+    if free_head == -1 { return -1; }
+    let node: Int = free_head;
+    free_head = next_free[node];
+    ArraySet(keys, node, key);
+    ArraySet(left, node, -1);
+    ArraySet(right, node, -1);
+    ArraySet(heights, node, 1);
+    ArraySet(lives, node, 1);
+    ArraySet(gens, node, gens[node] + 1);
+    ArraySet(next_free, node, -1);
+    return node;
+}
+
+func AvlRelease(inout left: Array<Int>, inout right: Array<Int>,
+    inout heights: Array<Int>, inout lives: Array<Int>,
+    inout next_free: Array<Int>, inout free_head: Int, node: Int) -> Void {
+    ArraySet(left, node, -1);
+    ArraySet(right, node, -1);
+    ArraySet(heights, node, 0);
+    ArraySet(lives, node, 0);
+    ArraySet(next_free, node, free_head);
+    free_head = node;
+}
+
+func AvlInsert(inout keys: Array<Int>, inout left: Array<Int>,
+    inout right: Array<Int>, inout heights: Array<Int>,
+    inout lives: Array<Int>, inout gens: Array<Int>,
+    inout next_free: Array<Int>, inout free_head: Int,
+    node: Int, key: Int) -> Int {
+    if node == -1 {
+        return AvlAlloc(keys, left, right, heights, lives, gens, next_free, free_head, key);
+    }
+    if key == keys[node] { return node; }
+    if key < keys[node] {
+        let old_child: Int = left[node];
+        let child: Int = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, old_child, key);
+        ArraySet(left, node, child);
+    } else {
+        let old_child: Int = right[node];
+        let child: Int = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, old_child, key);
+        ArraySet(right, node, child);
+    }
+    return AvlBalance(left, right, heights, node);
+}
+
+func AvlDelete(inout keys: Array<Int>, inout left: Array<Int>,
+    inout right: Array<Int>, inout heights: Array<Int>,
+    inout lives: Array<Int>, inout gens: Array<Int>,
+    inout next_free: Array<Int>, inout free_head: Int,
+    node: Int, key: Int) -> Int {
+    if node == -1 { return -1; }
+    if key < keys[node] {
+        let old_child: Int = left[node];
+        let child: Int = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, old_child, key);
+        ArraySet(left, node, child);
+    } else {
+        if key > keys[node] {
+            let old_child: Int = right[node];
+            let child: Int = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, old_child, key);
+            ArraySet(right, node, child);
+        } else {
+            if left[node] == -1 || right[node] == -1 {
+                var child: Int = left[node];
+                if child == -1 { child = right[node]; }
+                AvlRelease(left, right, heights, lives, next_free, free_head, node);
+                return child;
+            }
+            var successor: Int = right[node];
+            while left[successor] != -1 { successor = left[successor]; }
+            let replacement: Int = keys[successor];
+            // This slot's logical key changes, so old handles must be invalid.
+            ArraySet(keys, node, replacement);
+            ArraySet(gens, node, gens[node] + 1);
+            let old_child: Int = right[node];
+            let child: Int = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, old_child, replacement);
+            ArraySet(right, node, child);
+        }
+    }
+    return AvlBalance(left, right, heights, node);
+}
+
+func AvlLookup(ref keys: Array<Int>, ref left: Array<Int>,
+    ref right: Array<Int>, root: Int, key: Int) -> Int {
+    var node: Int = root;
+    while node != -1 {
+        if keys[node] == key { return node; }
+        if key < keys[node] { node = left[node]; } else { node = right[node]; }
+    }
+    return -1;
+}
+
+func AvlLiveHandle(ref lives: Array<Int>, ref gens: Array<Int>,
+    node: Int, generation: Int) -> Int {
+    if node < 0 || node >= ArrayLength(lives) { return 0; }
+    if lives[node] == 1 && gens[node] == generation { return 1; }
+    return 0;
+}
+
+// Returns exact reachable count, or -1 for an invalid order, height, balance,
+// missing live bit, or cyclic/out-of-range slot.
+func AvlCheckTree(ref keys: Array<Int>, ref left: Array<Int>,
+    ref right: Array<Int>, ref heights: Array<Int>, ref lives: Array<Int>,
+    node: Int, lo: Int, hi: Int, budget: Int) -> Int {
+    if node == -1 { return 0; }
+    if budget <= 0 || node < 0 || node >= ArrayLength(keys) { return -1; }
+    if lives[node] != 1 || keys[node] <= lo || keys[node] >= hi { return -1; }
+    let a: Int = AvlCheckTree(keys, left, right, heights, lives, left[node], lo, keys[node], budget - 1);
+    let b: Int = AvlCheckTree(keys, left, right, heights, lives, right[node], keys[node], hi, budget - 1);
+    if a < 0 || b < 0 { return -1; }
+    let hl: Int = AvlHeight(heights, left[node]);
+    let hr: Int = AvlHeight(heights, right[node]);
+    var h: Int = hl;
+    if hr > hl { h = hr; }
+    if heights[node] != h + 1 || hl - hr > 1 || hr - hl > 1 { return -1; }
+    return 1 + a + b;
+}
+
+func AvlAudit(ref keys: Array<Int>, ref left: Array<Int>, ref right: Array<Int>,
+    ref heights: Array<Int>, ref lives: Array<Int>, ref next_free: Array<Int>,
+    root: Int, free_head: Int) -> Int {
+    let cap: Int = ArrayLength(keys);
+    let count: Int = AvlCheckTree(keys, left, right, heights, lives, root, -1000000, 1000000, cap);
+    if count < 0 { return -1; }
+    var used: Int = 0;
+    var i: Int = 0;
+    while i < cap {
+        if lives[i] == 1 { used = used + 1; }
+        else { if lives[i] != 0 { return -1; } }
+        i = i + 1;
+    }
+    if used != count { return -1; }
+    var free_count: Int = 0;
+    var node: Int = free_head;
+    while node != -1 {
+        if node < 0 || node >= cap || free_count >= cap { return -1; }
+        if lives[node] != 0 { return -1; }
+        free_count = free_count + 1;
+        node = next_free[node];
+    }
+    if count + free_count != cap { return -1; }
+    return count;
+}
+
+func AvlSumKeys(ref keys: Array<Int>, ref lives: Array<Int>) -> Int {
+    var sum: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(keys) {
+        if lives[i] == 1 { sum = sum + keys[i]; }
+        i = i + 1;
+    }
+    return sum;
+}
+
+func Main() -> Void {
+    let cap: Int = 16;
+    var keys: Array<Int> = [];
+    var left: Array<Int> = [];
+    var right: Array<Int> = [];
+    var heights: Array<Int> = [];
+    var lives: Array<Int> = [];
+    var gens: Array<Int> = [];
+    var next_free: Array<Int> = [];
+    var i: Int = 0;
+    while i < cap {
+        ArrayPush(keys, 0);
+        ArrayPush(left, -1);
+        ArrayPush(right, -1);
+        ArrayPush(heights, 0);
+        ArrayPush(lives, 0);
+        ArrayPush(gens, 0);
+        var next_slot: Int = i + 1;
+        if next_slot == cap { next_slot = -1; }
+        ArrayPush(next_free, next_slot);
+        i = i + 1;
+    }
+    var root: Int = -1;
+    var free_head: Int = 0;
+    var ok: Int = 1;
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+
+    let sequence: Array<Int> = [30, 20, 10, 25, 28, 27, 5, 50, 60, 55, 56, 57];
+    i = 0;
+    while i < ArrayLength(sequence) {
+        root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, sequence[i]);
+        if AvlAudit(keys, left, right, heights, lives, next_free, root, free_head) != i + 1 { ok = 0; }
+        i = i + 1;
+    }
+    root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, 25);
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+    Log(AvlSumKeys(keys, lives));
+    var found: Int = 0;
+    if AvlLookup(keys, left, right, root, 27) >= 0 { found = 1; }
+    Log(found);
+    Log(AvlLookup(keys, left, right, root, 100));
+
+    let old: Int = AvlLookup(keys, left, right, root, 5);
+    let generation: Int = gens[old];
+    root = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, root, 5);
+    Log(AvlLiveHandle(lives, gens, old, generation));
+    root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, 6);
+    let fresh: Int = AvlLookup(keys, left, right, root, 6);
+    var reused: Int = 0;
+    if old == fresh { reused = 1; }
+    Log(reused);
+    Log(AvlLiveHandle(lives, gens, fresh, generation));
+    Log(AvlLiveHandle(lives, gens, fresh, gens[fresh]));
+
+    let old30: Int = AvlLookup(keys, left, right, root, 30);
+    let gen30: Int = gens[old30];
+    root = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, root, 30);
+    Log(AvlLiveHandle(lives, gens, old30, gen30));
+    Log(AvlLookup(keys, left, right, root, 30));
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+
+    let removals: Array<Int> = [20, 28, 50];
+    let additions: Array<Int> = [17, 22, 65];
+    i = 0;
+    while i < 3 {
+        root = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, root, removals[i]);
+        if AvlAudit(keys, left, right, heights, lives, next_free, root, free_head) != 10 { ok = 0; }
+        root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, additions[i]);
+        if AvlAudit(keys, left, right, heights, lives, next_free, root, free_head) != 11 { ok = 0; }
+        i = i + 1;
+    }
+    root = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, root, 123);
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+    Log(AvlSumKeys(keys, lives));
+
+    // Delete the current root repeatedly; this exercises successor deletion
+    // and rebalancing for multiple heights and drives every pool slot free.
+    var expected_count: Int = 11;
+    while root != -1 {
+        let key: Int = keys[root];
+        root = AvlDelete(keys, left, right, heights, lives, gens, next_free, free_head, root, key);
+        expected_count = expected_count - 1;
+        if AvlAudit(keys, left, right, heights, lives, next_free, root, free_head) != expected_count { ok = 0; }
+    }
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+
+    i = 0;
+    while i < cap {
+        root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, 100 + i);
+        if AvlAudit(keys, left, right, heights, lives, next_free, root, free_head) != i + 1 { ok = 0; }
+        i = i + 1;
+    }
+    root = AvlInsert(keys, left, right, heights, lives, gens, next_free, free_head, root, 999);
+    Log(AvlAudit(keys, left, right, heights, lives, next_free, root, free_head));
+    Log(AvlSumKeys(keys, lives));
+    Log(AvlLookup(keys, left, right, root, 999));
+    Log(ok);
+}

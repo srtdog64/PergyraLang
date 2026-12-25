@@ -16,7 +16,7 @@ func DriverSourcePlainIntArrayRoutineClaimCount(ref admitted: MirMachineLayerAdm
         if type_name == "Array<Int>" {
             if carriage != "readonly-ref" && carriage != "value-result" { return -1; }
         } else if type_name == "String" {
-            if ArrayLength(proof.static_strings) == 0 || (carriage != "value" && carriage != "readonly-ref") { return -1; }
+            if (ArrayLength(proof.static_strings) == 0 && !proof.literal_string_arguments) || (carriage != "value" && carriage != "readonly-ref") { return -1; }
         } else if !DriverSourcePlainIntArrayScalar(type_name) || (carriage != "value" && carriage != "value-result") { return -1; }
         at = at + 1;
     }
@@ -75,7 +75,8 @@ func DriverSourcePlainIntArrayRoutineClaimCount(ref admitted: MirMachineLayerAdm
 func DriverSourcePlainIntArrayClaimed(ref admitted: MirMachineLayerAdmittedJsonInput,
     ref proof: DriverSourcePlainIntArrayScope) -> Bool {
     if proof.source_digest <= 0 || proof.artifact_count <= 0 || ArrayLength(proof.births) == 0 ||
-        ArrayLength(proof.births) % 4 != 0 || ArrayLength(proof.static_strings) % 2 != 0 || !IsSome(admitted.current_returned_formal) ||
+        ArrayLength(proof.births) % 4 != 0 || ArrayLength(proof.static_strings) % 2 != 0 ||
+        (proof.literal_string_arguments && ArrayLength(proof.static_strings)!=0) || !IsSome(admitted.current_returned_formal) ||
         !JsonArrayObjectFactTableReady(admitted.document.declarations) ||
         JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return false; }
     let current: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);

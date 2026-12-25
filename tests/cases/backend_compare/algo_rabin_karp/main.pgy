@@ -1,0 +1,60 @@
+// Rabin-Karp rolling hash, explicit byte equality on hash hits.
+// A small modulus deliberately forces collisions to exercise verification.
+func RabinKarp(ref text: Array<Int>, ref pattern: Array<Int>, modulus: Int) -> Int {
+    let n: Int = ArrayLength(text);
+    let m: Int = ArrayLength(pattern);
+    if m == 0 || m > n { return 0; }
+    let base: Int = 31;
+    var power: Int = 1;
+    var i: Int = 1;
+    while i < m {
+        power = (power * base) % modulus;
+        i = i + 1;
+    }
+    var target: Int = 0;
+    var window: Int = 0;
+    i = 0;
+    while i < m {
+        target = (target * base + pattern[i]) % modulus;
+        window = (window * base + text[i]) % modulus;
+        i = i + 1;
+    }
+    var count: Int = 0;
+    var start: Int = 0;
+    while start + m <= n {
+        if window == target {
+            var equal: Bool = true;
+            var j: Int = 0;
+            while j < m {
+                if text[start + j] != pattern[j] { equal = false; break; }
+                j = j + 1;
+            }
+            if equal { count = count + 1; }
+        }
+        if start + m < n {
+            let removed: Int = (text[start] * power) % modulus;
+            window = ((window - removed + modulus) * base + text[start + m]) % modulus;
+        }
+        start = start + 1;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let text: Array<Int> = [1,2,1,2,1,9,1,2,1];
+    let pat: Array<Int> = [1,2,1];
+    Log(RabinKarp(text, pat, 101));
+    Log(RabinKarp(text, pat, 5));
+    // [6,2] and [1,2] collide modulo 5. Only the exact window counts.
+    let collision: Array<Int> = [6,2,1,2,6,2];
+    let needle: Array<Int> = [1,2];
+    Log(RabinKarp(collision, needle, 5));
+    let repeated: Array<Int> = [7,7,7,7,7];
+    let triple: Array<Int> = [7,7,7];
+    Log(RabinKarp(repeated, triple, 7));
+    let bigger: Array<Int> = [1,2,3,4,5,6,7,8,9,10];
+    let empty: Array<Int> = [];
+    Log(RabinKarp(text, bigger, 101));
+    Log(RabinKarp(text, empty, 101));
+    Log(RabinKarp(empty, pat, 101));
+}

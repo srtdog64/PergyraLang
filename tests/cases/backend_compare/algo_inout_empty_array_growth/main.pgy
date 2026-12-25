@@ -1,0 +1,16 @@
+// A caller-owned empty descriptor grows only inside its inout callee.
+// No explicit ArrayDrop: compiler scope retirement is mandatory.
+func Grow(inout rows: Array<Int>, n: Int) -> Void {
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(rows, i + 1);
+        i = i + 1;
+    }
+}
+func Main() -> Void {
+    var z: Array<Int> = [];
+    Grow(z, 40);
+    Log(ArrayLength(z));
+    Log(z[0]);
+    Log(z[39]);
+}

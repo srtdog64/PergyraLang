@@ -1882,8 +1882,10 @@ require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir
 # direct-backend seam. Pin every new owner and keep the large verdict split by
 # responsibility instead of raising its cap.
 for collection_owner_cap in \
+    src/self_hosted/semantic/ast_collection/ast_collection_forwarded_set_drop_guard_owner.pgy:175 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy:600 \
     src/self_hosted/semantic/ast_collection/ast_collection_inout_reused_literal_copy_owner.pgy:250 \
+    src/self_hosted/semantic/ast_collection/ast_collection_map_payload_initializer_copy_owner.pgy:225 \
     src/self_hosted/semantic/ast_collection/ast_collection_loop_member_borrowed_store_owner.pgy:105 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_scan_owner.pgy:415 \
     src/self_hosted/semantic/ast_collection/ast_collection_indexed_string_borrow_owner.pgy:240 \
@@ -2004,7 +2006,13 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy:485 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy:136 \
     src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy:180 \
+    src/self_hosted/compiler/driver/driver_source_plain_int_array_literal_text_owner.pgy:80 \
     src/self_hosted/compiler/driver/driver_source_plain_int_array_canonical_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_source_scalar_only_route_owner.pgy:125 \
+    src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy:130 \
+    src/self_hosted/compiler/driver/driver_source_map_copy_route_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_source_map_copy_graph_owner.pgy:150 \
+    src/self_hosted/compiler/driver/driver_source_map_copy_canonical_owner.pgy:165 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:165 \

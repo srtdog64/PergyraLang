@@ -1,0 +1,125 @@
+// Binary matrix exponentiation (Fibonacci modulo 1009).
+// Gauss-Jordan elimination over F_101: exact arithmetic avoids float tolerances.
+func CopyMat(inout dst: Array<Int>, ref src: Array<Int>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(src) {
+        ArraySet(dst, i, src[i]);
+        i = i + 1;
+    }
+}
+
+func MatMul(ref a: Array<Int>, ref b: Array<Int>, inout dst: Array<Int>) -> Void {
+    var i: Int = 0;
+    while i < 2 {
+        var j: Int = 0;
+        while j < 2 {
+            var k: Int = 0;
+            var sum: Int = 0;
+            while k < 2 {
+                sum = (sum + a[i * 2 + k] * b[k * 2 + j]) % 1009;
+                k = k + 1;
+            }
+            ArraySet(dst, i * 2 + j, sum);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+}
+
+func FibPower(n: Int) -> Int {
+    var mat: Array<Int> = [1, 1, 1, 0];
+    var acc: Array<Int> = [1, 0, 0, 1];
+    var squared: Array<Int> = [0, 0, 0, 0];
+    var product: Array<Int> = [0, 0, 0, 0];
+    var exp: Int = n;
+    while exp > 0 {
+        if exp % 2 == 1 {
+            MatMul(acc, mat, product);
+            CopyMat(acc, product);
+        }
+        MatMul(mat, mat, squared);
+        CopyMat(mat, squared);
+        exp = exp / 2;
+    }
+    return acc[1];
+}
+
+func Mod101(x: Int) -> Int {
+    var y: Int = x % 101;
+    if y < 0 { y = y + 101; }
+    return y;
+}
+
+func Inverse101(v: Int) -> Int {
+    var a: Int = v;
+    var p: Int = 99;
+    var out: Int = 1;
+    while p > 0 {
+        if p % 2 == 1 { out = (out * a) % 101; }
+        a = (a * a) % 101;
+        p = p / 2;
+    }
+    return out;
+}
+
+func Rref(inout matrix: Array<Int>, rows: Int, cols: Int, pivot_limit: Int) -> Int {
+    var rank: Int = 0;
+    var col: Int = 0;
+    while col < pivot_limit && rank < rows {
+        var pivot: Int = rank;
+        while pivot < rows && matrix[pivot * cols + col] == 0 {
+            pivot = pivot + 1;
+        }
+        if pivot == rows { col = col + 1; continue; }
+        var j: Int = 0;
+        while j < cols {
+            let a: Int = matrix[rank * cols + j];
+            let b: Int = matrix[pivot * cols + j];
+            ArraySet(matrix, rank * cols + j, b);
+            ArraySet(matrix, pivot * cols + j, a);
+            j = j + 1;
+        }
+        let inv: Int = Inverse101(matrix[rank * cols + col]);
+        j = 0;
+        while j < cols {
+            ArraySet(matrix, rank * cols + j, Mod101(matrix[rank * cols + j] * inv));
+            j = j + 1;
+        }
+        var row: Int = 0;
+        while row < rows {
+            if row != rank {
+                let factor: Int = matrix[row * cols + col];
+                j = 0;
+                while j < cols {
+                    let cell: Int = matrix[row * cols + j] - factor * matrix[rank * cols + j];
+                    ArraySet(matrix, row * cols + j, Mod101(cell));
+                    j = j + 1;
+                }
+            }
+            row = row + 1;
+        }
+        rank = rank + 1;
+        col = col + 1;
+    }
+    return rank;
+}
+
+func Main() -> Void {
+    Log(FibPower(0));
+    Log(FibPower(1));
+    Log(FibPower(8));
+    Log(FibPower(20));
+    Log(FibPower(40));
+    // Coefficient matrix starts with zero, forcing an actual pivot swap.
+    var augmented: Array<Int> = [0, 2, 1, 13, 1, 1, 0, 7, 2, 0, 1, 11];
+    Log(Rref(augmented, 3, 4, 3));
+    Log(augmented[3]);
+    Log(augmented[7]);
+    Log(augmented[11]);
+    var singular: Array<Int> = [1, 2, 3, 2, 4, 6, 0, 1, 1];
+    var zero: Array<Int> = [0, 0, 0, 0];
+    var rectangular: Array<Int> = [1, 2, 3, 4, 2, 4, 6, 8];
+    Log(Rref(singular, 3, 3, 3));
+    Log(Rref(zero, 2, 2, 2));
+    Log(Rref(rectangular, 2, 4, 4));
+}

@@ -1,0 +1,132 @@
+// Heap sort (in-place max-heap) and LFU cache with LRU tie-breaking.
+// Fixed-capacity LFU storage makes hits, updates, and evictions independent.
+func Swap(inout a: Array<Int>, i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    ArraySet(a, i, a[j]);
+    ArraySet(a, j, t);
+}
+
+func SiftDown(inout a: Array<Int>, start: Int, count: Int) -> Void {
+    var root: Int = start;
+    while true {
+        let left: Int = root * 2 + 1;
+        if left >= count { break; }
+        let right: Int = left + 1;
+        var best: Int = left;
+        if right < count && a[right] > a[left] { best = right; }
+        if a[root] >= a[best] { break; }
+        Swap(a, root, best);
+        root = best;
+    }
+}
+
+func HeapSort(inout a: Array<Int>) -> Void {
+    let n: Int = ArrayLength(a);
+    var p: Int = n / 2 - 1;
+    while p >= 0 {
+        SiftDown(a, p, n);
+        p = p - 1;
+    }
+    var end: Int = n - 1;
+    while end > 0 {
+        Swap(a, 0, end);
+        SiftDown(a, 0, end);
+        end = end - 1;
+    }
+}
+
+func FindSlot(ref keys: Array<Int>, ref freq: Array<Int>, key: Int) -> Int {
+    var i: Int = 0;
+    while i < ArrayLength(keys) {
+        if freq[i] > 0 && keys[i] == key { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func LfuGet(ref keys: Array<Int>, ref vals: Array<Int>,
+    inout freq: Array<Int>, inout age: Array<Int>,
+    inout tick: Int, key: Int) -> Int {
+    let slot: Int = FindSlot(keys, freq, key);
+    if slot == -1 { return -1; }
+    tick = tick + 1;
+    ArraySet(freq, slot, freq[slot] + 1);
+    ArraySet(age, slot, tick);
+    return vals[slot];
+}
+
+func LfuPut(inout keys: Array<Int>, inout vals: Array<Int>,
+    inout freq: Array<Int>, inout age: Array<Int>,
+    inout tick: Int, key: Int, val: Int) -> Void {
+    if ArrayLength(keys) == 0 { return; }
+    var slot: Int = FindSlot(keys, freq, key);
+    tick = tick + 1;
+    if slot >= 0 {
+        ArraySet(vals, slot, val);
+        ArraySet(freq, slot, freq[slot] + 1);
+        ArraySet(age, slot, tick);
+        return;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(keys) {
+        if freq[i] == 0 { slot = i; break; }
+        i = i + 1;
+    }
+    if slot == -1 {
+        slot = 0;
+        i = 1;
+        while i < ArrayLength(keys) {
+            if freq[i] < freq[slot] || (freq[i] == freq[slot] && age[i] < age[slot]) {
+                slot = i;
+            }
+            i = i + 1;
+        }
+    }
+    ArraySet(keys, slot, key);
+    ArraySet(vals, slot, val);
+    ArraySet(freq, slot, 1);
+    ArraySet(age, slot, tick);
+}
+
+func Main() -> Void {
+    var a: Array<Int> = [8, -3, 0, 8, 1, -5, 4, 3, 2];
+    var empty: Array<Int> = [];
+    var singleton: Array<Int> = [-9];
+    HeapSort(a);
+    HeapSort(empty);
+    HeapSort(singleton);
+    var sorted: Int = 1;
+    var digest: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(a) {
+        if i > 0 && a[i - 1] > a[i] { sorted = 0; }
+        digest = digest + (i + 1) * a[i];
+        i = i + 1;
+    }
+    Log(sorted);
+    Log(a[0]);
+    Log(a[ArrayLength(a) - 1]);
+    Log(digest);
+    Log(ArrayLength(empty));
+    Log(singleton[0]);
+
+    var keys: Array<Int> = [0, 0, 0];
+    var vals: Array<Int> = [0, 0, 0];
+    var freq: Array<Int> = [0, 0, 0];
+    var age: Array<Int> = [0, 0, 0];
+    var tick: Int = 0;
+    LfuPut(keys, vals, freq, age, tick, 1, 10);
+    LfuPut(keys, vals, freq, age, tick, 2, 20);
+    LfuPut(keys, vals, freq, age, tick, 3, 30);
+    Log(LfuGet(keys, vals, freq, age, tick, 1));
+    Log(LfuGet(keys, vals, freq, age, tick, 2));
+    LfuPut(keys, vals, freq, age, tick, 4, 40);
+    Log(LfuGet(keys, vals, freq, age, tick, 3));
+    Log(LfuGet(keys, vals, freq, age, tick, 4));
+    LfuPut(keys, vals, freq, age, tick, 5, 50);
+    Log(LfuGet(keys, vals, freq, age, tick, 1));
+    LfuPut(keys, vals, freq, age, tick, 2, 222);
+    Log(LfuGet(keys, vals, freq, age, tick, 2));
+    Log(LfuGet(keys, vals, freq, age, tick, 4));
+    Log(LfuGet(keys, vals, freq, age, tick, 5));
+}

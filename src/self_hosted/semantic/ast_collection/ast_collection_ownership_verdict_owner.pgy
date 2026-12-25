@@ -19,6 +19,7 @@ import "../ast_assignment_type_fact_owner.pgy";
 import "ast_collection_ownership_receipt_owner.pgy";
 import "ast_collection_ownership_state_owner.pgy";
 import "ast_collection_ownership_verdict_carrier_owner.pgy";
+import "ast_collection_forwarded_set_drop_guard_owner.pgy";
 import "ast_collection_ownership_identity_owner.pgy";
 import "ast_collection_ownership_assignment_alias_owner.pgy";
 import "ast_collection_definition_transition_owner.pgy";
@@ -53,6 +54,7 @@ import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_exclusive_statement_mutation_owner.pgy";
 import "ast_collection_exclusive_next_analysis_owner.pgy";
 import "ast_collection_inout_reused_literal_copy_owner.pgy";
+import "ast_collection_map_payload_initializer_copy_owner.pgy";
 import "ast_collection_exclusive_value_restoration_owner.pgy";
 import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_focus_recovery_admission_owner.pgy";
@@ -496,6 +498,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
                 "collection_ownership_scan_verdict"), -1, -1);
     var call_handoff: SemanticAstCollectionCallHandoffLedger =
         SemanticAstCollectionCallHandoffLedgerEmpty();
+    SemanticAstMapSelectInitializerCopies(artifact, signatures, constructors, locals, initializer_types, surfaces, assignments, compiler_clone_nodes);
     SemanticAstCollectionOwnershipScanIntoVerdict(
         artifact, signatures, constructors, enums, locals, initializer_types, surfaces,
         resolved_leaf_types, numeric_string_allocations, owned_string_results,
@@ -523,6 +526,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
             SemanticError1("ast_artifact_invalid", "owner", "call_handoff_copy_rows"), -1, -1);
     }
     if verdict.ok { verdict.call_handoff = call_handoff; }
+    if verdict.ok { SemanticAstForwardedSetDropGuardIntoVerdict(artifact,signatures,locals,initializer_types.inferred_type_names,surfaces,call_roots,definitions,verdict); }
     if verdict.ok && moved_use.capture_syntax_node_id > 0 {
         return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
             SemanticError2("borrow_boundary_escape", "boundary", "readonly_aggregate_capture", "type", "nominal aggregate"),

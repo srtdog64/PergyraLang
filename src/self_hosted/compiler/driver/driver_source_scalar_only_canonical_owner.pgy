@@ -1,0 +1,124 @@
+// Exact source-issued routine, formal and binding replay for the scalar scope.
+// The existing direct control-flow owner and GraphPlan retain final authority.
+import "driver_source_scalar_only_route_owner.pgy";
+import "../../mir_lower/routine_fact_index_owner.pgy";
+import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../direct_mir/direct_mir_routine_signature_fact_owner.pgy";
+import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy";
+
+func DriverSourceScalarOnlyRoutineMatches(ref proof: DriverSourceScalarOnlyScope,
+    ref signature: DirectMirRoutineSignatureFact) -> Bool {
+    var matches: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(proof.routines) {
+        if proof.routines[row] == signature.source_syntax_id {
+            if proof.routines[row+1] != DriverSourceScalarOnlyType(signature.return_type) ||
+                proof.routines[row+2] != signature.param_count { return false; }
+            matches = matches + 1;
+        }
+        row = row + 3;
+    }
+    return matches == 1;
+}
+func DriverSourceScalarOnlyFormalMatches(ref proof: DriverSourceScalarOnlyScope,
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int) -> Bool {
+    let kind: Int = DriverSourceScalarOnlyType(signature.parameters.type_names[ordinal]);
+    let carriage: String = signature.parameters.carriages[ordinal];
+    var mode: Int = -1;
+    if carriage == "value" { mode = 0; }
+    else if carriage == "value-result" { mode = 1; }
+    if mode < 0 || !DriverSourceScalarOnlyValueKind(kind) ||
+        signature.parameters.resources[ordinal] != "none" || signature.parameters.pass_shapes[ordinal] != "direct" ||
+        signature.parameters.abi_layout_ids[ordinal] != 0 || signature.parameters.abi_required[ordinal] {
+        return false;
+    }
+    var matches: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(proof.parameters) {
+        if proof.parameters[row] == signature.source_syntax_id && proof.parameters[row+1] == ordinal {
+            if proof.parameters[row+2] != signature.parameters.source_syntax_ids[ordinal] ||
+                proof.parameters[row+3] != kind || proof.parameters[row+4] != mode { return false; }
+            matches = matches + 1;
+        }
+        row = row + 5;
+    }
+    return matches == 1;
+}
+func DriverSourceScalarOnlyLocalMatches(ref proof: DriverSourceScalarOnlyScope,
+    ref index: MirRoutineFactIndex, routine_id: Int, local_row: Int) -> Bool {
+    let kind: Int = DriverSourceScalarOnlyType(index.source_local_types[local_row]);
+    if !DriverSourceScalarOnlyValueKind(kind) { return false; }
+    var matches: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(proof.locals) {
+        if proof.locals[row] == routine_id && proof.locals[row+1] == index.source_local_binding_syntax_ids[local_row] {
+            if proof.locals[row+2] != kind { return false; }
+            matches = matches + 1;
+        }
+        row = row + 3;
+    }
+    return matches == 1;
+}
+func DriverSourceScalarOnlyInstructionsReady(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref index: MirRoutineFactIndex) -> Bool {
+    var at: Int = 0;
+    while at < ArrayLength(index.instruction_facts.starts) {
+        let global_row: Int = index.instruction_facts.global_start + at;
+        let kind: String = admitted.routines.instruction_kinds[global_row];
+        if kind == "def" {
+            let source_kind: String = admitted.routines.instruction_source_types[global_row];
+            let type_name: String = admitted.routines.instruction_abi_type_names[global_row];
+            if (source_kind != "AST_LET_DECL" && source_kind != "AST_ASSIGNMENT") ||
+                !DriverSourceScalarOnlyValueKind(DriverSourceScalarOnlyType(type_name)) { return false; }
+        } else if kind == "stmt" {
+            let operation: String = index.instruction_facts.arg0s[at];
+            if operation != "" && operation != "Log" { return false; }
+        } else if kind != "branch" && kind != "phi" && kind != "return" { return false; }
+        at = at + 1;
+    }
+    return true;
+}
+func DriverSourceScalarOnlyClaimed(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref proof: DriverSourceScalarOnlyScope) -> Bool {
+    if proof.source_digest <= 0 || proof.artifact_count <= 0 || ArrayLength(proof.routines) == 0 ||
+        ArrayLength(proof.routines) % 3 != 0 || ArrayLength(proof.parameters) % 5 != 0 ||
+        ArrayLength(proof.locals) % 3 != 0 || !IsSome(admitted.current_returned_formal) ||
+        !JsonArrayObjectFactTableReady(admitted.document.declarations) ||
+        JsonArrayObjectFactCount(admitted.document.declarations) != 0 ||
+        MirProgramRoutineIndexCount(admitted.routines) != ArrayLength(proof.routines)/3 { return false; }
+    let current: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);
+    if current.origins.source_digest != proof.source_digest || current.artifact_count != proof.artifact_count ||
+        ArrayLength(current.origins.rows) != 0 || !DirectMirReturnedFormalCurrentSourceReady(current) { return false; }
+    var routine_ids: HashMap<String, Int> = MapNew();
+    var binding_ids: HashMap<String, Int> = MapNew();
+    var formal_count: Int = 0; var local_count: Int = 0;
+    var routine: Int = 0;
+    while routine < MirProgramRoutineIndexCount(admitted.routines) {
+        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines,routine);
+        let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactAt(
+            admitted.routines,routine,MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines,routine,0));
+        if !DirectMirScalarControlFlowRoutineRouteClaimed(admitted,signature,index) ||
+            signature.kind != "function" || signature.source_parameter_offset != 0 ||
+            signature.receiver_carriage != "none" || signature.receiver_erased || signature.internal_array_retirement ||
+            index.declared_source_local_count != ArrayLength(index.source_local_types) ||
+            MapHas(routine_ids,ToString(signature.source_syntax_id)) ||
+            !DriverSourceScalarOnlyRoutineMatches(proof,signature) ||
+            !DriverSourceScalarOnlyInstructionsReady(admitted,index) { return false; }
+        MapSet(routine_ids,ToString(signature.source_syntax_id),1);
+        var at: Int = 0;
+        while at < signature.param_count {
+            if !DriverSourceScalarOnlyFormalMatches(proof,signature,at) { return false; }
+            formal_count = formal_count + 1; at = at + 1;
+        }
+        at = 0;
+        while at < ArrayLength(index.source_local_types) {
+            let id: Int = index.source_local_binding_syntax_ids[at];
+            if MapHas(binding_ids,ToString(id)) ||
+                !DriverSourceScalarOnlyLocalMatches(proof,index,signature.source_syntax_id,at) { return false; }
+            MapSet(binding_ids,ToString(id),1);
+            local_count = local_count + 1; at = at + 1;
+        }
+        routine = routine + 1;
+    }
+    return formal_count*5 == ArrayLength(proof.parameters) && local_count*3 == ArrayLength(proof.locals);
+}

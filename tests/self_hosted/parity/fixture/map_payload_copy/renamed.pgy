@@ -1,0 +1,9 @@
+func FetchText(ref entries: HashMap<String, String>) -> String { return MapGet(entries, "name"); }
+func Main() -> Int {
+    var entries: HashMap<String, String> = MapNew();
+    MapSet(entries, "name", Concat("hello", " world"));
+    let snapshot: String = FetchText(entries);
+    MapSet(entries, "name", Concat("new", " value"));
+    Print(snapshot);
+    return 0;
+}

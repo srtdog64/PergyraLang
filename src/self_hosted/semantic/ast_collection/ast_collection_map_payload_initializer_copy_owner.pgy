@@ -1,0 +1,198 @@
+// Bounded source loan proof: the same fresh String map is populated,
+// queried through a single ref getter, changed, then its held String read.
+// Selection lands an ordinary caller initializer Clone. The ordered map
+// loan scan and compiler clone projection continue to own all permissions.
+import "ast_collection_map_payload_backing_owner.pgy";
+import "ast_collection_map_payload_event_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_expression/ast_expression_call_identity_owner.pgy";
+import "../hashmap_type_admission_owner.pgy";
+import "../ast_initializer_type_fact_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
+import "../ast_local_binding_identity_owner.pgy";
+
+func SemanticAstMapCopyStringMapType(type_name: String) -> Bool {
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    return shape.ok && shape.nominal_base_name == "HashMap" && ArrayLength(shape.actual_type_names) == 2 &&
+        shape.actual_type_names[0] == "String" && shape.actual_type_names[1] == "String";
+}
+func SemanticAstMapCopyRoutineBlock(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    row: Int, count: Int, param_count: Int, result_type: String) -> Int {
+    if !SemanticAstRuntimeCallableSignatureRowReady(signatures,row) { return -1; }
+    let routine: Int = signatures.function_node_ids[row];
+    if routine <= 0 || routine >= artifact.count || !TypedAstArenaNodeKindIs(artifact.arena,routine,TypedAstKindFuncDeclTag()) ||
+        artifact.arena.modes[routine] < 0 || artifact.arena.modes[routine] == TypedAstModeCallableAsync() ||
+        !signatures.runtime_callables[row] || signatures.owner_names[row] != "" || signatures.generic_counts[row] != 0 ||
+        signatures.receiver_source_param_offsets[row] != 0 || signatures.param_counts[row] != param_count ||
+        signatures.return_types[row] != result_type { return -1; }
+    let body: Int = signatures.action_contracts.body_node_ids[row];
+    if body <= 0 || body >= artifact.count { return -1; }
+    let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact,body);
+    if !IsSome(block) || artifact.arena.child_counts[UnwrapOption(block)] != count { return -1; }
+    return UnwrapOption(block);
+}
+func SemanticAstMapCopyChild(ref artifact: AstTreeArtifact, block: Int, ordinal: Int, kind: Int) -> Int {
+    let child: Option<Int> = TypedAstArenaChildAt(artifact.arena,block,ordinal);
+    if !IsSome(child) || !TypedAstArenaNodeKindIs(artifact.arena,UnwrapOption(child),kind) { return -1; }
+    return UnwrapOption(child);
+}
+func SemanticAstMapCopyRoot(ref surfaces: SemanticAstExpressionSurfaceFacts, fn: Int, site: Int, lane: Int) -> Int {
+    if site < 0 { return -1; }
+    let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces,site);
+    if !IsSome(surface) || surfaces.function_node_ids[UnwrapOption(surface)] != fn { return -1; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces,site,lane);
+    if !IsSome(root) { return -1; }
+    return UnwrapOption(root);
+}
+func SemanticAstMapCopyLocalRow(ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, fn: Int, site: Int, write_mode: Int, map_value: Bool) -> Int {
+    let found: Option<Int> = SemanticAstLocalBindingIndexForNode(locals,site);
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena,site);
+    if !IsSome(found) || !IsSome(mode) || UnwrapOption(mode) != write_mode { return -1; }
+    let row: Int = UnwrapOption(found);
+    if locals.node_ids[row] != site || locals.function_node_ids[row] != fn ||
+        locals.binding_kinds[row] != SemanticAstLocalBindingKindNormal() || locals.binding_arities[row] != 1 ||
+        locals.binding_indices[row] != 0 || initializers.node_ids[row] != site || initializers.verified[row] != 1 { return -1; }
+    if map_value {
+        if !SemanticAstMapCopyStringMapType(initializers.inferred_type_names[row]) { return -1; }
+    } else if initializers.inferred_type_names[row] != "String" { return -1; }
+    return row;
+}
+func SemanticAstMapCopyExactLeaf(ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    fn: Int, site: Int, leaf: Int, row: Int) -> Bool {
+    let identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(
+        artifact,locals,initializers.inferred_type_names,fn,site,surfaces.expression_graph,leaf);
+    return identity.ok && identity.row == row && identity.binding_index == 0 &&
+        identity.function_node_id == fn && identity.declaration_node_id == locals.node_ids[row];
+}
+func SemanticAstMapCopyKeyEqual(ref graph: SemanticExpressionGraphFacts, a: Int, b: Int) -> Bool {
+    let ak: Option<Int> = SemanticExpressionGraphNodeKind(graph,a);
+    let bk: Option<Int> = SemanticExpressionGraphNodeKind(graph,b);
+    if !IsSome(ak) || !IsSome(bk) || UnwrapOption(ak) != AstExpressionNodeStringLiteral() ||
+        UnwrapOption(bk) != AstExpressionNodeStringLiteral() { return false; }
+    let aa: Option<String> = SemanticExpressionGraphNodeText(graph,a);
+    let bb: Option<String> = SemanticExpressionGraphNodeText(graph,b);
+    return IsSome(aa) && IsSome(bb) && UnwrapOption(aa) == UnwrapOption(bb);
+}
+func SemanticAstMapCopyGetterKey(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, callee_row: Int) -> Int {
+    let block: Int = SemanticAstMapCopyRoutineBlock(artifact,signatures,callee_row,1,1,"String");
+    if block < 0 { return -1; }
+    let param: Int = signatures.param_starts[callee_row];
+    if signatures.param_modes[param] != 3 || !SemanticAstMapCopyStringMapType(signatures.param_types[param]) { return -1; }
+    let fn: Int = signatures.function_node_ids[callee_row];
+    let site: Int = SemanticAstMapCopyChild(artifact,block,0,TypedAstKindValueReturnStmtTag());
+    let root: Int = SemanticAstMapCopyRoot(surfaces,fn,site,AstExpressionLaneAtom());
+    if root < 0 { return -1; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,root);
+    if !call.ok || ArrayLength(call.argument_nodes) != 2 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,call.call_node,"MapGet") { return -1; }
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        signatures,fn,surfaces.expression_graph,call.argument_nodes[0]);
+    if !formal.ok || formal.syntax_id != signatures.param_node_ids[param] || formal.signature_row != callee_row ||
+        formal.ordinal != 0 || formal.mode != 3 || !SemanticAstMapCopyStringMapType(formal.declared_type_name) { return -1; }
+    let key: Int = call.argument_nodes[1];
+    if !SemanticAstMapCopyKeyEqual(surfaces.expression_graph,key,key) { return -1; }
+    return key;
+}
+func SemanticAstMapCopyBacking(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, fn: Int, site: Int, leaf: Int, row: Int, backing: Int) -> Bool {
+    if backing <= 1 || !SemanticAstMapCopyExactLeaf(artifact,locals,initializers,surfaces,fn,site,leaf,row) { return false; }
+    let none: Array<Int> = [];
+    return SemanticAstMapPayloadBackingForNode(artifact,signatures,constructors,locals,
+        initializers.inferred_type_names,surfaces,assignments,fn,site,leaf,none,0) == backing;
+}
+func SemanticAstMapCopyWrite(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, fn: Int, site: Int, row: Int, backing: Int, key: Int) -> Bool {
+    let root: Int = SemanticAstMapCopyRoot(surfaces,fn,site,AstExpressionLaneAtom());
+    if root < 0 { return false; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,root);
+    if !call.ok || ArrayLength(call.argument_nodes) != 3 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,call.call_node,"MapSet") ||
+        !SemanticAstMapCopyBacking(artifact,signatures,constructors,locals,initializers,surfaces,assignments,
+            fn,site,call.argument_nodes[0],row,backing) ||
+        !SemanticAstMapCopyKeyEqual(surfaces.expression_graph,call.argument_nodes[1],key) { return false; }
+    let value: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,call.argument_nodes[2]);
+    return value.ok && ArrayLength(value.argument_nodes) == 2 &&
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,value.call_node,"Concat") &&
+        SemanticAstMapCopyKeyEqual(surfaces.expression_graph,value.argument_nodes[0],value.argument_nodes[0]) &&
+        SemanticAstMapCopyKeyEqual(surfaces.expression_graph,value.argument_nodes[1],value.argument_nodes[1]);
+}
+struct SemanticAstMapCopyWitness {
+    let valid: Bool; let caller: Int; let callee: Int; let formal: Int;
+    let map_binding: Int; let held_binding: Int; let clone_site: Int;
+}
+func SemanticAstMapCopyWitnessInvalid() -> SemanticAstMapCopyWitness {
+    return SemanticAstMapCopyWitness(false,-1,-1,-1,-1,-1,-1);
+}
+func SemanticAstMapCopyCandidate(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, caller_row: Int) -> SemanticAstMapCopyWitness {
+    let block: Int = SemanticAstMapCopyRoutineBlock(artifact,signatures,caller_row,6,0,"Int");
+    if block < 0 { return SemanticAstMapCopyWitnessInvalid(); }
+    let fn: Int = signatures.function_node_ids[caller_row];
+    let map_site: Int = SemanticAstMapCopyChild(artifact,block,0,TypedAstKindLetStmtTag());
+    let first_set: Int = SemanticAstMapCopyChild(artifact,block,1,TypedAstKindBareCallStmtTag());
+    let held_site: Int = SemanticAstMapCopyChild(artifact,block,2,TypedAstKindLetStmtTag());
+    let second_set: Int = SemanticAstMapCopyChild(artifact,block,3,TypedAstKindBareCallStmtTag());
+    let read_site: Int = SemanticAstMapCopyChild(artifact,block,4,TypedAstKindBareCallStmtTag());
+    let ret_site: Int = SemanticAstMapCopyChild(artifact,block,5,TypedAstKindValueReturnStmtTag());
+    if map_site < 0 || first_set < 0 || held_site < 0 || second_set < 0 || read_site < 0 || ret_site < 0 { return SemanticAstMapCopyWitnessInvalid(); }
+    let map_row: Int = SemanticAstMapCopyLocalRow(artifact,locals,initializers,fn,map_site,1,true);
+    let held_row: Int = SemanticAstMapCopyLocalRow(artifact,locals,initializers,fn,held_site,0,false);
+    if map_row < 0 || held_row < 0 || map_row == held_row { return SemanticAstMapCopyWitnessInvalid(); }
+    let map_root: Int = SemanticAstMapCopyRoot(surfaces,fn,map_site,AstExpressionLaneValue());
+    let held_root: Int = SemanticAstMapCopyRoot(surfaces,fn,held_site,AstExpressionLaneValue());
+    let print_root: Int = SemanticAstMapCopyRoot(surfaces,fn,read_site,AstExpressionLaneAtom());
+    let ret_root: Int = SemanticAstMapCopyRoot(surfaces,fn,ret_site,AstExpressionLaneAtom());
+    if map_root < 0 || held_root < 0 || print_root < 0 || ret_root < 0 { return SemanticAstMapCopyWitnessInvalid(); }
+    let graph_kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph,ret_root);
+    if !IsSome(graph_kind) || UnwrapOption(graph_kind) != AstExpressionNodeIntegerLiteral() { return SemanticAstMapCopyWitnessInvalid(); }
+    let birth: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,map_root);
+    let get_call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,held_root);
+    let print_call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph,print_root);
+    if !birth.ok || ArrayLength(birth.argument_nodes) != 0 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,birth.call_node,"MapNew") ||
+        !get_call.ok || ArrayLength(get_call.argument_nodes) != 1 || !print_call.ok ||
+        ArrayLength(print_call.argument_nodes) != 1 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph,print_call.call_node,"Print") ||
+        !SemanticAstMapCopyExactLeaf(artifact,locals,initializers,surfaces,fn,read_site,print_call.argument_nodes[0],held_row) { return SemanticAstMapCopyWitnessInvalid(); }
+    let callee: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(signatures,surfaces.expression_graph,get_call.call_node);
+    if !IsSome(callee) { return SemanticAstMapCopyWitnessInvalid(); }
+    let key: Int = SemanticAstMapCopyGetterKey(artifact,signatures,surfaces,UnwrapOption(callee));
+    let backing: Int = birth.call_node + 1;
+    if key < 0 || !SemanticAstMapCopyBacking(artifact,signatures,constructors,locals,initializers,surfaces,assignments,
+            fn,held_site,get_call.argument_nodes[0],map_row,backing) ||
+        SemanticAstMapPayloadLentBacking(artifact,signatures,constructors,locals,initializers.inferred_type_names,
+            surfaces,assignments,fn,held_site,get_call) != backing { return SemanticAstMapCopyWitnessInvalid(); }
+    if !SemanticAstMapCopyWrite(artifact,signatures,constructors,locals,initializers,surfaces,assignments,fn,first_set,map_row,backing,key) ||
+        !SemanticAstMapCopyWrite(artifact,signatures,constructors,locals,initializers,surfaces,assignments,fn,second_set,map_row,backing,key) { return SemanticAstMapCopyWitnessInvalid(); }
+    let identity: SemanticExpressionCallIdentity = SemanticExpressionCallIdentityForNode(surfaces,get_call.call_node);
+    if !identity.ok || identity.owner_node_id != held_site || identity.lane != AstExpressionLaneValue() { return SemanticAstMapCopyWitnessInvalid(); }
+    let replay: Option<Int> = SemanticExpressionCallNodeForIdentity(surfaces,identity.owner_node_id,identity.lane,identity.local_call_ordinal);
+    if !IsSome(replay) || UnwrapOption(replay) != get_call.call_node { return SemanticAstMapCopyWitnessInvalid(); }
+    let callee_row: Int = UnwrapOption(callee);
+    return SemanticAstMapCopyWitness(true,fn,signatures.function_node_ids[callee_row],
+        signatures.param_node_ids[signatures.param_starts[callee_row]],map_site,held_site,held_root);
+}
+func SemanticAstMapSelectInitializerCopies(ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, inout clone_nodes: Array<Int>) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(signatures.function_node_ids) {
+        let witness: SemanticAstMapCopyWitness = SemanticAstMapCopyCandidate(artifact,signatures,constructors,locals,initializers,surfaces,assignments,row);
+        if witness.valid && !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes,witness.clone_site) {
+            SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes,witness.clone_site);
+        }
+        row = row + 1;
+    }
+}
