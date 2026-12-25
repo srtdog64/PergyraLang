@@ -1,0 +1,62 @@
+// Tarjan low-link DFS: bridges and articulation points in an undirected graph.
+
+func LowLinkVisit(u: Int, parent: Int, n: Int, ref adj: Array<Int>, inout disc: Array<Int>, inout low: Array<Int>, inout timer: Int, inout bridges: Int, inout art: Array<Int>) -> Void {
+    timer = timer + 1;
+    ArraySet(disc, u, timer);
+    ArraySet(low, u, timer);
+    var children: Int = 0;
+    var v: Int = 0;
+    while v < n {
+        if adj[u * n + v] == 1 {
+            if disc[v] == 0 {
+                children = children + 1;
+                LowLinkVisit(v, u, n, adj, disc, low, timer, bridges, art);
+                if low[v] < low[u] { ArraySet(low, u, low[v]); }
+                if parent == -1 && children > 1 { ArraySet(art, u, 1); }
+                if parent != -1 && low[v] >= disc[u] { ArraySet(art, u, 1); }
+                if low[v] > disc[u] { bridges = bridges + 1; }
+            } else if v != parent {
+                if disc[v] < low[u] { ArraySet(low, u, disc[v]); }
+            }
+        }
+        v = v + 1;
+    }
+}
+
+func Link(inout adj: Array<Int>, n: Int, a: Int, b: Int) -> Void {
+    ArraySet(adj, a * n + b, 1);
+    ArraySet(adj, b * n + a, 1);
+}
+
+func Main() -> Void {
+    let n: Int = 7;
+    var adj: Array<Int> = [];
+    var i: Int = 0;
+    while i < n * n { ArrayPush(adj, 0); i = i + 1; }
+    Link(adj, n, 0, 1);
+    Link(adj, n, 1, 2);
+    Link(adj, n, 2, 0);
+    Link(adj, n, 2, 3);
+    Link(adj, n, 3, 4);
+    Link(adj, n, 4, 5);
+    Link(adj, n, 5, 3);
+    Link(adj, n, 4, 6);
+    var disc: Array<Int> = [];
+    var low: Array<Int> = [];
+    var art: Array<Int> = [];
+    i = 0;
+    while i < n {
+        ArrayPush(disc, 0);
+        ArrayPush(low, 0);
+        ArrayPush(art, 0);
+        i = i + 1;
+    }
+    var timer: Int = 0;
+    var bridges: Int = 0;
+    LowLinkVisit(0, -1, n, adj, disc, low, timer, bridges, art);
+    Log(bridges);
+    var articulation: Int = 0;
+    i = 0;
+    while i < n { articulation = articulation + art[i]; i = i + 1; }
+    Log(articulation);
+}

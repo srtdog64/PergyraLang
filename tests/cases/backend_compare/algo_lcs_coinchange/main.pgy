@@ -1,0 +1,89 @@
+// Core DP: longest common subsequence and unbounded coin change.
+
+func LcsLength(ref a: Array<Int>, ref b: Array<Int>) -> Int {
+    let n: Int = ArrayLength(a);
+    let m: Int = ArrayLength(b);
+    let width: Int = m + 1;
+    var dp: Array<Int> = [];
+    var i: Int = 0;
+    while i <= n {
+        var j: Int = 0;
+        while j <= m { ArrayPush(dp, 0); j = j + 1; }
+        i = i + 1;
+    }
+    i = 1;
+    while i <= n {
+        var j: Int = 1;
+        while j <= m {
+            let ac: Int = a[i - 1];
+            let bc: Int = b[j - 1];
+            if ac == bc {
+                ArraySet(dp, i * width + j, dp[(i - 1) * width + j - 1] + 1);
+            } else {
+                var best: Int = dp[(i - 1) * width + j];
+                let other: Int = dp[i * width + j - 1];
+                if other > best { best = other; }
+                ArraySet(dp, i * width + j, best);
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let result: Int = dp[n * width + m];
+    return result;
+}
+
+func MinCoins(ref coins: Array<Int>, amount: Int) -> Int {
+    let inf: Int = 1000000000;
+    var dp: Array<Int> = [];
+    var i: Int = 0;
+    while i <= amount { ArrayPush(dp, inf); i = i + 1; }
+    ArraySet(dp, 0, 0);
+    var a: Int = 1;
+    while a <= amount {
+        var c: Int = 0;
+        while c < ArrayLength(coins) {
+            if coins[c] <= a {
+                let candidate: Int = dp[a - coins[c]] + 1;
+                if candidate < dp[a] { ArraySet(dp, a, candidate); }
+            }
+            c = c + 1;
+        }
+        a = a + 1;
+    }
+    if dp[amount] >= inf { return -1; }
+    let result: Int = dp[amount];
+    return result;
+}
+
+func CountWays(ref coins: Array<Int>, amount: Int) -> Int {
+    var dp: Array<Int> = [];
+    var i: Int = 0;
+    while i <= amount { ArrayPush(dp, 0); i = i + 1; }
+    ArraySet(dp, 0, 1);
+    var c: Int = 0;
+    while c < ArrayLength(coins) {
+        var a: Int = coins[c];
+        while a <= amount {
+            ArraySet(dp, a, dp[a] + dp[a - coins[c]]);
+            a = a + 1;
+        }
+        c = c + 1;
+    }
+    let result: Int = dp[amount];
+    return result;
+}
+
+func Main() -> Void {
+    let a1: Array<Int> = [65, 71, 71, 84, 65, 66];
+    let b1: Array<Int> = [71, 88, 84, 88, 65, 89, 66];
+    Log(LcsLength(a1, b1));
+    let a2: Array<Int> = [65, 66, 67, 66, 68, 65, 66];
+    let b2: Array<Int> = [66, 68, 67, 65, 66, 65];
+    Log(LcsLength(a2, b2));
+    let coins: Array<Int> = [1, 3, 4];
+    Log(MinCoins(coins, 6));
+    Log(MinCoins(coins, 11));
+    let coins2: Array<Int> = [1, 2, 5];
+    Log(CountWays(coins2, 5));
+}

@@ -1,0 +1,43 @@
+// Maximum bipartite matching by Kuhn augmenting paths.
+
+func TryAugment(u: Int, ref adj: Array<Int>, r: Int, inout match_r: Array<Int>, inout seen: Array<Int>) -> Bool {
+    var v: Int = 0;
+    while v < r {
+        if adj[u * r + v] == 1 && seen[v] == 0 {
+            ArraySet(seen, v, 1);
+            if match_r[v] == -1 || TryAugment(match_r[v], adj, r, match_r, seen) {
+                ArraySet(match_r, v, u);
+                return true;
+            }
+        }
+        v = v + 1;
+    }
+    return false;
+}
+
+func MaxMatching(ref adj: Array<Int>, l: Int, r: Int) -> Int {
+    var match_r: Array<Int> = [];
+    var seen: Array<Int> = [];
+    var i: Int = 0;
+    while i < r {
+        ArrayPush(match_r, -1);
+        ArrayPush(seen, 0);
+        i = i + 1;
+    }
+    var count: Int = 0;
+    var u: Int = 0;
+    while u < l {
+        i = 0;
+        while i < r { ArraySet(seen, i, 0); i = i + 1; }
+        if TryAugment(u, adj, r, match_r, seen) { count = count + 1; }
+        u = u + 1;
+    }
+    return count;
+}
+
+func Main() -> Void {
+    let adj4: Array<Int> = [1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1];
+    Log(MaxMatching(adj4, 4, 4));
+    let adj3: Array<Int> = [1, 1, 0, 1, 0, 0, 0, 1, 0];
+    Log(MaxMatching(adj3, 3, 3));
+}

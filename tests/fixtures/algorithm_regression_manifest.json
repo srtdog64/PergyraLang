@@ -32,6 +32,11 @@
       "expected_stdout_sha256": "696b460d522c25adc1fda5aa5705d3a45e0f533d9d8c07c0c889b8de8acf175f"
     },
     {
+      "case": "algo_bipartite_matching",
+      "source_sha256": "d4164bfdc4c580caafd611f605bfba021b9b33a32e75dcaaf40ede10ebe045dd",
+      "expected_stdout_sha256": "e3538829aad30f3de5dea44cae8ebeb91b04757c6071874c94e5bfb0f62636a7"
+    },
+    {
       "case": "algo_bloom_filter",
       "source_sha256": "c095b4a2291753dcef0220ffd38fa8edb25c7ae044b12d5dfc18b4b36e07afa4",
       "expected_stdout_sha256": "82c1315e6c757f33c4a77ca58b2a184f5a88614470c05ec77f3d28918db6b8ae"
@@ -40,6 +45,16 @@
       "case": "algo_bracket_rpn",
       "source_sha256": "47e4593a56ec1f049ecb499ee3522d2800dc207e1bb86405e1556bb72885b315",
       "expected_stdout_sha256": "7525afe3770d42e1f1efcc9b1f1ec49834071b6e40a1185a563d67dd6cc79b0b"
+    },
+    {
+      "case": "algo_bridges_articulation",
+      "source_sha256": "fb14d2af4da135086bf8071363764225b4d0ba22c831613e1b27f6802bc114e8",
+      "expected_stdout_sha256": "fcb9cc30b0f3e4715d032f3a0ce158e4d6bea8c618bda0f5d1f167300a087b8a"
+    },
+    {
+      "case": "algo_bst_operations",
+      "source_sha256": "65511956767fe46496c2146e5561107869d13d80a7e83b2fc64f1e910b33f9b0",
+      "expected_stdout_sha256": "1fb7c830e1f1f04306f975819a8891ccda4d67501cab5de3f254473244200846"
     },
     {
       "case": "algo_circuit_breaker_retry",
@@ -82,9 +97,19 @@
       "expected_stdout_sha256": "f7515c55b532f430e5eee547142d68fb0992423e35dd8b68954c98ea48b22a24"
     },
     {
+      "case": "algo_heapsort_counting",
+      "source_sha256": "0ce2f641a03b79a77c6b6eafe32af25eda3ef6ce253a9cac6665be269aa12a41",
+      "expected_stdout_sha256": "80bbad6ef02c4816f1d73e6cf80daba601738fe5dc7b1c0aea2f23ec1d7ec47b"
+    },
+    {
       "case": "algo_hld_segtree",
       "source_sha256": "23fb9e404e9c84958c4aec7a1e94bcaf5e1dcd35f3eda3de42653ec8ed78b2e5",
       "expected_stdout_sha256": "254af3be036ce877021e7a4e9d94b2ada48a0a2a5f9a7845e334b194696f7f0c"
+    },
+    {
+      "case": "algo_huffman_intervals",
+      "source_sha256": "8ae8267dc2070610d7da75523975a226c2225cacab63bc924b0487d22102db73",
+      "expected_stdout_sha256": "99e7ed897fe929f3b55a6fe16040f27e6b19b8094c2e3680ebb99b84f2862d3e"
     },
     {
       "case": "algo_hungarian_mincost",
@@ -95,6 +120,11 @@
       "case": "algo_kruskal_dsu",
       "source_sha256": "5729d3b5398ba598d3260bd6fe64e1a050e0cb42296cec5f60afafa6aee418fd",
       "expected_stdout_sha256": "8bf7a955ab6521346b6e48dabc7729f7f0817776c333ba66776e85f446757323"
+    },
+    {
+      "case": "algo_lcs_coinchange",
+      "source_sha256": "621c1ddbbf13bda56a55fb88d65b3da66bf4efbfd164a00249218c28dcc5d130",
+      "expected_stdout_sha256": "118d62ababf9525e3db6b5e12394c9ef1c03e2d7173d3f05c1fe5b2080e35213"
     },
     {
       "case": "algo_lru_cache_dlist",

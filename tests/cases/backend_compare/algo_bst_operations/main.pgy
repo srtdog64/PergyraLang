@@ -1,0 +1,72 @@
+// Array-backed binary search tree: insert, membership, and height.
+
+func BstInsert(inout keys: Array<Int>, inout left: Array<Int>, inout right: Array<Int>, value: Int) -> Void {
+    if ArrayLength(keys) == 0 {
+        ArrayPush(keys, value);
+        ArrayPush(left, -1);
+        ArrayPush(right, -1);
+        return;
+    }
+    var cur: Int = 0;
+    var placed: Bool = false;
+    while !placed {
+        if value < keys[cur] {
+            if left[cur] == -1 {
+                let idx: Int = ArrayLength(keys);
+                ArrayPush(keys, value);
+                ArrayPush(left, -1);
+                ArrayPush(right, -1);
+                ArraySet(left, cur, idx);
+                placed = true;
+            } else {
+                cur = left[cur];
+            }
+        } else if value > keys[cur] {
+            if right[cur] == -1 {
+                let idx: Int = ArrayLength(keys);
+                ArrayPush(keys, value);
+                ArrayPush(left, -1);
+                ArrayPush(right, -1);
+                ArraySet(right, cur, idx);
+                placed = true;
+            } else {
+                cur = right[cur];
+            }
+        } else {
+            placed = true;
+        }
+    }
+}
+
+func BstContains(ref keys: Array<Int>, ref left: Array<Int>, ref right: Array<Int>, value: Int) -> Int {
+    var cur: Int = 0;
+    while cur != -1 {
+        if value == keys[cur] { return 1; }
+        if value < keys[cur] { cur = left[cur]; } else { cur = right[cur]; }
+    }
+    return 0;
+}
+
+func BstHeight(ref left: Array<Int>, ref right: Array<Int>, node: Int) -> Int {
+    if node == -1 { return 0; }
+    let lh: Int = BstHeight(left, right, left[node]);
+    let rh: Int = BstHeight(left, right, right[node]);
+    if lh > rh { return 1 + lh; }
+    return 1 + rh;
+}
+
+func Main() -> Void {
+    var keys: Array<Int> = [];
+    var left: Array<Int> = [];
+    var right: Array<Int> = [];
+    let vals: Array<Int> = [50, 30, 70, 20, 40, 60, 80];
+    var i: Int = 0;
+    while i < ArrayLength(vals) {
+        BstInsert(keys, left, right, vals[i]);
+        i = i + 1;
+    }
+    Log(BstHeight(left, right, 0));
+    Log(BstContains(keys, left, right, 40));
+    Log(BstContains(keys, left, right, 45));
+    Log(ArrayLength(keys));
+}
