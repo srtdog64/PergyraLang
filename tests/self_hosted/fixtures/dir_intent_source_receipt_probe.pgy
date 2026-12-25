@@ -1,0 +1,78 @@
+// Regression for retained source-bound DIR intent receipts. This test uses
+// the admitted domain projection; it neither constructs AIR nor lowers MIR.
+import "../../../src/self_hosted/parser/program_parse_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_artifact_verdict_owner.pgy";
+import "../../../src/self_hosted/mir/program_domain_projection_owner.pgy";
+
+// Test-side source identity oracle. EmptyReady alone is deliberately only a
+// shape/seal test; this predicate is not a new production admission owner.
+func DirIntentReceiptProbeCurrentEmpty(
+    ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstIntentSignatureFacts,
+    ref facts: SelfDirIntentFacts
+) -> Bool {
+    return artifact.identity_digest > 0 && artifact.count > 0 &&
+        SemanticAstIntentSignatureCount(signatures) == 0 &&
+        facts.artifact_identity_digest == artifact.identity_digest &&
+        facts.artifact_node_count == artifact.count &&
+        SelfDirIntentReceiptEmptyReady(facts);
+}
+
+func DirIntentReceiptProbeRun(args: Array<String>) -> Bool with caps io_read {
+    if ArrayLength(args) != 5 { return false; }
+    let want_domain: Bool = args[1] == "1";
+    let want_intents: Int = ToInt(args[2]);
+    let want_steps: Int = ToInt(args[3]);
+    let want_terminals: Int = ToInt(args[4]);
+    // These three fixtures have no channel/parallel/slot surface statements.
+    // Use the same declaration-inspection purpose as the public DIR renderer.
+    let artifact: AstTreeArtifact = ParseRootProgramArtifact(args[0]);
+    if !AstTreeArtifactReady(artifact) { return false; }
+    let analysis: SemanticAstArtifactAnalysis =
+        SemanticAstArtifactAnalyzeFromExpressionSurfaces(artifact, true,
+            SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact), false,
+            SemanticArtifactAdmissionPurpose.SemanticAdmissionInspectsOnly);
+    if !SemanticAstArtifactAdmissionReady(artifact, analysis, true) { return false; }
+    let projection: SelfMirProgramDomainProjection =
+        SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis, false);
+    if !projection.facts.ok || !SelfDirDomainGraphFactsReady(projection.domain_graph) ||
+        projection.domain_graph.required != want_domain ||
+        SemanticAstIntentSignatureCount(analysis.intent_signatures) != want_intents ||
+        ArrayLength(projection.domain_graph.intents.intent_node_ids) != want_intents ||
+        ArrayLength(projection.domain_graph.intents.steps.node_ids) != want_steps ||
+        ArrayLength(projection.domain_graph.intents.transitions.terminal_roles) != want_terminals {
+        return false;
+    }
+    if want_intents > 0 {
+        return SelfDirIntentReceiptIdentityReady(artifact.identity_digest,
+            analysis.intent_signatures, projection.domain_graph.intents) &&
+            projection.domain_graph.intents.artifact_node_count == artifact.count;
+    }
+    if !DirIntentReceiptProbeCurrentEmpty(artifact, analysis.intent_signatures,
+        projection.domain_graph.intents) { return false; }
+    let exact: SelfDirIntentFacts =
+        SelfDirIntentFactsSealedEmpty(artifact.count, artifact.identity_digest);
+    if projection.domain_graph.intents.identity_digest != exact.identity_digest {
+        return false;
+    }
+    let absent: SelfDirDomainGraphFacts = SelfDirDomainGraphFactsAbsent();
+    let foreign: SelfDirIntentFacts =
+        SelfDirIntentFactsSealedEmpty(artifact.count, artifact.identity_digest + 1);
+    let stale: SelfDirIntentFacts =
+        SelfDirIntentFactsSealedEmpty(artifact.count + 1, artifact.identity_digest);
+    var unsealed: SelfDirIntentFacts = SelfDirIntentFactsEmpty(false, true, "", artifact.count);
+    unsealed.artifact_identity_digest = artifact.identity_digest;
+    // Both repaired seals are independently valid shapes. Neither pertains
+    // to the actual source; generic graph absence stays only a shape sentinel.
+    return SelfDirDomainGraphFactsReady(absent) &&
+        SelfDirIntentReceiptEmptyReady(foreign) && SelfDirIntentReceiptEmptyReady(stale) &&
+        !DirIntentReceiptProbeCurrentEmpty(artifact, analysis.intent_signatures, absent.intents) &&
+        !DirIntentReceiptProbeCurrentEmpty(artifact, analysis.intent_signatures, foreign) &&
+        !DirIntentReceiptProbeCurrentEmpty(artifact, analysis.intent_signatures, stale) &&
+        !DirIntentReceiptProbeCurrentEmpty(artifact, analysis.intent_signatures, unsealed);
+}
+
+func DirIntentReceiptProbeMain(args: Array<String>) -> Void with caps env, io_read {
+    if !DirIntentReceiptProbeRun(args) { Exit(1); return; }
+    Log("DIR INTENT SOURCE RECEIPT PASS");
+}
