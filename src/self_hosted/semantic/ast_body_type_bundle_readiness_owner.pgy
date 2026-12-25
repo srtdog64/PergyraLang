@@ -20,6 +20,7 @@ import "ast_match_materialization_fact_owner.pgy";
 import "ast_body_role_operator_resolution_owner.pgy";
 import "ast_zone_resource_carriage_rows_owner.pgy";
 import "ast_collection/ast_collection_formal_effect_readiness_owner.pgy";
+import "ast_collection/ast_collection_formal_element_copy_current_owner.pgy";
 import "ast_collection/ast_collection_owned_result_plan_owner.pgy";
 import "ast_collection/ast_collection_exclusive_value_restoration_owner.pgy";
 import "ast_collection/ast_collection_ownership_member_restoration_owner.pgy";
@@ -72,6 +73,11 @@ func SemanticAstBodyTypeBundleReadinessError(
     if !SemanticAstCollectionFormalEffectsReadyFor(
             bundle.collection_formal_effects, analysis.signatures) {
         return "collection_formal_effects";
+    }
+    if !SemanticAstFormalElementCopyRowsCurrent(artifact, analysis.signatures, analysis.constructors,
+        analysis.local_bindings, bundle.initializer_types.inferred_type_names, analysis.expression_surfaces,
+        analysis.statements, bundle.collection_formal_effects, bundle.collection_ownership) {
+        return "collection_formal_element_copies";
     }
     if !SemanticRequiredMapBackingFactsReady(artifact, analysis, bundle.collection_formal_effects,
         bundle.required_map_backing) { return "required_map_backing"; }

@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import time
+import formal_element_copy_stage1_contract as formal_stage1
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -27,7 +28,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--gcc", default="gcc")
     parser.add_argument("--llc", default="llc")
-    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy"),
+    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy", "formal-element-copy-stage1"),
                         default="algorithms")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -285,6 +286,12 @@ def main():
                 return 1
             pin = {"source_sha256": source_sha, "expected_stdout_sha256": sha(expected)}
             inputs[name] = (src, expected, pin)
+    elif args.scope == "formal-element-copy-stage1":
+        try:
+            inputs = formal_stage1.inputs(root)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            failure("registry_failure", "formal-element-copy-stage1", str(exc))
+            return 1
     # Runtime objects used by native oracle (plain) and LSan self-host legs.
     native_rt = out / "native-runtime.o"
     self_rt = out / "sanitized-runtime.o"
@@ -308,6 +315,8 @@ def main():
             "expected_stdout_sha": pin["expected_stdout_sha256"],
             "native_oracle_ready": False, "legs": {}, "pass": False,
         }
+        if args.scope == "formal-element-copy-stage1":
+            row["formal_stage1_mode"] = pin.get("formal_stage1_mode")
         receipt["rows"][name] = row
         checkpoint()
         before = len(receipt["failures"])
@@ -339,6 +348,20 @@ def main():
                 return None
             return exe
 
+        def stage1_require_self_refusal():
+            commands = (
+                ("source-MIR.refuse", [driver, "--emit-mir-json-verified", src, "-o", rel/"source.mir.json"], folder/"source.mir.json"),
+                ("source-C.refuse", [driver, "--emit-c-artifact-verified", src, rel/"source.c"], folder/"source.c"),
+                ("default-C.refuse", [driver, src], None),
+                ("source-LLVM.refuse", [driver, "--emit-source-llvm-ir-verified", src, "-o", rel/"source.ll"], folder/"source.ll"),
+            )
+            for label, command, artifact in commands:
+                q = leg(label, command, artifact)
+                if not formal_stage1.self_refused(name, q, artifact):
+                    failure("formal_stage1_semantic_refusal_mismatch", name, label)
+            row["compile_only_selfhost"] = True
+            row["pass"] = before == len(receipt["failures"])
+            checkpoint()
         # No self-host generated program runs before fresh native C+LLVM
         # agree with the committed exact stdout for that fixture.
         nc, nl = folder / "native.c", folder / "native.ll"
@@ -346,6 +369,14 @@ def main():
                                   "--emit-c", "-o", nc], nc)
         ln = leg("native-LLVM.emit", [native, "--native-pipeline", src,
                                      "--emit-llvm", "-o", nl], nl)
+        if pin.get("formal_stage1_mode") == "native-refused":
+            nm = leg("native-MIR.refuse", [native, "--native-pipeline", "--mir-json", src])
+            for label, q, artifact in (("native-C", cn, nc), ("native-LLVM", ln, nl), ("native-MIR", nm, None)):
+                if not formal_stage1.native_refused(name, q, artifact):
+                    failure("formal_stage1_native_refusal_mismatch", name, label)
+            row["native_compile_only"] = True
+            stage1_require_self_refusal()
+            continue
         if not (successful(cn, True) and successful(ln, True)):
             failure("native_oracle_refused", name, "native.emit")
             continue
@@ -358,6 +389,9 @@ def main():
             continue
         row["native_oracle_ready"] = True
         checkpoint()
+        if pin.get("formal_stage1_mode") == "outside":
+            stage1_require_self_refusal()
+            continue
 
         mir, sc, sl = folder / "source.mir.json", folder / "source.c", folder / "source.ll"
         dc, rc, rl = folder / "default.c", folder / "raw.c", folder / "raw.ll"
@@ -383,6 +417,27 @@ def main():
                            ("raw-LLVM", "llvm", rl, successful(rawl, True))])
         else:
             failure("selfhost_source_mir_refused", name, "source-MIR")
+        if args.scope == "formal-element-copy-stage1":
+            try:
+                if not successful(m, True):
+                    raise ValueError("missing canonical MIR")
+                row["formal_stage1_landing"] = formal_stage1.check_landing(mir, pin["formal_stage1_index"])
+                for flag, original in (("c", rc), ("llvm", rl)):
+                    replay = folder / ("raw.replay." + ("c" if flag == "c" else "ll"))
+                    q = leg("raw-" + flag + ".replay", [driver, "--mir-json-backend="+flag,
+                           mir.relative_to(root), "--verify-reuse", "-o", replay.relative_to(root)], replay)
+                    if not (successful(q, True) and original.is_file() and replay.read_bytes()==original.read_bytes()):
+                        raise ValueError("raw replay mismatch: "+flag)
+                if not all(p.is_file() and p.stat().st_size > 0 for p in (sc, dc, rc, sl, rl)):
+                    raise ValueError("one of five required artifacts missing")
+                if sc.read_bytes()!=dc.read_bytes() or sl.read_bytes()!=rl.read_bytes():
+                    raise ValueError("source/default C or source/raw LLVM artifact mismatch")
+                row["formal_stage1_source_raw_c_equal"] = sc.read_bytes()==rc.read_bytes()
+                if not row["formal_stage1_source_raw_c_equal"]:
+                    failure("formal_stage1_direct_artifact_mismatch", name, "source/default/raw C")
+            except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+                failure("formal_stage1_canonical_landing_failure", name, str(exc))
+            checkpoint()
         # These exact registered scalar and caller-owned array sources have a
         # verified current-source direct claim, rather than legacy reconstruction.
         if name in ("algo_circuit_breaker_retry", "algo_token_bucket_limiter",

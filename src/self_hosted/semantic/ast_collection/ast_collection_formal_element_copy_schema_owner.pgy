@@ -1,0 +1,99 @@
+// Exact source occurrence of an independently materialized formal String element.
+struct SemanticAstFormalElementCopyRow {
+    function_id: Int;
+    formal_id: Int;
+    ordinal: Int;
+    block_id: Int;
+    let_id: Int;
+    surface_row: Int;
+    root: Int;
+    element_node: Int;
+    consumer_node: Int;
+    call_node: Int;
+    constructor_id: Int;
+    field_id: Int;
+    mutation_id: Int;
+    mutation_kind: Int;
+    mutation_value_node: Int;
+}
+struct SemanticAstFormalElementCopyRows {
+    ok: Bool; artifact_digest: Int; artifact_count: Int; graph_count: Int;
+    rows: Array<SemanticAstFormalElementCopyRow>;
+    row_by_element: HashMap<String, Int>;
+}
+func SemanticAstFormalElementCopyRowsEmpty() -> SemanticAstFormalElementCopyRows {
+    let rows: Array<SemanticAstFormalElementCopyRow> = [];
+    let index: HashMap<String, Int> = MapNew();
+    return SemanticAstFormalElementCopyRows(true, 0, 0, 0, rows, index);
+}
+func SemanticAstFormalElementCopyRowsForCurrentEmpty(artifact_digest: Int,
+    artifact_count: Int, graph_count: Int) -> SemanticAstFormalElementCopyRows {
+    var facts: SemanticAstFormalElementCopyRows = SemanticAstFormalElementCopyRowsEmpty();
+    facts.ok = artifact_digest > 0 && artifact_count > 0 && graph_count >= 0;
+    facts.artifact_digest = artifact_digest;
+    facts.artifact_count = artifact_count;
+    facts.graph_count = graph_count;
+    return facts;
+}
+func SemanticAstFormalElementCopyRowsShapeReady(ref facts: SemanticAstFormalElementCopyRows) -> Bool {
+    let count: Int = ArrayLength(facts.rows);
+    if !facts.ok || MapSize(facts.row_by_element) != count { return false; }
+    if facts.artifact_digest == 0 && facts.artifact_count == 0 && facts.graph_count == 0 { return count == 0; }
+    if facts.artifact_digest <= 0 || facts.artifact_count <= 0 || facts.graph_count < 0 { return false; }
+    var prior_function: Int = 0;
+    var prior_element: Int = -1;
+    var i: Int = 0;
+    while i < count {
+        let key: String = ToString(facts.rows[i].element_node);
+        if facts.rows[i].function_id <= prior_function || facts.rows[i].function_id >= facts.artifact_count ||
+            facts.rows[i].formal_id <= 0 || facts.rows[i].formal_id >= facts.artifact_count || facts.rows[i].ordinal != 0 ||
+            facts.rows[i].block_id <= 0 || facts.rows[i].block_id >= facts.artifact_count ||
+            facts.rows[i].let_id <= 0 || facts.rows[i].let_id >= facts.artifact_count || facts.rows[i].surface_row < 0 ||
+            facts.rows[i].element_node <= prior_element || facts.rows[i].element_node >= facts.graph_count ||
+            facts.rows[i].consumer_node != facts.rows[i].root || facts.rows[i].root <= facts.rows[i].element_node || facts.rows[i].root >= facts.graph_count ||
+            facts.rows[i].call_node < 0 || facts.rows[i].call_node >= facts.rows[i].element_node ||
+            facts.rows[i].constructor_id <= 0 || facts.rows[i].constructor_id >= facts.artifact_count ||
+            facts.rows[i].field_id <= 0 || facts.rows[i].field_id >= facts.artifact_count ||
+            facts.rows[i].mutation_id <= facts.rows[i].let_id || facts.rows[i].mutation_id >= facts.artifact_count ||
+            (facts.rows[i].mutation_kind != 4 && facts.rows[i].mutation_kind != 5) ||
+            (facts.rows[i].mutation_kind == 4 && (facts.rows[i].mutation_value_node <= facts.rows[i].root || facts.rows[i].mutation_value_node >= facts.graph_count)) ||
+            (facts.rows[i].mutation_kind == 5 && facts.rows[i].mutation_value_node != -1) ||
+            !MapHas(facts.row_by_element, key) || MapGet(facts.row_by_element, key) != i { return false; }
+        prior_function = facts.rows[i].function_id;
+        prior_element = facts.rows[i].element_node;
+        i = i + 1;
+    }
+    return true;
+}
+func SemanticAstFormalElementCopyRowsWordDigest(hash: Int, value: Int) -> Int {
+    let modulus: Long = 15000000L;
+    let word: Long = ((value as Long) % modulus + modulus) % modulus;
+    return (((hash as Long) * 131L + word) % modulus) as Int;
+}
+func SemanticAstFormalElementCopyRowsDigest(hash: Int, ref facts: SemanticAstFormalElementCopyRows) -> Int {
+    if ArrayLength(facts.rows) == 0 { return hash; }
+    var out: Int = SemanticAstFormalElementCopyRowsWordDigest(hash, facts.artifact_digest);
+    out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.artifact_count);
+    out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.graph_count);
+    out = SemanticAstFormalElementCopyRowsWordDigest(out, ArrayLength(facts.rows));
+    var i: Int = 0;
+    while i < ArrayLength(facts.rows) {
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].function_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].formal_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].ordinal);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].block_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].let_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].surface_row);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].root);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].element_node);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].consumer_node);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].call_node);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].constructor_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].field_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_id);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_kind);
+        out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_value_node);
+        i = i + 1;
+    }
+    return out;
+}

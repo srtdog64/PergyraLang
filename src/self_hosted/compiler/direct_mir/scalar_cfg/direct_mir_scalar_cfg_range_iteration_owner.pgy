@@ -145,13 +145,9 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
         } else {
             // The header admission reads the bound from the branch's graph.
             iterable_type = "Int";
-            start = DirectMirCfgSingleNodeLiteral(
-                init_object, AstExpressionNodeIntegerLiteral()
-            );
+            start = DirectMirCfgRangeIntegerLiteral(init_object);
             if start == "" { Die("direct MIR CFG single-node literal graph is invalid"); }
-            stop = DirectMirCfgSingleNodeLiteral(
-                branch_object, AstExpressionNodeIntegerLiteral()
-            );
+            stop = DirectMirCfgRangeIntegerLiteral(branch_object);
         }
         // A header comes back along a backedge, unless the body leaves on
         // every path. Only a range whose carried flags say it never falls

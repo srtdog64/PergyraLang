@@ -1,0 +1,140 @@
+import "../../../src/self_hosted/parser/program_parse_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_admission_receipt_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_type_bundle_owned_collection_receipt_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_current_owner.pgy";
+
+func Stage1CopyOwnedRowAt(ref copies: SemanticAstFormalElementCopyRows, i: Int) -> SemanticAstFormalElementCopyRow {
+    return SemanticAstFormalElementCopyRow(copies.rows[i].function_id, copies.rows[i].formal_id,
+        copies.rows[i].ordinal, copies.rows[i].block_id, copies.rows[i].let_id, copies.rows[i].surface_row,
+        copies.rows[i].root, copies.rows[i].element_node, copies.rows[i].consumer_node, copies.rows[i].call_node,
+        copies.rows[i].constructor_id, copies.rows[i].field_id, copies.rows[i].mutation_id,
+        copies.rows[i].mutation_kind, copies.rows[i].mutation_value_node);
+}
+
+func Stage1CopyCheck(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref bundle: SemanticAstBodyTypeBundle, want: Int) -> Bool {
+    if !bundle.verdict.ok || !SemanticAstBodyTypeBundleReady(artifact, analysis, bundle) ||
+        !SemanticAstFormalElementCopyRowsCurrent(artifact, analysis.signatures, analysis.constructors,
+            analysis.local_bindings, bundle.initializer_types.inferred_type_names, analysis.expression_surfaces,
+            analysis.statements, bundle.collection_formal_effects, bundle.collection_ownership) {
+        return false;
+    }
+    let receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
+        artifact, analysis, bundle);
+    if !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, bundle) ||
+        !SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(receipt, artifact, analysis, bundle) { return false; }
+    if !SemanticAstFormalElementCopyRowsShapeReady(bundle.collection_formal_effects.formal_element_copies) || ArrayLength(bundle.collection_formal_effects.formal_element_copies.rows) != want { return false; }
+    if want == 0 { Log("COPY_COUNT 0"); return true; }
+    let row: SemanticAstFormalElementCopyRow = Stage1CopyOwnedRowAt(bundle.collection_formal_effects.formal_element_copies, 0);
+    let payload: Int = SemanticAstCollectionFormalEffectForNode(bundle.collection_formal_effects.effects, row.formal_id);
+    let descriptor: Int = SemanticAstCollectionFormalEffectForNode(bundle.collection_formal_effects.descriptor_effects, row.formal_id);
+    if payload != 2 || descriptor != 2 || row.mutation_kind != 4 ||
+        !SemanticAstFormalElementCopyLanded(bundle.collection_formal_effects.formal_element_copies, 0, analysis.expression_surfaces, bundle.collection_ownership) { return false; }
+    Log("COPY_COUNT 1");
+    Log("COPY " + ToString(row.function_id) + " " + ToString(row.formal_id) + " " + ToString(row.ordinal) +
+        " " + ToString(row.block_id) + " " + ToString(row.let_id) + " " + ToString(row.surface_row) +
+        " " + ToString(row.root) + " " + ToString(row.element_node) + " " + ToString(row.consumer_node) +
+        " " + ToString(row.call_node) + " " + ToString(row.constructor_id) + " " + ToString(row.field_id) +
+        " " + ToString(row.mutation_id) + " " + ToString(row.mutation_kind) + " " + ToString(row.mutation_value_node));
+    Log("EFFECTS 2 2");
+    return true;
+}
+
+func Stage1CopyMutate(ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
+    inout bundle: SemanticAstBodyTypeBundle, mode: String) -> Bool {
+    if ArrayLength(bundle.collection_formal_effects.formal_element_copies.rows) != 1 { return false; }
+    let original: SemanticAstFormalElementCopyRow = Stage1CopyOwnedRowAt(bundle.collection_formal_effects.formal_element_copies, 0);
+    var changed: SemanticAstFormalElementCopyRow = Stage1CopyOwnedRowAt(bundle.collection_formal_effects.formal_element_copies, 0);
+    if mode == "field" { changed.field_id = original.constructor_id; }
+    else if mode == "constructor" { changed.constructor_id = original.field_id; }
+    else if mode == "formal" { changed.formal_id = original.field_id; }
+    else if mode == "consumer" { changed.consumer_node = original.element_node; }
+    else if mode == "mutation" { changed.mutation_id = original.let_id; }
+    else if mode == "aux" { changed.mutation_value_node = original.root; }
+    else if mode == "ordinal" { changed.ordinal = 1; }
+    else if mode == "generation" {
+        bundle.collection_formal_effects.formal_element_copies.artifact_digest =
+            bundle.collection_formal_effects.formal_element_copies.artifact_digest + 1;
+        return true;
+    } else if mode == "duplicate" {
+        ArrayPush(bundle.collection_formal_effects.formal_element_copies.rows, original);
+        return true;
+    } else if mode == "remove-all" {
+        bundle.collection_formal_effects.formal_element_copies = SemanticAstFormalElementCopyRowsForCurrentEmpty(
+            artifact.identity_digest, artifact.count, SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
+        var kept: Array<Int> = [];
+        var at: Int = 0;
+        while at < ArrayLength(bundle.collection_ownership.compiler_clone_expression_node_ids) {
+            let node: Int = bundle.collection_ownership.compiler_clone_expression_node_ids[at];
+            if node != original.element_node { ArrayPush(kept, node); }
+            at = at + 1;
+        }
+        bundle.collection_ownership.compiler_clone_expression_node_ids = kept;
+        analysis.expression_surfaces.expression_graph.arena.compiler_clone_kinds[original.element_node] = 0;
+        return true;
+    } else if mode == "receipt" {
+        var r: Int = 0;
+        while r < ArrayLength(bundle.collection_ownership.receipts.function_syntax_ids) {
+            if bundle.collection_ownership.receipts.function_syntax_ids[r] == original.function_id &&
+                bundle.collection_ownership.receipts.owner_node_ids[r] == original.mutation_id &&
+                bundle.collection_ownership.receipts.effect_kinds[r] == original.mutation_kind {
+                bundle.collection_ownership.receipts.receiver_binding_syntax_ids[r] = original.field_id;
+                return true;
+            }
+            r = r + 1;
+        }
+        return false;
+    } else { return false; }
+    ArraySet(bundle.collection_formal_effects.formal_element_copies.rows, 0, changed);
+    return true;
+}
+
+func FormalElementCopyStage1ProbeRun(args: Array<String>) -> Int with caps env, io_read {
+    if ArrayLength(args) != 3 { return 2; }
+    let artifact: AstTreeArtifact = ParseRootProgramArtifact(args[0]);
+    if !AstTreeArtifactReady(artifact) { return 2; }
+    var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeTyped(artifact, true);
+    if !analysis.verdict.ok { Log("ANALYSIS_REFUSED"); return 2; }
+    var bundle: SemanticAstBodyTypeBundle = SemanticAstBodyTypeBundleFromAnalysis(artifact, analysis);
+    let mode: String = args[2];
+    var want: Int = 0;
+    if args[1] == "1" { want = 1; }
+    if mode == "outside" {
+        if bundle.verdict.ok {
+            if !Stage1CopyCheck(artifact, analysis, bundle, 0) { return 3; }
+        } else { Log("BODY_REFUSED " + bundle.verdict.diagnostic_code); }
+        return 0;
+    }
+    if !Stage1CopyCheck(artifact, analysis, bundle, want) { Log("PROVENANCE_REFUSED"); return 3; }
+    if mode == "facts" { return 0; }
+    var receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
+        artifact, analysis, bundle);
+    if !Stage1CopyMutate(artifact, analysis, bundle, mode) { return 4; }
+    // Deliberately recompute the attacker-editable formal digest. Direct
+    // independent currentness must reject even before other receipt terms.
+    let changed_receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceipt(
+        receipt.schema, receipt.admitted, receipt.artifact_identity_digest,
+        receipt.artifact_node_count, receipt.expression_graph_node_count, receipt.initializer_count,
+        receipt.iteration_count, receipt.assignment_count, receipt.statement_count,
+        receipt.collection_formal_count, receipt.collection_formal_proved_count, SemanticAstCollectionFormalEffectReceiptDigest(bundle.collection_formal_effects),
+        receipt.collection_focus_group_count, receipt.collection_focus_part_count, receipt.collection_focus_exit_count,
+        receipt.collection_focus_active_part_count, receipt.collection_focus_selection_count, receipt.collection_focus_recovery_digest,
+        receipt.zone_resource_identity_count, receipt.zone_resource_path_count, receipt.zone_mutable_borrow_count,
+        receipt.generic_count, receipt.required_map_backing_count, receipt.required_map_backing_digest);
+    if SemanticAstFormalElementCopyRowsCurrent(artifact, analysis.signatures, analysis.constructors,
+        analysis.local_bindings, bundle.initializer_types.inferred_type_names, analysis.expression_surfaces,
+        analysis.statements, bundle.collection_formal_effects, bundle.collection_ownership) ||
+        SemanticAstBodyTypeBundleReady(artifact, analysis, bundle) ||
+        SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(changed_receipt, artifact, analysis, bundle) ||
+        SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(changed_receipt, artifact, analysis, bundle) {
+        Log("MUTATION_ADMITTED " + mode); return 5;
+    }
+    Log("MUTATION_REJECTED " + mode);
+    return 0;
+}
+
+func FormalElementCopyStage1ProbeMain(args: Array<String>) -> Void with caps env, io_read {
+    let status: Int = FormalElementCopyStage1ProbeRun(args);
+    if status != 0 { Exit(status); }
+}

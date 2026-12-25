@@ -243,12 +243,12 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
     SemanticAstBodyTypeStage(observe_pressure, "collection-formal-effects:start");
     if verdict.ok {
         collection_formal_effects =
-            SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
-                artifact, analysis.signatures, analysis.function_scopes,
+            SemanticAstCollectionFormalEffectsWithOwnedStoreAndEntryCopies(
+                artifact, analysis.signatures, analysis.constructors, analysis.function_scopes,
                 analysis.local_bindings, initializer_types,
                 analysis.expression_surfaces, analysis.statements,
                 owned_string_result_domains,
-                owned_string_store_nodes, occurrence_order);
+                owned_string_store_nodes, occurrence_order, owned_string_store_clone_nodes);
     }
     if verdict.ok && !SemanticAstOwnedStringStoreLandingPlanSelect(
             artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,

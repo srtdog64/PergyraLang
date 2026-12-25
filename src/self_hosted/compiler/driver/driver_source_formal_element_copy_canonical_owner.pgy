@@ -1,0 +1,82 @@
+// Current-source-only pre-serialization canonical receipt replay.
+// This owner never issues source authority from raw or reconstructed input.
+import "driver_source_formal_element_copy_canonical_graph_owner.pgy";
+import "../direct_mir/direct_mir_backend_projection_owner.pgy";
+
+func DriverFormalCopyCanonicalRoutineRow(ref facts: SelfMirProgramFacts, syntax: Int) -> Int {
+    var row: Int=0;var found: Int=-1;
+    while row<ArrayLength(facts.routines.node_ids) {
+        if facts.routines.node_ids[row]==syntax {
+            if found>=0{return -1;}
+            found=row;
+        }
+        row=row+1;
+    }
+    return found;
+}
+func DriverSourceFormalElementCopyCanonicalClaimed(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope) -> Bool {
+    if witness.status!=1||witness.source_digest<=0||witness.mutation_kind!=4||!facts.ok ||
+        facts.artifact_node_count!=witness.artifact_count ||
+        ArrayLength(facts.declarations.source_syntax_ids)!=1||ArrayLength(facts.routines.node_ids)!=2||
+        witness.graph_count<0 || witness.graph_count>SelfMirExpressionGraphNodeCount(facts.expression_graph) ||
+        !SelfMirCollectionOwnershipReceiptRowsReady(facts.collection_ownership_receipts,ArrayLength(facts.cfg.instructions.ids)) { return false; }
+    let r: Int=DriverFormalCopyCanonicalRoutineRow(facts,witness.function_id);
+    let decl: Int=DriverFormalCopyCanonicalDecl(facts,witness);
+    let entry: Int=DriverFormalCopyCanonicalRoutineRow(facts,witness.entry_id);
+    if entry<0||entry==r||facts.routines.kinds[entry]!="function"||facts.routines.owners[entry]!=""||
+        facts.routines.receiver_carriages[entry]!="none"||facts.routines.generic_counts[entry]!=0||
+        facts.routines.return_types[entry]!="Void"||facts.routines.param_counts[entry]!=0||
+        facts.routines.block_counts[entry]!=1||facts.routines.local_counts[entry]!=1{return false;}
+    if r<0||decl<0||facts.routines.kinds[r]!="function"||facts.routines.owners[r]!=""||facts.routines.receiver_carriages[r]!="none"||
+        facts.routines.return_types[r]!="Void"||facts.routines.generic_counts[r]!=0||facts.routines.param_counts[r]!=1||
+        facts.routines.block_counts[r]!=1||facts.routines.call_handoff.routine_objects[r]!=witness.ledger_json { return false; }
+    let p: Int=facts.routines.param_starts[r];
+    if witness.ordinal!=0||facts.routines.param_node_ids[p]!=witness.formal_id||facts.routines.param_types[p]!="Array<String>"||
+        SelfMirParamCarriageName(facts.routines.param_abi_kinds[p])!="value-result" {return false;}
+    let b: Int=facts.routines.block_starts[r];
+    if facts.cfg.blocks.reachable[b]!=1||facts.cfg.blocks.has_succ_true[b]!=0||facts.cfg.blocks.has_succ_false[b]!=0 {return false;}
+    let start: Int=facts.cfg.blocks.instruction_starts[b];
+    let end: Int=start+facts.cfg.blocks.instruction_counts[b];
+    var local_count: Int=0;
+    var l: Int=facts.routines.local_starts[r];
+    let le: Int=l+facts.routines.local_counts[r];
+    while l<le {
+        if facts.routines.local_binding_syntax_ids[l]==witness.let_id {
+            if facts.routines.local_types[l]!=facts.declarations.names[decl] {return false;}
+            local_count=local_count+1;
+        }
+        l=l+1;
+    }
+    if local_count!=1 {return false;}
+    var d: Int=-1; var m: Int=-1; var i: Int=start;
+    while i<end {
+        if facts.cfg.local_refs.primary_refs[i]==SelfMirLocalRef("declaration",witness.let_id,0) && facts.cfg.instructions.kinds[i]=="def" {
+            if d>=0 {return false;} d=i;
+        }
+        if facts.cfg.local_refs.source_statement_syntax_ids[i]==witness.mutation_id {
+            if m>=0 {return false;} m=i;
+        }
+        i=i+1;
+    }
+    if d<0||m!=d+1||facts.cfg.local_refs.source_statement_syntax_ids[d]!=0||facts.cfg.instructions.kinds[d]!="def"||facts.cfg.instructions.source_types[d]!="AST_LET_DECL"||
+        facts.cfg.instructions.names[d]!="ssa-def"||facts.cfg.instructions.abi_type_names[d]!=facts.declarations.names[decl]||
+        facts.cfg.local_refs.primary_refs[d]!=SelfMirLocalRef("declaration",witness.let_id,0)||
+        facts.cfg.instructions.kinds[m]!="stmt"||facts.cfg.instructions.arg0s[m]!="ArraySet"||
+        facts.cfg.local_refs.primary_refs[m]!=SelfMirLocalRef("parameter",witness.function_id,witness.ordinal) {return false;}
+    return DriverFormalCopyCanonicalLetGraph(facts,witness,d)&&DriverFormalCopyCanonicalSetGraph(facts,witness,m);
+}
+
+// Same direct GraphPlan owner as raw C/LLVM. The source-selected path cannot
+// retry legacy emission or publish a failed target.
+func DriverSourceFormalElementCopyEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
+    source_json: String, target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
+    if admitted.routines.source_json!=source_json {Die("verified formal element canonical JSON mismatch");}
+    let outcome: CompilerEmissionOutcome=CompileAdmittedDirectMirForTargetObserved(admitted,target,false);
+    var result: Option<CompilerEmissionArtifact> = None;
+    match outcome {
+        case CompilerEmissionProduced(produced): result=Some(produced);
+        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
+    }
+    if !IsSome(result){Die("verified formal element direct emission missing");}
+    return UnwrapOption(result);
+}

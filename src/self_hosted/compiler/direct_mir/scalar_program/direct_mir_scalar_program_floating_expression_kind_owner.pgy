@@ -22,6 +22,8 @@ func DirectMirScalarProgramExprCastIntegerToFloat() -> Int { return 199; }
 func DirectMirScalarProgramExprCastFloatToInteger() -> Int { return 200; }
 // `as` to the operand's own numeric type: the value itself.
 func DirectMirScalarProgramExprCastToSameType() -> Int { return 214; }
+// Internal value-boundary conversion only; not a source `as Double` kind.
+func DirectMirScalarProgramExprWidenFloatToDouble() -> Int { return 224; }
 // A call of a Float math runtime function; its runtime row names the function.
 func DirectMirScalarProgramExprFloatingMathCall() -> Int { return 201; }
 // Abs, Min, Max and Clamp of one numeric row: compare and select.

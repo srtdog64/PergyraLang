@@ -1823,6 +1823,10 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_program_control_transfer_owner.sh" 140
 require_max_lines \
+    "tests/self_hosted/parity/direct_mir/direct_mir_signed_range_owner.sh" 135
+require_max_lines \
+    "tests/self_hosted/parity/direct_mir/direct_mir_signed_range_forged.py" 65
+require_max_lines \
     "tests/self_hosted/parity/one_mir/one_mir_string_array_mutation_projection.sh" 130
 require_max_lines \
     "tests/self_hosted/parity/one_mir/one_mir_string_array_mutations.py" 180
@@ -1917,6 +1921,12 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_clone_observation_owner.pgy:48 \
     src/self_hosted/semantic/ast_string_formal_text_containment_owner.pgy:180 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_fact_owner.pgy:40 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_schema_owner.pgy:115 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_entry_copy_driver_owner.pgy:65 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_current_owner.pgy:110 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_entry_owner.pgy:180 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_observation_owner.pgy:110 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_plan_owner.pgy:90 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_effect_owner.pgy:180 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_admission_owner.pgy:40 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_fixed_point_owner.pgy:60 \
@@ -2014,6 +2024,11 @@ for collection_owner_cap in \
     src/self_hosted/compiler/driver/driver_source_map_copy_route_owner.pgy:100 \
     src/self_hosted/compiler/driver/driver_source_map_copy_graph_owner.pgy:150 \
     src/self_hosted/compiler/driver/driver_source_map_copy_canonical_owner.pgy:165 \
+    src/self_hosted/compiler/driver/driver_source_formal_element_copy_scope_graph_owner.pgy:115 \
+    src/self_hosted/compiler/driver/driver_source_formal_element_copy_scope_tail_owner.pgy:110 \
+    src/self_hosted/compiler/driver/driver_source_formal_element_copy_scope_owner.pgy:140 \
+    src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_graph_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:165 \

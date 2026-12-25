@@ -19,6 +19,21 @@ func SemanticAstCollectionFormalEffectForNode(
     return MapGet(effects, key);
 }
 
+func SemanticAstFormalElementCopyRowsMatchInventory(ref facts: SemanticAstFormalElementCopyRows, ref inventory: SemanticAstCollectionFormalEffectInventory) -> Bool {
+    if !SemanticAstFormalElementCopyRowsShapeReady(facts) || !inventory.ok { return false; }
+    let n: Int = ArrayLength(inventory.formal_nodes);
+    if ArrayLength(inventory.function_nodes) != n || ArrayLength(inventory.ordinals) != n || ArrayLength(inventory.modes) != n || ArrayLength(inventory.body_ready) != n { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(facts.rows) {
+        let key: String = ToString(facts.rows[i].formal_id);
+        if !MapHas(inventory.row_by_formal, key) { return false; }
+        let r: Int = MapGet(inventory.row_by_formal, key);
+        if r < 0 || r >= n || inventory.formal_nodes[r] != facts.rows[i].formal_id || inventory.function_nodes[r] != facts.rows[i].function_id || inventory.ordinals[r] != facts.rows[i].ordinal || inventory.modes[r] != 1 || !inventory.body_ready[r] { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
 func SemanticAstCollectionFormalEffectsReadyFor(
     facts: SemanticAstCollectionFormalEffects,
     ref signatures: SemanticAstFunctionSignatureFacts
@@ -112,7 +127,7 @@ func SemanticAstCollectionFormalEffectsReadyFor(
     return flat == flat_count && expected == count &&
         proved_count == MapSize(payloads) &&
         proved_count == MapSize(descriptors) &&
-        owned_push_leaf_count == MapSize(owned_push_leaf_formals);
+        owned_push_leaf_count == MapSize(owned_push_leaf_formals) && SemanticAstFormalElementCopyRowsMatchInventory(facts.formal_element_copies, facts.inventory);
 }
 
 // The body admission validates the complete carrier once; this lookup checks

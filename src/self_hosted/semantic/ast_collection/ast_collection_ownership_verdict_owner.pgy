@@ -598,11 +598,11 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFacts(
         SemanticExpressionGraphSurfaceOrderFromFacts(
             surfaces, no_synthetic_roots, no_synthetic_roots);
     let formal_effects: SemanticAstCollectionFormalEffects =
-        SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
-            artifact, signatures, function_scopes, locals,
+        SemanticAstCollectionFormalEffectsWithOwnedStoreAndEntryCopies(
+            artifact, signatures, constructors, function_scopes, locals,
             initializer_types, surfaces, statements,
             owned_string_results, owned_string_store_nodes,
-            occurrence_order);
+            occurrence_order, owned_string_store_clone_nodes);
     if !SemanticAstOwnedStringStoreLandingPlanSelect(
             artifact, signatures, constructors, locals, initializer_types, surfaces,
             statements, assignments, owned_string_results,

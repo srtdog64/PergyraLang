@@ -1,0 +1,81 @@
+// Entire routine scope, not an attempt to infer new ownership facts.
+import "driver_source_formal_element_copy_scope_graph_owner.pgy";
+import "../../semantic/ast_body_flow_calculus_owner.pgy";
+
+func DriverFormalCopyCalleeTail(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, block: Int, copied_binding: Int, field_id: Int) -> Bool {
+    let count: Int=artifact.arena.child_counts[block];
+    if count<3{return false;}
+    var scalar_bindings: Array<Int> = [];
+    var observed: Bool=false; var at: Int=2;
+    while at<count {
+        let syntax: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,block,at));
+        if syntax<=0{return false;}
+        if TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindLetStmtTag()) {
+            let row: Int=DriverFormalCopyLocalRow(artifact,verified,fn,block,syntax,0);
+            if row<0||verified.body_types.initializer_types.inferred_type_names[row]!="String"||
+                !DriverFormalCopyFreshText(verified,syntax,AstExpressionLaneValue(),DriverFormalCopyRoot(verified,syntax,AstExpressionLaneValue())){return false;}
+            ArrayPush(scalar_bindings,syntax);
+        } else if TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindLogStmtTag()) {
+            let obs: Int=DriverFormalCopyObserve(artifact,verified,fn,syntax,copied_binding,field_id,scalar_bindings);
+            if obs==0{return false;}
+            if obs==1{observed=true;}
+        } else if !TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindBareReturnStmtTag())||at+1!=count{return false;}
+        at=at+1;
+    }
+    // Every local in this routine must be a checked source binding.
+    var rows: Int=0;at=0;
+    while at<ArrayLength(verified.analysis.local_bindings.node_ids) {
+        if verified.analysis.local_bindings.function_node_ids[at]==fn{rows=rows+1;}
+        at=at+1;
+    }
+    return observed&&rows==ArrayLength(scalar_bindings)+1;
+}
+func DriverFormalCopyEntryCall(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, syntax: Int, callee: Int, binding: Int) -> Bool {
+    if !TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindBareCallStmtTag()){return false;}
+    let root: Int=DriverFormalCopyRoot(verified,syntax,AstExpressionLaneAtom());
+    let call: SemanticCallSpineView=SemanticCallSpineViewFromGraph(verified.analysis.expression_surfaces.expression_graph,root);
+    if !call.ok||ArrayLength(call.argument_nodes)!=1||ArrayLength(call.generic_actual_type_names)!=0||
+        DriverFormalCopyInt(SemanticExpressionGraphCallTargetKind(verified.analysis.expression_surfaces.expression_graph,call.call_node))!=SemanticCallTargetDirect()||
+        DriverFormalCopyInt(SemanticExpressionGraphCallTargetSyntaxId(verified.analysis.expression_surfaces.expression_graph,call.call_node))!=callee||
+        DriverFormalCopyInt(SemanticExpressionGraphRuntimeCallAbiId(verified.analysis.expression_surfaces.expression_graph,call.call_node))!=0{return false;}
+    let resolved_binding: SemanticAstLocalBindingIdentity=DriverFormalCopyLocalLeaf(artifact,verified,fn,syntax,call.argument_nodes[0]);
+    return resolved_binding.ok&&resolved_binding.declaration_node_id==binding&&resolved_binding.binding_index==0&&resolved_binding.type_name=="Array<String>";
+}
+func DriverFormalCopyEntry(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, block: Int, callee: Int, required_index: Int) -> Bool {
+    let count: Int=artifact.arena.child_counts[block];
+    if count<3||required_index<0{return false;}
+    let decl: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,block,0));
+    if decl<=0||!TypedAstArenaNodeKindIs(artifact.arena,decl,TypedAstKindLetStmtTag()){return false;}
+    let row: Int=DriverFormalCopyLocalRow(artifact,verified,fn,block,decl,1);
+    let root: Int=DriverFormalCopyRoot(verified,decl,AstExpressionLaneValue());
+    if row<0||verified.body_types.initializer_types.inferred_type_names[row]!="Array<String>"||
+        !DriverFormalCopyKind(verified,root,AstExpressionNodeArrayLiteral())||
+        DriverFormalCopyInt(SemanticExpressionGraphSubtreeStart(verified.analysis.expression_surfaces.expression_graph,root))!=root{return false;}
+    var local_rows: Int=0;var at: Int=0;
+    while at<ArrayLength(verified.analysis.local_bindings.node_ids) {
+        if verified.analysis.local_bindings.function_node_ids[at]==fn{local_rows=local_rows+1;}
+        at=at+1;
+    }
+    if local_rows!=1{return false;}
+    var pushes: Int=0;var called: Bool=false;at=1;
+    while at<count {
+        let syntax: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,block,at));
+        if syntax<=0{return false;}
+        if !called&&TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindArrayPushStmtTag()) {
+            let target: Int=DriverFormalCopyRoot(verified,syntax,AstExpressionLaneAtom());
+            let resolved_binding: SemanticAstLocalBindingIdentity=DriverFormalCopyLocalLeaf(artifact,verified,fn,syntax,target);
+            if !resolved_binding.ok||resolved_binding.declaration_node_id!=decl||resolved_binding.binding_index!=0||resolved_binding.type_name!="Array<String>"||
+                !DriverFormalCopyOwnedPush(verified,fn,syntax,decl)||
+                !DriverFormalCopyFreshText(verified,syntax,AstExpressionLaneValue(),DriverFormalCopyRoot(verified,syntax,AstExpressionLaneValue())){return false;}
+            pushes=pushes+1;
+        } else if !called&&DriverFormalCopyEntryCall(artifact,verified,fn,syntax,callee,decl) {
+            if pushes<=required_index{return false;}
+            called=true;
+        } else if !called||at+1!=count||!TypedAstArenaNodeKindIs(artifact.arena,syntax,TypedAstKindBareReturnStmtTag()){return false;}
+        at=at+1;
+    }
+    return called&&pushes>required_index;
+}

@@ -4,6 +4,7 @@ import "ast_collection_formal_effect_fact_owner.pgy";
 import "../ast_expression/ast_expression_graph_view_owner.pgy";
 import "../ast_statement_fact_owner.pgy";
 import "../ast_owned_string_result_domain_owner.pgy";
+import "ast_collection_formal_effect_entry_copy_driver_owner.pgy";
 
 func SemanticAstCollectionFormalEffectsWithReadyBuiltinRetention(
     artifact: AstTreeArtifact,

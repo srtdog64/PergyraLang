@@ -1,33 +1,47 @@
-// Value-boundary normalization for the one exact Int-to-Long widening.
+// Value-boundary normalization for exact Int-to-Long and Float-to-Double widening.
 // The original typed operand remains intact; the shared explicit-cast
 // vocabulary and readiness own both backend projections.
 import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_call_consumption_owner.pgy";
 
-func DirectMirScalarProgramIntWideningBoundaryAppend(
+func DirectMirScalarProgramValueWideningBoundaryAppend(
     inout kinds: Array<Int>, inout types: Array<String>,
     inout lefts: Array<Int>, inout rights: Array<Int>,
     inout local_rows: Array<Int>, inout params: Array<Int>,
     inout member_ordinals: Array<Int>, inout literals: Array<String>,
     inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
-    ref instruction: JsonObjectFactTable, start: Int, root: Int
+    ref instruction: JsonObjectFactTable, start: Int, root: Int, expected_type: String
 ) -> Int {
     let node_count: Int = ArrayLength(kinds);
     if start < 0 || root < start || root >= node_count ||
         node_count != ArrayLength(types) { return -1; }
+    let float_widen: Bool = expected_type == CompilerAbiLayoutDoubleTypeName();
+    var operand_type: String = CompilerAbiLayoutIntTypeName(); if float_widen { operand_type = CompilerAbiLayoutFloatTypeName(); }
     let returning: Bool = JsonObjectFactStringFieldEquals(instruction, "kind", "return");
-    let return_int: Bool = returning && JsonObjectFactStringFieldEquals(instruction, "abi_type_name", "Int");
-    // A persisted Int return claim must match the independently typed root.
-    if types[root] != CompilerAbiLayoutIntTypeName() {
-        if return_int { return -1; }
+    let return_operand: Bool = returning && JsonObjectFactStringFieldEquals(instruction, "abi_type_name", operand_type);
+    // A persisted narrow return must match the independently typed operand;
+    // contextual floating literals already round to Float then widen to Double.
+    if types[root] != operand_type {
+        if return_operand {
+            var literal: Int = root;
+            while float_widen && types[literal] == expected_type && kinds[literal] == DirectMirScalarProgramExprFloatingNegate() &&
+                lefts[literal] >= start && lefts[literal] < literal && rights[literal] == -1 { literal = lefts[literal]; }
+            if !(float_widen && types[literal] == expected_type && kinds[literal] == DirectMirScalarProgramExprFloatLiteral()) { return -1; }
+        }
         return root;
     }
     let definition: Bool = JsonObjectFactStringFieldEquals(instruction, "kind", "def") &&
-        JsonObjectFactStringFieldEquals(instruction, "abi_type_name", "Long") &&
+        JsonObjectFactStringFieldEquals(instruction, "abi_type_name", expected_type) &&
         (JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_LET_DECL") ||
          JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_ASSIGNMENT"));
-    if !(definition || return_int) { return -1; }
+    if !(definition || return_operand) { return -1; }
+    if float_widen {
+        DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprWidenFloatToDouble(),
+            expected_type, root, -1, -1, -1, -1, "", -1, -1);
+        return ArrayLength(kinds) - 1;
+    }
     let marker: Int = ArrayLength(kinds);
     DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
         member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprTypeNameLong(),
@@ -54,9 +68,9 @@ func DirectMirScalarProgramFinishExpressionRoot(
     if root < start { return "graph-root-mapping"; }
     if require_all_uses && expected_uses != total_uses { return "graph-use-completeness"; }
     if !DirectMirScalarProgramCallsComplete(sequence, consumed_calls) { return "graph-call-completeness"; }
-    if allow_int_widening && expected_type == CompilerAbiLayoutLongTypeName() {
-        root = DirectMirScalarProgramIntWideningBoundaryAppend(kinds, types, lefts, rights, local_rows, params,
-            member_ordinals, literals, callable_rows, runtime_call_abi_ids, instruction, start, root);
+    if allow_int_widening && (expected_type == CompilerAbiLayoutLongTypeName() || expected_type == CompilerAbiLayoutDoubleTypeName()) {
+        root = DirectMirScalarProgramValueWideningBoundaryAppend(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, instruction, start, root, expected_type);
         if root < start { return "admitted-type"; }
     }
     return "";

@@ -1,0 +1,71 @@
+import "ast_collection_formal_element_copy_plan_owner.pgy";
+import "ast_collection_formal_effect_readiness_owner.pgy";
+import "ast_collection_ownership_verdict_schema_owner.pgy";
+import "../ast_expression/ast_expression_graph_compiler_clone_owner.pgy";
+
+func SemanticAstFormalElementCopyRowEqual(ref a: SemanticAstFormalElementCopyRows,
+    ref b: SemanticAstFormalElementCopyRows, row_index: Int) -> Bool {
+    if row_index < 0 || row_index >= ArrayLength(a.rows) || row_index >= ArrayLength(b.rows) { return false; }
+    return a.rows[row_index].function_id == b.rows[row_index].function_id && a.rows[row_index].formal_id == b.rows[row_index].formal_id && a.rows[row_index].ordinal == b.rows[row_index].ordinal &&
+        a.rows[row_index].block_id == b.rows[row_index].block_id && a.rows[row_index].let_id == b.rows[row_index].let_id && a.rows[row_index].surface_row == b.rows[row_index].surface_row &&
+        a.rows[row_index].root == b.rows[row_index].root && a.rows[row_index].element_node == b.rows[row_index].element_node && a.rows[row_index].consumer_node == b.rows[row_index].consumer_node &&
+        a.rows[row_index].call_node == b.rows[row_index].call_node && a.rows[row_index].constructor_id == b.rows[row_index].constructor_id && a.rows[row_index].field_id == b.rows[row_index].field_id &&
+        a.rows[row_index].mutation_id == b.rows[row_index].mutation_id && a.rows[row_index].mutation_kind == b.rows[row_index].mutation_kind &&
+        a.rows[row_index].mutation_value_node == b.rows[row_index].mutation_value_node;
+}
+func SemanticAstFormalElementCopyRowsEqual(ref a: SemanticAstFormalElementCopyRows,
+    ref b: SemanticAstFormalElementCopyRows) -> Bool {
+    if !SemanticAstFormalElementCopyRowsShapeReady(a) || !SemanticAstFormalElementCopyRowsShapeReady(b) ||
+        a.artifact_digest != b.artifact_digest || a.artifact_count != b.artifact_count ||
+        a.graph_count != b.graph_count || ArrayLength(a.rows) != ArrayLength(b.rows) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(a.rows) {
+        if !SemanticAstFormalElementCopyRowEqual(a, b, i) { return false; }
+        i = i + 1;
+    }
+    // ShapeReady independently establishes row_by_element exact bijection.
+    return true;
+}
+func SemanticAstFormalElementCopyLanded(ref copies: SemanticAstFormalElementCopyRows, row_index: Int,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref ownership: SemanticAstCollectionOwnershipVerdict) -> Bool {
+    if row_index < 0 || row_index >= ArrayLength(copies.rows) { return false; }
+    if !SemanticExpressionGraphCompilerCloneAt(surfaces.expression_graph, copies.rows[row_index].element_node) { return false; }
+    var selected: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(ownership.compiler_clone_expression_node_ids) {
+        if ownership.compiler_clone_expression_node_ids[i] == copies.rows[row_index].element_node { selected = selected + 1; }
+        i = i + 1;
+    }
+    if selected != 1 { return false; }
+    var matched: Int = 0;
+    i = 0;
+    while i < ArrayLength(ownership.receipts.function_syntax_ids) {
+        if ownership.receipts.function_syntax_ids[i] == copies.rows[row_index].function_id &&
+            ownership.receipts.owner_node_ids[i] == copies.rows[row_index].mutation_id &&
+            ownership.receipts.lanes[i] == AstExpressionLaneAtom() &&
+            ownership.receipts.local_call_ordinals[i] == -1 &&
+            ownership.receipts.effect_kinds[i] == copies.rows[row_index].mutation_kind &&
+            ownership.receipts.receiver_binding_syntax_ids[i] == copies.rows[row_index].formal_id &&
+            ownership.receipts.source_binding_syntax_ids[i] == 0 { matched = matched + 1; }
+        i = i + 1;
+    }
+    return matched == 1;
+}
+func SemanticAstFormalElementCopyRowsCurrent(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    ref formal_effects: SemanticAstCollectionFormalEffects, ref ownership: SemanticAstCollectionOwnershipVerdict) -> Bool {
+    if !formal_effects.ok || !ownership.ok || !SemanticAstFormalElementCopyRowsMatchInventory(
+        formal_effects.formal_element_copies, formal_effects.inventory) ||
+        !SemanticAstCollectionOwnershipReceiptRowsReady(ownership.receipts) { return false; }
+    let wanted: SemanticAstFormalElementCopyRows = SemanticAstFormalElementCopyRowsFromFacts(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, statements);
+    if !SemanticAstFormalElementCopyRowsEqual(wanted, formal_effects.formal_element_copies) { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(wanted.rows) {
+        if !SemanticAstFormalElementCopyLanded(wanted, i, surfaces, ownership) { return false; }
+        i = i + 1;
+    }
+    return true;
+}

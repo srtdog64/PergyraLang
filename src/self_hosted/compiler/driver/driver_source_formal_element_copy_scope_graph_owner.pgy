@@ -1,0 +1,93 @@
+// Current source family helpers. No target-emission or ownership authority.
+import "driver_rung2_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_ownership_identity_owner.pgy";
+import "../../semantic/ast_nominal_constructor_lookup_owner.pgy";
+import "../../semantic/ast_numeric_string_allocation_call_owner.pgy";
+
+func DriverFormalCopyInt(value: Option<Int>) -> Int {
+    if !IsSome(value) { return -1; }
+    return UnwrapOption(value);
+}
+func DriverFormalCopyRoot(ref verified: DriverRung2VerifiedFacts, syntax: Int, lane: Int) -> Int {
+    return DriverFormalCopyInt(SemanticAstExpressionGraphRootForNode(verified.analysis.expression_surfaces,syntax,lane));
+}
+func DriverFormalCopyKind(ref verified: DriverRung2VerifiedFacts, root: Int, kind: Int) -> Bool {
+    return DriverFormalCopyInt(SemanticExpressionGraphNodeKind(verified.analysis.expression_surfaces.expression_graph,root))==kind;
+}
+func DriverFormalCopyLiteralIndex(ref verified: DriverRung2VerifiedFacts, root: Int) -> Int {
+    let text: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,root);
+    if !IsSome(text)||!DriverFormalCopyKind(verified,root,AstExpressionNodeIntegerLiteral()) {return -1;}
+    let raw: String=UnwrapOption(text);
+    if !AstExpressionIntegerLiteralPayloadReady(raw)||StartsWith(raw,"-"){return -1;}
+    let n: Int=ToInt(raw);
+    if n<0||ToString(n)!=raw{return -1;}
+    return n;
+}
+func DriverFormalCopyLocalRow(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, block: Int, syntax: Int, mode: Int) -> Int {
+    let row: Int=DriverFormalCopyInt(SemanticAstLocalBindingIndexForNode(verified.analysis.local_bindings,syntax));
+    if row<0||row>=ArrayLength(verified.body_types.initializer_types.inferred_type_names)||
+        verified.body_types.initializer_types.node_ids[row]!=syntax||verified.body_types.initializer_types.verified[row]!=1||
+        verified.analysis.local_bindings.function_node_ids[row]!=fn||verified.analysis.local_bindings.scope_node_ids[row]!=block||
+        verified.analysis.local_bindings.binding_kinds[row]!=SemanticAstLocalBindingKindNormal()||
+        verified.analysis.local_bindings.binding_indices[row]!=0||verified.analysis.local_bindings.binding_arities[row]!=1||
+        DriverFormalCopyInt(TypedAstArenaLocalWriteMode(artifact.arena,syntax))!=mode {return -1;}
+    return row;
+}
+func DriverFormalCopyLocalLeaf(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, syntax: Int, node: Int) -> SemanticAstLocalBindingIdentity {
+    return SemanticAstScopedLocalBindingIdentityForGraphLeaf(artifact,verified.analysis.local_bindings,
+        verified.body_types.initializer_types.inferred_type_names,fn,syntax,verified.analysis.expression_surfaces.expression_graph,node);
+}
+func DriverFormalCopyFreshText(ref verified: DriverRung2VerifiedFacts, syntax: Int, lane: Int, root: Int) -> Bool {
+    let call: SemanticCallSpineView=SemanticCallSpineViewFromGraph(verified.analysis.expression_surfaces.expression_graph,root);
+    if !call.ok||ArrayLength(call.generic_actual_type_names)!=0{return false;}
+    if ArrayLength(call.argument_nodes)==2 &&
+        SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph,call.call_node,"Concat") {
+        return DriverFormalCopyKind(verified,call.argument_nodes[0],AstExpressionNodeStringLiteral())&&
+            DriverFormalCopyKind(verified,call.argument_nodes[1],AstExpressionNodeStringLiteral());
+    }
+    // Exact numeric allocation row, not just a String result; restrict first
+    // scope to literal numeric operands already covered by direct GraphPlan.
+    return ArrayLength(call.argument_nodes)==1&&DriverFormalCopyKind(verified,call.argument_nodes[0],AstExpressionNodeIntegerLiteral())&&
+        SemanticAstNumericStringAllocationCallReady(verified.body_types.numeric_string_allocations,
+            verified.analysis.expression_surfaces,syntax,lane,root);
+}
+func DriverFormalCopyOwnedPush(ref verified: DriverRung2VerifiedFacts, fn: Int, syntax: Int, binding: Int) -> Bool {
+    let effect: Int=SemanticAstCollectionOwnershipEffectOwnedStringPush();
+    var count: Int=0;var row: Int=0;
+    while row<ArrayLength(verified.body_types.collection_ownership.receipts.function_syntax_ids) {
+        if verified.body_types.collection_ownership.receipts.function_syntax_ids[row]==fn &&
+            verified.body_types.collection_ownership.receipts.owner_node_ids[row]==syntax &&
+            verified.body_types.collection_ownership.receipts.lanes[row]==AstExpressionLaneAtom() &&
+            verified.body_types.collection_ownership.receipts.local_call_ordinals[row]==-1 &&
+            verified.body_types.collection_ownership.receipts.effect_kinds[row]==effect &&
+            verified.body_types.collection_ownership.receipts.receiver_binding_syntax_ids[row]==binding &&
+            verified.body_types.collection_ownership.receipts.source_binding_syntax_ids[row]==0 {count=count+1;}
+        row=row+1;
+    }
+    return count==1;
+}
+func DriverFormalCopyObserve(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    fn: Int, syntax: Int, copied_binding: Int, field_id: Int, ref scalar_bindings: Array<Int>) -> Int {
+    let node: Int=DriverFormalCopyRoot(verified,syntax,AstExpressionLaneAtom());
+    let member: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(verified.analysis.expression_surfaces.expression_graph,node);
+    if member.ok {
+        let resolved_binding: SemanticAstLocalBindingIdentity=DriverFormalCopyLocalLeaf(artifact,verified,fn,syntax,member.receiver_node);
+        let name: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,member.member_node);
+        if !resolved_binding.ok||resolved_binding.declaration_node_id!=copied_binding||resolved_binding.binding_index!=0||
+            resolved_binding.type_name!=verified.analysis.constructors.names[0]||!IsSome(name){return 0;}
+        let field: Int=DriverFormalCopyInt(SemanticAstNominalConstructorFieldRowForName(verified.analysis.constructors,0,UnwrapOption(name)));
+        if field<0||verified.analysis.constructors.field_source_syntax_ids[field]!=field_id||
+            verified.analysis.constructors.param_type_names[field]!="String"{return 0;}
+        return 1;
+    }
+    let resolved_binding: SemanticAstLocalBindingIdentity=DriverFormalCopyLocalLeaf(artifact,verified,fn,syntax,node);
+    if !resolved_binding.ok||resolved_binding.type_name!="String"||resolved_binding.binding_index!=0{return 0;}
+    var at: Int=0;
+    while at<ArrayLength(scalar_bindings){
+        if scalar_bindings[at]==resolved_binding.declaration_node_id{return 2;}
+        at=at+1;
+    }
+    return 0;
+}
