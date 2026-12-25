@@ -1,0 +1,47 @@
+// Backtracking: N-Queens and subset-sum counting.
+
+func CountQueens(n: Int, row: Int, inout cols: Array<Int>, inout d1: Array<Int>, inout d2: Array<Int>) -> Int {
+    if row == n { return 1; }
+    var total: Int = 0;
+    var col: Int = 0;
+    while col < n {
+        let a: Int = row + col;
+        let b: Int = row - col + n - 1;
+        if cols[col] == 0 && d1[a] == 0 && d2[b] == 0 {
+            ArraySet(cols, col, 1);
+            ArraySet(d1, a, 1);
+            ArraySet(d2, b, 1);
+            total = total + CountQueens(n, row + 1, cols, d1, d2);
+            ArraySet(cols, col, 0);
+            ArraySet(d1, a, 0);
+            ArraySet(d2, b, 0);
+        }
+        col = col + 1;
+    }
+    return total;
+}
+
+func NQueens(n: Int) -> Int {
+    var cols: Array<Int> = [];
+    var d1: Array<Int> = [];
+    var d2: Array<Int> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(cols, 0); i = i + 1; }
+    i = 0;
+    while i < 2 * n { ArrayPush(d1, 0); ArrayPush(d2, 0); i = i + 1; }
+    return CountQueens(n, 0, cols, d1, d2);
+}
+
+func CountSubsetSum(ref xs: Array<Int>, idx: Int, remaining: Int) -> Int {
+    if remaining == 0 { return 1; }
+    if idx >= ArrayLength(xs) || remaining < 0 { return 0; }
+    return CountSubsetSum(xs, idx + 1, remaining - xs[idx]) + CountSubsetSum(xs, idx + 1, remaining);
+}
+
+func Main() -> Void {
+    Log(NQueens(8));
+    Log(NQueens(6));
+    let xs: Array<Int> = [3, 34, 4, 12, 5, 2];
+    Log(CountSubsetSum(xs, 0, 9));
+    Log(CountSubsetSum(xs, 0, 0));
+}

@@ -1,0 +1,77 @@
+// Number theory: Eratosthenes sieve, Euclidean gcd, modular exponentiation, Euler totient.
+
+func CountPrimes(limit: Int) -> Int {
+    var is_prime: Array<Int> = [];
+    var i: Int = 0;
+    while i <= limit {
+        ArrayPush(is_prime, 1);
+        i = i + 1;
+    }
+    if limit >= 0 { ArraySet(is_prime, 0, 0); }
+    if limit >= 1 { ArraySet(is_prime, 1, 0); }
+    i = 2;
+    while i * i <= limit {
+        if is_prime[i] == 1 {
+            var j: Int = i * i;
+            while j <= limit {
+                ArraySet(is_prime, j, 0);
+                j = j + i;
+            }
+        }
+        i = i + 1;
+    }
+    var count: Int = 0;
+    i = 2;
+    while i <= limit {
+        if is_prime[i] == 1 { count = count + 1; }
+        i = i + 1;
+    }
+    return count;
+}
+
+func Gcd(a: Int, b: Int) -> Int {
+    var x: Int = a;
+    var y: Int = b;
+    while y != 0 {
+        let t: Int = x % y;
+        x = y;
+        y = t;
+    }
+    if x < 0 { x = 0 - x; }
+    return x;
+}
+
+func ModPow(base: Int, exponent: Int, modulus: Int) -> Int {
+    var result: Int = 1;
+    var b: Int = base % modulus;
+    var e: Int = exponent;
+    while e > 0 {
+        if e % 2 == 1 { result = (result * b) % modulus; }
+        b = (b * b) % modulus;
+        e = e / 2;
+    }
+    return result;
+}
+
+func EulerPhi(n: Int) -> Int {
+    var result: Int = n;
+    var x: Int = n;
+    var p: Int = 2;
+    while p * p <= x {
+        if x % p == 0 {
+            while x % p == 0 { x = x / p; }
+            result = result - result / p;
+        }
+        p = p + 1;
+    }
+    if x > 1 { result = result - result / x; }
+    return result;
+}
+
+func Main() -> Void {
+    Log(CountPrimes(1000));
+    Log(CountPrimes(100));
+    Log(Gcd(1071, 462));
+    Log(ModPow(2, 10, 1000));
+    Log(EulerPhi(36));
+}

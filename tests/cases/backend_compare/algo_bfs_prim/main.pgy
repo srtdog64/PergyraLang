@@ -1,0 +1,82 @@
+// Unweighted BFS distances and Prim MST over a flat adjacency matrix.
+
+func AddUndirected(inout w: Array<Int>, n: Int, a: Int, b: Int, weight: Int) -> Void {
+    ArraySet(w, a * n + b, weight);
+    ArraySet(w, b * n + a, weight);
+}
+
+func Bfs(ref w: Array<Int>, n: Int, src: Int, inout dist: Array<Int>) -> Void {
+    var i: Int = 0;
+    while i < n { ArraySet(dist, i, -1); i = i + 1; }
+    ArraySet(dist, src, 0);
+    var queue: Array<Int> = [];
+    ArrayPush(queue, src);
+    var head: Int = 0;
+    while head < ArrayLength(queue) {
+        let u: Int = queue[head];
+        var v: Int = 0;
+        while v < n {
+            if w[u * n + v] >= 0 && dist[v] < 0 {
+                ArraySet(dist, v, dist[u] + 1);
+                ArrayPush(queue, v);
+            }
+            v = v + 1;
+        }
+        head = head + 1;
+    }
+}
+
+func PrimWeight(ref w: Array<Int>, n: Int) -> Int {
+    let inf: Int = 1000000000;
+    var key: Array<Int> = [];
+    var used: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(key, inf);
+        ArrayPush(used, 0);
+        i = i + 1;
+    }
+    ArraySet(key, 0, 0);
+    var total: Int = 0;
+    var taken: Int = 0;
+    while taken < n {
+        var u: Int = -1;
+        i = 0;
+        while i < n {
+            if used[i] == 0 && (u == -1 || key[i] < key[u]) { u = i; }
+            i = i + 1;
+        }
+        ArraySet(used, u, 1);
+        total = total + key[u];
+        taken = taken + 1;
+        var v: Int = 0;
+        while v < n {
+            if used[v] == 0 && w[u * n + v] >= 0 && w[u * n + v] < key[v] {
+                ArraySet(key, v, w[u * n + v]);
+            }
+            v = v + 1;
+        }
+    }
+    return total;
+}
+
+func Main() -> Void {
+    let n: Int = 6;
+    var w: Array<Int> = [];
+    var i: Int = 0;
+    while i < n * n { ArrayPush(w, -1); i = i + 1; }
+    AddUndirected(w, n, 0, 1, 7);
+    AddUndirected(w, n, 0, 2, 9);
+    AddUndirected(w, n, 0, 5, 14);
+    AddUndirected(w, n, 1, 2, 10);
+    AddUndirected(w, n, 1, 3, 15);
+    AddUndirected(w, n, 2, 3, 11);
+    AddUndirected(w, n, 2, 5, 2);
+    AddUndirected(w, n, 3, 4, 6);
+    AddUndirected(w, n, 5, 4, 9);
+    var dist: Array<Int> = [0, 0, 0, 0, 0, 0];
+    Bfs(w, n, 0, dist);
+    i = 0;
+    while i < n { Log(dist[i]); i = i + 1; }
+    Log(PrimWeight(w, n));
+}

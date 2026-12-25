@@ -1,0 +1,75 @@
+// Classic DP and patience sorting: Levenshtein edit distance and LIS in O(n log n).
+
+func EditDistance(ref a: Array<Int>, ref b: Array<Int>) -> Int {
+    let n: Int = ArrayLength(a);
+    let m: Int = ArrayLength(b);
+    let width: Int = m + 1;
+    var dp: Array<Int> = [];
+    var i: Int = 0;
+    while i <= n {
+        var j: Int = 0;
+        while j <= m {
+            ArrayPush(dp, 0);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i <= n {
+        ArraySet(dp, i * width, i);
+        i = i + 1;
+    }
+    var j: Int = 0;
+    while j <= m {
+        ArraySet(dp, j, j);
+        j = j + 1;
+    }
+    i = 1;
+    while i <= n {
+        j = 1;
+        while j <= m {
+            var cost: Int = 0;
+            if a[i - 1] != b[j - 1] { cost = 1; }
+            var best: Int = dp[(i - 1) * width + j] + 1;
+            let ins: Int = dp[i * width + j - 1] + 1;
+            if ins < best { best = ins; }
+            let sub: Int = dp[(i - 1) * width + j - 1] + cost;
+            if sub < best { best = sub; }
+            ArraySet(dp, i * width + j, best);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return dp[n * width + m];
+}
+
+func LisLength(ref xs: Array<Int>) -> Int {
+    var tails: Array<Int> = [];
+    var i: Int = 0;
+    while i < ArrayLength(xs) {
+        var lo: Int = 0;
+        var hi: Int = ArrayLength(tails);
+        while lo < hi {
+            let mid: Int = (lo + hi) / 2;
+            if tails[mid] < xs[i] { lo = mid + 1; } else { hi = mid; }
+        }
+        if lo == ArrayLength(tails) {
+            ArrayPush(tails, xs[i]);
+        } else {
+            ArraySet(tails, lo, xs[i]);
+        }
+        i = i + 1;
+    }
+    return ArrayLength(tails);
+}
+
+func Main() -> Void {
+    let a: Array<Int> = [1, 2, 3, 4, 5];
+    let b: Array<Int> = [2, 3, 4, 5, 6];
+    Log(EditDistance(a, b));
+    Log(EditDistance(a, a));
+    let xs: Array<Int> = [10, 9, 2, 5, 3, 7, 101, 18];
+    Log(LisLength(xs));
+    let descending: Array<Int> = [5, 4, 3, 2, 1];
+    Log(LisLength(descending));
+}
