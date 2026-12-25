@@ -32,6 +32,7 @@ struct DriverRung2VerifiedFacts {
     analysis: SemanticAstArtifactAnalysis;
     body_types: SemanticAstBodyTypeBundle;
     body_type_admission: SemanticAstBodyTypeBundleAdmissionReceipt;
+    require_source_body_flow: Bool;
 }
 func VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
     artifact: AstTreeArtifact, semantic_analysis: SemanticAstArtifactAnalysis,
@@ -79,7 +80,7 @@ func VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
     }
     DriverRung2PressureStage(observe_pressure, "body-types:ready");
     return DriverRung2VerifiedFacts(
-        semantic_analysis, body_types, body_type_admission
+        semantic_analysis, body_types, body_type_admission, require_source_body_flow
     );
 }
 func VerifyArtifactForDriverRung2FromAdmittedAnalysisObserved(
@@ -123,6 +124,20 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
         Die("driver rung-2 verified body facts are missing or stale");
     }
     let source_backing: SemanticRequiredMapBackingFacts = SemanticRequiredMapBackingFactsOwnedCopy(verified.body_types.required_map_backing);
+    // Only the actual source-body path can issue this private packet.
+    // Reconstructed external MIR is verified with require_source_body_flow=false.
+    var origins: SemanticAstReturnedFormalOriginFacts =
+        SemanticAstReturnedFormalOriginFacts(0, 0, 0, []);
+    var origin_digest: Int = 0; var origin_count: Int = 0;
+    let source_digest: Int = artifact.identity_digest;
+    let source_graph_count: Int = verified.body_type_admission.expression_graph_node_count;
+    let current_source: Bool = verified.require_source_body_flow;
+    if current_source {
+        origins = SemanticAstReturnedFormalOriginsFromVerifiedSource(
+            artifact, verified.analysis, verified.body_types, verified.body_type_admission);
+        origin_digest = SemanticAstReturnedFormalOriginFactsDigest(origins);
+        origin_count = ArrayLength(origins.rows);
+    }
     DriverRung2PressureStage(observe_pressure, "mir-facts:start");
     var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObserved(
         artifact, verified.analysis, verified.body_types.initializer_types,
@@ -148,7 +163,15 @@ func DriverRung2MirProjectionFromVerifiedFactsObserved(
     if !SelfMirRequiredMapBackingProjectionFromFacts(source_backing, mir_facts, backing) {
         Die("MIR required backing source-to-canonical identity join failed");
     }
-    return DriverRung2MirProjection(mir_facts, backing);
+    var canonical_origins: Option<SelfMirReturnedFormalOriginProjection> = None;
+    if current_source {
+        canonical_origins = SelfMirReturnedFormalOriginProjectionFromFacts(
+            origins, mir_facts, source_digest, source_graph_count, origin_count, origin_digest);
+        if !IsSome(canonical_origins) {
+            Die("MIR returned-formal origin source-to-canonical identity join failed");
+        }
+    }
+    return DriverRung2MirProjection(mir_facts, backing, canonical_origins);
 }
 
 func DriverRung2MirProjectionFromAdmittedAnalysisObserved(
@@ -452,29 +475,6 @@ func CompileMirJsonTextToCVerified(
             CompilerTargetCpuCProjection()
         )
     );
-}
-
-func CompileSourceToCVerified(
-    source_path: String,
-    machine_declaration: SelfHostMachineLayerDeclaration, emit_json_diagnostic: Bool
-) -> CompilerEmissionArtifact with caps io_read {
-    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(
-        source_path, emit_json_diagnostic);
-    let analysis: SemanticAstArtifactAnalysis =
-        SemanticAstArtifactAnalyzeTyped(artifact, true);
-    let projection: DriverRung2MirProjection =
-        DriverRung2MirProjectionFromAdmittedAnalysisObserved(
-            artifact, analysis, machine_declaration, false, emit_json_diagnostic,
-            false
-        );
-    let json: String = DriverRung2MirProjectionJson(projection, false);
-    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine_declaration);
-    if !IsSome(admitted_opt) { Die("verified source MIR admission rejected"); }
-    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
-    if !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { Die("verified source backing receipt rejected"); }
-    return CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(admitted,
-        CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection()),false,
-        DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource());
 }
 
 func CompileMirJsonToCVerified(

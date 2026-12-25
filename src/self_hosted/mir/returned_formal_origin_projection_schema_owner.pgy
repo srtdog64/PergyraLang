@@ -1,0 +1,38 @@
+// Private in-memory origin carrier. Never serialized into public MIR.
+struct SelfMirReturnedFormalOriginRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let ordinal: Int;
+    let mode: Int;
+    let return_site: Int;
+    let source_leaf: Int;
+    let canonical_instruction: Int;
+    let graph_digest: Int;
+}
+struct SelfMirReturnedFormalOriginProjection {
+    let source_digest: Int;
+    let source_receipt_digest: Int;
+    let source_graph_count: Int;
+    let rows: Array<SelfMirReturnedFormalOriginRow>;
+}
+
+struct DirectMirReturnedFormalCurrentPayload {
+    let mir_digest: Int;
+    let json_length: Int;
+    let artifact_count: Int;
+    let origins: SelfMirReturnedFormalOriginProjection;
+}
+
+// Internal out carrier only. An outside-scope *issued* packet still has
+// source digests and an artifact count; the vacant carrier grants nothing.
+func DirectMirReturnedFormalCurrentPayloadEmpty() -> DirectMirReturnedFormalCurrentPayload {
+    let rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    return DirectMirReturnedFormalCurrentPayload(0, 0, 0,
+        SelfMirReturnedFormalOriginProjection(0, 0, 0, rows));
+}
+
+func DirectMirReturnedFormalCurrentPayloadIsEmpty(ref packet: DirectMirReturnedFormalCurrentPayload) -> Bool {
+    return packet.mir_digest == 0 && packet.json_length == 0 && packet.artifact_count == 0 &&
+        packet.origins.source_digest == 0 && packet.origins.source_receipt_digest == 0 &&
+        packet.origins.source_graph_count == 0 && ArrayLength(packet.origins.rows) == 0;
+}

@@ -1,0 +1,10 @@
+// The proof remains absent for a clone, new literal, more than one formal,
+// or any additional statement (even if the larger body is safe).
+func Copies(rows: Array<Int>) -> Array<Int> { return Clone(rows); }
+func Fresh(rows: Array<Int>) -> Array<Int> { return [7]; }
+func Other(rows: Array<Int>, flag: Bool) -> Array<Int> { return rows; }
+func WithLocal(rows: Array<Int>) -> Array<Int> {
+    let n: Int = ArrayLength(rows);
+    return rows;
+}
+func Main() -> Void {}

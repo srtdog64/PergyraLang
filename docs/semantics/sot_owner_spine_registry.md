@@ -557,6 +557,7 @@ src/self_hosted/mir/collection_ownership_receipt_fact_owner.pgy | SelfMirCollect
 src/self_hosted/mir_lower/collection_ownership_fact_owner.pgy | BuildMirCollectionOwnershipFacts | semantic.hashmap_collection_ownership | projection
 src/self_hosted/semantic/ast_owned_string_result_fact_owner.pgy | SemanticAstOwnedStringResultFactsFromResolvedFacts | semantic.hashmap_collection_ownership | projection
 src/self_hosted/semantic/ast_collection/ast_collection_call_effect_fact_owner.pgy | SemanticAstCollectionCallEffectFactsReady | semantic.hashmap_collection_ownership | projection
+src/self_hosted/semantic/ast_returned_formal_origin_fact_owner.pgy | SemanticAstReturnedFormalOriginsFromVerifiedSource | semantic.hashmap_collection_ownership | projection
 src/self_hosted/semantic/ast_collection/ast_collection_definition_fact_owner.pgy | SemanticAstCollectionDefinitionFacts | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_fact_owner.pgy | SemanticAstCollectionFormalEffects | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_execution_context_fact_owner.pgy | SemanticAstCollectionFormalExecutionContexts | semantic.hashmap_collection_ownership | local_view

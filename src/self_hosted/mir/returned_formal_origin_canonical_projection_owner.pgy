@@ -1,0 +1,97 @@
+// Private O4 origin projection, after compiler Clone landing and canonical IDs.
+// This is intentionally not part of the public MIR schema or legacy reader.
+import "../semantic/ast_returned_formal_origin_fact_owner.pgy";
+import "program_fact_owner.pgy";
+import "expression_graph_digest_owner.pgy";
+
+import "returned_formal_origin_projection_schema_owner.pgy";
+
+// The source statement ID stays private. Return instructions do not have
+// binding_source_syntax_id; join through the exact original formal leaf.
+func SelfMirReturnedFormalOriginJoin(
+    ref source: SemanticAstReturnedFormalOriginRow, ref facts: SelfMirProgramFacts
+) -> Option<SelfMirReturnedFormalOriginRow> {
+    if !facts.ok || source.routine_id <= 0 || source.formal_id <= 0 || source.ordinal != 0 ||
+        (source.mode != 0 && source.mode != 2) || source.return_site <= 0 || source.source_leaf < 0 { return None; }
+    var routine: Int = -1; var row: Int = 0;
+    while row < ArrayLength(facts.routines.node_ids) {
+        if facts.routines.node_ids[row] == source.routine_id {
+            if routine >= 0 { return None; }
+            routine = row;
+        }
+        row = row + 1;
+    }
+    if routine < 0 || facts.routines.kinds[routine] != "function" ||
+        facts.routines.owners[routine] != "" ||
+        facts.routines.receiver_carriages[routine] != "none" ||
+        facts.routines.generic_counts[routine] != 0 ||
+        facts.routines.param_counts[routine] != 1 ||
+        facts.routines.return_types[routine] != "Array<Int>" ||
+        facts.routines.block_counts[routine] != 1 { return None; }
+    let parameter: Int = facts.routines.param_starts[routine];
+    if parameter < 0 || parameter >= ArrayLength(facts.routines.param_node_ids) ||
+        facts.routines.param_node_ids[parameter] != source.formal_id ||
+        facts.routines.param_types[parameter] != "Array<Int>" { return None; }
+    var carriage: String = "value";
+    if source.mode == 2 { carriage = "owner-handle"; }
+    if SelfMirParamCarriageName(facts.routines.param_abi_kinds[parameter]) != carriage { return None; }
+    let block: Int = facts.routines.block_starts[routine];
+    if block < 0 || block >= ArrayLength(facts.cfg.blocks.ids) ||
+        facts.cfg.blocks.reachable[block] != 1 || facts.cfg.blocks.has_succ_true[block] != 0 ||
+        facts.cfg.blocks.has_succ_false[block] != 0 || facts.cfg.blocks.instruction_counts[block] != 1 { return None; }
+    let instruction: Int = facts.cfg.blocks.instruction_starts[block];
+    if instruction < 0 || instruction >= ArrayLength(facts.cfg.instructions.ids) ||
+        facts.cfg.instructions.kinds[instruction] != "return" ||
+        facts.cfg.instructions.abi_type_names[instruction] != "Array<Int>" ||
+        facts.cfg.instructions.expr0_graphs.has_roots[instruction] != 1 ||
+        facts.cfg.instructions.expr1_graphs.has_roots[instruction] != 0 ||
+        facts.cfg.instructions.expr0_graphs.node_counts[instruction] != 1 { return None; }
+    let root: Int = facts.cfg.instructions.expr0_graphs.roots[instruction];
+    let graph_count: Int = SelfMirExpressionGraphNodeCount(facts.expression_graph);
+    if root < 0 || root >= graph_count || root != facts.cfg.instructions.expr0_graphs.node_starts[instruction] ||
+        SelfMirLandedNodeOrigin(facts.landed_node_origins, graph_count, root) != source.source_leaf { return None; }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(facts.expression_graph, root);
+    let binding: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(facts.expression_graph, root);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() || !binding.ok ||
+        binding.kind != SemanticExpressionBindingFormalParameter() || binding.syntax_id != source.formal_id ||
+        !binding.has_ordinal || binding.ordinal != source.ordinal { return None; }
+    let instruction_id: Int = facts.cfg.instructions.ids[instruction];
+    let digest: Int = SelfMirExpressionGraphDigest(facts.cfg.instructions.expr0_graphs, facts.expression_graph, instruction);
+    if instruction_id != 0 || digest <= 0 { return None; }
+    return Some(SelfMirReturnedFormalOriginRow(source.routine_id, source.formal_id, source.ordinal,
+        source.mode, source.return_site, source.source_leaf, instruction_id, digest));
+}
+
+// Inputs must be the same source admission and already validated canonical MIR.
+// Absence means outside scope; a present source proof that cannot join refuses.
+func SelfMirReturnedFormalOriginProjectionFromFacts(
+    ref source: SemanticAstReturnedFormalOriginFacts, ref facts: SelfMirProgramFacts,
+    expected_artifact_digest: Int, expected_graph_count: Int, expected_count: Int, expected_receipt_digest: Int
+) -> Option<SelfMirReturnedFormalOriginProjection> {
+    if !facts.ok || expected_count != ArrayLength(source.rows) || expected_receipt_digest <= 0 ||
+        SemanticAstReturnedFormalOriginFactsDigest(source) != expected_receipt_digest || expected_artifact_digest <= 0 || source.artifact_digest != expected_artifact_digest ||
+        source.graph_count != expected_graph_count || source.artifact_count != facts.artifact_node_count ||
+        source.graph_count < 0 || source.graph_count > SelfMirExpressionGraphNodeCount(facts.expression_graph) { return None; }
+    var rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(source.rows) {
+        let row: SemanticAstReturnedFormalOriginRow = SemanticAstReturnedFormalOriginRow(
+            source.rows[i].routine_id, source.rows[i].formal_id, source.rows[i].ordinal,
+            source.rows[i].mode, source.rows[i].return_site, source.rows[i].source_leaf);
+        if row.routine_id >= source.artifact_count || row.formal_id >= source.artifact_count ||
+            row.return_site >= source.artifact_count || row.source_leaf >= source.graph_count { return None; }
+        var earlier: Int = 0;
+        while earlier < i {
+            if source.rows[earlier].routine_id == row.routine_id ||
+                source.rows[earlier].formal_id == row.formal_id ||
+                source.rows[earlier].return_site == row.return_site ||
+                source.rows[earlier].source_leaf == row.source_leaf { return None; }
+            earlier = earlier + 1;
+        }
+        let joined: Option<SelfMirReturnedFormalOriginRow> = SelfMirReturnedFormalOriginJoin(row, facts);
+        if !IsSome(joined) { return None; }
+        ArrayPush(rows, UnwrapOption(joined));
+        i = i + 1;
+    }
+    return Some(SelfMirReturnedFormalOriginProjection(source.artifact_digest, expected_receipt_digest, source.graph_count, rows));
+}

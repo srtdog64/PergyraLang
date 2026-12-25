@@ -13,6 +13,8 @@ func DirectMirScalarProgramReturnExpressionAbiReady(
     if persisted_type == "" { return false; }
     let semantic_type: String = SemanticCanonicalTypeName(persisted_type);
     if semantic_type == "" { return false; }
+    // The value-boundary owner must still prove the actual Int operand.
+    if persisted_type == "Int" && expected_type == "Long" { return true; }
     if expected_type == "Int" {
         // A variant returned as an Int is its ordinal; admission reads it so.
         let row: Int = DirectMirScalarProgramReferencedEnumRow(referenced_enum, semantic_type);

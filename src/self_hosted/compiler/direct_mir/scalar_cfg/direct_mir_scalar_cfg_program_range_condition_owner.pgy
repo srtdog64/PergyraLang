@@ -100,7 +100,7 @@ func DirectMirScalarCfgProgramAppendRangeConditionExpression(
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum,
             referenced_enum, use_offset, true,
-            CompilerAbiLayoutIntTypeName(), false, -1, false);
+            CompilerAbiLayoutIntTypeName(), false, -1, false, false);
     if !admission.valid {
         if !failure.present { failure = admission.failure; }
         expressions = admission.facts;
@@ -244,7 +244,7 @@ func DirectMirScalarCfgProgramAppendCollectionRangeExpression(
             parameter_types, signature, callables, routine_instances,
             caller_ordinal, logical_record, payload_free_enum,
             referenced_enum, use_offset, true,
-            range.iterable_type, false, -1, false);
+            range.iterable_type, false, -1, false, false);
     if !admission.valid {
         if !failure.present { failure = admission.failure; }
         expressions = admission.facts;

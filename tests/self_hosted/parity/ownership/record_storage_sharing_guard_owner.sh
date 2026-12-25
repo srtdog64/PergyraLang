@@ -94,6 +94,60 @@ admitted() {
     cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.run" || fail "$source output differs from native"
 }
 
+# Verify source retention before MIR is published. Raw MIR is not a source proof.
+# The renamed case and native-admitted controls avoid spelling-based matching
+# and ensure this narrow source refusal does not become a blanket restriction.
+retained_descriptor_source_admission() {
+    local source="$1" expected="$2" name="$3" route rc output
+    local native_message="Array argument call requires preserved array storage; a prior call may retain or rebind the descriptor"
+    local diagnostic="retained_uncopyable_nominal_array_reused"
+    if (cd "$ROOT_DIR" && "$PGY" "$source" --native-pipeline --emit-c -o "$WORK_REL/$name.native.c") \
+        >"$WORK_DIR/$name.native.log" 2>&1; then rc=0; else rc=$?; fi
+    [[ "$rc" == "$expected" ]] || fail "$name native source status $rc, expected $expected"
+    if [[ "$expected" == 1 ]]; then
+        [[ ! -e "$WORK_DIR/$name.native.c" ]] || fail "native published refused $name"
+        grep -Fq -- "$native_message" "$WORK_DIR/$name.native.log" || fail "native diagnostic missing for $name"
+    else
+        [[ -s "$WORK_DIR/$name.native.c" ]] || fail "native did not publish $name"
+    fi
+    for route in mir c llvm; do
+        output="$WORK_REL/$name.$route.artifact"
+        local -a args
+        case "$route" in
+            mir) args=(--emit-mir-json-verified "$source" -o "$output");;
+            c) args=(--emit-c-artifact-verified "$source" "$output");;
+            llvm) args=(--emit-source-llvm-ir-verified "$source" -o "$output");;
+        esac
+        if (cd "$ROOT_DIR" && "$DRIVER" "${args[@]}") >"$WORK_DIR/$name.$route.log" 2>&1; then rc=0; else rc=$?; fi
+        [[ "$rc" == "$expected" ]] || fail "$name $route source status $rc, expected $expected"
+        if [[ "$expected" == 1 ]]; then
+            [[ ! -e "$ROOT_DIR/$output" ]] || fail "$route published refused $name"
+            grep -Fq -- "Code: borrow_boundary_escape" "$WORK_DIR/$name.$route.log" &&
+                grep -Fq -- "- boundary: $diagnostic" "$WORK_DIR/$name.$route.log" ||
+                fail "$route exact retained-source diagnostic missing for $name"
+        else
+            [[ -s "$ROOT_DIR/$output" ]] || fail "$route did not publish $name"
+            ! grep -Fq -- "$diagnostic" "$WORK_DIR/$name.$route.log" || fail "$route wrongly diagnosed $name"
+        fi
+    done
+}
+
+retained_source="$CASES/array_descriptor_uncopyable_kept_then_read_invalid.pgy"
+sed -e 's/Keep/Retain/g' -e 's/Pair/Entry/g' -e 's/Holder/BufferBox/g' -e 's/rows/entries/g' \
+    -e 's/holder/box/g' -e 's/Count/CountFreshAliasShape/g' -e 's/Twice/Observe/g' \
+    "$ROOT_DIR/$retained_source" >"$WORK_DIR/retained-renamed.pgy"
+sed '/^    holder\.rows = rows;$/d' "$ROOT_DIR/$retained_source" >"$WORK_DIR/retained-read-only.pgy"
+sed 's/return n + Count(rows) + ArrayLength(holder.rows);/return n + ArrayLength(holder.rows);/' \
+    "$ROOT_DIR/$retained_source" >"$WORK_DIR/retained-no-later-read.pgy"
+for variant in retained-renamed retained-read-only retained-no-later-read; do
+    ! cmp -s "$ROOT_DIR/$retained_source" "$WORK_DIR/$variant.pgy" || fail "$variant transformation did not change source"
+done
+grep -Fq 'func CountFreshAliasShape(' "$WORK_DIR/retained-renamed.pgy" || fail "retained rename was not applied"
+retained_descriptor_source_admission "$retained_source" 1 retained-original
+retained_descriptor_source_admission "$WORK_REL/retained-renamed.pgy" 1 retained-renamed
+retained_descriptor_source_admission "$WORK_REL/retained-read-only.pgy" 0 retained-read-only
+retained_descriptor_source_admission "$WORK_REL/retained-no-later-read.pgy" 0 retained-no-later-read
+
 refused default_aggregate_move_branch_use_invalid \
     "storage is reached through a name after its backing was grown"
 refused inout_member_lent_result_wrong_restore_invalid \
@@ -111,4 +165,4 @@ admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
 
 bash "$ROOT_DIR/tests/self_hosted/parity/ownership/collection_field_cleanup_owner.sh"
 
-echo "[$LABEL] PASS: 2 record-held reads refused on default LLVM and direct C/LLVM; 10 neighbours equal to native under ASan, leaks listed"
+echo "[$LABEL] PASS: 2 record-held reads refused on default LLVM and direct C/LLVM; 10 neighbours equal to native under ASan, leaks listed; 2 retained descriptors refused and 2 source controls admitted"

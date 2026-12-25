@@ -490,7 +490,13 @@ func SemanticAstCollectionFormalEffectsWithSurfaceOrderAndOwnedStoreLandings(
                 // remains fail-closed until the language has an owned transfer.
                 // A text escape-free body is that relation: its storage dies
                 // before the element's owner can release it.
-                if source_row != statement_mutation_row && !escape_free[source_row] {
+                // The parser's Log statement carries its argument as an Atom
+                // root, not a call node. A proven indexed text at that root
+                // is observed in place; no retention or escape is inferred.
+                if source_row != statement_mutation_row && !escape_free[source_row] &&
+                    !(slot % 3 == AstExpressionLaneAtom() &&
+                      surfaces.expression_graph.arena.topology.node_kinds[root] == AstExpressionNodeIndex() &&
+                      TypedAstArenaNodeKindIs(artifact.arena, surfaces.node_ids[slot / 3], TypedAstKindLogStmtTag())) {
                     text_escapes[source_row] = true;
                 }
             }

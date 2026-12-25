@@ -26,6 +26,7 @@ import "../direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir_scalar_program_array_int_combinator_owner.pgy";
 import "direct_mir_scalar_program_parallel_run_owner.pgy";
 import "direct_mir_scalar_program_cell_operand_owner.pgy";
+import "direct_mir_scalar_program_int_widening_boundary_owner.pgy";
 // `graph_sequence` is the expression graph of one lane of the row, and
 // `lane` names that lane: 0 reads the expr0 carriage (the wire, the first
 // literal), 1 the expr1 one. A destructure occurrence is lane 0 of its row.
@@ -40,7 +41,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, inout use_offset: Int,
     require_all_uses: Bool, expected_type: String, try_operand_only: Bool, source_root_override: Int,
-    allow_process_exit_wrapper: Bool
+    allow_process_exit_wrapper: Bool, allow_int_widening: Bool
 ) -> DirectMirScalarProgramExpressionAdmission {
     let region_sites: DirectMirScalarProgramLaneSites =
         DirectMirScalarProgramLaneSitesForLane(instruction, lane, "region");
@@ -614,9 +615,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
             root = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params, member_ordinals,
                 literals, callable_rows, runtime_call_abi_ids, nary_operands, callables.builtin_signatures, logical_record, referenced_enum, root);
         }
-        if root < start { failed_stage = "graph-root-mapping"; }
-        else if require_all_uses && expected_uses != total_uses { failed_stage = "graph-use-completeness"; }
-        else if !DirectMirScalarProgramCallsComplete(sequence, consumed_calls) { failed_stage = "graph-call-completeness"; }
+        failed_stage = DirectMirScalarProgramFinishExpressionRoot(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, instruction, start, root, sequence,
+            consumed_calls, require_all_uses, expected_uses, total_uses, allow_int_widening, expected_type);
     }
     if failed_stage != "" {
         return DirectMirScalarProgramExpressionAdmissionRejected(DirectMirScalarProgramExpressionSet(

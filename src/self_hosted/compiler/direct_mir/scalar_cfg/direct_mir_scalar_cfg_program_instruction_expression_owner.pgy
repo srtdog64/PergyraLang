@@ -31,7 +31,38 @@ func DirectMirScalarCfgProgramAppendTypedExpression(
         parameter_types, signature, callables, routine_instances,
         caller_ordinal, logical_record, payload_free_enum, referenced_enum,
         "expr0_graph", cursor, true, expected_type, -1,
-        allow_process_exit_wrapper);
+        allow_process_exit_wrapper, false);
+}
+
+// Only scalar local definitions and routine returns use this route.
+func DirectMirScalarCfgProgramAppendValueBoundaryExpression(
+    inout expressions: DirectMirScalarProgramExpressionSet,
+    inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
+    ref instruction: JsonObjectFactTable,
+    ref uses: MirRoutineInstructionUseFacts,
+    ref index: MirRoutineFactIndex,
+    global_row: Int, local_instruction: Int,
+    ref locals: DirectMirScalarCfgLocalRefPlan,
+    ref types: DirectMirScalarCfgValueTypePlan,
+    ref wire: DirectMirScalarCfgWireLocalRefs,
+    local_offset: Int, parameter_types: Array<String>,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref routine_instances: DirectMirRoutineInstanceInventory,
+    caller_ordinal: Int,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    use_offset: Int, expected_type: String
+) -> Option<Int> {
+    var cursor: Int = use_offset;
+    return DirectMirScalarCfgProgramAppendTypedExpressionCore(
+        expressions, failure, instruction, uses, index, global_row,
+        local_instruction, locals, types, wire, local_offset,
+        parameter_types, signature, callables, routine_instances,
+        caller_ordinal, logical_record, payload_free_enum, referenced_enum,
+        "expr0_graph", cursor, true, expected_type, -1,
+        false, true);
 }
 
 func DirectMirScalarCfgProgramAppendTypedExpressionField(
@@ -63,5 +94,5 @@ func DirectMirScalarCfgProgramAppendTypedExpressionField(
         logical_record,
         payload_free_enum, referenced_enum,
         graph_field, use_offset, require_all_uses, expected_type, source_root,
-        false);
+        false, false);
 }

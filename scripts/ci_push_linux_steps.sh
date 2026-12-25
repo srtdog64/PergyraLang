@@ -148,6 +148,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/semantic/argument_dependent_literal_call_type_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/double_arithmetic_result_type_owner.sh'
     run 'bash tests/self_hosted/parity/semantic/option_some_payload_constructor_owner.sh'
+    run 'bash tests/backend/native_option_specialization_registry_smoke.sh'
     run 'bash tests/self_hosted/parity/semantic/call_scalar_widening_argument_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/own_argument_after_returning_branch_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/member_alias_write_moves_formal_owner.sh'

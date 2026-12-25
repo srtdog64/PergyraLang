@@ -1,0 +1,70 @@
+// Inspection-only source-directed emission; never runs the input program.
+// Both modes carry original source backing; only current attaches O4.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_returned_formal_receipt_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/direct_mir_backend_projection_owner.pgy";
+import "../../../src/self_hosted/mir/artifact_transaction_owner.pgy";
+
+func O4DirectProbeCommit(path: String, payload: String) -> Bool with caps io_write {
+    let committed: SelfMirArtifactCommitOutcome = SelfMirArtifactCommitPayload(path, payload);
+    match committed {
+        case SelfMirArtifactCommitted(receipt): return SelfMirArtifactReceiptReadyFor(receipt, path);
+        case SelfMirArtifactRejected(failure): return false;
+    }
+}
+
+func O4DirectProbeEmit(json: String, machine: SelfHostMachineLayerDeclaration,
+    target: CompilerTargetProjectionFact, current_mode: Bool,
+    ref backing: SelfMirRequiredMapBackingProjection,
+    ref packet: DirectMirReturnedFormalCurrentPayload) -> CompilerEmissionOutcome {
+    if current_mode {
+        return CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
+            json, machine, target, false, backing, packet);
+    }
+    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json, machine);
+    if !IsSome(admitted_opt) { Die("O4 direct control cannot admit canonical MIR"); }
+    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted, backing) {
+        Die("O4 direct control cannot attach source backing");
+    }
+    if IsSome(admitted.current_returned_formal) { Die("O4 direct legacy control unexpectedly has current authority"); }
+    return CompileAdmittedDirectMirForTargetObserved(admitted, target, false);
+}
+
+func Main() -> Int with caps env, io_read, io_write {
+    let args: Array<String> = Args();
+    if ArrayLength(args) != 5 { return 99; }
+    let target_name: String = args[1];
+    let comparison_mode: String = args[2];
+    if (target_name != "c" && target_name != "llvm") ||
+        (comparison_mode != "current" && comparison_mode != "backing-only") { return 99; }
+    var projection_name: String = CompilerTargetCpuCProjection();
+    if target_name == "llvm" { projection_name = CompilerTargetCpuLlvmProjection(); }
+    let target: CompilerTargetProjectionFact = CompilerTargetProjectionFactFromOwner(projection_name);
+    if !CompilerTargetProjectionFactReadyFor(target, projection_name) { return 98; }
+    let machine: SelfHostMachineLayerDeclaration = SelfHostMachineLayerDeclarationEmpty();
+    Log("O4_PHASE source:start");
+    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0], false);
+    let verified: DriverRung2VerifiedFacts = VerifyArtifactForMirProduction(artifact);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+        artifact, verified, machine, false, false);
+    let json: String = DriverRung2MirProjectionJson(projection, false);
+    Log("O4_PHASE source:canonical");
+    let packet: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, json);
+    Log("O4_ROWS " + ToString(ArrayLength(packet.origins.rows)));
+    if !O4DirectProbeCommit(args[4], json) { return 97; }
+    Log("O4_PHASE direct:start");
+    let outcome: CompilerEmissionOutcome = O4DirectProbeEmit(
+        json, machine, target, comparison_mode == "current", projection.required_map_backing, packet);
+    match outcome {
+        case CompilerEmissionRouteRefused(refusal):
+            Log("O4_PHASE direct:refused");
+            Log(refusal.message);
+            return 1;
+        case CompilerEmissionProduced(produced):
+            if !CompilerEmissionArtifactReady(produced) { return 96; }
+            if !O4DirectProbeCommit(args[3], produced.payload) { return 95; }
+            Log("O4_PHASE direct:emitted");
+            return 0;
+    }
+}

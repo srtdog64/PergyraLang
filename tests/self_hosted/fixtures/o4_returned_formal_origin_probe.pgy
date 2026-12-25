@@ -1,0 +1,97 @@
+// Staged source and canonical join probe, not installed-driver activation.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/mir/returned_formal_origin_canonical_projection_owner.pgy";
+
+func O4ProbeMutationRejected(
+    ref facts: SelfMirProgramFacts, ref source: SemanticAstReturnedFormalOriginFacts,
+    variant: Int
+) -> Bool {
+    let first: SemanticAstReturnedFormalOriginRow = SemanticAstReturnedFormalOriginRow(
+        source.rows[0].routine_id, source.rows[0].formal_id, source.rows[0].ordinal,
+        source.rows[0].mode, source.rows[0].return_site, source.rows[0].source_leaf);
+    var rid: Int = first.routine_id; var fid: Int = first.formal_id;
+    var ord: Int = first.ordinal; var mode: Int = first.mode;
+    var leaf: Int = first.source_leaf; var site: Int = first.return_site;
+    if variant == 0 { rid = fid; }
+    if variant == 1 { fid = rid; }
+    if variant == 2 { ord = 1; }
+    if variant == 3 {
+        mode = 2;
+        if first.mode == 2 { mode = 0; }
+    }
+    if variant == 4 { leaf = leaf + 1; }
+    if variant == 6 { site = site + 1; }
+    var rows: Array<SemanticAstReturnedFormalOriginRow> = [];
+    ArrayPush(rows, SemanticAstReturnedFormalOriginRow(rid, fid, ord, mode, site, leaf));
+    var tail: Int = 1;
+    while tail < ArrayLength(source.rows) {
+        ArrayPush(rows, SemanticAstReturnedFormalOriginRow(source.rows[tail].routine_id,
+            source.rows[tail].formal_id, source.rows[tail].ordinal, source.rows[tail].mode,
+            source.rows[tail].return_site, source.rows[tail].source_leaf));
+        tail = tail + 1;
+    }
+    if variant == 5 {
+        ArrayPush(rows, first);
+    }
+    let changed: SemanticAstReturnedFormalOriginFacts = SemanticAstReturnedFormalOriginFacts(
+        source.artifact_digest, source.artifact_count, source.graph_count, rows);
+    if IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(changed, facts, source.artifact_digest,
+        source.graph_count, ArrayLength(source.rows), SemanticAstReturnedFormalOriginFactsDigest(source))) { return false; }
+    if variant == 6 { return true; }
+    return !IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(changed, facts, source.artifact_digest,
+        source.graph_count, ArrayLength(changed.rows), SemanticAstReturnedFormalOriginFactsDigest(changed)));
+}
+func Main() -> Int with caps env, io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args) != 2 && ArrayLength(args) != 3 { return 99; }
+    let expected: Int = ToInt(args[1]);
+    let artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0], false);
+    let verified: DriverRung2VerifiedFacts = VerifyArtifactForMirProduction(artifact);
+    let origins: SemanticAstReturnedFormalOriginFacts = SemanticAstReturnedFormalOriginsFromVerifiedSource(
+        artifact, verified.analysis, verified.body_types, verified.body_type_admission);
+    if ArrayLength(origins.rows) != expected { return 1; }
+    let expected_artifact_digest: Int = artifact.identity_digest;
+    let expected_graph_count: Int = verified.body_type_admission.expression_graph_node_count;
+    let digest: Int = SemanticAstReturnedFormalOriginFactsDigest(origins);
+    let projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+        artifact, verified, SelfHostMachineLayerDeclarationEmpty(), false, false);
+    let canonical: Option<SelfMirReturnedFormalOriginProjection> =
+        SelfMirReturnedFormalOriginProjectionFromFacts(origins, projection.facts, expected_artifact_digest, expected_graph_count, expected, digest);
+    if !IsSome(canonical) { return 2; }
+    let joined: SelfMirReturnedFormalOriginProjection = UnwrapOption(canonical);
+    if ArrayLength(joined.rows) != expected || !IsSome(projection.returned_formal_origins) { return 3; }
+    let produced: SelfMirReturnedFormalOriginProjection = UnwrapOption(projection.returned_formal_origins);
+    if produced.source_digest != expected_artifact_digest || produced.source_receipt_digest != digest ||
+        produced.source_graph_count != expected_graph_count || ArrayLength(produced.rows) != expected { return 6; }
+    var r: Int = 0;
+    while r < expected {
+        if produced.rows[r].routine_id != joined.rows[r].routine_id || produced.rows[r].formal_id != joined.rows[r].formal_id ||
+            produced.rows[r].return_site != joined.rows[r].return_site || produced.rows[r].source_leaf != joined.rows[r].source_leaf ||
+            produced.rows[r].mode != joined.rows[r].mode || produced.rows[r].ordinal != joined.rows[r].ordinal ||
+            produced.rows[r].canonical_instruction != joined.rows[r].canonical_instruction ||
+            produced.rows[r].graph_digest != joined.rows[r].graph_digest { return 7; }
+        r = r + 1;
+    }
+    if IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(origins, projection.facts, 0, expected_graph_count, expected, digest)) { return 4; }
+    if IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(origins, projection.facts, expected_artifact_digest, expected_graph_count + 1, expected, digest)) { return 5; }
+    if IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(origins, projection.facts, expected_artifact_digest, expected_graph_count, expected + 1, digest)) { return 8; }
+    if IsSome(SelfMirReturnedFormalOriginProjectionFromFacts(origins, projection.facts, expected_artifact_digest, expected_graph_count, expected, 0)) { return 9; }
+    if expected > 0 {
+        var i: Int = 0;
+        while i < 7 {
+            if !O4ProbeMutationRejected(projection.facts, origins, i) { return 10 + i; }
+            i = i + 1;
+        }
+    }
+    // Reconstructed/non-source verification policy must yield no packet.
+    if ArrayLength(args) == 3 {
+    let other_artifact: AstTreeArtifact = CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0], false);
+    let other_verified: DriverRung2VerifiedFacts = VerifyArtifactForDriverRung2FromAdmittedAnalysisObserved(
+        other_artifact, SemanticAstArtifactAnalyzeTyped(other_artifact, true), false, false);
+    let other_projection: DriverRung2MirProjection = DriverRung2MirProjectionFromVerifiedFactsObserved(
+        other_artifact, other_verified, SelfHostMachineLayerDeclarationEmpty(), false, false);
+    if IsSome(other_projection.returned_formal_origins) { return 20; }
+    }
+    Log("O4 staged source and canonical origin rows: " + ToString(expected));
+    return 0;
+}

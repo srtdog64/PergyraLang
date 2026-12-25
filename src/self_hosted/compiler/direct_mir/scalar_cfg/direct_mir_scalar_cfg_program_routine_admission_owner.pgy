@@ -345,14 +345,14 @@ func DirectMirScalarCfgProgramAppendRoutine(
                     refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("return_abi", routine_ordinal, block, global_row, source); break;
                 }
                 let return_row_opt: Option<Int> =
-                    DirectMirScalarCfgProgramAppendTypedExpression(
+                    DirectMirScalarCfgProgramAppendValueBoundaryExpression(
                     expressions, expression_failure, instruction,
                     input.use_facts, input.index, global_row,
                     local_instruction, locals, types, input.wire,
                         local_offset, parameter_types, signature, callables,
                         routine_instances, routine_ordinal,
                         logical_record, payload_free_enum, referenced_enum, 0,
-                    signature.return_type, false);
+                    signature.return_type);
                 if !IsSome(return_row_opt) { refusal = DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row, source, expression_failure); break; }
                 return_row = UnwrapOption(return_row_opt);
             } else { refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("instruction_kind", routine_ordinal, block, global_row, source); break; }

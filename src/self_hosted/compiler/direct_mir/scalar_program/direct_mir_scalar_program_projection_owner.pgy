@@ -1,6 +1,7 @@
 // Exclusive backend projection for an admitted multi-routine scalar program.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
+import "../scalar_cfg/direct_mir_current_returned_formal_projection_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_c_emission_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_llvm_emission_owner.pgy";
 import "direct_mir_scalar_program_route_fact_owner.pgy";
@@ -26,15 +27,15 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     target_projection: CompilerTargetProjectionFact,
     observe_pressure: Bool
 ) -> CodegenRoutePayload {
-    let is_c: Bool = CompilerTargetProjectionFactReadyFor(
-        target_projection, CompilerTargetCpuCProjection());
-    let is_llvm: Bool = CompilerTargetProjectionFactReadyFor(
-        target_projection, CompilerTargetCpuLlvmProjection());
+    let is_c: Bool = CompilerTargetProjectionFactReadyFor(target_projection, CompilerTargetCpuCProjection());
+    let is_llvm: Bool = CompilerTargetProjectionFactReadyFor(target_projection, CompilerTargetCpuLlvmProjection());
     if !is_c && !is_llvm {
         Die("direct MIR scalar program target projection is invalid");
     }
     DirectMirPressureStage(observe_pressure, "graph-plan:start");
     var refusal: String = "";
+    let returned_formal_identities: Option<DirectMirReturnedFormalCurrentIdentities> =
+        DirectMirReturnedFormalCurrentCaptureOrDie(admitted, route.routine_instances);
     var plan: DirectMirScalarCfgGraphPlan =
         DirectMirScalarCfgProgramGraphPlanAdmission(admitted, route, refusal);
     if refusal != "" {
@@ -47,11 +48,10 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
         (plan.program.logical_record.validation.verify_reuse && !DirectMirScalarCfgGraphPlanReady(plan)) {
         Die("direct MIR scalar program plan is invalid before projection");
     }
+    DirectMirReturnedFormalCurrentCompareOrDie(admitted, returned_formal_identities, plan);
     DirectMirPressureStage(observe_pressure, "graph-plan:done");
-    let formatted_print: CompilerRuntimeCallAbiFact =
-        CompilerRuntimeCallAbiFormattedPrintFact();
-    let process_exit: CompilerRuntimeCallAbiFact =
-        CompilerRuntimeCallAbiProcessExitFact();
+    let formatted_print: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFormattedPrintFact();
+    let process_exit: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiProcessExitFact();
     if !CompilerRuntimeCallAbiProcessExitFactReady(process_exit) {
         Die("direct MIR scalar program process-exit ABI is invalid");
     }

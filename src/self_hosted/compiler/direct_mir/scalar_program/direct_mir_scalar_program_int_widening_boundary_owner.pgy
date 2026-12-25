@@ -1,0 +1,63 @@
+// Value-boundary normalization for the one exact Int-to-Long widening.
+// The original typed operand remains intact; the shared explicit-cast
+// vocabulary and readiness own both backend projections.
+import "direct_mir_scalar_program_expression_mutation_owner.pgy";
+import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_call_consumption_owner.pgy";
+
+func DirectMirScalarProgramIntWideningBoundaryAppend(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    ref instruction: JsonObjectFactTable, start: Int, root: Int
+) -> Int {
+    let node_count: Int = ArrayLength(kinds);
+    if start < 0 || root < start || root >= node_count ||
+        node_count != ArrayLength(types) { return -1; }
+    let returning: Bool = JsonObjectFactStringFieldEquals(instruction, "kind", "return");
+    let return_int: Bool = returning && JsonObjectFactStringFieldEquals(instruction, "abi_type_name", "Int");
+    // A persisted Int return claim must match the independently typed root.
+    if types[root] != CompilerAbiLayoutIntTypeName() {
+        if return_int { return -1; }
+        return root;
+    }
+    let definition: Bool = JsonObjectFactStringFieldEquals(instruction, "kind", "def") &&
+        JsonObjectFactStringFieldEquals(instruction, "abi_type_name", "Long") &&
+        (JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_LET_DECL") ||
+         JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_ASSIGNMENT"));
+    if !(definition || return_int) { return -1; }
+    let marker: Int = ArrayLength(kinds);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprTypeNameLong(),
+        CompilerAbiLayoutLongTypeName(), -1, -1, -1, -1, -1, CompilerAbiLayoutLongTypeName(), -1, -1);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprCastIntToLong(),
+        CompilerAbiLayoutLongTypeName(), root, marker, -1, -1, -1, "", -1, -1);
+    return marker + 1;
+}
+
+// Complete the existing root/use/call gates before any optional append. The
+// enclosing arena owner publishes the final extent and the single root.
+func DirectMirScalarProgramFinishExpressionRoot(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    ref instruction: JsonObjectFactTable, start: Int, inout root: Int,
+    ref sequence: MirExpressionGraphSequence, consumed_calls: Array<Bool>,
+    require_all_uses: Bool, expected_uses: Int, total_uses: Int,
+    allow_int_widening: Bool, expected_type: String
+) -> String {
+    if root < start { return "graph-root-mapping"; }
+    if require_all_uses && expected_uses != total_uses { return "graph-use-completeness"; }
+    if !DirectMirScalarProgramCallsComplete(sequence, consumed_calls) { return "graph-call-completeness"; }
+    if allow_int_widening && expected_type == CompilerAbiLayoutLongTypeName() {
+        root = DirectMirScalarProgramIntWideningBoundaryAppend(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, instruction, start, root);
+        if root < start { return "admitted-type"; }
+    }
+    return "";
+}

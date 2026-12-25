@@ -1,0 +1,176 @@
+// Private current-source to normalized graph join. Compare only.
+import "direct_mir_scalar_cfg_current_backing_projection_owner.pgy";
+import "direct_mir_scalar_cfg_graph_readiness_owner.pgy";
+import "direct_mir_current_returned_formal_schema_owner.pgy";
+import "../../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../../owned_return_parameter_origin_owner.pgy";
+import "../../owned_formal_rebind_owner.pgy";
+
+func DirectMirReturnedFormalCurrentCapture(ref packet: DirectMirReturnedFormalCurrentPayload,
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref instances: DirectMirRoutineInstanceInventory) -> Option<DirectMirReturnedFormalCurrentIdentities> {
+    if !DirectMirReturnedFormalCurrentSourceReady(packet) ||
+        packet.json_length != StringLength(admitted.routines.source_json) ||
+        !DirectMirRoutineInstanceInventoryReady(instances) { return None; }
+    var rows: Array<DirectMirReturnedFormalCurrentIdentity> = [];
+    var i: Int = 0;
+    while i < ArrayLength(packet.origins.rows) {
+        let row: SelfMirReturnedFormalOriginRow = DirectMirReturnedFormalCurrentRowAt(packet.origins, i);
+        var r: Int = -1; var j: Int = 0;
+        while j < ArrayLength(instances.source_rows) {
+            let signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, j);
+            if signature.source_syntax_id == row.routine_id {
+                if r >= 0 { return None; }
+                r = j;
+            }
+            j = j + 1;
+        }
+        if r < 0 || instances.instance_rows[r] != -1 { return None; }
+        let sig: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, r);
+        var carriage: String = "value"; if row.mode == 2 { carriage = "owner-handle"; }
+        if !sig.valid || sig.kind != "function" || sig.row != instances.source_rows[r] ||
+            sig.source_parameter_offset != 0 || sig.receiver_carriage != "none" ||
+            sig.receiver_owner_row != -1 || sig.receiver_erased || sig.param_count != 1 ||
+            sig.return_type != "Array<Int>" || sig.parameters.source_syntax_ids[0] != row.formal_id ||
+            sig.parameters.type_names[0] != "Array<Int>" || sig.parameters.carriages[0] != carriage { return None; }
+        let global: Int = DirectMirReturnedFormalCurrentWireGlobal(admitted.routines, sig.row, row);
+        if global < 0 { return None; }
+        ArrayPush(rows, DirectMirReturnedFormalCurrentIdentity(r, sig.row, sig.digest, global));
+        i = i + 1;
+    }
+    return Some(DirectMirReturnedFormalCurrentIdentities(rows));
+}
+
+// Match the exact global canonical return row to its one normalized leaf and
+// sole return use in the current sealed plan. Handoff is comparison only.
+func DirectMirReturnedFormalCurrentPlanFromSeal(ref packet: DirectMirReturnedFormalCurrentPayload,
+    ref identities: DirectMirReturnedFormalCurrentIdentities,
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref plan: DirectMirScalarCfgGraphPlan) -> Option<DirectMirReturnedFormalCurrentPlan> {
+    if !DirectMirReturnedFormalCurrentSourceReady(packet) ||
+        packet.json_length != StringLength(admitted.routines.source_json) ||
+        (ArrayLength(packet.origins.rows) > 0 && packet.mir_digest != plan.mir_digest) ||
+        (ArrayLength(packet.origins.rows) > 0 && !DirectMirScalarCfgGraphPlanReady(plan)) ||
+        ArrayLength(identities.rows) != ArrayLength(packet.origins.rows) { return None; }
+    var legacy: Array<Int> = [];
+    if ArrayLength(packet.origins.rows) > 0 {
+        var empty_exits: Array<Int> = [];
+        legacy = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
+        DirectMirOwnedFormalRebindResults(plan, legacy);
+    }
+    var rows: Array<DirectMirReturnedFormalCurrentRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(packet.origins.rows) {
+        let row: SelfMirReturnedFormalOriginRow = DirectMirReturnedFormalCurrentRowAt(packet.origins, i);
+        let r: Int = identities.rows[i].routine_ordinal;
+        let source_row: Int = identities.rows[i].source_row;
+        let sig: Int = identities.rows[i].signature_digest;
+        let global: Int = identities.rows[i].global_row;
+        if r < 0 || r >= ArrayLength(plan.routines.roles) ||
+            DirectMirCurrentBackingRoutineOrdinal(plan, row.routine_id) != r ||
+            plan.routines.source_rows[r] != source_row ||
+            plan.routines.signature_digests[r] != sig || plan.routines.instance_keys[r] != "" ||
+            plan.routines.parameter_counts[r] != 1 || plan.routines.return_types[r] != "Array<Int>" ||
+            plan.routines.receiver_carriages[r] != "none" || plan.routines.receiver_owner_rows[r] != -1 ||
+            plan.routines.receiver_erasures[r] || plan.routines.block_counts[r] != 1 ||
+            plan.routines.operation_counts[r] != 0 ||
+            DirectMirReturnedFormalCurrentWireGlobal(admitted.routines, source_row, row) != global { return None; }
+        let flat: Int = plan.routines.parameter_starts[r];
+        var carriage: String = "value"; if row.mode == 2 { carriage = "owner-handle"; }
+        if flat < 0 || flat >= ArrayLength(plan.routines.parameter_types) ||
+            plan.routines.parameter_types[flat] != "Array<Int>" ||
+            plan.routines.parameter_carriages[flat] != carriage { return None; }
+        let graph: Int = DirectMirCurrentBackingNormalizedGraph(plan.program.expressions, global);
+        if graph < 0 || plan.program.expressions.graph_counts[graph] != 1 ||
+            !DirectMirCurrentBackingGraphUseReady(plan, r, graph, 0) { return None; }
+        let block: Int = plan.routines.block_starts[r];
+        let node: Int = plan.program.expressions.graph_roots[graph];
+        if plan.program.block_return_expression_rows[block] != graph ||
+            plan.block_succ_true[block] >= 0 || plan.block_succ_false[block] >= 0 ||
+            plan.program.expressions.graph_starts[graph] != node ||
+            plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() ||
+            plan.program.expressions.node_types[node] != "Array<Int>" ||
+            plan.program.expressions.node_parameter_ordinals[node] != row.ordinal ||
+            plan.program.expressions.node_lefts[node] != -1 || plan.program.expressions.node_rights[node] != -1 ||
+            DirectMirOwnedResultParameterOrdinal(plan, r) != row.ordinal || legacy[r] != row.ordinal { return None; }
+        ArrayPush(rows, DirectMirReturnedFormalCurrentRow(r, row.routine_id, row.formal_id, flat, row.ordinal,
+            row.mode, row.return_site, row.source_leaf, row.canonical_instruction, global, row.graph_digest,
+            graph, node, sig));
+        i = i + 1;
+    }
+    return Some(DirectMirReturnedFormalCurrentPlan(plan.digest, plan.mir_digest,
+        packet.origins.source_digest, packet.origins.source_receipt_digest, packet.origins.source_graph_count, rows,
+        DirectMirReturnedFormalCurrentPlanDigest(plan.digest, packet.origins.source_receipt_digest, rows)));
+}
+
+
+func DirectMirReturnedFormalCurrentPlanDigest(plan_digest: Int, source_receipt: Int,
+    ref rows: Array<DirectMirReturnedFormalCurrentRow>) -> Int {
+    var hash: Long = DirectMirCfgHashInt(741L, plan_digest);
+    hash = DirectMirCfgHashInt(hash, source_receipt);
+    hash = DirectMirCfgHashInt(hash, ArrayLength(rows));
+    var i: Int = 0;
+    while i < ArrayLength(rows) {
+        hash = DirectMirCfgHashInt(hash, rows[i].routine_ordinal);
+        hash = DirectMirCfgHashInt(hash, rows[i].routine_id);
+        hash = DirectMirCfgHashInt(hash, rows[i].formal_id);
+        hash = DirectMirCfgHashInt(hash, rows[i].flat_parameter);
+        hash = DirectMirCfgHashInt(hash, rows[i].ordinal);
+        hash = DirectMirCfgHashInt(hash, rows[i].mode);
+        hash = DirectMirCfgHashInt(hash, rows[i].return_site);
+        hash = DirectMirCfgHashInt(hash, rows[i].source_leaf);
+        hash = DirectMirCfgHashInt(hash, rows[i].canonical_instruction);
+        hash = DirectMirCfgHashInt(hash, rows[i].global_row);
+        hash = DirectMirCfgHashInt(hash, rows[i].graph_digest);
+        hash = DirectMirCfgHashInt(hash, rows[i].normalized_graph);
+        hash = DirectMirCfgHashInt(hash, rows[i].normalized_node);
+        hash = DirectMirCfgHashInt(hash, rows[i].signature_digest);
+        i = i + 1;
+    }
+    return DirectMirCfgBoundedDigest(hash);
+}
+
+func DirectMirReturnedFormalCurrentCaptureOrDie(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref instances: DirectMirRoutineInstanceInventory) -> Option<DirectMirReturnedFormalCurrentIdentities> {
+    if !IsSome(admitted.current_returned_formal) { return None; }
+    let packet: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);
+    let captured: Option<DirectMirReturnedFormalCurrentIdentities> = DirectMirReturnedFormalCurrentCapture(packet, admitted, instances);
+    if !IsSome(captured) { Die("current returned-formal signature capture rejected"); }
+    return captured;
+}
+
+func DirectMirReturnedFormalCurrentProofOrDie(ref plan: DirectMirScalarCfgGraphPlan,
+    ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref identities: Option<DirectMirReturnedFormalCurrentIdentities>) -> Option<DirectMirReturnedFormalCurrentPlan> {
+    if !IsSome(admitted.current_returned_formal) {
+        if IsSome(identities) { Die("legacy MIR cannot attach returned-formal authority"); }
+        return None;
+    }
+    if !IsSome(identities) { Die("current returned-formal comparison identity missing"); }
+    let packet: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);
+    let captured: DirectMirReturnedFormalCurrentIdentities = UnwrapOption(identities);
+    let joined: Option<DirectMirReturnedFormalCurrentPlan> = DirectMirReturnedFormalCurrentPlanFromSeal(packet, captured, admitted, plan);
+    if !IsSome(joined) { Die("current returned-formal normalized legacy comparison failed"); }
+    let proof: DirectMirReturnedFormalCurrentPlan = UnwrapOption(joined);
+    if proof.plan_digest != plan.digest || proof.mir_digest != plan.mir_digest ||
+        proof.source_digest != packet.origins.source_digest ||
+        proof.source_receipt_digest != packet.origins.source_receipt_digest ||
+        proof.source_graph_count != packet.origins.source_graph_count ||
+        ArrayLength(proof.rows) != ArrayLength(packet.origins.rows) ||
+        proof.receipt_digest != DirectMirReturnedFormalCurrentPlanDigest(plan.digest, proof.source_receipt_digest, proof.rows) {
+        Die("current returned-formal postseal receipt is invalid");
+    }
+    return Some(proof);
+}
+
+// Compare only at the projection boundary. No GraphPlan fields or owning
+// transfers are introduced; raw admitted MIR has no current origin packet.
+func DirectMirReturnedFormalCurrentCompareOrDie(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref identities: Option<DirectMirReturnedFormalCurrentIdentities>,
+    ref plan: DirectMirScalarCfgGraphPlan) -> Void {
+    let proof: Option<DirectMirReturnedFormalCurrentPlan> =
+        DirectMirReturnedFormalCurrentProofOrDie(plan, admitted, identities);
+    if IsSome(admitted.current_returned_formal) != IsSome(proof) {
+        Die("current returned-formal comparison coverage invalid");
+    }
+}

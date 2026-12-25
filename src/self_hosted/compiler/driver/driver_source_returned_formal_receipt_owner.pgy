@@ -1,0 +1,29 @@
+// Source-only paired receipt constructor. Called with just-serialized projection.
+import "driver_rung2_mir_projection_owner.pgy";
+import "../../air/mir_cfg_identity_owner.pgy";
+
+func DriverSourceReturnedFormalReceiptOrDie(ref projection: DriverRung2MirProjection,
+    json: String) -> DirectMirReturnedFormalCurrentPayload {
+    if !IsSome(projection.returned_formal_origins) || json == "" {
+        Die("current source returned-formal receipt is missing");
+    }
+    let origins: SelfMirReturnedFormalOriginProjection = UnwrapOption(projection.returned_formal_origins);
+    // Current outside-scope has no authority to grant; avoid hashing huge
+    // payloads twice just to communicate absence of covered rows.
+    var digest: Int = 0;
+    if ArrayLength(origins.rows) > 0 { digest = DirectMirCfgMirDigest(json); }
+    // The ref projection retains its descriptor. Rebuild compact scalar
+    // rows into fresh storage; do not let its borrowed array escape.
+    var rows: Array<SelfMirReturnedFormalOriginRow> = [];
+    var i: Int = 0;
+    while i < ArrayLength(origins.rows) {
+        ArrayPush(rows, SelfMirReturnedFormalOriginRow(origins.rows[i].routine_id,
+            origins.rows[i].formal_id, origins.rows[i].ordinal, origins.rows[i].mode,
+            origins.rows[i].return_site, origins.rows[i].source_leaf,
+            origins.rows[i].canonical_instruction, origins.rows[i].graph_digest));
+        i = i + 1;
+    }
+    return DirectMirReturnedFormalCurrentPayload(digest, StringLength(json),
+        projection.facts.artifact_node_count, SelfMirReturnedFormalOriginProjection(
+            origins.source_digest, origins.source_receipt_digest, origins.source_graph_count, rows));
+}

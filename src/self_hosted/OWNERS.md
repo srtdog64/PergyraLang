@@ -47,6 +47,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_call_target_owner.pgy` -- Exact physical readonly call-target identity and declared boundary only; no mode-only lifetime grant.
 - `src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy` -- Exact own-formal storage-release obligations and borrowed-call escape policy.
 - `src/self_hosted/semantic/array_storage_release_verdict_owner.pgy` -- Exclusive named storage provenance and source use-after-release refusal.
+- `src/self_hosted/semantic/array_storage_retained_nominal_keep_owner.pgy` -- Exact current-source negative-only retained nominal Array descriptor handoff and subsequent reuse refusal; no move, release, Clone or raw authority.
 - `src/self_hosted/semantic/array_storage_release_provenance_owner.pgy` -- Read-only exact own-formal and literal local provenance; creates no release authority or lifetime ledger.
 - `src/self_hosted/semantic/array_storage_release_call_transition_owner.pgy` -- Ordered non-release call argument transition on the verdict scan's existing escape, retirement, site and returned-formal transfer ledgers; no separate proof inventory.
 - `src/self_hosted/semantic/array_storage_release_binding_owner.pgy` -- The declaration an Array argument or read names.
@@ -3589,6 +3590,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   match-only route that carries the admitted Option ABI. The core appends one
   graph and selects the existing enum or Option match owner by its admitted
   root type; callers cannot reopen the source graph or invent an Option layout.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_int_widening_boundary_owner.pgy`
+  -- final root/use/call completeness followed by optional exact Int-to-Long
+  normalization at local value definitions and routine returns; retains the Int operand and appends the existing
+  verified cast vocabulary. Field/indexed mutations and call arguments do not
+  obtain widening authority from this owner.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_declared_callable_value_admission_owner.pgy`
   -- declared-routine leaf admission by persisted syntax ID, followed by
   display-name and canonical callable-signature cross-seals; it never searches

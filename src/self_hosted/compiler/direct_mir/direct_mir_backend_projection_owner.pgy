@@ -11,6 +11,7 @@ import "../domain_topology_graph_plan_consumer_owner.pgy";
 import "direct_mir_pressure_observation_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 import "../../mir_lower/machine_layer_current_backing_owner.pgy";
+import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../mir_lower/generic_instance_plan_owner.pgy";
 
 func CompileAdmittedDirectMirForTargetObserved(
@@ -133,7 +134,8 @@ func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
     mir_json: String,
     machine_declaration: SelfHostMachineLayerDeclaration,
     target_projection: CompilerTargetProjectionFact,
-    observe_pressure: Bool, ref current_backing: SelfMirRequiredMapBackingProjection
+    observe_pressure: Bool, ref current_backing: SelfMirRequiredMapBackingProjection,
+    ref returned_formal: DirectMirReturnedFormalCurrentPayload
 ) -> CompilerEmissionOutcome {
     DirectMirPressureStage(observe_pressure, "input:start");
     let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> =
@@ -146,6 +148,8 @@ func CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObserved(
     var admitted: MirMachineLayerAdmittedJsonInput =
         UnwrapOption(admitted_opt);
     if !MirMachineLayerAttachCurrentSourceBacking(admitted, current_backing) { Die("verified source backing receipt rejected"); }
+    if DirectMirReturnedFormalCurrentPayloadIsEmpty(returned_formal) { Die("verified source returned-formal receipt missing"); }
+    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, mir_json, returned_formal) { Die("verified source returned-formal receipt rejected"); }
     let emission: CompilerEmissionOutcome =
         CompileAdmittedDirectMirForTargetObserved(
             admitted, target_projection, observe_pressure

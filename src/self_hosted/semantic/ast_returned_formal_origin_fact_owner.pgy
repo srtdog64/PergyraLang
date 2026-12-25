@@ -1,0 +1,77 @@
+// Private source-issued O4 witness. This records an exact return origin,
+// NOT a transfer grant, exclusive caller backing or release permission.
+// The staged owner is called only with a current admitted source bundle.
+import "ast_body_type_bundle_admission_receipt_owner.pgy";
+import "ast_returned_formal_origin_premise_owner.pgy";
+import "ast_statement_type_query_owner.pgy";
+import "ast_declared_runtime_call_identity_owner.pgy";
+import "ast_expression/ast_expression_call_identity_owner.pgy";
+
+struct SemanticAstReturnedFormalOriginRow {
+    let routine_id: Int;
+    let formal_id: Int;
+    let ordinal: Int;
+    let mode: Int;
+    let return_site: Int;
+    let source_leaf: Int;
+}
+struct SemanticAstReturnedFormalOriginFacts {
+    let artifact_digest: Int;
+    let artifact_count: Int;
+    let graph_count: Int;
+    let rows: Array<SemanticAstReturnedFormalOriginRow>;
+}
+
+// A normal, free, synchronous, non-generic Array<Int> -> Array<Int> routine,
+// with precisely one value-return statement and its precise formal leaf.
+// Other routines have no witness; they are not newly rejected or admitted.
+func SemanticAstReturnedFormalOriginAt(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref body: SemanticAstBodyTypeBundle, signature_row: Int
+) -> Option<SemanticAstReturnedFormalOriginRow> {
+    let found: Option<SemanticAstReturnedFormalOriginPremise> =
+        SemanticAstReturnedFormalOriginPremiseAt(artifact, analysis, body.statement_types, signature_row);
+    if !IsSome(found) { return None; }
+    let row: SemanticAstReturnedFormalOriginPremise = UnwrapOption(found);
+    return Some(SemanticAstReturnedFormalOriginRow(row.routine_id, row.formal_id, row.ordinal,
+        row.mode, row.return_site, row.source_leaf));
+}
+
+func SemanticAstReturnedFormalOriginsFromVerifiedSource(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref body: SemanticAstBodyTypeBundle, receipt: SemanticAstBodyTypeBundleAdmissionReceipt
+) -> SemanticAstReturnedFormalOriginFacts {
+    if !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(receipt, artifact, analysis, body) {
+        Die("O4 requires the current source body admission");
+    }
+    var rows: Array<SemanticAstReturnedFormalOriginRow> = [];
+    var index: Int = 0;
+    while index < ArrayLength(analysis.signatures.function_node_ids) {
+        let row: Option<SemanticAstReturnedFormalOriginRow> = SemanticAstReturnedFormalOriginAt(artifact, analysis, body, index);
+        if IsSome(row) { ArrayPush(rows, UnwrapOption(row)); }
+        index = index + 1;
+    }
+    return SemanticAstReturnedFormalOriginFacts(artifact.identity_digest, artifact.count,
+        SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena), rows);
+}
+
+
+// Private consistency check, not a security signature. The expected digest
+// must be captured at the source issuance point before moving admission facts.
+func SemanticAstReturnedFormalOriginFactsDigest(ref facts: SemanticAstReturnedFormalOriginFacts) -> Int {
+    var hash: Long = (facts.artifact_digest as Long) % 15000000L;
+    hash = (hash * 131L + (facts.artifact_count as Long)) % 15000000L;
+    hash = (hash * 131L + (facts.graph_count as Long)) % 15000000L;
+    hash = (hash * 131L + (ArrayLength(facts.rows) as Long)) % 15000000L;
+    var row: Int = 0;
+    while row < ArrayLength(facts.rows) {
+        hash = (hash * 131L + (facts.rows[row].routine_id as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].formal_id as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].ordinal as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].mode as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].return_site as Long)) % 15000000L;
+        hash = (hash * 131L + (facts.rows[row].source_leaf as Long)) % 15000000L;
+        row = row + 1;
+    }
+    return (hash + 1L) as Int;
+}

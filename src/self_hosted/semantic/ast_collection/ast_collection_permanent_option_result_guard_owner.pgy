@@ -1,0 +1,156 @@
+// Narrow negative guard for exact Some(index(call-result Array<String> local)).
+// No new permanent-literal, Clone, or release authority is issued here.
+// Known contradicted native premises are rejected; unresolved other shapes
+// remain separate future work, not evidence that they are safe.
+import "../ast_artifact_verdict_owner.pgy";
+import "../ast_body_verdict_owner.pgy";
+import "../ast_declared_runtime_call_identity_owner.pgy";
+import "../ast_string_formal_borrow_owner.pgy";
+import "../ast_expression/ast_expression_call_identity_owner.pgy";
+import "ast_collection_ownership_identity_owner.pgy";
+
+func SemanticAstPermanentOptionLocalAt(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, function_id: Int, site: Int, node: Int) -> Int {
+    let local_row: Int = SemanticAstScopedLocalBindingRowForGraphLeaf(artifact, analysis.local_bindings,
+        initializers.inferred_type_names, function_id, site, analysis.expression_surfaces.expression_graph, node);
+    if local_row < 0 || local_row >= ArrayLength(initializers.node_ids) ||
+        initializers.verified[local_row] != 1 || initializers.inferred_type_names[local_row] != "Array<String>" ||
+        analysis.local_bindings.binding_indices[local_row] != 0 ||
+        analysis.local_bindings.binding_arities[local_row] != 1 ||
+        analysis.local_bindings.binding_kinds[local_row] != SemanticAstLocalBindingKindNormal() ||
+        initializers.node_ids[local_row] != analysis.local_bindings.node_ids[local_row] ||
+        !TypedAstArenaNodeKindIs(artifact.arena, initializers.node_ids[local_row], TypedAstKindLetStmtTag()) { return -1; }
+    return local_row;
+}
+
+func SemanticAstPermanentOptionLiteralNonliteral(ref surfaces: SemanticAstExpressionSurfaceFacts, root: Int) -> Bool {
+    let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, root);
+    if !literal.ok { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(literal.element_nodes) {
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, literal.element_nodes[i]);
+        if IsSome(kind) && UnwrapOption(kind) != AstExpressionNodeStringLiteral() { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+// The native receipt requires each producer return to be a direct literal
+// or an immutable unaliased literal binding. Detect the precise contrary
+// evidence at local returns; do not infer a negative from an unknown call.
+func SemanticAstPermanentOptionProducerContradiction(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
+    routine: Int) -> Bool {
+    let range: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(analysis.statements, routine);
+    if !range.ok { return false; }
+    var i: Int = range.start;
+    while i < range.end {
+        if analysis.statements.kind_tags[i] == TypedAstKindValueReturnStmtTag() {
+            let site: Int = analysis.statements.node_ids[i];
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAtom());
+            if IsSome(root) {
+                let value: Int = UnwrapOption(root);
+                if SemanticAstPermanentOptionLiteralNonliteral(analysis.expression_surfaces, value) { return true; }
+                let local_row: Int = SemanticAstPermanentOptionLocalAt(artifact, analysis, initializers, routine, site, value);
+                if local_row >= 0 {
+                    let declaration: Int = initializers.node_ids[local_row];
+                    let mode: Option<Int> = TypedAstArenaMode(artifact.arena, declaration);
+                    let birth: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, declaration, AstExpressionLaneValue());
+                    if IsSome(mode) && UnwrapOption(mode) != 0 { return true; }
+                    if IsSome(birth) {
+                        let rhs: Int = UnwrapOption(birth);
+                        if SemanticAstPermanentOptionLiteralNonliteral(analysis.expression_surfaces, rhs) ||
+                            SemanticAstPermanentOptionLocalAt(artifact, analysis, initializers, routine, declaration, rhs) >= 0 { return true; }
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+// Native permanent-element history excludes passing the entire source
+// descriptor to another declared callable, even an apparent reader. A
+// genuine ArrayLength builtin and indexed element reads do not match.
+func SemanticAstPermanentOptionCallerHandoff(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, routine: Int, local_row: Int) -> Bool {
+    var slot: Int = 0;
+    var start: Int = 0;
+    while slot < ArrayLength(analysis.expression_surfaces.expression_graph.roots) {
+        if analysis.expression_surfaces.expression_graph.has_roots[slot] {
+            let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
+            let surface: Int = slot / 3;
+            if analysis.expression_surfaces.function_node_ids[surface] == routine {
+                let site: Int = analysis.expression_surfaces.node_ids[surface];
+                var node: Int = start;
+                while node <= root {
+                    if SemanticAstPermanentOptionLocalAt(artifact, analysis, initializers, routine, site, node) == local_row {
+                        let parent: Int = SemanticAstBorrowedTextConsumer(analysis.expression_surfaces.expression_graph, node, root);
+                        let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(analysis.expression_surfaces.expression_graph, parent);
+                        if edge.ok && edge.argument_node == node &&
+                            IsSome(SemanticAstDeclaredRuntimeCallSignature(analysis.signatures,
+                                analysis.expression_surfaces.expression_graph, edge.call_node)) { return true; }
+                    }
+                    node = node + 1;
+                }
+            }
+            start = root + 1;
+        }
+        slot = slot + 1;
+    }
+    return false;
+}
+
+func SemanticAstPermanentOptionResultGuard(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, ref clone_nodes: Array<Int>) -> SemanticAstBodyVerdict {
+    var i: Int = 0;
+    while i < ArrayLength(analysis.statements.node_ids) {
+        let site: Int = analysis.statements.node_ids[i];
+        let routine: Int = analysis.statements.function_node_ids[i];
+        if analysis.statements.kind_tags[i] == TypedAstKindValueReturnStmtTag() {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAtom());
+            let caller: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, routine);
+            if IsSome(root) && IsSome(caller) && analysis.signatures.return_types[UnwrapOption(caller)] == "Option<String>" {
+                let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph, UnwrapOption(root));
+                if call.ok && ArrayLength(call.argument_nodes) == 1 &&
+                    SemanticAstCollectionOwnershipBuiltinCall(analysis.expression_surfaces.expression_graph, call.call_node, "Some") {
+                    let value: Int = call.argument_nodes[0];
+                    let kind: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph, value);
+                    let base: Option<Int> = SemanticExpressionGraphLeftChild(analysis.expression_surfaces.expression_graph, value);
+                    if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeIndex() && IsSome(base) {
+                        let local_row: Int = SemanticAstPermanentOptionLocalAt(artifact, analysis, initializers, routine, site, UnwrapOption(base));
+                        if local_row >= 0 {
+                            let declaration: Int = initializers.node_ids[local_row];
+                            let birth: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, declaration, AstExpressionLaneValue());
+                            let mode: Option<Int> = TypedAstArenaMode(artifact.arena, declaration);
+                            if IsSome(birth) && IsSome(mode) && UnwrapOption(mode) == 0 {
+                                let producer: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph, UnwrapOption(birth));
+                                if producer.ok {
+                                    let sig: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(analysis.signatures, analysis.expression_surfaces.expression_graph, producer.call_node);
+                                    if IsSome(sig) && analysis.signatures.return_types[UnwrapOption(sig)] == "Array<String>" &&
+                                        analysis.signatures.param_counts[UnwrapOption(sig)] == ArrayLength(producer.argument_nodes) {
+                                        var copied: Bool = false;
+                                        var c: Int = 0;
+                                        while c < ArrayLength(clone_nodes) {
+                                            if clone_nodes[c] == value { copied = true; }
+                                            c = c + 1;
+                                        }
+                                        if !copied && (SemanticAstPermanentOptionProducerContradiction(artifact, analysis, initializers,
+                                                analysis.signatures.function_node_ids[UnwrapOption(sig)]) ||
+                                            SemanticAstPermanentOptionCallerHandoff(artifact, analysis, initializers, routine, local_row)) {
+                                            return SemanticAstBodyVerdictError("borrow_boundary_escape",
+                                                SemanticError2("borrow_boundary_escape", "boundary", "indexed_option_permanent_element_contradiction", "type", "String"), site);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

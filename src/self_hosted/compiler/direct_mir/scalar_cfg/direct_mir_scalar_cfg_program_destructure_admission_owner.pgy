@@ -97,7 +97,7 @@ func DirectMirScalarCfgProgramAppendDestructure(
                 local_instruction, locals, types, wire, local_offset, parameter_types,
                 signature, callables, routine_instances, caller_ordinal, logical_record,
                 payload_free_enum, referenced_enum, use_offset, false, expected, false, -1,
-                false);
+                false, false);
         // The admission may have grown the set before it failed.
         expressions = admission.facts;
         if !admission.valid {
