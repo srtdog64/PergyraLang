@@ -1,5 +1,5 @@
 // prints 4
-// leaves 3/1
+// Fresh payload retires after its final read; no leak is expected.
 func Fresh(n: Int) -> String { return Concat("t", ToString(n)); }
 struct Named { let name: String; let n: Int; }
 struct Box { var last: String; var rows: Array<String>; }

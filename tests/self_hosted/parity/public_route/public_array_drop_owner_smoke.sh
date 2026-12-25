@@ -12,6 +12,8 @@ PYTHON="${PYTHON_BIN:-python3}"
 210	src/self_hosted/semantic/array_storage_call_preservation_owner.pgy
 80	src/self_hosted/semantic/ast_expression/ast_expression_graph_surface_order_owner.pgy
 240	src/self_hosted/semantic/array_storage_release_verdict_owner.pgy
+120	src/self_hosted/semantic/array_storage_release_call_transition_owner.pgy
+40	src/self_hosted/semantic/array_storage_release_provenance_owner.pgy
 110	src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy
 60	src/self_hosted/semantic/array_storage_element_lifetime_owner.pgy
 180	src/self_hosted/compiler/direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy

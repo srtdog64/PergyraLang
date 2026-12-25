@@ -47,6 +47,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_call_target_owner.pgy` -- Exact physical readonly call-target identity and declared boundary only; no mode-only lifetime grant.
 - `src/self_hosted/semantic/array_storage_release_parameter_requirement_owner.pgy` -- Exact own-formal storage-release obligations and borrowed-call escape policy.
 - `src/self_hosted/semantic/array_storage_release_verdict_owner.pgy` -- Exclusive named storage provenance and source use-after-release refusal.
+- `src/self_hosted/semantic/array_storage_release_provenance_owner.pgy` -- Read-only exact own-formal and literal local provenance; creates no release authority or lifetime ledger.
+- `src/self_hosted/semantic/array_storage_release_call_transition_owner.pgy` -- Ordered non-release call argument transition on the verdict scan's existing escape, retirement, site and returned-formal transfer ledgers; no separate proof inventory.
 - `src/self_hosted/semantic/array_storage_release_binding_owner.pgy` -- The declaration an Array argument or read names.
 - `src/self_hosted/semantic/array_storage_deferred_read_owner.pgy` -- Refuses a deferred body that reads an Array a later statement drops or gives to an own parameter.
 - `src/self_hosted/semantic/string_window_extent_proof_owner.pgy` -- String-window extent proof forms P1-P5, P7 and P8 over carried binding identities: one (source, extent) pair is proven, a routine requirement, a record field pair, or unproven.

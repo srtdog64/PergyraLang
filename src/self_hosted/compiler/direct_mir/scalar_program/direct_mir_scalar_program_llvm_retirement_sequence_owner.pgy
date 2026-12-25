@@ -1,0 +1,29 @@
+// LLVM post-value sequencing of already admitted retirements.
+import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
+import "../../owned_expression_temporary_owner.pgy";
+import "../../owned_map_keys_temporary_owner.pgy";
+import "direct_mir_scalar_program_static_text_owner.pgy";
+
+func DirectMirScalarProgramLlvmSequenceRetireInstructions(
+    ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
+    node: Int, kind: Int, retired: Int, start: Int, ref users: Array<Int>,
+    ref argument_rows: Array<Int>, ref values: Array<String>,
+    left: String, right: String, result: String, value: String,
+    node_instructions: String, ref enum_receipt: Option<DirectMirFreshEnumBorrowReceipt>
+) -> String {
+    var retired_edges: Int = retired; if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
+    node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retired, argument_rows, values, start));
+    if IsSome(enum_receipt) && node == expressions.graph_roots[expression_row] {
+        let row: DirectMirFreshEnumBorrowReceipt = UnwrapOption(enum_receipt);
+        if retired != 0 || ArrayLength(argument_rows) != 1 ||
+            argument_rows[0] != row.constructor || row.payload < start || row.payload >= node ||
+            values[row.payload - start] == "" || value == "" {
+            Die("fresh enum borrow LLVM sequencing is invalid");
+        }
+        node_instructions = node_instructions + "  ; pgy.fresh.enum.borrow.retire\n" +
+            DirectMirScalarProgramLlvmTextRelease(values[row.payload - start]);
+    }
+    node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
+    if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
+    return node_instructions;
+}

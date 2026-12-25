@@ -1,0 +1,169 @@
+// Source-only refusal of a discarded direct Array<Int> returned-formal
+// transfer. This is a negative ownership rule: neither an unproved return
+// nor an unproved actual grants permission. The existing source admission
+// and external raw MIR behavior outside this narrow tranche are unchanged.
+import "array_storage_returned_formal_caller_owner.pgy";
+import "ast_body_verdict_owner.pgy";
+
+func SemanticArrayStorageDiscardedFormalLiteralReady(
+    ref graph: SemanticExpressionGraphFacts, root: Int
+) -> Bool {
+    let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(graph, root);
+    if !literal.ok || ArrayLength(literal.element_nodes) == 0 { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(literal.element_nodes) {
+        let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, literal.element_nodes[i]);
+        if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIntegerLiteral() { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+// Exactly two straight-line siblings (literal local then discarded call)
+// followed optionally by a bare return. Reuses the existing typed local
+// owner; there can be no other lexical alias, mutation, transfer or read.
+func SemanticArrayStorageDiscardedFormalLocalReady(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts,
+    ref ownership: SemanticAstCollectionOwnershipVerdict,
+    caller: Int, block: Int, site: Int, surface: Int, actual: Int
+) -> Bool {
+    let binding: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
+        artifact, analysis.local_bindings, initializers.inferred_type_names,
+        analysis.expression_surfaces, surface, actual);
+    if !SemanticArrayStorageReturnedFormalNormalLocal(artifact, analysis, initializers, binding) ||
+        binding.function_node_id != caller ||
+        analysis.local_bindings.scope_node_ids[binding.row] != block ||
+        SemanticArrayStorageReturnedFormalChildOrdinal(artifact, block, binding.declaration_node_id) != 0 ||
+        SemanticArrayStorageReturnedFormalChildOrdinal(artifact, block, site) != 1 { return false; }
+    let count: Int = artifact.arena.child_counts[block];
+    if count != 2 && count != 3 { return false; }
+    if count == 3 {
+        let last: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, 2);
+        if !IsSome(last) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(last), TypedAstKindBareReturnStmtTag()) {
+            return false;
+        }
+    }
+    let literal: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,
+        binding.declaration_node_id, AstExpressionLaneValue());
+    if !IsSome(literal) || !SemanticArrayStorageDiscardedFormalLiteralReady(
+        analysis.expression_surfaces.expression_graph, UnwrapOption(literal)) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(ownership.compiler_clone_expression_node_ids, UnwrapOption(literal)) { return false; }
+    return true;
+}
+
+// One reachable top-level call and optionally its bare return. The first
+// slice does not reason about discarded calls in conditional/loop bodies.
+func SemanticArrayStorageDiscardedSoleCallReady(
+    ref artifact: AstTreeArtifact, block: Int, site: Int
+) -> Bool {
+    if SemanticArrayStorageReturnedFormalChildOrdinal(artifact, block, site) != 0 { return false; }
+    let count: Int = artifact.arena.child_counts[block];
+    if count != 1 && count != 2 { return false; }
+    if count == 2 {
+        let last: Option<Int> = TypedAstArenaChildAt(artifact.arena, block, 1);
+        if !IsSome(last) || !TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(last), TypedAstKindBareReturnStmtTag()) { return false; }
+    }
+    return true;
+}
+
+// An own formal of the caller is already an owning descriptor. The narrow
+// proof permits no earlier statements, later reads or alias across the call.
+func SemanticArrayStorageDiscardedOwnActualReady(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    caller: Int, block: Int, site: Int, actual: Int
+) -> Bool {
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, caller, analysis.expression_surfaces.expression_graph, actual);
+    return formal.ok && formal.mode == 2 && formal.declared_type_name == "Array<Int>" &&
+        SemanticArrayStorageDiscardedSoleCallReady(artifact, block, site);
+}
+
+func SemanticArrayStorageDiscardedReturnedFormalAt(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, ref statement_types: SemanticAstStatementTypeFacts,
+    ref ownership: SemanticAstCollectionOwnershipVerdict, surface: Int
+) -> Bool {
+    if surface < 0 || surface >= ArrayLength(analysis.expression_surfaces.node_ids) ||
+        !analysis.signatures.ok || !analysis.expression_surfaces.ok ||
+        !initializers.ok || !statement_types.ok || !ownership.ok { return false; }
+    let site: Int = analysis.expression_surfaces.node_ids[surface];
+    let caller: Int = analysis.expression_surfaces.function_node_ids[surface];
+    if !TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindBareCallStmtTag()) { return false; }
+    let inferred: Option<String> = SemanticAstStatementTypeForNode(statement_types, site, TypedAstKindBareCallStmtTag(), false);
+    if !IsSome(inferred) || UnwrapOption(inferred) != "Array<Int>" { return false; }
+    let root_opt: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAtom());
+    if !IsSome(root_opt) ||
+        IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneValue())) ||
+        IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAuxiliary())) { return false; }
+    let root: Int = UnwrapOption(root_opt);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(analysis.expression_surfaces.expression_graph, root);
+    if !call.ok || ArrayLength(call.argument_nodes) != 1 || ArrayLength(call.generic_actual_type_names) != 0 { return false; }
+    let kind: Option<Int> = SemanticExpressionGraphCallTargetKind(analysis.expression_surfaces.expression_graph, call.call_node);
+    if !IsSome(kind) || UnwrapOption(kind) != SemanticCallTargetDirect() { return false; }
+    let signature: Option<Int> = SemanticAstDeclaredRuntimeCallSignature(analysis.signatures,
+        analysis.expression_surfaces.expression_graph, call.call_node);
+    if !IsSome(signature) { return false; }
+    let premise: Option<SemanticAstReturnedFormalOriginPremise> =
+        SemanticAstReturnedFormalOriginPremiseAt(artifact, analysis, statement_types, UnwrapOption(signature));
+    if !IsSome(premise) { return false; }
+    let origin: SemanticAstReturnedFormalOriginPremise = UnwrapOption(premise);
+    if origin.ordinal != 0 || origin.routine_id == caller { return false; }
+    let actual: Int = call.argument_nodes[0];
+    let start: Option<Int> = SemanticExpressionGraphRootStartAt(analysis.expression_surfaces.expression_graph,
+        surface * 3 + AstExpressionLaneAtom());
+    let actual_start: Option<Int> = SemanticExpressionGraphSubtreeStart(analysis.expression_surfaces.expression_graph, actual);
+    if !IsSome(start) || UnwrapOption(start) != call.callee_node ||
+        call.call_node != call.callee_node + 1 ||
+        !IsSome(actual_start) || UnwrapOption(actual_start) != call.call_node + 1 ||
+        actual != root - 1 ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(ownership.compiler_clone_expression_node_ids, origin.source_leaf) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(ownership.compiler_clone_expression_node_ids, actual) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(ownership.compiler_clone_expression_node_ids, call.call_node) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(ownership.compiler_clone_expression_node_ids, root) { return false; }
+    let caller_signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, caller);
+    if !IsSome(caller_signature) || caller <= 0 || caller >= artifact.count { return false; }
+    let caller_index: Int = UnwrapOption(caller_signature);
+    if !SemanticAstRuntimeCallableSignatureRowReady(analysis.signatures, caller_index) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, caller, TypedAstKindFuncDeclTag()) ||
+        artifact.arena.modes[caller] < 0 || artifact.arena.modes[caller] == TypedAstModeCallableAsync() ||
+        !analysis.signatures.runtime_callables[caller_index] || analysis.signatures.owner_names[caller_index] != "" ||
+        analysis.signatures.generic_counts[caller_index] != 0 { return false; }
+    let body_id: Int = analysis.signatures.action_contracts.body_node_ids[caller_index];
+    if body_id <= 0 || body_id >= artifact.count { return false; }
+    let body: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, body_id);
+    if !IsSome(body) { return false; }
+    let block: Int = UnwrapOption(body);
+    // A nonempty literal has one independent allocation right, and its
+    // result type is already verified by the direct call's signature.
+    if SemanticArrayStorageDiscardedFormalLiteralReady(analysis.expression_surfaces.expression_graph, actual) {
+        return SemanticArrayStorageDiscardedSoleCallReady(artifact, block, site);
+    }
+    let actual_kind: Option<Int> = SemanticExpressionGraphNodeKind(analysis.expression_surfaces.expression_graph, actual);
+    if !IsSome(actual_kind) || UnwrapOption(actual_kind) != AstExpressionNodeLeaf() ||
+        actual != call.callee_node + 2 { return false; }
+    // Both helpers require exactly one caller occurrence by construction,
+    // using direct siblings and a plain literal or own formal respectively.
+    return SemanticArrayStorageDiscardedFormalLocalReady(artifact, analysis,
+        initializers, ownership, caller, block, site, surface, actual) ||
+        SemanticArrayStorageDiscardedOwnActualReady(artifact, analysis, caller, block, site, actual);
+}
+
+func SemanticArrayStorageDiscardedReturnedFormalVerdict(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref initializers: SemanticAstInitializerTypeFacts, ref statement_types: SemanticAstStatementTypeFacts,
+    ref ownership: SemanticAstCollectionOwnershipVerdict, require_source_body_flow: Bool
+) -> SemanticAstBodyVerdict {
+    if !require_source_body_flow { return SemanticAstBodyVerdictOk(); }
+    var surface: Int = 0;
+    while surface < ArrayLength(analysis.expression_surfaces.node_ids) {
+        if SemanticArrayStorageDiscardedReturnedFormalAt(artifact, analysis, initializers,
+            statement_types, ownership, surface) {
+            return SemanticAstBodyVerdictError("borrow_boundary_escape",
+                "Owned Array transfer result is discarded; bind, return, or explicitly consume the result",
+                analysis.expression_surfaces.node_ids[surface]);
+        }
+        surface = surface + 1;
+    }
+    return SemanticAstBodyVerdictOk();
+}

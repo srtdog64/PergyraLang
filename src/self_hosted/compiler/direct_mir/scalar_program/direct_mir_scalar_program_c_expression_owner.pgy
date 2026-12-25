@@ -1,5 +1,6 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "../../owned_expression_temporary_c_owner.pgy";
+import "direct_mir_scalar_program_c_retirement_sequence_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
@@ -32,6 +33,7 @@ func DirectMirScalarProgramCExpressionValues(
     target: CompilerTargetProjectionFact, ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> Array<String> {
     let start: Int = expressions.graph_starts[expression_row]; let count: Int = expressions.graph_counts[expression_row];
+    let enum_receipt: Option<DirectMirFreshEnumBorrowReceipt> = DirectMirFreshEnumBorrowPlanRowAt(plan, expressions, expression_row, routine);
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     let effects: Array<Bool> = DirectMirScalarProgramCExpressionEffects(expressions, start, start + count);
@@ -56,7 +58,8 @@ func DirectMirScalarProgramCExpressionValues(
             argument_rows = DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
             argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
-        let sequenced: Bool = (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(expressions, effects, start, node, argument_rows); var prelude: String = "";
+        let retires_enum: Bool = IsSome(enum_receipt) && node == expressions.graph_roots[expression_row];
+        let sequenced: Bool = retires_enum || (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(expressions, effects, start, node, argument_rows); var prelude: String = "";
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
             if argument_rows[argument] < start || argument_rows[argument] >= node { Die("direct MIR scalar C n-ary operand is invalid"); }
@@ -204,15 +207,9 @@ func DirectMirScalarProgramCExpressionValues(
         if retire[node - start] == 2 && kind == DirectMirScalarProgramExprRuntimeValueCall() {
             // The append copies its text; the fresh text is freed after the call returns.
             value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; " + DirectMirScalarProgramCTextRelease("pgy_appended_text") + "; })";
-        } else if retire[node - start] > 0 &&
-            kind != DirectMirScalarProgramExprArrayStringPushOwned() && !DirectMirOwnedStringOperandsRetireInline(kind) {
-            var right_value: String = right; if right_value == "" { right_value = "NULL"; }
-            var region_argument: String = ""; if kind == DirectMirScalarProgramExprRegionConcatString() { region_argument = "&__pgy_region, "; }
-            value =DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
-                right_value + ", " + ToString(retire[node - start]) + ")";
         }
-        if kind == DirectMirScalarProgramExprArrayStringLength() { value = DirectMirOwnedMapKeysLengthCValue(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, value); }
-        if prelude != "" { value = Concat("({ ", Concat(prelude, Concat(DirectMirOwnedCallRetiringCValue(kind, node, expressions.node_types[node], retire[node - start], value), "; })"))); }
+        value = DirectMirScalarProgramCSequenceRetireValue(expressions, expression_row, node, kind,
+            retire[node - start], users, argument_rows, arguments, left, right, prelude, value, retires_enum, enum_receipt);
         ArrayPush(values, DirectMirScalarProgramCSharedValueTake(shared_texts, shared_rows, start, node, value));
         node = node + 1;
     }

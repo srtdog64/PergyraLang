@@ -1,0 +1,68 @@
+// Pure typed O4 premise for the pre-final body release owner. This issues
+// no final-admission receipt. The admitted O4 publication owner can consume
+// the same premise after its current source body receipt passes.
+import "ast_body_flow_calculus_owner.pgy";
+import "ast_statement_type_query_owner.pgy";
+import "ast_declared_runtime_call_identity_owner.pgy";
+import "ast_expression/ast_expression_call_identity_owner.pgy";
+
+struct SemanticAstReturnedFormalOriginPremise {
+    let routine_id: Int;
+    let formal_id: Int;
+    let ordinal: Int;
+    let mode: Int;
+    let return_site: Int;
+    let source_leaf: Int;
+}
+func SemanticAstReturnedFormalOriginPremiseAt(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref statement_types: SemanticAstStatementTypeFacts, signature_row: Int
+) -> Option<SemanticAstReturnedFormalOriginPremise> {
+    if !statement_types.ok || !analysis.signatures.ok || !analysis.expression_surfaces.ok ||
+        !SemanticAstRuntimeCallableSignatureRowReady(analysis.signatures, signature_row) { return None; }
+    let routine: Int = analysis.signatures.function_node_ids[signature_row];
+    if routine <= 0 || routine >= artifact.count ||
+        !TypedAstArenaNodeKindIs(artifact.arena, routine, TypedAstKindFuncDeclTag()) ||
+        artifact.arena.modes[routine] < 0 || artifact.arena.modes[routine] == TypedAstModeCallableAsync() ||
+        !analysis.signatures.runtime_callables[signature_row] ||
+        analysis.signatures.owner_names[signature_row] != "" ||
+        analysis.signatures.generic_counts[signature_row] != 0 ||
+        analysis.signatures.receiver_source_param_offsets[signature_row] != 0 ||
+        analysis.signatures.param_counts[signature_row] != 1 ||
+        analysis.signatures.return_types[signature_row] != "Array<Int>" { return None; }
+    let parameter: Int = analysis.signatures.param_starts[signature_row];
+    let formal_id: Int = analysis.signatures.param_node_ids[parameter];
+    let mode: Int = analysis.signatures.param_modes[parameter];
+    if formal_id <= 0 || formal_id >= artifact.count ||
+        analysis.signatures.param_types[parameter] != "Array<Int>" ||
+        (mode != 0 && mode != 2) { return None; }
+    let body_id: Int = analysis.signatures.action_contracts.body_node_ids[signature_row];
+    if body_id <= 0 || body_id >= artifact.count { return None; }
+    let block: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, body_id);
+    if !IsSome(block) || artifact.arena.child_counts[UnwrapOption(block)] != 1 { return None; }
+    let statement: Option<Int> = TypedAstArenaChildAt(artifact.arena, UnwrapOption(block), 0);
+    if !IsSome(statement) { return None; }
+    let site: Int = UnwrapOption(statement);
+    if !TypedAstArenaNodeKindIs(artifact.arena, site, TypedAstKindValueReturnStmtTag()) { return None; }
+    let expected: Option<String> = SemanticAstStatementTypeForNode(statement_types, site, TypedAstKindValueReturnStmtTag(), true);
+    let inferred: Option<String> = SemanticAstStatementTypeForNode(statement_types, site, TypedAstKindValueReturnStmtTag(), false);
+    if !IsSome(expected) || !IsSome(inferred) || UnwrapOption(expected) != "Array<Int>" ||
+        UnwrapOption(inferred) != "Array<Int>" { return None; }
+    let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(analysis.expression_surfaces, site);
+    if !IsSome(surface) { return None; }
+    let surface_row: Int = UnwrapOption(surface);
+    let owner: Option<Int> = SemanticAstExpressionFunctionNodeAt(analysis.expression_surfaces, analysis.signatures, surface_row);
+    if !IsSome(owner) || UnwrapOption(owner) != routine { return None; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAtom());
+    if !IsSome(root) { return None; }
+    let leaf: Int = UnwrapOption(root);
+    let start: Option<Int> = SemanticExpressionGraphRootStartAt(analysis.expression_surfaces.expression_graph, surface_row * 3 + AstExpressionLaneAtom());
+    if !IsSome(start) || UnwrapOption(start) != leaf ||
+        IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneValue())) ||
+        IsSome(SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces, site, AstExpressionLaneAuxiliary())) { return None; }
+    let formal: SemanticAstCollectionFormalStorageIdentity = SemanticAstCollectionSourceFormalIdentity(
+        analysis.signatures, routine, analysis.expression_surfaces.expression_graph, leaf);
+    if !formal.ok || formal.signature_row != signature_row || formal.syntax_id != formal_id ||
+        formal.ordinal != 0 || formal.mode != mode || formal.declared_type_name != "Array<Int>" { return None; }
+    return Some(SemanticAstReturnedFormalOriginPremise(routine, formal_id, 0, mode, site, leaf));
+}

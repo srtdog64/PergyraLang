@@ -47,7 +47,7 @@ jobs:
     # contract tail. Run 35450651010 then proved that all 28 tests still exceed
     # one 30-minute job, so this mandatory job owns the 24-step core shard and
     # the independent job below owns the four self-host contract steps.
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
 

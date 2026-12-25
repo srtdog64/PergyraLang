@@ -592,6 +592,7 @@ require_max_lines "src/self_hosted/semantic/ast_body_verdict_owner.pgy" 600
 require_max_lines \
     "src/self_hosted/compiler/driver/driver_rung2_enum_payload_variant_admission_owner.pgy" 45
 require_max_lines "src/self_hosted/compiler/driver/driver_rung2_owner.pgy" 525
+require_max_lines "src/self_hosted/compiler/driver/driver_rung2_legacy_kept_collection_guard_owner.pgy" 220
 require_max_lines "src/self_hosted/compiler/canonical_mir_execution_owner.pgy" 140
 require_max_lines \
     "tests/self_hosted/parity/driver/driver_rung2_analysis_admission_owner.sh" 130

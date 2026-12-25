@@ -1,6 +1,7 @@
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
+import "direct_mir_scalar_program_llvm_retirement_sequence_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
 // LLVM expression projection from the sealed scalar-program expression arena.
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
@@ -51,6 +52,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
 ) -> DirectMirScalarProgramLlvmExpression {
     let start: Int = expressions.graph_starts[expression_row];
     let count: Int = expressions.graph_counts[expression_row];
+    let enum_receipt: Option<DirectMirFreshEnumBorrowReceipt> = DirectMirFreshEnumBorrowPlanRowAt(plan, expressions, expression_row, routine);
     let users: Array<Int> = DirectMirExpressionUseCounts(expressions, start, start + count);
     let retire: Array<Int> = DirectMirOwnedExpressionRetiringEdges(plan, expressions, expression_row, users);
     var chunks: Array<String> = [];
@@ -404,10 +406,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         }
             }
         }
-        var retired_edges: Int = retire[node - start]; if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
-        node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retire[node - start], argument_rows, values, start));
-        node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
-        if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
+        node_instructions = DirectMirScalarProgramLlvmSequenceRetireInstructions(expressions, expression_row, node, kind,
+            retire[node - start], start, users, argument_rows, values, left, right, result, value, node_instructions, enum_receipt);
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;
     }

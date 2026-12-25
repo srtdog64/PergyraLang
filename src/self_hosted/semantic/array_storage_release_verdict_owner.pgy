@@ -8,42 +8,26 @@ import "ast_assignment_type_fact_owner.pgy";
 import "ast_signature_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_array_literal_owner.pgy";
 import "array_storage_release_parameter_requirement_owner.pgy";
-
-func SemanticArrayStorageOwnFormal(ref signatures: SemanticAstFunctionSignatureFacts,
-    binding: Int, function_id: Int) -> Bool {
-    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
-    if !IsSome(signature) { return false; }
-    let row: Int = UnwrapOption(signature);
-    var param: Int = signatures.param_starts[row];
-    let end: Int = param + signatures.param_counts[row];
-    while param < end {
-        if signatures.param_node_ids[param] == binding { return signatures.param_modes[param] == 2; }
-        param = param + 1;
-    }
-    return false;
-}
-
-func SemanticArrayStorageLocalFresh(ref artifact: AstTreeArtifact,
-    ref analysis: SemanticAstArtifactAnalysis, ref inferred: Array<String>,
-    surface: Int, argument: Int) -> Bool {
-    let binding_fact: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
-        artifact, analysis.local_bindings, inferred, analysis.expression_surfaces, surface, argument);
-    if !binding_fact.ok { return false; }
-    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,
-        binding_fact.declaration_node_id, AstExpressionLaneValue());
-    if !IsSome(root) { return false; }
-    // Populated literals end at an ArrayElement chain rather than at the
-    // ArrayLiteral base node.  The canonical view owns that topology walk.
-    // General call results stay unproved until return ownership is carried.
-    return SemanticArrayLiteralViewFromGraph(
-        analysis.expression_surfaces.expression_graph, UnwrapOption(root)).ok;
-}
+import "array_storage_returned_formal_caller_owner.pgy";
+import "array_storage_discarded_returned_formal_owner.pgy";
+import "array_storage_shallow_own_reader_owner.pgy";
+import "array_storage_release_provenance_owner.pgy";
+import "array_storage_release_call_transition_owner.pgy";
 
 func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
     analysis: SemanticAstArtifactAnalysis, ref initializers: SemanticAstInitializerTypeFacts,
     ref leaf_types: Array<String>, ref assignments: SemanticAstAssignmentTypeFacts,
     ref statement_types: SemanticAstStatementTypeFacts,
-    ref exhaustive: Array<Int>, ref order: SemanticExpressionGraphSurfaceOrder) -> SemanticAstBodyVerdict {
+    ref exhaustive: Array<Int>, ref order: SemanticExpressionGraphSurfaceOrder,
+    ref collection_ownership: SemanticAstCollectionOwnershipVerdict,
+    require_source_body_flow: Bool) -> SemanticAstBodyVerdict {
+    // Discarded transfers have no ArrayDrop syntax at all. Check the
+    // current-source negative receipt before the release-only fast exit.
+    let discarded: SemanticAstBodyVerdict = SemanticArrayStorageDiscardedReturnedFormalVerdict(
+        artifact, analysis, initializers, statement_types, collection_ownership, require_source_body_flow);
+    if !discarded.ok { return discarded; }
+    let shallow: SemanticAstBodyVerdict = SemanticArrayStorageShallowOwnReaderVerdict(artifact, analysis, initializers, statement_types, collection_ownership, require_source_body_flow);
+    if !shallow.ok { return shallow; }
     let graph: SemanticExpressionGraphFacts = analysis.expression_surfaces.expression_graph;
     let roots: SemanticCallSpineRoots = SemanticCallSpineRootsFromGraph(graph);
     if !roots.ok { return SemanticAstBodyVerdictError("ast_artifact_invalid", "ArrayDrop call identity is missing", -1); }
@@ -54,6 +38,16 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
         probe = probe + 1;
     }
     if !required { return SemanticAstBodyVerdictOk(); }
+    // Source-only exact movement receipts. External MIR and out-of-scope
+    // source retain the original literal/own-formal release rule.
+    let returned_origins: SemanticArrayStorageReturnedFormalCallerPlan =
+        SemanticArrayStorageReturnedFormalCallerPlanFromSource(artifact, analysis,
+            initializers, statement_types, collection_ownership, require_source_body_flow);
+    if !returned_origins.ok {
+        return SemanticAstBodyVerdictError("ast_artifact_invalid", "ArrayDrop returned-formal caller identities are contradictory", -1);
+    }
+    var observed_transfers: HashMap<String, Int> = MapNew();
+    var observed_drops: HashMap<String, Int> = MapNew();
     let preserving_formals: HashMap<String, Int> = SemanticArrayStoragePreservingFormals(artifact, analysis, order);
     let requirements: HashMap<String, Int> = SemanticArrayStorageReleaseParameterRequirements(
         analysis.signatures, analysis.expression_surfaces, roots);
@@ -116,7 +110,6 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
                 if graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() {
                     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, roots.root_nodes[node]);
                     if call.ok && call.call_node == node {
-                        let target: String = graph.arena.call_target_names[node];
                         if SemanticAstCollectionOwnershipBuiltinCall(graph, node, "ArrayDrop") {
                             if ArrayLength(call.argument_nodes) != 1 { return SemanticAstBodyVerdictError("call_arity_mismatch", "ArrayDrop requires one argument", syntax_id); }
                             let argument: Int = call.argument_nodes[0];
@@ -150,9 +143,31 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
                             if MapHas(escaped, key) {
                                 return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop cannot release an aliased or escaped descriptor", syntax_id);
                             }
+                            // The callee's return origin is insufficient. Only a
+                            // recorded, exact earlier movement of its literal source
+                            // authorizes the destination's separate cleanup here.
+                            var returned_row: Int = -1;
+                            let drop_key: String = ToString(syntax_id);
+                            if MapHas(returned_origins.drop_rows, drop_key) {
+                                returned_row = MapGet(returned_origins.drop_rows, drop_key);
+                                let transfer: SemanticArrayStorageReturnedFormalCallerRow =
+                                    SemanticArrayStorageReturnedFormalCallerRowAt(returned_origins, returned_row);
+                                let source_key: String = ToString(transfer.source_binding);
+                                if transfer.caller != function_id || transfer.block != UnwrapOption(block) ||
+                                    transfer.destination_binding != binding || transfer.drop_site != syntax_id ||
+                                    transfer.drop_leaf != argument || slot % 3 != AstExpressionLaneAtom() ||
+                                    !MapHas(observed_transfers, key) || MapGet(observed_transfers, key) != returned_row ||
+                                    MapHas(observed_drops, key) || !MapHas(retired, source_key) ||
+                                    MapGet(retired, source_key) != transfer.block ||
+                                    !MapHas(release_sites, source_key) ||
+                                    MapGet(release_sites, source_key) != transfer.destination_binding {
+                                    return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop returned-formal movement receipt is missing or stale", syntax_id);
+                                }
+                            }
                             if !SemanticArrayStorageLocalFresh(artifact, analysis,
                                     initializers.inferred_type_names, surface, argument) &&
-                                !SemanticArrayStorageOwnFormal(analysis.signatures, binding, function_id) {
+                                !SemanticArrayStorageOwnFormal(analysis.signatures, binding, function_id) &&
+                                returned_row < 0 {
                                 return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop storage provenance is unproved; require a literal or own formal", syntax_id);
                             }
                             if !IsSome(element) || !SemanticArrayStoragePlainElement(UnwrapOption(element),
@@ -181,53 +196,14 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
                             }
                             MapSet(retired, key, UnwrapOption(block));
                             MapSet(release_sites, key, syntax_id);
+                            if returned_row >= 0 { MapSet(observed_drops, key, returned_row); }
                         } else {
-                            let constructor: Bool = IsSome(SemanticAstNominalConstructorIndexForName(analysis.constructors, target)) ||
-                                target == "Some" || target == "Ok" || target == "Err" || MapHas(qualified_variants, target);
-                            var arg: Int = 0;
-                            while arg < ArrayLength(call.argument_nodes) {
-                                let binding: Int = SemanticArrayStorageBinding(artifact, analysis, initializers.inferred_type_names,
-                                    surface, call.argument_nodes[arg]);
-                                let parameter_node: Int = SemanticArrayStorageOwnParameterTarget(analysis.signatures, graph, node, arg);
-                                let key: String = ToString(binding);
-                                if binding > 0 && parameter_node > 0 {
-                                    // One call may not transfer a binding while
-                                    // another argument still carries its descriptor.
-                                    var other: Int = 0;
-                                    while other < ArrayLength(call.argument_nodes) {
-                                        if other != arg && SemanticArrayStorageBinding(artifact, analysis,
-                                            initializers.inferred_type_names, surface, call.argument_nodes[other]) == binding {
-                                            return SemanticAstBodyVerdictError("move_from_released",
-                                                "ArrayDrop: own transfer duplicates a binding in one call", syntax_id);
-                                        }
-                                        other = other + 1;
-                                    }
-                                }
-                                if binding > 0 && parameter_node > 0 && MapHas(retired, key) &&
-                                    syntax_id > MapGet(release_sites, key) &&
-                                    SemanticAstExpressionScopeVisible(artifact.arena, MapGet(retired, key), syntax_id) {
-                                    return SemanticAstBodyVerdictError("move_from_released", "ArrayDrop: binding was moved or released before own transfer", syntax_id);
-                                }
-                                if parameter_node > 0 && MapHas(requirements, ToString(parameter_node)) &&
-                                    (binding <= 0 || MapHas(escaped, key) || (!SemanticArrayStorageLocalFresh(artifact, analysis,
-                                        initializers.inferred_type_names, surface, call.argument_nodes[arg]) &&
-                                        !SemanticArrayStorageOwnFormal(analysis.signatures, binding, function_id))) {
-                                    return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop release obligation requires exclusive storage through own-formal forwarding", syntax_id);
-                                }
-                                if binding > 0 && (constructor || SemanticArrayStorageCallArgumentEscapes(
-                                    analysis.signatures, graph, node, arg, analysis.constructors, analysis.enums, preserving_formals) ||
-                                    ((target == "ArrayPush" || target == "ArraySet" ||
-                                    target == "ArrayPushOwned" || target == "ListPush" || target == "MapSet" || target == "QueuePush") && arg > 0)) {
-                                    MapSet(escaped, key, syntax_id);
-                                }
-                                if binding > 0 && parameter_node > 0 {
-                                    let block: Option<Int> = SemanticAstEnclosingBlockNode(artifact.arena, syntax_id);
-                                    if !IsSome(block) { return SemanticAstBodyVerdictError("ast_artifact_invalid", "ArrayDrop owned argument block is missing", syntax_id); }
-                                    MapSet(retired, key, UnwrapOption(block));
-                                    MapSet(release_sites, key, syntax_id);
-                                }
-                                arg = arg + 1;
-                            }
+                            let transition: SemanticAstBodyVerdict = SemanticArrayStorageReleaseCallTransition(
+                                artifact, analysis, initializers, graph, call, returned_origins,
+                                qualified_variants, requirements, preserving_formals,
+                                retired, release_sites, escaped, observed_transfers,
+                                slot, surface, node, syntax_id, function_id);
+                            if !transition.ok { return transition; }
                         }
                     }
                 }
@@ -235,6 +211,13 @@ func SemanticArrayStorageReleaseVerdict(artifact: AstTreeArtifact,
             }
         }
         slot = slot + 1;
+    }
+    // Each carried current-source row must have exactly one observed source
+    // retirement and exactly one destination release. A row is not an
+    // exemption if the original ordered scan could not see both sites.
+    if MapSize(observed_transfers) != ArrayLength(returned_origins.rows) ||
+        MapSize(observed_drops) != ArrayLength(returned_origins.rows) {
+        return SemanticAstBodyVerdictError("borrow_boundary_escape", "ArrayDrop returned-formal movement/release receipt is incomplete", -1);
     }
     return SemanticArrayStorageDeferredReadVerdict(artifact, analysis, initializers.inferred_type_names, leaf_types, release_sites);
 }
