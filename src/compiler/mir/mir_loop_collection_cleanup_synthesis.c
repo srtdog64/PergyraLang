@@ -50,7 +50,7 @@ static bool scalar_slice_origin(const MIRJsonExpressionGraph *g, int root,
 }
 
 static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
-    const char *value, const char *type, const bool *region, bool scalar_map)
+    const char *value, const char *type, const bool *region, bool scalar_map, bool transfers)
 {
     ScalarView *views = calloc(scalar_map ? 1 : r->source_local_type_count + 1, sizeof(*views));
     if (views == NULL) return false;
@@ -82,6 +82,8 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
             for (size_t v = 0; v < count; v++) relevant |= uses_value(inst, views[v].value);
             if (!relevant) continue;
             if (!region[b] || mir_instruction_source_is_defer_stmt(inst)) { valid = false; break; }
+            /* The producer proof checks every reachable return separately. */
+            if (transfers && inst->kind == MIR_INST_RETURN) continue;
             ASTNode *roots[2];
             if (!mir_instruction_evaluation_roots(r, inst, roots)) { valid = false; break; }
             bool *seen = calloc(count, sizeof(*seen));
@@ -124,6 +126,106 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
         }
     }
     free(views);
+    return valid;
+}
+
+static bool map_local_init(const MIRInstruction *def)
+{
+    return def && def->ast && def->ast->type == AST_LET_DECL &&
+        !ast_let_is_alias(def->ast) && ast_node_stable_id(def->ast) == def->binding_syntax_id &&
+        ast_let_initializer(def->ast) == def->expr0 && def->expr0 && def->expr0->type == AST_CALL;
+}
+
+static bool map_new(const MIRInstruction *def)
+{
+    return mir_checked_stdlib_call(def->expr0) && ast_call_arg_count(def->expr0) == 0 &&
+        ast_identifier_name(ast_call_callee(def->expr0)) &&
+        strcmp(ast_identifier_name(ast_call_callee(def->expr0)), "MapNew") == 0;
+}
+
+static const MIRRoutine *map_function(const MIRRoutine *r, const ASTNode *call, const char *type)
+{
+    const MIRRoutine *fn = mir_direct_callee(r, call);
+    if (!fn || !fn->ast || fn->ast->type != AST_FUNC_DECL || fn->ast->is_async_decl ||
+        fn->kind != MIR_SCOPE_FUNCTION || !fn->has_signature || fn->generic_param_count ||
+        fn->owner_name || fn->is_action_like || fn->used_non_cfg_body_fallback ||
+        fn->param_count != ast_call_arg_count(call) || !fn->return_type_name ||
+        strcmp(fn->return_type_name, type) || !fn->hir_routine || !fn->hir_routine->has_cfg ||
+        !r->program->has_function_param_flow_facts || !mir_validate_function_param_flow_summaries(fn, NULL))
+        return NULL;
+    return fn;
+}
+
+/* A return-escape bit alone doesn't imply identity. A forwarding body must
+ * consist solely of returning this exact formal, with no other effects. */
+static uint32_t returned_map_binding(const MIRRoutine *r, const ASTNode *expr, const char *type)
+{
+    if (expr && expr->type == AST_CALL) {
+        const MIRRoutine *fn = map_function(r, expr, type);
+        if (!fn || fn->param_count != 1 || !fn->param_type_names || !fn->param_type_names[0] ||
+            strcmp(fn->param_type_names[0], type) || !fn->param_abi_facts ||
+            fn->param_abi_facts[0].carriage != MIR_PARAM_CARRIAGE_VALUE ||
+            fn->param_abi_facts[0].resource_kind != MIR_PARAM_RESOURCE_NONE ||
+            fn->function_param_flow_summary_count != 1 ||
+            fn->function_param_flow_summaries[0].mask != SLOT_PARAM_SUMMARY_RETURN_ESCAPE ||
+            fn->block_count != 1 || !fn->blocks || fn->blocks[0].instruction_count != 1 ||
+            !fn->blocks[0].instructions) return 0;
+        const MIRInstruction *ret = &fn->blocks[0].instructions[0];
+        FuncParam *param = mir_routine_param(fn, 0);
+        if (!param || ret->kind != MIR_INST_RETURN || !ret->expr0 ||
+            ret->expr0->type != AST_IDENTIFIER || !ast_func_param_stable_id(param) ||
+            ast_identifier_binding_syntax_id(ret->expr0) != ast_func_param_stable_id(param)) return 0;
+        expr = ast_call_argument(expr, 0);
+    }
+    return expr && expr->type == AST_IDENTIFIER ? ast_identifier_binding_syntax_id(expr) : 0;
+}
+
+/* Transfer retirement only when every normal exit carries one dominating
+ * independent allocation. Recheck the producer on validation, even if the
+ * caller precedes it in the routine inventory. */
+static bool fresh_map_result(const MIRRoutine *r, const ASTNode *call, const char *type)
+{
+    const MIRRoutine *fn = map_function(r, call, type);
+    if (!fn || !fn->blocks || fn->block_count > fn->block_capacity ||
+        fn->hir_routine->cfg.block_count > fn->block_count ||
+        !hir_cfg_execution_current(fn->hir_routine)) return false;
+    uint32_t binding = 0;
+    for (size_t b = 0; b < fn->block_count; b++) {
+        const MIRBasicBlock *block = &fn->blocks[b];
+        if (!block->is_reachable) continue;
+        if (block->instruction_count > block->instruction_capacity ||
+            (block->instruction_count && !block->instructions)) return false;
+        for (size_t i = 0; i < block->instruction_count; i++) {
+            const MIRInstruction *inst = &block->instructions[i];
+            if (inst->use_count > inst->use_capacity || (inst->use_count && !inst->uses)) return false;
+            if (inst->kind != MIR_INST_RETURN) continue;
+            uint32_t result = returned_map_binding(fn, inst->expr0, type);
+            if (!result || (binding && result != binding)) return false;
+            binding = result;
+        }
+    }
+    size_t birth = SIZE_MAX;
+    const MIRInstruction *def = unique_definition(fn, binding, &birth);
+    if (!map_local_init(def) || !map_new(def) || !def->abi_type_name || !def->result_name ||
+        strcmp(def->abi_type_name, type) || birth >= fn->hir_routine->cfg.block_count ||
+        !fn->blocks[birth].is_reachable) return false;
+    bool *region = calloc(fn->block_count, sizeof(*region));
+    if (!region) return false;
+    bool valid = true;
+    for (size_t b = 0; b < fn->block_count && valid; b++) {
+        const MIRBasicBlock *block = &fn->blocks[b];
+        if (!block->is_reachable) continue;
+        region[b] = mir_loop_cleanup_dominates(fn->hir_routine, birth, b);
+        for (size_t i = 0; i < block->instruction_count; i++) {
+            const MIRInstruction *inst = &block->instructions[i];
+            if (inst->kind == MIR_INST_RETURN && (!region[b] || !uses_value(inst, def->result_name)))
+                valid = false;
+            if (inst->kind == MIR_INST_CLEANUP_EDGE && inst->binding_syntax_id == binding)
+                valid = false;
+        }
+    }
+    valid = valid && scalar_private_uses(fn, binding, def->result_name, type, region, true, true);
+    free(region);
     return valid;
 }
 
@@ -249,20 +351,18 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         if (runtime != NULL) {
             if (definition->abi_type_name == NULL ||
                 strcmp(definition->abi_type_name, local->type_name) != 0) continue;
-            MIRJsonExpressionGraph graph = {0};
-            int root = mir_json_expression_graph_build_for_routine(&graph, definition->expr0, r);
-            const MIRJsonExpressionGraphNode *init = root >= 0 ? &graph.nodes[root] : NULL;
-            bool fresh = init && (strcmp(init->kind, "array_literal") == 0 ||
-                                  strcmp(init->kind, "array_element") == 0);
-            if (scalar_map)
-                fresh = init && definition->ast && definition->ast->type == AST_LET_DECL &&
-                    !ast_let_is_alias(definition->ast) &&
-                    ast_node_stable_id(definition->ast) == binding &&
-                    ast_let_initializer(definition->ast) == definition->expr0 &&
-                    strcmp(init->kind, "call") == 0 && init->checked_stdlib_call &&
-                    strcmp(init->call_target_name, "MapNew") == 0 &&
-                    ast_call_arg_count(definition->expr0) == 0;
-            mir_json_expression_graph_dispose(&graph);
+            bool fresh;
+            if (scalar_map) {
+                fresh = map_local_init(definition) && (map_new(definition) ||
+                    fresh_map_result(r, definition->expr0, local->type_name));
+            } else {
+                MIRJsonExpressionGraph graph = {0};
+                int root = mir_json_expression_graph_build_for_routine(&graph, definition->expr0, r);
+                const MIRJsonExpressionGraphNode *init = root >= 0 ? &graph.nodes[root] : NULL;
+                fresh = init && (strcmp(init->kind, "array_literal") == 0 ||
+                                 strcmp(init->kind, "array_element") == 0);
+                mir_json_expression_graph_dispose(&graph);
+            }
             if (!fresh) continue;
         }
         size_t header = SIZE_MAX;
@@ -310,7 +410,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         uint32_t kind = 0;
         bool valid = true;
         bool private = runtime != NULL
-            ? scalar_private_uses(r, binding, value, local->type_name, region, scalar_map)
+            ? scalar_private_uses(r, binding, value, local->type_name, region, scalar_map, false)
             : mir_loop_cleanup_private_uses(r, binding, value, region,
                 fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS, &kind);
         if (runtime != NULL) kind = 3;

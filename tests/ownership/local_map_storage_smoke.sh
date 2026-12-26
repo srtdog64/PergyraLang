@@ -24,4 +24,5 @@ check() {
     done
 }
 check tests/ownership/local_map_storage.pgy "LOCAL MAP PASS iterations=1000"
+check tests/ownership/local_map_escape.pgy "MAP ESCAPE PASS"
 echo "[local-map] C and LLVM output + ASan/UBSan/LSan PASS ($work)"

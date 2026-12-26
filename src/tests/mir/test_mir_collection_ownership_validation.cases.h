@@ -599,4 +599,42 @@ test_mir_collection_ownership_validation(void)
         }
         mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
     }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Pass(x:HashMap<Int,Int>)->HashMap<Int,Int>{return x;}"
+            "func Make(f:Bool)->HashMap<Int,Int>{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);if f{return m;}return Pass(m);}"
+            "func GetPassed(x:HashMap<Int,Int>)->Int{let alias:HashMap<Int,Int> = Pass(x);"
+            "return MapGet(alias,1);}"
+            "func Main()->Int{let fresh:HashMap<Int,Int> = Make(false);return MapGet(fresh,1);}",
+            &hir, &rir, &mir);
+        MIRRoutine *main_fn = lowered ? find_mir_routine_mut(mir, "Main", MIR_SCOPE_FUNCTION) : NULL;
+        MIRRoutine *pass = lowered ? find_mir_routine_mut(mir, "Pass", MIR_SCOPE_FUNCTION) : NULL;
+        size_t caller = 0, other = 0;
+        for (size_t r = 0; lowered && r < mir->routine_count; r++) {
+            MIRRoutine *fn = &mir->routines[r];
+            for (size_t b = 0; b < fn->block_count; b++)
+                for (size_t i = 0; i < fn->blocks[b].instruction_count; i++)
+                    if (fn->blocks[b].instructions[i].collection_cleanup_kind == 3) {
+                        if (fn == main_fn) caller++;
+                        else other++;
+                    }
+        }
+        bool valid = pass && caller == 1 && !other && mir_validate(mir, NULL) &&
+            pass->function_param_flow_summary_count == 1;
+        TEST("MIR transfers fresh map retirement to one caller and never retires a returned formal");
+        EXPECT(valid);
+        if (valid) {
+            unsigned mask = pass->function_param_flow_summaries[0].mask;
+            pass->function_param_flow_summaries[0].mask = 0;
+            bool rejected = !mir_validate_loop_collection_cleanup(main_fn, NULL);
+            pass->function_param_flow_summaries[0].mask = mask;
+            TEST("Caller retirement rechecks the forwarding return proof");
+            EXPECT(rejected && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
 }

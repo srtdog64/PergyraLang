@@ -6,6 +6,7 @@
 #include "../../parser/ast.h"
 
 /* The target is resolved by semantic analysis, not by its spelling. */
+const MIRRoutine *mir_direct_callee(const MIRRoutine *r, const ASTNode *call);
 bool mir_checked_stdlib_call(const ASTNode *call);
 void mir_attach_statement_call_fact(MIRInstruction *inst, const ASTNode *stmt);
 ASTNode *mir_defer_part_statement(const MIRInstruction *inst);

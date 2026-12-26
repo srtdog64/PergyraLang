@@ -1,6 +1,7 @@
 /* A mixed Result need not clone its borrowed paths. Carry just the fresh
  * allocation, on the edge that produced it, to a proven final match read. */
 #include "mir_string_result.h"
+#include "mir_call_fact.h"
 #include "mir_branch_source_facts.h"
 #include "mir_liveness_dce.h"
 #include "mir_program_fact_validate.h"
@@ -101,17 +102,6 @@ static bool plain_function(const MIRRoutine *r)
         !r->is_action_like && !r->used_non_cfg_body_fallback && r->has_use_def_summary;
 }
 
-static const MIRRoutine *direct_callee(const MIRRoutine *r, const ASTNode *call)
-{
-    uint32_t id = ast_call_semantic_callee_decl_id(call);
-    if (!id || ast_call_semantic_callee_value_binding_id(call)) return NULL;
-    MIRRoutineInventory inventory;
-    mir_routine_inventory_from_program(r->program, &inventory);
-    MIRRoutineSourceLookup found =
-        mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
-    return found.status == MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE ? found.routine : NULL;
-}
-
 /* A Void call can still hand the String to an external sink. Every String
  * actual needs its own admitted, non-escaping formal. No argument reordering,
  * implicit receiver, callback or mutable output may bypass the proof. */
@@ -120,7 +110,7 @@ static bool declared_reader(const MIRRoutine *r, const ASTNode *call)
     const ASTNode *target = ast_call_callee(call);
     if (!r->program->has_function_param_flow_facts || !target ||
         target->type != AST_IDENTIFIER) return false;
-    const MIRRoutine *fn = direct_callee(r, call);
+    const MIRRoutine *fn = mir_direct_callee(r, call);
     if (!fn || !plain_function(fn) || !fn->hir_routine || fn->owner_name ||
         !fn->return_type_name || strcmp(fn->return_type_name, "Void") != 0 ||
         fn->param_count != ast_call_arg_count(call) || !fn->param_type_names ||
@@ -294,7 +284,7 @@ void mir_plan_string_result_releases(MIRProgram *program)
             if (option) {
                 def->string_receipt_option = true;
             } else {
-                const MIRRoutine *found = direct_callee(r, def->expr0);
+                const MIRRoutine *found = mir_direct_callee(r, def->expr0);
                 if (!found) continue;
                 MIRRoutine *callee = &program->routines[found - program->routines];
                 if (!publish_returns(callee)) continue;
