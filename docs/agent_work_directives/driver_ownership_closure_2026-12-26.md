@@ -1,9 +1,8 @@
 # Installed driver and ownership handoff
 
-Implementation candidate on `d39079577a5bab49d202a4f08996256e99d5d7e5`.
-The collection lane integrates the requested installation, cleanup and
-measurement changes in order. Leave Intent semantics, the native oracle,
-the frozen MIR and other lanes' work alone. [Current evidence](../truth/state/collection_field_cleanup.md).
+The [collection lane status](../truth/state/collection_field_cleanup.md)
+links the implementation, measured results and remaining work.
+Keep Intent semantics, the native oracle and the frozen MIR independent.
 
 ## Objective and order
 
