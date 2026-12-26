@@ -1926,6 +1926,7 @@ $(BASH) -c "if [ -d '$(BUILD_DIR)' ]; then find '$(BUILD_DIR)' -type f \( -name 
 endef
 ALL_DEP_FILES = $(ALL_BUILD_OBJECTS:.o=.d) $(BUILD_DIR)/tests/readonly_map_query_fact_phase_unit.d $(BUILD_DIR)/tests/flow_rows_check_memo_unit.d $(BUILD_DIR)/tests/flow_closure_worklist_unit.d $(BUILD_DIR)/tests/collection_owned_local_transition_unit.d
 ALL_DEP_FILES += $(LANDING_ALLOC_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/tests/ownership_landing_allocation_unit.d
+ALL_DEP_FILES += $(RIR_PARAM_TEXT_ALLOC_OBJECTS:.o=.d) $(BUILD_DIR)/tests/rir_parameter_text_lifetime_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/native_option_registry_context.d $(BUILD_DIR)/tests/native_option_specialization_allocation_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/module_source_snapshot_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/driver_diag_identity_unit.d
@@ -2362,6 +2363,30 @@ $(AIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJ
 $(RIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS) $(TEST_RIR_OBJ) | $(BIN_DIR)
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(call pgy_link,$(THREAD_LINK_LIB))
+
+# Isolate recoverable owner allocation faults into test-only replacement objects.
+RIR_PARAM_TEXT_ALLOC_OBJECTS = $(addprefix $(BUILD_DIR)/tests/rir_text_alloc_,arena.o rir_facts.o rir_scope_storage.o)
+RIR_PARAM_TEXT_REPLACED = $(BUILD_DIR)/common/arena.o $(BUILD_DIR)/compiler/rir/rir_facts.o $(BUILD_DIR)/compiler/rir/rir_scope_storage.o
+RIR_PARAM_TEXT_DEFINES = -Dmalloc=pgy_rir_text_test_malloc -Dcalloc=pgy_rir_text_test_calloc -Drealloc=pgy_rir_text_test_realloc
+$(BUILD_DIR)/tests/rir_text_alloc_arena.o: $(SRC_DIR)/common/arena.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(RIR_PARAM_TEXT_DEFINES) -c $< -o $@
+
+$(addprefix $(BUILD_DIR)/tests/rir_text_alloc_,rir_facts.o rir_scope_storage.o): $(BUILD_DIR)/tests/rir_text_alloc_%.o: $(SRC_DIR)/compiler/rir/%.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(RIR_PARAM_TEXT_DEFINES) -c $< -o $@
+
+$(BUILD_DIR)/tests/rir_parameter_text_lifetime_unit.o: tests/compiler/rir_parameter_text_lifetime_unit.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -I$(SRC_DIR) -c $< -o $@
+
+$(BIN_DIR)/rir_parameter_text_lifetime_unit$(EXEEXT): $(filter-out $(RIR_PARAM_TEXT_REPLACED),$(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS)) $(RIR_PARAM_TEXT_ALLOC_OBJECTS) $(BUILD_DIR)/tests/rir_parameter_text_lifetime_unit.o | $(BIN_DIR)
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(call pgy_link,$(THREAD_LINK_LIB))
+
+.PHONY: rir-parameter-text-lifetime-test
+rir-parameter-text-lifetime-test: $(BIN_DIR)/rir_parameter_text_lifetime_unit$(EXEEXT)
+	$(call pgy_run_native,$(BIN_DIR)/rir_parameter_text_lifetime_unit$(EXEEXT))
 
 # MIR lowering test
 $(MIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS) $(MIR_CORE_OBJECTS) $(TEST_MIR_OBJ) | $(BIN_DIR)
@@ -2826,6 +2851,7 @@ test-all:
 	$(MAKE) test-air
 	$(MAKE) machine-neutral-status
 	$(MAKE) test-rir
+	$(MAKE) rir-parameter-text-lifetime-test
 	$(MAKE) test-mir
 	$(MAKE) test-hir
 	$(MAKE) native-compiler-boundary-regression-test-smoke
@@ -2893,7 +2919,8 @@ test-asan: asan-uaf-witness-test-smoke mir-parallel-capture-allocation-test-smok
 	        BUILD_DIR=$(ASAN_BUILD_DIR) \
 	        BIN_DIR=$(ASAN_BIN_DIR) \
 	        PGY_DEBUG_SYMBOLS=1 \
-	        $(ASAN_PGY) $(ASAN_UNIT_BINARIES)
+	        $(ASAN_PGY) $(ASAN_UNIT_BINARIES) $(ASAN_BIN_DIR)/rir_parameter_text_lifetime_unit$(EXEEXT)
+	ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=exitcode=87:use_stacks=0:use_registers=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 "$(ASAN_BIN_DIR)/rir_parameter_text_lifetime_unit$(EXEEXT)"
 	PGY_ASAN_BIN="$(abspath $(ASAN_PGY))" "$(BASH)" tests/backend/sanitizer_compile_smoke.sh
 	@echo "--- batteries under the sanitizers (use-after-free / UB) ---"
 	@for battery in $(ASAN_UNIT_BINARIES); do \

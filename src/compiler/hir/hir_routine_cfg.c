@@ -28,6 +28,14 @@ typedef struct {
     size_t transaction_rollback, transaction_continuation;
 } HIRExecutionBlock;
 
+typedef struct {
+    HIRRoutineParameter row;
+    const FuncParam *parameter;
+    const ASTNode *type;
+    const char *source_name, *source_type_name;
+    char *name_snapshot, *type_name_snapshot;
+} HIRExecutionParameter;
+
 struct HIRCFGExecutionWitness {
     const ASTNode *routine, *body, *declaration;
     uint32_t routine_id, body_id, source_id, declaration_source_id;
@@ -35,6 +43,7 @@ struct HIRCFGExecutionWitness {
     ASTNodeType owner_type;
     bool hosted, action_like;
     size_t parameter_count;
+    HIRExecutionParameter *parameters;
     char *name, *owner_name;
     size_t declaration_id, entry, block_count, statement_count;
     size_t transaction_failure_count;
@@ -192,9 +201,96 @@ bool hir_cfg_program_execution_current(const HIRProgram *hir, const ASTNode *exp
     return true;
 }
 
+static void hir_execution_parameter_release(HIRCFGExecutionWitness *w)
+{
+    if (w == NULL || w->parameters == NULL) return;
+    for (size_t i = 0; i < w->parameter_count; ++i) {
+        free(w->parameters[i].name_snapshot);
+        free(w->parameters[i].type_name_snapshot);
+    }
+    free(w->parameters);
+    w->parameters = NULL;
+}
+
+static bool hir_execution_parameter_seal(HIRCFGExecutionWitness *w,
+                                         const HIRRoutine *routine)
+{
+    if (routine->ast == NULL || routine->ast->type != AST_FUNC_DECL)
+        return w->parameter_count == 0;
+    if (ast_func_param_count(routine->ast) != w->parameter_count ||
+        w->parameter_count > SIZE_MAX / sizeof(*w->parameters)) return false;
+    if (w->parameter_count == 0) return true;
+    w->parameters = calloc(w->parameter_count, sizeof(*w->parameters));
+    if (w->parameters == NULL) return false;
+    for (size_t i = 0; i < w->parameter_count; ++i) {
+        HIRExecutionParameter *p = &w->parameters[i];
+        const FuncParam *param = ast_func_param(routine->ast, i);
+        p->parameter = param;
+        p->row.ordinal = i;
+        p->row.routine_source_id = routine->source_syntax_id;
+        p->row.present = param != NULL;
+        if (param == NULL) continue; /* match existing absent-parameter behavior */
+        p->type = param->type;
+        p->row.parameter_source_id = param->stable_id;
+        p->row.type_source_id = ast_node_stable_id(param->type);
+        p->source_name = param->name;
+        p->source_type_name = param->type != NULL ? ast_type_name(param->type) : NULL;
+        p->row.mode = param->mode;
+        p->name_snapshot = p->source_name != NULL ? pergyra_strdup(p->source_name) : NULL;
+        p->type_name_snapshot = p->source_type_name != NULL ? pergyra_strdup(p->source_type_name) : NULL;
+        if ((p->source_name != NULL && p->name_snapshot == NULL) ||
+            (p->source_type_name != NULL && p->type_name_snapshot == NULL)) return false;
+        p->row.name = p->name_snapshot;
+        p->row.type_name = p->type_name_snapshot;
+    }
+    return true;
+}
+
+static bool hir_parameter_text_current(const char *current, const char *snapshot)
+{
+    return current == NULL ? snapshot == NULL :
+        snapshot != NULL && strcmp(current, snapshot) == 0;
+}
+
+static bool hir_execution_parameters_current(const HIRCFGExecutionWitness *w,
+                                             const HIRRoutine *routine)
+{
+    if (routine->ast == NULL || routine->ast->type != AST_FUNC_DECL)
+        return w->parameter_count == 0 && w->parameters == NULL;
+    if (ast_func_param_count(routine->ast) != w->parameter_count ||
+        (w->parameter_count != 0 && w->parameters == NULL)) return false;
+    for (size_t i = 0; i < w->parameter_count; ++i) {
+        const HIRExecutionParameter *p = &w->parameters[i];
+        const FuncParam *param = ast_func_param(routine->ast, i);
+        if (param != p->parameter || p->row.present != (param != NULL) ||
+            p->row.ordinal != i || p->row.routine_source_id != routine->source_syntax_id) return false;
+        if (param == NULL) continue;
+        const char *type_name = param->type != NULL ? ast_type_name(param->type) : NULL;
+        if (param->stable_id != p->row.parameter_source_id || param->type != p->type ||
+            ast_node_stable_id(param->type) != p->row.type_source_id ||
+            param->mode != p->row.mode || param->name != p->source_name ||
+            type_name != p->source_type_name ||
+            p->row.name != p->name_snapshot || p->row.type_name != p->type_name_snapshot ||
+            !hir_parameter_text_current(param->name, p->name_snapshot) ||
+            !hir_parameter_text_current(type_name, p->type_name_snapshot)) return false;
+    }
+    return true;
+}
+
+const HIRRoutineParameter *hir_cfg_parameter_from_current(
+    const HIRRoutine *routine, size_t ordinal)
+{
+    const HIRCFGExecutionWitness *w = routine == NULL ? NULL : routine->execution_layout;
+    if (w == NULL || w->routine != routine->ast || w->source_id != routine->source_syntax_id ||
+        w->parameter_count != routine->parameter_count || ordinal >= w->parameter_count ||
+        w->parameters == NULL) return NULL;
+    return &w->parameters[ordinal].row;
+}
+
 void hir_cfg_execution_release(HIRRoutine *routine)
 {
     if (routine == NULL || routine->execution_layout == NULL) return;
+    hir_execution_parameter_release(routine->execution_layout);
     free(routine->execution_layout->blocks);
     free(routine->execution_layout->statements);
     free(routine->execution_layout->name);
@@ -237,6 +333,11 @@ static bool hir_cfg_execution_seal(HIRRoutine *routine)
     w->kind = routine->kind; w->owner_type = routine->owner_ast_type;
     w->hosted = routine->is_hosted; w->action_like = routine->is_action_like;
     w->parameter_count = routine->parameter_count;
+    if (!hir_execution_parameter_seal(w, routine)) {
+        hir_execution_parameter_release(w);
+        free(w->blocks); free(w->statements); free(w->name); free(w->owner_name); free(w);
+        return false;
+    }
     w->has_cfg = routine->has_cfg; w->entry = routine->cfg.entry_block;
     w->block_count = routine->cfg.block_count; w->statement_count = statements;
     w->original_blocks = routine->cfg.blocks;
@@ -278,7 +379,8 @@ bool hir_cfg_execution_owner_current(const HIRRoutine *routine)
         (w->name == NULL) != (routine->name == NULL) ||
         (w->name != NULL && strcmp(w->name, routine->name) != 0) ||
         (w->owner_name == NULL) != (routine->owner_name == NULL) ||
-        (w->owner_name != NULL && strcmp(w->owner_name, routine->owner_name) != 0)) return false;
+        (w->owner_name != NULL && strcmp(w->owner_name, routine->owner_name) != 0) ||
+        !hir_execution_parameters_current(w, routine)) return false;
     return true;
 }
 

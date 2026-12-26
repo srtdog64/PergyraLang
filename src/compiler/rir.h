@@ -10,6 +10,7 @@
 #include "hir.h"
 
 typedef struct RIRProgram RIRProgram;
+typedef struct RIRParameterTextOwner RIRParameterTextOwner;
 typedef struct DIRProgram DIRProgram;
 
 typedef enum
@@ -270,6 +271,9 @@ struct RIRProgram
     size_t    scope_count;
     size_t    scope_capacity;
     ASTNode  *program_root;
+    /* Owned only by strict callable lowering; fact text views last until
+     * rir_destroy. Legacy/synthetic/stack fixture programs leave this NULL. */
+    RIRParameterTextOwner *parameter_text_owner;
 };
 
 typedef struct
@@ -285,6 +289,10 @@ typedef struct
 } RIRMutableScopeInventory;
 
 RIRProgram *rir_lower(ASTNode *annotated_ast, char **error_message);
+/* Source-backed ordinary routine admission; domain/intent and synthetic
+ * executable collection retain their existing legacy producer. */
+RIRProgram *rir_lower_with_hir_facts(ASTNode *annotated_ast,
+                                     const HIRProgram *hir, char **error_message);
 bool        rir_enrich_with_hir_flow(RIRProgram *rir, const HIRProgram *hir, char **error_message);
 bool        rir_validate(const RIRProgram *rir, char **error_message);
 bool        rir_validate_against_dir(const RIRProgram *rir, const DIRProgram *dir, char **error_message);
