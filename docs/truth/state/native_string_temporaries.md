@@ -1,53 +1,58 @@
-# Native temporary String and scalar map lifetime
+# Native lifetimes for nested values and owned maps
 
-The native temporary String lane tested local main at
-`746ac8b9412f7c5af839a321cac8e93ab7df273e` on 2026-12-27. The Linux CI
-wiring is `dc32332cd`. The 43 unrelated worktree entries, including the
-self-host collection changes, were excluded. Publication belongs to the
-main worker.
+On 2026-12-27 local main was tested at
+`6da73bb6958193bf4a6fbe7716d9f135966c961a`. All 43 unrelated working
+tree entries were excluded. The main worker owns publication. The tests
+used a scratch compiler build and byte-checked Alrescha inputs.
 
-## Release decisions at 746ac8b94
+## Ownership and last consumers at 6da73bb69
 
-- [String MIR](../../../src/compiler/mir/mir_string_result.c) uses checked
-  semantic allocation and flow facts after DCE. A successful return can
-  forward a fresh field or an independent TextBuilder buffer. Each eligible
-  return edge contributes its own proof, including mixed producer functions.
-  Closed local readers track independent struct and Option clone fields.
-  C and LLVM release only populated slots. Public calls keep their ABI.
-- [Map MIR](../../../src/compiler/mir/mir_loop_collection_cleanup_synthesis.c)
-  proves private scalar map storage or the same fresh map on every normal
-  return before assigning the final caller a typed release. A return bit
-  alone never transfers ownership. MapKeys snapshots own their String keys.
-- Qualified value variants use the checked constructor identity. Only
-  storage-free values can lose the backing dependency. Moved and borrowed
-  storage still require their respective ownership checks.
+- [MIR release planning](../../../src/compiler/mir/mir_string_result.c)
+  uses checked heap, clone, region and flow facts after DCE.
+  [Constructor leaves](../../../src/compiler/mir/mir_string_leaves.c)
+  assign disjoint ranges to simultaneous calls. Alternative exits share
+  the widest range. Direct recursive returns forward that range.
+  Inactive variants and loans add no allocation. Both emitters use the
+  same plan. Only a proven final reader can retire the allocations.
+- [Map cleanup](../../../src/compiler/mir/mir_loop_collection_cleanup_synthesis.c)
+  selects the typed destructor for private storage. String tables own
+  copies. A returned String loan is detached before the table ends.
+  Aggregate entries are shallow. Replacing or removing an entry does
+  not retire a payload still read through another descriptor. Independent
+  array copies and owned String arrays retain distinct release obligations.
+- Scalar-only loops reuse slots. Earlier payloads that can cross a join
+  or survive in a table stay live until function exit. When every exit
+  returns the same private table, the checked caller receives the list of
+  allocations and retires it after its reads. Peak storage can grow with
+  iterations. Exit cleanliness does not establish a bounded peak.
 
-## Local evidence at 746ac8b94
+## Executed on Ubuntu-C-WSL at 6da73bb69
 
-- Ubuntu-C-WSL, both native backends. Alrescha's original edit repro and
-  measured-edit/repeat each verified 1,000 replacements with text 420,
-  caret 1 and anchor 1. Both retained 0 B. Local and returned scalar maps
-  retained 0 B. All 24 supported map key and value pairs ran clean.
-- The pinned IME snapshot fell from 4,105 B to 0 B and text composition
-  from 4,141 B to 0 B per backend with unchanged output. Mixed direct and
-  forwarded returns fell from 4,000 B per 1,000 calls to 0 B.
-- Two snapshots of Alrescha's working tree at base `0a3f2ccf6` passed
-  separately. Each ran 66 cases per backend under ASan and LSan. All 132
-  were clean and the 17 B control exited 86. The 44 CLI output pairs
-  matched and 30 emit checks passed. Generated C had unused variable warnings.
-- 3,421 semantic and 771 MIR tests passed. The String, map, value enum,
-  region, borrow, move and negative gates passed. The readonly map gate
-  ran 24 positives, 26 copy admissions, 32 negatives and its fact unit.
-- Package, source hashes, logs and replay scripts are in
-  `.tmp/alrescha-native-746ac8b94/`. Both packaged replays passed.
-  The workflow reachability gate at dc32332cd had zero undeclared scripts.
+- The package under `.tmp/owned-2d00c6546/` has compiler SHA-256
+  `e13e443a084cbbda99d4144334e227d53bb013d789848111230b3ba139f4efa7`.
+  The installation and consumer sources were left intact. Logs
+  and the reproduction script are in `evidence-6da73bb69.tar.gz`.
+- 20 C and LLVM pairs matched expected output without ASan, UBSan or
+  LSan findings. Repeated stores into a returned map went from 4,890 B
+  per 1,000 entries to 0 B on each backend. The two gates detected six
+  omitted frees and four double frees in mutated artifacts. Reading a
+  replaced or removed String view failed at the read on both backends.
+  Independent clones still printed `old`.
+- Alrescha at base `0fa9e29b3` with 208 pinned files passed 134/134,
+  including the workbench tree. The 17 B control exited 86. The original
+  local map and 1,000-edit cases retained 0 B per backend.
+- 3,421 semantic and 773 MIR tests passed. Readonly maps ran 24 positives,
+  26 copy admissions, 32 negatives and the direct fact unit. These
+  ran on tmpfs after a disk-backed timeout with unchanged input,
+  binary hashes and the standard 300-second gate budget.
+- Native header, semantic and production sizes passed. The combined size
+  gate stopped at the unchanged baseline self-host collection file
+  `ast_collection_ownership_verdict_owner.pgy` (600 counted lines, cap 599).
+  Its separate working tree changes belong to another worker.
 
-## Remaining boundary at dc32332cd
+## Open boundary at 6da73bb69
 
-- Next falsifier is a loop-carried record clone with a retained alias.
-  The closed local reader proof excludes loops and unproved escapes.
-  Maps with owning values and arbitrary nested ADTs remain outside this proof.
-- The repository size gate fails on the unchanged self-host
-  `ast_collection_ownership_verdict_owner.pgy` at 600 counted lines, cap 599.
-  Native headers and semantic C pass. No Windows run, self-host substitution,
-  bootstrap, installed-driver or remote CI result is claimed for this build.
+- Next falsifier is a returned container with a retained external alias.
+  Neither that escape nor unbounded recursive layouts have a general
+  release proof. No Windows, self-host substitution, bootstrap, installed
+  driver or remote CI result is claimed for this candidate.
