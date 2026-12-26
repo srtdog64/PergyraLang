@@ -278,7 +278,8 @@ mir_decl_header_set_role_includes(MIRDeclHeader *header, ASTNode *role_decl)
 }
 
 bool
-mir_record_decl_header(MIRProgram *mir, ASTNode *decl)
+mir_record_decl_header_checked(MIRProgram *mir, ASTNode *decl,
+    const struct PgyNominalLayerSnapshot *snapshot)
 {
     MIRDeclHeader header;
     ASTNode **methods = NULL;
@@ -362,7 +363,7 @@ mir_record_decl_header(MIRProgram *mir, ASTNode *decl)
             && header.role_subject_type_name == NULL) {
             return false;
         }
-        if (!mir_decl_header_set_fields(&header, decl)) {
+        if (!mir_decl_header_set_fields(&header, decl, snapshot)) {
             free(header.role_subject_type_name);
             return false;
         }
@@ -418,7 +419,7 @@ mir_record_decl_header(MIRProgram *mir, ASTNode *decl)
 
     if (header.name == NULL)
         return true;
-    if (!mir_decl_header_set_fields(&header, decl)) {
+    if (!mir_decl_header_set_fields(&header, decl, snapshot)) {
         free(header.type_alias_target_type_name);
         return false;
     }
@@ -524,4 +525,9 @@ mir_record_decl_header(MIRProgram *mir, ASTNode *decl)
         return false;
     }
     return true;
+}
+
+bool mir_record_decl_header(MIRProgram *mir, ASTNode *decl)
+{
+    return mir_record_decl_header_checked(mir, decl, NULL);
 }

@@ -263,9 +263,13 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
     };
     for (size_t l = 0; l < sizeof(decl_lists) / sizeof(decl_lists[0]); l++)
         for (size_t i = 0; i < decl_lists[l].count; i++)
-            if (!mir_record_decl_header(mir, decl_lists[l].decls[i])) {
+            if (!mir_record_decl_header_checked(mir, decl_lists[l].decls[i],
+                    hir->nominal_layer_snapshot)) {
                 if (error_message != NULL)
-                    *error_message = pergyra_strdup("out of memory");
+                    *error_message = pergyra_strdup(
+                        decl_lists[l].decls[i]->type == AST_ZONE_DECL
+                            ? "MIR zone field metadata or checked capacity projection failed"
+                            : "out of memory");
                 mir_destroy(mir);
                 return NULL;
             }

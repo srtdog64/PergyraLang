@@ -21,6 +21,9 @@ bool mir_decl_header_storage_layout_matches(
         offsetof(MIRDeclHeader, option_abi_layout_id))
 
 bool mir_record_decl_header(MIRProgram *mir, ASTNode *decl);
+struct PgyNominalLayerSnapshot;
+bool mir_record_decl_header_checked(MIRProgram *mir, ASTNode *decl,
+    const struct PgyNominalLayerSnapshot *snapshot);
 void mir_link_decl_method_routines(MIRProgram *mir);
 ASTNodeType mir_decl_header_ast_type_or(const MIRDeclHeader *header,
                                         ASTNodeType fallback);

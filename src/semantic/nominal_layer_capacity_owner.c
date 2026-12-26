@@ -85,7 +85,8 @@ bool pgy_nominal_layer_program_current(const PgyNominalLayerSnapshot *s,const AS
     return true;
 }
 bool pgy_nominal_layer_zone_current(const PgyNominalLayerSnapshot *s,const ASTNode *zone,size_t *row_count) {
-    if(row_count)*row_count=0;if(!s||!s->sealed||!zone||zone->type!=AST_ZONE_DECL||!row_count)return false;
+    if(row_count)*row_count=0;
+    if(!s||!s->sealed||!zone||zone->type!=AST_ZONE_DECL||!row_count)return false;
     size_t n=0,owned=0;ASTNode **fields=ast_zone_layer_slots(zone,&n);
     for(size_t i=0;i<s->count;i++)if(s->rows[i].zone==zone) {
         if(!row_current(&s->rows[i]))return false;
@@ -100,6 +101,25 @@ bool pgy_nominal_layer_zone_current(const PgyNominalLayerSnapshot *s,const ASTNo
 }
 size_t pgy_nominal_layer_count(const PgyNominalLayerSnapshot *s){return s&&s->sealed?s->count:0;}
 const ASTNode *pgy_nominal_layer_target(const PgyNominalLayerSnapshot *s,size_t i,uint32_t *id) {
-    if(id)*id=0;if(!s||!s->sealed||i>=s->count||!id)return NULL;
+    if(id)*id=0;
+    if(!s||!s->sealed||i>=s->count||!id)return NULL;
     *id=s->rows[i].target_id;return s->rows[i].target;
+}
+
+bool pgy_nominal_layer_value(const PgyNominalLayerSnapshot *s,
+    const ASTNode *zone,const ASTNode *field,PgyNominalLayerValue *value) {
+    if(!s||!s->sealed||!zone||!field||!value)return false;
+    const NominalLayerRow *found=NULL;
+    for(size_t i=0;i<s->count;i++) {
+        const NominalLayerRow *r=&s->rows[i];
+        if(r->zone==zone&&r->field==field) {
+            if(found||!row_current(r))return false;
+            found=r;
+        }
+    }
+    if(!found)return false;
+    *value=(PgyNominalLayerValue){.field_id=found->field_id,.target_id=found->target_id,
+        .name=found->name,.type_name=found->type_name,.pool=found->pool,
+        .relation=found->relation,.capacity=found->capacity};
+    return true;
 }

@@ -19,6 +19,14 @@ bool pgy_nominal_layer_program_current(const PgyNominalLayerSnapshot *store,
 bool pgy_nominal_layer_zone_current(const PgyNominalLayerSnapshot *store,
     const ASTNode *zone, size_t *row_count);
 size_t pgy_nominal_layer_count(const PgyNominalLayerSnapshot *store);
+typedef struct {
+    uint32_t field_id, target_id;
+    const char *name, *type_name;
+    bool pool, relation;
+    int capacity;
+} PgyNominalLayerValue;
+bool pgy_nominal_layer_value(const PgyNominalLayerSnapshot *store,
+    const ASTNode *zone, const ASTNode *field, PgyNominalLayerValue *value);
 const ASTNode *pgy_nominal_layer_target(const PgyNominalLayerSnapshot *store,
     size_t ordinal, uint32_t *id);
 #endif
