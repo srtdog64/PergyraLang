@@ -1,5 +1,9 @@
 /* The stable IoError ordinals are ResolveFailed=0, OpenFailed=1. */
+#ifdef PGY_RUNTIME_DECLS_ONLY
+#include "runtime/pgy_runtime_io_result_inline.h"
+#else
 #include "runtime/pgy_runtime.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 

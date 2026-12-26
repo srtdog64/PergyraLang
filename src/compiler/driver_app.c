@@ -415,7 +415,7 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
 
     driver_debug_stage("rir_lower");
     phase_start = driver_now_seconds();
-    rir = rir_lower(sem->annotated_ast, &hir_error);
+    rir = rir_lower_with_hir_facts(sem->annotated_ast, hir, &hir_error);
     if (timings != NULL)
         timings->rir_lower = driver_now_seconds() - phase_start;
     if (rir == NULL) {

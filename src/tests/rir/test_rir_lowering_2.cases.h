@@ -1,3 +1,104 @@
+    TEST("RIR current HIR parameter and callable handoff rejects stale rows");
+    {
+        const char *src =
+            "func Inspect(ref slot: Slot<Int>) -> Int { return 1; }\n"
+            "subject Buyer { let hp: Int; action Pay(self, amount: Int) -> Void { return; } }\n";
+        Lexer *lexer = lexer_create(src);
+        Parser *parser = parser_create(lexer);
+        ASTNode *ast = parser_parse_program(parser);
+        SemanticResult *sem = ast != NULL && !parser_has_error(parser)
+            ? semantic_analyze(ast) : NULL;
+        HIRProgram *hir = sem != NULL && sem->success
+            ? hir_lower(sem->annotated_ast, NULL) : NULL;
+        RIRProgram *legacy = hir != NULL ? rir_lower(sem->annotated_ast, NULL) : NULL;
+        RIRProgram *strict = hir != NULL ? rir_lower_with_hir_facts(
+            sem->annotated_ast, hir, NULL) : NULL;
+        const RIRScope *ordinary = strict != NULL
+            ? find_scope(strict, "Inspect", RIR_SCOPE_FUNCTION) : NULL;
+        const RIRScope *method = strict != NULL
+            ? find_scope(strict, "Pay", RIR_SCOPE_METHOD) : NULL;
+        bool ready = hir != NULL && hir->routine_count == 2 && legacy != NULL &&
+            strict != NULL && ordinary != NULL && method != NULL &&
+            ordinary->parameter_count == 1 && method->owner_name != NULL &&
+            strcmp(method->owner_name, "Buyer") == 0 &&
+            scope_has_resource_fact(ordinary, "slot", RIR_RESOURCE_LOCAL_SLOT) &&
+            legacy->scope_count == strict->scope_count;
+        if (ready) {
+            for (size_t i = 0; i < legacy->scope_count; ++i) {
+                const RIRScope *a = &legacy->scopes[i], *b = &strict->scopes[i];
+                ready = ready && a->id == b->id && a->kind == b->kind &&
+                    a->ast == b->ast && a->source_syntax_id == b->source_syntax_id &&
+                    a->parameter_count == b->parameter_count && a->fact_count == b->fact_count &&
+                    a->op_count == b->op_count;
+            }
+        }
+        ready = ready && rir_enrich_with_hir_flow(strict, hir, NULL) && rir_validate(strict, NULL);
+        EXPECT(ready);
+        if (ready) {
+            HIRRoutine *routine = &hir->routines[0];
+            FuncParam *param = ast_func_param(routine->ast, 0);
+            EXPECT(param != NULL && param->mode == PARAM_MODE_REF &&
+                rir_scope_for_hir_routine(strict, routine) == ordinary &&
+                rir_scope_for_hir_routine(strict, &hir->routines[1]) == method);
+            if (param != NULL) {
+                for (int i = 0; i < 5; ++i) {
+                    FuncParam saved = *param;
+                    switch (i) {
+                        case 0: param->mode = PARAM_MODE_OWN; break;
+                        case 1: param->name = (char *)"foreign"; break;
+                        case 2: param->stable_id ^= 1u; break;
+                        case 3: param->type = NULL; break;
+                        case 4: routine->parameter_count++; break;
+                    }
+                    RIRProgram *bad = rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL);
+                    EXPECT(bad == NULL);
+                    rir_destroy(bad);
+                    *param = saved;
+                    if (i == 4) routine->parameter_count--;
+                }
+                if (param->type != NULL && ast_type_name(param->type) != NULL) {
+                    char *name = (char *)ast_type_name(param->type);
+                    char first = name[0];
+                    name[0] = first == 'X' ? 'Y' : 'X';
+                    RIRProgram *bad = rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL);
+                    EXPECT(bad == NULL);
+                    rir_destroy(bad);
+                    name[0] = first;
+                }
+            }
+            ASTNode *body = routine->body;
+            routine->body = hir->routines[1].body;
+            RIRProgram *bad = rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL);
+            EXPECT(bad == NULL);
+            rir_destroy(bad);
+            routine->body = body;
+            ASTNode detached_source = *sem->annotated_ast;
+            bad = rir_lower_with_hir_facts(&detached_source, hir, NULL);
+            EXPECT(bad == NULL);
+            rir_destroy(bad);
+            ASTNode *decl = routine->declaration_ast;
+            routine->declaration_ast = hir->routines[1].declaration_ast;
+            bad = rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL);
+            EXPECT(bad == NULL);
+            rir_destroy(bad);
+            routine->declaration_ast = decl;
+            HIRProgram detached_hir = *hir;
+            bad = rir_lower_with_hir_facts(sem->annotated_ast, &detached_hir, NULL);
+            EXPECT(bad == NULL);
+            rir_destroy(bad);
+            RIRProgram *restored = rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL);
+            EXPECT(restored != NULL && restored->scope_count == strict->scope_count);
+            rir_destroy(restored);
+        }
+        rir_destroy(strict);
+        rir_destroy(legacy);
+        hir_destroy(hir);
+        semantic_result_destroy(sem);
+        ast_destroy(ast);
+        parser_destroy(parser);
+        lexer_destroy(lexer);
+    }
+
     TEST("RIR enrichment binds original parsed program and callable scope identities");
     {
         const char *sources[2] = {
