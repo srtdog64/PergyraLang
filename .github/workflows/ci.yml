@@ -281,6 +281,14 @@ jobs:
         timeout-minutes: 5
         run: bash tests/ownership/temporary_string_smoke.sh
 
+      - name: Check local and returned HashMap storage on native C and LLVM
+        timeout-minutes: 5
+        run: bash tests/ownership/local_map_storage_smoke.sh
+
+      - name: Check value enum copies and backing refusals on native C and LLVM
+        timeout-minutes: 5
+        run: bash tests/ownership/value_enum_backing_smoke.sh
+
       - name: Run EMITTED programs under ASan+UBSan
         # The step above sanitizes the compiler; this sanitizes what it emits.
         # backend_compare cannot see this surface -- it checks the C lowering
