@@ -1,4 +1,4 @@
-import "ast_collection_formal_element_copy_entry_owner.pgy";
+import "ast_collection_formal_element_copy_named_entry_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstFormalElementCopyRowsFromFacts(ref artifact: AstTreeArtifact,
@@ -28,7 +28,10 @@ func SemanticAstFormalElementCopyRowsFromFacts(ref artifact: AstTreeArtifact,
         if !SemanticAstRuntimeCallableSignatureRowReady(signatures, i) {
             facts.ok = false; return facts;
         }
-        let selected: Option<SemanticAstFormalElementCopyRow> = SemanticAstFormalElementCopyEntryForSignature(
+        if !SemanticAstFormalNamedCopySourceLanesReadyForSignature(artifact,signatures,surfaces,i) {
+            facts.ok=false; return facts;
+        }
+        let selected: Option<SemanticAstFormalElementCopyRow> = SemanticAstFormalElementCopyEntryEither(
             artifact, signatures, constructors, locals, inferred_types, surfaces, statements, i);
         if IsSome(selected) {
             let row: SemanticAstFormalElementCopyRow = UnwrapOption(selected);

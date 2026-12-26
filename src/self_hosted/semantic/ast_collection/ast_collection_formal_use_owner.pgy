@@ -308,6 +308,9 @@ func SemanticAstCollectionFormalEffectsWithEntryCopies(
                             observed_element = SemanticAstCollectionFormalArgumentObservedWithEntryCopy(signatures, entry_copies,
                                 inventory, surfaces, argument, borrowed_text, identity, element_rows[node] == borrowed_row,
                                 borrowed_row, child_node, last + 1, root, node, slot, seen_entry_copies, ok);
+                        } else if borrowed_row >= 0 && edge == 1 && kind == AstExpressionNodeStructFieldBinding() {
+                            observed_element = SemanticAstFormalNamedElementCopyObserve(signatures, entry_copies, inventory, surfaces,
+                                borrowed_row, child_node, last + 1, root, node, slot, seen_entry_copies, ok);
                         }
                         if borrowed_row >= 0 && !observed_element &&
                             (!escape_free[borrowed_row] || owning_consumer) &&

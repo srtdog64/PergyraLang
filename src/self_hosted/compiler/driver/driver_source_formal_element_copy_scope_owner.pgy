@@ -12,9 +12,11 @@ struct DriverSourceFormalElementCopyScope {
     constructor_id: Int; field_id: Int; mutation_id: Int; mutation_kind: Int; mutation_value_node: Int;
     source_receiver_node: Int; source_index_node: Int; mutation_target_node: Int; mutation_index_node: Int;
     entry_id: Int; ledger_json: String;
+    capture_kind: Int; literal_node: Int; source_type_node: Int; source_field_name_node: Int;
+    named_index_value: Int; named_type_name: String; named_field_name: String; named_replacement_text: String;
 }
 func DriverSourceFormalElementCopyScopeEmpty(status: Int) -> DriverSourceFormalElementCopyScope {
-    return DriverSourceFormalElementCopyScope(status,0,0,0,0,0,-1,0,0,-1,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,0,"");
+    return DriverSourceFormalElementCopyScope(status,0,0,0,0,0,-1,0,0,-1,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,0,"",0,-1,-1,-1,-1,"","","");
 }
 func DriverFormalCopyTopLevel(ref artifact: AstTreeArtifact, nominal: Int, callee: Int, entry: Int) -> Bool {
     if !TypedAstArenaNodeKindIs(artifact.arena,0,TypedAstKindProgramTag())||artifact.arena.child_counts[0]!=3{return false;}
@@ -50,10 +52,19 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
             verified.analysis.statements,verified.body_types.collection_formal_effects,verified.body_types.collection_ownership) {
         return DriverSourceFormalElementCopyScopeEmpty(2);
     }
+    // A present named receipt that cannot be fully joined never falls back.
+    var outside_status: Int=0; var named_at: Int=0;
+    while named_at<count {
+        let tag: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[named_at].capture_kind;
+        if tag==2 { outside_status=2; }
+        else if tag!=1 { return DriverSourceFormalElementCopyScopeEmpty(2); }
+        named_at=named_at+1;
+    }
     if count!=1||ArrayLength(verified.analysis.signatures.function_node_ids)!=2||
-        ArrayLength(verified.analysis.constructors.node_ids)!=1{return DriverSourceFormalElementCopyScopeEmpty(0);}
+        ArrayLength(verified.analysis.constructors.node_ids)!=1{return DriverSourceFormalElementCopyScopeEmpty(outside_status);}
     if !SemanticAstFormalElementCopyLanded(verified.body_types.collection_formal_effects.formal_element_copies,0,
         verified.analysis.expression_surfaces,verified.body_types.collection_ownership){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let capture_kind: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].capture_kind;
     let fn: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].function_id;
     let formal: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].formal_id;
     let block: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].block_id;
@@ -64,7 +75,7 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
     let field: Int=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].field_id;
     let entry_row: Int=DriverFormalCopyInt(SemanticAstEntrypointSignatureIndex(verified.analysis.signatures.entrypoint_selection,2));
     let callee_row: Int=DriverFormalCopyInt(SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures,fn));
-    if entry_row<0||callee_row<0||entry_row==callee_row{return DriverSourceFormalElementCopyScopeEmpty(0);}
+    if entry_row<0||callee_row<0||entry_row==callee_row{return DriverSourceFormalElementCopyScopeEmpty(outside_status);}
     let entry: Int=verified.analysis.signatures.function_node_ids[entry_row];
     if !DriverFormalCopyTopLevel(artifact,nominal,fn,entry)||
         verified.analysis.constructors.node_ids[0]!=nominal||verified.analysis.constructors.nominal_kinds[0]!="struct"||
@@ -75,9 +86,9 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
         verified.analysis.signatures.param_counts[entry_row]!=0||verified.analysis.signatures.return_types[entry_row]!="Void"||
         !verified.analysis.signatures.runtime_callables[entry_row]||
         !TypedAstArenaNodeKindIs(artifact.arena,entry,TypedAstKindFuncDeclTag())||artifact.arena.modes[entry]<0||
-        artifact.arena.modes[entry]==TypedAstModeCallableAsync(){return DriverSourceFormalElementCopyScopeEmpty(0);}
+        artifact.arena.modes[entry]==TypedAstModeCallableAsync(){return DriverSourceFormalElementCopyScopeEmpty(outside_status);}
     let action: Int=DriverFormalCopyInt(SemanticAstActionContractIndexForNode(verified.analysis.signatures.action_contracts,entry));
-    if action<0||verified.analysis.signatures.action_contracts.is_actions[action]{return DriverSourceFormalElementCopyScopeEmpty(0);}
+    if action<0||verified.analysis.signatures.action_contracts.is_actions[action]{return DriverSourceFormalElementCopyScopeEmpty(outside_status);}
     let entry_block: Int=DriverFormalCopyInt(SemanticAstBodyFlowBlockChild(artifact,verified.analysis.signatures.action_contracts.body_node_ids[action]));
     let source_receiver: Int=DriverFormalCopyInt(SemanticExpressionGraphLeftChild(verified.analysis.expression_surfaces.expression_graph,element));
     let source_index: Int=DriverFormalCopyInt(SemanticExpressionGraphRightChild(verified.analysis.expression_surfaces.expression_graph,element));
@@ -93,15 +104,31 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
         SemanticAstCollectionFormalEffectForNode(verified.body_types.collection_formal_effects.descriptor_effects,formal)!=2||
         !DriverFormalCopyFreshText(verified,mutation,AstExpressionLaneAuxiliary(),set_value)||
         !DriverFormalCopyCalleeTail(artifact,verified,fn,block,decl,field)||
-        !DriverFormalCopyEntry(artifact,verified,entry,entry_block,fn,index){return DriverSourceFormalElementCopyScopeEmpty(0);}
+        !DriverFormalCopyEntry(artifact,verified,entry,entry_block,fn,index){return DriverSourceFormalElementCopyScopeEmpty(outside_status);}
     // Exactly the compiler-selected Clone ledger from this current source.
     if ArrayLength(verified.body_types.collection_ownership.call_handoff.clone_sites)!=1 ||
         verified.body_types.collection_ownership.call_handoff.clone_sites[0]!=element ||
         verified.body_types.collection_ownership.call_handoff.clone_function_ids[0]!=fn ||
-        verified.body_types.collection_ownership.call_handoff.clone_binding_ids[0]!=0 ||
-        verified.body_types.collection_ownership.call_handoff.clone_argument_indices[0]!=0 ||
-        verified.body_types.collection_ownership.call_handoff.clone_callees[0]!=verified.analysis.constructors.names[0] {
-        return DriverSourceFormalElementCopyScopeEmpty(0);
+        verified.body_types.collection_ownership.call_handoff.clone_binding_ids[0]!=0 {
+        return DriverSourceFormalElementCopyScopeEmpty(outside_status);
+    }
+    if (capture_kind==1 && (verified.body_types.collection_ownership.call_handoff.clone_argument_indices[0]!=0 ||
+        verified.body_types.collection_ownership.call_handoff.clone_callees[0]!=verified.analysis.constructors.names[0])) ||
+        (capture_kind==2 && (verified.body_types.collection_ownership.call_handoff.clone_argument_indices[0]!=-1 ||
+        verified.body_types.collection_ownership.call_handoff.clone_callees[0]!="")) {
+        return DriverSourceFormalElementCopyScopeEmpty(outside_status);
+    }
+    var literal: Int=-1; var type_node: Int=-1; var field_node: Int=-1; var named_index: Int=-1;
+    var type_name: String=""; var field_name: String=""; var replacement_text: String="";
+    if capture_kind==2 {
+        let named: SemanticAstFormalNamedCopyGraph=DriverFormalCopyNamedGraphForScope(verified,element,source_receiver,source_index);
+        if !named.ok {return DriverSourceFormalElementCopyScopeEmpty(2);}
+        literal=named.literal; type_node=named.type_node; field_node=named.name_node; named_index=index;
+        type_name=Concat("",verified.analysis.constructors.names[0]);
+        field_name=Concat("",verified.analysis.constructors.field_names[verified.analysis.constructors.param_starts[0]]);
+        let value_text: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,set_value);
+        if !IsSome(value_text) { return DriverSourceFormalElementCopyScopeEmpty(2); }
+        replacement_text=Concat("",UnwrapOption(value_text));
     }
     let ledger: String=SelfMirCallHandoffObject(verified.body_types.collection_ownership.call_handoff,fn);
     // Scalar copy and owned rendered ledger; no readonly aggregate or borrowed graph retained.
@@ -110,5 +137,6 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
         verified.body_types.collection_formal_effects.formal_element_copies.rows[0].root,element,
         verified.body_types.collection_formal_effects.formal_element_copies.rows[0].consumer_node,
         verified.body_types.collection_formal_effects.formal_element_copies.rows[0].call_node,
-        nominal,field,mutation,4,set_value,source_receiver,source_index,set_target,set_index,entry,ledger);
+        nominal,field,mutation,4,set_value,source_receiver,source_index,set_target,set_index,entry,ledger,
+        capture_kind,literal,type_node,field_node,named_index,type_name,field_name,replacement_text);
 }

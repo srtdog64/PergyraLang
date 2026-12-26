@@ -1,0 +1,92 @@
+// Current typed graph replay for the parser-selected explicit user Clone.
+import "driver_source_formal_named_explicit_prefix_owner.pgy";
+
+struct DriverFormalExplicitNamedGraph {
+    ok: Bool; surface: Int; literal: Int; consumer: Int; type_node: Int; name_node: Int;
+    call_leaf: Int; call_node: Int; call_root: Int; element: Int; receiver: Int; index_node: Int;
+    index_value: Int; set_target: Int; set_index: Int; set_value: Int;
+}
+func DriverFormalExplicitNamedGraphInvalid() -> DriverFormalExplicitNamedGraph {
+    return DriverFormalExplicitNamedGraph(false,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1);
+}
+func DriverFormalExplicitNamedConsumer(ref graph: SemanticExpressionGraphFacts, child: Int, parent: Int) -> Bool {
+    let n: Int=SemanticExpressionGraphArenaNodeCount(graph.arena);
+    return graph.arena.shape_ready&&child>=0&&child<parent&&parent<n&&
+        ArrayLength(graph.arena.consumer_rows)==n&&ArrayLength(graph.arena.consumer_multiplicities)==n&&
+        graph.arena.consumer_rows[child]==parent&&graph.arena.consumer_multiplicities[child]==1;
+}
+func DriverFormalExplicitNamedOnlyClone(ref graph: SemanticExpressionGraphFacts, call: Int) -> Bool {
+    let n: Int=SemanticExpressionGraphArenaNodeCount(graph.arena);
+    if ArrayLength(graph.arena.call_target_names)!=n{return false;}
+    var count: Int=0; var at: Int=0;
+    while at<n {
+        if graph.arena.call_target_names[at]=="Clone" {
+            if at!=call{return false;} count=count+1;
+        }
+        at=at+1;
+    }
+    return count==1;
+}
+func DriverFormalExplicitNamedGraphFromVerified(ref artifact: AstTreeArtifact,
+    ref verified: DriverRung2VerifiedFacts, ref prefix: DriverFormalExplicitNamedPrefix,
+    signature: Int) -> DriverFormalExplicitNamedGraph {
+    let bad: DriverFormalExplicitNamedGraph=DriverFormalExplicitNamedGraphInvalid();
+    let root: Int=DriverFormalCopyRoot(verified,prefix.holder,AstExpressionLaneValue());
+    let sr: Int=DriverFormalCopyInt(SemanticAstExpressionSurfaceIndexForNode(verified.analysis.expression_surfaces,prefix.holder));
+    if root!=prefix.root||sr<0||verified.analysis.expression_surfaces.function_node_ids[sr]!=prefix.function_id||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.holder,AstExpressionLaneValue(),root)||
+        SemanticAstFormalNamedCopyWindowStart(verified.analysis.expression_surfaces,sr,root)!=prefix.start{return bad;}
+    let view: SemanticStructLiteralView=SemanticStructLiteralViewFromGraph(verified.analysis.expression_surfaces.expression_graph,root);
+    let literal: Int=DriverFormalCopyInt(SemanticExpressionGraphLeftChild(verified.analysis.expression_surfaces.expression_graph,root));
+    let consumer: Int=DriverFormalCopyInt(SemanticExpressionGraphRightChild(verified.analysis.expression_surfaces.expression_graph,root));
+    let binding: SemanticStructLiteralFieldView=SemanticStructLiteralFieldBindingFromGraph(verified.analysis.expression_surfaces.expression_graph,consumer);
+    let by_ordinal: SemanticStructLiteralFieldView=SemanticStructLiteralFieldAt(verified.analysis.expression_surfaces.expression_graph,view,0);
+    if !view.ok||view.root_node!=root||view.field_count!=1||!binding.ok||!by_ordinal.ok||
+        binding.name_node!=by_ordinal.name_node||binding.value_node!=by_ordinal.value_node||
+        !SemanticAstFormalNamedCopyLabelReady(verified.analysis.expression_surfaces.expression_graph,view.type_node,AstExpressionNodeLeaf())||
+        !SemanticAstFormalNamedCopyLabelReady(verified.analysis.expression_surfaces.expression_graph,binding.name_node,AstExpressionNodeStructFieldName())||
+        DriverFormalCopyInt(SemanticExpressionGraphLeftChild(verified.analysis.expression_surfaces.expression_graph,literal))!=view.type_node{return bad;}
+    let call: SemanticCallSpineView=SemanticCallSpineViewFromGraph(verified.analysis.expression_surfaces.expression_graph,binding.value_node);
+    if !call.ok||ArrayLength(call.argument_nodes)!=1||ArrayLength(call.generic_actual_type_names)!=0||
+        !SemanticAstCollectionOwnershipBuiltinCall(verified.analysis.expression_surfaces.expression_graph,call.call_node,"Clone")||
+        !SemanticAstFormalNamedCopyLabelReady(verified.analysis.expression_surfaces.expression_graph,call.call_node,AstExpressionNodeCall())||
+        !SemanticAstFormalNamedCopyLabelReady(verified.analysis.expression_surfaces.expression_graph,binding.value_node,AstExpressionNodeCallArgument())||
+        !DriverFormalExplicitNamedOnlyClone(verified.analysis.expression_surfaces.expression_graph,call.call_node){return bad;}
+    let leaf: Int=DriverFormalCopyInt(SemanticCallBaseCalleeFromGraph(verified.analysis.expression_surfaces.expression_graph,call.call_node));
+    let element: Int=call.argument_nodes[0];
+    let receiver: Int=DriverFormalCopyInt(SemanticExpressionGraphLeftChild(verified.analysis.expression_surfaces.expression_graph,element));
+    let index: Int=DriverFormalCopyInt(SemanticExpressionGraphRightChild(verified.analysis.expression_surfaces.expression_graph,element));
+    let start: Int=prefix.start;
+    // Derive the typed graph nodes from actual edges, then verify their exact
+    // parser-owned adjacency; later canonical origins use these real IDs.
+    if view.type_node!=start||literal!=start+1||binding.name_node!=start+2||leaf!=start+3||
+        call.call_node!=start+4||receiver!=start+5||index!=start+6||element!=start+7||
+        binding.value_node!=start+8||consumer!=start+9||root!=start+10||
+        !SemanticAstFormalNamedCopyLabelReady(verified.analysis.expression_surfaces.expression_graph,leaf,AstExpressionNodeLeaf())||
+        !DriverFormalCopyKind(verified,element,AstExpressionNodeIndex())||
+        !SemanticAstFormalElementCopyExactFormal(verified.analysis.signatures,verified.analysis.expression_surfaces.expression_graph,signature,receiver)||
+        !SemanticExpressionGraphCompilerCloneLandingsReady(verified.analysis.expression_surfaces.expression_graph,
+            verified.body_types.collection_ownership.compiler_clone_expression_node_ids){return bad;}
+    if !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,literal,root)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,consumer,root)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,view.type_node,literal)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,binding.name_node,consumer)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,binding.value_node,consumer)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,leaf,call.call_node)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,call.call_node,binding.value_node)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,element,binding.value_node)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,receiver,element)||
+        !DriverFormalExplicitNamedConsumer(verified.analysis.expression_surfaces.expression_graph,index,element){return bad;}
+    let set_target: Int=DriverFormalCopyRoot(verified,prefix.mutation,AstExpressionLaneAtom());
+    let set_index: Int=DriverFormalCopyRoot(verified,prefix.mutation,AstExpressionLaneValue());
+    let set_value: Int=DriverFormalCopyRoot(verified,prefix.mutation,AstExpressionLaneAuxiliary());
+    let idx: Int=DriverFormalCopyLiteralIndex(verified,index);
+    if idx<0||DriverFormalCopyLiteralIndex(verified,set_index)!=idx||
+        !SemanticAstFormalElementCopyExactFormal(verified.analysis.signatures,verified.analysis.expression_surfaces.expression_graph,signature,set_target)||
+        !SemanticAstFormalNamedCopyReplacementReady(verified.analysis.expression_surfaces.expression_graph,set_value)||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.mutation,AstExpressionLaneAtom(),set_target)||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.mutation,AstExpressionLaneValue(),set_index)||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.mutation,AstExpressionLaneAuxiliary(),set_value){return bad;}
+    return DriverFormalExplicitNamedGraph(true,sr,literal,consumer,view.type_node,binding.name_node,leaf,call.call_node,binding.value_node,
+        element,receiver,index,idx,set_target,set_index,set_value);
+}

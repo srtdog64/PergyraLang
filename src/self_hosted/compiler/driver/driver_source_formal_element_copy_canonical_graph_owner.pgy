@@ -33,16 +33,30 @@ func DriverFormalCopyCanonicalDecl(ref facts: SelfMirProgramFacts, ref witness: 
 func DriverFormalCopyCanonicalLetGraph(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope, ins: Int) -> Bool {
     let root: Int=facts.cfg.instructions.expr0_graphs.roots[ins];
     if facts.cfg.instructions.expr0_graphs.has_roots[ins]!=1 || !DriverFormalCopyCanonicalOrigin(facts,root,witness.root) { return false; }
+    if witness.capture_kind!=1 || witness.literal_node!=-1 { return false; }
     let ctor: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,root);
     if !ctor.ok || ArrayLength(ctor.argument_nodes)!=1 || !DriverFormalCopyCanonicalOrigin(facts,ctor.call_node,witness.call_node) ||
         DriverFormalCopyInt(SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,ctor.call_node))!=witness.constructor_id { return false; }
     let clone_root: Int=ctor.argument_nodes[0];
+    return DriverFormalCopyCanonicalFreshIndexGraph(facts,witness,clone_root);
+}
+func DriverFormalCopyCanonicalFreshIndexGraph(ref facts: SelfMirProgramFacts, ref witness: DriverSourceFormalElementCopyScope, clone_root: Int) -> Bool {
     let clone: SemanticCallSpineView=SemanticCallSpineViewFromGraph(facts.expression_graph,clone_root);
     if !clone.ok || ArrayLength(clone.argument_nodes)!=1 ||
-        !DriverFormalCopyCanonicalOrigin(facts,clone.call_node,-1) || !DriverFormalCopyCanonicalOrigin(facts,clone_root,-1) ||
         DriverFormalCopyInt(SemanticExpressionGraphCallTargetSyntaxId(facts.expression_graph,clone.call_node))!=0 ||
         DriverFormalCopyInt(SemanticExpressionGraphRuntimeCallAbiId(facts.expression_graph,clone.call_node))!=0 ||
         DriverFormalCopyInt(SemanticExpressionGraphCallTargetKind(facts.expression_graph,clone.call_node))!=SemanticCallTargetDirect() { return false; }
+    // Explicit source Clone carries real origins, proved from the exact
+    // parser/typed window; compiler-selected tags 1/2 retain synthetic -1.
+    if witness.capture_kind==3 {
+        let leaf: Int=DriverFormalCopyInt(SemanticCallBaseCalleeFromGraph(facts.expression_graph,clone.call_node));
+        if witness.call_node<1||witness.element_node<0||
+            !DriverFormalCopyCanonicalOrigin(facts,leaf,witness.call_node-1)||
+            !DriverFormalCopyCanonicalOrigin(facts,clone.call_node,witness.call_node)||
+            !DriverFormalCopyCanonicalOrigin(facts,clone_root,witness.element_node+1)||
+            !SemanticAstCollectionOwnershipBuiltinCall(facts.expression_graph,clone.call_node,"Clone"){return false;}
+    } else if !DriverFormalCopyCanonicalOrigin(facts,clone.call_node,-1)||
+        !DriverFormalCopyCanonicalOrigin(facts,clone_root,-1){return false;}
     let spelling: Option<String> =SemanticExpressionGraphCallTargetName(facts.expression_graph,clone.call_node);
     if !IsSome(spelling)||UnwrapOption(spelling)!="Clone" { return false; }
     let elem: Int=clone.argument_nodes[0];

@@ -1,0 +1,99 @@
+import "ast_collection_formal_element_copy_named_artifact_owner.pgy";
+import "../ast_nominal_constructor_lookup_owner.pgy";
+import "../../lib/nominal_field_kind_owner.pgy";
+
+func SemanticAstFormalElementCopyNamedEntryForSignature(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    signature: Int) -> Option<SemanticAstFormalElementCopyRow> {
+    let block: Option<Int> = SemanticAstFormalElementCopyEntryPrefix(artifact, signatures, signature);
+    if !IsSome(block) { return None; }
+    let b: Int = UnwrapOption(block);
+    let holder: Option<Int> = TypedAstArenaChildAt(artifact.arena, b, 0);
+    let mutation: Option<Int> = TypedAstArenaChildAt(artifact.arena, b, 1);
+    if !IsSome(holder) || !IsSome(mutation) { return None; }
+    let h: Int = UnwrapOption(holder);
+    let m: Int = UnwrapOption(mutation);
+    let fn: Int = signatures.function_node_ids[signature];
+    if !TypedAstArenaNodeKindIs(artifact.arena, h, TypedAstKindLetStmtTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, m, TypedAstKindArraySetStmtTag()) { return None; }
+    let mode: Option<Int> = TypedAstArenaLocalWriteMode(artifact.arena, h);
+    let local_index: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, h);
+    let statement: Option<Int> = SemanticAstStatementIndexForNode(statements, m);
+    if !IsSome(mode) || UnwrapOption(mode) != 0 || !IsSome(local_index) || !IsSome(statement) { return None; }
+    let row: Int = UnwrapOption(local_index);
+    let mr: Int = UnwrapOption(statement);
+    if row >= ArrayLength(inferred_types) || row >= ArrayLength(locals.function_node_ids) ||
+        row >= ArrayLength(locals.scope_node_ids) || row >= ArrayLength(locals.binding_kinds) ||
+        row >= ArrayLength(locals.binding_indices) || row >= ArrayLength(locals.binding_arities) ||
+        locals.function_node_ids[row] != fn || locals.scope_node_ids[row] != b ||
+        locals.binding_kinds[row] != SemanticAstLocalBindingKindNormal() ||
+        locals.binding_indices[row] != 0 || locals.binding_arities[row] != 1 ||
+        mr >= ArrayLength(statements.function_node_ids) || mr >= ArrayLength(statements.scope_node_ids) ||
+        mr >= ArrayLength(statements.kind_tags) || statements.function_node_ids[mr] != fn ||
+        statements.scope_node_ids[mr] != b || statements.kind_tags[mr] != TypedAstKindArraySetStmtTag() {
+        return None;
+    }
+    let sr: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces, h);
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, h, AstExpressionLaneValue());
+    let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, m, AstExpressionLaneAtom());
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, m, AstExpressionLaneAuxiliary());
+    if !IsSome(sr) || !IsSome(root) || !IsSome(target) || !IsSome(value) { return None; }
+    let surface: Int = UnwrapOption(sr);
+    let r: Int = UnwrapOption(root);
+    if surface >= ArrayLength(surfaces.function_node_ids) || surfaces.function_node_ids[surface] != fn ||
+        !SemanticAstFormalElementCopyExactFormal(signatures, surfaces.expression_graph, signature, UnwrapOption(target)) {
+        return None;
+    }
+    let named: SemanticAstFormalNamedCopyGraph=SemanticAstFormalNamedCopyGraphFromRoot(surfaces,surface,r);
+    if !named.ok || !SemanticAstFormalElementCopyExactFormal(signatures,surfaces.expression_graph,signature,named.receiver) ||
+        !SemanticAstFormalNamedCopyReplacementReady(surfaces.expression_graph,UnwrapOption(value)) { return None; }
+    let set_index: Option<Int> =SemanticAstExpressionGraphRootForNode(surfaces,m,AstExpressionLaneValue());
+    if !IsSome(set_index) { return None; }
+    let set_kind: Option<Int> =SemanticExpressionGraphNodeKind(surfaces.expression_graph,UnwrapOption(set_index));
+    let set_text: Option<String> =SemanticExpressionGraphNodeText(surfaces.expression_graph,UnwrapOption(set_index));
+    let element_text: Option<String> =SemanticExpressionGraphNodeText(surfaces.expression_graph,named.index_node);
+    if !IsSome(set_kind) || UnwrapOption(set_kind)!=AstExpressionNodeIntegerLiteral() ||
+        !IsSome(set_text) || !IsSome(element_text) || UnwrapOption(set_text)!=UnwrapOption(element_text) { return None; }
+    let nominal_name: Option<String> =SemanticExpressionGraphNodeText(surfaces.expression_graph,named.type_node);
+    let field_name: Option<String> =SemanticExpressionGraphNodeText(surfaces.expression_graph,named.name_node);
+    if !IsSome(nominal_name) || !IsSome(field_name) { return None; }
+    let ctor: Result<Int> =SemanticAstNominalConstructorUniqueIndexForName(constructors,UnwrapOption(nominal_name));
+    if IsErr(ctor) || Unwrap(ctor)<0 { return None; }
+    let cr: Int=Unwrap(ctor);
+    if cr>=ArrayLength(constructors.nominal_kinds) || cr>=ArrayLength(constructors.return_type_names) ||
+        cr>=ArrayLength(constructors.param_counts) || cr>=ArrayLength(constructors.param_starts) ||
+        constructors.nominal_kinds[cr]!="struct" || constructors.param_counts[cr]!=1 ||
+        constructors.names[cr]!=constructors.return_type_names[cr] || inferred_types[row]!=constructors.return_type_names[cr] { return None; }
+    let nargs: Option<Int> =SemanticAstNominalConstructorArgumentCountAt(constructors,cr);
+    if !IsSome(nargs) || UnwrapOption(nargs)!=1 { return None; }
+    let fr: Option<Int> =SemanticAstNominalConstructorFieldRowForName(constructors,cr,UnwrapOption(field_name));
+    if !IsSome(fr) || UnwrapOption(fr)!=constructors.param_starts[cr] { return None; }
+    let f: Int=UnwrapOption(fr);
+    if f<0 || f>=ArrayLength(constructors.field_source_syntax_ids) || f>=ArrayLength(constructors.param_type_names) ||
+        f>=ArrayLength(constructors.field_kinds) || f>=ArrayLength(constructors.field_defaults) ||
+        constructors.param_type_names[f]!="String" || constructors.field_kinds[f]!=NominalFieldKindField() ||
+        constructors.field_defaults[f]!="" || constructors.node_ids[cr]<=0 || constructors.field_source_syntax_ids[f]<=0 ||
+        !TypedAstArenaNodeKindIs(artifact.arena,constructors.node_ids[cr],TypedAstKindNominalDeclTag()) ||
+        !TypedAstArenaNodeKindIs(artifact.arena,constructors.field_source_syntax_ids[f],TypedAstKindFieldTag()) ||
+        !SemanticAstFormalNamedCopyArtifactFieldReady(artifact,constructors.node_ids[cr],constructors.field_source_syntax_ids[f],
+            UnwrapOption(nominal_name),UnwrapOption(field_name)) ||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,h,AstExpressionLaneValue(),r) ||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneAtom(),UnwrapOption(target)) ||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneValue(),UnwrapOption(set_index)) ||
+        !SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneAuxiliary(),UnwrapOption(value)) ||
+        !SemanticAstCollectionSynchronousStraightLineFunction(statements,fn) { return None; }
+    return Some(SemanticAstFormalElementCopyRow(fn,signatures.param_node_ids[signatures.param_starts[signature]],0,b,h,surface,r,
+        named.element,named.consumer,-1,constructors.node_ids[cr],constructors.field_source_syntax_ids[f],m,4,UnwrapOption(value),2,named.literal));
+}
+func SemanticAstFormalElementCopyEntryEither(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref statements: SemanticAstStatementFacts,
+    signature: Int) -> Option<SemanticAstFormalElementCopyRow> {
+    let ctor: Option<SemanticAstFormalElementCopyRow> =SemanticAstFormalElementCopyEntryForSignature(
+        artifact,signatures,constructors,locals,inferred_types,surfaces,statements,signature);
+    if IsSome(ctor) { return ctor; }
+    return SemanticAstFormalElementCopyNamedEntryForSignature(artifact,signatures,constructors,locals,inferred_types,surfaces,statements,signature);
+}

@@ -11,7 +11,8 @@ func SemanticAstFormalElementCopyRowEqual(ref a: SemanticAstFormalElementCopyRow
         a.rows[row_index].root == b.rows[row_index].root && a.rows[row_index].element_node == b.rows[row_index].element_node && a.rows[row_index].consumer_node == b.rows[row_index].consumer_node &&
         a.rows[row_index].call_node == b.rows[row_index].call_node && a.rows[row_index].constructor_id == b.rows[row_index].constructor_id && a.rows[row_index].field_id == b.rows[row_index].field_id &&
         a.rows[row_index].mutation_id == b.rows[row_index].mutation_id && a.rows[row_index].mutation_kind == b.rows[row_index].mutation_kind &&
-        a.rows[row_index].mutation_value_node == b.rows[row_index].mutation_value_node;
+        a.rows[row_index].mutation_value_node == b.rows[row_index].mutation_value_node &&
+        a.rows[row_index].capture_kind == b.rows[row_index].capture_kind && a.rows[row_index].literal_node == b.rows[row_index].literal_node;
 }
 func SemanticAstFormalElementCopyRowsEqual(ref a: SemanticAstFormalElementCopyRows,
     ref b: SemanticAstFormalElementCopyRows) -> Bool {

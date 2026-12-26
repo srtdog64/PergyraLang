@@ -1,0 +1,125 @@
+// Rejoin exact current parser-owned source lanes only for named candidates.
+import "ast_collection_formal_element_copy_named_graph_owner.pgy";
+import "../../hir/ast_expression_lane_policy_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
+import "../../lib/nominal_field_kind_owner.pgy";
+
+func SemanticAstFormalNamedCopyParserLaneRow(ref artifact: AstTreeArtifact, syntax: Int, lane: Int) -> Int {
+    if syntax<0||syntax>=artifact.count||lane<0||lane>2 {return -1;}
+    var row: Int=0; var node: Int=0;
+    while node<=syntax {
+        let opt: Option<Int> =TypedAstArenaNodeKind(artifact.arena,node);
+        if !IsSome(opt) {return -1;}
+        let kind: Int=UnwrapOption(opt);
+        if AstExpressionGraphAtomLaneRequiredForKind(kind)||AstExpressionGraphAtomLaneProducerOnlyForKind(kind) {
+            if node==syntax&&lane==AstExpressionLaneAtom() {return row;}
+            row=row+1;
+        }
+        if AstExpressionGraphValueLaneRequiredForRow(kind,TypedAstArenaValueText(artifact.arena,node)) {
+            if node==syntax&&lane==AstExpressionLaneValue() {return row;}
+            row=row+1;
+        }
+        if AstExpressionGraphAuxiliaryLaneRequiredForRow(kind,TypedAstArenaAuxValueText(artifact.arena,node)) {
+            if node==syntax&&lane==AstExpressionLaneAuxiliary() {return row;}
+            row=row+1;
+        }
+        node=node+1;
+    }
+    return -1;
+}
+func SemanticAstFormalNamedCopyArtifactLaneReady(ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    syntax: Int, lane: Int, root: Int) -> Bool {
+    let row: Int=SemanticAstFormalNamedCopyParserLaneRow(artifact,syntax,lane);
+    let kind: Option<Int> =TypedAstArenaNodeKind(artifact.arena,syntax);
+    let graph_root: Option<Int> =SemanticAstExpressionGraphRootForNode(surfaces,syntax,lane);
+    let roots: Int=ArrayLength(artifact.expression_graphs.roots);
+    if !artifact.expression_graphs.ok||row<0||row>=roots||!IsSome(kind)||!IsSome(graph_root)||
+        UnwrapOption(graph_root)!=root||artifact.expression_graphs.roots[row]!=root||
+        ArrayLength(artifact.expression_graphs.root_owner_kinds)!=roots||ArrayLength(artifact.expression_graphs.root_lanes)!=roots||
+        artifact.expression_graphs.root_owner_kinds[row]!=UnwrapOption(kind)||artifact.expression_graphs.root_lanes[row]!=lane {return false;}
+    var text: Option<String> =None;
+    if lane==AstExpressionLaneAtom() {text=TypedAstArenaAtomText(artifact.arena,syntax);}
+    else if lane==AstExpressionLaneValue() {text=TypedAstArenaValueText(artifact.arena,syntax);}
+    else {text=TypedAstArenaAuxValueText(artifact.arena,syntax);}
+    let n: Int=AstExpressionArenaNodeCount(artifact.expression_graphs.arena);
+    let g: Int=SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    if !IsSome(text)||root<0||root>=n||root>=g||
+        ArrayLength(artifact.expression_graphs.arena.node_texts)!=n||
+        ArrayLength(artifact.expression_graphs.arena.left_children)!=n||ArrayLength(artifact.expression_graphs.arena.right_children)!=n||
+        ArrayLength(surfaces.expression_graph.arena.topology.node_texts)!=g||
+        ArrayLength(surfaces.expression_graph.arena.topology.left_children)!=g||ArrayLength(surfaces.expression_graph.arena.topology.right_children)!=g||
+        ArrayLength(surfaces.expression_graph.arena.node_texts)!=g||
+        SemanticStripOuterParens(artifact.expression_graphs.arena.node_texts[root])!=SemanticStripOuterParens(UnwrapOption(text)) {return false;}
+    var at: Int=0;
+    if row>0 {
+        let previous: Int=artifact.expression_graphs.roots[row-1];
+        if previous<0||previous>=root {return false;}
+        at=previous+1;
+    }
+    while at<=root {
+        if artifact.expression_graphs.arena.node_kinds[at]!=surfaces.expression_graph.arena.topology.node_kinds[at]||
+            artifact.expression_graphs.arena.node_texts[at]!=surfaces.expression_graph.arena.topology.node_texts[at]||
+            artifact.expression_graphs.arena.left_children[at]!=surfaces.expression_graph.arena.topology.left_children[at]||
+            artifact.expression_graphs.arena.right_children[at]!=surfaces.expression_graph.arena.topology.right_children[at]||
+            SemanticStripOuterParens(artifact.expression_graphs.arena.node_texts[at])!=surfaces.expression_graph.arena.node_texts[at] {return false;}
+        at=at+1;
+    }
+    return true;
+}
+func SemanticAstFormalNamedCopyArtifactFieldReady(ref artifact: AstTreeArtifact, nominal: Int, field: Int,
+    nominal_text: String, field_text: String) -> Bool {
+    let subkind: Option<Int> =TypedAstArenaNominalSubkind(artifact.arena,nominal);
+    let header: Option<Int> =TypedAstArenaParentId(artifact.arena,field);
+    if !IsSome(subkind)||UnwrapOption(subkind)!=TypedAstNominalSubkindStruct()||!IsSome(header) {return false;}
+    let h: Int=UnwrapOption(header);
+    let parent: Option<Int> =TypedAstArenaParentId(artifact.arena,h);
+    let first: Option<Int> =TypedAstArenaChildAt(artifact.arena,h,0);
+    if !TypedAstArenaNodeKindIs(artifact.arena,h,TypedAstKindFieldsHeaderTag())||!IsSome(parent)||
+        UnwrapOption(parent)!=nominal||!IsSome(first)||UnwrapOption(first)!=field||h<0||
+        h>=ArrayLength(artifact.arena.child_counts)||artifact.arena.child_counts[h]!=1 {return false;}
+    let name: Option<String> =TypedAstArenaAtomText(artifact.arena,nominal);
+    let fname: Option<String> =TypedAstArenaAtomText(artifact.arena,field);
+    let ftype: Option<String> =TypedAstArenaTypeName(artifact.arena,field);
+    let fkind: Option<String> =TypedAstArenaAuxValueText(artifact.arena,field);
+    let fdefault: Option<String> =TypedAstArenaValueText(artifact.arena,field);
+    return IsSome(name)&&UnwrapOption(name)==nominal_text&&IsSome(fname)&&UnwrapOption(fname)==field_text&&
+        IsSome(ftype)&&SemanticCanonicalTypeName(UnwrapOption(ftype))=="String"&&
+        IsSome(fkind)&&UnwrapOption(fkind)==NominalFieldKindField()&&(!IsSome(fdefault)||UnwrapOption(fdefault)=="");
+}
+
+func SemanticAstFormalNamedCopyParserRoot(ref artifact: AstTreeArtifact, syntax: Int, lane: Int) -> Int {
+    let row: Int=SemanticAstFormalNamedCopyParserLaneRow(artifact,syntax,lane);
+    let kind: Option<Int> =TypedAstArenaNodeKind(artifact.arena,syntax);
+    let roots: Int=ArrayLength(artifact.expression_graphs.roots);
+    if !artifact.expression_graphs.ok||row<0||row>=roots||!IsSome(kind)||
+        ArrayLength(artifact.expression_graphs.root_owner_kinds)!=roots||ArrayLength(artifact.expression_graphs.root_lanes)!=roots||
+        artifact.expression_graphs.root_owner_kinds[row]!=UnwrapOption(kind)||artifact.expression_graphs.root_lanes[row]!=lane {return -1;}
+    let root: Int=artifact.expression_graphs.roots[row];
+    if root<0||root>=ArrayLength(artifact.expression_graphs.arena.node_kinds) {return -1;}
+    return root;
+}
+// A named-looking source prefix must rejoin its immutable parser lanes
+// even when no copy receipt is supplied. Stale lanes poison, not disappear.
+func SemanticAstFormalNamedCopySourceLanesReadyForSignature(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts, signature: Int) -> Bool {
+    let block: Option<Int> =SemanticAstFormalElementCopyEntryPrefix(artifact,signatures,signature);
+    if !IsSome(block) {return true;}
+    let holder: Option<Int> =TypedAstArenaChildAt(artifact.arena,UnwrapOption(block),0);
+    let mutation: Option<Int> =TypedAstArenaChildAt(artifact.arena,UnwrapOption(block),1);
+    if !IsSome(holder)||!IsSome(mutation) {return true;}
+    let h: Int=UnwrapOption(holder); let m: Int=UnwrapOption(mutation);
+    if !TypedAstArenaNodeKindIs(artifact.arena,h,TypedAstKindLetStmtTag())||
+        !TypedAstArenaNodeKindIs(artifact.arena,m,TypedAstKindArraySetStmtTag()) {return true;}
+    let mode: Option<Int> =TypedAstArenaLocalWriteMode(artifact.arena,h);
+    if !IsSome(mode)||UnwrapOption(mode)!=0 {return true;}
+    let root: Int=SemanticAstFormalNamedCopyParserRoot(artifact,h,AstExpressionLaneValue());
+    if root<0 {return false;}
+    if artifact.expression_graphs.arena.node_kinds[root]!=AstExpressionNodeStructField() {return true;}
+    return SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,h,AstExpressionLaneValue(),root)&&
+        SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneAtom(),
+            SemanticAstFormalNamedCopyParserRoot(artifact,m,AstExpressionLaneAtom()))&&
+        SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneValue(),
+            SemanticAstFormalNamedCopyParserRoot(artifact,m,AstExpressionLaneValue()))&&
+        SemanticAstFormalNamedCopyArtifactLaneReady(artifact,surfaces,m,AstExpressionLaneAuxiliary(),
+            SemanticAstFormalNamedCopyParserRoot(artifact,m,AstExpressionLaneAuxiliary()));
+}

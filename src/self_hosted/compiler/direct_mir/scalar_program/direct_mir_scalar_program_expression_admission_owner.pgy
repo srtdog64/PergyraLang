@@ -288,7 +288,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 DirectMirScalarProgramContextualExpectedType(
                     sequence, node, expected_type, callables, signature,
                     logical_record);
-            if call_expected_type == "" { call_expected_type = expected_type; }
+            if call_expected_type == "" { call_expected_type = DirectMirScalarProgramNamedRecordCloneExpectedTypeOrOuter(named_records, sequence, node, logical_record, expected_type); }
             let call: DirectMirScalarProgramBuiltinCallFact = DirectMirScalarProgramBuiltinCallFactFromGraph(
                     callables.builtin_signatures, sequence, node, source_rows, types, call_expected_type, signature,
                     logical_record, referenced_enum);

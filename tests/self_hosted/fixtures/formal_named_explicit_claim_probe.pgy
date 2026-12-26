@@ -1,0 +1,125 @@
+// Private source claim proof: current artifact only, no raw target execution.
+import "../../../src/self_hosted/compiler/driver/driver_source_formal_named_explicit_scope_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_owner.pgy";
+
+func ExplicitClaimReseal(inout verified: DriverRung2VerifiedFacts) -> Void {
+    // Adversarial outer receipt replay: attacker-editable digest recomputed
+    // while source artifact and all count pins remain unchanged.
+    verified.body_type_admission=SemanticAstBodyTypeBundleAdmissionReceipt(
+        SemanticAstBodyTypeBundleAdmissionSchema(),verified.body_type_admission.admitted,
+        verified.body_type_admission.artifact_identity_digest,verified.body_type_admission.artifact_node_count,
+        verified.body_type_admission.expression_graph_node_count,verified.body_type_admission.initializer_count,
+        verified.body_type_admission.iteration_count,verified.body_type_admission.assignment_count,
+        verified.body_type_admission.statement_count,verified.body_type_admission.collection_formal_count,
+        verified.body_type_admission.collection_formal_proved_count,
+        SemanticAstCollectionFormalEffectReceiptDigest(verified.body_types.collection_formal_effects),
+        verified.body_type_admission.collection_focus_group_count,verified.body_type_admission.collection_focus_part_count,
+        verified.body_type_admission.collection_focus_exit_count,verified.body_type_admission.collection_focus_active_part_count,
+        verified.body_type_admission.collection_focus_selection_count,verified.body_type_admission.collection_focus_recovery_digest,
+        verified.body_type_admission.zone_resource_identity_count,verified.body_type_admission.zone_resource_path_count,
+        verified.body_type_admission.zone_mutable_borrow_count,verified.body_type_admission.generic_count,
+        verified.body_type_admission.required_map_backing_count,verified.body_type_admission.required_map_backing_digest);
+}
+func ExplicitClaimSourceMutation(ref artifact: AstTreeArtifact, inout verified: DriverRung2VerifiedFacts,
+    ref witness: DriverSourceFormalElementCopyScope, mode: String) -> Bool {
+    let prefix: DriverFormalExplicitNamedPrefix=DriverFormalExplicitNamedParserPrefix(artifact);
+    if prefix.status!=1||witness.capture_kind!=3{return false;}
+    let before_digest: Int=verified.body_type_admission.collection_formal_effect_digest;
+    if mode=="stale-index-pair" {
+        let initial_sr: Int=DriverFormalCopyInt(SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures,witness.function_id));
+        let initial_graph: DriverFormalExplicitNamedGraph=DriverFormalExplicitNamedGraphFromVerified(artifact,verified,prefix,initial_sr);
+        let initial_scope: DriverSourceFormalElementCopyScope=DriverSourceFormalElementCopyScopeFromVerifiedOrExplicit(artifact,verified);
+        if !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(verified.body_type_admission,artifact,verified.analysis,verified.body_types)||
+            !initial_graph.ok||initial_scope.status!=1||initial_scope.capture_kind!=3||
+            before_digest!=SemanticAstCollectionFormalEffectReceiptDigest(verified.body_types.collection_formal_effects)||
+            witness.source_index_node==witness.mutation_index_node{return false;}
+        let old_index: String=ToString(witness.named_index_value);
+        if verified.analysis.expression_surfaces.expression_graph.arena.node_texts[witness.source_index_node]!=old_index||
+            verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts[witness.source_index_node]!=old_index||
+            verified.analysis.expression_surfaces.expression_graph.arena.node_texts[witness.mutation_index_node]!=old_index||
+            verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts[witness.mutation_index_node]!=old_index{return false;}
+        let alternate: String=ToString(1-witness.named_index_value);
+        if alternate==old_index{return false;}
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.node_texts,witness.source_index_node,Clone(alternate));
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts,witness.source_index_node,Clone(alternate));
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.node_texts,witness.mutation_index_node,Clone(alternate));
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts,witness.mutation_index_node,Clone(alternate));
+        if verified.analysis.expression_surfaces.expression_graph.arena.node_texts[witness.source_index_node]!=alternate||
+            verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts[witness.source_index_node]!=alternate||
+            verified.analysis.expression_surfaces.expression_graph.arena.node_texts[witness.mutation_index_node]!=alternate||
+            verified.analysis.expression_surfaces.expression_graph.arena.topology.node_texts[witness.mutation_index_node]!=alternate{return false;}
+    } else if mode=="wrong-abi" {
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.identities.runtime_call_abi_ids,witness.call_node,1);
+    } else if mode=="wrong-formal" {
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.identities.binding_syntax_ids,witness.source_receiver_node,witness.field_id);
+    } else if mode=="foreign-field" {
+        let field_row: Int=verified.analysis.constructors.param_starts[0];
+        ArraySet(verified.analysis.constructors.field_source_syntax_ids,field_row,witness.let_id);
+    } else if mode=="remove-clone" {
+        ArraySet(verified.analysis.expression_surfaces.expression_graph.arena.call_target_names,witness.call_node,"Concat");
+    } else if mode=="wrong-order" {
+        let row: Int=DriverFormalCopyInt(SemanticAstStatementIndexForNode(verified.analysis.statements,witness.mutation_id));
+        if row<0{return false;}
+        ArraySet(verified.analysis.statements.scope_node_ids,row,witness.entry_id);
+    } else {return false;}
+    ExplicitClaimReseal(verified);
+    if mode=="stale-index-pair" {
+        // Recomputed outer effect digest is equal, but exact source lanes and
+        // independent formal currentness reject both edited index leaves.
+        if verified.body_type_admission.collection_formal_effect_digest!=before_digest||
+            verified.body_type_admission.collection_formal_effect_digest!=SemanticAstCollectionFormalEffectReceiptDigest(verified.body_types.collection_formal_effects)||
+            SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(verified.body_type_admission,artifact,verified.analysis,verified.body_types)||
+            SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(verified.body_type_admission,artifact,verified.analysis,verified.body_types)||
+            SemanticAstFormalElementCopyRowsCurrent(artifact,verified.analysis.signatures,verified.analysis.constructors,
+                verified.analysis.local_bindings,verified.body_types.initializer_types.inferred_type_names,verified.analysis.expression_surfaces,
+                verified.analysis.statements,verified.body_types.collection_formal_effects,verified.body_types.collection_ownership){return false;}
+        let holder_root: Int=DriverFormalCopyRoot(verified,prefix.holder,AstExpressionLaneValue());
+        let set_root: Int=DriverFormalCopyRoot(verified,prefix.mutation,AstExpressionLaneValue());
+        if holder_root!=prefix.root||set_root!=witness.mutation_index_node||
+            SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.holder,AstExpressionLaneValue(),holder_root)||
+            SemanticAstFormalNamedCopyArtifactLaneReady(artifact,verified.analysis.expression_surfaces,prefix.mutation,AstExpressionLaneValue(),set_root){return false;}
+        // Private independent graph check against the same stale input: do
+        // not short-circuit on rejected outer receipt or call an emitter.
+        let sr: Int=DriverFormalCopyInt(SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures,witness.function_id));
+        let graph: DriverFormalExplicitNamedGraph=DriverFormalExplicitNamedGraphFromVerified(artifact,verified,prefix,sr);
+        if graph.ok{return false;}
+    }
+    let refused: DriverSourceFormalElementCopyScope=DriverSourceFormalElementCopyScopeFromVerifiedOrExplicit(artifact,verified);
+    return refused.status==2;
+}
+func FormalNamedExplicitClaimProbeRun(args: Array<String>) -> Int with caps env, io_read {
+    if ArrayLength(args)!=3{return 99;}
+    let artifact: AstTreeArtifact=CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0],false);
+    let analysis: SemanticAstArtifactAnalysis=SemanticAstArtifactAnalyzeTyped(artifact,true);
+    var verified: DriverRung2VerifiedFacts=VerifyArtifactForDriverRung2FromAdmittedAnalysisObservedWithIdentityPolicy(
+        artifact,analysis,false,false,true,true,false);
+    var witness: DriverSourceFormalElementCopyScope=DriverSourceFormalElementCopyScopeFromVerifiedOrExplicit(artifact,verified);
+    let want: Int=ToInt(args[1]);
+    if want==0 {
+        if witness.status!=0||args[2]!="facts"{return 1;}
+        Log("CLAIM_OUTSIDE"); return 0;
+    }
+    if witness.status!=1||witness.capture_kind!=want{return 2;}
+    if want==3&&ArrayLength(verified.body_types.collection_formal_effects.formal_element_copies.rows)!=0{return 3;}
+    if StartsWith(args[2],"source-") {
+        if want!=3||!ExplicitClaimSourceMutation(artifact,verified,witness,Substring(args[2],7,StringLength(args[2])-7)){return 4;}
+        Log("CLAIM_MUTATION_REFUSED "+args[2]); return 0;
+    }
+    let machine: SelfHostMachineLayerDeclaration=SelfHostMachineLayerDeclarationEmpty();
+    let projection: DriverRung2MirProjection=DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(artifact,verified,machine,false,false,true);
+    if !DriverSourceFormalElementCopyCanonicalClaimed(projection.facts,witness){return 5;}
+    if args[2]=="facts" {Log("CLAIM "+ToString(want)); return 0;}
+    if want!=3{return 6;}
+    if args[2]=="canonical-field" {witness.field_id=witness.let_id;}
+    else if args[2]=="canonical-marker" {witness.call_node=witness.source_receiver_node;}
+    else if args[2]=="canonical-index" {witness.named_index_value=1-witness.named_index_value;}
+    else if args[2]=="canonical-order" {witness.mutation_id=witness.let_id;}
+    else {return 7;}
+    if DriverSourceFormalElementCopyCanonicalClaimed(projection.facts,witness){return 8;}
+    Log("CLAIM_MUTATION_REFUSED "+args[2]); return 0;
+}
+
+func FormalNamedExplicitClaimProbeMain(args: Array<String>) -> Void with caps env, io_read {
+    let status: Int = FormalNamedExplicitClaimProbeRun(args);
+    if status != 0 { Exit(status); }
+}
