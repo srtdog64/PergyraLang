@@ -245,6 +245,12 @@ struct HIRBasicBlock
     HIRBlockTerminatorKind  terminator_kind;
     ASTNode                *terminator_condition;
     ASTNode                *terminator_value;
+    /* Native source CFG: exact direct transaction failure receipt.  Only
+     * this block can retire its source AST_FAIL marker into the checked edge. */
+    ASTNode                *source_transaction_owner;
+    ASTNode                *source_transaction_fail;
+    size_t                  source_transaction_rollback_block;
+    size_t                  source_transaction_continuation_block;
     size_t                  succ_true;
     size_t                  succ_false;
     bool                    has_succ_true;

@@ -1,4 +1,7 @@
 #include "hir_lower_cfg_internal.h"
+#include "hir_lower_cfg.h"
+#include "../../semantic/builtin_kind.h"
+#include "../../parser/ast_api.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -189,4 +192,241 @@ hir_cfg_resolve_loop_target(const HIRLoopContext *loop,
         return true;
     }
     return false;
+}
+
+/* First resource-neutral transaction boundary.  These are checked Void
+ * observation builtins, selected by semantic identity, never spelling.
+ * Other call shapes retain the existing fail-closed source route until a
+ * typed callable/resource cleanup receipt is available. */
+static bool
+hir_direct_transaction_scalar_call_shape(const ASTNode *call)
+{
+    if (call == NULL || call->type != AST_CALL
+        || ast_node_stable_id(call) == 0
+        || ast_call_callee(call) == NULL
+        || ast_call_callee(call)->type != AST_IDENTIFIER
+        || ast_call_has_named_arguments(call)
+        || ast_call_generic_arg_count(call) != 0)
+        return false;
+    for (size_t i = 0; i < ast_call_arg_count(call); i++) {
+        ASTNode *arg = ast_call_argument(call, i);
+        if (arg == NULL || (arg->type != AST_NUMBER
+            && arg->type != AST_STRING && arg->type != AST_BOOLEAN))
+            return false;
+    }
+    return true;
+}
+
+static bool
+hir_direct_transaction_observation(const ASTNode *call)
+{
+    uint32_t builtin = 0, kind = 0, receiver = 0, source = 0;
+    if (!hir_direct_transaction_scalar_call_shape(call)
+        || ast_call_semantic_diverges(call)
+        || ast_call_semantic_callee_declared_callable(call)
+        || ast_call_semantic_callee_decl_id(call) != 0
+        || ast_call_semantic_callee_value_binding_id(call) != 0
+        || ast_call_semantic_collection_effect(call, &kind, &receiver, &source)
+        || !ast_call_semantic_callee_builtin_kind(call, &builtin))
+        return false;
+    if (builtin != BUILTIN_LOG && builtin != BUILTIN_LOG_RAW
+        && builtin != BUILTIN_LOG_BANNER && builtin != BUILTIN_LOG_BLOCK)
+        return false;
+    /* Nominal builtin owner: Log admits variadic typed values; raw/banner/
+     * block require exactly one String. */
+    if (builtin != BUILTIN_LOG
+        && (ast_call_arg_count(call) != 1
+            || ast_call_argument(call, 0) == NULL
+            || ast_call_argument(call, 0)->type != AST_STRING))
+        return false;
+    return true;
+}
+
+/* After an admitted bare fail there is no body successor. The semantic
+ * flow owner deliberately stops typing those source statements. Accept
+ * only the same structural scalar-call family with no resolved callable
+ * or resource facts; the tail is never placed into executable HIR/MIR. */
+static bool
+hir_direct_transaction_dead_tail(const ASTNode *call)
+{
+    uint32_t builtin = 0, kind = 0, receiver = 0, source = 0;
+    if (hir_direct_transaction_observation(call))
+        return true;
+    return hir_direct_transaction_scalar_call_shape(call)
+        && !ast_call_semantic_diverges(call)
+        && !ast_call_semantic_callee_declared_callable(call)
+        && ast_call_semantic_callee_decl_id(call) == 0
+        && ast_call_semantic_callee_value_binding_id(call) == 0
+        && !ast_call_semantic_collection_effect(call, &kind, &receiver, &source)
+        && !ast_call_semantic_callee_builtin_kind(call, &builtin);
+}
+
+/* Match the precise direct-body subset before any CFG allocation. The
+ * parser stores every compensation separately; a failure runs all in
+ * reverse, not just a prefix registered before the failure. */
+static bool
+hir_direct_transaction_shape(const ASTNode *node, size_t *fail_index)
+{
+    if (node == NULL || node->type != AST_TRANSACTION_BLOCK
+        || ast_node_stable_id(node) == 0 || fail_index == NULL)
+        return false;
+    ASTNode *body = ast_transaction_block_body(node);
+    if (body == NULL || body->type != AST_BLOCK || ast_block_is_pin_block(body))
+        return false;
+    size_t count = 0;
+    ASTNode **items = ast_block_statements(body, &count);
+    if (count == 0 || items == NULL)
+        return false;
+    size_t found = SIZE_MAX;
+    for (size_t i = 0; i < count; i++) {
+        ASTNode *stmt = items[i];
+        if (stmt == NULL || ast_node_stable_id(stmt) == ast_node_stable_id(node))
+            return false;
+        for (size_t j = 0; j < i; j++)
+            if (items[j] == stmt || ast_node_stable_id(items[j]) == ast_node_stable_id(stmt))
+                return false;
+        if (stmt->type == AST_FAIL_STMT) {
+            if (found != SIZE_MAX || ast_node_stable_id(stmt) == 0
+                || ast_fail_stmt_reason(stmt) != NULL)
+                return false;
+            found = i;
+        } else if (found == SIZE_MAX
+                   ? !hir_direct_transaction_observation(stmt)
+                   : !hir_direct_transaction_dead_tail(stmt)) {
+            return false;
+        }
+    }
+    if (found == SIZE_MAX)
+        return false;
+    size_t n = node->data.transaction_block.compensation_count;
+    ASTNode **compensations = node->data.transaction_block.compensations;
+    if (n != 0 && compensations == NULL)
+        return false;
+    for (size_t i = 0; i < n; i++) {
+        ASTNode *handler = compensations[i];
+        if (!hir_direct_transaction_observation(handler)
+            || ast_node_stable_id(handler) == ast_node_stable_id(node))
+            return false;
+        for (size_t j = 0; j < count; j++)
+            if (handler == items[j] || ast_node_stable_id(handler) == ast_node_stable_id(items[j]))
+                return false;
+        for (size_t j = 0; j < i; j++)
+            if (handler == compensations[j]
+                || ast_node_stable_id(handler) == ast_node_stable_id(compensations[j]))
+                return false;
+    }
+    *fail_index = found;
+    return true;
+}
+
+bool
+hir_cfg_try_direct_transaction(ASTNode *node, HIRBasicBlock **blocks,
+                               size_t *count, size_t *capacity,
+                               ssize_t current_block, const HIRPinRegionContext *pin,
+                               ssize_t *continuation_out)
+{
+    size_t fail_index = 0, ignored = 0;
+    if (blocks == NULL || *blocks == NULL || count == NULL || capacity == NULL
+        || continuation_out == NULL || current_block < 0
+        || (size_t)current_block >= *count
+        || (pin != NULL && pin->active)
+        || (*blocks)[(size_t)current_block].terminator_kind != HIR_BLOCK_FALLTHROUGH
+        || !hir_direct_transaction_shape(node, &fail_index))
+        return false;
+
+    HIRBasicBlock body = {0}, rollback = {0};
+    ASTNode **items = ast_block_statements(ast_transaction_block_body(node), &ignored);
+    const size_t before = *count;
+    const size_t n = node->data.transaction_block.compensation_count;
+    if (!hir_cfg_append_stmt(&body.statements, &body.statement_count,
+                             &body.statement_capacity, node))
+        goto not_committed;
+    /* Retain the precise fail source marker; MIR may retire it only when
+     * the actual rollback edge and inventory rejoin the source. */
+    for (size_t i = 0; i <= fail_index; i++)
+        if (!hir_cfg_append_stmt(&body.statements, &body.statement_count,
+                                 &body.statement_capacity, items[i]))
+            goto not_committed;
+    for (size_t i = n; i > 0; i--)
+        if (!hir_cfg_append_stmt(&rollback.statements, &rollback.statement_count,
+                                 &rollback.statement_capacity,
+                                 node->data.transaction_block.compensations[i - 1]))
+            goto not_committed;
+
+    ssize_t body_id = hir_cfg_new_region_block(blocks, count, capacity, pin);
+    if (body_id < 0)
+        goto not_committed;
+    ssize_t rollback_id = hir_cfg_new_region_block(blocks, count, capacity, pin);
+    if (rollback_id < 0)
+        goto not_committed;
+    ssize_t continuation_id = hir_cfg_new_region_block(blocks, count, capacity, pin);
+    if (continuation_id < 0)
+        goto not_committed;
+
+    HIRBasicBlock *body_block = &(*blocks)[(size_t)body_id];
+    HIRBasicBlock *rollback_block = &(*blocks)[(size_t)rollback_id];
+    body_block->statements = body.statements;
+    body_block->statement_count = body.statement_count;
+    body_block->statement_capacity = body.statement_capacity;
+    rollback_block->statements = rollback.statements;
+    rollback_block->statement_count = rollback.statement_count;
+    rollback_block->statement_capacity = rollback.statement_capacity;
+    body_block->source_transaction_owner = node;
+    body_block->source_transaction_fail = items[fail_index];
+    body_block->source_transaction_rollback_block = (size_t)rollback_id;
+    body_block->source_transaction_continuation_block = (size_t)continuation_id;
+    hir_cfg_set_goto(body_block, (size_t)rollback_id);
+    hir_cfg_set_goto(rollback_block, (size_t)continuation_id);
+    /* The only modification to existing blocks is last. */
+    hir_cfg_set_goto(&(*blocks)[(size_t)current_block], (size_t)body_id);
+    *continuation_out = continuation_id;
+    return true;
+
+not_committed:
+    /* New blocks still own no staged vectors.  Roll back their census;
+     * leave the original block untouched so the old refusal path remains. */
+    *count = before;
+    free(body.statements);
+    free(rollback.statements);
+    return false;
+}
+
+bool
+hir_cfg_transaction_failure_ready(const HIRRoutine *routine,
+                                  size_t failure_block, const ASTNode *fail_stmt)
+{
+    if (routine == NULL || !routine->has_cfg || routine->cfg.blocks == NULL
+        || failure_block >= routine->cfg.block_count || fail_stmt == NULL)
+        return false;
+    const HIRBasicBlock *body = &routine->cfg.blocks[failure_block];
+    const size_t rb = body->source_transaction_rollback_block;
+    const size_t cont = body->source_transaction_continuation_block;
+    ASTNode *owner = body->source_transaction_owner;
+    size_t fail_index = 0, ignored = 0;
+    if (body->id != failure_block || body->source_transaction_fail != fail_stmt
+        || !hir_direct_transaction_shape(owner, &fail_index)
+        || rb >= routine->cfg.block_count || cont >= routine->cfg.block_count
+        || rb == failure_block || cont == failure_block || rb == cont
+        || body->terminator_kind != HIR_BLOCK_GOTO || !body->has_succ_true
+        || body->has_succ_false || body->succ_true != rb
+        || body->statement_count != fail_index + 2 || body->statements == NULL
+        || body->statements[0] != owner)
+        return false;
+    ASTNode **items = ast_block_statements(ast_transaction_block_body(owner), &ignored);
+    if (items[fail_index] != fail_stmt)
+        return false;
+    for (size_t i = 0; i <= fail_index; i++)
+        if (body->statements[i + 1] != items[i])
+            return false;
+    const HIRBasicBlock *rollback = &routine->cfg.blocks[rb];
+    size_t n = owner->data.transaction_block.compensation_count;
+    if (rollback->id != rb || routine->cfg.blocks[cont].id != cont
+        || rollback->terminator_kind != HIR_BLOCK_GOTO || !rollback->has_succ_true
+        || rollback->has_succ_false || rollback->succ_true != cont
+        || rollback->statement_count != n || (n != 0 && rollback->statements == NULL))
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (rollback->statements[i] != owner->data.transaction_block.compensations[n - 1 - i])
+            return false;
+    return true;
 }

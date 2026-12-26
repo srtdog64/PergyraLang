@@ -2,6 +2,7 @@
 
 #include "hir_analysis.h"
 #include "hir_cfg.h"
+#include "hir_lower_cfg.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,6 +23,9 @@ typedef struct {
     size_t true_target, false_target;
     uint32_t loop_id;
     size_t loop_exit;
+    const ASTNode *transaction_owner, *transaction_fail;
+    uint32_t transaction_owner_id, transaction_fail_id;
+    size_t transaction_rollback, transaction_continuation;
 } HIRExecutionBlock;
 
 struct HIRCFGExecutionWitness {
@@ -33,6 +37,7 @@ struct HIRCFGExecutionWitness {
     size_t parameter_count;
     char *name, *owner_name;
     size_t declaration_id, entry, block_count, statement_count;
+    size_t transaction_failure_count;
     bool has_cfg;
     const HIRBasicBlock *original_blocks;
     HIRExecutionBlock *blocks;
@@ -238,11 +243,17 @@ static bool hir_cfg_execution_seal(HIRRoutine *routine)
     size_t at = 0;
     for (size_t b = 0; b < w->block_count; b++) {
         const HIRBasicBlock *block = &routine->cfg.blocks[b];
+        if (block->source_transaction_fail != NULL) w->transaction_failure_count++;
         w->blocks[b] = (HIRExecutionBlock){block->id, at, block->statement_count,
             block->terminator_kind, block->terminator_condition, block->terminator_value,
             ast_node_stable_id(block->terminator_condition), ast_node_stable_id(block->terminator_value),
             block->has_succ_true, block->has_succ_false, block->succ_true, block->succ_false,
-            block->source_loop_syntax_id, block->source_loop_exit};
+            block->source_loop_syntax_id, block->source_loop_exit,
+            block->source_transaction_owner, block->source_transaction_fail,
+            ast_node_stable_id(block->source_transaction_owner),
+            ast_node_stable_id(block->source_transaction_fail),
+            block->source_transaction_rollback_block,
+            block->source_transaction_continuation_block};
         for (size_t s = 0; s < block->statement_count; s++) {
             w->statements[at++] = (HIRExecutionStatement){block->statements[s], ast_node_stable_id(block->statements[s])};
         }
@@ -271,6 +282,12 @@ bool hir_cfg_execution_owner_current(const HIRRoutine *routine)
     return true;
 }
 
+bool hir_cfg_execution_has_transaction_failure(const HIRRoutine *routine)
+{
+    const HIRCFGExecutionWitness *w = routine == NULL ? NULL : routine->execution_layout;
+    return w != NULL && w->transaction_failure_count != 0;
+}
+
 bool hir_cfg_execution_current(const HIRRoutine *routine)
 {
     if (!hir_cfg_execution_owner_current(routine)) return false;
@@ -281,7 +298,7 @@ bool hir_cfg_execution_current(const HIRRoutine *routine)
         w->original_blocks != routine->cfg.blocks ||
         (w->block_count != 0 && (w->blocks == NULL || routine->cfg.blocks == NULL)) ||
         (w->statement_count != 0 && w->statements == NULL)) return false;
-    size_t at = 0;
+    size_t at = 0, transactions = 0;
     for (size_t b = 0; b < w->block_count; b++) {
         const HIRBasicBlock *block = &routine->cfg.blocks[b];
         const HIRExecutionBlock *saved = &w->blocks[b];
@@ -295,12 +312,22 @@ bool hir_cfg_execution_current(const HIRRoutine *routine)
             saved->has_false != block->has_succ_false || saved->true_target != block->succ_true ||
             saved->false_target != block->succ_false ||
             saved->loop_id != block->source_loop_syntax_id ||
-            saved->loop_exit != block->source_loop_exit) return false;
+            saved->loop_exit != block->source_loop_exit ||
+            saved->transaction_owner != block->source_transaction_owner ||
+            saved->transaction_fail != block->source_transaction_fail ||
+            saved->transaction_owner_id != ast_node_stable_id(block->source_transaction_owner) ||
+            saved->transaction_fail_id != ast_node_stable_id(block->source_transaction_fail) ||
+            saved->transaction_rollback != block->source_transaction_rollback_block ||
+            saved->transaction_continuation != block->source_transaction_continuation_block) return false;
+        if (saved->transaction_fail != NULL) {
+            transactions++;
+            if (!hir_cfg_transaction_failure_ready(routine, b, saved->transaction_fail)) return false;
+        }
         for (size_t s = 0; s < block->statement_count; s++, at++)
             if (w->statements[at].node != block->statements[s] ||
                 w->statements[at].id != ast_node_stable_id(block->statements[s])) return false;
     }
-    return at == w->statement_count;
+    return at == w->statement_count && transactions == w->transaction_failure_count;
 }
 
 static bool
@@ -344,6 +371,14 @@ hir_validate_cfg_shape(const HIRRoutine *routine)
         const HIRBasicBlock *block = &routine->cfg.blocks[i];
         if (block->id != i)
             return false;
+        if (block->source_transaction_fail != NULL) {
+            if (!hir_cfg_transaction_failure_ready(routine, i, block->source_transaction_fail))
+                return false;
+        } else if (block->source_transaction_owner != NULL
+                   || block->source_transaction_rollback_block != 0
+                   || block->source_transaction_continuation_block != 0) {
+            return false;
+        }
 
         switch (block->terminator_kind) {
         case HIR_BLOCK_FALLTHROUGH:

@@ -49,6 +49,16 @@ bool    hir_cfg_set_branch_with_value(HIRBasicBlock *block,
                                       size_t succ_false);
 bool    hir_cfg_set_return(HIRBasicBlock *block, ASTNode *value);
 bool    hir_cfg_set_unreachable(HIRBasicBlock *block);
+/* The first native transaction slice lowers only checked, direct scalar
+ * observation calls around an explicit reason-free failure.  No mutation
+ * is visible to the ordinary path unless the whole region is constructed. */
+bool    hir_cfg_try_direct_transaction(ASTNode *node,
+                                       HIRBasicBlock **blocks,
+                                       size_t *count, size_t *capacity,
+                                       ssize_t current_block,
+                                       const HIRPinRegionContext *pin,
+                                       ssize_t *continuation_out);
+
 bool    hir_cfg_resolve_loop_target(const HIRLoopContext *loop,
                                     const char *label,
                                     bool continue_target,

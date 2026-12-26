@@ -1,0 +1,12 @@
+func Main() -> Void {
+    transaction {
+        Log("begin");
+        compensate Log("first");
+        Log("before");
+        compensate Log("duplicate");
+        fail;
+        compensate Log("duplicate");
+        compensate Log("after");
+    }
+    Log("continued");
+}

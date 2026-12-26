@@ -6,6 +6,7 @@
 
 #include "mir_call_fact.h"
 #include "../hir/hir_lower_cfg.h"
+#include "../hir/hir_cfg.h"
 #include "mir_stmt_population_internal.h"
 #include "mir_type_helpers.h"
 #include "../../parser/ast_api.h"
@@ -114,6 +115,58 @@ mir_stmt_is_control_flow(const ASTNode *stmt, const MIRBasicBlock *mir_block)
     return false;
 }
 
+/* A fail is CFG-owned only under the exact HIR transaction receipt and
+ * actual projected MIR rollback/continuation and handler inventory. A plain
+ * AST_FAIL marker must still fail the retired source-payload path. */
+bool
+mir_stmt_is_owned_transaction_failure(const MIRRoutine *routine,
+                                      const MIRBasicBlock *block,
+                                      const ASTNode *stmt)
+{
+    if (routine == NULL || routine->hir_routine == NULL || block == NULL
+        || stmt == NULL || stmt->type != AST_FAIL_STMT
+        || !hir_cfg_execution_current(routine->hir_routine)
+        || !hir_cfg_transaction_failure_ready(routine->hir_routine,
+                                             block->source_hir_block_id, stmt))
+        return false;
+    const HIRBasicBlock *source =
+        &routine->hir_routine->cfg.blocks[block->source_hir_block_id];
+    size_t rb = source->source_transaction_rollback_block;
+    size_t cont = source->source_transaction_continuation_block;
+    if (routine->blocks == NULL || routine->block_count > routine->block_capacity
+        || rb >= routine->block_count || cont >= routine->block_count
+        || block->id != block->source_hir_block_id
+        || !block->has_succ_true || block->has_succ_false || block->succ_true != rb
+        || block->source_statement_inventory.count != source->statement_count
+        || block->source_statement_inventory.items == NULL)
+        return false;
+    for (size_t i = 0; i < source->statement_count; i++)
+        if (block->source_statement_inventory.items[i] != source->statements[i])
+            return false;
+    const MIRBasicBlock *rollback = &routine->blocks[rb];
+    const HIRBasicBlock *source_rollback = &routine->hir_routine->cfg.blocks[rb];
+    const MIRBasicBlock *continuation = &routine->blocks[cont];
+    if (rollback->source_hir_block_id != rb
+        || continuation->source_hir_block_id != cont
+        || rollback->predecessor_count != 1 || rollback->predecessors == NULL
+        || rollback->predecessors[0] != block->id
+        || continuation->predecessor_count != 1 || continuation->predecessors == NULL
+        || continuation->predecessors[0] != rb
+        || source_rollback->predecessor_count != 1 || source_rollback->predecessors == NULL
+        || source_rollback->predecessors[0] != block->source_hir_block_id
+        || !rollback->has_succ_true || rollback->has_succ_false
+        || rollback->succ_true != cont
+        || rollback->source_statement_inventory.count != source_rollback->statement_count
+        || (source_rollback->statement_count != 0
+            && rollback->source_statement_inventory.items == NULL))
+        return false;
+    for (size_t i = 0; i < source_rollback->statement_count; i++)
+        if (rollback->source_statement_inventory.items[i] != source_rollback->statements[i])
+            return false;
+    return true;
+}
+
+
 bool
 mir_populate_stmt_instructions(MIRRoutine *routine)
 {
@@ -162,7 +215,8 @@ mir_populate_stmt_instructions(MIRRoutine *routine)
                 stmt_count++;
                 continue;
             }
-            if (mir_stmt_is_control_flow(stmt, block)) {
+            if (mir_stmt_is_control_flow(stmt, block)
+                || mir_stmt_is_owned_transaction_failure(routine, block, stmt)) {
                 if (mir_stmt_is_inline_cfg_wrapper(stmt))
                     continue;
                 if (block->has_succ_true || block->has_succ_false)
@@ -254,7 +308,8 @@ mir_populate_stmt_instructions(MIRRoutine *routine)
                 }
                 continue;
             }
-            if (mir_stmt_is_control_flow(stmt, block)) {
+            if (mir_stmt_is_control_flow(stmt, block)
+                || mir_stmt_is_owned_transaction_failure(routine, block, stmt)) {
                 if (mir_stmt_is_inline_cfg_wrapper(stmt)) {
                     if (has_resource_ops
                         && !mir_copy_resource_ops_for_stmt(new_insts, new_cap,

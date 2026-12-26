@@ -1,0 +1,7 @@
+func Main() -> Void {
+    transaction {
+        Log("zero");
+        fail;
+    }
+    Log("zero-continued");
+}

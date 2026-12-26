@@ -531,7 +531,12 @@ hir_lower_stmt_node_to_cfg(ASTNode *node,
                                                pin,
                                                loop);
 
-        case AST_TRANSACTION_BLOCK:
+        case AST_TRANSACTION_BLOCK: {
+            ssize_t continuation = -1;
+            if (hir_cfg_try_direct_transaction(node, blocks, block_count,
+                                               block_capacity, current_block,
+                                               pin, &continuation))
+                return continuation;
             if (!hir_cfg_append_block_stmt(&(*blocks)[(size_t)current_block], node)) {
                 return -1;
             }
@@ -542,6 +547,7 @@ hir_lower_stmt_node_to_cfg(ASTNode *node,
                                                current_block,
                                                pin,
                                                loop);
+        }
 
         default:
             if (!hir_cfg_append_block_stmt(&(*blocks)[(size_t)current_block], node))

@@ -1,0 +1,9 @@
+func Main() -> Void {
+    transaction {
+        Log("begin");
+        compensate Log("undo");
+        fail;
+        Log([1, 2]);
+    }
+    Log("continued");
+}

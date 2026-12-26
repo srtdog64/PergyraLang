@@ -1,0 +1,8 @@
+func Main() -> Void {
+    transaction {
+        Log("normal");
+        compensate Log("must-not-run");
+        Log("normal-tail");
+    }
+    Log("normal-continued");
+}
