@@ -358,6 +358,7 @@ for producer in native self; do
             2>"$WORK_DIR/$producer-$consumer.err" || {
             cat "$WORK_DIR/$producer-$consumer.out" \
                 "$WORK_DIR/$producer-$consumer.err" >&2
+            printf '[%s] receipt producer=%s consumer=%s source=%s artifact=%s\n' "$LABEL" "$producer" "$consumer" "$SOURCE" "$WORK_REL/$producer.json" >&2
             fail "$consumer reader rejected $producer MIR"
         }
         tr -d '\r' <"$WORK_DIR/$producer-$consumer.out" \

@@ -169,6 +169,20 @@ jobs:
           PGY_ALLOW_MISSING_COQ: "1"
         run: make ci-push-linux
 
+      - name: Collect bounded ownership contract failure receipts
+        if: failure()
+        run: python3 tests/repo/collect_self_host_contract_failure_evidence.py --source .tmp/self_hosted --output .tmp/self-host-contract-failure-evidence
+
+      - name: Archive ownership contract failure receipts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-host-contracts-a-failure-evidence
+          path: .tmp/self-host-contract-failure-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+
   build-linux-self-host-contracts-b:
     needs: [classify-changes, backend-compare-toolchain-linux, formal-proofs-rocq9]
     if: needs.classify-changes.outputs.run_full == 'true'

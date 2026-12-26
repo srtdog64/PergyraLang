@@ -19,7 +19,7 @@ pgy_require_runnable_binary_here direct-owned-collection "$PGY"
 cd "$ROOT_DIR"
 mkdir -p .tmp/self_hosted
 WORK="$(mktemp -d .tmp/self_hosted/direct-owned-collection.XXXXXX)"
-trap 'status=$?; echo "[direct-owned-collection] failed line=$LINENO status=$status receipt=$WORK" >&2' ERR
+trap 'status=$?; echo "[direct-owned-collection] failed line=$LINENO status=$status receipt=$WORK" >&2; printf "[direct-owned-collection] backend=%s case=%s mode=%s type_mode=%s\n" "${backend:-not-started}" "${case_name:-not-started}" "${mode:-not-started}" "${type_mode:-not-started}" >&2' ERR
 PROBE=tests/self_hosted/parity/fixture/identity_cell_receiver_probe.pgy
 MUTATOR=tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_mutations.py
 REFUSAL_PROTOCOL=tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_refusal_protocol.sh
