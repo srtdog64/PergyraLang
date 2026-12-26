@@ -15,7 +15,7 @@ import "direct_mir_scalar_program_c_array_bool_populated_literal_owner.pgy";
 import "direct_mir_scalar_program_c_numeric_cast_expression_owner.pgy";
 import "direct_mir_scalar_program_c_slice_expression_owner.pgy";
 import "direct_mir_scalar_program_c_list_owner.pgy";
-import "direct_mir_scalar_program_c_logical_record_array_literal_expression_owner.pgy";
+import "direct_mir_scalar_program_c_logical_record_array_construction_owner.pgy";
 import "direct_mir_scalar_program_c_external_runtime_expression_owner.pgy";
 import "direct_mir_scalar_program_c_match_expression_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
@@ -133,13 +133,13 @@ func DirectMirScalarProgramCExpressionValues(
                 Die("direct MIR scalar C Array<Bool> literal is invalid");
             }
             value = UnwrapOption(empty_bool);
-        } else if kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
-            let empty_record_array: Option<String> = DirectMirScalarProgramCLogicalRecordArrayLiteralExpression(
-                kind, node, expressions.node_types[node], arguments, logical_record, target);
-            if !IsSome(empty_record_array) {
-                Die("direct MIR scalar C Array<Record> literal is invalid");
+        } else if DirectMirRecordArrayConstructionKind(kind) {
+            let record_array: Option<String> = DirectMirCRecordArrayConstruction(
+                kind, node, expressions.node_types[node], left, arguments, logical_record, target);
+            if !IsSome(record_array) {
+                Die("direct MIR scalar C Array<Record> construction is invalid");
             }
-            value = UnwrapOption(empty_record_array);
+            value = UnwrapOption(record_array);
         } else if kind == DirectMirScalarProgramExprEqualInt() || kind == DirectMirScalarProgramExprEqualLong() || kind == DirectMirScalarProgramExprEqualBool() || kind == DirectMirScalarProgramExprEqualPayloadFreeEnum() { value = Concat("(", Concat(left, Concat(" == ", Concat(right, ")"))));
         } else if kind == DirectMirScalarProgramExprNotEqualInt() || kind == DirectMirScalarProgramExprNotEqualLong() || kind == DirectMirScalarProgramExprNotEqualBool() || kind == DirectMirScalarProgramExprNotEqualPayloadFreeEnum() { value = Concat("(", Concat(left, Concat(" != ", Concat(right, ")"))));
         } else if kind == DirectMirScalarProgramExprGreaterEqualInt() || kind == DirectMirScalarProgramExprGreaterEqualLong() { value = Concat("(", Concat(left, Concat(" >= ", Concat(right, ")"))));

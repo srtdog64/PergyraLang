@@ -230,15 +230,16 @@ pgy_selfhost_driver_installer_prebuild_key() {
     local key_input="${10}"
     local graph_input="${11}"
     local source_graph_hash codegen_seed_hash machine_manifest_hash
-    local installer_owner_hash receipt_owner_hash
+    local installer_owner_hash receipt_owner_hash bootstrap_owner_hash
 
     source_graph_hash="$(pgy_selfhost_driver_source_graph_fingerprint "$root_dir" "$graph_input")" || return 1
     codegen_seed_hash="$(pgy_selfhost_driver_receipt_hash_file "$codegen_seed")" || return 1
     machine_manifest_hash="$(pgy_selfhost_driver_receipt_hash_file "$machine_manifest")" || return 1
     installer_owner_hash="$(pgy_selfhost_driver_receipt_hash_file "$installer_owner")" || return 1
+    bootstrap_owner_hash="$(pgy_selfhost_driver_receipt_hash_file "$(dirname "$installer_owner")/driver_bootstrap.sh")" || return 1
     receipt_owner_hash="$(pgy_selfhost_driver_receipt_hash_file "${BASH_SOURCE[0]}")" || return 1
     printf '%s\n' \
-        'schema=pgy.selfhost.driver-installer-prebuild.v2' \
+        'schema=pgy.selfhost.driver-installer-prebuild.v3' \
         "source_graph=$source_graph_hash" \
         "codegen_seed=$codegen_seed_hash" \
         "machine_manifest=$machine_manifest_hash" \
@@ -247,6 +248,7 @@ pgy_selfhost_driver_installer_prebuild_key() {
         "cc_profile=$cc_profile" \
         "cc_flags=$cc_flags" \
         "cc_fingerprint=$cc_identity" \
+        "bootstrap_owner=$bootstrap_owner_hash" \
         "installer_owner=$installer_owner_hash" \
         "receipt_owner=$receipt_owner_hash" \
         >"$key_input" || return 1

@@ -41,9 +41,9 @@ func RewriteSemanticStructCall(
         TextBuilderAppend(output, ")");
         i = i + 1;
     }
-    // Prefix construction is the admitted arity (semantic: at_most_N; native
-    // emits the same shape): supplied arguments bind leading constructor
-    // fields, every unmentioned field is C zero-initialized.
+    // A shared field can be stored without being a positional argument
+    // (for example in a zone). Advance the prefix only on a matching field.
+    var supplied: Int = 0;
     var initializer_count: Int = ArrayLength(view.argument_nodes);
     let all_fields: String = LookupKindType(env, type_name, "fields");
     var field_index: Int = 0;
@@ -52,6 +52,19 @@ func RewriteSemanticStructCall(
         let field_kind: String = LookupQualifiedKindType(
             env, type_name, field_name, "field_kind"
         );
+        let explicit: Bool = supplied < ArrayLength(view.argument_nodes) && CsvAt(fields, supplied) == field_name;
+        if explicit { supplied = supplied + 1; }
+        if !explicit && field_kind == NominalFieldKindSharedField() {
+            let value: String = LookupQualifiedKindType(env, type_name, field_name, "shared_default");
+            if value == "" || value == "unsupported" {
+                Die("shared field initializer is missing or unsupported: ${type_name}.${field_name}");
+            }
+            if value != "absent" {
+                if initializer_count > 0 { TextBuilderAppend(output, ", "); }
+                TextBuilderAppend(output, ".${CompilerSymbolCFieldName(field_name)} = (${value})");
+                initializer_count = initializer_count + 1;
+            }
+        }
         if field_kind == NominalFieldKindObjectSlot() ||
             field_kind == NominalFieldKindTObjectSlot() {
             if initializer_count > 0 { TextBuilderAppend(output, ", "); }

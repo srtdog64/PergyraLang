@@ -166,7 +166,7 @@ func DirectMirLocalArrayConstructorReturnBlock(
 // Decide lifetime once, before either target renders this routine's exits.
 func DirectMirScalarProgramArrayStringExitRule(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int,
-    ref preserving: HashMap<String, Int>, transferred: Bool, transfer_operation: Int, ref result_modes: Array<Int>
+    ref preserving: HashMap<String, Int>, transferred: Bool, transfer_operation: Int, definition: Int, ref result_modes: Array<Int>
 ) -> DirectMirLocalArrayExitRule {
     let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
         plan.program.collection_ownership, routine, local_row);
@@ -259,6 +259,10 @@ func DirectMirScalarProgramArrayStringExitRule(
         return skip;
     }
     if by_exit { return DirectMirLocalArrayExitRule(local_row, 0, transition, -1); }
+    if state == DirectMirCollectionOwnershipStateBorrowed() && transfer_operation < 0 &&
+        DirectMirArrayStringKeepsFreshResults(plan, routine, local_row, definition, preserving, result_modes) {
+        mode = 6;
+    }
     return DirectMirLocalArrayExitRule(local_row, mode, -1, -1);
 }
 
@@ -314,8 +318,10 @@ func DirectMirLocalArrayExitPlanFromLifetime(
                     Die("direct MIR Array<String> alias of a parameter member grows storage the member still names: routine=${routine} local=${local_row}");
                 }
                 let operation: Int = DirectMirOwnedMemberReplacementTransfer(members, local_row);
+                var definition: Int = -1;
+                if !blocked[local_row] { definition = definitions[local_row]; }
                 let rule: DirectMirLocalArrayExitRule = DirectMirScalarProgramArrayStringExitRule(
-                    plan, routine, local_row, preserving, transferred[local_row], operation, result_modes);
+                    plan, routine, local_row, preserving, transferred[local_row], operation, definition, result_modes);
                 if rule.mode > 0 || rule.by_exit >= 0 { ArrayPush(rules, rule); }
             } else if transferred[local_row] && !blocked[local_row] && definitions[local_row] >= 0 {
                 let rule: DirectMirLocalArrayExitRule = DirectMirPlainLocalArrayExitRule(

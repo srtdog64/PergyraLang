@@ -58,7 +58,7 @@ fi
 CODEGEN_BUILD="${PGY_SELFHOST_CODEGEN_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/codegen/bootstrap}"
 BUILD_DIR="${PGY_SELFHOST_DRIVER_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/driver/bootstrap}"
 PATHS_FILE="$BUILD_DIR/driver_bootstrap_paths.txt"
-CODEGEN_BIN="$CODEGEN_BUILD/gen2.exe"
+CODEGEN_BIN="${PGY_SELFHOST_CODEGEN_SEED:-$CODEGEN_BUILD/gen2.exe}"
 DRIVER_SEED_C="$BUILD_DIR/driver_seed.c"
 DRIVER_SEED_C_RAW="$BUILD_DIR/driver_seed.c.raw"
 mkdir -p "$BUILD_DIR"

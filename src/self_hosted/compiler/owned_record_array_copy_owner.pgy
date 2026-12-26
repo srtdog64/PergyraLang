@@ -1,0 +1,97 @@
+// A returned record array has a uniform child recipe only if each element
+// owns every buffer. A copy has this property by construction. A fresh
+// builder must prove it for every insertion and the final handoff.
+import "owned_storage_parameter_recipe_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_clone_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+
+func DirectMirOwnedRecordArrayFreshAppend(ref plan: DirectMirScalarCfgGraphPlan,
+    element: Int, graph: Int) -> Bool {
+    if graph < 0 { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() ||
+        plan.program.expressions.node_types[root] != plan.program.logical_record.names[element] { return false; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    if !args.valid || args.count != plan.program.logical_record.field_counts[element] { return false; }
+    var field: Int = 0;
+    while field < args.count {
+        let field_type: String = plan.program.logical_record.field_types[plan.program.logical_record.field_starts[element] + field];
+        if field_type == "String" || field_type == CompilerAbiLayoutArrayIntTypeName() {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+            var position: Int = -1;
+            if child < 0 || plan.program.expressions.node_types[child] != field_type ||
+                DirectMirExpressionSingleConsumer(plan.program.expressions, graph, child, position) != root ||
+                position != field { return false; }
+            let kind: Int = plan.program.expressions.node_kinds[child];
+            if field_type == "String" {
+                if !DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind) { return false; }
+            } else if kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() &&
+                kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
+                kind != DirectMirScalarProgramExprArrayClone() { return false; }
+        } else if !DirectMirOwnedParameterPassiveType(plan, field_type) &&
+            !DirectMirScalarProgramLogicalRecordCloneByValue(plan.program.logical_record, field_type) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+// A single block proves the order empty -> zero or more pushes -> return.
+// A local with a second use, a call through the array or a different write
+// has no such transfer proof.
+func DirectMirOwnedRecordArrayReturned(ref plan: DirectMirScalarCfgGraphPlan, routine: Int,
+    input: Int, element: Int, ref definitions: Array<Int>, ref blocked: Array<Bool>) -> Bool {
+    if plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprLocal() ||
+        plan.routines.block_counts[routine] != 1 { return false; }
+    let local_row: Int = plan.program.expressions.node_local_rows[input];
+    if local_row < 0 || blocked[local_row] || definitions[local_row] < 0 { return false; }
+    let block: Int = plan.routines.block_starts[routine];
+    let result: Int = plan.program.block_return_expression_rows[block];
+    if result < 0 || DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, result, local_row) != 1 ||
+        plan.program.block_condition_expression_rows[block] >= 0 { return false; }
+    let root: Int = plan.program.expressions.graph_roots[result];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
+    let fields: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    var found: Int = 0;
+    var field: Int = 0;
+    while fields.valid && field < fields.count {
+        if DirectMirScalarProgramArgumentViewAt(plan.program.expressions, fields, field) == input { found = found + 1; }
+        field = field + 1;
+    }
+    if found != 1 { return false; }
+    let birth: Int = definitions[local_row];
+    let initializer: Int = plan.program.operation_expression_rows[birth];
+    if initializer < 0 || plan.program.expressions.node_kinds[plan.program.expressions.graph_roots[initializer]] !=
+        DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() { return false; }
+    var op: Int = plan.routines.operation_starts[routine];
+    let end: Int = op + plan.routines.operation_counts[routine];
+    while op < end {
+        let graph: Int = plan.program.operation_expression_rows[op];
+        let second: Int = plan.program.operation_secondary_expression_rows[op];
+        if (graph >= 0 && DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, local_row) != 0) ||
+            (second >= 0 && DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, second, local_row) != 0) {
+            return false;
+        }
+        if plan.operation_left_locals[op] == local_row && (op <= birth ||
+            plan.operation_kinds[op] != DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() ||
+            DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, op) != 0 ||
+            !DirectMirOwnedRecordArrayFreshAppend(plan, element, graph)) { return false; }
+        op = op + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedRecordArrayField(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, input: Int,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    let type_name: String = plan.program.expressions.node_types[input];
+    let element: Int = DirectMirRecordArrayCloneElement(plan.program.logical_record, type_name);
+    if element < 0 || (plan.program.expressions.node_kinds[input] != DirectMirScalarProgramExprLogicalRecordArrayClone() &&
+        !DirectMirOwnedRecordArrayReturned(plan, routine, input, element, definitions, blocked)) { return -1; }
+    let item: DirectMirOwnedParameterStorageRecipeFact = DirectMirOwnedParameterRecordRecipe(
+        plan, element, plan.program.logical_record.names[element], release);
+    if !item.valid || !item.has_storage { return -1; }
+    let children: Array<Int> = [item.recipe];
+    return DirectMirOwnedStorageReleaseAppend(release, DirectMirOwnedStorageRecordArrayRecipe(), type_name, children);
+}

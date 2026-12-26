@@ -21,6 +21,7 @@ import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_value_result_union_owner.pgy";
 import "direct_mir_scalar_program_array_transform_owner.pgy";
 import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 
@@ -123,7 +124,7 @@ func DirectMirScalarProgramLocalArrayStorageShared(
             let found: Bool = DirectMirScalarProgramArrayStringGraphShares(
                 plan, routine, graph, target_local,
                 root_shares && lane == 0 && operation != transfer_operation,
-                preserving, return_transfer >= 0);
+                preserving, return_transfer >= 0 || retires_elements);
             let observed_root: Bool = lane == 0 &&
                 (kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement());
             // An owned push that copies its value ends the element loan there.
@@ -150,7 +151,7 @@ func DirectMirScalarProgramLocalArrayStorageShared(
                 lane == 1 && graph >= 0 &&
                     DirectMirScalarProgramArrayTransformKind(plan.program.expressions.node_kinds[
                         plan.program.expressions.graph_roots[graph]]),
-                preserving, return_transfer >= 0);
+                preserving, return_transfer >= 0 || retires_elements);
             if retires_elements && DirectMirArrayStringElementLoanLeavesStatement(
                     plan.program.expressions, graph, target_local, false, lane == 0) { return true; }
             if found { return true; }
@@ -410,4 +411,43 @@ func DirectMirScalarProgramArrayStringFormalMemberAliasGrown(
         operation = operation + 1;
     }
     return source_root >= 0 && grown && !restored;
+}
+
+// A shallow push stores the result pointer unchanged. The receipt alone
+// says nothing about that pointer's lifetime. Only a fresh result on every
+// push into one empty generation can transfer all its texts to this exit.
+// A call taking the array could also write it, so require an exclusive exit.
+func DirectMirArrayStringKeepsFreshResults(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int, definition: Int,
+    ref preserving: HashMap<String, Int>, ref result_modes: Array<Int>
+) -> Bool {
+    if definition < 0 || plan.operation_kinds[definition] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
+    let birth: Int = plan.program.operation_expression_rows[definition];
+    if birth < 0 { return false; }
+    let literal: Int = plan.program.expressions.graph_roots[birth];
+    if plan.program.expressions.node_kinds[literal] != DirectMirScalarProgramExprArrayStringLiteral() ||
+        ArrayLength(DirectMirScalarProgramArrayStringLiteralOperandRows(plan.program.expressions, literal)) != 0 {
+        return false;
+    }
+    var stored: Bool = false;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let kind: Int = plan.operation_kinds[operation];
+        if plan.operation_left_locals[operation] == local_row && DirectMirScalarProgramArrayMutationParameterTargetKind(kind) {
+            if kind != DirectMirScalarCfgOpLocalArrayStringPush() ||
+                DirectMirScalarProgramCollectionOwnershipOperationEffect(plan.program.collection_ownership, operation) != 2 ||
+                DirectMirCollectionOwnershipOperationReceiptSource(plan, operation) != 0 { return false; }
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            if graph < 0 { return false; }
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprDirectCall() { return false; }
+            let callee: Int = plan.program.expressions.node_callable_rows[root];
+            if callee < 0 || callee >= ArrayLength(result_modes) || result_modes[callee] != 1 { return false; }
+            stored = true;
+        }
+        operation = operation + 1;
+    }
+    return stored && !DirectMirScalarProgramOperationInCycle(plan, definition, -1) &&
+        !DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, -1, -1, true);
 }

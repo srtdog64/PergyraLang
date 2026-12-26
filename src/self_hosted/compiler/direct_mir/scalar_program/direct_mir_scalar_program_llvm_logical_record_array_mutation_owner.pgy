@@ -1,10 +1,13 @@
 // LLVM invocation of a record-array operation on the admitted array address.
+import "../../owned_local_lifetime_emission_owner.pgy";
+import "../../owned_local_record_array_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
 
 func DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, op: Int,
     ref mutation_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact,
     storage: String,
     index: String, value_type: String, value: String,
@@ -15,14 +18,24 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
     }
     let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
         DirectMirScalarProgramLogicalRecordArrayTargetFromType(
-            logical_record, mutation_target.array_type, target);
+            plan.program.logical_record, mutation_target.array_type, target);
     if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(
             projected, CompilerTargetCpuLlvmProjection()) ||
         mutation_target.element_type != value_type {
         Die("direct MIR LLVM logical-record Array mutation type is invalid");
     }
     let element_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
-        logical_record, projected.element_type);
+        plan.program.logical_record, projected.element_type);
+    let child: Int = DirectMirOwnedRecordArrayReplacement(plan, op, projected.element_type,
+        lifetime.local_modes, lifetime.local_recipes, lifetime.release);
+    if child >= 0 {
+        let prefix: String = "%pgy.record.replace.${op}";
+        let address: String = DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(projected.record_row);
+        return "  ${prefix}.array = load ${projected.llvm_type_name}, ptr ${storage}\n" +
+            "  ${prefix}.slot = call ptr ${address}(${projected.llvm_type_name} ${prefix}.array, i64 ${index})\n" +
+            DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, child, prefix + ".slot", prefix, "") +
+            "  store ${element_type} ${value}, ptr ${prefix}.slot\n";
+    }
     var operation: String = "push.";
     if index != "" { operation = "set."; }
     var output: String = Concat(

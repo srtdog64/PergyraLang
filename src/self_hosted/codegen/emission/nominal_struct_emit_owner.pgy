@@ -8,10 +8,33 @@ import "../../compiler/symbol_table_owner.pgy";
 import "../../lib/nominal_field_kind_owner.pgy";
 import "../abi_layout/abi_layout_owner.pgy";
 import "role_dispatch_emit_owner.pgy";
+import "../../hir/ast_expression_graph_owner.pgy";
 
 struct CodegenNominalDeclarationBatchFact {
     c_block: String;
     env_rows: String;
+}
+
+// Every shared field has a row. An explicit argument never needs its
+// default. Keep the row separator out of a String literal's C spelling.
+func CodegenSharedFieldInitializer(type_name: String, spelling: String) -> String {
+    if spelling == "" { return "absent"; }
+    if type_name == "Int" {
+        var value: String = spelling;
+        let length: Int = StringLength(spelling);
+        if length > 3 && StringIndexOf(spelling, "(-") == 0 && CharCode(spelling, length, length - 1) == 41 {
+            value = Substring(spelling, 1, length - 2);
+        }
+        if AstExpressionIntegerLiteralPayloadReady(value) {
+            if value == "-2147483648" { return "(-2147483647 - 1)"; }
+            return ToString(ToInt(value));
+        }
+    }
+    if type_name == "Bool" && AstExpressionBoolLiteralPayloadReady(spelling) { return spelling; }
+    if type_name == "String" && AstExpressionStringLiteralPayloadReady(spelling) {
+        return StringReplace(spelling, "|", "\\174");
+    }
+    return "unsupported";
 }
 
 func CollectStructsSelected(
@@ -71,6 +94,12 @@ func CollectStructsSelected(
                     "=field_kind:", Concat(field_kind, "|")
                 )))
             ));
+            if field_kind == NominalFieldKindSharedField() {
+                let field_default: Option<String> = SemanticAstNominalConstructorFieldDefaultAt(facts, i, field_index);
+                if !IsSome(field_default) { Die("shared field default fact missing"); }
+                let value: String = CodegenSharedFieldInitializer(ftype, UnwrapOption(field_default));
+                ArrayPush(struct_env_rows, "${sname}.${fname}=shared_default:${value}|");
+            }
             ArrayPush(fields_c, Concat("    ", Concat(cfield_type, Concat(" ", Concat(c_fname, ";\n")))));
             if field_kind == NominalFieldKindObjectSlot() ||
                 field_kind == NominalFieldKindTObjectSlot() {

@@ -66,17 +66,14 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
     artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
     ref enums: SemanticAstEnumFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref function_scopes: SemanticAstFunctionScopeFacts,
-    ref resolved_leaf_types: Array<String>,
+    ref function_scopes: SemanticAstFunctionScopeFacts, ref resolved_leaf_types: Array<String>,
     ref numeric_string_allocations: SemanticAstNumericStringAllocationCalls,
-    ref call_roots: SemanticCallSpineRoots,
-    ref owned_string_results: SemanticAstOwnedStringResultFacts,
+    ref call_roots: SemanticCallSpineRoots, ref owned_string_results: SemanticAstOwnedStringResultFacts,
     ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts,
     ref formal_effects: SemanticAstCollectionFormalEffects,
     ref owned_literal_facts: SemanticAstOwnedStringLiteralOwnershipFacts,
-    ref owned_string_store_clone_nodes: Array<Int>,
-    ref owned_string_store_nodes: Array<Int>,
+    ref owned_string_store_clone_nodes: Array<Int>, ref owned_string_store_nodes: Array<Int>,
     ref body_termination: SemanticAstBodyTerminationFacts,
     inout focus_recovery: SemanticAstCollectionFocusRecoveryFacts
 ) -> SemanticAstCollectionOwnershipVerdict {
@@ -363,7 +360,10 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         let unproved_copy: Int = SemanticAstCollectionExclusivePlanMutationCopies(
             artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces, statements,
             assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes, landed_copies);
-        if unproved_copy > 0 { return SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, unproved_copy); }
+        if unproved_copy > 0 {
+            return SemanticAstCollectionExclusiveMemberMutationRefusal(artifact, signatures, constructors,
+                locals, initializer_types.inferred_type_names, surfaces, unproved_copy);
+        }
         if analysis < 3 && (SemanticAstCollectionExclusiveLandCopySites(
                 artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces,
                 exclusive_values.copies, compiler_clone_nodes, landed_copies) || ArrayLength(landed_copies) > landed_before) {

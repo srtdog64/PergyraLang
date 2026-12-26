@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Owns the receipt of a DRV-2 source artifact: the C the codegen seed emits
+# Owns the receipt of the general C emitted by the verified driver fixed point
 # for the installed DRV-2 entry. The artifact may cross from the job that
 # emitted it to a job on another platform of the same workflow run, which then
-# compiles exactly that C (adopt) or requires its own seed to re-emit the same
+# compiles exactly that C (adopt) or requires the local bootstrap to reproduce the
 # bytes (reemit). The receipt is build evidence only; it never owns compiler
 # semantics or source admission.
 
@@ -38,7 +38,7 @@ pgy_selfhost_driver_render_source_artifact_receipt() {
     source_graph_hash="$(pgy_selfhost_driver_portable_source_graph_fingerprint "$root_dir" "$graph_input")" || return 1
     artifact_hash="$(pgy_selfhost_driver_receipt_hash_file "$artifact_c")" || return 1
     printf '%s\n' \
-        'schema=pgy.selfhost.driver-source-artifact.v1' \
+        'schema=pgy.selfhost.driver-source-artifact.v2-general-mir' \
         "driver_source=$driver_source" \
         "source_graph=$source_graph_hash" \
         "source_artifact_c=$artifact_hash"
@@ -100,7 +100,7 @@ pgy_selfhost_driver_source_artifact_admit() {
             [[ -f "$artifact_c" && -f "$receipt" ]] ||
                 pgy_selfhost_driver_source_artifact_error \
                     "mode $mode needs the DRV-2 C artifact and its receipt" || return 1
-            [[ -z "${PGY_SELFHOST_FIXED_POINT_DRIVER_C:-}${PGY_SELFHOST_FIXED_POINT_DRIVER_RECEIPT:-}" ]] ||
+            [[ -z "${PGY_SELFHOST_FIXED_POINT_DRIVER_C:-}${PGY_SELFHOST_FIXED_POINT_DRIVER_GEN3_C:-}${PGY_SELFHOST_FIXED_POINT_DRIVER_BIN:-}${PGY_SELFHOST_FIXED_POINT_DRIVER_RECEIPT:-}" ]] ||
                 pgy_selfhost_driver_source_artifact_error \
                     "a DRV-2 source artifact and a fixed-point driver are two different inputs" || return 1
             pgy_selfhost_driver_validate_source_artifact_receipt \
@@ -131,5 +131,5 @@ pgy_selfhost_driver_source_artifact_require_reemission() {
             "this host's codegen seed emits another DRV-2 C ($emitted_hash, kept at $keep) than the admitted artifact ($admitted_hash)"
         return 1
     fi
-    echo "[self-host-driver-source-artifact] this host's codegen seed re-emits the admitted DRV-2 C byte for byte: $admitted_hash"
+    echo "[self-host-driver-source-artifact] this host's bootstrap re-emits the admitted DRV-2 C byte for byte: $admitted_hash"
 }

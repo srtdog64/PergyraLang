@@ -15,6 +15,7 @@ O=Path("tests/cases/inout_formal_element_store/constructor_argument_then_set_cop
 # mode, source, sha256, expected stdout, selected capture index
 ROWS=(
  ("original","positive",O,"4deb8e0a8caa92fea7906bff874a13546b7fd80df09888da8f86cbf835527c8e",b"first\n77\n",0),
+ ("explicit","explicit",EXPLICIT,EXPLICIT_SHA,b"first\n77\n",0),
  ("renamed","positive",F/"renamed.pgy","e37577345c48068c361d39d3d4453ac9fe6ae99bbcdba118e7fc21cb93e60f4f",b"first\n77\n",0),
  ("index1","positive",F/"index1.pgy","b2d1cba941fb853540dc1dc48ba9710982c3ac8f934e90b9d729794131ff59f9",b"second\n77\n",1),
  ("indexexpr","outside",F/"indexexpr.pgy","75fd23c1d229eeca59c95c518f160ee971909dd3d2f092682a2d11174be34cd4",b"first\n77\n",None),
@@ -48,7 +49,6 @@ def check_source(root, src, pin):
 
 
 def inputs(root):
-    check_source(root, EXPLICIT, EXPLICIT_SHA)
     result={}
     for name,mode,src,pin,expected,index in ROWS:
         check_source(root, src, pin)
@@ -203,7 +203,7 @@ def check_landing(doc, src, index, *, inferred=True):
             "compiler_copy": site}
 
 
-def check_copy_controls(doc, src, index, landing):
+def check_copy_controls(doc, src, index, landing, *, inferred=True):
     """Change one fact at a time in memory. Only the judge sees these copies."""
     routine, = [r for r in doc["routines"] if r["source_syntax_id"] == landing["source_function_id"]]
     handoff = routine["call_handoff"]
@@ -214,9 +214,13 @@ def check_copy_controls(doc, src, index, landing):
     formal = graph_node(capture["expr0_graph"], ref["node"])
     target = store["collection_mutation_target_graph"]
     sub = store["expr1_graph"]
-    changes = (
+    copies = (
         ("no compiler copy", handoff, dict(clone_count=0, clones=[])),
         ("wrong site", handoff["clones"][0], dict(site=5)),
+    ) if inferred else (
+        ("extra compiler copy", handoff, dict(clone_count=1, clones=[dict(site=4)])),
+    )
+    changes = copies + (
         ("negative root", capture["expr0_graph"], dict(root=-1)),
         ("wrong reference", ref, dict(ref="parameter:4:1")),
         ("boolean ordinal", formal, dict(binding_ordinal=False)),
@@ -233,7 +237,7 @@ def check_copy_controls(doc, src, index, landing):
         altered, selected = deepcopy((doc, node))
         selected.update(change)
         try:
-            check_landing(altered, src, index)
+            check_landing(altered, src, index, inferred=inferred)
         except ValueError:
             rejected.append(label)
         else:
