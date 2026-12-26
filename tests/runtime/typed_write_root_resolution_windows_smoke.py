@@ -43,8 +43,10 @@ def seed(base, junction=False):
         for path in (link, outside):
             need(not any(ch in str(path) for ch in '&|<>^%!\r\n"'),
                  "unsupported scratch path for mklink")
-        cmd = [os.environ["COMSPEC"], "/d", "/c", "mklink", "/J",
-               str(link), str(outside)]
+        # Unquoted drive paths with forward slashes are parsed by mklink
+        # as switches (e.g. D:/a/...). Normalize both path operands.
+        native_paths = [str(path).replace("/", "\\") for path in (link, outside)]
+        cmd = [os.environ["COMSPEC"], "/d", "/c", "mklink", "/J", *native_paths]
         result = subprocess.run(cmd, capture_output=True, timeout=30)
         need(result.returncode == 0 and is_reparse(link) and
              link.resolve() == outside.resolve() and not list(outside.iterdir()),
