@@ -75,3 +75,45 @@ Both the planner and the ordered scan report through the same refusal
 owner. Read the target type from the admitted place and field path.
 When no type is known, retain the receiver and boundary and omit the
 type fact. A hard-coded String element misreports the Int case.
+
+## Default C parity and local record arrays
+
+On `2b4932f2a`, require successful execution and native stdout for both
+C discrepancies first. Keep semantic identity, declared ownership,
+removal of duplicate decisions and negative cases ahead of patch size.
+
+1. Both inputs currently take the unclaimed source C route. Carry the
+   indexed MIR declaration field (including its default) through canonical
+   reconstruction, the semantic constructor and the qualified field row to
+   C initialization. A supplied operand wins. An omitted unsupported default
+   must fail at the constructor. Do not copy arbitrary expression text into
+   generated C or reinterpret it as zero. Check a nonzero default, a supplied
+   value, mixed fields and an invalid literal. Preserve the role slot.
+2. The receiver already writes back. A zero-initialized String reaches
+   Clone and then Concat. Match native StringConcat on both operands in the
+   generated runtime. Keep allocation failures explicit. Exercise the
+   recursive receiver and both argument orders without changing Intent.
+   Both original inputs are build refusals on the baseline LLVM driver.
+   Require parity on every successful leg and compare the whole corpus.
+3. In s05 the empty local owns the outer buffer. Establish which inserted
+   fields are independently owned, which readers only borrow and where
+   replacement retires its old element. The graph lifetime plan must own
+   that choice through both emitters. No type-only deep drop, new source
+   annotations, hand drops or larger leak budget. Test a retained borrowed
+   field, replacement and early exits. Require all four s05 runs to be
+   leak-free, the stress refusals intact and the installed driver checked.
+
+### Local record arrays
+
+The reached lifetime plan has no recipe for the empty local in RunRound.
+Both its indexed write and its value call prevent the general local proof.
+Keep those guards. At the same lifetime boundary, prove one non-cyclic
+empty definition, every direct constructor write, single-use independent
+String and Int-array fields, and every loan before granting the existing
+record-array recipe. Follow a value observer through the actual parameter,
+iteration local and hoisted field walk. Reject forwarding, stores, other
+readers and any later write reachable from a borrowed iteration, including
+back edges. Keep the existing transfer and held-release vetoes. Both
+emitters must use the final recipe for a checked replacement as well as
+exit. Evaluate index and value once, in order. Check a mixed borrowed
+insertion, an observer that returns storage, and a set without a walk.

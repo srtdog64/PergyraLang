@@ -187,13 +187,7 @@ func DirectMirIdentityCellStaticProjectionReady(
     let kind: String = fields.declaration_nominal_kinds[declaration];
     if (slot_kind == NominalFieldKindObjectSlot() && kind != "object") ||
         (slot_kind == NominalFieldKindTObjectSlot() && kind != "tobject") { return false; }
-    var lower: Int = 0;
-    var upper: Int = ArrayLength(fields.field_owner_indices);
-    while lower < upper {
-        let center: Int = lower + (upper - lower) / 2;
-        if fields.field_owner_indices[center] < declaration { lower = center + 1; }
-        else { upper = center; }
-    }
+    let lower: Int = MirProgramDeclarationFieldStart(fields, declaration);
     var field: Int = lower;
     while field < ArrayLength(fields.field_owner_indices) && fields.field_owner_indices[field] == declaration {
         let type_name: String = fields.field_type_names[field];
