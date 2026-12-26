@@ -1,0 +1,50 @@
+// AIR cross-owner comparison of already-admitted source obligations against
+// the actual canonical plan. Existing MIR validation remains authoritative.
+import "typed_intent_source_obligation_owner.pgy";
+import "../mir/intent_execution_fact_owner.pgy";
+
+// True for a well-formed unrequested or uncovered packet means only that
+// its scope is consistent, never that AIR verification was completed.
+func SelfAirIntentScopeCurrentForCanonical(ref expected: SelfAirIntentObligations,
+    current_source: Bool, source_digest: Int, source_count: Int, ref plan: MirIntentExecutionPlan) -> Bool {
+    if !current_source{return SelfAirIntentObligationsUnrequestedReady(expected);}
+    if source_digest<=0||source_count<=0||expected.source_digest!=source_digest||
+        expected.source_count!=source_count||expected.dir_digest<=0{return false;}
+    if expected.status==3 {
+        return expected.intent_count>0&&ArrayLength(expected.steps)==0&&ArrayLength(expected.terminals)==0;
+    }
+    if (expected.status!=1&&expected.status!=2)||
+        (expected.status==1&&(expected.intent_count!=0||ArrayLength(expected.steps)!=0||ArrayLength(expected.terminals)!=0))||
+        (expected.status==2&&(expected.intent_count!=1||ArrayLength(expected.steps)<=0||ArrayLength(expected.terminals)<=0))||
+        !MirIntentExecutionPlanReady(plan)||plan.present!=(expected.status==2)||
+        ArrayLength(expected.steps)!=ArrayLength(plan.steps.transition_ids)||
+        ArrayLength(expected.terminals)!=ArrayLength(plan.terminals.terminal_transition_ids){return false;}
+    // Exact positional identity rows, not counts or an editable digest.
+    var row: Int=0;
+    while row<ArrayLength(expected.steps) {
+        if plan.steps.routine_syntax_ids[row]!=expected.steps[row].intent_id||
+            plan.steps.step_syntax_ids[row]!=expected.steps[row].step_id||
+            plan.steps.transition_ids[row]!=expected.steps[row].step_id||
+            plan.steps.action_syntax_ids[row]!=expected.steps[row].action_id||
+            plan.steps.predecessor_transition_ids[row]!=expected.steps[row].predecessor_id||
+            plan.steps.predecessor_step_syntax_ids[row]!=expected.steps[row].predecessor_id||
+            plan.steps.outcome_enum_syntax_ids[row]!=expected.steps[row].outcome_enum_id||
+            plan.steps.success_variant_indices[row]!=expected.steps[row].success_variant||
+            plan.steps.failure_variant_indices[row]!=expected.steps[row].failure_variant{return false;}
+        row=row+1;
+    }
+    row=0;
+    while row<ArrayLength(expected.terminals) {
+        if plan.terminals.routine_syntax_ids[row]!=expected.terminals[row].intent_id||
+            plan.terminals.terminal_transition_ids[row]!=expected.terminals[row].expression_id||
+            plan.terminals.expression_syntax_ids[row]!=expected.terminals[row].expression_id||
+            plan.terminals.source_step_syntax_ids[row]!=expected.terminals[row].source_step_id||
+            plan.terminals.source_transition_ids[row]!=expected.terminals[row].source_step_id||
+            (plan.terminals.roles[row]=="success")!=expected.terminals[row].success||
+            plan.terminals.source_variant_indices[row]!=expected.terminals[row].source_variant||
+            plan.terminals.result_enum_syntax_ids[row]!=expected.terminals[row].result_enum_id||
+            plan.terminals.result_variant_indices[row]!=expected.terminals[row].result_variant{return false;}
+        row=row+1;
+    }
+    return true;
+}
