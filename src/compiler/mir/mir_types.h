@@ -260,6 +260,7 @@ typedef struct
     size_t               string_clone_first, string_clone_count;
     const ASTNode      **string_leaves;
     size_t               string_leaf_count, string_leaf_first;
+    size_t               string_reuse_first, string_reuse_count;
 } MIRInstruction;
 
 typedef struct

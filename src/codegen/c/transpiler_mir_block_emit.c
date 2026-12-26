@@ -173,6 +173,13 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
         size_t inst_index = source_order_mode ? inst_order[i] : i;
         const MIRInstruction *inst = &block->instructions[inst_index];
         ctx->active_mir_instruction = inst;
+        if (inst->string_reuse_count) {
+            write_indent_to(buf, ctx->indent);
+            codebuf_write(buf,
+                "for (size_t i = %zu; i < %zu; ++i) { free(__pgy_local_strings[i]); "
+                "__pgy_local_strings[i] = NULL; }\n",
+                inst->string_reuse_first, inst->string_reuse_first + inst->string_reuse_count);
+        }
 
         if (debug_source_path != NULL) {
             uint32_t debug_line = mir_instruction_source_line(inst);

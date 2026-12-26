@@ -29,7 +29,27 @@ func Inspect(i: Int) -> Void {
     }
 }
 
+func Repeat() -> Void {
+    var n: Int = 0;
+    while n < 1100 {
+        let a: Settle = Settle.Made(Item("p" + ToString(n)));
+        n = n + 1;
+        match a {
+            case Made(item): if StringLength(item.text) < 2 { Exit(8); }
+            default: Exit(9);
+        }
+        match Build(2) {
+            case Ok(p): if p.other != "ok" { Exit(10); }
+            case Err(_): Exit(11);
+        }
+        if n < 700 { continue; }
+        if n == 1000 { break; }
+    }
+    if n != 1000 { Exit(12); }
+}
+
 func Main() -> Void {
+    Repeat();
     var i: Int = 0;
     while i < 1000 {
         Inspect(0);

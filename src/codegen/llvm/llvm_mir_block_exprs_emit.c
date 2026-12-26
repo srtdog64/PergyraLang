@@ -74,6 +74,21 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         }
         const MIRInstruction *inst = &mir_block->instructions[i];
         ctx->current_mir_instruction = inst;
+        if (inst->string_reuse_count) {
+            LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
+            if (!release || !ctx->local_strings ||
+                inst->string_reuse_first >= routine->local_string_count ||
+                inst->string_reuse_count > routine->local_string_count - inst->string_reuse_first) {
+                llvm_set_mir_inventory_missing(ctx, "Invalid repeated String lifetime");
+                return;
+            }
+            for (size_t j = 0; j < inst->string_reuse_count; ++j) {
+                LLVMValueRef slot = ctx->local_strings[inst->string_reuse_first + j];
+                LLVMValueRef ptr = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, slot, "previous.string");
+                LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ptr, 1, "");
+                LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), slot);
+            }
+        }
         llvm_mir_seed_instruction_use_scope(inst, ctx, vars, var_count);
         if (ctx->has_error)
             return;
