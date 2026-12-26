@@ -1,0 +1,30 @@
+// Raid-style action step. The ally's initial slot differs from its participant.
+subject Raider {
+    var points: Int;
+    action Score(self) -> Void { points = points + 1; }
+}
+zone Hall {
+    subject slot lead: Raider
+    subject slot ally: Raider
+}
+
+intent Engage(hall: Hall, lead: Raider, ally: Raider) {
+    exclusive;
+    priority: 7;
+    step award {
+        where: Hall;
+        using: hall;
+        who: lead, ally;
+        on: lead.Score();
+        expect: hall.lead.points == 1;
+    }
+    success: hall.lead.points == 1 && hall.ally.points == 2;
+    failure: false;
+}
+
+func Main() -> Void {
+    let lead = Raider(0);
+    let ally = Raider(2);
+    let hall = Hall(Clone(lead), Raider(99));
+    Log(Engage(hall, lead, ally));
+}
