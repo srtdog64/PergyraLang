@@ -20,7 +20,7 @@
 #define LLVM_CLONE_MAX_DEPTH 16
 
 static LLVMValueRef llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx,
-    const char *type_name, LLVMValueRef value, int depth);
+    const char *type_name, LLVMValueRef value, int depth, size_t *next);
 
 static LLVMValueRef
 llvm_clone_unsupported(ASTNode *node, LLVMGenCtx *ctx, const char *what, const char *type_name)
@@ -32,7 +32,7 @@ llvm_clone_unsupported(ASTNode *node, LLVMGenCtx *ctx, const char *what, const c
 }
 
 static LLVMValueRef
-llvm_clone_string(ASTNode *node, LLVMGenCtx *ctx, LLVMValueRef value, int depth)
+llvm_clone_string(ASTNode *node, LLVMGenCtx *ctx, LLVMValueRef value, int depth, size_t *next)
 {
     /* An aggregate's receipt must not be inherited by one of its fields. */
     LLVMRegionAllocation allocation = depth == 0
@@ -54,14 +54,20 @@ llvm_clone_string(ASTNode *node, LLVMGenCtx *ctx, LLVMValueRef value, int depth)
         return llvm_clone_unsupported(node, ctx, "requires runtime function 'StringConcat'", "String");
     LLVMValueRef args[] = { value,
         LLVMBuildGlobalStringPtr(ctx->builder, "", llvm_tmp_name(ctx)) };
-    return LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, llvm_tmp_name(ctx));
+    LLVMValueRef copy = LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, llvm_tmp_name(ctx));
+    if (next) {
+        if (!ctx->local_strings || *next >= ctx->current_mir_routine->local_string_count)
+            return llvm_clone_unsupported(node, ctx, "exceeds MIR String retirement plan", "String");
+        LLVMBuildStore(ctx->builder, copy, ctx->local_strings[(*next)++]);
+    }
+    return copy;
 }
 
 /* An Option {i32 tag, T value} is copied with its payload when its tag is
  * Some (0); None stays None. */
 static LLVMValueRef
 llvm_clone_option(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
-                  LLVMValueRef value, int depth)
+                  LLVMValueRef value, int depth, size_t *next)
 {
     char inner[256];
     LLVMTypeRef option_type = LLVMTypeOf(value);
@@ -79,7 +85,7 @@ llvm_clone_option(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     LLVMBuildCondBr(ctx->builder, some, copy_block, done_block);
     LLVMPositionBuilderAtEnd(ctx->builder, copy_block);
     LLVMValueRef payload = LLVMBuildExtractValue(ctx->builder, value, 1, llvm_tmp_name(ctx));
-    LLVMValueRef copy = llvm_clone_value_at(node, ctx, inner, payload, depth + 1);
+    LLVMValueRef copy = llvm_clone_value_at(node, ctx, inner, payload, depth + 1, next);
     if (copy == NULL)
         return NULL;
     LLVMValueRef copied = LLVMBuildInsertValue(ctx->builder, value, copy, 1, llvm_tmp_name(ctx));
@@ -132,7 +138,7 @@ llvm_clone_map(ASTNode *node, LLVMGenCtx *ctx, const char *type_name, LLVMValueR
  * keeps its identity and is copied by value. */
 static LLVMValueRef
 llvm_clone_struct(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
-                  LLVMClassTypeEntry *entry, LLVMValueRef value, int depth)
+                  LLVMClassTypeEntry *entry, LLVMValueRef value, int depth, size_t *next)
 {
     if (LLVMTypeOf(value) != entry->struct_type)
         return llvm_clone_unsupported(node, ctx, "is not its registered struct value", type_name);
@@ -146,7 +152,7 @@ llvm_clone_struct(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
         if (field_type == NULL || index < 0)
             return llvm_clone_unsupported(node, ctx, "has a field with no declaration type name", type_name);
         LLVMValueRef part = LLVMBuildExtractValue(ctx->builder, value, (unsigned)index, llvm_tmp_name(ctx));
-        LLVMValueRef copy = llvm_clone_value_at(node, ctx, field_type, part, depth + 1);
+        LLVMValueRef copy = llvm_clone_value_at(node, ctx, field_type, part, depth + 1, next);
         if (copy == NULL)
             return NULL;
         if (copy != part)
@@ -157,7 +163,7 @@ llvm_clone_struct(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
 
 static LLVMValueRef
 llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
-                    LLVMValueRef value, int depth)
+                    LLVMValueRef value, int depth, size_t *next)
 {
     LLVMValueRef clone = NULL;
     if (value == NULL)
@@ -172,9 +178,9 @@ llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     if (type_name == NULL)
         return value;
     if (strcmp(type_name, "String") == 0)
-        return llvm_clone_string(node, ctx, value, depth);
+        return llvm_clone_string(node, ctx, value, depth, next);
     if (strncmp(type_name, "Option<", 7) == 0)
-        return llvm_clone_option(node, ctx, type_name, value, depth);
+        return llvm_clone_option(node, ctx, type_name, value, depth, next);
     if (strncmp(type_name, "HashMap<", 8) == 0)
         return llvm_clone_map(node, ctx, type_name, value);
     ASTNode *decl = llvm_find_decl_in_active_inventory(ctx, AST_CLASS_DECL, type_name);
@@ -183,7 +189,7 @@ llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     if (entry != NULL &&
         (ast_class_nominal_kind(decl) == NOMINAL_DECL_STRUCT || ast_class_nominal_kind(decl) == NOMINAL_DECL_CLASS ||
          (ast_class_nominal_kind(decl) == NOMINAL_DECL_SUBJECT && depth == 0)))
-        return llvm_clone_struct(node, ctx, type_name, entry, value, depth);
+        return llvm_clone_struct(node, ctx, type_name, entry, value, depth, next);
     return value;
 }
 
@@ -194,7 +200,13 @@ llvm_emit_clone_value(ASTNode *node, LLVMGenCtx *ctx, const char *type_name, LLV
     LLVMClassTypeEntry *entry = type_name != NULL ? llvm_lookup_class(ctx, type_name) : NULL;
     if (entry != NULL && node != NULL && ast_call_arg_count(node) == 1)
         value = llvm_operand_value_for_storage(ctx, ast_call_argument(node, 0), value, entry->struct_type);
-    return llvm_clone_value_at(node, ctx, type_name, value, 0);
+    const MIRInstruction *inst = ctx->current_mir_instruction;
+    bool track = inst && inst->expr0 == node && inst->string_clone_count;
+    size_t next = track ? inst->string_clone_first : 0;
+    LLVMValueRef copy = llvm_clone_value_at(node, ctx, type_name, value, 0, track ? &next : NULL);
+    if (copy && track && next - inst->string_clone_first != inst->string_clone_count)
+        return llvm_clone_unsupported(node, ctx, "differs from MIR String retirement plan", type_name);
+    return copy;
 }
 
 #endif /* PGY_LLVM_ENABLED */

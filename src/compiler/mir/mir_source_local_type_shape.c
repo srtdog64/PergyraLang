@@ -68,6 +68,14 @@ mir_source_local_unwrap_prefixed_type(const char *type_name,
 }
 
 bool
+mir_source_local_unwrap_option_type(const char *type_name, char *out, size_t out_size)
+{
+    static const char *const prefixes[] = {"Option<"};
+    return mir_source_local_unwrap_prefixed_type(type_name, prefixes, 1, out, out_size)
+        && strlen(type_name) == strlen(out) + 8;
+}
+
+bool
 mir_source_local_unwrap_slot_like_type(const char *type_name,
                                        char *out,
                                        size_t out_size)

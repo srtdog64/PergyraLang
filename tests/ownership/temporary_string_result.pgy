@@ -134,6 +134,20 @@ func HandOffRow() -> Void {
     SaveScalar(row.value);
 }
 
+struct Caption { title: String; detail: Option<Part>; }
+func CopyCaption(show: Bool) -> Void {
+    let original: Caption = Caption("outer", Some(Part("inner")));
+    let copy: Caption = Clone(original);
+    let plain: Caption = Clone(Caption("plain", None));
+    if !show { return; }
+    ExpectText(copy.title == "outer" && original.title == copy.title);
+    ExpectText(plain.title == "plain" && IsNone(plain.detail));
+    match copy.detail {
+        case Some(part): ExpectText(part.value == "inner");
+        case None: ExpectText(false);
+    }
+}
+
 func Main() -> Void {
     let mut labels: Array<String> = [];
     ArrayPushOwnedString(labels, "abc");
@@ -147,6 +161,7 @@ func Main() -> Void {
         InspectBox(true);
         InspectBox(false);
         ReadRows(n == 0);
+        CopyCaption(n != 0);
         n = n + 1;
     }
     CheckScalars();

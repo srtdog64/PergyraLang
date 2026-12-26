@@ -3,6 +3,7 @@
 #include "mir_string_result.h"
 #include "mir_call_fact.h"
 #include "../hir/hir_cfg.h"
+#include "mir_source_local_type_shape.h"
 #include "mir_branch_source_facts.h"
 #include "mir_liveness_dce.h"
 #include "mir_program_fact_validate.h"
@@ -479,6 +480,34 @@ static bool local_reader(const MIRRoutine *r)
     return true;
 }
 
+/* A structural Clone may allocate more than one independent String. Give
+ * each potential allocation a zero-initialized slot, including a skipped
+ * Option payload. No container or identity-bearing field participates. */
+static bool clone_leaves(const MIRProgram *program, const char *type, size_t depth, size_t *count)
+{
+    if (!type || depth > 16) return false;
+    if (!strcmp(type, "String")) {
+        if (*count == SIZE_MAX) return false;
+        (*count)++;
+        return true;
+    }
+    char inner[MIR_SOURCE_LOCAL_TYPE_SCRATCH_SIZE];
+    if (mir_source_local_unwrap_option_type(type, inner, sizeof(inner)))
+        return clone_leaves(program, inner, depth + 1, count);
+    if (!strcmp(type, "Int") || !strcmp(type, "Long") || !strcmp(type, "Bool") ||
+        !strcmp(type, "Float") || !strcmp(type, "Double") || !strcmp(type, "Duration")) return true;
+    const MIRDeclHeader *decl = mir_find_decl_header_of_type(program, AST_CLASS_DECL, type);
+    if (!decl || decl->nominal_kind != NOMINAL_DECL_STRUCT || decl->generic_param_count ||
+        decl->field_count != decl->field_metadata_count ||
+        (decl->field_count && !decl->field_metadata)) return false;
+    for (size_t i = 0; i < decl->field_count; ++i) {
+        const MIRDeclField *f = &decl->field_metadata[i];
+        if (f->is_subject_like || f->is_dynamic ||
+            !clone_leaves(program, f->type_name, depth + 1, count)) return false;
+    }
+    return true;
+}
+
 static void local_results(MIRRoutine *r)
 {
     if (!r->return_type_name || strcmp(r->return_type_name, "Void") ||
@@ -493,12 +522,23 @@ static void local_results(MIRRoutine *r)
                 inst->string_receipt_option) continue;
             const ASTNode *call = result_call(inst->expr0);
             const MIRRoutine *fn = mir_direct_callee(r, call);
-            if (!fn || !fn->produces_string_receipt) continue;
+            bool returned = fn && fn->produces_string_receipt;
+            size_t leaves = 0;
+            if (call != inst->expr0 && inst->abi_type_name && strcmp(inst->abi_type_name, "String") &&
+                !clone_leaves(r->program, inst->abi_type_name, 0, &leaves)) leaves = 0;
+            if (!returned && !leaves) continue;
             if (!checked && !local_reader(r)) return;
             checked = true;
-            inst->string_receipt_call = call;
-            inst->string_receipt_callee = fn->source_syntax_id;
-            inst->string_receipt_slot = ++r->local_string_count;
+            if (returned) {
+                inst->string_receipt_call = call;
+                inst->string_receipt_callee = fn->source_syntax_id;
+                inst->string_receipt_slot = ++r->local_string_count;
+            }
+            if (leaves && leaves <= SIZE_MAX - r->local_string_count) {
+                inst->string_clone_first = r->local_string_count;
+                inst->string_clone_count = leaves;
+                r->local_string_count += leaves;
+            }
         }
     }
     if (r->local_string_count)

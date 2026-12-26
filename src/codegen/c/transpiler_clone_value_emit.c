@@ -29,7 +29,7 @@
 #define TRANSPILER_CLONE_MAX_DEPTH 16
 
 static char *transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
-                                       const char *value, int depth);
+                                       const char *value, int depth, size_t *next);
 
 static char *
 transpiler_clone_array(TranspilerCtx *ctx, const char *type_name,
@@ -92,7 +92,7 @@ transpiler_clone_slot(TranspilerCtx *ctx, const char *type_name, const char *val
 /* An Option is copied with its payload; None stays None. */
 static char *
 transpiler_clone_option(TranspilerCtx *ctx, const char *type_name,
-                        const char *value, int depth)
+                        const char *value, int depth, size_t *next)
 {
     char inner[128];
     char suffix[128];
@@ -108,7 +108,7 @@ transpiler_clone_option(TranspilerCtx *ctx, const char *type_name,
     int tmp_id = ++ctx->tmp_counter;
     char *payload_ref = strdup_fmt("_pgy_option_clone_%d.value", tmp_id);
     char *payload = payload_ref == NULL ? NULL
-        : transpiler_clone_value_at(ctx, inner, payload_ref, depth + 1);
+        : transpiler_clone_value_at(ctx, inner, payload_ref, depth + 1, next);
     char *result = NULL;
     if (payload != NULL && strcmp(payload, payload_ref) == 0)
         result = strdup(value);
@@ -150,7 +150,7 @@ transpiler_clone_map(TranspilerCtx *ctx, const char *type_name, const char *valu
  * keeps its identity and is copied by value. */
 static char *
 transpiler_clone_struct(TranspilerCtx *ctx, const char *type_name, ASTNode *decl,
-                        const char *value, int depth)
+                        const char *value, int depth, size_t *next)
 {
     TranspilerHostedFieldView view =
         transpiler_hosted_class_field_view_from_decl(ctx, type_name, decl);
@@ -179,7 +179,7 @@ transpiler_clone_struct(TranspilerCtx *ctx, const char *type_name, ASTNode *decl
             continue;
         char *field_ref = strdup_fmt("_pgy_struct_clone_%d.%s", tmp_id, field);
         char *field_copy = field_ref == NULL ? NULL
-            : transpiler_clone_value_at(ctx, field_type, field_ref, depth + 1);
+            : transpiler_clone_value_at(ctx, field_type, field_ref, depth + 1, next);
         char *grown = NULL;
         if (field_copy != NULL && strcmp(field_copy, field_ref) != 0) {
             grown = strdup_fmt("%s%s = %s; ", body, field_ref, field_copy);
@@ -201,7 +201,7 @@ transpiler_clone_struct(TranspilerCtx *ctx, const char *type_name, ASTNode *decl
 
 static char *
 transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
-                          const char *value, int depth)
+                          const char *value, int depth, size_t *next)
 {
     if (value == NULL)
         return NULL;
@@ -220,10 +220,12 @@ transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
     /* A Slot field keeps its claim: only a Slot itself is claimed anew. */
     if (strncmp(type_name, "Slot<", 5) == 0)
         return depth == 0 ? transpiler_clone_slot(ctx, type_name, value) : strdup(value);
+    if (strcmp(type_name, "String") == 0 && next)
+        return strdup_fmt("(__pgy_local_strings[%zu] = StringConcat(%s, \"\"))", (*next)++, value);
     if (strcmp(type_name, "String") == 0)
         return strdup_fmt("StringConcat(%s, \"\")", value);
     if (strncmp(type_name, "Option<", 7) == 0)
-        return transpiler_clone_option(ctx, type_name, value, depth);
+        return transpiler_clone_option(ctx, type_name, value, depth, next);
     if (transpiler_type_name_is_hashmap(type_name))
         return transpiler_clone_map(ctx, type_name, value);
     /* A subject is copied field by field only as the Clone argument itself. */
@@ -232,7 +234,7 @@ transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
         && (ast_class_nominal_kind(decl) == NOMINAL_DECL_STRUCT
             || ast_class_nominal_kind(decl) == NOMINAL_DECL_CLASS
             || (ast_class_nominal_kind(decl) == NOMINAL_DECL_SUBJECT && depth == 0)))
-        return transpiler_clone_struct(ctx, type_name, decl, value, depth);
+        return transpiler_clone_struct(ctx, type_name, decl, value, depth, next);
     return strdup(value);
 }
 
@@ -243,5 +245,14 @@ transpiler_emit_clone_value(TranspilerCtx *ctx, const ASTNode *site, const char 
     /* A site receipt describes this result, never its aggregate fields. */
     if (type_name != NULL && strcmp(type_name, "String") == 0 && value != NULL)
         return transpiler_region_concat(ctx, site, value, "\"\"");
-    return transpiler_clone_value_at(ctx, type_name, value, 0);
+    const MIRInstruction *inst = ctx->active_mir_instruction;
+    bool track = inst && inst->expr0 == site && inst->string_clone_count;
+    size_t next = track ? inst->string_clone_first : 0;
+    char *copy = transpiler_clone_value_at(ctx, type_name, value, 0, track ? &next : NULL);
+    if (copy && track && next - inst->string_clone_first != inst->string_clone_count) {
+        free(copy);
+        transpiler_set_mir_topology_invalid(ctx, "String Clone differs from MIR retirement plan");
+        return NULL;
+    }
+    return copy;
 }
