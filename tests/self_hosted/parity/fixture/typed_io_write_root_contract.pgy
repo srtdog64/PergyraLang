@@ -1,0 +1,27 @@
+// Rooted and unrooted typed write policy; existing directory fails at open.
+func ErrorLabel(e: IoError) -> String {
+    match e {
+        case ResolveFailed: return "ResolveFailed";
+        case OpenFailed: return "OpenFailed";
+        case SeekFailed: return "SeekFailed";
+        case TellFailed: return "TellFailed";
+        case TooLarge: return "TooLarge";
+        case AllocFailed: return "AllocFailed";
+        case ReadFailed: return "ReadFailed";
+        case WriteFailed: return "WriteFailed";
+    }
+}
+
+func Show(result: Result<Bool, IoError>) -> Void {
+    match result {
+        case Ok(value): Log("ok " + ToString(value));
+        case Err(error): Log("err " + ErrorLabel(error));
+    }
+}
+
+func Main() -> Void {
+    Show(TryWriteFile("open-failure-dir", "bad"));
+    Show(TryWriteFile("missing-dir/never.txt", "bad"));
+    Show(TryWriteFile("../escape.txt", "bad"));
+    Show(TryWriteFile("created.txt", "alpha"));
+}

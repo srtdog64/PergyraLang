@@ -309,11 +309,13 @@ PgyRuntimeIoVoidResult pgy_try_write_file_result(const char *path,
                                                  const char *data)
 {
     char *resolved;
+    bool verified_missing_parent = false;
     pgy_cap_require_export(PGY_CAP_IO_WRITE, "write-file");
-    resolved = pgy_runtime_resolve_file_path(path, true);
+    resolved = pgy_runtime_resolve_file_path_with_missing_parent(path, true, &verified_missing_parent);
     if (resolved == NULL)
         return pgy_runtime_io_void_err(pgy_runtime_io_failure_from_status(
-            PGY_RUNTIME_IO_STATUS_RESOLVE_FAILED, "io-boundary", "write-file"));
+            verified_missing_parent ? PGY_RUNTIME_IO_STATUS_OPEN_FAILED : PGY_RUNTIME_IO_STATUS_RESOLVE_FAILED,
+            "io-boundary", "write-file"));
     FILE *fp = pgy_runtime_secure_fopen(resolved, "wb");
     if (fp == NULL) {
         free(resolved);
