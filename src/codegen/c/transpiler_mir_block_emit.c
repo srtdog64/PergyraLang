@@ -180,7 +180,7 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
                 "__pgy_local_strings[i] = NULL; }\n",
                 inst->string_reuse_first, inst->string_reuse_first + inst->string_reuse_count,
                 mir_routine->retains_loop_strings ?
-                    "if (__pgy_local_strings[i]) pgy_array_push_String(&__pgy_carried, __pgy_local_strings[i]);" :
+                    "if (__pgy_local_strings[i]) pgy_array_push_String(__pgy_carried, __pgy_local_strings[i]);" :
                     "free(__pgy_local_strings[i]);");
         }
 

@@ -92,18 +92,20 @@ static bool reserve_call(MIRStringCall *call, const MIRRoutine *fn, size_t *firs
 {
     if (!fn->string_receipt_width || fn->string_receipt_width >= SIZE_MAX - *first)
         return false;
+    call->carries_strings = fn->forwards_carried_strings;
     call->first = *first;
     call->width = fn->string_receipt_width;
     *first += call->width;
     return true;
 }
 
-bool mir_layout_local_calls(const MIRRoutine *r, MIRInstruction *inst, size_t *first)
+bool mir_layout_local_calls(MIRRoutine *r, MIRInstruction *inst, size_t *first)
 {
     for (size_t i = 0; i < inst->string_call_count; ++i) {
         MIRStringCall *call = &inst->string_calls[i];
         const MIRRoutine *fn = &r->program->routines[call->routine_index];
         if (fn->produces_string_receipt && !reserve_call(call, fn, first)) return false;
+        r->retains_loop_strings |= call->carries_strings;
     }
     return true;
 }
@@ -116,6 +118,7 @@ static bool layout_return(MIRRoutine *r, bool projections, bool *changed)
 {
     size_t width = r->string_receipt_width;
     bool general = r->string_receipt_general;
+    bool carries = r->forwards_carried_strings;
     for (size_t b = 0; b < r->block_count; ++b) {
         MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable) continue;
@@ -139,6 +142,7 @@ static bool layout_return(MIRRoutine *r, bool projections, bool *changed)
                 if (direct && (!fn->return_type_name || strcmp(fn->return_type_name, r->return_type_name)))
                     continue;
                 if (!reserve_call(call, fn, &first)) return false;
+                r->forwards_carried_strings |= call->carries_strings;
                 if (!project) call->destination = MIR_STRING_RETURN;
                 inst->string_receipt_forward = true;
                 r->produces_string_receipt = true;
@@ -147,7 +151,8 @@ static bool layout_return(MIRRoutine *r, bool projections, bool *changed)
             }
         }
     }
-    *changed |= width != r->string_receipt_width || general != r->string_receipt_general;
+    *changed |= width != r->string_receipt_width || general != r->string_receipt_general ||
+        carries != r->forwards_carried_strings;
     return true;
 }
 

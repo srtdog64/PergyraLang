@@ -131,6 +131,7 @@ typedef struct {
     size_t routine_index, first, width;
     uint32_t callee;
     MIRStringDestination destination;
+    bool carries_strings;
 } MIRStringCall;
 
 typedef struct
@@ -616,6 +617,8 @@ typedef struct
     bool               uses_string_receipt;
     size_t             local_string_count;
     bool               retains_loop_strings;
+    bool               forwards_carried_strings;
+    uint32_t           returned_map_binding;
     MIRResourceRuntimeRow *stored_array_rows;
     size_t             stored_array_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,

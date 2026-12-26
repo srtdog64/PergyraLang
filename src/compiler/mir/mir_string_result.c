@@ -52,6 +52,13 @@ static bool reads_only(const MIRRoutine *r, const ASTNode *node)
             return false;
         }
     case AST_CALL: {
+        if (mir_checked_stdlib_call(node) && (site(r, node) & PGY_STRING_SCALAR) &&
+            ast_call_arg_count(node) && ast_call_argument(node, 0)->type == AST_IDENTIFIER) {
+            const char *name = ast_identifier_name(ast_call_callee(node));
+            if (name && !strcmp(name, "MapSize")) return ast_call_arg_count(node) == 1;
+            if (name && !strcmp(name, "MapHas")) return ast_call_arg_count(node) == 2 &&
+                reads_only(r, ast_call_argument(node, 1));
+        }
         uint32_t kind;
         return ast_call_semantic_callee_builtin_kind(node, &kind) &&
             kind == BUILTIN_STRING_LENGTH && ast_call_arg_count(node) == 1 &&
@@ -471,7 +478,7 @@ static bool local_expression(const MIRRoutine *r, const ASTNode *expr)
     return true;
 }
 
-static bool local_reader(const MIRRoutine *r, bool *retains)
+static bool local_reader(const MIRRoutine *r, bool *retains, uint32_t returned_map)
 {
     if (!plain_function(r) || r->owner_name || !r->hir_routine || !r->hir_routine->has_cfg)
         return false;
@@ -481,7 +488,12 @@ static bool local_reader(const MIRRoutine *r, bool *retains)
         for (size_t i = 0; i < block->instruction_count; ++i) {
             const MIRInstruction *inst = &block->instructions[i];
             if (inst->defer_part_count || inst->has_collection_ownership_receipt) return false;
-            if (inst->kind == MIR_INST_RETURN && (!inst->expr0 || scalar_read(r, inst->expr0))) continue;
+            if (inst->kind == MIR_INST_RETURN) {
+                if (!inst->expr0 || scalar_read(r, inst->expr0)) continue;
+                if (returned_map && inst->expr0->type == AST_IDENTIFIER &&
+                    ast_identifier_binding_syntax_id(inst->expr0) == returned_map) continue;
+                return false;
+            }
             if (is_read_statement(r, inst)) continue;
             if (inst->kind == MIR_INST_CLEANUP_EDGE && inst->collection_cleanup_kind) continue;
             if (mir_private_map_birth(inst)) continue;
@@ -525,13 +537,13 @@ static bool local_reader(const MIRRoutine *r, bool *retains)
 
 bool mir_local_value_reader(const MIRRoutine *r)
 {
-    return local_reader(r, NULL);
+    return local_reader(r, NULL, 0);
 }
 
 static bool local_results(MIRRoutine *r)
 {
     if (!r->return_type_name || r->owner_name) return true;
-    bool checked = false, retains = false;
+    bool checked = r->returned_map_binding != 0, retains = checked;
     for (size_t b = 0; b < r->block_count; ++b) {
         MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable) continue;
@@ -546,7 +558,7 @@ static bool local_results(MIRRoutine *r)
             if (inst->kind == MIR_INST_STMT && (site(r, root) & PGY_STRING_INDEPENDENT_CLONE)) {
                 const char *type = ast_call_semantic_value_type_name(root);
                 if (type && !strncmp(type, "Array<", 6)) {
-                    if (!checked && !local_reader(r, &retains)) return true;
+                    if (!checked && !local_reader(r, &retains, 0)) return true;
                     checked = true;
                     if (!mir_plan_stored_array(r, inst, root, type)) return false;
                     continue;
@@ -562,7 +574,7 @@ static bool local_results(MIRRoutine *r)
                 !mir_string_clone_leaves(r->program, inst->abi_type_name, 0, &leaves)) leaves = 0;
             if (!returned && !leaves &&
                 !(site(r, root) & (PGY_STRING_VALUE_CONSTRUCTION | PGY_STRING_HEAP))) continue;
-            if (!checked && !local_reader(r, &retains)) return true;
+            if (!checked && !local_reader(r, &retains, 0)) return true;
             checked = true;
             size_t first = r->local_string_count;
             if (returned || !leaves) {
@@ -584,7 +596,7 @@ static bool local_results(MIRRoutine *r)
             }
         }
     }
-    r->retains_loop_strings = retains && r->loop_flow_summary_count && r->local_string_count;
+    r->retains_loop_strings |= retains && r->loop_flow_summary_count && r->local_string_count;
     if (r->local_string_count || r->stored_array_count)
         for (size_t b = 0; b < r->block_count; ++b)
             for (size_t i = 0; i < r->blocks[b].instruction_count; ++i)
@@ -598,6 +610,18 @@ static bool local_results(MIRRoutine *r)
 static bool publish_returns(MIRRoutine *r)
 {
     if (!receipt_signature(r)) return true;
+    /* Repeated stores cannot use one fixed slot per syntax site. Only a
+     * single proven table returned at all exits can carry that list. */
+    if (r->loop_flow_summary_count && !strncmp(r->return_type_name, "HashMap<", 8) &&
+        mir_validate_function_param_flow_summaries(r, NULL)) {
+        uint32_t binding = mir_private_returned_map(r, r->return_type_name);
+        bool retains = false;
+        if (binding && local_reader(r, &retains, binding) && retains) {
+            r->returned_map_binding = binding;
+            r->forwards_carried_strings = true;
+            r->string_receipt_general = r->produces_string_receipt = true;
+        }
+    }
     for (size_t i = 0; i < r->block_count; i++) {
         MIRBasicBlock *block = &r->blocks[i];
         if (!block->is_reachable) continue;

@@ -246,12 +246,14 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
     }
     if (block->string_release_count) {
         write_indent(ctx);
-        codebuf_write(ctx->out, "for (size_t i = 0; i < %zu; ++i) free(__pgy_local_strings[i]);\n",
-            block->string_release_count);
+        codebuf_write(ctx->out, "for (size_t i = 0; i < %zu; ++i) %s\n",
+            block->string_release_count, mir_routine->returned_map_binding ?
+                "if (__pgy_local_strings[i]) pgy_array_push_String(__pgy_carried, __pgy_local_strings[i]);" :
+                "free(__pgy_local_strings[i]);");
     }
-    if (mir_routine->retains_loop_strings) {
+    if (mir_routine->retains_loop_strings && !mir_routine->forwards_carried_strings) {
         write_indent(ctx);
-        codebuf_write(ctx->out, "pgy_array_drop_owned_String(&__pgy_carried);\n");
+        codebuf_write(ctx->out, "pgy_array_drop_owned_String(__pgy_carried);\n");
     }
     if (block->string_receipt_field) {
         write_indent(ctx);

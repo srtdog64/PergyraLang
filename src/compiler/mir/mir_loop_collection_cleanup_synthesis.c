@@ -239,24 +239,24 @@ static uint32_t returned_map_binding(const MIRRoutine *r, const ASTNode *expr, c
 /* Transfer retirement only when every normal exit carries one dominating
  * independent allocation. Recheck the producer on validation, even if the
  * caller precedes it in the routine inventory. */
-static bool fresh_map_result(const MIRRoutine *r, const ASTNode *call, const char *type)
+uint32_t mir_private_returned_map(const MIRRoutine *fn, const char *type)
 {
-    const MIRRoutine *fn = map_function(r, call, type);
-    if (!fn || !fn->blocks || fn->block_count > fn->block_capacity ||
+    if (!fn || !fn->hir_routine || !fn->hir_routine->has_cfg || !fn->blocks ||
+        fn->block_count > fn->block_capacity ||
         fn->hir_routine->cfg.block_count > fn->block_count ||
-        !hir_cfg_execution_current(fn->hir_routine)) return false;
+        !hir_cfg_execution_current(fn->hir_routine)) return 0;
     uint32_t binding = 0;
     for (size_t b = 0; b < fn->block_count; b++) {
         const MIRBasicBlock *block = &fn->blocks[b];
         if (!block->is_reachable) continue;
         if (block->instruction_count > block->instruction_capacity ||
-            (block->instruction_count && !block->instructions)) return false;
+            (block->instruction_count && !block->instructions)) return 0;
         for (size_t i = 0; i < block->instruction_count; i++) {
             const MIRInstruction *inst = &block->instructions[i];
-            if (inst->use_count > inst->use_capacity || (inst->use_count && !inst->uses)) return false;
+            if (inst->use_count > inst->use_capacity || (inst->use_count && !inst->uses)) return 0;
             if (inst->kind != MIR_INST_RETURN) continue;
             uint32_t result = returned_map_binding(fn, inst->expr0, type);
-            if (!result || (binding && result != binding)) return false;
+            if (!result || (binding && result != binding)) return 0;
             binding = result;
         }
     }
@@ -264,9 +264,9 @@ static bool fresh_map_result(const MIRRoutine *r, const ASTNode *call, const cha
     const MIRInstruction *def = unique_definition(fn, binding, &birth);
     if (!map_local_init(def) || !map_new(def) || !def->abi_type_name || !def->result_name ||
         strcmp(def->abi_type_name, type) || birth >= fn->hir_routine->cfg.block_count ||
-        !fn->blocks[birth].is_reachable) return false;
+        !fn->blocks[birth].is_reachable) return 0;
     bool *region = calloc(fn->block_count, sizeof(*region));
-    if (!region) return false;
+    if (!region) return 0;
     bool valid = true;
     for (size_t b = 0; b < fn->block_count && valid; b++) {
         const MIRBasicBlock *block = &fn->blocks[b];
@@ -282,7 +282,7 @@ static bool fresh_map_result(const MIRRoutine *r, const ASTNode *call, const cha
     }
     valid = valid && scalar_private_uses(fn, binding, def->result_name, type, region, true, true);
     free(region);
-    return valid;
+    return valid ? binding : 0;
 }
 
 const MIRResourceRuntimeRow *mir_collection_retirement_runtime_row(const MIRInstruction *inst)
@@ -425,7 +425,8 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
                 fresh = map_local_init(definition) && (map_new(definition) ||
                     (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(definition->expr0))
                         & PGY_STRING_INDEPENDENT_CLONE) ||
-                    fresh_map_result(r, definition->expr0, local->type_name));
+                    mir_private_returned_map(map_function(r, definition->expr0, local->type_name),
+                        local->type_name));
             } else {
                 MIRJsonExpressionGraph graph = {0};
                 int root = mir_json_expression_graph_build_for_routine(&graph, definition->expr0, r);

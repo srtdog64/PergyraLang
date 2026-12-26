@@ -62,7 +62,27 @@ func Growth() -> Void {
     if first.text != "a0" || last.text != "a999" { Exit(11); }
 }
 
+func BuildRows(count: Int) -> HashMap<Int, Entry> {
+    var rows: HashMap<Int, Entry> = MapNew();
+    var i: Int = 0;
+    while i < count {
+        MapSet(rows, i, Entry("a" + ToString(i)));
+        if i == 101 { MapRemove(rows, 100); }
+        i = i + 1;
+    }
+    return rows;
+}
+
+func InspectRows(count: Int) -> Void {
+    let rows: HashMap<Int, Entry> = BuildRows(count);
+    if count == 0 { if MapSize(rows) != 0 { Exit(12); } return; }
+    let first: Entry = MapGet(rows, 0);
+    let last: Entry = MapGet(rows, 999);
+    if first.text != "a0" || last.text != "a999" { Exit(13); }
+}
 func Main() -> Void {
+    InspectRows(0);
+    InspectRows(1000);
     Growth();
     var i: Int = 0;
     while i < 1000 {

@@ -7,7 +7,9 @@
 bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine, LLVMValueRef fn)
 {
     ctx->carried_strings = NULL;
-    if (routine->retains_loop_strings) {
+    if (routine->forwards_carried_strings) {
+        ctx->carried_strings = LLVMGetParam(fn, LLVMCountParams(fn) - 2);
+    } else if (routine->retains_loop_strings) {
         LLVMTypeRef type = pergyra_type_to_llvm(ctx, "Array<String>");
         if (!type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
             llvm_set_mir_inventory_missing(ctx, "Missing loop String storage type");
@@ -65,16 +67,17 @@ bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine,
 void llvm_string_result_declare(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMTypeRef ret, LLVMTypeRef *params, unsigned count)
 {
-    LLVMTypeRef *types = pgy_arena_calloc(&ctx->scratch, (count + 1u) * sizeof(*types));
+    unsigned arity = count + 1u + routine->forwards_carried_strings;
+    LLVMTypeRef *types = pgy_arena_calloc(&ctx->scratch, arity * sizeof(*types));
     if (!types) {
         llvm_set_mir_memory_exhausted(ctx, "Cannot declare String result implementation");
         return;
     }
     for (unsigned i = 0; i < count; i++) types[i] = params[i];
-    types[count] = ctx->type_i8ptr;
+    for (unsigned i = count; i < arity; i++) types[i] = ctx->type_i8ptr;
     char name[64];
     snprintf(name, sizeof(name), PGY_STRING_RECEIPT_IMPL, routine->source_syntax_id);
-    LLVMTypeRef type = LLVMFunctionType(ret, types, count + 1u, false);
+    LLVMTypeRef type = LLVMFunctionType(ret, types, arity, false);
     LLVMValueRef fn = LLVMAddFunction(ctx->module, name, type);
     LLVMSetLinkage(fn, LLVMInternalLinkage);
 }
@@ -84,7 +87,7 @@ static LLVMValueRef implementation(LLVMGenCtx *ctx, uint32_t id, unsigned count)
     char name[64];
     snprintf(name, sizeof(name), PGY_STRING_RECEIPT_IMPL, id);
     LLVMValueRef fn = LLVMGetNamedFunction(ctx->module, name);
-    if (!fn || LLVMCountParams(fn) != count + 1u) {
+    if (!fn || LLVMCountParams(fn) != count) {
         llvm_set_mir_inventory_missing(ctx, "Missing String result implementation for %u", id);
         return NULL;
     }
@@ -97,9 +100,10 @@ LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMValueRef public_fn)
 {
     unsigned count = LLVMCountParams(public_fn);
-    LLVMValueRef fn = implementation(ctx, routine->source_syntax_id, count);
+    unsigned arity = count + 1u + routine->forwards_carried_strings;
+    LLVMValueRef fn = implementation(ctx, routine->source_syntax_id, arity);
     if (!fn) return NULL;
-    LLVMValueRef *args = pgy_arena_calloc(&ctx->scratch, (count + 1u) * sizeof(*args));
+    LLVMValueRef *args = pgy_arena_calloc(&ctx->scratch, arity * sizeof(*args));
     if (!args) {
         llvm_set_mir_memory_exhausted(ctx, "Cannot forward String result arguments");
         return NULL;
@@ -107,10 +111,23 @@ LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMBuilderRef builder = LLVMCreateBuilderInContext(ctx->context);
     LLVMPositionBuilderAtEnd(builder, LLVMAppendBasicBlockInContext(ctx->context, public_fn, "entry"));
     LLVMGetParams(public_fn, args);
-    args[count] = LLVMBuildArrayAlloca(builder, ctx->type_i8ptr,
+    LLVMFuncEntry *discard = NULL;
+    if (routine->forwards_carried_strings) {
+        LLVMTypeRef type = pergyra_type_to_llvm(ctx, "Array<String>");
+        discard = llvm_lookup_function(ctx, "pgy_array_drop_String");
+        if (!discard || !type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
+            LLVMDisposeBuilder(builder);
+            llvm_set_mir_inventory_missing(ctx, "Missing String receipt list storage");
+            return NULL;
+        }
+        args[count] = LLVMBuildAlloca(builder, type, "unused.list");
+        LLVMBuildStore(builder, LLVMConstNull(type), args[count]);
+    }
+    args[arity - 1] = LLVMBuildArrayAlloca(builder, ctx->type_i8ptr,
         LLVMConstInt(ctx->type_i64, routine->string_receipt_width, false), "unused.receipt");
     LLVMValueRef result = LLVMBuildCall2(builder, LLVMGlobalGetValueType(fn), fn,
-        args, count + 1u, "result");
+        args, arity, "result");
+    if (discard) LLVMBuildCall2(builder, discard->fn_type, discard->fn, &args[count], 1, "");
     LLVMBuildRet(builder, result);
     LLVMDisposeBuilder(builder);
     return fn;
@@ -119,7 +136,8 @@ LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
 LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, const MIRStringCall *call,
     LLVMValueRef *args, unsigned count)
 {
-    LLVMValueRef fn = implementation(ctx, call->callee, count);
+    unsigned arity = count + 1u + call->carries_strings;
+    LLVMValueRef fn = implementation(ctx, call->callee, arity);
     if (!fn) return NULL;
     LLVMValueRef out = NULL;
     const MIRRoutine *r = ctx->current_mir_routine;
@@ -136,19 +154,20 @@ LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, const MIRStringCall *call,
     if (call->destination == MIR_STRING_LOCAL && r && ctx->local_strings &&
         call->first < r->local_string_count && call->width <= r->local_string_count - call->first)
         out = ctx->local_strings[call->first];
-    if (!out) {
+    if (!out || (call->carries_strings && !ctx->carried_strings)) {
         llvm_set_mir_inventory_missing(ctx, "Missing String receipt slot");
         return NULL;
     }
-    LLVMValueRef *actual = pgy_arena_calloc(&ctx->scratch, (count + 1u) * sizeof(*actual));
+    LLVMValueRef *actual = pgy_arena_calloc(&ctx->scratch, arity * sizeof(*actual));
     if (!actual) {
         llvm_set_mir_memory_exhausted(ctx, "Cannot emit String result call");
         return NULL;
     }
     for (unsigned i = 0; i < count; i++) actual[i] = args[i];
-    actual[count] = out;
+    if (call->carries_strings) actual[count] = ctx->carried_strings;
+    actual[arity - 1] = out;
     return LLVMBuildCall2(ctx->builder, LLVMGlobalGetValueType(fn), fn,
-        actual, count + 1u, llvm_tmp_name(ctx));
+        actual, arity, llvm_tmp_name(ctx));
 }
 
 bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
@@ -175,19 +194,23 @@ bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
             LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ctx->stored_arrays[i], 1, "");
         }
     }
-    if (block->string_release_count && ctx->current_mir_routine->retains_loop_strings) {
+    if (block->string_release_count && ctx->current_mir_routine->retains_loop_strings &&
+        !ctx->current_mir_routine->forwards_carried_strings) {
         LLVMFuncEntry *drop = llvm_lookup_function(ctx, "pgy_array_drop_owned_String");
         if (!drop || !ctx->carried_strings) goto invalid;
         LLVMBuildCall2(ctx->builder, drop->fn_type, drop->fn, &ctx->carried_strings, 1, "");
     }
     if (block->string_release_count) {
-        LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
-        if (!release || !ctx->local_strings ||
+        bool transfer = ctx->current_mir_routine->returned_map_binding != 0;
+        LLVMFuncEntry *release = llvm_lookup_function(ctx, transfer ? "pgy_array_push_String" : "free");
+        if (!release || !ctx->local_strings || (transfer && !ctx->carried_strings) ||
             block->string_release_count != ctx->current_mir_routine->local_string_count) goto invalid;
         for (size_t i = 0; i < block->string_release_count; ++i) {
             LLVMValueRef text = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr,
                 ctx->local_strings[i], "local.retire");
-            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &text, 1, "");
+            LLVMValueRef args[] = {ctx->carried_strings, text};
+            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn,
+                transfer ? args : &text, transfer ? 2 : 1, "");
         }
     }
     if (block->consumes_string_receipt) {
