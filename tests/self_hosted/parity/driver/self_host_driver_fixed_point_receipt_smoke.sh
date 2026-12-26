@@ -92,6 +92,7 @@ fi
 write_clean_inputs
 printf '{"schema":"test"}\n' >"$BUILD_DIR/manifest.json"
 printf 'installer-owner-v1\n' >"$BUILD_DIR/installer.sh"
+printf 'bootstrap-owner-v1\n' >"$BUILD_DIR/driver_bootstrap.sh"
 key_one="$(pgy_selfhost_driver_installer_prebuild_key "$CASE_ROOT" "$CODEGEN" "$BUILD_DIR/manifest.json" runtime-v1 output-v1 release '-O3 -fwrapv' cc-fingerprint-v1 "$BUILD_DIR/installer.sh" "$BUILD_DIR/key-one.input" "$BUILD_DIR/graph-one.input")"
 key_two="$(pgy_selfhost_driver_installer_prebuild_key "$CASE_ROOT" "$CODEGEN" "$BUILD_DIR/manifest.json" runtime-v1 output-v1 release '-O3 -fwrapv' cc-fingerprint-v1 "$BUILD_DIR/installer.sh" "$BUILD_DIR/key-two.input" "$BUILD_DIR/graph-two.input")"
 [[ "$key_one" == "$key_two" ]] || fail "identical prebuild inputs changed key"
@@ -101,6 +102,10 @@ key_three="$(pgy_selfhost_driver_installer_prebuild_key "$CASE_ROOT" "$CODEGEN" 
 write_clean_inputs
 key_four="$(pgy_selfhost_driver_installer_prebuild_key "$CASE_ROOT" "$CODEGEN" "$BUILD_DIR/manifest.json" runtime-v1 output-v1 release '-O3 -fwrapv' cc-fingerprint-v2 "$BUILD_DIR/installer.sh" "$BUILD_DIR/key-four.input" "$BUILD_DIR/graph-four.input")"
 [[ "$key_one" != "$key_four" ]] || fail "compiler mutation did not change prebuild key"
+
+printf 'bootstrap-owner-v2\n' >"$BUILD_DIR/driver_bootstrap.sh"
+key_five="$(pgy_selfhost_driver_installer_prebuild_key "$CASE_ROOT" "$CODEGEN" "$BUILD_DIR/manifest.json" runtime-v1 output-v1 release '-O3 -fwrapv' cc-fingerprint-v1 "$BUILD_DIR/installer.sh" "$BUILD_DIR/key-one.input" "$BUILD_DIR/graph-one.input")"
+[[ "$key_one" != "$key_five" ]] || fail "bootstrap mutation did not change prebuild key"
 
 if command -v cc >/dev/null 2>&1 && command -v gcc >/dev/null 2>&1 \
     && command -v readlink >/dev/null 2>&1; then

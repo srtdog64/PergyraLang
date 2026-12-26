@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Builds the bounded DRV-2 compiler through the Pergyra typed-source codegen
-# seed. The native compiler may build stage-0 seeds, but it must not compile
-# the replacement driver source directly.
+# Only the general MIR driver from the seed fixed point reaches installation.
+# The native launcher owns the machine manifest and harness infrastructure.
 
 set -euo pipefail
 
@@ -30,10 +29,7 @@ CODEGEN_BIN="${PGY_SELFHOST_CODEGEN_SEED:-$CODEGEN_BUILD/gen2.exe}"
 DRIVER_SOURCE="src/self_hosted/compiler/driver/driver_bootstrap_main.pgy"
 OUTPUT="${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}"
 C_FILE="$BUILD_DIR/driver.c"
-C_RAW="$BUILD_DIR/driver.c.raw"
 C_NEXT="$BUILD_DIR/driver.c.next"
-STAMP="$BUILD_DIR/driver.build.key"
-KEY_INPUT="$BUILD_DIR/driver.build.key.input"
 PREBUILD_STAMP="$BUILD_DIR/driver.source-graph.build.key"
 PREBUILD_KEY_INPUT="$BUILD_DIR/driver.source-graph.build.key.input"
 SOURCE_GRAPH_KEY_INPUT="$BUILD_DIR/driver.source-graph.input"
@@ -45,11 +41,8 @@ MANIFEST_SOURCE="$BUILD_DIR/machine-layer-manifest.json"
 MANIFEST_SMOKE="$BUILD_DIR/machine-layer-manifest.smoke.json"
 SOURCE_ARTIFACT_RECEIPT_OUT="$BUILD_DIR/driver.source-artifact.receipt"
 
-# A DRV-2 source artifact that another job of the same run emitted, bound by
-# its receipt (self_host_driver_source_artifact_receipt_owner.sh). "adopt"
-# compiles exactly that C instead of emitting it again; "reemit" emits with
-# this host's codegen seed, requires the same bytes and stops, because the
-# adopting job already compiled and smoke-tested that C.
+# Cross-host adoption compiles the same general C. Re-emission checks its
+# bytes on the second host without replacing that host's installed driver.
 SOURCE_ARTIFACT_MODE="${PGY_SELFHOST_DRIVER_SOURCE_ARTIFACT_MODE:-}"
 SOURCE_ARTIFACT_C="${PGY_SELFHOST_DRIVER_SOURCE_ARTIFACT_C:-}"
 SOURCE_ARTIFACT_RECEIPT="${PGY_SELFHOST_DRIVER_SOURCE_ARTIFACT_RECEIPT:-}"
@@ -125,18 +118,10 @@ FIXED_POINT_GEN3_C="${PGY_SELFHOST_FIXED_POINT_DRIVER_GEN3_C:-}"
 FIXED_POINT_BIN="${PGY_SELFHOST_FIXED_POINT_DRIVER_BIN:-}"
 FIXED_POINT_RECEIPT="${PGY_SELFHOST_FIXED_POINT_DRIVER_RECEIPT:-}"
 candidate_output=""
-if [[ -n "${FIXED_POINT_C}${FIXED_POINT_GEN3_C}${FIXED_POINT_BIN}${FIXED_POINT_RECEIPT}" ]]; then
-    pgy_selfhost_driver_validate_fixed_point_receipt "$ROOT_DIR" "$CODEGEN_BIN" "$FIXED_POINT_C" "$FIXED_POINT_GEN3_C" "$FIXED_POINT_BIN" "$FIXED_POINT_RECEIPT" || fail "explicit fixed-point driver receipt was rejected"
-    pgy_require_runnable_binary_here "self-host-compiler-build" "$FIXED_POINT_BIN" || fail "fixed-point driver is not runnable here"
-    rm -f "$C_RAW" "$C_NEXT"
-    cp "$FIXED_POINT_C" "$C_NEXT"
-    candidate_output="$FIXED_POINT_BIN"
-    echo "[self-host-compiler-build] adopting receipt-bound fixed-point driver"
-elif [[ "$SOURCE_ARTIFACT_MODE" == adopt ]]; then
-    rm -f "$C_RAW" "$C_NEXT"
+external="${FIXED_POINT_C}${FIXED_POINT_GEN3_C}${FIXED_POINT_BIN}${FIXED_POINT_RECEIPT}"
+if [[ "$SOURCE_ARTIFACT_MODE" == adopt ]]; then
     cp "$SOURCE_ARTIFACT_C" "$C_NEXT" || fail "could not stage the DRV-2 source artifact"
-    echo "[self-host-compiler-build] adopting the receipt-bound DRV-2 source artifact: $SOURCE_ARTIFACT_C"
-elif [[ -z "$SOURCE_ARTIFACT_MODE" && -x "$OUTPUT" && -f "$PREBUILD_STAMP" ]] \
+elif [[ -z "$external$SOURCE_ARTIFACT_MODE" && -x "$OUTPUT" && -f "$PREBUILD_STAMP" ]] \
     && grep -Fxq "$prebuild_key" "$PREBUILD_STAMP" \
     && pgy_selfhost_driver_validate_installed_artifact_receipt "$OUTPUT" "$OUTPUT_RECEIPT" \
     && pgy_binary_is_runnable_here "$OUTPUT"; then
@@ -145,22 +130,27 @@ elif [[ -z "$SOURCE_ARTIFACT_MODE" && -x "$OUTPUT" && -f "$PREBUILD_STAMP" ]] \
     echo "[self-host-compiler-build] reusing source-graph fingerprinted driver before emission"
     exit 0
 else
-    # The typed source artifact remains the ordinary producer. The prebuild
-    # receipt only rejects an identical repeated compiler-scale operation.
-    echo "[self-host-compiler-build] emitting DRV-2 from typed source artifact"
-    rm -f "$C_RAW" "$C_NEXT"
-    if ! (cd "$ROOT_DIR" && MSYS2_ARG_CONV_EXCL="$PGY_ARG_CONV_EXCL" \
-        "$CODEGEN_BIN" --source "$DRIVER_SOURCE" >"$C_RAW"); then
-        sed -n '1,80p' "$C_RAW" >&2
-        fail "Pergyra-built codegen rejected the DRV-2 source graph"
+    if [[ -z "$external" ]]; then
+        fixed_dir="${PGY_SELFHOST_DRIVER_BUILD_DIR:-$BUILD_DIR/fixed-point}"
+        if [[ -z "${PGY_SELFHOST_FIXED_POINT_PROFILE_RECEIPT:-}" && -z "${PGY_SELFHOST_DRIVER_BUILD_DIR:-}" ]]; then
+            profile_dir="$(mktemp -d "$BUILD_DIR/profile.XXXXXXXX")"
+            export PGY_SELFHOST_FIXED_POINT_PROFILE_RECEIPT="$profile_dir/driver.receipt"
+        fi
+        PGY_BIN="$NATIVE_PGY" PGY_SELFHOST_CODEGEN_SEED="$CODEGEN_BIN" \
+            PGY_SELFHOST_DRIVER_BUILD_DIR="$fixed_dir" PGY_SELFHOST_DRIVER_BOOTSTRAP_PART=seed \
+            PGY_SELFHOST_DRIVER_FULL_FIXPOINT=1 \
+            bash "$ROOT_DIR/tests/self_hosted/parity/driver/driver_bootstrap.sh" ||
+            fail "driver seed fixed point failed"
+        FIXED_POINT_C="$fixed_dir/driver_gen2.c"
+        FIXED_POINT_GEN3_C="$fixed_dir/driver_gen3.c"
+        FIXED_POINT_BIN="$fixed_dir/driver_gen2.exe"
+        FIXED_POINT_RECEIPT="$fixed_dir/driver_gen2.fixed-point.receipt"
     fi
-    tr -d '\r' <"$C_RAW" >"$C_NEXT" || fail "Pergyra-built codegen C normalization failed"
-    rm -f "$C_RAW"
-    if grep -q '^CODEGEN ERROR' "$C_NEXT"; then
-        grep '^CODEGEN ERROR' "$C_NEXT" | head -5 >&2
-        fail "DRV-2 is outside the Pergyra codegen subset"
-    fi
-    [[ -s "$C_NEXT" ]] || fail "Pergyra-built codegen emitted empty C"
+    pgy_selfhost_driver_validate_fixed_point_receipt "$ROOT_DIR" "$CODEGEN_BIN" "$FIXED_POINT_C" "$FIXED_POINT_GEN3_C" "$FIXED_POINT_BIN" "$FIXED_POINT_RECEIPT" || fail "fixed-point driver receipt rejected"
+    pgy_require_runnable_binary_here "self-host-compiler-build" "$FIXED_POINT_BIN" || fail "fixed-point driver is not runnable here"
+    cp "$FIXED_POINT_C" "$C_NEXT"
+    candidate_output="$FIXED_POINT_BIN"
+    echo "[self-host-compiler-build] adopting receipt-bound fixed-point driver"
 fi
 
 if [[ "$SOURCE_ARTIFACT_MODE" == reemit ]]; then
@@ -169,18 +159,6 @@ if [[ "$SOURCE_ARTIFACT_MODE" == reemit ]]; then
     rm -f "$C_NEXT"
     exit 0
 fi
-
-printf '%s\n' \
-    "schema=pgy.selfhost.compiler-build.v4-source-artifact" \
-    "source_artifact_c=$(hash_file "$C_NEXT")" \
-    "machine_manifest=$(hash_file "$MANIFEST_SOURCE")" \
-    "runtime_headers=$runtime_header_fingerprint" \
-    "output=$OUTPUT_KEY" \
-    "cc_profile=${PGY_SELFHOST_CC_PROFILE:-release}" \
-    "cc_flags=${PGY_SELFHOST_EMITTED_C_COMPILE_FLAGS[*]}" \
-    "cc=$($CC --version 2>/dev/null | head -1)" \
-    >"$KEY_INPUT"
-build_key="$(hash_file "$KEY_INPUT")"
 
 mv -f "$C_NEXT" "$C_FILE"
 
@@ -229,10 +207,9 @@ fi
 cp "$MANIFEST_SOURCE" "${MANIFEST_OUTPUT}.tmp"
 mv -f "${MANIFEST_OUTPUT}.tmp" "$MANIFEST_OUTPUT"
 mv -f "$tmp_output" "$OUTPUT"
-if [[ -n "$candidate_output" || "$SOURCE_ARTIFACT_MODE" == adopt ]]; then
-    rm -f "$STAMP" "$PREBUILD_STAMP" "$OUTPUT_RECEIPT"
+if [[ -n "$external$SOURCE_ARTIFACT_MODE" ]]; then
+    rm -f "$PREBUILD_STAMP" "$OUTPUT_RECEIPT"
 else
-    printf '%s\n' "$build_key" >"$STAMP"
     printf '%s\n' "$prebuild_key" >"$PREBUILD_STAMP"
     pgy_selfhost_driver_write_installed_artifact_receipt "$OUTPUT" "$OUTPUT_RECEIPT"
 fi

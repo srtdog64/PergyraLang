@@ -1,0 +1,40 @@
+# Installed driver and ownership handoff
+
+Implementation candidate on `d39079577a5bab49d202a4f08996256e99d5d7e5`.
+The collection lane integrates the requested installation, cleanup and
+measurement changes in order. Leave Intent semantics, the native oracle,
+the frozen MIR and other lanes' work alone. [Current evidence](../truth/state/collection_field_cleanup.md).
+
+## Objective and order
+
+Preserve semantic identity first, then ownership evidence through its last
+reader, removal of obsolete paths, negative tests and finally patch size.
+
+1. Keep both direct DRV-2 source requests under 14 GiB. On `b018583e8`,
+   the installed driver `f460d592…` retained the projection's owned fragments
+   after joining them. A scratch trace counted 38,904,313 fragments for
+   435,038,620 bytes. The second C analysis and LLVM emission each ran out
+   of address space. The same CI run's general MIR driver `db1a39e5…`
+   completed both. Use the existing seed bootstrap and checked gen2/gen3
+   receipt to install that producer. Keep the seed private to bootstrap.
+   The projection owns the fragment copies until join. Preserve backing,
+   returned formal and boundary through admission and final publication.
+   No hand drops, file retry, larger limit or unobserved bootstrap request.
+   Check both artifacts, stale receipts, installed CLI and the fixed MIR.
+2. Inventory default C admissions against the general MIR consumer before
+   changing dispatch. Retain typed copy and cleanup facts from semantic
+   admission through element replacement and owner exit. Require the
+   inferred and written copies to agree with native output on five routes
+   with zero leaks and no lost admissions. Never retry a refusal as AST.
+3. Follow record element layout through independent cloning and retirement
+   in s14. Follow the returned String facts through insertion, replacement
+   and final cleanup in s18. Reject missing proof. Keep the borrow controls
+   and all prior stress bounds.
+4. Compare the same native-admitted corpus against both installed backends.
+   Distinguish build refusals, run failures and output differences.
+
+Use Linux shell, the repository bootstrap and receipt gates, GCC, LLVM,
+the ownership and stress harnesses and isolated corpus runs. Budget 60 s
+for static checks, 300 s for focused checks and 1,800 s per integration
+shard. Integration requires the published compiler pair, bootstrap join
+and installed-driver CI on one revision. A local pass covers only its input.
