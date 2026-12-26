@@ -368,10 +368,10 @@ func ParseDeclsInto(
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordZone) {
             let zone_block: String = ParserExportMarkedDeclaration(ParseZoneDecl(
                 content, i, cursor_out, decl_prefix, involve_types,
-                expression_graphs, location_context
+                expression_graphs, location_context, decl_start, source_locations
             ), effective_export);
             i = cursor_out[0];
-            ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, zone_block, source_locations));
+            ArrayPush(out_blocks, zone_block);
             ArrayPush(out_module_paths, source_path);
             continue;
         }

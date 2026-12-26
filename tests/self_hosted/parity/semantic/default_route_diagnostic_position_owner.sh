@@ -212,7 +212,7 @@ BROKEN_CASES=(
     "reserved_recovery|3|binding_name_reserved"
     "field_reserved|2|field_name_reserved"
     "variant_function_clash|6|enum_variant_function_clash"
-    "zone_authority_requires|9|zone_authority_ability_unsatisfied"
+    "zone_authority_requires|11|zone_authority_ability_unsatisfied"
     "local_shadow|7|local_name_rebound"
     "local_redeclare|4|local_name_rebound"
     "loop_binding_shadow|4|local_name_rebound"

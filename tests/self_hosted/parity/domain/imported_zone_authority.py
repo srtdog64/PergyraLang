@@ -38,10 +38,27 @@ def check(directory):
     assert zone["zone_authorities"] == [
         {"subject_slot": "pen", "requires": [{"base": "Paint", "actuals": []}]}
     ]
-    module.write_text(MODULE.replace("requires Paint", "requires Missing"))
-    refusal = invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "bad.json", success=False)
-    assert "SemanticAstZoneAuthorityFacts" in refusal, refusal
-    assert not (directory / "bad.json").exists()
+    for change, reason, line, column in (
+        ("authority pen requires Missing", "PGY_SEM_ABILITY_CONTRACT_INVALID", 8, 28),
+        ("authority lost requires Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 5),
+        ("authority pen requires Paint, Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 28),
+        ("authority pen requires Paint\n    authority pen", "PGY_SEM_ZONE_CONTRACT_INVALID", 9, 5),
+    ):
+        module.write_text(MODULE.replace("authority pen requires Paint", change))
+        for backend, args in (
+            ("c", ("--emit-c-artifact-verified", "main.pgy", "bad.c")),
+            ("ll", ("--emit-source-llvm-ir-json-diagnostic-verified", "main.pgy", "-o", "bad.ll")),
+        ):
+            refusal = invoke(directory, *args, success=False)
+            if backend == "ll":
+                marker, data = refusal.split("\n", 1)
+                assert marker == "pgy.selfhost.public-diagnostic.v1", refusal
+                diagnostic, = json.loads(data)
+                assert diagnostic["code"] == reason, refusal
+                assert diagnostic["location"] == {"file": "colors.pgy", "line": line, "column": column}, refusal
+            else:
+                assert f"Span: colors.pgy:{line}:{column}" in refusal, refusal
+            assert not (directory / f"bad.{backend}").exists()
 
 
 if __name__ == "__main__":
