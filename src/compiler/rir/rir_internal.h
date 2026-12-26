@@ -35,6 +35,13 @@ bool add_resource_fact(RIRScope *scope,
                        ASTNode *ast);
 bool add_param_resource_fact(RIRScope *scope, const char *name, ASTNode *type_node,
                              ParamMode mode, ASTNode *ast);
+bool add_param_resource_fact_from_name(RIRScope *scope, const char *name,
+                                       const char *parameter_type_name,
+                                       ParamMode mode, ASTNode *ast);
+bool add_hir_param_resource_fact(RIRProgram *rir, RIRScope *scope,
+                                 const char *name, const char *parameter_type_name,
+                                 ParamMode mode, ASTNode *ast);
+void rir_parameter_text_release(RIRProgram *rir);
 bool add_domain_slot_fact(RIRScope *scope, ASTNode *slot);
 bool add_projection_fact(RIRScope *scope,
                          const char *target,

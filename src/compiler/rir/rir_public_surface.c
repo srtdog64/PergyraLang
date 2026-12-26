@@ -67,6 +67,7 @@ rir_destroy(RIRProgram *rir)
         rir_free_flow_blocks(&rir->scopes[i]);
     }
     free(rir->scopes);
+    rir_parameter_text_release(rir);
     free(rir);
 }
 

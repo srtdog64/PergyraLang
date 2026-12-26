@@ -1,6 +1,7 @@
 #include "../rir.h"
 #include "rir_internal.h"
 #include "../decl_field_model.h"
+#include "../hir/hir_cfg.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -8,32 +9,71 @@
 #include "../../common/string_compat.h"
 #include "../../parser/ast_api.h"
 
+typedef struct {
+    HIRRoutineInventory inventory;
+    size_t next;
+    bool strict, identity_error;
+} RIRRoutineCursor;
+
+/* A linear source-order join. The HIR program witness has already been
+ * admitted; no name lookup, no second census and no fallback for stale rows. */
+static const HIRRoutine *
+rir_take_current_routine(RIRRoutineCursor *cursor, ASTNode *decl, ASTNode *routine)
+{
+    const HIRRoutine *row = hir_routine_inventory_get(&cursor->inventory, cursor->next);
+    if (row == NULL || row->ast != routine || row->declaration_ast != decl ||
+        row->source_syntax_id == 0 ||
+        row->source_syntax_id != ast_node_stable_id(routine) ||
+        (routine->type == AST_FUNC_DECL && row->kind != HIR_TOPLEVEL_FUNCTION) ||
+        (routine->type == AST_INTENT_DECL && row->kind != HIR_TOPLEVEL_INTENT)) {
+        cursor->identity_error = true;
+        return NULL;
+    }
+    cursor->next++;
+    return row;
+}
+
 static bool
-rir_collect_func_scope(RIRProgram *rir,
+rir_collect_func_scope(RIRProgram *rir, RIRRoutineCursor *cursor,
                        RIRScopeKind kind,
                        const char *owner_name,
                        ASTNode *owner_decl,
                        ASTNode *func)
 {
+    const HIRRoutine *routine = NULL;
+    if (cursor->strict) {
+        routine = rir_take_current_routine(cursor, owner_decl != NULL ? owner_decl : func, func);
+        if (routine == NULL) return false;
+    }
     RIRScope scope;
     memset(&scope, 0, sizeof(scope));
     scope.id = rir->scope_count;
-    scope.kind = kind;
-    scope.source_syntax_id = ast_node_stable_id(func);
-    scope.parameter_count = ast_func_param_count(func);
-    scope.owner_name = owner_name;
-    scope.name = ast_declaration_name(func);
-    scope.ast = func;
+    scope.kind = routine != NULL
+        ? ((routine->owner_name != NULL || routine->is_action_like) ? RIR_SCOPE_METHOD : RIR_SCOPE_FUNCTION)
+        : kind;
+    scope.source_syntax_id = routine != NULL ? routine->source_syntax_id : ast_node_stable_id(func);
+    scope.parameter_count = routine != NULL ? routine->parameter_count : ast_func_param_count(func);
+    scope.owner_name = routine != NULL ? routine->owner_name : owner_name;
+    scope.name = routine != NULL ? routine->name : ast_declaration_name(func);
+    scope.ast = routine != NULL ? routine->ast : func;
     scope.program_root = rir->program_root;
     size_t resource_parameter_index = 0;
-    for (size_t i = 0; i < ast_func_param_count(func); i++) {
-        FuncParam *param = ast_func_param(func, i);
-        if (param == NULL)
-            continue;
+    for (size_t i = 0; i < scope.parameter_count; i++) {
         size_t fact_count_before = scope.fact_count;
-        if (!add_param_resource_fact(&scope, param->name, param->type,
-                                     param->mode, func))
-            goto oom;
+        if (routine != NULL) {
+            const HIRRoutineParameter *param = hir_cfg_parameter_from_current(routine, i);
+            if (param == NULL) { cursor->identity_error = true; goto oom; }
+            if (!param->present) continue;
+            if (param->parameter_source_id == 0 || (param->type_name != NULL && param->type_source_id == 0)) {
+                cursor->identity_error = true; goto oom;
+            }
+            if (!add_hir_param_resource_fact(rir, &scope, param->name, param->type_name,
+                                             param->mode, scope.ast)) goto oom;
+        } else {
+            FuncParam *param = ast_func_param(func, i);
+            if (param == NULL) continue;
+            if (!add_param_resource_fact(&scope, param->name, param->type, param->mode, func)) goto oom;
+        }
         for (size_t fact_i = fact_count_before;
              fact_i < scope.fact_count;
              fact_i++) {
@@ -68,24 +108,21 @@ rir_collect_func_scope(RIRProgram *rir,
         pgy_decl_field_model_free(fields, field_count);
     }
 
-    if (!rir_walk_node(&scope, ast_func_body(func))) {
+    if (!rir_walk_node(&scope, routine != NULL ? routine->body : ast_func_body(func)) ||
+        !rir_normalize_scope_shared(&scope) || !append_scope(rir, scope))
+        goto oom;
+    return true;
+
 oom:
-        free(scope.facts);
-        free(scope.ops);
-        free(scope.state_summaries);
-        return false;
-    }
-    if (!rir_normalize_scope_shared(&scope)) {
-        free(scope.facts);
-        free(scope.ops);
-        free(scope.state_summaries);
-        return false;
-    }
-    return append_scope(rir, scope);
+    rir_scope_discard_storage(&scope);
+    /* Program-owned parameter text survives this storage discard; the
+     * outer failed lower destroys the program and releases the arena. */
+    return false;
 }
 
 static bool
-rir_collect_zone_like_scope(RIRProgram *rir, ASTNode *node, RIRScopeKind kind, const char *name)
+rir_collect_zone_like_scope(RIRProgram *rir, RIRRoutineCursor *cursor,
+                            ASTNode *node, RIRScopeKind kind, const char *name)
 {
     RIRScope scope;
     memset(&scope, 0, sizeof(scope));
@@ -260,7 +297,7 @@ rir_collect_zone_like_scope(RIRProgram *rir, ASTNode *node, RIRScopeKind kind, c
         goto oom_no_scope;
 
     for (size_t i = 0; i < method_count; i++) {
-        if (!rir_collect_func_scope(rir, RIR_SCOPE_METHOD, name, NULL, methods[i]))
+        if (!rir_collect_func_scope(rir, cursor, RIR_SCOPE_METHOD, name, node, methods[i]))
             return false;
     }
     return true;
@@ -274,7 +311,7 @@ oom_no_scope:
 }
 
 static bool
-rir_collect_hosted_method_scopes(RIRProgram *rir,
+rir_collect_hosted_method_scopes(RIRProgram *rir, RIRRoutineCursor *cursor,
                                  const char *owner_name,
                                  ASTNode *owner_decl,
                                  ASTNode **methods,
@@ -285,15 +322,16 @@ rir_collect_hosted_method_scopes(RIRProgram *rir,
 
         if (method == NULL)
             continue;
-        if (!rir_collect_func_scope(rir, RIR_SCOPE_METHOD, owner_name,
+        if (!rir_collect_func_scope(rir, cursor, RIR_SCOPE_METHOD, owner_name,
                                     owner_decl, method))
             return false;
     }
     return true;
 }
 
-RIRProgram *
-rir_lower(ASTNode *annotated_ast, char **error_message)
+static RIRProgram *
+rir_lower_with_cursor(ASTNode *annotated_ast, RIRRoutineCursor *cursor,
+                      char **error_message)
 {
     RIRProgram *rir;
     if (error_message != NULL)
@@ -317,7 +355,7 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
         bool ok = true;
         switch (node->type) {
             case AST_FUNC_DECL:
-                ok = rir_collect_func_scope(rir,
+                ok = rir_collect_func_scope(rir, cursor,
                                             ast_func_is_action(node) ? RIR_SCOPE_METHOD : RIR_SCOPE_FUNCTION,
                                             NULL,
                                             NULL,
@@ -328,7 +366,7 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                 size_t method_count = 0;
                 ASTNode **methods = ast_class_methods(node, &method_count);
                 ok = rir_collect_hosted_method_scopes(
-                    rir, ast_class_name(node), node, methods, method_count);
+                    rir, cursor, ast_class_name(node), node, methods, method_count);
                 break;
             }
             case AST_ENUM_DECL:
@@ -336,7 +374,7 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                 size_t method_count = 0;
                 ASTNode **methods = ast_enum_methods(node, &method_count);
                 ok = rir_collect_hosted_method_scopes(
-                    rir, ast_enum_name(node), node, methods, method_count);
+                    rir, cursor, ast_enum_name(node), node, methods, method_count);
                 break;
             }
             case AST_PARTY_DECL:
@@ -344,7 +382,7 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                 size_t method_count = ast_party_method_count(node);
                 ASTNode **methods = ast_party_methods(node, NULL);
                 ok = rir_collect_hosted_method_scopes(
-                    rir, ast_party_name(node), node, methods, method_count);
+                    rir, cursor, ast_party_name(node), node, methods, method_count);
                 break;
             }
             case AST_ROSTER_DECL:
@@ -352,7 +390,7 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                 size_t method_count = ast_roster_method_count(node);
                 ASTNode **methods = ast_roster_methods(node, NULL);
                 ok = rir_collect_hosted_method_scopes(
-                    rir, ast_roster_name(node), node, methods, method_count);
+                    rir, cursor, ast_roster_name(node), node, methods, method_count);
                 break;
             }
             case AST_ROLE_DECL:
@@ -365,8 +403,8 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                         if (override_func != NULL
                             && override_func->type == AST_FUNC_DECL) {
                             ok = rir_collect_func_scope(
-                                rir, RIR_SCOPE_METHOD, ast_role_name(node),
-                                NULL, override_func);
+                                rir, cursor, RIR_SCOPE_METHOD, ast_role_name(node),
+                                node, override_func);
                         }
                         continue;
                     }
@@ -376,36 +414,82 @@ rir_lower(ASTNode *annotated_ast, char **error_message)
                          ok && k < ast_impl_ability_method_count(impl);
                          k++) {
                         ok = rir_collect_func_scope(
-                            rir, RIR_SCOPE_METHOD, ast_role_name(node), NULL,
+                            rir, cursor, RIR_SCOPE_METHOD, ast_role_name(node), node,
                             ast_impl_ability_method(impl, k));
                     }
                 }
                 break;
             case AST_ZONE_DECL:
-                ok = rir_collect_zone_like_scope(rir, node, RIR_SCOPE_ZONE, ast_zone_name(node));
+                ok = rir_collect_zone_like_scope(rir, cursor, node, RIR_SCOPE_ZONE, ast_zone_name(node));
                 break;
             case AST_RELATION_DECL:
-                ok = rir_collect_zone_like_scope(rir, node, RIR_SCOPE_RELATION, ast_relation_name(node));
+                ok = rir_collect_zone_like_scope(rir, cursor, node, RIR_SCOPE_RELATION, ast_relation_name(node));
                 break;
             case AST_EFFECT_DECL:
-                ok = rir_collect_zone_like_scope(rir, node, RIR_SCOPE_EFFECT, ast_effect_name(node));
+                ok = rir_collect_zone_like_scope(rir, cursor, node, RIR_SCOPE_EFFECT, ast_effect_name(node));
                 break;
             case AST_WORLD_DECL:
-                ok = rir_collect_zone_like_scope(rir, node, RIR_SCOPE_WORLD, ast_world_name(node));
+                ok = rir_collect_zone_like_scope(rir, cursor, node, RIR_SCOPE_WORLD, ast_world_name(node));
                 break;
             case AST_INTENT_DECL:
-                ok = rir_collect_intent_scope(rir, node);
+                ok = (!cursor->strict || rir_take_current_routine(cursor, node, node) != NULL)
+                    && rir_collect_intent_scope(rir, node);
                 break;
             default:
                 break;
         }
         if (!ok) {
             if (error_message != NULL)
-                *error_message = pergyra_strdup("out of memory");
+                *error_message = pergyra_strdup(cursor->identity_error
+                    ? "RIR routine has no current HIR source row" : "out of memory");
             rir_destroy(rir);
             return NULL;
         }
     }
 
+    if (cursor->strict && cursor->next != cursor->inventory.count) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR/HIR routine source order differs");
+        rir_destroy(rir);
+        return NULL;
+    }
     return rir;
+}
+
+RIRProgram *
+rir_lower(ASTNode *annotated_ast, char **error_message)
+{
+    RIRRoutineCursor cursor = {0};
+    return rir_lower_with_cursor(annotated_ast, &cursor, error_message);
+}
+
+RIRProgram *
+rir_lower_with_hir_facts(ASTNode *annotated_ast, const HIRProgram *hir,
+                         char **error_message)
+{
+    if (error_message != NULL) *error_message = NULL;
+    if (annotated_ast == NULL || !hir_cfg_program_execution_current(hir, annotated_ast)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR lowering requires current HIR source-program identity");
+        return NULL;
+    }
+    /* Synthetic executable ownership is not yet joined to RIR. Preserve
+     * legacy collection here rather than claiming HIR-driven scope closure. */
+    RIRRoutineCursor cursor = {0};
+    hir_routine_inventory_from_program(hir, &cursor.inventory);
+    if (hir->synthetic_executable_func != NULL) {
+        const HIRRoutine *last = cursor.inventory.count == 0 ? NULL :
+            hir_routine_inventory_get(&cursor.inventory, cursor.inventory.count - 1);
+        if (last == NULL || last->kind != HIR_TOPLEVEL_EXECUTABLE ||
+            last->ast != hir->synthetic_executable_func || last->declaration_ast != last->ast ||
+            last->source_syntax_id != ast_node_stable_id(annotated_ast) ||
+            last->name == NULL || strcmp(last->name, "__pgy_top_level_exec") != 0) {
+            if (error_message != NULL)
+                *error_message = pergyra_strdup("RIR synthetic executable has no sealed HIR row");
+            return NULL;
+        }
+        return rir_lower(annotated_ast, error_message);
+    }
+    cursor.strict = true;
+    return rir_lower_with_cursor(annotated_ast, &cursor, error_message);
 }
