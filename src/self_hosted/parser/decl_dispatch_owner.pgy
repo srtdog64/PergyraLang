@@ -329,6 +329,11 @@ func ParseDeclsInto(
                 "ability, nominal or domain declaration", "construct", "access_modifier");
         }
 
+        // Ability declarations are public by default. The same visibility
+        // controls their export marker and their imported symbol identity.
+        let is_ability: Bool = MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) ||
+            MatchLanguageWordWithin(content, n, i, LanguageWordId.WordInnate);
+        if is_ability { is_export = !is_private; }
         // Native's module normalizer re-marks every named declaration of an
         // imported file: it is exported when the file is visible (it has no
         // `export` at all, or this declaration is exported) and the
@@ -353,11 +358,9 @@ func ParseDeclsInto(
             continue;
         }
 
-        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) ||
-            MatchLanguageWordWithin(content, n, i, LanguageWordId.WordInnate) {
-            // An ability is exported unless it is declared private.
+        if is_ability {
             let ability_block: String = ParseAbilityDecl(
-                content, i, cursor_out, decl_prefix, !is_private,
+                content, i, cursor_out, decl_prefix, effective_export,
                 expression_graphs, location_context);
             i = cursor_out[0];
             ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, ability_block, source_locations));
