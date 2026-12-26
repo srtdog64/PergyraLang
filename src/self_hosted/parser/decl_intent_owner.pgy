@@ -343,24 +343,20 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     }
                 }
                 var repeated: Bool = (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPre) && s_pre != "") || (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordInvariant) && s_invariant != "");
-                var on_clause: Bool = false;
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) { on_clause = true; }
+                let who_clause: Bool = MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho);
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordGuard) { repeated = s_guard_seen; s_guard_seen = true; }
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPost) { repeated = s_post_seen; s_post_seen = true; }
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordExpect) { repeated = s_expect_seen; s_expect_seen = true; }
-                if repeated {
+                if repeated || (who_clause && s_who != "") {
                     ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
                 }
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho) {
-                    if s_who != "" {
-                        ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
-                    }
+                if who_clause {
                     let participants: ParserIntentDefaultClause = ParserIntentWhoListFromSource(location_context, content, n, i);
                     s_who = participants.who_names;
                     i = participants.next;
                     continue;
                 }
-                if on_clause {
+                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) {
                     let on_head: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                     let binds_outcome: Bool = !ParserByteIsWithin(content, n, on_head, ":");
                     // Native binds one outcome but keeps every `on:` expression; this parser carries one.
