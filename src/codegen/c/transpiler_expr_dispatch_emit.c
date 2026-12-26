@@ -40,6 +40,25 @@
 #include "../codegen_type_mapping.h"
 #include "transpiler_type_require.h"
 #include "transpiler_mir_local_binding.h"
+#include "../../compiler/mir/mir_string_result.h"
+
+static char *capture_string_leaf(TranspilerCtx *ctx, ASTNode *expr, char *value)
+{
+    const MIRInstruction *inst = ctx->active_mir_instruction;
+    size_t slot = mir_string_leaf_slot(inst, expr);
+    if (!value || slot == SIZE_MAX) return value;
+    const MIRRoutine *r = ctx->active_mir_routine;
+    bool returning = inst->kind == MIR_INST_RETURN;
+    if (!r || slot >= (returning ? r->string_receipt_width : r->local_string_count)) {
+        free(value);
+        transpiler_set_mir_topology_invalid(ctx, "Invalid String allocation receipt");
+        return NULL;
+    }
+    char *captured = strdup_fmt("(%s[%zu] = (char *)(%s))",
+        returning ? "__pgy_out_string" : "__pgy_local_strings", slot, value);
+    free(value);
+    return captured;
+}
 
 char *
 emit_expression(ASTNode *node, TranspilerCtx *ctx)
@@ -279,13 +298,13 @@ emit_expression(ASTNode *node, TranspilerCtx *ctx)
     }
 
     case AST_BINARY:
-        return emit_binary(node, ctx);
+        return capture_string_leaf(ctx, node, emit_binary(node, ctx));
 
     case AST_UNARY:
         return emit_unary(node, ctx);
 
     case AST_CALL:
-        return emit_call(node, ctx);
+        return capture_string_leaf(ctx, node, emit_call(node, ctx));
 
     case AST_MEMBER_ACCESS: {
         ASTNode *member_object = ast_member_object(node);

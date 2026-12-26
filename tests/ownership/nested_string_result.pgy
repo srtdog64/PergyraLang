@@ -1,0 +1,41 @@
+struct Item { text: String; }
+enum Settle { Made(Item), Empty }
+struct Pair { left: Settle; right: Option<Item>; other: String; }
+
+func Build(i: Int) -> Result<Pair, Item> {
+    if i == 0 { return Err(Item("e" + ToString(i))); }
+    if i == 1 { return Ok(Pair(Settle.Empty, None, "literal")); }
+    return Ok(Pair(Settle.Made(Item("a" + ToString(i))),
+        Some(Item(Substring("hello", 1, 2))), "o" + "k"));
+}
+
+func Relay(i: Int) -> Result<Pair, Item> { return Build(i); }
+func Check(flag: Bool) -> Void { if !flag { Exit(5); } }
+
+func Inspect(i: Int) -> Void {
+    match Relay(i) {
+        case Ok(p):
+            if i == 1 { Check(p.other == "literal"); return; }
+            Check(p.other == "ok");
+            match p.right {
+                case Some(item): Check(item.text == "el");
+                case None: Exit(8);
+            }
+            match p.left {
+                case Made(row): Check(row.text == "a2");
+                default: Exit(4);
+            }
+        case Err(error): Check(i == 0 && error.text == "e0");
+    }
+}
+
+func Main() -> Void {
+    var i: Int = 0;
+    while i < 1000 {
+        Inspect(0);
+        Inspect(1);
+        Inspect(2);
+        i = i + 1;
+    }
+    Log("NESTED PASS iterations=1000");
+}

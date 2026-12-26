@@ -585,7 +585,12 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         }
     }
     mir_refresh_non_cfg_body_fallback_inventory(mir);
-    mir_plan_string_result_releases(mir);
+    if (!mir_plan_string_result_releases(mir)) {
+        if (error_message && !*error_message)
+            *error_message = pergyra_strdup("Cannot allocate MIR String release plan");
+        mir_destroy(mir);
+        return NULL;
+    }
     if (!mir_call_handoff_ledger_routines_known(mir, error_message)) {
         mir_destroy(mir);
         return NULL;

@@ -258,6 +258,8 @@ typedef struct
     bool                 string_detach_map_value;
     size_t               string_receipt_slot;
     size_t               string_clone_first, string_clone_count;
+    const ASTNode      **string_leaves;
+    size_t               string_leaf_count, string_leaf_first;
 } MIRInstruction;
 
 typedef struct
@@ -595,6 +597,8 @@ typedef struct
     size_t             intent_terminal_transition_count;
     size_t             intent_terminal_transition_capacity;
     bool               produces_string_receipt;
+    size_t             string_receipt_width;
+    bool               string_receipt_general;
     bool               uses_string_receipt;
     size_t             local_string_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,

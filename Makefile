@@ -1254,6 +1254,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_dce.c \
                    $(COMPILER_DIR)/mir/mir_cleanup.c \
                    $(COMPILER_DIR)/mir/mir_string_result.c \
+                   $(COMPILER_DIR)/mir/mir_string_leaves.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
                    $(COMPILER_DIR)/mir/mir_intent.c \
                    $(COMPILER_DIR)/mir/mir_intent_execution_graph.c \
@@ -1892,6 +1893,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_dce.o \
                    $(BUILD_DIR)/compiler/mir/mir_cleanup.o \
                    $(BUILD_DIR)/compiler/mir/mir_string_result.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_leaves.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_execution_graph.o \

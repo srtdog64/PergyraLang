@@ -8,6 +8,7 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_internal.h"
+#include "../../compiler/mir/mir_string_result.h"
 
 LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_expr_emit_support.h"
@@ -273,6 +274,22 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
                 return llvm_expression_error(ctx, node, "Missing String release operand");
             LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &frame.values[i], 1, "");
         }
+    }
+    const MIRInstruction *inst = ctx->current_mir_instruction;
+    size_t slot = mir_string_leaf_slot(inst, node);
+    if (slot != SIZE_MAX) {
+        const MIRRoutine *r = ctx->current_mir_routine;
+        LLVMValueRef dest = NULL;
+        if (inst->kind == MIR_INST_RETURN && r && slot < r->string_receipt_width) {
+            LLVMValueRef index = LLVMConstInt(ctx->type_i64, slot, false);
+            dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+                LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1),
+                &index, 1, "receipt.field");
+        } else if (inst->kind != MIR_INST_RETURN && r && ctx->local_strings && slot < r->local_string_count)
+            dest = ctx->local_strings[slot];
+        if (!value || !dest || LLVMTypeOf(value) != ctx->type_i8ptr)
+            return llvm_expression_error(ctx, node, "Invalid String allocation receipt");
+        LLVMBuildStore(ctx->builder, value, dest);
     }
     if (outer) {
         for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {

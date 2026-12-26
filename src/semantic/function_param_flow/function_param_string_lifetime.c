@@ -75,12 +75,18 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             if (heap_operand(out, right)) out->sites[i] |= 2u;
         } else if (expr->type == AST_CALL && row->call_present) {
             if (row->stdlib && !row->declaration && !row->value_binding &&
-                row->argument_count == 1 && row->value_type &&
-                row->value_type->kind == TYPE_KIND_CONSTRUCTED &&
-                row->value_type->data.constructed.constructor == TYPE_RESULT &&
-                pgy_match_variant_lookup(row->target_name) == PGY_MATCH_VARIANT_OK &&
-                publication_result_current(ctx, expr))
-                out->sites[i] |= PGY_STRING_RESULT_OK;
+                row->target_name && row->argument_count == 1 && row->value_type &&
+                row->value_type->kind == TYPE_KIND_CONSTRUCTED && publication_result_current(ctx, expr)) {
+                PgyMatchVariantKind tag = pgy_match_variant_lookup(row->target_name);
+                if (row->value_type->data.constructed.constructor == TYPE_RESULT &&
+                    (tag == PGY_MATCH_VARIANT_OK || tag == PGY_MATCH_VARIANT_ERR)) {
+                    out->sites[i] |= PGY_STRING_VALUE_CONSTRUCTION;
+                    if (tag == PGY_MATCH_VARIANT_OK) out->sites[i] |= PGY_STRING_RESULT_OK;
+                }
+                if (row->value_type->data.constructed.constructor == TYPE_OPTION &&
+                    tag == PGY_MATCH_VARIANT_SOME)
+                    out->sites[i] |= PGY_STRING_VALUE_CONSTRUCTION;
+            }
             if (row->stdlib && !row->declaration && !row->value_binding &&
                 row->target_name && strcmp(row->target_name, "CharFromCode") == 0 &&
                 row->argument_count == 1 && row->value_type &&

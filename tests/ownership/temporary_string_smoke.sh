@@ -12,6 +12,7 @@ printf '42\n320\nrev 320\n' >"$work/operands.expected"
 printf 'bc\nabc\n' >"$work/match.expected"
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
+printf 'NESTED PASS iterations=1000\n' >"$work/nested.expected"
 for backend in c llvm; do
     suffix=c
     runtime=()
@@ -21,11 +22,13 @@ for backend in c llvm; do
         runtime=("$work/runtime.o")
         forward=Forward
     fi
-    for case in operands match; do
+    for case in operands match nested; do
         input="$work/$case.$suffix"
         fixture=tests/ownership/temporary_string.pgy
         host=()
-        if [[ "$case" = match ]]; then
+        if [[ "$case" = nested ]]; then
+            fixture=tests/ownership/nested_string_result.pgy
+        elif [[ "$case" = match ]]; then
             fixture=tests/ownership/temporary_string_result.pgy
             host=(-DFORWARD="$forward" -DFORWARD_SCALAR="${forward}Scalar"
                   tests/ownership/temporary_string_forward.c)

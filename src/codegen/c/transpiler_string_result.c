@@ -9,16 +9,19 @@ void transpiler_string_result_signature(CodeBuf *out, const MIRRoutine *routine,
     const char *result_type, const char *params, bool definition)
 {
     if (definition) {
-        codebuf_write(out, "    char *__pgy_unused;\n    return "
-            PGY_STRING_RECEIPT_IMPL "(", routine->source_syntax_id);
+        codebuf_write(out, "    char *__pgy_unused[%zu];\n    return "
+            PGY_STRING_RECEIPT_IMPL "(", routine->string_receipt_width, routine->source_syntax_id);
         for (size_t i = 0; i < routine->param_count; i++)
             codebuf_write(out, "%s, ", routine->params[i]->name);
-        codebuf_write(out, "&__pgy_unused);\n}\n\n");
+        codebuf_write(out, "__pgy_unused);\n}\n\n");
     }
     codebuf_write(out, "static %s " PGY_STRING_RECEIPT_IMPL "(%s%schar **%s",
         result_type, routine->source_syntax_id, routine->param_count ? params : "",
         routine->param_count ? ", " : "",
-        definition ? "__pgy_out_string)\n{\n    *__pgy_out_string = NULL;\n" : ");\n");
+        definition ? "__pgy_out_string)\n{\n" : ");\n");
+    if (definition)
+        codebuf_write(out, "    for (size_t i = 0; i < %zu; ++i) __pgy_out_string[i] = NULL;\n",
+            routine->string_receipt_width);
 }
 
 char *transpiler_string_result_call(TranspilerCtx *ctx,

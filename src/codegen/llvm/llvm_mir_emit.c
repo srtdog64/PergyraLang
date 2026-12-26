@@ -527,16 +527,23 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             llvm_set_mir_memory_exhausted(ctx, "Cannot allocate local String receipts");
             goto restore_state;
         }
+        LLVMValueRef slots = LLVMBuildArrayAlloca(ctx->builder, ctx->type_i8ptr,
+            LLVMConstInt(ctx->type_i64, routine->local_string_count, false), "local.strings");
         for (size_t i = 0; i < routine->local_string_count; ++i) {
-            ctx->local_strings[i] = LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "local.string");
+            LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
+            ctx->local_strings[i] = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+                slots, &index, 1, "local.string");
             LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), ctx->local_strings[i]);
         }
     }
     ctx->string_receipt = routine->uses_string_receipt
         ? LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "string.receipt") : NULL;
-    if (routine->produces_string_receipt)
-        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr),
-            LLVMGetParam(fn, LLVMCountParams(fn) - 1));
+    for (size_t i = 0; i < routine->string_receipt_width; ++i) {
+        LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
+        LLVMValueRef dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+            LLVMGetParam(fn, LLVMCountParams(fn) - 1), &index, 1, "receipt.slot");
+        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), dest);
+    }
     llvm_mir_region_scope_begin(ctx, routine);
     if (ctx->has_error)
         goto restore_state;

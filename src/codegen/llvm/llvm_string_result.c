@@ -48,7 +48,8 @@ LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMBuilderRef builder = LLVMCreateBuilderInContext(ctx->context);
     LLVMPositionBuilderAtEnd(builder, LLVMAppendBasicBlockInContext(ctx->context, public_fn, "entry"));
     LLVMGetParams(public_fn, args);
-    args[count] = LLVMBuildAlloca(builder, ctx->type_i8ptr, "unused.receipt");
+    args[count] = LLVMBuildArrayAlloca(builder, ctx->type_i8ptr,
+        LLVMConstInt(ctx->type_i64, routine->string_receipt_width, false), "unused.receipt");
     LLVMValueRef result = LLVMBuildCall2(builder, LLVMGlobalGetValueType(fn), fn,
         args, count + 1u, "result");
     LLVMBuildRet(builder, result);

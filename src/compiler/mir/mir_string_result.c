@@ -159,7 +159,7 @@ static bool is_read_statement(const MIRRoutine *r, const MIRInstruction *inst)
             reads_only(r, ast_call_argument(call, 1));
     if (ast_call_semantic_callee_decl_id(call)) return declared_reader(r, call);
     return ast_call_semantic_callee_builtin_kind(call, &kind) &&
-        (kind == BUILTIN_LOG || kind == BUILTIN_PRINT || kind == BUILTIN_LOG_RAW) &&
+        (kind == BUILTIN_LOG || kind == BUILTIN_PRINT || kind == BUILTIN_LOG_RAW || kind == BUILTIN_EXIT) &&
         ast_call_arg_count(call) == 1 && reads_only(r, ast_call_argument(call, 0));
 }
 
@@ -389,29 +389,34 @@ static const char *returned_buffer(const MIRRoutine *r, const MIRBasicBlock *blo
 /* Receipt propagation is monotonic. An implementation forwards one call
  * per path, to a return or through the entry match. Ordinary public callers
  * still receive the value without a retirement obligation being executed. */
-static bool propagate_returns(MIRRoutine *r)
+static bool propagate_returns(MIRRoutine *r, bool allow_projection)
 {
     if (!receipt_signature(r)) return false;
     /* A producer may still have another edge whose callee was discovered
      * later. Only publishing a new producer requires another pass. */
-    bool published = r->produces_string_receipt;
+    size_t width = r->string_receipt_width;
+    bool general = r->string_receipt_general;
     for (size_t b = 0; b < r->block_count; b++) {
         MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable || !block->instruction_count) continue;
         MIRInstruction *inst = &block->instructions[block->instruction_count - 1];
         bool match = b == r->entry_block && forwarded_ok(r, block, false);
-        if (match) inst--;
+        if (match && allow_projection) inst--;
         else if (inst->kind != MIR_INST_RETURN) continue;
         const MIRRoutine *fn = mir_direct_callee(r, inst->expr0);
-        if (!fn || !fn->produces_string_receipt || inst->string_receipt_callee ||
+        if (!fn || !fn->produces_string_receipt ||
+            (match && fn->string_receipt_general) ||
             fn == r || !fn->return_type_name ||
             (!match && strcmp(fn->return_type_name, r->return_type_name))) continue;
         inst->string_receipt_callee = fn->source_syntax_id;
         inst->string_receipt_call = inst->expr0;
         inst->string_receipt_forward = true;
         r->produces_string_receipt = true;
+        r->string_receipt_general |= fn->string_receipt_general;
+        if (r->string_receipt_width < fn->string_receipt_width)
+            r->string_receipt_width = fn->string_receipt_width;
     }
-    return !published && r->produces_string_receipt;
+    return width != r->string_receipt_width || general != r->string_receipt_general;
 }
 
 static const ASTNode *result_call(const ASTNode *expr)
@@ -439,10 +444,17 @@ static bool local_expression(const MIRRoutine *r, const ASTNode *expr)
             return (site(r, ast_binary_left(expr)) & PGY_STRING_SCALAR) &&
                 (site(r, ast_binary_right(expr)) & PGY_STRING_SCALAR) &&
                 local_expression(r, ast_binary_left(expr)) && local_expression(r, ast_binary_right(expr));
+        if (site(r, expr) & PGY_STRING_HEAP)
+            return local_expression(r, ast_binary_left(expr)) && local_expression(r, ast_binary_right(expr));
         return reads_only(r, expr);
     case AST_CALL:
         break;
     default: return false;
+    }
+    if (site(r, expr) & PGY_STRING_HEAP) {
+        for (size_t p = 0; p < ast_call_arg_count(expr); ++p)
+            if (!local_expression(r, ast_call_argument(expr, p))) return false;
+        return true;
     }
     const MIRRoutine *fn = mir_direct_callee(r, expr);
     size_t arity = ast_call_arg_count(expr);
@@ -483,7 +495,7 @@ static bool local_reader(const MIRRoutine *r)
         for (size_t i = 0; i < block->instruction_count; ++i) {
             const MIRInstruction *inst = &block->instructions[i];
             if (inst->defer_part_count || inst->has_collection_ownership_receipt) return false;
-            if (inst->kind == MIR_INST_RETURN && !inst->expr0) continue;
+            if (inst->kind == MIR_INST_RETURN && (!inst->expr0 || scalar_read(r, inst->expr0))) continue;
             if (is_read_statement(r, inst)) continue;
             if (inst->kind == MIR_INST_DEF && inst->ast && inst->ast->type == AST_LET_DECL &&
                 !ast_let_is_alias(inst->ast) && !ast_let_is_mutable(inst->ast) &&
@@ -527,10 +539,9 @@ static bool clone_leaves(const MIRProgram *program, const char *type, size_t dep
     return true;
 }
 
-static void local_results(MIRRoutine *r)
+static bool local_results(MIRRoutine *r)
 {
-    if (!r->return_type_name || strcmp(r->return_type_name, "Void") ||
-        r->owner_name || r->loop_flow_summary_count) return;
+    if (!r->return_type_name || r->owner_name || r->loop_flow_summary_count) return true;
     bool checked = false;
     for (size_t b = 0; b < r->block_count; ++b) {
         MIRBasicBlock *block = &r->blocks[b];
@@ -545,15 +556,25 @@ static void local_results(MIRRoutine *r)
             size_t leaves = 0;
             if (call != inst->expr0 && inst->abi_type_name && strcmp(inst->abi_type_name, "String") &&
                 !clone_leaves(r->program, inst->abi_type_name, 0, &leaves)) leaves = 0;
-            if (!returned && !leaves) continue;
-            if (!checked && !local_reader(r)) return;
+            if (!returned && !leaves &&
+                !(site(r, inst->expr0) & (PGY_STRING_VALUE_CONSTRUCTION | PGY_STRING_HEAP))) continue;
+            if (!checked && !local_reader(r)) return true;
             checked = true;
+            if (!returned && !leaves) {
+                inst->string_leaf_first = r->local_string_count;
+                size_t width = mir_string_plan_leaves(r, inst, inst->expr0);
+                if (width >= SIZE_MAX - r->local_string_count) return false;
+                r->local_string_count += width;
+            }
             if (returned) {
                 inst->string_receipt_call = call;
                 inst->string_receipt_callee = fn->source_syntax_id;
-                inst->string_receipt_slot = ++r->local_string_count;
+                if (fn->string_receipt_width >= SIZE_MAX - r->local_string_count) return false;
+                inst->string_receipt_slot = r->local_string_count + 1;
+                r->local_string_count += fn->string_receipt_width;
             }
-            if (leaves && leaves <= SIZE_MAX - r->local_string_count) {
+            if (leaves >= SIZE_MAX - r->local_string_count) return false;
+            if (leaves) {
                 inst->string_clone_first = r->local_string_count;
                 inst->string_clone_count = leaves;
                 r->local_string_count += leaves;
@@ -565,12 +586,12 @@ static void local_results(MIRRoutine *r)
             for (size_t i = 0; i < r->blocks[b].instruction_count; ++i)
                 if (r->blocks[b].instructions[i].kind == MIR_INST_RETURN)
                     r->blocks[b].string_release_count = r->local_string_count;
+    return true;
 }
 
-
-static void publish_returns(MIRRoutine *r)
+static bool publish_returns(MIRRoutine *r)
 {
-    if (!receipt_signature(r)) return;
+    if (!receipt_signature(r)) return true;
     for (size_t i = 0; i < r->block_count; i++) {
         MIRBasicBlock *block = &r->blocks[i];
         if (!block->is_reachable) continue;
@@ -590,6 +611,19 @@ static void publish_returns(MIRRoutine *r)
             }
         }
         block->string_receipt_field = transferred_field(r, block);
+        /* The one-field success projection also supports a preceding
+         * named allocation. General receipts never use that projection. */
+        if (!block->string_receipt_field) {
+            for (size_t j = 0; j < block->instruction_count; ++j) {
+                MIRInstruction *ret = &block->instructions[j];
+                if (ret->kind != MIR_INST_RETURN || ret->defer_part_count) continue;
+                size_t width = mir_string_plan_leaves(r, ret, ret->expr0);
+                if (width == SIZE_MAX) return false;
+                if (!width) continue;
+                if (width > r->string_receipt_width) r->string_receipt_width = width;
+                r->string_receipt_general = r->produces_string_receipt = true;
+            }
+        }
         if (block->string_receipt_field) r->produces_string_receipt = true;
         MIRBasicBlock *exit = forwarded_ok(r, block, true);
         if (exit) {
@@ -598,22 +632,25 @@ static void publish_returns(MIRRoutine *r)
             if (exit->string_receipt_local) r->produces_string_receipt = true;
         }
     }
+    if (r->produces_string_receipt && !r->string_receipt_width) r->string_receipt_width = 1;
+    return true;
 }
 
-void mir_plan_string_result_releases(MIRProgram *program)
+bool mir_plan_string_result_releases(MIRProgram *program)
 {
     bool producer = false;
     for (size_t k = 0; k < program->routine_count; ++k) {
-        publish_returns(&program->routines[k]);
+        if (!publish_returns(&program->routines[k])) return false;
         producer |= program->routines[k].produces_string_receipt;
     }
     bool changed;
-    do {
-        changed = false;
-        if (!producer) break;
-        for (size_t k = 0; k < program->routine_count; ++k)
-            changed |= propagate_returns(&program->routines[k]);
-    } while (changed);
+    for (unsigned pass = 0; producer && pass < 2; pass++) {
+        do {
+            changed = false;
+            for (size_t k = 0; k < program->routine_count; ++k)
+                changed |= propagate_returns(&program->routines[k], pass != 0);
+        } while (changed);
+    }
     for (size_t k = 0; k < program->routine_count; k++) {
         MIRRoutine *r = &program->routines[k];
         if (!plain_function(r)) continue;
@@ -634,13 +671,15 @@ void mir_plan_string_result_releases(MIRProgram *program)
                 def->string_receipt_option = true;
             } else {
                 const MIRRoutine *found = mir_direct_callee(r, def->expr0);
-                if (!found || !found->produces_string_receipt) continue;
+                if (!found || !found->produces_string_receipt || found->string_receipt_general)
+                    continue;
                 def->string_receipt_callee = found->source_syntax_id;
                 def->string_receipt_call = def->expr0;
             }
             r->uses_string_receipt = true;
             last->consumes_string_receipt = true;
         }
-        local_results(r);
+        if (!local_results(r)) return false;
     }
+    return true;
 }
