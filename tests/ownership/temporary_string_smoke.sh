@@ -43,6 +43,35 @@ for backend in c llvm; do
         clang "${flags[@]}" "$input" "${host[@]}" "${runtime[@]}" -lm -o "$work/$case-$backend"
         timeout 15 "$work/$case-$backend" >"$work/$case-$backend.out"
         cmp "$work/$case.expected" "$work/$case-$backend.out"
+        if [[ "$case" == nested ]]; then
+            # Mutate the emitted exit cleanup, leaving reuse and producer code intact.
+            # Require the specific fault, never just a nonzero process status.
+            for fault in leak double; do
+                bad="$work/$case-$backend-$fault"
+                awk -v fault="$fault" '
+                    /for .*\+\+i\) free\(__pgy_local_strings\[i\]\);$/ ||
+                    /call void @free\(ptr %local\.retire[0-9]*\)$/ {
+                        ++changed
+                        if (fault == "leak") next
+                        print
+                    }
+                    { print }
+                    END { if (!changed) exit 1 }
+                ' "$input" >"$bad.$suffix"
+                clang "${flags[@]}" "$bad.$suffix" "${runtime[@]}" -lm -o "$bad"
+                rc=0
+                timeout 15 "$bad" >"$bad.out" 2>"$bad.err" || rc=$?
+                if [[ "$fault" == leak ]]; then
+                    [[ "$rc" == 86 ]]
+                    grep -Fq 'ERROR: LeakSanitizer: detected memory leaks' "$bad.err"
+                    cmp "$work/$case.expected" "$bad.out"
+                else
+                    [[ "$rc" != 0 && "$rc" != 124 ]]
+                    grep -Fq 'ERROR: AddressSanitizer: attempting double-free' "$bad.err"
+                fi
+                echo "[temporary-string] $backend $fault control detected (exit $rc)"
+            done
+        fi
     done
 done
 echo "[temporary-string] native C and LLVM output + ASan/UBSan/LSan PASS ($work)"
