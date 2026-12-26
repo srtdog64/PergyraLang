@@ -1,0 +1,35 @@
+// An unproved call returning Bool cannot stand in for a scalar field read.
+func Check(value: Int) -> Bool { return value > 0; }
+subject Worker {
+    var count: Int;
+    action Bump(self) -> Void { self.count = self.count + 1; }
+}
+zone Factory {
+    subject slot worker: Worker
+    authority worker
+}
+intent Work(factory: Factory, worker: Worker) {
+    step Bump {
+        using: factory;
+        on: worker.Bump();
+        expect: worker.count > 0;
+    }
+    success: Check(worker.count);
+    failure: false;
+}
+func Run(factory: Factory) -> Bool {
+    if Work(factory, factory.worker) { return true; }
+    return false;
+}
+struct Rows { values: Array<Int>; }
+func Collect(factory: Factory) -> Result<Rows, Int> {
+    if !Run(factory) { return Err(1); }
+    return Ok(Rows([7]));
+}
+func Main() -> Void {
+    let factory: Factory = Factory(Worker(0));
+    match Collect(factory) {
+        case Err(reason): Exit(reason);
+        case Ok(rows): Log(rows.values[0]);
+    }
+}

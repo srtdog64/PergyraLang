@@ -1,0 +1,181 @@
+extern "C" {
+    func CheckForward() -> Void;
+    func CheckRow() -> Void;
+    func SaveScalar(value: String) -> Void;
+}
+struct Row { count: Int; value: String; }
+enum Failure { Empty }
+func Select(source: String, mode: Int) -> Result<Row, Failure> {
+    if mode == 0 { return Err(Failure.Empty); }
+    if mode == 1 { return Ok(Row(1, source)); }
+    if mode == 2 { return Ok(Row(2, "constant")); }
+    if mode == 3 { return Ok(Row(3, Substring(source, 1, 2))); }
+    let built: String = Substring(source, 0, 1) + "X" + Substring(source, 2, 1);
+    return Ok(Row(4, built));
+}
+func Verify(source: String, mode: Int, expected: String) -> Bool {
+    match Select(source, mode) {
+        case Err(_): return mode == 0;
+        case Ok(row): return row.value == expected && row.count == mode;
+    }
+}
+export func Forward(source: String, mode: Int) -> String {
+    match Select(source, mode) {
+        case Err(_): return "bad";
+        case Ok(row): return row.value;
+    }
+}
+// An escaping Some payload must survive its match and the function return.
+export func ForwardScalar(code: Int) -> String {
+    match CharFromCode(code) {
+        case Some(text): return text;
+        case None: return "";
+    }
+}
+func CheckWidth(ref text: String, width: Int) -> Void {
+    if StringLength(text) != width { Exit(9); }
+}
+func InspectScalar(text: String, width: Int) -> Void { CheckWidth(text, width); }
+func RetainScalar(text: String) -> Void { SaveScalar(text); }
+func PassScalars() -> Void {
+    match CharFromCode(128512) {
+        case Some(text): InspectScalar(text, 4);
+        case None: Exit(10);
+    }
+    // Same return type, but the external consumer still needs this value.
+    match CharFromCode(66) {
+        case None: Exit(11);
+        case Some(text): RetainScalar(text);
+    }
+}
+func CheckScalars() -> Void {
+    let output: TextBuilder = TextBuilderNew(16);
+    let mut count: Int = 0;
+    let mut valid: Bool = true;
+    let mut i: Int = 0;
+    while i < 4 {
+        let mut code: Int = 65;
+        if i == 1 { code = 128512; }
+        if i == 3 { code = 55296; }
+        match CharFromCode(code) {
+            case None: valid = false;
+            case Some(text):
+                count = count + StringLength(text);
+                if count <= 5 { TextBuilderAppend(output, text); }
+        }
+        i = i + 1;
+    }
+    if valid || count != 6 { Exit(6); }
+    let allocator: Allocator = AllocatorResult();
+    let result: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    if result != "A😀" { Exit(7); }
+    let owned: Array<String> = [result];
+    ArrayDropOwnedStrings(owned);
+}
+func PrintThenReturn() -> Void {
+    match Select("abc", 3) {
+        case Err(_): Exit(8);
+        case Ok(row): Log(row.value); return;
+    }
+}
+struct Part { value: String; }
+enum Box { Packed(Part), Unpacked }
+func Pack(text: String, accept: Bool) -> Result<Box, Failure> {
+    if !accept { return Err(Failure.Empty); }
+    return Ok(Box.Packed(Part(text)));
+}
+func Build(accept: Bool) -> Result<Box, Failure> {
+    let output: TextBuilder = TextBuilderNew(8);
+    TextBuilderAppend(output, "abc");
+    let allocator: Allocator = AllocatorResult();
+    let text: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    match Pack(text, accept) {
+        case Ok(box): return Ok(box);
+        case Err(reason):
+            let unused: Array<String> = [text];
+            ArrayDropOwnedStrings(unused);
+            return Err(reason);
+    }
+}
+func PassBox(accept: Bool) -> Result<Box, Failure> {
+    if accept { return Build(true); }
+    return Build(false);
+}
+func ExpectText(ok: Bool) -> Void { if !ok { Exit(29); } }
+func InspectBox(accept: Bool) -> Void {
+    match PassBox(accept) {
+        case Err(_): ExpectText(!accept);
+        case Ok(box):
+            match box {
+                case Packed(part): ExpectText(part.value == "abc" && accept);
+                default: ExpectText(false);
+            }
+    }
+}
+// A routine can own a fresh return and also forward a second producer.
+// The borrowed branch must not inherit either ownership obligation.
+func MixedRow(mode: Int) -> Result<Row, Failure> {
+    if mode == 3 { return Ok(Row(3, Substring("abc", 1, 2))); }
+    return Select("abc", mode);
+}
+func TakeRow(mode: Int) -> Row {
+    match MixedRow(mode) {
+        case Ok(row): return row;
+        case Err(_): return Row(0, "bad");
+    }
+}
+func ReadRows(early: Bool) -> Void {
+    let first: Row = TakeRow(3);
+    let second: Row = TakeRow(4);
+    let borrowed: Row = TakeRow(1);
+    ExpectText(first.value == "bc" && second.value == "aXc" && borrowed.value == "abc");
+    if early { return; }
+    ExpectText(first.value == "bc");
+}
+// A real external sink consumes the result after this frame is gone.
+func HandOffRow() -> Void {
+    let row: Row = TakeRow(4);
+    SaveScalar(row.value);
+}
+
+struct Caption { title: String; detail: Option<Part>; }
+func CopyCaption(show: Bool) -> Void {
+    let original: Caption = Caption("outer", Some(Part("inner")));
+    let copy: Caption = Clone(original);
+    let plain: Caption = Clone(Caption("plain", None));
+    if !show { return; }
+    ExpectText(copy.title == "outer" && original.title == copy.title);
+    ExpectText(plain.title == "plain" && IsNone(plain.detail));
+    match copy.detail {
+        case Some(part): ExpectText(part.value == "inner");
+        case None: ExpectText(false);
+    }
+}
+
+func Main() -> Void {
+    let mut labels: Array<String> = [];
+    ArrayPushOwnedString(labels, "abc");
+    let mut n: Int = 0;
+    while n < 1000 {
+        if !Verify(labels[0], 4, "aXc") { Exit(1); }
+        if !Verify(labels[0], 1, "abc") { Exit(2); }
+        if !Verify(labels[0], 0, "") { Exit(3); }
+        if !Verify(labels[0], 3, "bc") { Exit(4); }
+        if !Verify(labels[0], 2, "constant") { Exit(5); }
+        InspectBox(true);
+        InspectBox(false);
+        ReadRows(n == 0);
+        CopyCaption(n != 0);
+        n = n + 1;
+    }
+    CheckScalars();
+    PassScalars();
+    CheckForward();
+    HandOffRow();
+    CheckRow();
+    PrintThenReturn();
+    Log(labels[0]);
+    ArrayDropOwnedStrings(labels);
+}

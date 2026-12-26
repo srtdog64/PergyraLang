@@ -88,7 +88,9 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
             semantic_error(ctx, ast, "Final parameter facts are not published");
     } else {
         semantic_run_legacy_slot_resource_analysis(ast, ctx);
-        if (!function_param_flow_summary_snapshot(ctx)) {
+        /* A failed flow store already reported the responsible declaration.
+         * Keep that refusal instead of attributing it to allocation at 0:0. */
+        if (!function_param_flow_summary_snapshot(ctx) && !ctx->has_error) {
             semantic_error(ctx, ast,
                 "Function parameter flow summary snapshot allocation failed");
         }
@@ -109,6 +111,9 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
         semantic_error(ctx, ast,
             "Semantic region escape fact collection failed closed");
     }
+    if (!ctx->has_error && !semantic_string_lifetime_collect(ctx, region_escape_facts,
+            region_escape_fact_count, &result->string_lifetime))
+        semantic_error(ctx, ast, "Cannot publish String lifetime facts");
     if (timing) {
         t_legacy_slot = semantic_timing_now() - t_mark;
         fprintf(stderr,
@@ -326,6 +331,7 @@ semantic_result_destroy(SemanticResult *result)
         result->domain_projection_member_assignment_fact_count);
     free(result->loop_flow_summary_facts);
     free(result->loop_flow_state_facts);
+    free(result->string_lifetime.sites);
     semantic_region_escape_facts_free(result->region_escape_facts);
     /* Last: the IRs and the backend borrow Type* from here, and the driver
      * destroys them before this result. */

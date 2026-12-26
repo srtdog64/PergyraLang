@@ -407,7 +407,7 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
     // and parse a full expression (so `a + b;` and `obj.Greet();` both
     // work).
     ArraySet(cursor_out, 0, head_start);
-    let lhs_fact: ParserExpressionFact = ParsePrimaryFact(
+    let lhs_fact: ParserExpressionFact = ParsePrimaryFact(location_context.bindings,
         content, content_extent, head_start, cursor_out
     );
     if !lhs_fact.ok {

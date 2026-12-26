@@ -773,6 +773,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_values.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_string_lifetime.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_routines.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_body_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_checked_calls.c \
@@ -963,6 +964,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emission_contract.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emit_state.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_emit.c \
+                   $(CODEGEN_DIR)/c/transpiler_string_result.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_param_bindings.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_ssa_locals_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_local_binding.c \
@@ -1251,6 +1253,8 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_liveness_summary.c \
                    $(COMPILER_DIR)/mir/mir_dce.c \
                    $(COMPILER_DIR)/mir/mir_cleanup.c \
+                   $(COMPILER_DIR)/mir/mir_string_result.c \
+                   $(COMPILER_DIR)/mir/mir_string_leaves.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
                    $(COMPILER_DIR)/mir/mir_intent.c \
                    $(COMPILER_DIR)/mir/mir_intent_execution_graph.c \
@@ -1352,6 +1356,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_mir_contract.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_signature.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_emit.c \
+                        $(CODEGEN_DIR)/llvm/llvm_string_result.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_region_scope.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_await_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_bind_emit.c \
@@ -1887,6 +1892,8 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_liveness_summary.o \
                    $(BUILD_DIR)/compiler/mir/mir_dce.o \
                    $(BUILD_DIR)/compiler/mir/mir_cleanup.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_result.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_leaves.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_execution_graph.o \

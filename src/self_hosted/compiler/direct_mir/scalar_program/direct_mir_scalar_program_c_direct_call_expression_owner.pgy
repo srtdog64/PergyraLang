@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_c_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_readonly_string_parameter_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "../direct_mir_identity_cell_call_owner.pgy";
+import "../direct_mir_zone_result_projection_owner.pgy";
 import "direct_mir_scalar_program_opaque_zone_call_carriage_owner.pgy";
 
 func DirectMirScalarProgramCDirectCallArgumentValue(
@@ -78,7 +79,8 @@ func DirectMirScalarProgramCDirectCallArgumentValue(
 // received.
 func DirectMirScalarProgramCDirectCallExpression(
     kind: Int, left: String, right: String, arguments: Array<String>,
-    callable_ordinal: Int, callable_parameter_ordinal: Int
+    callable_ordinal: Int, callable_parameter_ordinal: Int,
+    ref cells: DirectMirIdentityCellFacts, result_type: String, node: Int
 ) -> Option<String> {
     var output: String = "";
     if kind == DirectMirScalarProgramExprDirectCall() && callable_ordinal >= 0 {
@@ -87,13 +89,15 @@ func DirectMirScalarProgramCDirectCallExpression(
             callable_ordinal == -1 && callable_parameter_ordinal >= 0 {
         output = Concat("pgy_param_", Concat(ToString(callable_parameter_ordinal), "("));
     } else { return None; }
+    let result_parameters: String = DirectMirZoneResultParameters(cells, result_type, false, ToString(node),
+        ArrayLength(arguments) > 0 || left != "" || right != "");
     // A call without argument rows takes its operands from `left` and
     // `right`; the borrowed rows are never grown here.
     if ArrayLength(arguments) == 0 {
         var separator: String = "";
         if left != "" { output = Concat(output, left); separator = ", "; }
         if right != "" { output = Concat(output, Concat(separator, right)); }
-        return Some(Concat(output, ")"));
+        return Some(Concat(output, Concat(result_parameters, ")")));
     }
     var ordinal: Int = 0;
     while ordinal < ArrayLength(arguments) {
@@ -101,5 +105,5 @@ func DirectMirScalarProgramCDirectCallExpression(
         output = Concat(output, arguments[ordinal]);
         ordinal = ordinal + 1;
     }
-    return Some(Concat(output, ")"));
+    return Some(Concat(output, Concat(result_parameters, ")")));
 }

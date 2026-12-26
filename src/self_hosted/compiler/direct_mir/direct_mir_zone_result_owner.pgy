@@ -1,0 +1,57 @@
+import "direct_mir_zone_result_layout_owner.pgy";
+import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
+
+// Recheck raw MIR at the lifetime owner before either backend sees it.
+// Every exit must initialize the exact root and all its embedded identities.
+func DirectMirZoneResultGraphReady(ref plan: DirectMirScalarCfgGraphPlan, graph: Int, zone: Int) -> Bool {
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if root < 0 || root >= ArrayLength(plan.program.expressions.node_kinds) ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprIdentityCellConstructor() ||
+        plan.program.expressions.node_types[root] != plan.program.logical_record.identity_cells.names[zone] {
+        return false;
+    }
+    let args: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, root);
+    if ArrayLength(args) != plan.program.logical_record.identity_cells.field_counts[zone] { return false; }
+    var slot: Int = 1;
+    while slot <= ArrayLength(args) {
+        let cell: Int = DirectMirZoneResultCell(plan.program.logical_record.identity_cells, zone, slot);
+        let node: Int = args[slot - 1];
+        if node < plan.program.expressions.graph_starts[graph] || node >= root { return false; }
+        if cell >= 0 && (plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprIdentityCellConstructor() ||
+            plan.program.expressions.node_types[node] != plan.program.logical_record.identity_cells.names[cell]) {
+            return false;
+        }
+        slot = slot + 1;
+    }
+    return true;
+}
+
+func DirectMirZoneResultRoutineReady(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, zone: Int) -> Bool {
+    if routine == plan.routines.entrypoint_ordinal ||
+        !DirectMirZoneResultLayoutReady(plan.program.logical_record, plan.program.referenced_enum, zone) {
+        return false;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    var found: Bool = false;
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        if graph != -1 {
+            if !DirectMirZoneResultGraphReady(plan, graph, zone) { return false; }
+            found = true;
+        }
+        block = block + 1;
+    }
+    return found;
+}
+
+func DirectMirZoneResultCall(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Bool {
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() { return false; }
+    let routine: Int = plan.program.expressions.node_callable_rows[node];
+    let name: String = plan.program.expressions.node_types[node];
+    return routine >= 0 && routine < ArrayLength(plan.routines.return_types) &&
+        plan.routines.return_types[routine] == name &&
+        DirectMirZoneResultRow(plan.program.logical_record.identity_cells, name) >= 0;
+}

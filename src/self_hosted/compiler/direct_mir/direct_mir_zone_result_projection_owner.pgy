@@ -1,0 +1,63 @@
+// Project one physical slot order for signatures, call sites and storage.
+import "direct_mir_zone_result_owner.pgy";
+
+func DirectMirZoneResultParameters(ref cells: DirectMirIdentityCellFacts,
+    type_name: String, llvm: Bool, call_site: String, has_parameters: Bool
+) -> String {
+    let zone: Int = DirectMirZoneResultRow(cells, type_name);
+    if zone < 0 { return ""; }
+    var output: String = "";
+    var slot: Int = 0;
+    while slot <= cells.field_counts[zone] {
+        let cell: Int = DirectMirZoneResultCell(cells, zone, slot);
+        if cell >= 0 {
+            if has_parameters || slot > 0 { output = Concat(output, ", "); }
+            if call_site != "" {
+                if llvm { output = output + "ptr ${call_site}.out.${slot}"; }
+                else { output = output + "&pgy_zone_${call_site}_${slot}"; }
+            } else if llvm { output = output + "ptr %pgy.out.${slot}"; }
+            else {
+                let t: String = DirectMirIdentityCellCType(cells, cells.names[cell]);
+                output = output + "${t} *pgy_out_${slot}";
+            }
+        }
+        slot = slot + 1;
+    }
+    return output;
+}
+
+func DirectMirZoneResultStorage(ref cells: DirectMirIdentityCellFacts, zone: Int,
+    graph: Int, node: Int, llvm: Bool
+) -> String {
+    var output: String = "";
+    var slot: Int = 0;
+    while slot <= cells.field_counts[zone] {
+        let cell: Int = DirectMirZoneResultCell(cells, zone, slot);
+        if cell >= 0 {
+            if llvm {
+                let result: String = DirectMirScalarProgramLlvmNodeName(graph, node);
+                let t: String = DirectMirIdentityCellLlvmType(cells, cells.names[cell]);
+                output = output + "  ${result}.out.${slot} = alloca ${t}, align 8\n";
+            } else {
+                let t: String = DirectMirIdentityCellCType(cells, cells.names[cell]);
+                output = output + "    ${t} pgy_zone_${node}_${slot};\n";
+            }
+        }
+        slot = slot + 1;
+    }
+    return output;
+}
+
+// Only a fresh return graph binds its root and immediate subject arguments
+// to out parameters. Other constructors still own ordinary local storage.
+func DirectMirZoneResultSlot(ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int) -> Int {
+    let root: Int = expressions.graph_roots[graph];
+    if root == node { return 0; }
+    let args: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(expressions, root);
+    var field: Int = 0;
+    while field < ArrayLength(args) {
+        if args[field] == node { return field + 1; }
+        field = field + 1;
+    }
+    return -1;
+}

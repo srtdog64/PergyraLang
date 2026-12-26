@@ -21,13 +21,7 @@ struct SemanticAstZoneValueCarriageVerdict {
     resource_path_counts: Array<Int>;
     resource_field_paths: Array<String>;
     mutable_borrow_parameter_node_ids: Array<Int>;
-}
-
-func SemanticAstZoneValueCarriageVerdictOk(fresh_local_node_ids: Array<Int>, resource_path_starts: Array<Int>,
-    resource_path_counts: Array<Int>, resource_field_paths: Array<String>, mutable_borrow_parameter_node_ids: Array<Int>
-) -> SemanticAstZoneValueCarriageVerdict {
-    return SemanticAstZoneValueCarriageVerdict(true, "", "", -1, fresh_local_node_ids,
-        resource_path_starts, resource_path_counts, resource_field_paths, mutable_borrow_parameter_node_ids);
+    has_zone_result: Bool;
 }
 
 func SemanticAstZoneValueCarriageVerdictError(code: String, message: String, syntax_node_id: Int
@@ -38,7 +32,7 @@ func SemanticAstZoneValueCarriageVerdictError(code: String, message: String, syn
     let empty_paths: Array<String> = [];
     let empty_parameter_ids: Array<Int> = [];
     return SemanticAstZoneValueCarriageVerdict(false, code, message, syntax_node_id, empty_node_ids,
-        empty_starts, empty_counts, empty_paths, empty_parameter_ids);
+        empty_starts, empty_counts, empty_paths, empty_parameter_ids, false);
 }
 
 func SemanticAstZoneValueCarriageFactsReady(ref artifact: AstTreeArtifact,
@@ -64,7 +58,8 @@ func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(ref artifact: AstTreeA
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts, ref assignments: SemanticAstAssignmentFacts,
     ref assignment_types: SemanticAstAssignmentTypeFacts, ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    mutable_borrow_parameter_node_ids: Array<Int>) -> SemanticAstZoneValueCarriageVerdict {
+    ref signatures: SemanticAstFunctionSignatureFacts, mutable_borrow_parameter_node_ids: Array<Int>,
+    has_zone_result: Bool) -> SemanticAstZoneValueCarriageVerdict {
     var fresh_local_node_ids: Array<Int> = [];
     var resource_path_starts: Array<Int> = [];
     var resource_path_counts: Array<Int> = [];
@@ -81,7 +76,7 @@ func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(ref artifact: AstTreeA
             let resource_kind: Int = SemanticAstZoneValueCarriageResourceKind(constructors, type_name);
             if resource_kind != 0 {
                 if !SemanticAstZoneValueCarriageFreshIdentity(expression_surfaces, locals.node_ids[local_index],
-                    type_name, resource_kind == 1) {
+                    type_name, signatures, constructors, AstExpressionLaneValue(), resource_kind == 1) {
                     return SemanticAstZoneValueCarriageVerdictError("zone_value_copy_requires_transfer", SemanticError2(
                             "zone_value_copy_requires_transfer", "type", type_name, "binding", locals.names[local_index]
                         ), locals.node_ids[local_index]);
@@ -135,8 +130,8 @@ func SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(ref artifact: AstTreeA
         }
         assignment_index = assignment_index + 1;
     }
-    return SemanticAstZoneValueCarriageVerdictOk(fresh_local_node_ids, resource_path_starts, resource_path_counts,
-        resource_field_paths, mutable_borrow_parameter_node_ids);
+    return SemanticAstZoneValueCarriageVerdict(true, "", "", -1, fresh_local_node_ids, resource_path_starts, resource_path_counts,
+        resource_field_paths, mutable_borrow_parameter_node_ids, has_zone_result);
 }
 
 // Value-use admission after binding/call identities have been sealed. The

@@ -9,7 +9,7 @@ func SemanticAstZoneAuthorityFactsAdmittedReady(
 ) -> Bool {
     let count: Int = ArrayLength(facts.authority_node_ids);
     let required_count: Int = ArrayLength(facts.required_ability_node_ids);
-    if !facts.ok || facts.artifact_node_count != artifact_node_count ||
+    if !facts.ok || facts.diagnostic_fact.present || facts.artifact_node_count != artifact_node_count ||
         !roles.ok || roles.artifact_node_count != artifact_node_count ||
         ArrayLength(facts.owner_zone_node_ids) != count ||
         ArrayLength(facts.owner_zone_names) != count ||

@@ -36,6 +36,7 @@ func ParserExpressionCallableCallee(
 }
 
 func ApplyPostfixFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     base_start: ParserExpressionFact,
     after_base: Int,
@@ -110,7 +111,7 @@ func ApplyPostfixFact(
                         content, content_extent, content_extent, actual_cursor
                     );
                     ArraySet(cursor_out, 0, actual_cursor);
-                    let actual_type: String = ReadType(
+                    let actual_type: String = ReadTypeFact(bindings,
                         content, content_extent, actual_cursor, cursor_out
                     );
                     actual_cursor = cursor_out[0];
@@ -183,7 +184,7 @@ func ApplyPostfixFact(
                     }
                     i = UnwrapOption(colon);
                     ArraySet(cursor_out, 0, i);
-                    let init_value: ParserExpressionFact = ParseExprFact(
+                    let init_value: ParserExpressionFact = ParseBoundExprFact(bindings,
                         content, content_extent, i, cursor_out
                     );
                     if !init_value.ok { return init_value; }
@@ -254,7 +255,7 @@ func ApplyPostfixFact(
                             ParserCallArgumentNameEnd(content, content_extent, i)) + 1;
                     }
                     ArraySet(cursor_out, 0, i);
-                    let argument: ParserExpressionFact = ParseExprFact(
+                    let argument: ParserExpressionFact = ParseBoundExprFact(bindings,
                         content, content_extent, i, cursor_out
                     );
                     if !argument.ok { return argument; }
@@ -337,7 +338,7 @@ func ApplyPostfixFact(
                 continue;
             }
             ArraySet(cursor_out, 0, i);
-            let idx: ParserExpressionFact = ParseExprFact(
+            let idx: ParserExpressionFact = ParseBoundExprFact(bindings,
                 content, content_extent, i, cursor_out
             );
             if !idx.ok { return idx; }

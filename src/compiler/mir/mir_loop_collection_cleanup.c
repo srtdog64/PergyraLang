@@ -1,4 +1,6 @@
 #include "mir_loop_collection_cleanup_shared.h"
+#include "mir_string_result.h"
+#include "../../semantic/builtin_kind.h"
 static const BorrowRow borrow_rows[] = {
 #include "../../semantic/builtin_argument_retention_registry.def"
 };
@@ -69,7 +71,22 @@ static bool declared_argument(const MIRRoutine *caller, uint32_t identity,
         caller, identity, ordinal, arity, true, true);
 }
 
-static bool borrowed_argument(const MIRRoutine *r, const MIRJsonExpressionGraph *g, size_t value)
+static bool local_string_view(const MIRRoutine *r, const MIRInstruction *def,
+    const bool *region, const MIRJsonExpressionGraph *g, size_t value);
+static bool view_observed(const MIRRoutine *r, const MIRJsonExpressionGraph *g, size_t value)
+{
+    for (size_t i = value + 1; i < g->count; i++) {
+        const MIRJsonExpressionGraphNode *parent = &g->nodes[i];
+        if (parent->left != (int)value && parent->right != (int)value) continue;
+        if (!strcmp(parent->kind, "equality") || !strcmp(parent->kind, "inequality")) return true;
+        return mir_loop_cleanup_borrowed_argument(r, g, value, MAP_STRING_VIEW, NULL, NULL);
+    }
+    return false;
+}
+
+bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
+    const MIRJsonExpressionGraph *g, size_t value, MIRLocalUse use,
+    const MIRInstruction *definition, const bool *region)
 {
     for (size_t p = value + 1; p < g->count; p++) {
         const MIRJsonExpressionGraphNode *arg = &g->nodes[p];
@@ -91,6 +108,38 @@ static bool borrowed_argument(const MIRRoutine *r, const MIRJsonExpressionGraph 
                 arity++;
                 p = q;
             }
+        const ASTNode *source = node->source_call;
+        unsigned facts = source ? pgy_string_site(r->program->string_lifetime, ast_node_stable_id(source)) : 0;
+        if (source && ordinal == 0 && arity == 1 && (facts & PGY_STRING_INDEPENDENT_CLONE) &&
+            use != COLLECTION_BORROW) return true;
+        if (use == MAP_STRING_VIEW && ordinal == 2 && arity == 3 && (facts & PGY_STRING_MAP_COPY))
+            return true;
+        if (use == MAP_SCALAR || use == MAP_STRING) {
+            if (!node->checked_stdlib_call || ordinal != 0 || !source) return false;
+            const char *name = node->call_target_name;
+            if (arity == 3 && strcmp(name, "MapSet") == 0) return true;
+            if (arity == 2 && strcmp(name, "MapRemove") == 0) return true;
+            if (arity == 2 && strcmp(name, "MapGet") == 0)
+                return use == MAP_SCALAR || view_observed(r, g, p) ||
+                    (definition && source == definition->expr0 &&
+                     mir_string_return_map_binding(r, definition) != 0) ||
+                    local_string_view(r, definition, region, g, p);
+            if (strcmp(name, "MapSize") != 0 && strcmp(name, "MapHas") != 0 &&
+                strcmp(name, "MapKeys") != 0) return false;
+        }
+        if (use == MAP_STRING_VIEW) {
+            if (!source || !ast_call_callee(source) || ast_call_callee(source)->type != AST_IDENTIFIER ||
+                ast_call_arg_count(source) != arity) return false;
+            for (size_t i = 0; i < arity; i++)
+                if (ast_call_argument_name(source, i)) return false;
+            if (node->call_target_syntax_id)
+                return declared_cleanup_argument(r, node->call_target_syntax_id, ordinal, arity, false, false);
+            uint32_t builtin;
+            if (!ast_call_semantic_callee_builtin_kind(source, &builtin) ||
+                (builtin == BUILTIN_NOT_BUILTIN && !node->checked_stdlib_call) ||
+                ast_call_semantic_callee_value_binding_id(source) ||
+                ast_call_semantic_callee_declared_callable(source)) return false;
+        }
         if (node->call_target_syntax_id != 0)
             return declared_argument(
                 r, node->call_target_syntax_id, ordinal, arity);
@@ -107,6 +156,51 @@ static bool borrowed_argument(const MIRRoutine *r, const MIRJsonExpressionGraph 
         return false;
     }
     return false;
+}
+
+/* A String MapGet lends storage until the map retires. A named view
+ * needs a closed set of readers in the very same iteration. Unknown users,
+ * phi joins and outward transfers keep the map alive. */
+static bool local_string_view(const MIRRoutine *r, const MIRInstruction *def,
+    const bool *region, const MIRJsonExpressionGraph *g, size_t value)
+{
+    if (!def || !region || value + 1 != g->count || def->kind != MIR_INST_DEF ||
+        !def->binding_syntax_id || !def->result_name || !def->ast ||
+        def->ast->type != AST_LET_DECL || ast_let_is_mutable(def->ast) ||
+        ast_let_is_alias(def->ast) || !def->abi_type_name || strcmp(def->abi_type_name, "String"))
+        return false;
+    for (size_t b = 0; b < r->block_count; b++) {
+        const MIRBasicBlock *block = &r->blocks[b];
+        if (!block->is_reachable) continue;
+        for (size_t i = 0; i < block->instruction_count; i++) {
+            const MIRInstruction *inst = &block->instructions[i];
+            bool used = false;
+            for (size_t u = 0; u < inst->use_count; ++u)
+                used |= inst->uses[u] && !strcmp(inst->uses[u], def->result_name);
+            if (!used) continue;
+            ASTNode *roots[2];
+            if (!region[b] || mir_instruction_source_is_defer_stmt(inst) ||
+                !mir_instruction_evaluation_roots(r, inst, roots)) return false;
+            bool accounted = false;
+            for (size_t e = 0; e < 2; e++) {
+                if (!roots[e]) continue;
+                MIRJsonExpressionGraph graph = {0};
+                bool valid = mir_json_expression_graph_build_for_routine(&graph, roots[e], r) >= 0;
+                for (size_t n = 0; valid && n < graph.count; n++) {
+                    if (graph.nodes[n].source_binding_syntax_id != def->binding_syntax_id ||
+                        strcmp(graph.nodes[n].kind, "leaf")) continue;
+                    accounted = true;
+                    valid = view_observed(r, &graph, n) ||
+                        (inst->kind == MIR_INST_RETURN && mir_immediate_return_binding(r, inst) == def &&
+                         mir_string_return_map_binding(r, inst));
+                }
+                mir_json_expression_graph_dispose(&graph);
+                if (!valid) return false;
+            }
+            if (!accounted) return false;
+        }
+    }
+    return true;
 }
 
 /* Array<String> indexing materializes a temporary String descriptor.  It is
@@ -127,7 +221,7 @@ static bool borrowed_indexed_argument(const MIRRoutine *r,
         index_node = p;
         matches++;
     }
-    return matches == 1 && borrowed_argument(r, g, index_node);
+    return matches == 1 && mir_loop_cleanup_borrowed_argument(r, g, index_node, COLLECTION_BORROW, NULL, NULL);
 }
 
 /* Reading one String element for an immediate Bool comparison does not
@@ -349,7 +443,8 @@ bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const 
                         graph.nodes[n].source_binding_syntax_id == binding) {
                         source_use = true;
                         if (!region[b] || mir_instruction_source_is_defer_stmt(inst) ||
-                            (!borrowed_argument(r, &graph, n) &&
+                            (!mir_loop_cleanup_borrowed_argument(r, &graph, n, COLLECTION_BORROW, NULL, NULL) &&
+                             !mir_local_array_store(r, inst, binding) &&
                              !borrowed_indexed_argument(r, &graph, n) &&
                              !borrowed_indexed_scalar_observation(&graph, n) &&
                              !local_nominal_carrier_argument(

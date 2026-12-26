@@ -1,5 +1,6 @@
 // LLVM direct-call instruction from ordered GraphPlan arguments.
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "../direct_mir_zone_result_projection_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "direct_mir_scalar_program_llvm_type_owner.pgy";
@@ -176,6 +177,8 @@ func DirectMirScalarProgramLlvmDirectCallExpressionAt(
         output = Concat(output, Concat(" ", arguments[ordinal]));
         ordinal = ordinal + 1;
     }
+    output = Concat(output, DirectMirZoneResultParameters(logical_record.identity_cells,
+        result_type, true, result, ordinal > 0));
     output = Concat(output, ")\n");
     var value: String = result;
     if result_type == "Void" { value = ""; }

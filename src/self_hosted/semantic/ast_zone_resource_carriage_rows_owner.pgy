@@ -96,9 +96,13 @@ func SemanticAstZoneValueCarriageVerdictRowsReady(
         path_row != ArrayLength(verdict.resource_field_paths) {
         return false;
     }
+    var has_zone_result: Bool = false;
     var parameter_row: Int = 0;
     var signature_index: Int = 0;
     while signature_index < SemanticAstFunctionSignatureCount(signatures) {
+        if SemanticAstZoneValueCarriageTypeIsZone(constructors, signatures.return_types[signature_index]) {
+            has_zone_result = true;
+        }
         var parameter_index: Int = 0;
         while parameter_index < signatures.param_counts[signature_index] {
             let flat_index: Int =
@@ -120,6 +124,6 @@ func SemanticAstZoneValueCarriageVerdictRowsReady(
         }
         signature_index = signature_index + 1;
     }
-    return parameter_row ==
+    return has_zone_result == verdict.has_zone_result && parameter_row ==
         ArrayLength(verdict.mutable_borrow_parameter_node_ids);
 }

@@ -1,5 +1,6 @@
 #include "mir_json_expression_graph_materialize.h"
 
+#include "mir_call_fact.h"
 #include <stdbool.h>
 #include <limits.h>
 #include <stdint.h>
@@ -345,12 +346,11 @@ mir_json_expression_graph_build_call(MIRJsonExpressionGraph *graph,
 
     if (callee == NULL)
         return -1;
-    callee_root = mir_json_expression_graph_build(graph, callee);
-    if (callee_root < 0)
+    callee_binding_root = mir_json_expression_graph_build(graph, callee);
+    if (callee_binding_root < 0)
         return -1;
-    callee_binding_root = callee_root;
     callee_root = mir_json_expression_graph_build_generic_callee(
-        graph, expr, callee_root);
+        graph, expr, callee_binding_root);
     if (callee_root < 0)
         return -1;
     if (callee->type == AST_IDENTIFIER) {
@@ -392,6 +392,8 @@ mir_json_expression_graph_build_call(MIRJsonExpressionGraph *graph,
         return -1;
     }
     graph->nodes[call_root].call_target_syntax_id = target_syntax_id;
+    graph->nodes[call_root].source_call = expr;
+    graph->nodes[call_root].checked_stdlib_call = target_syntax_id == 0 && mir_checked_stdlib_call(expr);
     graph->nodes[call_root].runtime_call_abi_id = runtime_call_abi_id;
 
     arguments = ast_call_arguments(expr, &argument_count);

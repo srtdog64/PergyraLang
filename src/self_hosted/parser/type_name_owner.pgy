@@ -30,7 +30,8 @@ func IsPrimitiveType(base_type: String) -> Bool {
 // Returns "" in two cases: no type name at `start` (cursor unmoved), or a
 // malformed type (cursor left where it went wrong). It never stops the
 // process; ReadType/ReadTypeIn decide that for their callers.
-func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {
+func ReadTypeFact(ref bindings: ParserModuleBindings,
+    content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     if ParserByteIsWithin(content, content_extent, i, "(") && ParserByteIsWithin(content, content_extent, i + 1, ")") {
         ArraySet(cursor_out, 0, i + 2);
@@ -40,6 +41,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
     let base_start: Int = i;
     var base: String = ReadIdentWithin(content, content_extent, i, cursor_out);
     i = cursor_out[0];
+    if !bindings.serialized && ImportPrivateIdentity(base) { return ""; }
     if StringLength(base) == 0 {
         ArraySet(cursor_out, 0, i);
         return base;
@@ -50,8 +52,9 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
     if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordImpl) {
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         ArraySet(cursor_out, 0, i);
-        return ReadTypeFact(content, content_extent, i, cursor_out);
+        return ReadTypeFact(bindings, content, content_extent, i, cursor_out);
     }
+    base = ParserBoundType(bindings, base);
     var type_text: String = base;
     let after_ws: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordFunc) && ParserByteIsWithin(content, content_extent, after_ws, "(") {
@@ -61,7 +64,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
         if !ParserByteIsWithin(content, content_extent, i, ")") {
             while true {
                 ArraySet(cursor_out, 0, i);
-                let param_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+                let param_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
                 i = cursor_out[0];
                 if StringLength(param_type) == 0 {
                     ArraySet(cursor_out, 0, i);
@@ -91,7 +94,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
         }
         i = i + 2;
         ArraySet(cursor_out, 0, i);
-        let ret_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+        let ret_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
         i = cursor_out[0];
         if StringLength(ret_type) == 0 {
             ArraySet(cursor_out, 0, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i));
@@ -108,7 +111,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             }
             ArraySet(cursor_out, 0, i);
-            let arg: String = ReadTypeFact(content, content_extent, i, cursor_out);
+            let arg: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
             i = cursor_out[0];
             if StringLength(arg) == 0 {
                 ArraySet(cursor_out, 0, i);
@@ -144,7 +147,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
     if ParserByteIsWithin(content, content_extent, arrow_i, "-") && ParserByteIsWithin(content, content_extent, arrow_i + 1, ">") {
         i = arrow_i + 2;
         ArraySet(cursor_out, 0, i);
-        let ret_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+        let ret_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
         i = cursor_out[0];
         if StringLength(ret_type) == 0 {
             ArraySet(cursor_out, 0, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i));
@@ -156,7 +159,7 @@ func ReadTypeFact(content: String, content_extent: Int, start: Int, inout cursor
     while ParserByteIsWithin(content, content_extent, intersection_i, "&") && !ParserByteIsWithin(content, content_extent, intersection_i + 1, "&") {
         i = intersection_i + 1;
         ArraySet(cursor_out, 0, i);
-        let rhs_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+        let rhs_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
         i = cursor_out[0];
         if StringLength(rhs_type) == 0 {
             ArraySet(cursor_out, 0, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i));
@@ -177,7 +180,7 @@ func ReadTypeIn(
     content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>
 ) -> String {
     let type_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
-    let type_text: String = ReadTypeFact(content, content_extent, start, cursor_out);
+    let type_text: String = ReadTypeFact(context.bindings, content, content_extent, start, cursor_out);
     if type_text == "" && cursor_out[0] > type_start {
         ParseRefuse(context, cursor_out[0], "type_name_invalid",
             "construct", "type", "source_offset", ToString(cursor_out[0]));

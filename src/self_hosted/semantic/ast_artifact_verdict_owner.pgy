@@ -270,16 +270,16 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
         );
     }
     if !zone_authorities.ok {
-        let rejected_zone_authority: SemanticAstArtifactVerdict =
-            SemanticAstArtifactVerdictError(
-                "ast_artifact_invalid",
-                SemanticError1(
-                    "ast_artifact_invalid", "owner",
-                    "SemanticAstZoneAuthorityFacts"
-                ),
-                artifact.count, artifact.identity_digest,
-                0, requires_entrypoint
-            );
+        var rejected_zone_authority: SemanticAstArtifactVerdict = SemanticAstArtifactVerdictError(
+            "ast_artifact_invalid",
+            SemanticError1("ast_artifact_invalid", "owner", "SemanticAstZoneAuthorityFacts"),
+            artifact.count, artifact.identity_digest, 0, requires_entrypoint);
+        let authority_issue: SemanticDiagnosticMessageFact = zone_authorities.diagnostic_fact;
+        if authority_issue.present {
+            rejected_zone_authority = SemanticAstArtifactVerdict(false,
+                authority_issue.code, SemanticDiagnosticMessageFactRender(authority_issue),
+                artifact.count, artifact.identity_digest, 0, requires_entrypoint, authority_issue);
+        }
         return SemanticAstArtifactAnalysis(
             rejected_zone_authority, signatures, intent_signatures,
             intent_transitions, constructors, zone_authorities,

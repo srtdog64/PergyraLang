@@ -19,6 +19,7 @@
 #include "mir/mir_resource_runtime_population.h"
 #include "mir/mir_parallel_capture_facts.h"
 #include "mir/mir_region_escape_facts.h"
+#include "mir/mir_string_result.h"
 #include "mir/mir_generic_method_specialization.h"
 #include "mir/mir_public_surface.h"
 #include "mir/mir_signature_metadata.h"
@@ -174,6 +175,7 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         return NULL;
     }
     mir->call_handoff_ledger = &semantic->call_handoff_ledger;
+    mir->string_lifetime = &semantic->string_lifetime;
 
 #define MIR_COPY_AST_LIST(field, count_field) \
     do { \
@@ -583,6 +585,12 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         }
     }
     mir_refresh_non_cfg_body_fallback_inventory(mir);
+    if (!mir_plan_string_result_releases(mir)) {
+        if (error_message && !*error_message)
+            *error_message = pergyra_strdup("Cannot allocate MIR String release plan");
+        mir_destroy(mir);
+        return NULL;
+    }
     if (!mir_call_handoff_ledger_routines_known(mir, error_message)) {
         mir_destroy(mir);
         return NULL;

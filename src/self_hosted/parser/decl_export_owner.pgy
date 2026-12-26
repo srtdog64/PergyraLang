@@ -42,6 +42,13 @@ func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
     return false;
 }
 
+// One visibility decision for header indexing and declaration emission.
+// An ability is public by default, including in a module with exports.
+func ParserModuleDeclarationExported(imported: Bool, has_exports: Bool, published: Bool,
+    hidden: Bool, is_ability: Bool) -> Bool {
+    return !hidden && (is_ability || published || (imported && !has_exports));
+}
+
 func ParserAccessModifierDeclarationAt(content: String, i: Int) -> Bool {
     return MatchLanguageWord(content, i, LanguageWordId.WordInnate) ||
         MatchLanguageWord(content, i, LanguageWordId.WordAbility) ||

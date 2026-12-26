@@ -1,0 +1,94 @@
+struct Entry { text: String; }
+func Observe(first: Bool) -> Bool {
+    var a: HashMap<String, Entry> = MapNew();
+    var b: HashMap<Bool, Entry> = MapNew();
+    MapSet(a, "text", Entry("a"));
+    MapSet(b, true, MapGet(a, "text"));
+    MapRemove(a, "text");
+    let entry: Entry = MapGet(b, true);
+    if first { return entry.text == "a"; }
+    MapSet(b, true, Entry("b"));
+    return entry.text == "a";
+}
+enum Row { Label(Entry), Empty }
+func CheckPayload(early: Bool) -> Bool {
+    var rows: HashMap<Int, Row> = MapNew();
+    let name: Entry = Entry("a" + "b");
+    MapSet(rows, 0, Row.Label(name));
+    MapSet(rows, 1, Row.Label(name));
+    let kept: Row = MapGet(rows, 0);
+    MapRemove(rows, 1);
+    MapSet(rows, 0, Row.Label(Entry(Substring("new", 0, 2))));
+    match kept {
+        case Label(original): if original.text != "ab" { return false; }
+        default: return false;
+    }
+    if early { return true; }
+    let next: Row = MapGet(rows, 0);
+    match next {
+        case Label(replaced): return replaced.text == "ne";
+        default: return false;
+    }
+}
+func CheckArrays(early: Bool) -> Bool {
+    var m: HashMap<Int, Array<Int>> = MapNew();
+    let row: Array<Int> = [7, 8];
+    MapSet(m, 1, row);
+    if early { return row[1] == 8; }
+    MapSet(m, 2, row);
+    let item: Array<Int> = MapGet(m, 1);
+    MapRemove(m, 1);
+    return item[1] == 8 && row[0] == 7;
+}
+func CheckLabels() -> Bool {
+    var rows: HashMap<Int, Array<String>> = MapNew();
+    let row: Array<String> = ["a" + "b", "c" + "d"];
+    MapSet(rows, 1, row);
+    let saved: Array<String> = MapGet(rows, 1);
+    MapRemove(rows, 1);
+    return saved[0] == "ab" && saved[1] == "cd";
+}
+func Growth() -> Void {
+    var rows: HashMap<Int, Entry> = MapNew();
+    var i: Int = 0;
+    while i < 1000 {
+        MapSet(rows, i, Entry("a" + ToString(i)));
+        i = i + 1;
+    }
+    let first: Entry = MapGet(rows, 0);
+    MapRemove(rows, 0);
+    MapSet(rows, 1, Entry("again" + "!"));
+    let last: Entry = MapGet(rows, 999);
+    if first.text != "a0" || last.text != "a999" { Exit(11); }
+}
+
+func BuildRows(count: Int) -> HashMap<Int, Entry> {
+    var rows: HashMap<Int, Entry> = MapNew();
+    var i: Int = 0;
+    while i < count {
+        MapSet(rows, i, Entry("a" + ToString(i)));
+        if i == 101 { MapRemove(rows, 100); }
+        i = i + 1;
+    }
+    return rows;
+}
+
+func InspectRows(count: Int) -> Void {
+    let rows: HashMap<Int, Entry> = BuildRows(count);
+    if count == 0 { if MapSize(rows) != 0 { Exit(12); } return; }
+    let first: Entry = MapGet(rows, 0);
+    let last: Entry = MapGet(rows, 999);
+    if first.text != "a0" || last.text != "a999" { Exit(13); }
+}
+func Main() -> Void {
+    InspectRows(0);
+    InspectRows(1000);
+    Growth();
+    var i: Int = 0;
+    while i < 1000 {
+        if !CheckPayload(i < 500) || !CheckArrays(i < 500) || !CheckLabels() { Exit(10); }
+        i = i + 1;
+    }
+    if !Observe(true) || !Observe(false) { Exit(9); }
+    Log("TABLE PASS");
+}

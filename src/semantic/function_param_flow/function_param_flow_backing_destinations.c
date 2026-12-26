@@ -30,12 +30,12 @@ void backing_destination_value_at(ReturnedBacking *state, ASTNode *value,
         SemanticPublishedValue published = semantic_param_publication_value(state->store->ctx, value);
         if (!published.ok) { state->fact->complete = false; return; }
         if ((state->checking_declared_result &&
-            semantic_param_publication_value_is_physical_scalar(state->store->ctx, value)) || published.meta) return;
+            semantic_param_publication_value_is_physical_scalar(state->store->ctx, value)) || published.meta ||
+            backing_storage_free_enum(state, published)) return;
         uint32_t binding = semantic_param_publication_binding(
             state->store->ctx, value);
         FunctionParamFlowBackingBinding *source = backing_identifier_row(state, value);
-        if (source == NULL && (backing_storage_free_enum(state, published) ||
-                backing_unit_variant(state, published, binding))) return;
+        if (source == NULL && backing_unit_variant(state, published, binding)) return;
         if (source == NULL) { state->fact->complete = false; return; }
         source->destination_read_epoch = state->fact->epoch;
         backing_merge(state->fact->destination_words, destinations, source->destinations);
@@ -52,6 +52,7 @@ void backing_destination_value_at(ReturnedBacking *state, ASTNode *value,
         state->fact->complete = false;
         return;
     }
+    if (value != state->loan_seed && backing_storage_free_enum(state, published)) return;
     if (value->type == AST_CALL) {
         ASTNode *receiver = NULL;
         ASTNode *direct = semantic_param_publication_direct_callee(state->store->ctx, value);

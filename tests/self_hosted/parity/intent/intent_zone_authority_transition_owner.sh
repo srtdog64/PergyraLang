@@ -140,4 +140,8 @@ reject_mutation authority-drift \
 reject_mutation non-zone-authority \
     'MIR domain topology facts are missing or invalid'
 
+for check in private_module_binding imported_zone_authority; do
+    PGY_SELF_DRIVER_BIN="$DRIVER" "$PYTHON_BIN" "$ROOT_DIR/tests/self_hosted/parity/domain/$check.py"
+done
+
 echo "[self-host-intent-zone-authority] MIR actor/authority transition + shared Zone sync + three no-artifact negatives: PASS"

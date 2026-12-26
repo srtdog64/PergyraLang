@@ -1,4 +1,5 @@
 #include "default_aggregate_call_move_owner_shared.h"
+#include "array_storage_element_lifetime_owner.h"
 
 bool
 call_copied(const MoveWalk *walk, const ASTNode *call)
@@ -229,7 +230,10 @@ record_default_struct_field_moves(MoveWalk *walk, MoveState *state,
             return false;
         moved_fields++;
     }
-    if (moved_fields == 0) return false;
+    /* Zero moved fields is a complete answer for a value with no backing.
+     * Falling back to a whole-value move would invent shared storage. */
+    if (moved_fields == 0)
+        return semantic_array_storage_plain_element(value.type, walk->ctx);
 
     for (size_t i = 0; !walk->failed; i++) {
         const char *name = NULL;

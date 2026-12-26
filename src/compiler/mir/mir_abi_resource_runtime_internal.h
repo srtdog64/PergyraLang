@@ -12,4 +12,6 @@ const MIRResourceRuntimeRow *mir_abi_resource_runtime_constructed_row(
     const char *inner_type_name,
     const char *resource_op_name);
 
+const MIRResourceRuntimeRow *mir_abi_map_storage_row(const char *type);
+
 #endif /* PGY_MIR_ABI_RESOURCE_RUNTIME_INTERNAL_H */

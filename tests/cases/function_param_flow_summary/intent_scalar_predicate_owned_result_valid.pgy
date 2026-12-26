@@ -1,0 +1,36 @@
+// The intent observes the subject after the action. Its Bool verdict
+// supplies no storage to the fresh array returned on the success edge.
+subject Counter {
+    var value: Int;
+    action Increment(self) -> Void { self.value = self.value + 1; }
+}
+zone Counting {
+    subject slot counter: Counter
+    authority counter
+}
+intent Count(scope: Counting, worker: Counter, limit: Int) {
+    step Tick {
+        using: scope;
+        on: worker.Increment();
+        expect: worker.value > 0;
+    }
+    success: worker.value > 0 && limit > 0;
+    failure: false;
+}
+func TickOnce(scope: Counting) -> Bool {
+    if Count(scope, scope.counter, 1) { return true; }
+    return false;
+}
+struct Rows { values: Array<Int>; }
+func Collect(scope: Counting) -> Result<Rows, Int> {
+    if !TickOnce(scope) { return Err(1); }
+    return Ok(Rows([7]));
+}
+func Main() -> Void {
+    let scope: Counting = Counting(Counter(0));
+    match Collect(scope) {
+        case Err(reason): Exit(reason);
+        case Ok(rows): Log(rows.values[0]);
+    }
+    if scope.counter.value != 1 { Exit(2); }
+}

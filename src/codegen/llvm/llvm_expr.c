@@ -8,6 +8,7 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_internal.h"
+#include "../../compiler/mir/mir_string_result.h"
 
 LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_expr_emit_support.h"
@@ -233,8 +234,84 @@ llvm_emit_captured_lambda(ASTNode *node, LLVMGenCtx *ctx)
     return clo_val;
 }
 
+/* A reader consumes the actual SSA operands evaluated by its emitter. Nested
+ * readers finish before publishing their own value to the enclosing frame. */
+typedef struct LLVMStringOperands {
+    const ASTNode *nodes[PGY_STRING_OPERANDS];
+    LLVMValueRef values[PGY_STRING_OPERANDS];
+} LLVMStringOperands;
+
+static LLVMValueRef llvm_emit_value(ASTNode *node, LLVMGenCtx *ctx);
+
 LLVMValueRef
 llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
+{
+    if (!ctx || !node || ctx->has_error) return NULL;
+    if (node->type != AST_BINARY && node->type != AST_CALL)
+        return llvm_emit_value(node, ctx);
+
+    const unsigned mask = ctx->mir
+        ? pgy_string_site(ctx->mir->string_lifetime, ast_node_stable_id(node))
+            & PGY_STRING_RELEASE_MASK : 0;
+    LLVMStringOperands *outer = ctx->string_operands;
+    LLVMStringOperands frame = {0};
+    if (mask) {
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++)
+            if (mask & (1u << i))
+                frame.nodes[i] = node->type == AST_CALL ? ast_call_argument(node, i)
+                    : i == 0 ? ast_binary_left(node) : ast_binary_right(node);
+        ctx->string_operands = &frame;
+    }
+    LLVMValueRef value = llvm_emit_value(node, ctx);
+    ctx->string_operands = outer;
+    if (ctx->has_error) return NULL;
+    if (mask) {
+        LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {
+            if (!(mask & (1u << i))) continue;
+            if (!release || !frame.values[i] ||
+                LLVMGetTypeKind(LLVMTypeOf(frame.values[i])) != LLVMPointerTypeKind)
+                return llvm_expression_error(ctx, node, "Missing String release operand");
+            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &frame.values[i], 1, "");
+        }
+    }
+    const MIRInstruction *inst = ctx->current_mir_instruction;
+    if (inst && inst->stored_array_site == node) {
+        if (!ctx->stored_arrays || !ctx->current_mir_routine ||
+            inst->stored_array_slot >= ctx->current_mir_routine->stored_array_count || !value ||
+            LLVMTypeOf(value) != LLVMGetAllocatedType(ctx->stored_arrays[inst->stored_array_slot]))
+            return llvm_expression_error(ctx, node, "Invalid stored array receipt");
+        LLVMBuildStore(ctx->builder, value, ctx->stored_arrays[inst->stored_array_slot]);
+    }
+    size_t slot = mir_string_leaf_slot(inst, node);
+    if (slot != SIZE_MAX) {
+        const MIRRoutine *r = ctx->current_mir_routine;
+        LLVMValueRef dest = NULL;
+        bool returning = inst->kind == MIR_INST_RETURN || inst->string_receipt_forward;
+        if (returning && r && slot < r->string_receipt_width) {
+            LLVMValueRef index = LLVMConstInt(ctx->type_i64, slot, false);
+            dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+                LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1),
+                &index, 1, "receipt.field");
+        } else if (!returning && r && ctx->local_strings && slot < r->local_string_count)
+            dest = ctx->local_strings[slot];
+        if (!value || !dest || LLVMTypeOf(value) != ctx->type_i8ptr)
+            return llvm_expression_error(ctx, node, "Invalid String allocation receipt");
+        LLVMBuildStore(ctx->builder, value, dest);
+    }
+    if (outer) {
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {
+            if (outer->nodes[i] != node) continue;
+            if (outer->values[i])
+                return llvm_expression_error(ctx, node, "String operand evaluated twice");
+            outer->values[i] = value;
+        }
+    }
+    return value;
+}
+
+static LLVMValueRef
+llvm_emit_value(ASTNode *node, LLVMGenCtx *ctx)
 {
     if (ctx == NULL || node == NULL || ctx->has_error)
         return NULL;

@@ -1,5 +1,6 @@
 // LLVM signatures projected from ordered GraphPlan routine parameter facts.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../direct_mir_zone_result_projection_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_routine_formals_owner.pgy";
 import "direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
@@ -27,5 +28,7 @@ func DirectMirScalarCfgProgramLlvmRoutineSignature(
         output = Concat(output, Concat(formals.declarations[formal], Concat(" ", formals.names[formal])));
         formal = formal + 1;
     }
+    output = Concat(output, DirectMirZoneResultParameters(plan.program.logical_record.identity_cells,
+        plan.routines.return_types[routine], true, "", formal > 0));
     return Concat(output, ")");
 }

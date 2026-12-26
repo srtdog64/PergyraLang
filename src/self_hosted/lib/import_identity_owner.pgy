@@ -1,0 +1,17 @@
+// Private imported identities are generated at composition. Never expose
+// their underscore-separated suffixes as unqualified source names.
+import "source_scan_owner.pgy";
+
+func ImportPrivatePrefix(ordinal: Int) -> String {
+    return "__imp" + ToString(ordinal) + "_";
+}
+
+func ImportPrivateIdentity(name: String) -> Bool {
+    let n: Int = StringLength(name);
+    if n < 8 || CharCode(name, n, 0) != 95 || !SubEqualsWithLen(name, n, 0, 5, "__imp") {
+        return false;
+    }
+    var at: Int = 5;
+    while at < n && SourceByteIsDigit(CharCode(name, n, at)) { at = at + 1; }
+    return at > 5 && at + 1 < n && CharCode(name, n, at) == 95;
+}

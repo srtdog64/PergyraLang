@@ -1,4 +1,5 @@
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_string_result.h"
 #include "llvm_internal.h"
 #include "llvm_boundary_slot_param.h"
 #include "llvm_backend_type_map_internal.h"
@@ -265,6 +266,8 @@ llvm_forward_declare_func_with_signature(ASTNode *node,
                                             emitted_param_count, 0);
     LLVMValueRef fn = LLVMAddFunction(ctx->module, name, fn_type);
     llvm_register_function(ctx, name, fn, fn_type, ret_type);
+    if (routine && routine->produces_string_receipt)
+        llvm_string_result_declare(ctx, routine, ret_type, param_types, emitted_param_count);
 
     /* A `-> Never` function never returns to its caller (docs/205 L1b). The
      * declared type decides this; the function's name never does. */

@@ -207,4 +207,6 @@ run_public_identity_case world \
     "$ROOT_DIR/tests/self_hosted/fixtures/domain_runtime_world_zone_identity_parameter.pgy" 1
 run_public_identity_case zone-projections "$PROJECTION_CONSTRUCTOR_SOURCE" "$PROJECTION_CONSTRUCTOR_EXPECTED"
 
+PGY_SELF_DRIVER_BIN="$SELF_DRIVER" "$IDENTITY_MIR_PYTHON" "$ROOT_DIR/tests/self_hosted/parity/domain/zone_factory_result.py"
+
 echo "[domain-runtime-zone-identity-direct-mir] self MIR + installed C/LLVM MIR backends + public C/LLVM default Zone/World identity and value-carriage refusal: PASS"

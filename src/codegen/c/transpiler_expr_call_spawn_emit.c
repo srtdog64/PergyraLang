@@ -10,6 +10,7 @@
 #include "transpiler_call_constructor_result_emit.h"
 #include "transpiler_call_result_option_builtin_emit.h"
 #include "transpiler_context.h"
+#include "transpiler_expr_core_emit.h"
 #include "transpiler_decl_lookup.h"
 #include "transpiler_event_builtin_emit.h"
 #include "transpiler_expr_builtin_dispatch.h"
@@ -272,6 +273,17 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
     ctx->ordered_arg_count = base;
     if (inner == NULL)
         goto done;
+    unsigned plan = transpiler_string_releases(ctx, call);
+    if (plan & PGY_STRING_RELEASE_MASK) {
+        const char *operands[PGY_STRING_OPERANDS] = {0};
+        for (size_t b = 0; b < bound; b++)
+            if (bound_index[b] < PGY_STRING_OPERANDS)
+                operands[bound_index[b]] = storage_name[b];
+        char *consumed = transpiler_consume_string_operands(call, plan, inner, operands);
+        free(inner);
+        inner = consumed;
+        if (!inner) goto done;
+    }
     result = bound == 0 ? inner
         : strdup_fmt("({ %s%s; })", prefix->data != NULL ? prefix->data : "", inner);
     if (result != inner)
@@ -290,7 +302,8 @@ emit_call(ASTNode *call, TranspilerCtx *ctx)
     if (callee != NULL && callee->type == AST_IDENTIFIER
         && ast_call_semantic_callee_value_binding_id(call) == 0
         && !ast_call_semantic_callee_declared_callable(call)
-        && emit_call_args_need_order(call))
+        && (emit_call_args_need_order(call) ||
+            (transpiler_string_releases(ctx, call) & PGY_STRING_RELEASE_MASK)))
         return emit_call_ordered(call, ctx);
     return emit_call_resolved(call, ctx);
 }
