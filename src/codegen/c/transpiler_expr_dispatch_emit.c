@@ -53,7 +53,7 @@ static char *capture_owned_value(TranspilerCtx *ctx, ASTNode *expr, char *value)
     size_t slot = mir_string_leaf_slot(inst, expr);
     if (!value || slot == SIZE_MAX) return value;
     const MIRRoutine *r = ctx->active_mir_routine;
-    bool returning = inst->kind == MIR_INST_RETURN;
+    bool returning = inst->kind == MIR_INST_RETURN || inst->string_receipt_forward;
     if (!r || slot >= (returning ? r->string_receipt_width : r->local_string_count)) {
         free(value);
         transpiler_set_mir_topology_invalid(ctx, "Invalid String allocation receipt");

@@ -29,6 +29,25 @@ func Inspect(i: Int) -> Void {
     }
 }
 
+func MakeItem() -> Item { return Item("a" + "b"); }
+func NamedItem() -> Settle {
+    let item: Item = Item("n" + "m");
+    return Settle.Made(item);
+}
+func NestedCall() -> Settle { return Settle.Made(MakeItem()); }
+func StoredItem() -> HashMap<Int, Item> {
+    var m: HashMap<Int, Item> = MapNew();
+    MapSet(m, 1, Item("a" + "b"));
+    return m;
+}
+func ReadNested() -> Void {
+    let rows: HashMap<Int, Item> = StoredItem();
+    let item: Item = MapGet(rows, 1);
+    Check(item.text == "ab");
+    match NamedItem() { case Made(a): Check(a.text == "nm"); default: Exit(2); }
+    match NestedCall() { case Made(b): Check(b.text == "ab"); default: Exit(3); }
+}
+
 func Repeat() -> Void {
     var n: Int = 0;
     while n < 1100 {
@@ -55,6 +74,7 @@ func Main() -> Void {
         Inspect(0);
         Inspect(1);
         Inspect(2);
+        ReadNested();
         i = i + 1;
     }
     Log("NESTED PASS iterations=1000");

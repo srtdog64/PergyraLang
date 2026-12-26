@@ -287,12 +287,13 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
     if (slot != SIZE_MAX) {
         const MIRRoutine *r = ctx->current_mir_routine;
         LLVMValueRef dest = NULL;
-        if (inst->kind == MIR_INST_RETURN && r && slot < r->string_receipt_width) {
+        bool returning = inst->kind == MIR_INST_RETURN || inst->string_receipt_forward;
+        if (returning && r && slot < r->string_receipt_width) {
             LLVMValueRef index = LLVMConstInt(ctx->type_i64, slot, false);
             dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
                 LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1),
                 &index, 1, "receipt.field");
-        } else if (inst->kind != MIR_INST_RETURN && r && ctx->local_strings && slot < r->local_string_count)
+        } else if (!returning && r && ctx->local_strings && slot < r->local_string_count)
             dest = ctx->local_strings[slot];
         if (!value || !dest || LLVMTypeOf(value) != ctx->type_i8ptr)
             return llvm_expression_error(ctx, node, "Invalid String allocation receipt");

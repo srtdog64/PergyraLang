@@ -415,16 +415,18 @@ static bool propagate_returns(MIRRoutine *r, bool allow_projection)
         bool match = b == r->entry_block && forwarded_ok(r, block, false);
         if (match && allow_projection) inst--;
         else if (inst->kind != MIR_INST_RETURN) continue;
-        const MIRRoutine *fn = mir_direct_callee(r, inst->expr0);
+        const ASTNode *nested = match ? NULL : mir_nested_receipt_call(r, inst);
+        const ASTNode *call = nested ? nested : inst->expr0;
+        const MIRRoutine *fn = mir_direct_callee(r, call);
         if (!fn || !fn->produces_string_receipt ||
             (match && fn->string_receipt_general) ||
             fn == r || !fn->return_type_name ||
-            (!match && strcmp(fn->return_type_name, r->return_type_name))) continue;
+            (!match && !nested && strcmp(fn->return_type_name, r->return_type_name))) continue;
         inst->string_receipt_callee = fn->source_syntax_id;
-        inst->string_receipt_call = inst->expr0;
+        inst->string_receipt_call = call;
         inst->string_receipt_forward = true;
         r->produces_string_receipt = true;
-        r->string_receipt_general |= fn->string_receipt_general;
+        r->string_receipt_general |= nested != NULL || fn->string_receipt_general;
         if (r->string_receipt_width < fn->string_receipt_width)
             r->string_receipt_width = fn->string_receipt_width;
     }
@@ -581,7 +583,7 @@ static bool local_results(MIRRoutine *r)
                     continue;
                 }
             }
-            if (inst->string_receipt_callee || inst->string_receipt_option) continue;
+            if (inst->string_receipt_callee || inst->string_receipt_option || inst->string_receipt_forward) continue;
             const ASTNode *call = result_call(root);
             const MIRRoutine *fn = mir_direct_callee(r, call);
             bool returned = fn && fn->produces_string_receipt;
@@ -657,6 +659,7 @@ static bool publish_returns(MIRRoutine *r)
                 MIRInstruction *ret = &block->instructions[j];
                 if (ret->kind != MIR_INST_RETURN || ret->defer_part_count) continue;
                 size_t width = mir_string_plan_leaves(r, ret, ret->expr0);
+                if (!width) width = mir_forward_stored_leaves(r, block, j);
                 if (width == SIZE_MAX) return false;
                 if (!width) continue;
                 if (width > r->string_receipt_width) r->string_receipt_width = width;
