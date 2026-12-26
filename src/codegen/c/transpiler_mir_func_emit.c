@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "../../common/string_compat.h"
-#include "../../compiler/mir/mir_string_result.h"
+#include "transpiler_string_result.h"
 #include "../../compiler/mir/mir_decl_headers.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/diag_codes.h"
@@ -414,18 +414,9 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
         return;
     }
     codebuf_write(ctx->out, "\n%s\n{\n", header_decl);
-    if (mir_routine->produces_string_receipt) {
-        /* Preserve ordinary calls (including function values and exports).
-         * Only a synchronous match requests retirement authority. */
-        codebuf_write(ctx->out, "    char *__pgy_unused;\n    return "
-            PGY_STRING_RECEIPT_IMPL "(", mir_routine->source_syntax_id);
-        for (size_t i = 0; i < func_param_count; i++)
-            codebuf_write(ctx->out, "%s, ", mir_routine->params[i]->name);
-        codebuf_write(ctx->out, "&__pgy_unused);\n}\n\nstatic %s "
-            PGY_STRING_RECEIPT_IMPL "(%s%schar **__pgy_out_string)\n{\n"
-            "    *__pgy_out_string = NULL;\n", return_c_type, mir_routine->source_syntax_id,
-            func_param_count ? params_sig->data : "", func_param_count ? ", " : "");
-    }
+    if (mir_routine->produces_string_receipt)
+        transpiler_string_result_signature(ctx->out, mir_routine,
+            return_c_type, params_sig->data, true);
     if (mir_routine->uses_string_receipt)
         codebuf_write(ctx->out, "    char *__pgy_read_string = NULL;\n");
     free(header_decl);

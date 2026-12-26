@@ -5,7 +5,7 @@
 #include "../../compiler/mir/mir_decl_headers.h"
 #include "../../parser/ast_api.h"
 #include "../../common/string_compat.h"
-#include "../../compiler/mir/mir_string_result.h"
+#include "transpiler_string_result.h"
 #include "../../semantic/diag_codes.h"
 #include "../transpiler.h"
 #include "transpiler_call_subject_arg_policy.h"
@@ -703,16 +703,7 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
     } else if (ctx->active_mir_instruction &&
                ctx->active_mir_instruction->expr0 == call &&
                ctx->active_mir_instruction->string_receipt_callee) {
-        uint32_t id = ctx->active_mir_instruction->string_receipt_callee;
-        if (!callee_routine || !callee_routine->produces_string_receipt ||
-            id != callee_routine->source_syntax_id) {
-            transpiler_set_mir_topology_invalid(ctx, "Missing String result implementation");
-            result = NULL;
-        } else {
-            result = strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&__pgy_read_string)",
-                id, callee_routine->param_count ? args_buf->data : "",
-                callee_routine->param_count ? ", " : "");
-        }
+        result = transpiler_string_result_call(ctx, callee_routine, args_buf->data);
     } else {
         result = strdup_fmt("%s(%s)", callee_str, args_buf->data);
     }

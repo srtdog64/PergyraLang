@@ -964,6 +964,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emission_contract.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emit_state.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_emit.c \
+                   $(CODEGEN_DIR)/c/transpiler_string_result.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_param_bindings.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_ssa_locals_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_local_binding.c \
