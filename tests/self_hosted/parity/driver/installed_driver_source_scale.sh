@@ -9,6 +9,10 @@ src=src/self_hosted/compiler/driver
 boundary=tests/self_hosted/parity/mir/full_mir_phase_process_owner.py
 mkdir -p .tmp/self_hosted
 out="$(mktemp -d .tmp/self_hosted/installed-source.XXXXXXXX)"
+timer="$(type -P gtime || type -P time)" || {
+    echo "[installed-source] GNU time is required" >&2
+    exit 1
+}
 echo "[installed-source] $out"
 sha256sum "$driver"
 
@@ -27,7 +31,7 @@ run_source_request() {
     local target=$1
     shift
     local receipt="$out/$target.process.json"
-    /usr/bin/time -f "[installed-source] $target wall=%e peak_kib=%M" \
+    "$timer" -f "[installed-source] $target wall=%e peak_kib=%M" \
         python3 "$boundary" --receipt "$receipt" -- "$driver" "$@"
     python3 "$boundary" --validate-receipt "$receipt"
     test -s "$out/driver.$target"

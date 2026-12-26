@@ -69,6 +69,22 @@ func DirectMirOwnedClonedResultRetireAlias(
     }
 }
 
+// The borrowed push recovery consumes only mixed results that the return
+// planner normalized to a common recipe. An allocation can still be held
+// by a second output (for example a String written to an inout record).
+// Until the planner proves such outputs disjoint, withhold deep cleanup.
+func DirectMirOwnedMixedTextTransfers(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    if DirectMirScalarProgramStringResultKind(plan.string_results, routine) !=
+        DirectMirScalarProgramStringResultMixed() { return false; }
+    var row: Int = plan.routines.parameter_starts[routine];
+    let end: Int = row + plan.routines.parameter_counts[routine];
+    while row < end {
+        if plan.routines.parameter_carriages[row] != "value" { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
 // Caller release after normalization of all returns. Mode 1 releases a
 // fresh String, 5 an array buffer, 6 its elements as well. A forwarded
 // formal or allocator-dependent result gives no unconditional permission.
@@ -83,7 +99,8 @@ func DirectMirOwnedTextResultModes(ref plan: DirectMirScalarCfgGraphPlan, ref re
             if plan.routines.return_types[routine] == CompilerAbiLayoutArrayStringTypeName() {
                 mode = release.modes[recipe];
             } else if plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName() &&
-                release.modes[recipe] == 1 && release.allocator_ordinals[recipe] < 0 {
+                release.modes[recipe] == 1 && release.allocator_ordinals[recipe] < 0 &&
+                DirectMirOwnedMixedTextTransfers(plan, routine) {
                 mode = 1;
             }
         }

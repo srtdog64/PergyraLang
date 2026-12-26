@@ -52,3 +52,12 @@ Drop this conservative copy when the existing owner proves the element
 is consumed and no other reader or cleanup reaches its buffer.
 Require native parity, a single inferred copy, the second field intact
 and zero leaks on both projections. Check the original compiler input.
+
+## Second output during a String return
+
+The existing field_read_twice check also consumes the String retained
+by the caller's inout Holder. A result recipe identifies an allocator
+but cannot rule out that second output. Restrict borrowed-push recovery
+to a sealed mixed result normalized on every edge with value parameters.
+Leave other storage with the existing ownership policy. Run the field-path
+checks and the two nested-copy controls alongside s18 on the installed pair.
