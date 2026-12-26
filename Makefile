@@ -1471,6 +1471,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_expr_rc_calls.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_result_option_calls.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_scalar_core.c \
+                        $(CODEGEN_DIR)/llvm/llvm_callable_signature.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_unary_core.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_slot_device_calls.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_slot_runtime_utils.c \
