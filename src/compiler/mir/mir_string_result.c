@@ -593,6 +593,157 @@ static bool closed_local_result(const MIRRoutine *r, const MIRBasicBlock *block,
     return seen == uses->use_count;
 }
 
+/* Count only current evaluated values. A same-binding PHI joins a version;
+ * any other use must be a checked direct read of that binding. */
+static bool loop_carrier_version(const MIRRoutine *r, const char *name, uint32_t binding)
+{
+    int n = name ? mir_find_value_summary(r, name) : -1;
+    if (n < 0) return false;
+    const MIRValueSummary *s = &r->value_summaries[n];
+    if (s->def_block >= r->block_count) return false;
+    const MIRBasicBlock *b = &r->blocks[s->def_block];
+    if (!b->is_reachable || s->def_inst >= b->instruction_count) return false;
+    const MIRInstruction *def = &b->instructions[s->def_inst];
+    return def->binding_syntax_id == binding && def->result_name &&
+        !strcmp(def->result_name, name) &&
+        (def->kind == MIR_INST_DEF || def->kind == MIR_INST_PHI);
+}
+
+static bool loop_phi_current(const MIRRoutine *r, const MIRBasicBlock *block,
+                             const MIRInstruction *phi, uint32_t binding)
+{
+    if (phi->binding_syntax_id != binding || !phi->phi_incomings ||
+        !phi->phi_incoming_count || phi->phi_incoming_count != phi->use_count ||
+        phi->phi_incoming_count != block->predecessor_count) return false;
+    for (size_t k = 0; k < phi->phi_incoming_count; ++k) {
+        const MIRPhiIncoming *edge = &phi->phi_incomings[k];
+        if (!edge->value_name || !phi->uses[k] || strcmp(edge->value_name, phi->uses[k]) ||
+            !loop_carrier_version(r, edge->value_name, binding) ||
+            edge->predecessor_block >= r->block_count) return false;
+        size_t matches = 0;
+        for (size_t p = 0; p < block->predecessor_count; ++p)
+            matches += block->predecessors[p] == edge->predecessor_block;
+        if (matches != 1) return false;
+        const MIRBasicBlock *pred = &r->blocks[edge->predecessor_block];
+        bool exits = false;
+        if (!pred->is_reachable || (pred->ssa_exit_value_count && !pred->ssa_exit_values)) return false;
+        for (size_t p = 0; p < pred->ssa_exit_value_count; ++p)
+            if (pred->ssa_exit_values[p] && !strcmp(pred->ssa_exit_values[p], edge->value_name)) exits = true;
+        if (!exits) return false;
+        for (size_t p = 0; p < k; ++p)
+            if (phi->phi_incomings[p].predecessor_block == edge->predecessor_block) return false;
+    }
+    return true;
+}
+
+static bool loop_version_dead_after(const MIRBasicBlock *block, size_t pos, const char *name)
+{
+    bool live = false;
+    if (block->live_out_name_count && !block->live_out_names) return false;
+    for (size_t k = 0; k < block->live_out_name_count; ++k) {
+        if (!block->live_out_names[k]) return false;
+        if (!strcmp(block->live_out_names[k], name)) live = true;
+    }
+    for (size_t j = block->instruction_count; j > pos + 1;) {
+        const MIRInstruction *inst = &block->instructions[--j];
+        if (inst->result_name && !strcmp(inst->result_name, name)) live = false;
+        for (size_t k = 0; k < inst->use_count; ++k)
+            if (!strcmp(inst->uses[k], name)) live = true;
+    }
+    return !live;
+}
+
+/* Only the carrier's independent construction edges can allocate into its
+ * receipt slots. Other reads within a construction are allowed, but no
+ * unmodelled or named result receipt is introduced by this fallback. */
+static bool loop_leaf_construction(const MIRRoutine *r, const ASTNode *n)
+{
+    if (!n) return false;
+    if (site(r, n) & PGY_STRING_HEAP) return local_expression(r, n);
+    if (n->type == AST_CALL && (site(r, n) & PGY_STRING_VALUE_CONSTRUCTION)) {
+        for (size_t p = 0; p < ast_call_arg_count(n); ++p)
+            if (!loop_leaf_construction(r, ast_call_argument(n, p))) return false;
+        return true;
+    }
+    return n->type == AST_STRING || n->type == AST_IDENTIFIER || scalar_read(r, n) ||
+        (site(r, n) & PGY_STRING_INERT_VALUE);
+}
+
+static bool closed_loop_carrier_result(const MIRRoutine *r, const MIRInstruction *target)
+{
+    uint32_t binding = target->binding_syntax_id;
+    size_t layout = 0;
+    if (!r->loop_flow_summary_count || target->kind != MIR_INST_DEF ||
+        !target->abi_type_name || !mir_string_local_carrier(r, binding) ||
+        !mir_string_clone_leaves(r->program, target->abi_type_name, 0, &layout) ||
+        !layout || !plain_function(r) || !mir_string_partial_roots_closed(r, binding)) return false;
+    const MIRInstruction *versions[64];
+    size_t count = 0, births = 0, replacements = 0, phis = 0;
+    for (size_t b = 0; b < r->block_count; ++b) {
+        const MIRBasicBlock *block = &r->blocks[b];
+        if (!block->is_reachable) continue;
+        for (size_t j = 0; j < block->instruction_count; ++j) {
+            const MIRInstruction *inst = &block->instructions[j];
+            if (inst->binding_syntax_id != binding) continue;
+            if (count == sizeof(versions) / sizeof(*versions) ||
+                !loop_carrier_version(r, inst->result_name, binding)) return false;
+            const MIRValueSummary *s = &r->value_summaries[mir_find_value_summary(r, inst->result_name)];
+            if (s->def_block != b || s->def_inst != j || s->reaches_cleanup) return false;
+            versions[count++] = inst;
+            if (inst->kind == MIR_INST_PHI) {
+                if (!loop_phi_current(r, block, inst, binding)) return false;
+                ++phis;
+                continue;
+            }
+            if (!inst->abi_type_name || strcmp(inst->abi_type_name, target->abi_type_name) ||
+                !(site(r, inst->expr0) & (PGY_STRING_HEAP | PGY_STRING_VALUE_CONSTRUCTION)) ||
+                !local_expression(r, inst->expr0) || !loop_leaf_construction(r, inst->expr0))
+                return false;
+            if (inst->ast->type == AST_LET_DECL) {
+                if (!ast_let_is_mutable(inst->ast)) return false;
+                ++births;
+            } else ++replacements;
+        }
+    }
+    if (births != 1 || !replacements || !phis) return false;
+    for (size_t v = 0; v < count; ++v) {
+        const char *name = versions[v]->result_name;
+        const MIRValueSummary *s = &r->value_summaries[mir_find_value_summary(r, name)];
+        size_t seen = 0;
+        for (size_t b = 0; b < r->block_count; ++b) {
+            const MIRBasicBlock *block = &r->blocks[b];
+            if (!block->is_reachable) continue;
+            for (size_t j = 0; j < block->instruction_count; ++j) {
+                const MIRInstruction *inst = &block->instructions[j];
+                for (size_t k = 0; k < inst->use_count; ++k) {
+                    if (strcmp(inst->uses[k], name)) continue;
+                    ++seen;
+                    if (inst->kind == MIR_INST_PHI &&
+                        inst->binding_syntax_id == binding) continue;
+                    uint32_t builtin;
+                    if (!is_read_statement(r, inst) ||
+                        !ast_call_semantic_callee_builtin_kind(inst->expr0, &builtin) ||
+                        (builtin != BUILTIN_LOG && builtin != BUILTIN_PRINT &&
+                         builtin != BUILTIN_LOG_RAW)) return false;
+                    const ASTNode *arg = ast_call_argument(inst->expr0, 0);
+                    while (arg && arg->type == AST_MEMBER_ACCESS) arg = ast_member_object(arg);
+                    if (!arg || arg->type != AST_IDENTIFIER ||
+                        ast_identifier_binding_syntax_id(arg) != binding) return false;
+                }
+            }
+        }
+        if (seen != s->use_count) return false;
+        for (size_t w = 0; w < count; ++w) {
+            if (v == w || versions[w]->kind != MIR_INST_DEF) continue;
+            const MIRValueSummary *def = &r->value_summaries[
+                mir_find_value_summary(r, versions[w]->result_name)];
+            if (!loop_version_dead_after(&r->blocks[def->def_block], def->def_inst, name))
+                return false;
+        }
+    }
+    return true;
+}
+
 static bool local_results(MIRRoutine *r)
 {
     if (!r->return_type_name || r->owner_name) return true;
@@ -640,7 +791,7 @@ static bool local_results(MIRRoutine *r)
                 if (checked) retains |= local_retains;
             }
             if (!checked && (returned || leaves ||
-                !closed_local_result(r, block, i, inst)))
+                (!closed_local_result(r, block, i, inst) && !closed_loop_carrier_result(r, inst))))
                 continue;
             size_t first = r->local_string_count;
             if (returned || !leaves) {

@@ -1,0 +1,14 @@
+struct Row { name: String }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    var held: Row = Row(items[0]);
+    var i: Int = 0;
+    while i < 3 {
+        ArraySet(items, 0, Concat("value", ToString(i)));
+        Log(held.name);
+        held = Row(items[0]);
+        i = i + 1;
+    }
+    Log(held.name);
+}
