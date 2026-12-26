@@ -430,6 +430,17 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     return;
                 }
                 val = llvm_emit_expression(return_expr, ctx);
+                if (inst->string_detach_map_value) {
+                    LLVMFuncEntry *concat = llvm_lookup_function(ctx, "StringConcat");
+                    if (!val || !concat || LLVMTypeOf(val) != ctx->type_i8ptr) {
+                        llvm_set_mir_inventory_missing(ctx, "Missing detached String result");
+                        return;
+                    }
+                    LLVMValueRef args[] = {val, LLVMBuildGlobalStringPtr(ctx->builder, "", "empty")};
+                    val = LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, "detached");
+                    LLVMBuildStore(ctx->builder, val, LLVMGetParam(ctx->current_function,
+                        LLVMCountParams(ctx->current_function) - 1));
+                }
                 ctx->expected_callable_type = saved_expected_callable_type;
                 ctx->expected_type_name = saved_expected_type_name;
                 if (val != NULL) {

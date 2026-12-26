@@ -255,6 +255,7 @@ typedef struct
     bool                 string_receipt_option;
     const ASTNode       *string_receipt_call;
     bool                 string_receipt_forward;
+    bool                 string_detach_map_value;
     size_t               string_receipt_slot;
     size_t               string_clone_first, string_clone_count;
 } MIRInstruction;

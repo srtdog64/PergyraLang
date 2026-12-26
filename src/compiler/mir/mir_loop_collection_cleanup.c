@@ -1,4 +1,5 @@
 #include "mir_loop_collection_cleanup_shared.h"
+#include "mir_string_result.h"
 #include "../../semantic/builtin_kind.h"
 static const BorrowRow borrow_rows[] = {
 #include "../../semantic/builtin_argument_retention_registry.def"
@@ -120,6 +121,8 @@ bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
             if (arity == 2 && strcmp(name, "MapRemove") == 0) return true;
             if (arity == 2 && strcmp(name, "MapGet") == 0)
                 return use == MAP_SCALAR || view_observed(r, g, p) ||
+                    (definition && source == definition->expr0 &&
+                     mir_string_return_map_binding(r, definition) != 0) ||
                     local_string_view(r, definition, region, g, p);
             if (strcmp(name, "MapSize") != 0 && strcmp(name, "MapHas") != 0 &&
                 strcmp(name, "MapKeys") != 0) return false;

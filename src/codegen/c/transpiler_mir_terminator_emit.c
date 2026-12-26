@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "transpiler_context.h"
+#include "transpiler_format.h"
 #include "../codegen_match_variant_policy.h"
 #include "transpiler_control_flow_emit.h"
 #include "transpiler_defer_emit.h"
@@ -178,6 +179,15 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
                     name != NULL ? name : "<function>");
             }
             return false;
+        }
+        if (inst->string_detach_map_value) {
+            char *copy = strdup_fmt("(*__pgy_out_string = StringConcat(%s, \"\"))", ret_expr);
+            free(ret_expr);
+            if (!copy) {
+                transpiler_set_mir_topology_invalid(ctx, "Missing detached String result");
+                return false;
+            }
+            ret_expr = copy;
         }
         return_expr = transpiler_emit_return_capture(
             ctx, ret_expr, return_temp, sizeof(return_temp), block);

@@ -2,6 +2,7 @@
  * allocation, on the edge that produced it, to a proven final match read. */
 #include "mir_string_result.h"
 #include "mir_call_fact.h"
+#include "mir_loop_collection_cleanup.h"
 #include "../hir/hir_cfg.h"
 #include "mir_source_local_type_shape.h"
 #include "mir_branch_source_facts.h"
@@ -267,6 +268,21 @@ static bool receipt_signature(const MIRRoutine *r)
     return true;
 }
 
+/* MapGet is a loan. Only the final read of an admitted private table
+ * can be detached, and only by a routine with a receipt channel. */
+uint32_t mir_string_return_map_binding(const MIRRoutine *r, const MIRInstruction *ret)
+{
+    if (!ret || ret->kind != MIR_INST_RETURN || ret->defer_part_count ||
+        !receipt_signature(r) || strcmp(r->return_type_name, "String")) return 0;
+    const ASTNode *call = ret->expr0;
+    if (!mir_checked_stdlib_call(call) || ast_call_arg_count(call) != 2 ||
+        !(site(r, call) & PGY_STRING_VALUE) ||
+        strcmp(ast_identifier_name(ast_call_callee(call)), "MapGet")) return 0;
+    const ASTNode *receiver = ast_call_argument(call, 0);
+    return receiver && receiver->type == AST_IDENTIFIER ?
+        ast_identifier_binding_syntax_id(receiver) : 0;
+}
+
 static bool intrinsic(const ASTNode *n, uint32_t expected)
 {
     uint32_t kind;
@@ -468,6 +484,7 @@ static bool local_reader(const MIRRoutine *r)
             const MIRInstruction *inst = &block->instructions[i];
             if (inst->defer_part_count || inst->has_collection_ownership_receipt) return false;
             if (inst->kind == MIR_INST_RETURN && !inst->expr0) continue;
+            if (is_read_statement(r, inst)) continue;
             if (inst->kind == MIR_INST_DEF && inst->ast && inst->ast->type == AST_LET_DECL &&
                 !ast_let_is_alias(inst->ast) && !ast_let_is_mutable(inst->ast) &&
                 local_expression(r, inst->expr0)) continue;
@@ -557,6 +574,21 @@ static void publish_returns(MIRRoutine *r)
     for (size_t i = 0; i < r->block_count; i++) {
         MIRBasicBlock *block = &r->blocks[i];
         if (!block->is_reachable) continue;
+        for (size_t j = 0; j < block->instruction_count; ++j) {
+            MIRInstruction *ret = &block->instructions[j];
+            uint32_t binding = mir_string_return_map_binding(r, ret);
+            if (!binding) continue;
+            for (size_t k = 0; k < block->instruction_count; ++k) {
+                const MIRInstruction *drop = &block->instructions[k];
+                const MIRResourceRuntimeRow *row = mir_collection_retirement_runtime_row(drop);
+                if (row && drop->binding_syntax_id == binding &&
+                    drop->collection_cleanup_target == SIZE_MAX &&
+                    !strcmp(row->call_shape, "owned_string_map_ptr_to_void")) {
+                    ret->string_detach_map_value = true;
+                    r->produces_string_receipt = true;
+                }
+            }
+        }
         block->string_receipt_field = transferred_field(r, block);
         if (block->string_receipt_field) r->produces_string_receipt = true;
         MIRBasicBlock *exit = forwarded_ok(r, block, true);

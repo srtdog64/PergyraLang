@@ -1,0 +1,13 @@
+func Select(owned: Bool) -> String {
+    var m: HashMap<Int, String> = MapNew();
+    MapSet(m, 1, "live");
+    if owned { return MapGet(m, 1); }
+    return "literal";
+}
+
+func Main() -> Void {
+    let first: String = Select(true);
+    let second: String = Select(false);
+    Log(first);
+    Log(second);
+}
