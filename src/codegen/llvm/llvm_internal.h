@@ -283,6 +283,7 @@ typedef struct
 
 typedef struct LLVMGenCtx
 {
+    struct LLVMStringOperands *string_operands;
     const MIRProgram *mir;  /* MIR-based emission support */
     MIRCollectionEffectEvidenceReceipt collection_effect_receipt;
     const PgyVerifiedProjectionPlanRow *projection_plan;

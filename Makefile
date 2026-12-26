@@ -773,6 +773,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_values.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_string_lifetime.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_routines.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_body_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_checked_calls.c \

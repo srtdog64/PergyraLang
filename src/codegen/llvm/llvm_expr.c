@@ -233,8 +233,60 @@ llvm_emit_captured_lambda(ASTNode *node, LLVMGenCtx *ctx)
     return clo_val;
 }
 
+/* A reader consumes the actual SSA operands evaluated by its emitter. Nested
+ * readers finish before publishing their own value to the enclosing frame. */
+typedef struct LLVMStringOperands {
+    const ASTNode *nodes[PGY_STRING_OPERANDS];
+    LLVMValueRef values[PGY_STRING_OPERANDS];
+} LLVMStringOperands;
+
+static LLVMValueRef llvm_emit_value(ASTNode *node, LLVMGenCtx *ctx);
+
 LLVMValueRef
 llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
+{
+    if (!ctx || !node || ctx->has_error) return NULL;
+    if (node->type != AST_BINARY && node->type != AST_CALL)
+        return llvm_emit_value(node, ctx);
+
+    const unsigned mask = ctx->mir
+        ? pgy_string_site(ctx->mir->string_lifetime, ast_node_stable_id(node))
+            & PGY_STRING_RELEASE_MASK : 0;
+    LLVMStringOperands *outer = ctx->string_operands;
+    LLVMStringOperands frame = {0};
+    if (mask) {
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++)
+            if (mask & (1u << i))
+                frame.nodes[i] = node->type == AST_CALL ? ast_call_argument(node, i)
+                    : i == 0 ? ast_binary_left(node) : ast_binary_right(node);
+        ctx->string_operands = &frame;
+    }
+    LLVMValueRef value = llvm_emit_value(node, ctx);
+    ctx->string_operands = outer;
+    if (ctx->has_error) return NULL;
+    if (mask) {
+        LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {
+            if (!(mask & (1u << i))) continue;
+            if (!release || !frame.values[i] ||
+                LLVMGetTypeKind(LLVMTypeOf(frame.values[i])) != LLVMPointerTypeKind)
+                return llvm_expression_error(ctx, node, "Missing String release operand");
+            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &frame.values[i], 1, "");
+        }
+    }
+    if (outer) {
+        for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {
+            if (outer->nodes[i] != node) continue;
+            if (outer->values[i])
+                return llvm_expression_error(ctx, node, "String operand evaluated twice");
+            outer->values[i] = value;
+        }
+    }
+    return value;
+}
+
+static LLVMValueRef
+llvm_emit_value(ASTNode *node, LLVMGenCtx *ctx)
 {
     if (ctx == NULL || node == NULL || ctx->has_error)
         return NULL;

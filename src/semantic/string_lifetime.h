@@ -1,0 +1,29 @@
+#ifndef PGY_STRING_LIFETIME_H
+#define PGY_STRING_LIFETIME_H
+
+#include "region_escape_fact.h"
+struct SemanticContext;
+
+/* Indexed by stable syntax id within a single checked program. The low bits
+ * name synchronous operand releases, never an obligation on a stored value.
+ * The registered String readers have String operands at ordinals 0..2. */
+enum {
+    PGY_STRING_OPERANDS = 3,
+    PGY_STRING_RELEASE_MASK = (1u << PGY_STRING_OPERANDS) - 1,
+    PGY_STRING_HEAP = 1u << 3,
+    PGY_STRING_VOID = 1u << 4
+};
+typedef struct {
+    uint8_t *sites;
+    size_t count;
+} PgyStringLifetime;
+
+static inline unsigned pgy_string_site(const PgyStringLifetime *facts, uint32_t id)
+{
+    return facts && id && id < facts->count ? facts->sites[id] : 0;
+}
+
+bool semantic_string_lifetime_collect(const struct SemanticContext *ctx,
+    const PgyRegionEscapeFact *regions, size_t count, PgyStringLifetime *out);
+
+#endif

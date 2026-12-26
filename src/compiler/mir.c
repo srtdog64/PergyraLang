@@ -174,6 +174,7 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         return NULL;
     }
     mir->call_handoff_ledger = &semantic->call_handoff_ledger;
+    mir->string_lifetime = &semantic->string_lifetime;
 
 #define MIR_COPY_AST_LIST(field, count_field) \
     do { \

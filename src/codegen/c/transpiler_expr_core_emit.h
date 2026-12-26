@@ -4,6 +4,9 @@
 #include "../transpiler.h"
 #include "transpiler_expr_core_builtins_emit.h"
 
+unsigned transpiler_string_releases(TranspilerCtx *ctx, const ASTNode *expr);
+char *transpiler_consume_string_operands(const ASTNode *expr, unsigned plan,
+    const char *operation, const char *const operands[]);
 char *emit_binary(ASTNode *expr, TranspilerCtx *ctx);
 char *transpiler_emit_scalar_operation(PgyTokenType op_type, const char *left_type,
     const char *right_type, const char *left, const char *right,

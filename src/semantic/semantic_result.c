@@ -111,6 +111,9 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
         semantic_error(ctx, ast,
             "Semantic region escape fact collection failed closed");
     }
+    if (!ctx->has_error && !semantic_string_lifetime_collect(ctx, region_escape_facts,
+            region_escape_fact_count, &result->string_lifetime))
+        semantic_error(ctx, ast, "Cannot publish String lifetime facts");
     if (timing) {
         t_legacy_slot = semantic_timing_now() - t_mark;
         fprintf(stderr,
@@ -328,6 +331,7 @@ semantic_result_destroy(SemanticResult *result)
         result->domain_projection_member_assignment_fact_count);
     free(result->loop_flow_summary_facts);
     free(result->loop_flow_state_facts);
+    free(result->string_lifetime.sites);
     semantic_region_escape_facts_free(result->region_escape_facts);
     /* Last: the IRs and the backend borrow Type* from here, and the driver
      * destroys them before this result. */
