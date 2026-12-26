@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Cross-module identity, forward references, and source visibility."""
 import json
+import os
+import subprocess
 from pathlib import Path
 import tempfile
 
-from imported_zone_authority import invoke, run
+from imported_zone_authority import ROOT, invoke, run
 
 
 def check(directory):
@@ -59,7 +61,49 @@ export func Test{name}() -> Int {{
         assert not (directory / "bad.json").exists()
 
 
+
+def check_implicit_pair(directory):
+    # Explicit private declarations in modules without an export modifier
+    # still own module-local identities, including same-spelling declarations.
+    for name, value, function in (("one", 1, "ReadOne"), ("two", 2, "ReadTwo")):
+        (directory / f"{name}.pgy").write_text(
+            "private subject Secret { let token: Int; }\n"
+            f"func {function}() -> Int {{ let s: Secret = Secret({value}); return s.token; }}\n", newline="\n"
+        )
+    main = directory / "both.pgy"
+    main.write_text('import "one.pgy"; import "two.pgy";\n'
+                    'func Main() -> Void { Log(ReadOne()); Log(ReadTwo()); }\n', newline="\n")
+    native = Path(os.environ.get("PGY_BIN", ROOT / "bin/pgy")).resolve()
+    native_ast = subprocess.run([native, "--native-pipeline", "--ast", main.name],
+                                cwd=directory, capture_output=True, text=True, timeout=60)
+    assert native_ast.returncode == 0, native_ast.stderr
+    assert [line.strip() for line in native_ast.stdout.splitlines()
+            if line.strip().startswith("Subject:")] == [
+                "Subject: __imp0_Secret", "Subject: __imp1_Secret"
+            ], native_ast.stdout
+    for backend in ("c", "llvm"):
+        binary = directory / f"implicit-native-{backend}.exe"
+        result = subprocess.run([native, "--native-pipeline", f"--backend={backend}",
+                                 main.name, "-o", binary.name], cwd=directory,
+                                capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0 and binary.is_file(), result.stderr
+        assert subprocess.check_output([binary], text=True, timeout=10) == "1\n2\n"
+
+    invoke(directory, "--emit-mir-json-verified", main.name, "-o", "implicit-pair.json")
+    decls = json.loads((directory / "implicit-pair.json").read_text())["decls"]
+    subjects = {row["source_module_path"]: row["name"] for row in decls
+                if row.get("nominal_kind") == "subject"}
+    assert subjects == {"one.pgy": "__imp0_Secret", "two.pgy": "__imp1_Secret"}, subjects
+    invoke(directory, "--emit-c-artifact-verified", main.name, "implicit-pair.c")
+    invoke(directory, "--emit-source-llvm-ir-verified", main.name, "-o", "implicit-pair.ll")
+    run(directory, "c", "implicit-pair.c", "1\n2\n")
+    run(directory, "llvm", "implicit-pair.ll", "1\n2\n")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         check(Path(temp))
+        pair = Path(temp) / "implicit-pair"
+        pair.mkdir()
+        check_implicit_pair(pair)
     print("private module binding PASS")
