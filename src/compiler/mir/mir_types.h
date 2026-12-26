@@ -261,6 +261,8 @@ typedef struct
     const ASTNode      **string_leaves;
     size_t               string_leaf_count, string_leaf_first;
     size_t               string_reuse_first, string_reuse_count;
+    const ASTNode       *stored_array_site;
+    size_t               stored_array_slot;
 } MIRInstruction;
 
 typedef struct
@@ -332,6 +334,7 @@ typedef struct
      * of the current synchronous match result on the consumer side. */
     const char      *string_receipt_field;
     bool             consumes_string_receipt;
+    bool             retires_stored_arrays;
     const char      *string_receipt_local;
     size_t           string_release_count;
 } MIRBasicBlock;
@@ -602,6 +605,8 @@ typedef struct
     bool               string_receipt_general;
     bool               uses_string_receipt;
     size_t             local_string_count;
+    MIRResourceRuntimeRow *stored_array_rows;
+    size_t             stored_array_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,
      * future liveness/DCE transforms).  Lifetime binds to the enclosing
      * MIRRoutine: initialised at construction, destroyed in mir_destroy().

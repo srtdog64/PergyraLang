@@ -449,6 +449,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     const MIRRoutine *saved_mir_routine = ctx->current_mir_routine;
     LLVMValueRef saved_receipt = ctx->string_receipt;
     LLVMValueRef *saved_locals = ctx->local_strings;
+    LLVMValueRef *saved_stored = ctx->stored_arrays;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
         llvm_lexical_registry_snapshot(ctx);
@@ -519,6 +520,24 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             ctx, llvm_find_host_decl_in_active_inventory(ctx, owner_name));
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
+    ctx->stored_arrays = NULL;
+    if (routine->stored_array_count) {
+        ctx->stored_arrays = pgy_arena_calloc(&ctx->scratch,
+            routine->stored_array_count * sizeof(*ctx->stored_arrays));
+        if (!ctx->stored_arrays) {
+            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate stored array receipts");
+            goto restore_state;
+        }
+        for (size_t i = 0; i < routine->stored_array_count; ++i) {
+            LLVMTypeRef type = pergyra_type_to_llvm(ctx, routine->stored_array_rows[i].abi_type_name);
+            if (!type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
+                llvm_set_mir_inventory_missing(ctx, "Missing stored array type");
+                goto restore_state;
+            }
+            ctx->stored_arrays[i] = LLVMBuildAlloca(ctx->builder, type, "stored.array");
+            LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->stored_arrays[i]);
+        }
+    }
     ctx->local_strings = NULL;
     if (routine->local_string_count) {
         ctx->local_strings = pgy_arena_calloc(&ctx->scratch,
@@ -680,6 +699,7 @@ restore_state:
     ctx->current_func_decl = saved_func_decl;
     ctx->current_mir_routine = saved_mir_routine;
     ctx->local_strings = saved_locals;
+    ctx->stored_arrays = saved_stored;
     ctx->string_receipt = saved_receipt;
     if (saved_bb != NULL)
         LLVMPositionBuilderAtEnd(ctx->builder, saved_bb);

@@ -417,11 +417,12 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
     if (mir_routine->produces_string_receipt)
         transpiler_string_result_signature(ctx->out, mir_routine,
             return_c_type, params_sig->data, true);
-    if (mir_routine->local_string_count)
-        codebuf_write(ctx->out, "    char *__pgy_local_strings[%zu] = {0};\n",
-            mir_routine->local_string_count);
-    if (mir_routine->uses_string_receipt)
-        codebuf_write(ctx->out, "    char *__pgy_read_string = NULL;\n");
+    if (!transpiler_local_release_storage(ctx, mir_routine)) {
+        free(header_decl);
+        codebuf_destroy(params_sig);
+        transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
+        return;
+    }
     free(header_decl);
     header_decl = NULL;
     codebuf_destroy(params_sig);

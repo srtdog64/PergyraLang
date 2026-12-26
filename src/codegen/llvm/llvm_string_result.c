@@ -100,6 +100,14 @@ bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
         LLVMValueRef fn = ctx->current_function;
         LLVMBuildStore(ctx->builder, text, LLVMGetParam(fn, LLVMCountParams(fn) - 1));
     }
+    if (block->retires_stored_arrays) {
+        const MIRRoutine *r = ctx->current_mir_routine;
+        for (size_t i = 0; i < r->stored_array_count; ++i) {
+            LLVMFuncEntry *release = llvm_lookup_function(ctx, r->stored_array_rows[i].runtime_fn);
+            if (!release || !ctx->stored_arrays) goto invalid;
+            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ctx->stored_arrays[i], 1, "");
+        }
+    }
     if (block->string_release_count) {
         LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
         if (!release || !ctx->local_strings ||

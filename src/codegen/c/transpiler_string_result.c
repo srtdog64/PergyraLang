@@ -2,6 +2,7 @@
 #include "../../compiler/mir/mir_string_result.h"
 #include "transpiler_context.h"
 #include "transpiler_format.h"
+#include "transpiler_type_require.h"
 
 /* Ordinary callers, including function values and exports, retain the public
  * ABI. A checked local reader or forwarder requests the private receipt. */
@@ -41,4 +42,23 @@ char *transpiler_string_result_call(TranspilerCtx *ctx,
             inst->string_receipt_slot - 1);
     return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s%s)",
         id, callee->param_count ? args : "", callee->param_count ? ", " : "", output);
+}
+
+bool transpiler_local_release_storage(TranspilerCtx *ctx, const MIRRoutine *routine)
+{
+    for (size_t i = 0; i < routine->stored_array_count; ++i) {
+        const MIRResourceRuntimeRow *row = &routine->stored_array_rows[i];
+        char type[256];
+        if (!transpiler_require_type_name_c_type_copy(ctx, row->abi_type_name,
+                "stored array", type, sizeof(type))) {
+            return false;
+        }
+        codebuf_write(ctx->out, "    %s __pgy_stored_array_%zu = {0};\n", type, i);
+    }
+    if (routine->local_string_count)
+        codebuf_write(ctx->out, "    char *__pgy_local_strings[%zu] = {0};\n",
+            routine->local_string_count);
+    if (routine->uses_string_receipt)
+        codebuf_write(ctx->out, "    char *__pgy_read_string = NULL;\n");
+    return true;
 }

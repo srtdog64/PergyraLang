@@ -1,6 +1,7 @@
 #include "mir_loop_collection_cleanup_shared.h"
 #include "mir_branch_collection_transitions_shared.h"
 #include "mir_resource_runtime_population.h"
+#include "mir_string_result.h"
 
 static bool uses_value(const MIRInstruction *inst, const char *value)
 {
@@ -120,8 +121,16 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
                         for (size_t a = 1; a < count; a++)
                             slice_birth |= inst->kind == MIR_INST_DEF &&
                                 inst->binding_syntax_id == views[a].binding;
+                        const ASTNode *stored_arg = v == 0 && e == 0 && mir_private_map_effect(r, inst) &&
+                            ast_call_arg_count(inst->expr0) == 3 ? ast_call_argument(inst->expr0, 2) : NULL;
+                        if (stored_arg && stored_arg->type == AST_CALL &&
+                            (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(stored_arg)) &
+                             PGY_STRING_INDEPENDENT_CLONE)) stored_arg = ast_call_argument(stored_arg, 0);
+                        bool stored = stored_arg && stored_arg->type == AST_IDENTIFIER &&
+                            ast_identifier_binding_syntax_id(stored_arg) == binding;
                         valid = consumers == 1 && (indexed || (v == 0 && e == 0 &&
-                            slice_birth && scalar_slice_origin(&g, root, binding)));
+                            slice_birth && scalar_slice_origin(&g, root, binding)) ||
+                            (stored && mir_local_value_reader(r)));
                     }
                 }
                 mir_json_expression_graph_dispose(&g);
@@ -147,6 +156,33 @@ static bool map_new(const MIRInstruction *def)
     return mir_checked_stdlib_call(def->expr0) && ast_call_arg_count(def->expr0) == 0 &&
         ast_identifier_name(ast_call_callee(def->expr0)) &&
         strcmp(ast_identifier_name(ast_call_callee(def->expr0)), "MapNew") == 0;
+}
+
+bool mir_private_map_birth(const MIRInstruction *def)
+{
+    return def && def->kind == MIR_INST_DEF && map_local_init(def) && map_new(def);
+}
+
+/* The caller still has to prove that no dependent value escapes. Never
+ * accept a store into a map parameter or one received through an alias. */
+bool mir_private_map_effect(const MIRRoutine *r, const MIRInstruction *inst)
+{
+    if (inst->kind != MIR_INST_STMT || inst->defer_part_count || !mir_checked_stdlib_call(inst->expr0))
+        return false;
+    const ASTNode *call = inst->expr0;
+    const char *name = ast_identifier_name(ast_call_callee(call));
+    if (!name || !((ast_call_arg_count(call) == 3 && !strcmp(name, "MapSet")) ||
+                   (ast_call_arg_count(call) == 2 && !strcmp(name, "MapRemove")))) return false;
+    const ASTNode *receiver = ast_call_argument(call, 0);
+    if (!receiver || receiver->type != AST_IDENTIFIER) return false;
+    size_t birth;
+    const MIRInstruction *def = unique_definition(r, ast_identifier_binding_syntax_id(receiver), &birth);
+    if (!mir_private_map_birth(def) || !def->result_name || !uses_value(inst, def->result_name))
+        return false;
+    /* An outer table can keep a previous iteration's value. A single
+     * instruction slot cannot discharge a loop-carried loan. */
+    if (r->loop_flow_summary_count) return false;
+    return true;
 }
 
 static const MIRRoutine *map_function(const MIRRoutine *r, const ASTNode *call, const char *type)

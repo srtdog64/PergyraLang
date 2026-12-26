@@ -42,9 +42,14 @@
 #include "transpiler_mir_local_binding.h"
 #include "../../compiler/mir/mir_string_result.h"
 
-static char *capture_string_leaf(TranspilerCtx *ctx, ASTNode *expr, char *value)
+static char *capture_owned_value(TranspilerCtx *ctx, ASTNode *expr, char *value)
 {
     const MIRInstruction *inst = ctx->active_mir_instruction;
+    if (value && inst && inst->stored_array_site == expr) {
+        char *copy = strdup_fmt("(__pgy_stored_array_%zu = (%s))", inst->stored_array_slot, value);
+        free(value);
+        return copy;
+    }
     size_t slot = mir_string_leaf_slot(inst, expr);
     if (!value || slot == SIZE_MAX) return value;
     const MIRRoutine *r = ctx->active_mir_routine;
@@ -298,13 +303,13 @@ emit_expression(ASTNode *node, TranspilerCtx *ctx)
     }
 
     case AST_BINARY:
-        return capture_string_leaf(ctx, node, emit_binary(node, ctx));
+        return capture_owned_value(ctx, node, emit_binary(node, ctx));
 
     case AST_UNARY:
         return emit_unary(node, ctx);
 
     case AST_CALL:
-        return capture_string_leaf(ctx, node, emit_call(node, ctx));
+        return capture_owned_value(ctx, node, emit_call(node, ctx));
 
     case AST_MEMBER_ACCESS: {
         ASTNode *member_object = ast_member_object(node);

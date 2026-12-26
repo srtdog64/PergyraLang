@@ -276,6 +276,13 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
         }
     }
     const MIRInstruction *inst = ctx->current_mir_instruction;
+    if (inst && inst->stored_array_site == node) {
+        if (!ctx->stored_arrays || !ctx->current_mir_routine ||
+            inst->stored_array_slot >= ctx->current_mir_routine->stored_array_count || !value ||
+            LLVMTypeOf(value) != LLVMGetAllocatedType(ctx->stored_arrays[inst->stored_array_slot]))
+            return llvm_expression_error(ctx, node, "Invalid stored array receipt");
+        LLVMBuildStore(ctx->builder, value, ctx->stored_arrays[inst->stored_array_slot]);
+    }
     size_t slot = mir_string_leaf_slot(inst, node);
     if (slot != SIZE_MAX) {
         const MIRRoutine *r = ctx->current_mir_routine;
