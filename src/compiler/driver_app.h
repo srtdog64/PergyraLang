@@ -98,6 +98,14 @@ typedef struct
     const PgyMachineLayerPhysicalManifest *machine_layer_physical_manifest;
 } DriverFlags;
 
+/* Explicit native text-wire test mode; not part of DriverFlags layout and
+ * never selected by ordinary JSON requests. */
+typedef enum {
+    DRIVER_MIR_WIRE_V1,
+    DRIVER_MIR_WIRE_MAP_STORAGE_BIRTH_V1
+} DriverMirWireMode;
+
+int  driver_run_pipeline_with_mir_wire_mode(const DriverFlags *flags, DriverMirWireMode mode);
 int  driver_run_pipeline(const DriverFlags *flags);
 int  driver_run_pipeline_timed(const DriverFlags *flags,
                                DriverPhaseTimings *timings);

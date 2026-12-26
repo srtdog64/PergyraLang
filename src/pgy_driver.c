@@ -31,7 +31,8 @@ typedef enum {
     DRIVER_OPTION_OPT_PROFILE,
     DRIVER_OPTION_DIAG_FORMAT,
     DRIVER_OPTION_RUNTIME,
-    DRIVER_OPTION_HIR_DUMP
+    DRIVER_OPTION_HIR_DUMP,
+    DRIVER_OPTION_TEST_MAP_STORAGE_BIRTH
 } DriverOptionKind;
 
 typedef struct
@@ -63,6 +64,7 @@ static const DriverOptionSpec k_driver_options[] = {
     { "--mir", DRIVER_OPTION_BOOL, offsetof(DriverFlags, dump_mir), true },
     { "--mir-json", DRIVER_OPTION_BOOL, offsetof(DriverFlags, dump_mir_json), true },
     { "--test-native-mir-json-oracle", DRIVER_OPTION_BOOL, offsetof(DriverFlags, test_native_mir_json_oracle), true },
+    { "--test-native-mir-json-map-storage-birth-oracle", DRIVER_OPTION_TEST_MAP_STORAGE_BIRTH, 0, 0 },
     { "--machine-manifest-json", DRIVER_OPTION_BOOL, offsetof(DriverFlags, dump_machine_manifest_json), true },
     { "--native-pipeline", DRIVER_OPTION_BOOL, offsetof(DriverFlags, native_pipeline), true },
     { "--opt=dev", DRIVER_OPTION_OPT_PROFILE, 0, PGY_OPT_DEV },
@@ -95,7 +97,7 @@ find_driver_option(const char *arg)
 }
 
 static void
-apply_driver_option(DriverFlags *f, const DriverOptionSpec *option)
+apply_driver_option(DriverFlags *f, const DriverOptionSpec *option, bool *map_birth_request)
 {
     if (f == NULL)
         return;
@@ -128,14 +130,22 @@ apply_driver_option(DriverFlags *f, const DriverOptionSpec *option)
         f->dump_hir = true;
         f->hir_dump_mode = (HIRDumpMode)option->value;
         break;
+    case DRIVER_OPTION_TEST_MAP_STORAGE_BIRTH:
+        if (map_birth_request == NULL)
+            f->invalid_args = true;
+        else
+            *map_birth_request = true;
+        break;
     }
 }
 
 static DriverFlags
-parse_args(int argc, char *argv[])
+parse_args(int argc, char *argv[], bool *map_birth_request)
 {
     DriverFlags f;
     memset(&f, 0, sizeof(f));
+    if (map_birth_request != NULL)
+        *map_birth_request = false;
 #ifdef PGY_LLVM_ENABLED
     f.backend = BACKEND_LLVM;
 #else
@@ -155,7 +165,7 @@ parse_args(int argc, char *argv[])
 
         option = find_driver_option(argv[i]);
         if (option != NULL) {
-            apply_driver_option(&f, option);
+            apply_driver_option(&f, option, map_birth_request);
         } else if (strncmp(argv[i], "--runtime=", 10) == 0) {
             fprintf(stderr,
                     "pgy: unknown runtime mode '%s' (expected --runtime=default or --runtime=none)\n",
@@ -191,9 +201,53 @@ parse_args(int argc, char *argv[])
     return f;
 }
 
+/* The explicit test-only extension is a separate request, not a default
+ * JSON mode. Recognize it before help, REPL or subcommand dispatch so mixed
+ * requests cannot silently choose another route. */
+static bool
+driver_map_birth_selector(const char *arg)
+{
+    const DriverOptionSpec *option = find_driver_option(arg);
+    return option != NULL && option->kind == DRIVER_OPTION_TEST_MAP_STORAGE_BIRTH;
+}
+
+static bool
+driver_map_birth_exact_args(int argc, char *argv[])
+{
+    if (argc != 3 || argv[1] == NULL || argv[2] == NULL)
+        return false;
+    bool first = driver_map_birth_selector(argv[1]);
+    bool second = driver_map_birth_selector(argv[2]);
+    if (first == second)
+        return false;
+    const char *source = first ? argv[2] : argv[1];
+    return source[0] != '\0' && source[0] != '-';
+}
+
+static int
+driver_run_map_birth_oracle(int argc, char *argv[])
+{
+    if (!driver_map_birth_exact_args(argc, argv)) {
+        fputs("pgy: --test-native-mir-json-map-storage-birth-oracle requires exactly one source path and no other options\n", stderr);
+        return 1;
+    }
+    bool selected = false;
+    DriverFlags flags = parse_args(argc, argv, &selected);
+    flags.dump_mir_json = true;
+    if (!selected || flags.invalid_args || !driver_self_host_mir_json_request_supported(&flags)) {
+        fputs("pgy: native MIR oracle options are outside the frozen test contract\n", stderr);
+        return 1;
+    }
+    return driver_run_pipeline_with_mir_wire_mode(&flags, DRIVER_MIR_WIRE_MAP_STORAGE_BIRTH_V1);
+}
+
 int
 main(int argc, char *argv[])
 {
+    for (int i = 1; i < argc; i++) {
+        if (driver_map_birth_selector(argv[i]))
+            return driver_run_map_birth_oracle(argc, argv);
+    }
     if (argc >= 2) {
         if (strcmp(argv[1], "--self-driver") == 0)
             return driver_run_self_host_command(argv[0], argc - 2, argv + 2);
@@ -233,7 +287,7 @@ main(int argc, char *argv[])
             return rc;
         }
     }
-    DriverFlags flags = parse_args(argc, argv);
+    DriverFlags flags = parse_args(argc, argv, NULL);
     if (flags.invalid_args) return driver_binary_output_refuse_invalid_args(&flags);
     if (flags.repl)
         return repl_run(argv[0]);

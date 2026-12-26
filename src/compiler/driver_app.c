@@ -5,6 +5,7 @@
 
 #include "driver_app.h"
 #include "driver_binary_output_owner.h"
+#include "driver_self_host_selection_owner.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@
 #include "dir.h"
 #include "rir.h"
 #include "mir.h"
+#include "mir/map-storage-birth-proof.h"
 #include "hir.h"
 #include "module_loader.h"
 #include "path_utils.h"
@@ -121,11 +123,23 @@ run_token_dump(const char *source, const char *path)
     return 0;
 }
 
+static int
+driver_run_pipeline_timed_with_mir_wire_mode(
+    const DriverFlags *flags, DriverPhaseTimings *timings, DriverMirWireMode mode);
+
 int
-driver_run_pipeline(const DriverFlags *flags)
+driver_run_pipeline_with_mir_wire_mode(const DriverFlags *flags, DriverMirWireMode mode)
 {
     DriverPhaseTimings timings;
     int exit_code;
+
+    if (mode != DRIVER_MIR_WIRE_V1 &&
+        (mode != DRIVER_MIR_WIRE_MAP_STORAGE_BIRTH_V1 ||
+         flags == NULL || flags->invalid_args || flags->report_copies || flags->native_pipeline ||
+         !driver_self_host_mir_json_request_supported(flags))) {
+        fputs("pgy: native MIR oracle options are outside the frozen test contract\n", stderr);
+        return 1;
+    }
 
     /* A refused compile must not leave the previous binary in place
      * (driver_binary_output_owner.c); requests with no binary are left alone. */
@@ -134,9 +148,9 @@ driver_run_pipeline(const DriverFlags *flags)
     /* One level up from PGY_DEBUG_MIR_TIMING: the pipeline must answer
      * "which phase did the time go to" without a debugger. */
     if (getenv("PGY_DEBUG_PIPELINE_TIMING") == NULL)
-        return driver_run_pipeline_timed(flags, NULL);
+        return driver_run_pipeline_timed_with_mir_wire_mode(flags, NULL, mode);
 
-    exit_code = driver_run_pipeline_timed(flags, &timings);
+    exit_code = driver_run_pipeline_timed_with_mir_wire_mode(flags, &timings, mode);
     fprintf(stderr,
             "[pipeline timing] module_load=%.3f semantic=%.3f hir=%.3f"
             " dir=%.3f dir_validate=%.3f rir=%.3f rir_enrich=%.3f"
@@ -153,7 +167,20 @@ driver_run_pipeline(const DriverFlags *flags)
 }
 
 int
+driver_run_pipeline(const DriverFlags *flags)
+{
+    return driver_run_pipeline_with_mir_wire_mode(flags, DRIVER_MIR_WIRE_V1);
+}
+
+int
 driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
+{
+    return driver_run_pipeline_timed_with_mir_wire_mode(flags, timings, DRIVER_MIR_WIRE_V1);
+}
+
+static int
+driver_run_pipeline_timed_with_mir_wire_mode(
+    const DriverFlags *flags, DriverPhaseTimings *timings, DriverMirWireMode mode)
 {
     ASTNode *ast = NULL;
     PgySourceModuleGraph *module_graph = NULL;
@@ -574,7 +601,14 @@ driver_run_pipeline_timed(const DriverFlags *flags, DriverPhaseTimings *timings)
     }
 
     if (flags->dump_mir_json) {
-        mir_dump_json(mir, stdout);
+        if (mode == DRIVER_MIR_WIRE_MAP_STORAGE_BIRTH_V1) {
+            if (!pgy_mir_dump_json_map_storage_birth_v1(mir, stdout)) {
+                fputs("pgy: exact map-storage birth proof unavailable for explicit text extension\n", stderr);
+                goto cleanup;
+            }
+        } else {
+            mir_dump_json(mir, stdout);
+        }
         exit_code = 0;
         goto cleanup;
     }
