@@ -31,6 +31,7 @@ static bool reads_only(const MIRRoutine *r, const ASTNode *node)
         switch (ast_binary_operator(node).type) {
         case TOKEN_EQUAL: case TOKEN_NOT_EQUAL:
         case TOKEN_AND: case TOKEN_OR: case TOKEN_PLUS:
+        case TOKEN_LESS: case TOKEN_LESS_EQUAL: case TOKEN_GREATER: case TOKEN_GREATER_EQUAL:
             return reads_only(r, ast_binary_left(node)) && reads_only(r, ast_binary_right(node));
         default:
             return false;
@@ -95,66 +96,106 @@ static bool is_read_statement(const MIRRoutine *r, const MIRInstruction *inst)
 {
     const ASTNode *call = inst->expr0;
     uint32_t kind;
-    return inst->kind == MIR_INST_STMT && call && call->type == AST_CALL &&
-        ast_call_semantic_callee_builtin_kind(call, &kind) &&
+    if (inst->kind != MIR_INST_STMT || !call || call->type != AST_CALL ||
+        inst->defer_part_count) return false;
+    if (site(r, call) & PGY_STRING_COPY_INPUT)
+        return ast_call_arg_count(call) == 2 &&
+            ast_call_argument(call, 0)->type == AST_IDENTIFIER &&
+            reads_only(r, ast_call_argument(call, 1));
+    return ast_call_semantic_callee_builtin_kind(call, &kind) &&
         (kind == BUILTIN_LOG || kind == BUILTIN_PRINT || kind == BUILTIN_LOG_RAW) &&
         ast_call_arg_count(call) == 1 && reads_only(r, ast_call_argument(call, 0));
 }
 
-static bool final_reads(const MIRRoutine *r, const MIRBasicBlock *block)
+static bool scalar_read(const MIRRoutine *r, const ASTNode *expr)
 {
-    if (block->predecessor_count != 1 || block->has_succ_false ||
-        !block->instruction_count || block->is_cleanup) return false;
-    for (size_t i = 0; i < block->instruction_count; i++) {
-        const MIRInstruction *inst = &block->instructions[i];
-        if (inst->kind == MIR_INST_RETURN)
-            return i + 1 == block->instruction_count &&
-                (!inst->expr0 || ((site(r, inst->expr0) & PGY_STRING_SCALAR) &&
-                    reads_only(r, inst->expr0)));
-        if (!is_read_statement(r, inst)) return false;
-    }
-    if (!block->has_succ_true || block->succ_true >= r->block_count) return false;
-    const MIRBasicBlock *exit = &r->blocks[block->succ_true];
-    return exit->instruction_count == 1 && exit->instructions[0].kind == MIR_INST_RETURN &&
-           !exit->instructions[0].expr0;
+    return (site(r, expr) & PGY_STRING_SCALAR) && reads_only(r, expr);
 }
 
-/* Only the ephemeral match subject, with one unguarded Ok and Err test.
- * A binding, forwarding arm, guard, storing call, or extra use stays outside
- * this contract. No spelling of a generated subject participates. */
-static MIRBasicBlock *last_match_read(MIRRoutine *r, const MIRInstruction *def)
+/* In a non-returning arm, require one exit to the match continuation.
+ * Admit only forward edges and joins whose inputs are all in this arm.
+ * A loop, store of the payload, deferred use or unknown call cannot borrow
+ * this receipt. Block numbering is only a topological bound: every edge
+ * and predecessor is checked against the actual CFG. */
+static MIRBasicBlock *last_read(MIRRoutine *r, size_t first, size_t join)
+{
+    if (first >= r->block_count || r->blocks[first].predecessor_count != 1)
+        return NULL;
+    size_t end = first;
+    for (size_t i = first; i <= end; i++) {
+        MIRBasicBlock *b = &r->blocks[i];
+        if (!b->is_reachable || b->is_cleanup || b->is_pin_region ||
+            b->has_cleanup_succ || b->has_rollback_succ || b->has_invalidation_succ)
+            return NULL;
+        if (i > first) {
+            if (!b->predecessor_count) return NULL;
+            for (size_t p = 0; p < b->predecessor_count; p++)
+                if (b->predecessors[p] < first || b->predecessors[p] >= i) return NULL;
+        }
+        for (size_t j = 0; j < b->instruction_count; j++) {
+            const MIRInstruction *inst = &b->instructions[j];
+            if (inst->kind == MIR_INST_RETURN)
+                return i == first && i == end && j + 1 == b->instruction_count &&
+                    (!inst->expr0 || scalar_read(r, inst->expr0)) ? b : NULL;
+            if (inst->kind == MIR_INST_DEF && scalar_read(r, inst->expr0)) continue;
+            if (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_EXPR &&
+                j + 1 == b->instruction_count && scalar_read(r, inst->expr0)) continue;
+            if (!is_read_statement(r, inst)) return NULL;
+        }
+        if (!b->has_succ_true || b->succ_true >= r->block_count) return NULL;
+        if (b->succ_true == join)
+            return i == end && !b->has_succ_false ? b : NULL;
+        if (b->succ_true <= i) return NULL;
+        if (b->succ_true > end) end = b->succ_true;
+        if (b->has_succ_false) {
+            if (b->succ_false <= i || b->succ_false == join ||
+                b->succ_false >= r->block_count) return NULL;
+            if (b->succ_false > end) end = b->succ_false;
+        }
+    }
+    return NULL;
+}
+
+/* A synthesized subject is evaluated exactly once. Follow the two tests
+ * in dispatch order, using the checked family before interpreting variants. */
+static MIRBasicBlock *last_match_read(MIRRoutine *r, const MIRInstruction *def,
+    const MIRBasicBlock *dispatch, PgyMatchSubjectFamily family)
 {
     if (!def->ast || def->ast->type != AST_LET_DECL ||
         !def->ast->data.let_decl.is_match_subject || !def->result_name) return NULL;
     int index = mir_find_value_summary(r, def->result_name);
     if (index < 0 || r->value_summaries[index].used_by_phi ||
         r->value_summaries[index].use_count != 2) return NULL;
-    MIRBasicBlock *ok = NULL;
-    bool err = false;
-    for (size_t i = 0; i < r->block_count; i++) {
-        MIRBasicBlock *b = &r->blocks[i];
-        if (!b->is_reachable || !b->instruction_count) continue;
-        const MIRInstruction *test = &b->instructions[b->instruction_count - 1];
+    size_t success = SIZE_MAX;
+    bool failure = false;
+    for (unsigned i = 0; i < 2; i++) {
+        if (!dispatch->is_reachable || !dispatch->instruction_count ||
+            !dispatch->has_succ_true || !dispatch->has_succ_false ||
+            dispatch->succ_true >= r->block_count || dispatch->succ_false >= r->block_count)
+            return NULL;
+        const MIRInstruction *test = &dispatch->instructions[dispatch->instruction_count - 1];
         if (test->kind != MIR_INST_BRANCH || test->branch_shape != MIR_BRANCH_MATCH_CASE ||
-            test->match_subject_family != PGY_MATCH_SUBJECT_RESULT ||
-            test->use_count != 1 || strcmp(test->uses[0], def->result_name) != 0 ||
-            test->match_case_guard || mir_instruction_match_pattern_count(test) != 1 ||
-            !b->has_succ_true || b->succ_true >= r->block_count) continue;
+            test->match_subject_family != (int)family || test->use_count != 1 ||
+            strcmp(test->uses[0], def->result_name) != 0 || test->match_case_guard ||
+            mir_instruction_match_pattern_count(test) != 1) return NULL;
         const ASTNode *pattern = mir_instruction_match_pattern_at(test, 0);
-        if (!pattern || pattern->type != AST_CALL) return NULL;
-        const ASTNode *target = ast_call_callee(pattern);
+        if (!pattern) return NULL;
+        const ASTNode *target = pattern->type == AST_CALL ? ast_call_callee(pattern) : pattern;
         if (!target || target->type != AST_IDENTIFIER) return NULL;
         PgyMatchVariantKind kind = pgy_match_variant_lookup(ast_identifier_name(target));
-        if (kind == PGY_MATCH_VARIANT_ERR) err = true;
-        if (kind == PGY_MATCH_VARIANT_OK) {
+        if (kind == (family == PGY_MATCH_SUBJECT_RESULT
+                ? PGY_MATCH_VARIANT_ERR : PGY_MATCH_VARIANT_NONE_CTOR)) failure = true;
+        if (kind == (family == PGY_MATCH_SUBJECT_RESULT
+                ? PGY_MATCH_VARIANT_OK : PGY_MATCH_VARIANT_SOME)) {
             const MIRMatchBindingTypeFact *binding =
                 mir_routine_match_binding_type_fact(r, test->source_stable_id, 0);
             if (!binding || !binding->binding_syntax_id || binding->binding_count != 1)
                 return NULL;
-            ok = &r->blocks[b->succ_true];
+            success = dispatch->succ_true;
         }
+        dispatch = &r->blocks[dispatch->succ_false];
     }
-    return err && ok && final_reads(r, ok) ? ok : NULL;
+    return failure && success != SIZE_MAX ? last_read(r, success, dispatch->id) : NULL;
 }
 
 static bool plain_function(const MIRRoutine *r)
@@ -196,19 +237,25 @@ void mir_plan_string_result_releases(MIRProgram *program)
             MIRInstruction *def = &b->instructions[b->instruction_count - 2];
             const MIRInstruction *branch = &b->instructions[b->instruction_count - 1];
             if (def->kind != MIR_INST_DEF || !def->expr0 || def->expr0->type != AST_CALL ||
-                branch->kind != MIR_INST_BRANCH || branch->branch_shape != MIR_BRANCH_MATCH_CASE ||
-                branch->match_subject_family != PGY_MATCH_SUBJECT_RESULT)
+                branch->kind != MIR_INST_BRANCH || branch->branch_shape != MIR_BRANCH_MATCH_CASE)
                 continue;
-            uint32_t id = ast_call_semantic_callee_decl_id(def->expr0);
-            if (!id || ast_call_semantic_callee_value_binding_id(def->expr0)) continue;
-            MIRBasicBlock *last = last_match_read(r, def);
+            bool option = branch->match_subject_family == PGY_MATCH_SUBJECT_OPTION &&
+                (site(r, def->expr0) & PGY_STRING_OPTION_HEAP);
+            if (!option && branch->match_subject_family != PGY_MATCH_SUBJECT_RESULT) continue;
+            MIRBasicBlock *last = last_match_read(r, def, b, branch->match_subject_family);
             if (!last) continue;
-            MIRRoutineSourceLookup found =
-                mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
-            if (found.status != MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE) continue;
-            MIRRoutine *callee = &program->routines[found.routine - program->routines];
-            if (!publish_returns(callee)) continue;
-            def->string_receipt_callee = id;
+            if (option) {
+                def->string_receipt_option = true;
+            } else {
+                uint32_t id = ast_call_semantic_callee_decl_id(def->expr0);
+                if (!id || ast_call_semantic_callee_value_binding_id(def->expr0)) continue;
+                MIRRoutineSourceLookup found =
+                    mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
+                if (found.status != MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE) continue;
+                MIRRoutine *callee = &program->routines[found.routine - program->routines];
+                if (!publish_returns(callee)) continue;
+                def->string_receipt_callee = id;
+            }
             r->uses_string_receipt = true;
             last->consumes_string_receipt = true;
         }

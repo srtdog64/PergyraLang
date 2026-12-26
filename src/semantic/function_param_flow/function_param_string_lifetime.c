@@ -75,6 +75,18 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
                 pgy_match_variant_lookup(row->target_name) == PGY_MATCH_VARIANT_OK &&
                 publication_result_current(ctx, expr))
                 out->sites[i] |= PGY_STRING_RESULT_OK;
+            if (row->stdlib && !row->declaration && !row->value_binding &&
+                row->target_name && strcmp(row->target_name, "CharFromCode") == 0 &&
+                row->argument_count == 1 && row->value_type &&
+                row->value_type->kind == TYPE_KIND_CONSTRUCTED &&
+                row->value_type->data.constructed.constructor == TYPE_OPTION &&
+                row->value_type->data.constructed.arg_count == 1 &&
+                row->value_type->data.constructed.args[0] == TYPE_STRING &&
+                publication_result_current(ctx, expr))
+                out->sites[i] |= PGY_STRING_OPTION_HEAP;
+            if (row->builtin == BUILTIN_TEXT_BUILDER_APPEND &&
+                semantic_param_publication_string_argument_read_only(ctx, expr, 1))
+                out->sites[i] |= PGY_STRING_COPY_INPUT;
             if (row->nominal_result && row->nominal_result->is_struct &&
                 semantic_param_publication_nominal_result_complete(ctx, expr)) {
                 /* A single String and storage-free siblings: one release

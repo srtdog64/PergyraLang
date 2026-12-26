@@ -27,9 +27,16 @@ for backend in c llvm; do
         host=()
         if [[ "$case" = match ]]; then
             fixture=tests/ownership/temporary_string_result.pgy
-            host=(-DFORWARD="$forward" tests/ownership/temporary_string_forward.c)
+            host=(-DFORWARD="$forward" -DFORWARD_SCALAR="${forward}Scalar"
+                  tests/ownership/temporary_string_forward.c)
         fi
         "$pgy" "$fixture" --native-pipeline "--backend=$backend" "--emit-$backend" -o "$input"
+        if [[ "$backend" = llvm ]]; then
+            # Clang adds ASan attributes to C functions, but not to supplied IR.
+            opt -passes=forceattrs,verify -force-attribute=sanitize_address \
+                -S "$input" -o "$work/$case.asan.ll"
+            input="$work/$case.asan.ll"
+        fi
         clang "${flags[@]}" "$input" "${host[@]}" "${runtime[@]}" -lm -o "$work/$case-$backend"
         timeout 15 "$work/$case-$backend" >"$work/$case-$backend.out"
         cmp "$work/$case.expected" "$work/$case-$backend.out"

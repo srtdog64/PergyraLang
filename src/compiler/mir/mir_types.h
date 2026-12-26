@@ -252,6 +252,7 @@ typedef struct
     bool                 machine_layer_live_lease_required;
     /* A direct call whose terminal match consumes the fresh String, if any. */
     uint32_t             string_receipt_callee;
+    bool                 string_receipt_option;
 } MIRInstruction;
 
 typedef struct

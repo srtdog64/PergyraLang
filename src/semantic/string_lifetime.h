@@ -15,7 +15,9 @@ enum {
     PGY_STRING_RESULT_OK = 1u << 5,
     PGY_STRING_RECORD = 1u << 6,
     PGY_STRING_SCALAR = 1u << 7,
-    PGY_STRING_VALUE = 1u << 8
+    PGY_STRING_VALUE = 1u << 8,
+    PGY_STRING_OPTION_HEAP = 1u << 9,
+    PGY_STRING_COPY_INPUT = 1u << 10
 };
 typedef struct {
     uint16_t *sites;

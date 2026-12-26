@@ -21,6 +21,38 @@ export func Forward(source: String, mode: Int) -> String {
         case Ok(row): return row.value;
     }
 }
+// An escaping Some payload must survive its match and the function return.
+export func ForwardScalar(code: Int) -> String {
+    match CharFromCode(code) {
+        case Some(text): return text;
+        case None: return "";
+    }
+}
+func CheckScalars() -> Void {
+    let output: TextBuilder = TextBuilderNew(16);
+    let mut count: Int = 0;
+    let mut valid: Bool = true;
+    let mut i: Int = 0;
+    while i < 4 {
+        let mut code: Int = 65;
+        if i == 1 { code = 128512; }
+        if i == 3 { code = 55296; }
+        match CharFromCode(code) {
+            case None: valid = false;
+            case Some(text):
+                count = count + StringLength(text);
+                if count <= 5 { TextBuilderAppend(output, text); }
+        }
+        i = i + 1;
+    }
+    if valid || count != 6 { Exit(6); }
+    let allocator: Allocator = AllocatorResult();
+    let result: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    if result != "A😀" { Exit(7); }
+    let owned: Array<String> = [result];
+    ArrayDropOwnedStrings(owned);
+}
 func PrintThenReturn() -> Void {
     match Select("abc", 3) {
         case Err(_): Exit(8);
@@ -39,6 +71,7 @@ func Main() -> Void {
         if !Verify(labels[0], 2, "constant") { Exit(5); }
         n = n + 1;
     }
+    CheckScalars();
     CheckForward();
     PrintThenReturn();
     Log(labels[0]);
