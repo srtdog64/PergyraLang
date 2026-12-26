@@ -14,6 +14,8 @@ printf 'bc\nabc\n' >"$work/match.expected"
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
 printf 'NESTED PASS iterations=1000\n' >"$work/nested.expected"
+printf 'first\n77\n' >"$work/local-indexed.expected"
+printf 'first\n77\n' >"$work/inout-indexed.expected"
 for backend in c llvm; do
     suffix=c
     runtime=()
@@ -23,12 +25,16 @@ for backend in c llvm; do
         runtime=("$work/runtime.o")
         forward=Forward
     fi
-    for case in operands match nested; do
+    for case in operands match nested local-indexed inout-indexed; do
         input="$work/$case.$suffix"
         fixture=tests/ownership/temporary_string.pgy
         host=()
         if [[ "$case" = nested ]]; then
             fixture=tests/ownership/nested_string_result.pgy
+        elif [[ "$case" = local-indexed ]]; then
+            fixture=tests/self_hosted/parity/fixture/loop_local_collection_cleanup_indexed_clone.pgy
+        elif [[ "$case" = inout-indexed ]]; then
+            fixture=tests/cases/inout_formal_element_store/constructor_argument_then_set_copied_valid.pgy
         elif [[ "$case" = match ]]; then
             fixture=tests/ownership/temporary_string_result.pgy
             host=(-DFORWARD="$forward" -DFORWARD_SCALAR="${forward}Scalar"

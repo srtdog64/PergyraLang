@@ -1,4 +1,6 @@
 #include "mir_string_result.h"
+#include "../hir/hir_cfg.h"
+#include "../../semantic/builtin_kind.h"
 #include "../../parser/ast_api.h"
 #include "mir_source_local_type_shape.h"
 #include "mir_program_fact_validate.h"
@@ -348,4 +350,146 @@ bool mir_scalar_loop_join(const MIRRoutine *r, const MIRInstruction *join)
             scalar = true;
         }
     return scalar;
+}
+
+/* Partial lifetime plans must not infer independence from an incomplete
+ * SSA census: the use walker deliberately leaves unmodelled AST forms alone.
+ * This is an optimization gate, never a source-language admission rule. */
+static bool partial_expression_known(const MIRRoutine *r, const ASTNode *n, unsigned depth)
+{
+    if (!n || depth > 64) return false;
+    ++depth;
+    switch (n->type) {
+    case AST_IDENTIFIER: case AST_NUMBER: case AST_STRING: case AST_BOOLEAN:
+        return true;
+    case AST_BINARY:
+        return partial_expression_known(r, ast_binary_left(n), depth) &&
+            partial_expression_known(r, ast_binary_right(n), depth);
+    case AST_UNARY: return partial_expression_known(r, ast_unary_operand(n), depth);
+    case AST_MEMBER_ACCESS: return partial_expression_known(r, ast_member_object(n), depth);
+    case AST_ARRAY_ACCESS:
+        return partial_expression_known(r, ast_array_access_array(n), depth) &&
+            partial_expression_known(r, ast_array_access_index(n), depth);
+    case AST_ARRAY_LITERAL:
+        for (size_t i = 0; i < ast_array_literal_count(n); ++i)
+            if (!partial_expression_known(r, ast_array_literal_element(n, i), depth)) return false;
+        return true;
+    case AST_TUPLE_LITERAL:
+        for (size_t i = 0; i < ast_tuple_literal_count(n); ++i)
+            if (!partial_expression_known(r, ast_tuple_literal_element(n, i), depth)) return false;
+        return true;
+    case AST_MAP_LITERAL:
+        for (size_t i = 0; i < ast_map_literal_count(n); ++i)
+            if (!partial_expression_known(r, ast_map_literal_key(n, i), depth) ||
+                !partial_expression_known(r, ast_map_literal_value(n, i), depth)) return false;
+        return true;
+    case AST_CAST: return partial_expression_known(r, ast_cast_operand(n), depth);
+    case AST_TYPE_TEST: return partial_expression_known(r, ast_type_test_operand(n), depth);
+    case AST_CALL: {
+        const ASTNode *target = ast_call_callee(n);
+        uint32_t builtin;
+        if (!target || target->type != AST_IDENTIFIER ||
+            ast_call_semantic_callee_value_binding_id(n) ||
+            (!(pgy_string_site(r->program->string_lifetime, ast_node_stable_id(n)) & PGY_STRING_VALUE_CONSTRUCTION) &&
+             !mir_checked_stdlib_call(n) &&
+             !(ast_call_semantic_callee_builtin_kind(n, &builtin) &&
+               builtin != BUILTIN_NOT_BUILTIN && !ast_call_semantic_callee_decl_id(n)))) return false;
+        for (size_t i = 0; i < ast_call_arg_count(n); ++i)
+            if (ast_call_argument_name(n, i) ||
+                !partial_expression_known(r, ast_call_argument(n, i), depth)) return false;
+        return true;
+    }
+    default: return false;
+    }
+}
+
+bool mir_string_partial_roots_closed(const MIRRoutine *r, uint32_t binding)
+{
+    if (!r || !r->has_use_def_summary || !r->hir_routine || !r->hir_routine->has_cfg ||
+        !binding || r->instruction_count > 4096) return false;
+    bool checked_cleanup = false;
+    for (size_t b = 0; b < r->block_count; ++b) {
+        const MIRBasicBlock *block = &r->blocks[b];
+        if (!block->is_reachable) continue;
+        if (block->is_cleanup || block->is_pin_region || block->has_cleanup_succ ||
+            block->has_rollback_succ || block->has_invalidation_succ) return false;
+        for (size_t i = 0; i < block->instruction_count; ++i) {
+            const MIRInstruction *inst = &block->instructions[i];
+            /* DEFs carry source-emission facts for exact lexical
+             * declarations/assignments; no other fallback is admitted. */
+            if (inst->defer_part_count ||
+                (inst->kind != MIR_INST_DEF && (inst->requires_source_statement_emit ||
+                                                inst->requires_source_local_decl_emit)) ||
+                inst->requires_source_branch_emit || inst->requires_channel_receive_statement_emit ||
+                inst->requires_select_receive_statement_emit ||
+                (inst->use_count && !inst->uses)) return false;
+            for (size_t k = 0; k < inst->use_count; ++k)
+                if (!inst->uses[k]) return false;
+            switch (inst->kind) {
+            case MIR_INST_PHI:
+                if (inst->ast || inst->expr0 || inst->expr1) return false;
+                continue;
+            case MIR_INST_CLEANUP_EDGE:
+                /* Kind 1/2 are String retirements, not scalar ABI rows.
+                 * Revalidate the existing collection owner; do not infer
+                 * retirement from its instruction name or a kind alone. */
+                if (inst->collection_cleanup_kind < 1 || inst->collection_cleanup_kind > 3 ||
+                    !inst->binding_syntax_id || inst->binding_syntax_id == binding ||
+                    (inst->collection_cleanup_target != SIZE_MAX &&
+                     inst->collection_cleanup_target >= r->block_count) ||
+                    inst->ast || inst->expr0 || inst->expr1 || inst->has_collection_ownership_receipt ||
+                    inst->use_count != 1 || !inst->arg0 || strcmp(inst->arg0, inst->uses[0]) ||
+                    (inst->collection_cleanup_kind == 3
+                        ? !mir_collection_retirement_runtime_row(inst)
+                        : inst->resource_runtime_fact_present)) return false;
+                if (!checked_cleanup) {
+                    if (!mir_validate_loop_collection_cleanup(r, NULL)) return false;
+                    checked_cleanup = true;
+                }
+                continue;
+            case MIR_INST_DEF:
+                if (!inst->ast || !inst->expr0 || !inst->binding_syntax_id ||
+                    !inst->requires_source_statement_emit) return false;
+                if (inst->ast->type == AST_LET_DECL) {
+                    if (!inst->requires_source_local_decl_emit ||
+                        ast_let_initializer(inst->ast) != inst->expr0 ||
+                        ast_let_type(inst->ast) != inst->expr1 ||
+                        ast_node_stable_id(inst->ast) != inst->binding_syntax_id ||
+                        ast_let_is_alias(inst->ast)) return false;
+                } else if (inst->ast->type == AST_ASSIGNMENT) {
+                    if (inst->requires_source_local_decl_emit ||
+                        ast_assignment_operation(inst->ast) != AST_ASSIGN_SET ||
+                        ast_assignment_value(inst->ast) != inst->expr0 ||
+                        ast_assignment_target(inst->ast) != inst->expr1 || !inst->expr1 ||
+                        inst->expr1->type != AST_IDENTIFIER ||
+                        ast_identifier_binding_syntax_id(inst->expr1) != inst->binding_syntax_id)
+                        return false;
+                } else return false;
+                break;
+            case MIR_INST_STMT:
+                if (!inst->expr0 || inst->expr0->type != AST_CALL ||
+                    inst->ast != inst->expr0) return false;
+                break;
+            case MIR_INST_BRANCH:
+                if (inst->branch_shape != MIR_BRANCH_EXPR || inst->match_case_guard ||
+                    !inst->has_source_terminator_kind || inst->source_terminator_kind != HIR_BLOCK_BRANCH ||
+                    !inst->expr0 || inst->ast != inst->expr0 || inst->expr1 ||
+                    inst->source_terminator_has_value) return false;
+                break;
+            case MIR_INST_RETURN:
+                if (!inst->has_source_terminator_kind || inst->source_terminator_kind != HIR_BLOCK_RETURN ||
+                    inst->ast != inst->expr0 || inst->expr1 ||
+                    inst->source_terminator_has_value != (inst->expr0 != NULL)) return false;
+                break;
+            default: return false;
+            }
+            ASTNode *roots[2];
+            bool summary = false;
+            if (!mir_instruction_executable_roots(r, inst, roots, &summary, NULL) || summary)
+                return false;
+            for (size_t k = 0; k < 2; ++k)
+                if (roots[k] && !partial_expression_known(r, roots[k], 0)) return false;
+        }
+    }
+    return true;
 }
