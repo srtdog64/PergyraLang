@@ -2,6 +2,7 @@
 #define PGY_LLVM_STRING_RESULT_H
 #include "llvm_internal.h"
 
+bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine, LLVMValueRef fn);
 void llvm_string_result_declare(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMTypeRef ret, LLVMTypeRef *params, unsigned count);
 LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,

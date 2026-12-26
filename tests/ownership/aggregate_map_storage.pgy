@@ -48,7 +48,22 @@ func CheckLabels() -> Bool {
     MapRemove(rows, 1);
     return saved[0] == "ab" && saved[1] == "cd";
 }
+func Growth() -> Void {
+    var rows: HashMap<Int, Entry> = MapNew();
+    var i: Int = 0;
+    while i < 1000 {
+        MapSet(rows, i, Entry("a" + ToString(i)));
+        i = i + 1;
+    }
+    let first: Entry = MapGet(rows, 0);
+    MapRemove(rows, 0);
+    MapSet(rows, 1, Entry("again" + "!"));
+    let last: Entry = MapGet(rows, 999);
+    if first.text != "a0" || last.text != "a999" { Exit(11); }
+}
+
 func Main() -> Void {
+    Growth();
     var i: Int = 0;
     while i < 1000 {
         if !CheckPayload(i < 500) || !CheckArrays(i < 500) || !CheckLabels() { Exit(10); }

@@ -11,6 +11,8 @@ bool mir_plan_stored_array(MIRRoutine *r, MIRInstruction *inst, const ASTNode *r
 const MIRInstruction *mir_immediate_return_binding(const MIRRoutine *r, const MIRInstruction *ret);
 const ASTNode *mir_nested_receipt_call(const MIRRoutine *r, const MIRInstruction *ret);
 size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos);
+bool mir_scalar_loop_join(const MIRRoutine *r, const MIRInstruction *join);
+bool mir_string_local_carrier(const MIRRoutine *r, uint32_t binding);
 bool mir_local_value_reader(const MIRRoutine *r);
 bool mir_string_clone_leaves(const MIRProgram *program, const char *type, size_t depth, size_t *count);
 size_t mir_string_leaf_slot(const MIRInstruction *inst, const ASTNode *node);

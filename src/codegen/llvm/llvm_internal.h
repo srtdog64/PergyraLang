@@ -287,6 +287,7 @@ typedef struct LLVMGenCtx
     LLVMValueRef string_receipt;
     LLVMValueRef *local_strings;
     LLVMValueRef *stored_arrays;
+    LLVMValueRef carried_strings;
     const MIRProgram *mir;  /* MIR-based emission support */
     MIRCollectionEffectEvidenceReceipt collection_effect_receipt;
     const PgyVerifiedProjectionPlanRow *projection_plan;

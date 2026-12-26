@@ -55,6 +55,8 @@ bool transpiler_local_release_storage(TranspilerCtx *ctx, const MIRRoutine *rout
         }
         codebuf_write(ctx->out, "    %s __pgy_stored_array_%zu = {0};\n", type, i);
     }
+    if (routine->retains_loop_strings)
+        codebuf_write(ctx->out, "    PgyArray_String __pgy_carried = {0};\n");
     if (routine->local_string_count)
         codebuf_write(ctx->out, "    char *__pgy_local_strings[%zu] = {0};\n",
             routine->local_string_count);

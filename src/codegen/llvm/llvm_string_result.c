@@ -1,7 +1,66 @@
 #ifdef PGY_LLVM_ENABLED
 #include "llvm_string_result.h"
+#include "llvm_backend_type_map_internal.h"
 #include "../../compiler/mir/mir_string_result.h"
 #include "../codegen_match_variant_policy.h"
+
+bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine, LLVMValueRef fn)
+{
+    ctx->carried_strings = NULL;
+    if (routine->retains_loop_strings) {
+        LLVMTypeRef type = pergyra_type_to_llvm(ctx, "Array<String>");
+        if (!type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
+            llvm_set_mir_inventory_missing(ctx, "Missing loop String storage type");
+            return false;
+        }
+        ctx->carried_strings = LLVMBuildAlloca(ctx->builder, type, "carried.strings");
+        LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->carried_strings);
+    }
+    ctx->stored_arrays = NULL;
+    if (routine->stored_array_count) {
+        ctx->stored_arrays = pgy_arena_calloc(&ctx->scratch,
+            routine->stored_array_count * sizeof(*ctx->stored_arrays));
+        if (!ctx->stored_arrays) {
+            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate stored array receipts");
+            return false;
+        }
+        for (size_t i = 0; i < routine->stored_array_count; ++i) {
+            LLVMTypeRef type = pergyra_type_to_llvm(ctx, routine->stored_array_rows[i].abi_type_name);
+            if (!type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
+                llvm_set_mir_inventory_missing(ctx, "Missing stored array type");
+                return false;
+            }
+            ctx->stored_arrays[i] = LLVMBuildAlloca(ctx->builder, type, "stored.array");
+            LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->stored_arrays[i]);
+        }
+    }
+    ctx->local_strings = NULL;
+    if (routine->local_string_count) {
+        ctx->local_strings = pgy_arena_calloc(&ctx->scratch,
+            routine->local_string_count * sizeof(*ctx->local_strings));
+        if (!ctx->local_strings) {
+            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate local String receipts");
+            return false;
+        }
+        LLVMValueRef slots = LLVMBuildArrayAlloca(ctx->builder, ctx->type_i8ptr,
+            LLVMConstInt(ctx->type_i64, routine->local_string_count, false), "local.strings");
+        for (size_t i = 0; i < routine->local_string_count; ++i) {
+            LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
+            ctx->local_strings[i] = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+                slots, &index, 1, "local.string");
+            LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), ctx->local_strings[i]);
+        }
+    }
+    ctx->string_receipt = routine->uses_string_receipt
+        ? LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "string.receipt") : NULL;
+    for (size_t i = 0; i < routine->string_receipt_width; ++i) {
+        LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
+        LLVMValueRef dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+            LLVMGetParam(fn, LLVMCountParams(fn) - 1), &index, 1, "receipt.slot");
+        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), dest);
+    }
+    return true;
+}
 
 void llvm_string_result_declare(LLVMGenCtx *ctx, const MIRRoutine *routine,
     LLVMTypeRef ret, LLVMTypeRef *params, unsigned count)
@@ -107,6 +166,11 @@ bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
             if (!release || !ctx->stored_arrays) goto invalid;
             LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ctx->stored_arrays[i], 1, "");
         }
+    }
+    if (block->string_release_count && ctx->current_mir_routine->retains_loop_strings) {
+        LLVMFuncEntry *drop = llvm_lookup_function(ctx, "pgy_array_drop_owned_String");
+        if (!drop || !ctx->carried_strings) goto invalid;
+        LLVMBuildCall2(ctx->builder, drop->fn_type, drop->fn, &ctx->carried_strings, 1, "");
     }
     if (block->string_release_count) {
         LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");

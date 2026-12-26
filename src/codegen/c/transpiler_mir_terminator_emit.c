@@ -249,6 +249,10 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         codebuf_write(ctx->out, "for (size_t i = 0; i < %zu; ++i) free(__pgy_local_strings[i]);\n",
             block->string_release_count);
     }
+    if (mir_routine->retains_loop_strings) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "pgy_array_drop_owned_String(&__pgy_carried);\n");
+    }
     if (block->string_receipt_field) {
         write_indent(ctx);
         codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s.%s.%s;\n", return_expr,

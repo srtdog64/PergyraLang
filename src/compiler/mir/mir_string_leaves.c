@@ -175,3 +175,36 @@ size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos
     if (width) source->string_receipt_forward = true;
     return width;
 }
+
+/* Only local value bindings may cross a join. Prove the declaration,
+ * not just the shape of an assignment that might target a formal. */
+bool mir_string_local_carrier(const MIRRoutine *r, uint32_t binding)
+{
+    if (!binding) return false;
+    for (size_t b = 0; b < r->block_count; ++b)
+        for (size_t j = 0; j < r->blocks[b].instruction_count; ++j) {
+            const MIRInstruction *def = &r->blocks[b].instructions[j];
+            if (def->kind != MIR_INST_DEF || def->binding_syntax_id != binding ||
+                !def->ast || def->ast->type != AST_LET_DECL ||
+                ast_node_stable_id(def->ast) != binding) continue;
+            size_t leaves = 0;
+            return ast_let_is_mutable(def->ast) && !ast_let_is_alias(def->ast) &&
+                mir_string_clone_leaves(r->program, def->abi_type_name, 0, &leaves) && leaves;
+        }
+    return false;
+}
+
+bool mir_scalar_loop_join(const MIRRoutine *r, const MIRInstruction *join)
+{
+    if (!join->binding_syntax_id) return false;
+    bool scalar = false;
+    for (size_t b = 0; b < r->block_count; ++b)
+        for (size_t j = 0; j < r->blocks[b].instruction_count; ++j) {
+            const MIRInstruction *def = &r->blocks[b].instructions[j];
+            if (def->kind != MIR_INST_DEF || def->binding_syntax_id != join->binding_syntax_id) continue;
+            if (!def->expr0 || !(pgy_string_site(r->program->string_lifetime,
+                    ast_node_stable_id(def->expr0)) & PGY_STRING_SCALAR)) return false;
+            scalar = true;
+        }
+    return scalar;
+}

@@ -172,15 +172,21 @@ bool mir_private_map_effect(const MIRRoutine *r, const MIRInstruction *inst)
     const MIRInstruction *def = unique_definition(r, ast_identifier_binding_syntax_id(receiver), &birth);
     if (!mir_private_map_birth(def) || !def->result_name || !uses_value(inst, def->result_name))
         return false;
-    /* An outer table can keep a previous iteration's value. A single
-     * instruction slot cannot discharge a loop-carried loan. */
-    if (r->loop_flow_summary_count) return false;
+    /* Repeated String producers can transfer their previous allocation
+     * to the function's release list. Array descriptors need their own
+     * owner and cannot use that list. */
+    if (r->loop_flow_summary_count && ast_call_arg_count(call) == 3) {
+        const ASTNode *value = ast_call_argument(call, 2);
+        const char *type = value && value->type == AST_CALL ? ast_call_semantic_value_type_name(value) : NULL;
+        if (type && !strncmp(type, "Array<", 6)) return false;
+    }
     return true;
 }
 
 bool mir_local_array_store(const MIRRoutine *r, const MIRInstruction *inst, uint32_t binding)
 {
-    if (!mir_private_map_effect(r, inst) || ast_call_arg_count(inst->expr0) != 3) return false;
+    if (r->loop_flow_summary_count || !mir_private_map_effect(r, inst) || ast_call_arg_count(inst->expr0) != 3)
+        return false;
     const ASTNode *value = ast_call_argument(inst->expr0, 2);
     if (value && value->type == AST_CALL &&
         (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(value)) &

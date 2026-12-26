@@ -439,9 +439,8 @@ static const ASTNode *result_call(const ASTNode *expr)
         ? ast_call_argument(expr, 0) : expr;
 }
 
-/* No writeback, external call, consuming parameter or deferred use is a
- * terminal reader. All dependent values stay in immutable local bindings
- * and only read/return effects may propagate through nested expressions. */
+/* A local reader cannot publish or destroy the backing. Loop-carried
+ * values require a separate owner for earlier allocations. */
 static bool local_expression(const MIRRoutine *r, const ASTNode *expr)
 {
     if (!expr) return false;
@@ -507,7 +506,7 @@ static bool local_expression(const MIRRoutine *r, const ASTNode *expr)
     return true;
 }
 
-bool mir_local_value_reader(const MIRRoutine *r)
+static bool local_reader(const MIRRoutine *r, bool *retains)
 {
     if (!plain_function(r) || r->owner_name || !r->hir_routine || !r->hir_routine->has_cfg)
         return false;
@@ -522,23 +521,23 @@ bool mir_local_value_reader(const MIRRoutine *r)
             if (inst->kind == MIR_INST_CLEANUP_EDGE && inst->collection_cleanup_kind) continue;
             if (mir_private_map_birth(inst)) continue;
             if (mir_private_map_effect(r, inst)) {
+                if (retains && ast_call_arg_count(inst->expr0) == 3 &&
+                    !(site(r, inst->expr0) & PGY_STRING_MAP_COPY)) *retains = true;
                 for (size_t p = 1; p < ast_call_arg_count(inst->expr0); ++p)
                     if (!local_expression(r, ast_call_argument(inst->expr0, p))) return false;
                 continue;
             }
-            /* Only scalar locals can be rebound. In particular no PHI may
-             * carry a previous iteration's payload to the next use. */
-            if (inst->kind == MIR_INST_PHI && inst->binding_syntax_id) {
-                bool scalar = false;
-                for (size_t d = 0; d < r->block_count; d++)
-                    for (size_t k = 0; k < r->blocks[d].instruction_count; k++) {
-                        const MIRInstruction *def = &r->blocks[d].instructions[k];
-                        if (def->kind != MIR_INST_DEF ||
-                            def->binding_syntax_id != inst->binding_syntax_id) continue;
-                        if (!scalar_read(r, def->expr0)) return false;
-                        scalar = true;
-                    }
-                if (scalar) continue;
+            if (inst->kind == MIR_INST_PHI && mir_scalar_loop_join(r, inst)) continue;
+            if (inst->binding_syntax_id &&
+                (inst->kind == MIR_INST_PHI || (inst->kind == MIR_INST_DEF &&
+                 !(site(r, inst->expr0) & PGY_STRING_SCALAR) &&
+                 ((inst->ast && inst->ast->type == AST_LET_DECL && ast_let_is_mutable(inst->ast)) ||
+                  (inst->expr1 && inst->expr1->type == AST_IDENTIFIER &&
+                   ast_identifier_binding_syntax_id(inst->expr1) == inst->binding_syntax_id)))) &&
+                mir_string_local_carrier(r, inst->binding_syntax_id)) {
+                if (inst->kind == MIR_INST_DEF && !local_expression(r, inst->expr0)) return false;
+                if (retains) *retains = true;
+                continue;
             }
             if (inst->kind == MIR_INST_DEF && inst->binding_syntax_id &&
                 scalar_read(r, inst->expr0) &&
@@ -559,10 +558,15 @@ bool mir_local_value_reader(const MIRRoutine *r)
     return true;
 }
 
+bool mir_local_value_reader(const MIRRoutine *r)
+{
+    return local_reader(r, NULL);
+}
+
 static bool local_results(MIRRoutine *r)
 {
     if (!r->return_type_name || r->owner_name) return true;
-    bool checked = false;
+    bool checked = false, retains = false;
     for (size_t b = 0; b < r->block_count; ++b) {
         MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable) continue;
@@ -577,7 +581,7 @@ static bool local_results(MIRRoutine *r)
             if (inst->kind == MIR_INST_STMT && (site(r, root) & PGY_STRING_INDEPENDENT_CLONE)) {
                 const char *type = ast_call_semantic_value_type_name(root);
                 if (type && !strncmp(type, "Array<", 6)) {
-                    if (!checked && !mir_local_value_reader(r)) return true;
+                    if (!checked && !local_reader(r, &retains)) return true;
                     checked = true;
                     if (!mir_plan_stored_array(r, inst, root, type)) return false;
                     continue;
@@ -592,7 +596,7 @@ static bool local_results(MIRRoutine *r)
                 !mir_string_clone_leaves(r->program, inst->abi_type_name, 0, &leaves)) leaves = 0;
             if (!returned && !leaves &&
                 !(site(r, root) & (PGY_STRING_VALUE_CONSTRUCTION | PGY_STRING_HEAP))) continue;
-            if (!checked && !mir_local_value_reader(r)) return true;
+            if (!checked && !local_reader(r, &retains)) return true;
             checked = true;
             size_t first = r->local_string_count;
             if (!returned && !leaves) {
@@ -620,6 +624,7 @@ static bool local_results(MIRRoutine *r)
             }
         }
     }
+    r->retains_loop_strings = retains && r->loop_flow_summary_count && r->local_string_count;
     if (r->local_string_count || r->stored_array_count)
         for (size_t b = 0; b < r->block_count; ++b)
             for (size_t i = 0; i < r->blocks[b].instruction_count; ++i)

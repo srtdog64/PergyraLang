@@ -450,6 +450,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     LLVMValueRef saved_receipt = ctx->string_receipt;
     LLVMValueRef *saved_locals = ctx->local_strings;
     LLVMValueRef *saved_stored = ctx->stored_arrays;
+    LLVMValueRef saved_carried = ctx->carried_strings;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
         llvm_lexical_registry_snapshot(ctx);
@@ -520,49 +521,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             ctx, llvm_find_host_decl_in_active_inventory(ctx, owner_name));
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
-    ctx->stored_arrays = NULL;
-    if (routine->stored_array_count) {
-        ctx->stored_arrays = pgy_arena_calloc(&ctx->scratch,
-            routine->stored_array_count * sizeof(*ctx->stored_arrays));
-        if (!ctx->stored_arrays) {
-            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate stored array receipts");
-            goto restore_state;
-        }
-        for (size_t i = 0; i < routine->stored_array_count; ++i) {
-            LLVMTypeRef type = pergyra_type_to_llvm(ctx, routine->stored_array_rows[i].abi_type_name);
-            if (!type || LLVMGetTypeKind(type) != LLVMStructTypeKind) {
-                llvm_set_mir_inventory_missing(ctx, "Missing stored array type");
-                goto restore_state;
-            }
-            ctx->stored_arrays[i] = LLVMBuildAlloca(ctx->builder, type, "stored.array");
-            LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->stored_arrays[i]);
-        }
-    }
-    ctx->local_strings = NULL;
-    if (routine->local_string_count) {
-        ctx->local_strings = pgy_arena_calloc(&ctx->scratch,
-            routine->local_string_count * sizeof(*ctx->local_strings));
-        if (!ctx->local_strings) {
-            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate local String receipts");
-            goto restore_state;
-        }
-        LLVMValueRef slots = LLVMBuildArrayAlloca(ctx->builder, ctx->type_i8ptr,
-            LLVMConstInt(ctx->type_i64, routine->local_string_count, false), "local.strings");
-        for (size_t i = 0; i < routine->local_string_count; ++i) {
-            LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
-            ctx->local_strings[i] = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
-                slots, &index, 1, "local.string");
-            LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), ctx->local_strings[i]);
-        }
-    }
-    ctx->string_receipt = routine->uses_string_receipt
-        ? LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "string.receipt") : NULL;
-    for (size_t i = 0; i < routine->string_receipt_width; ++i) {
-        LLVMValueRef index = LLVMConstInt(ctx->type_i64, i, false);
-        LLVMValueRef dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
-            LLVMGetParam(fn, LLVMCountParams(fn) - 1), &index, 1, "receipt.slot");
-        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), dest);
-    }
+    if (!llvm_init_local_release_storage(ctx, routine, fn)) goto restore_state;
     llvm_mir_region_scope_begin(ctx, routine);
     if (ctx->has_error)
         goto restore_state;
@@ -700,6 +659,7 @@ restore_state:
     ctx->current_mir_routine = saved_mir_routine;
     ctx->local_strings = saved_locals;
     ctx->stored_arrays = saved_stored;
+    ctx->carried_strings = saved_carried;
     ctx->string_receipt = saved_receipt;
     if (saved_bb != NULL)
         LLVMPositionBuilderAtEnd(ctx->builder, saved_bb);

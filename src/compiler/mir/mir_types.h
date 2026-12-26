@@ -605,6 +605,7 @@ typedef struct
     bool               string_receipt_general;
     bool               uses_string_receipt;
     size_t             local_string_count;
+    bool               retains_loop_strings;
     MIRResourceRuntimeRow *stored_array_rows;
     size_t             stored_array_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,

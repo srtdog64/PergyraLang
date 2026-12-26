@@ -67,7 +67,24 @@ func Repeat() -> Void {
     if n != 1000 { Exit(12); }
 }
 
+func KeepPrevious() -> Void {
+    var previous: Item = Item("seed");
+    var i: Int = 0;
+    while i < 1000 {
+        let next: Settle = Settle.Made(Item("a" + ToString(i)));
+        match next {
+            case Made(row):
+                let saved: Item = Clone(row);
+                if i == 5 { previous = saved; }
+            default: Exit(1);
+        }
+        i = i + 1;
+    }
+    if previous.text != "a5" { Exit(13); }
+}
+
 func Main() -> Void {
+    KeepPrevious();
     Repeat();
     var i: Int = 0;
     while i < 1000 {

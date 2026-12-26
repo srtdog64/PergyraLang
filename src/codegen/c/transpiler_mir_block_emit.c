@@ -176,9 +176,12 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
         if (inst->string_reuse_count) {
             write_indent_to(buf, ctx->indent);
             codebuf_write(buf,
-                "for (size_t i = %zu; i < %zu; ++i) { free(__pgy_local_strings[i]); "
+                "for (size_t i = %zu; i < %zu; ++i) { %s "
                 "__pgy_local_strings[i] = NULL; }\n",
-                inst->string_reuse_first, inst->string_reuse_first + inst->string_reuse_count);
+                inst->string_reuse_first, inst->string_reuse_first + inst->string_reuse_count,
+                mir_routine->retains_loop_strings ?
+                    "if (__pgy_local_strings[i]) pgy_array_push_String(&__pgy_carried, __pgy_local_strings[i]);" :
+                    "free(__pgy_local_strings[i]);");
         }
 
         if (debug_source_path != NULL) {

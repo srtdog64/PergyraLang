@@ -75,8 +75,9 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         const MIRInstruction *inst = &mir_block->instructions[i];
         ctx->current_mir_instruction = inst;
         if (inst->string_reuse_count) {
-            LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
-            if (!release || !ctx->local_strings ||
+            LLVMFuncEntry *release = llvm_lookup_function(ctx,
+                routine->retains_loop_strings ? "pgy_array_push_String" : "free");
+            if (!release || !ctx->local_strings || (routine->retains_loop_strings && !ctx->carried_strings) ||
                 inst->string_reuse_first >= routine->local_string_count ||
                 inst->string_reuse_count > routine->local_string_count - inst->string_reuse_first) {
                 llvm_set_mir_inventory_missing(ctx, "Invalid repeated String lifetime");
@@ -85,7 +86,10 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
             for (size_t j = 0; j < inst->string_reuse_count; ++j) {
                 LLVMValueRef slot = ctx->local_strings[inst->string_reuse_first + j];
                 LLVMValueRef ptr = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, slot, "previous.string");
-                LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ptr, 1, "");
+                if (routine->retains_loop_strings) {
+                    LLVMValueRef args[] = {ctx->carried_strings, ptr};
+                    LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, args, 2, "");
+                } else LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ptr, 1, "");
                 LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), slot);
             }
         }
