@@ -9,6 +9,7 @@ typedef struct {
     const char *call_target_kind;
     const char *call_target_name;
     uint32_t call_target_syntax_id;
+    bool checked_stdlib_call; /* native proof only, never inferred from the wire spelling */
     uint32_t runtime_call_abi_id;
     uint32_t binding_syntax_id;
     /* Native source identity; not the wire's formal-parameter binding row. */

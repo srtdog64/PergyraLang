@@ -7,10 +7,23 @@
 #include "../../common/string_compat.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/lifecycle_state.h"
+#include "../../semantic/builtin_kind.h"
 #include "mir_type_helpers.h"
 #include "mir_abi_layout.h"
 #include "mir_nominal_abi_layout.h"
 #include "mir_base_helpers.h"
+
+bool mir_checked_stdlib_call(const ASTNode *call)
+{
+    uint32_t kind;
+    if (call == NULL || call->type != AST_CALL || !ast_call_semantic_callee_is_stdlib(call))
+        return false;
+    const ASTNode *callee = ast_call_callee(call);
+    return callee && callee->type == AST_IDENTIFIER && !ast_identifier_binding_syntax_id(callee) &&
+        !ast_call_semantic_callee_decl_id(call) && !ast_call_semantic_callee_declared_callable(call) &&
+        !ast_call_semantic_callee_value_binding_id(call) &&
+        ast_call_semantic_callee_builtin_kind(call, &kind) && kind == BUILTIN_NOT_BUILTIN;
+}
 
 static void
 mir_attach_text_builder_runtime_row(MIRInstruction *inst,

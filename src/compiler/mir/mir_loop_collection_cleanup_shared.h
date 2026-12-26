@@ -29,6 +29,8 @@ typedef struct { const char *name; size_t argument, arity; } BorrowRow;
 
 typedef struct { uint32_t binding; const char *value; } ScalarView;
 
+bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
+    const MIRJsonExpressionGraph *g, size_t value, bool scalar_map);
 bool mir_loop_cleanup_dominates(const HIRRoutine *hir, size_t dom, size_t block);
 bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const char *value, const bool *region,
     bool owned_elements, uint32_t *kind);

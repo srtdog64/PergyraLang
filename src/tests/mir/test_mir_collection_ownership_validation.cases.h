@@ -546,4 +546,57 @@ test_mir_collection_ownership_validation(void)
         rir_destroy(field_rir);
         hir_destroy(field_hir);
     }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Seen(k:Int)->Bool{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);if MapHas(m,k){return true;}return false;}"
+            "func Publish()->HashMap<Int,Int>{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);return m;}"
+            "func Main()->Int{if Seen(1){return 1;}return 0;}", &hir, &rir, &mir);
+        MIRRoutine *reader = lowered ? find_mir_routine_mut(mir, "Seen", MIR_SCOPE_FUNCTION) : NULL;
+        MIRRoutine *publisher = lowered ? find_mir_routine_mut(mir, "Publish", MIR_SCOPE_FUNCTION) : NULL;
+        MIRInstruction *edge = NULL;
+        ASTNode *birth = NULL, *store = NULL;
+        size_t returns = 0, transferred = 0;
+        for (size_t b = 0; reader && b < reader->block_count; b++)
+            for (size_t i = 0; i < reader->blocks[b].instruction_count; i++) {
+                MIRInstruction *inst = &reader->blocks[b].instructions[i];
+                if (inst->kind == MIR_INST_DEF && inst->expr0 && inst->expr0->type == AST_CALL)
+                    birth = inst->expr0;
+                if (inst->kind == MIR_INST_STMT && inst->expr0 && inst->expr0->type == AST_CALL)
+                    store = inst->expr0;
+                if (inst->collection_cleanup_kind == 3 && inst->collection_cleanup_target == SIZE_MAX) {
+                    returns++;
+                    edge = inst;
+                }
+            }
+        for (size_t b = 0; publisher && b < publisher->block_count; b++)
+            for (size_t i = 0; i < publisher->blocks[b].instruction_count; i++)
+                transferred += publisher->blocks[b].instructions[i].collection_cleanup_kind != 0;
+        bool control = reader && publisher && birth && store && returns == 2 && transferred == 0 &&
+            edge && edge->resource_runtime_fact_present && mir_validate(mir, NULL);
+        TEST("MIR retires private map storage on both exits and preserves a returned map");
+        EXPECT(control);
+        for (unsigned fault = 0; control && fault < 8; fault++) {
+            MIRInstruction saved = *edge;
+            if (fault == 0) edge->resource_runtime_fact_present = false;
+            if (fault == 1) edge->resource_runtime_fact.runtime_call_abi_id++;
+            if (fault == 2) edge->resource_runtime_fact.runtime_fn = "pgy_array_drop_Int";
+            if (fault == 3) edge->resource_runtime_fact.abi_type_name = "HashMap<Int,String>";
+            if (fault == 4) edge->resource_runtime_fact.call_shape = "container_ptr_to_void";
+            if (fault == 5) edge->collection_cleanup_target = reader->entry_block;
+            if (fault == 6) ast_call_set_semantic_callee_is_stdlib(birth, false);
+            if (fault == 7) ast_call_set_semantic_callee_is_stdlib(store, false);
+            bool rejected = !mir_validate_loop_collection_cleanup(reader, NULL) && !mir_validate(mir, NULL);
+            *edge = saved;
+            if (fault == 6) ast_call_set_semantic_callee_is_stdlib(birth, true);
+            if (fault == 7) ast_call_set_semantic_callee_is_stdlib(store, true);
+            TEST("MIR map cleanup refuses tampered birth, receiver, exit and ABI facts");
+            EXPECT(rejected && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
 }

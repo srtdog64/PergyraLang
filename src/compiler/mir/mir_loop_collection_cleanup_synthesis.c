@@ -50,14 +50,14 @@ static bool scalar_slice_origin(const MIRJsonExpressionGraph *g, int root,
 }
 
 static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
-    const char *value, const char *type, const bool *region)
+    const char *value, const char *type, const bool *region, bool scalar_map)
 {
-    ScalarView *views = calloc(r->source_local_type_count + 1, sizeof(*views));
+    ScalarView *views = calloc(scalar_map ? 1 : r->source_local_type_count + 1, sizeof(*views));
     if (views == NULL) return false;
     size_t count = 1;
     views[0] = (ScalarView){binding, value};
     bool valid = true;
-    for (size_t l = 0; valid && l < r->source_local_type_count; l++) {
+    for (size_t l = 0; !scalar_map && valid && l < r->source_local_type_count; l++) {
         const MIRSourceLocalType *local = &r->source_local_types[l];
         if (local->type_name == NULL || strncmp(local->type_name, "Slice<", 6) != 0 ||
             strcmp(local->type_name + 5, type + 5) != 0) continue;
@@ -104,6 +104,10 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
                                 indexed = strcmp(g.nodes[p].kind, "index") == 0 &&
                                     g.nodes[p].left == (int)n;
                             }
+                        if (scalar_map) {
+                            valid = consumers == 1 && mir_loop_cleanup_borrowed_argument(r, &g, n, true);
+                            continue;
+                        }
                         bool slice_birth = false;
                         for (size_t a = 1; a < count; a++)
                             slice_birth |= inst->kind == MIR_INST_DEF &&
@@ -136,6 +140,7 @@ static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding,
     const MIRResourceRuntimeRow *carried = mir_collection_retirement_runtime_row(inst);
     if (runtime != NULL && (carried == NULL ||
         carried->runtime_call_abi_id != mir_abi_resource_runtime_row_id(runtime) ||
+        carried->abi_type_name == NULL || strcmp(carried->abi_type_name, runtime->abi_type_name) != 0 ||
         !mir_abi_resource_runtime_row_matches_owner(carried))) return false;
     return inst->kind == MIR_INST_CLEANUP_EDGE && inst->name != NULL &&
         strcmp(inst->name, LOOP_RETIRE) == 0 && inst->binding_syntax_id == binding &&
@@ -211,7 +216,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
             || r->collection_ownership_facts[f].origin ==
                 PGY_COLLECTION_ORIGIN_OWNED_LITERAL;
     for (size_t l = 0; l < r->source_local_type_count; l++)
-        candidates |= mir_abi_resource_runtime_row_by_type_name(
+        candidates |= mir_abi_resource_runtime_row_for_type_name(
             r->source_local_types[l].type_name, "ReleaseStorage") != NULL;
     if (!candidates) {
         if (actual != 0) goto invalid;
@@ -228,7 +233,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         const MIRSourceLocalType *local = fact == NULL
             ? &r->source_local_types[f - r->collection_ownership_fact_count] : NULL;
         const MIRResourceRuntimeRow *runtime = local != NULL
-            ? mir_abi_resource_runtime_row_by_type_name(local->type_name, "ReleaseStorage") : NULL;
+            ? mir_abi_resource_runtime_row_for_type_name(local->type_name, "ReleaseStorage") : NULL;
         if (fact != NULL && fact->origin != PGY_COLLECTION_ORIGIN_EMPTY_LITERAL &&
             fact->origin != PGY_COLLECTION_ORIGIN_CALL_RESULT &&
             fact->origin != PGY_COLLECTION_ORIGIN_OWNED_LITERAL)
@@ -240,13 +245,23 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         const char *value = definition != NULL ? definition->result_name : NULL;
         if (value == NULL || birth >= hir->cfg.block_count ||
             !r->blocks[birth].is_reachable) continue;
+        bool scalar_map = runtime != NULL && strcmp(runtime->call_shape, "map_ptr_to_void") == 0;
         if (runtime != NULL) {
             if (definition->abi_type_name == NULL ||
                 strcmp(definition->abi_type_name, local->type_name) != 0) continue;
             MIRJsonExpressionGraph graph = {0};
             int root = mir_json_expression_graph_build_for_routine(&graph, definition->expr0, r);
-            bool fresh = root >= 0 && (strcmp(graph.nodes[root].kind, "array_literal") == 0 ||
-                strcmp(graph.nodes[root].kind, "array_element") == 0);
+            const MIRJsonExpressionGraphNode *init = root >= 0 ? &graph.nodes[root] : NULL;
+            bool fresh = init && (strcmp(init->kind, "array_literal") == 0 ||
+                                  strcmp(init->kind, "array_element") == 0);
+            if (scalar_map)
+                fresh = init && definition->ast && definition->ast->type == AST_LET_DECL &&
+                    !ast_let_is_alias(definition->ast) &&
+                    ast_node_stable_id(definition->ast) == binding &&
+                    ast_let_initializer(definition->ast) == definition->expr0 &&
+                    strcmp(init->kind, "call") == 0 && init->checked_stdlib_call &&
+                    strcmp(init->call_target_name, "MapNew") == 0 &&
+                    ast_call_arg_count(definition->expr0) == 0;
             mir_json_expression_graph_dispose(&graph);
             if (!fresh) continue;
         }
@@ -295,7 +310,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         uint32_t kind = 0;
         bool valid = true;
         bool private = runtime != NULL
-            ? scalar_private_uses(r, binding, value, local->type_name, region)
+            ? scalar_private_uses(r, binding, value, local->type_name, region, scalar_map)
             : mir_loop_cleanup_private_uses(r, binding, value, region,
                 fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS, &kind);
         if (runtime != NULL) kind = 3;

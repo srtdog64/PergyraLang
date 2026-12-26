@@ -69,7 +69,8 @@ static bool declared_argument(const MIRRoutine *caller, uint32_t identity,
         caller, identity, ordinal, arity, true, true);
 }
 
-static bool borrowed_argument(const MIRRoutine *r, const MIRJsonExpressionGraph *g, size_t value)
+bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
+    const MIRJsonExpressionGraph *g, size_t value, bool scalar_map)
 {
     for (size_t p = value + 1; p < g->count; p++) {
         const MIRJsonExpressionGraphNode *arg = &g->nodes[p];
@@ -91,6 +92,18 @@ static bool borrowed_argument(const MIRRoutine *r, const MIRJsonExpressionGraph 
                 arity++;
                 p = q;
             }
+        /* Only scalar map storage has this grant. A mutation can resize
+         * storage, but it never retains the descriptor. MapGet returns a
+         * scalar here. No permission for another argument or a user call. */
+        if (scalar_map) {
+            if (!node->checked_stdlib_call || ordinal != 0) return false;
+            const char *name = node->call_target_name;
+            if (arity == 3 && strcmp(name, "MapSet") == 0) return true;
+            if (arity == 2 && (strcmp(name, "MapGet") == 0 ||
+                strcmp(name, "MapRemove") == 0)) return true;
+            if (strcmp(name, "MapSize") != 0 && strcmp(name, "MapHas") != 0)
+                return false;
+        }
         if (node->call_target_syntax_id != 0)
             return declared_argument(
                 r, node->call_target_syntax_id, ordinal, arity);
@@ -127,7 +140,7 @@ static bool borrowed_indexed_argument(const MIRRoutine *r,
         index_node = p;
         matches++;
     }
-    return matches == 1 && borrowed_argument(r, g, index_node);
+    return matches == 1 && mir_loop_cleanup_borrowed_argument(r, g, index_node, false);
 }
 
 /* Reading one String element for an immediate Bool comparison does not
@@ -349,7 +362,7 @@ bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const 
                         graph.nodes[n].source_binding_syntax_id == binding) {
                         source_use = true;
                         if (!region[b] || mir_instruction_source_is_defer_stmt(inst) ||
-                            (!borrowed_argument(r, &graph, n) &&
+                            (!mir_loop_cleanup_borrowed_argument(r, &graph, n, false) &&
                              !borrowed_indexed_argument(r, &graph, n) &&
                              !borrowed_indexed_scalar_observation(&graph, n) &&
                              !local_nominal_carrier_argument(
