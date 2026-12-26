@@ -53,6 +53,10 @@ static bool scalar_slice_origin(const MIRJsonExpressionGraph *g, int root,
 static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
     const char *value, const char *type, const bool *region, bool scalar_map, bool transfers)
 {
+    const MIRResourceRuntimeRow *abi = scalar_map ?
+        mir_abi_resource_runtime_row_for_type_name(type, "ReleaseStorage") : NULL;
+    MIRLocalUse use = abi && !strcmp(abi->call_shape, "owned_string_map_ptr_to_void")
+        ? MAP_STRING : MAP_SCALAR;
     ScalarView *views = calloc(scalar_map ? 1 : r->source_local_type_count + 1, sizeof(*views));
     if (views == NULL) return false;
     size_t count = 1;
@@ -108,7 +112,7 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
                                     g.nodes[p].left == (int)n;
                             }
                         if (scalar_map) {
-                            valid = consumers == 1 && mir_loop_cleanup_borrowed_argument(r, &g, n, true);
+                            valid = consumers == 1 && mir_loop_cleanup_borrowed_argument(r, &g, n, use, inst, region);
                             continue;
                         }
                         bool slice_birth = false;
@@ -146,13 +150,17 @@ static bool map_new(const MIRInstruction *def)
 
 static const MIRRoutine *map_function(const MIRRoutine *r, const ASTNode *call, const char *type)
 {
+    /* The program-wide flow flag is false when no function has a
+     * tracked formal. Require the actual callee's rows, including the
+     * valid empty set, and prove its local origin and all exits below. */
     const MIRRoutine *fn = mir_direct_callee(r, call);
     if (!fn || !fn->ast || fn->ast->type != AST_FUNC_DECL || fn->ast->is_async_decl ||
         fn->kind != MIR_SCOPE_FUNCTION || !fn->has_signature || fn->generic_param_count ||
         fn->owner_name || fn->is_action_like || fn->used_non_cfg_body_fallback ||
         fn->param_count != ast_call_arg_count(call) || !fn->return_type_name ||
         strcmp(fn->return_type_name, type) || !fn->hir_routine || !fn->hir_routine->has_cfg ||
-        !r->program->has_function_param_flow_facts || !mir_validate_function_param_flow_summaries(fn, NULL))
+        (fn->function_param_flow_summary_count && !r->program->has_function_param_flow_facts) ||
+        !mir_validate_function_param_flow_summaries(fn, NULL))
         return NULL;
     return fn;
 }
@@ -352,13 +360,16 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         if (fact && fact->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS &&
             (!mir_checked_stdlib_call(definition->expr0) ||
              !mir_collection_owned_birth_ready(r, definition, fact))) goto invalid;
-        bool scalar_map = runtime != NULL && strcmp(runtime->call_shape, "map_ptr_to_void") == 0;
+        bool scalar_map = runtime && (!strcmp(runtime->call_shape, "map_ptr_to_void") ||
+            !strcmp(runtime->call_shape, "owned_string_map_ptr_to_void"));
         if (runtime != NULL) {
             if (definition->abi_type_name == NULL ||
                 strcmp(definition->abi_type_name, local->type_name) != 0) continue;
             bool fresh;
             if (scalar_map) {
                 fresh = map_local_init(definition) && (map_new(definition) ||
+                    (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(definition->expr0))
+                        & PGY_STRING_INDEPENDENT_CLONE) ||
                     fresh_map_result(r, definition->expr0, local->type_name));
             } else {
                 MIRJsonExpressionGraph graph = {0};

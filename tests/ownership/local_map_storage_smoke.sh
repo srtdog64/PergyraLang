@@ -25,6 +25,7 @@ check() {
 }
 check tests/ownership/local_map_storage.pgy $'LOCAL MAP PASS iterations=1000\n'
 check tests/ownership/local_map_escape.pgy $'MAP ESCAPE PASS\n'
+check tests/ownership/owned_map_values.pgy $'OWNED MAP PASS iterations=1000\n'
 for op in push set pop; do
     check "tests/concept_semantics/hashmap/map_keys_shallow_$op.pgy" ""
 done

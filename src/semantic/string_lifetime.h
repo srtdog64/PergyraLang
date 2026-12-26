@@ -20,7 +20,9 @@ enum {
     PGY_STRING_COPY_INPUT = 1u << 10,
     PGY_STRING_RESULT_BUFFER = 1u << 11,
     PGY_STRING_VALUE_CONSTRUCTION = 1u << 12,
-    PGY_STRING_INERT_VALUE = 1u << 13
+    PGY_STRING_INERT_VALUE = 1u << 13,
+    PGY_STRING_MAP_COPY = 1u << 14,
+    PGY_STRING_INDEPENDENT_CLONE = 1u << 15
 };
 typedef struct {
     uint16_t *sites;

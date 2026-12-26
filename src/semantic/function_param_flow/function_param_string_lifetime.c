@@ -90,6 +90,22 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
                 row->value_type->data.constructed.args[0] == TYPE_STRING &&
                 publication_result_current(ctx, expr))
                 out->sites[i] |= PGY_STRING_OPTION_HEAP;
+            /* Only the String specialization duplicates the stored value.
+             * The untyped retention table cannot grant this to aggregates. */
+            if (row->stdlib && !row->declaration && !row->value_binding &&
+                row->target_name && strcmp(row->target_name, "MapSet") == 0 &&
+                row->argument_count == 3 && row->arguments && row->value_type == TYPE_VOID &&
+                semantic_param_publication_checked_argument(ctx, expr, 2) &&
+                row->arguments[2].type == TYPE_STRING &&
+                type_is_constructed_named((Type *)row->arguments[0].type, "HashMap") &&
+                type_get_constructed_arg(row->arguments[0].type, 1) == TYPE_STRING)
+                out->sites[i] |= PGY_STRING_MAP_COPY;
+            if (row->builtin == BUILTIN_CLONE && row->argument_count == 1) {
+                bool depends, retained;
+                if (semantic_param_publication_checked_result_relation(ctx, expr, 0, &depends, &retained)
+                    && !depends && !retained)
+                    out->sites[i] |= PGY_STRING_INDEPENDENT_CLONE;
+            }
             if (row->builtin == BUILTIN_TEXT_BUILDER_APPEND &&
                 semantic_param_publication_string_argument_read_only(ctx, expr, 1))
                 out->sites[i] |= PGY_STRING_COPY_INPUT;
@@ -116,7 +132,8 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             }
             for (size_t p = 0; p < row->argument_count && p < PGY_STRING_OPERANDS; p++) {
                 if (heap_operand(out, ast_call_argument(expr, p)) &&
-                    semantic_param_publication_string_argument_read_only(ctx, expr, p)) {
+                    ((p == 2 && (out->sites[i] & PGY_STRING_MAP_COPY)) ||
+                     semantic_param_publication_string_argument_read_only(ctx, expr, p))) {
                     out->sites[i] |= 1u << p;
                     if (row->value_type == TYPE_VOID) out->sites[i] |= PGY_STRING_VOID;
                 }

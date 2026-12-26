@@ -637,4 +637,37 @@ test_mir_collection_ownership_validation(void)
         }
         mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
     }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Make()->HashMap<Int,String>{var m:HashMap<Int,String> = MapNew();"
+            "MapSet(m,1,\"old\");return m;}"
+            "func Main()->Int{let m:HashMap<Int,String> = Make();"
+            "let s:String = MapGet(m,1);return StringLength(s);}", &hir, &rir, &mir);
+        MIRRoutine *fn = lowered ? find_mir_routine_mut(mir, "Main", MIR_SCOPE_FUNCTION) : NULL;
+        MIRInstruction *edge = NULL;
+        size_t count = 0;
+        for (size_t b = 0; fn && b < fn->block_count; b++)
+            for (size_t i = 0; i < fn->blocks[b].instruction_count; i++) {
+                MIRInstruction *inst = &fn->blocks[b].instructions[i];
+                if (inst->collection_cleanup_kind == 3) { edge = inst; count++; }
+            }
+        bool valid = count == 1 && edge->resource_runtime_fact_present && mir_validate(mir, NULL);
+        TEST("String map loan ends before the single deep retirement of its returned owner");
+        EXPECT(valid);
+        if (valid) {
+            MIRResourceRuntimeRow saved = edge->resource_runtime_fact;
+            edge->resource_runtime_fact.runtime_fn = "pgy_map_drop_int";
+            bool bad_drop = !mir_validate_loop_collection_cleanup(fn, NULL);
+            edge->resource_runtime_fact = saved;
+            edge->resource_runtime_fact.call_shape = "map_ptr_to_void";
+            bool shallow = !mir_validate_loop_collection_cleanup(fn, NULL);
+            edge->resource_runtime_fact = saved;
+            TEST("String maps reject a scalar destructor or a shallow LLVM ABI");
+            EXPECT(bad_drop && shallow && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
 }

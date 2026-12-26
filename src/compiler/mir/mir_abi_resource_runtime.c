@@ -185,7 +185,7 @@ static const MIRResourceRuntimeRow k_abi_resource_runtime_fn_table[] = {
 };
 
 /* A map is a constructed container. The value fixes the typed C destructor,
- * the key fixes storage inside the descriptor. No row for owned payloads. */
+ * the key fixes storage inside the descriptor. String entries require the deep destructor. */
 #define MAP_RELEASE(key, value, suffix) \
     ABI_RESOURCE_OP("HashMap<" key "," value ">", "ReleaseStorage", \
                     "pgy_map_drop_" suffix, "map_ptr_to_void")
@@ -193,11 +193,17 @@ static const MIRResourceRuntimeRow k_abi_resource_runtime_fn_table[] = {
     MAP_RELEASE(key, "Int", "int"), MAP_RELEASE(key, "Long", "Long"), \
     MAP_RELEASE(key, "Bool", "Bool"), MAP_RELEASE(key, "Float", "Float"), \
     MAP_RELEASE(key, "Double", "Double"), MAP_RELEASE(key, "Duration", "Duration")
-static const MIRResourceRuntimeRow scalar_map_releases[] = {
+#define MAP_STRING_RELEASE(key) \
+    ABI_RESOURCE_OP("HashMap<" key ",String>", "ReleaseStorage", \
+                    "pgy_map_drop_string", "owned_string_map_ptr_to_void")
+static const MIRResourceRuntimeRow map_releases[] = {
+    MAP_STRING_RELEASE("Int"), MAP_STRING_RELEASE("Long"),
+    MAP_STRING_RELEASE("Bool"), MAP_STRING_RELEASE("String"),
     MAP_SCALAR_RELEASES("Int"), MAP_SCALAR_RELEASES("Long"),
     MAP_SCALAR_RELEASES("Bool"), MAP_SCALAR_RELEASES("String")
 };
 #undef MAP_SCALAR_RELEASES
+#undef MAP_STRING_RELEASE
 #undef MAP_RELEASE
 
 #define PGY_ABI_RESOURCE_RUNTIME_FN_COUNT \
@@ -316,9 +322,9 @@ mir_abi_resource_runtime_row_for_type_name(const char *abi_type_name,
 
     if (strncmp(abi_type_name, "HashMap<", 8) == 0 &&
         strcmp(resource_op_name, "ReleaseStorage") == 0) {
-        for (size_t i = 0; i < sizeof(scalar_map_releases) / sizeof(scalar_map_releases[0]); i++)
-            if (strcmp(abi_type_name, scalar_map_releases[i].abi_type_name) == 0)
-                return &scalar_map_releases[i];
+        for (size_t i = 0; i < sizeof(map_releases) / sizeof(map_releases[0]); i++)
+            if (strcmp(abi_type_name, map_releases[i].abi_type_name) == 0)
+                return &map_releases[i];
         return NULL;
     }
 

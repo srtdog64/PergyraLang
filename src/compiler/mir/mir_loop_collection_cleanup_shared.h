@@ -28,9 +28,11 @@ typedef struct { const char *name; size_t argument, arity; } BorrowRow;
 #define PGY_STDLIB_ARGUMENT_RETENTION(identity, name, argument, retention, arity) { name, argument, arity },
 
 typedef struct { uint32_t binding; const char *value; } ScalarView;
+typedef enum { COLLECTION_BORROW, MAP_SCALAR, MAP_STRING, MAP_STRING_VIEW } MIRLocalUse;
 
 bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
-    const MIRJsonExpressionGraph *g, size_t value, bool scalar_map);
+    const MIRJsonExpressionGraph *g, size_t value, MIRLocalUse use,
+    const MIRInstruction *definition, const bool *region);
 bool mir_loop_cleanup_dominates(const HIRRoutine *hir, size_t dom, size_t block);
 bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const char *value, const bool *region,
     bool owned_elements, uint32_t *kind);

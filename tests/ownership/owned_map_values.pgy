@@ -1,0 +1,40 @@
+func OwnedTable() -> HashMap<String, String> {
+    var m: HashMap<String, String> = MapNew();
+    MapSet(m, "k", "old");
+    MapSet(m, "k", "new");
+    return m;
+}
+
+func Exercise(early: Bool) -> Bool {
+    var values: HashMap<String, String> = OwnedTable();
+    let before: String = MapGet(values, "k");
+    if before != "new" { return false; }
+    MapSet(values, "k", MapGet(values, "k"));
+    var copy: HashMap<String, String> = Clone(values);
+    MapRemove(values, "k");
+    if early { return MapGet(copy, "k") == "new"; }
+    MapSet(values, "a" + "1", "abc" + ToString(34));
+    if MapGet(values, "a1") != "abc34" { return false; }
+    MapSet(copy, "k", "changed");
+    return MapGet(copy, "k") == "changed";
+}
+
+func Main() -> Void {
+    var a: HashMap<Int, String> = MapNew();
+    var b: HashMap<Long, String> = MapNew();
+    var i: Int = 0;
+    while i < 1000 {
+        var c: HashMap<Bool, String> = MapNew();
+        MapSet(c, true, "left");
+        MapSet(c, false, "right");
+        MapSet(a, i, ToString(i));
+        MapSet(b, 4294967312L, MapGet(a, i));
+        if MapGet(c, true) != "left" || MapGet(c, false) != "right" { Exit(1); }
+        if !Exercise(i < 500) { Exit(2); }
+        i = i + 1;
+        if i < 500 { continue; }
+        if i == 1000 { break; }
+    }
+    if MapGet(b, 4294967312L) != "999" || MapGet(a, 0) != "0" { Exit(3); }
+    Log("OWNED MAP PASS iterations=1000");
+}

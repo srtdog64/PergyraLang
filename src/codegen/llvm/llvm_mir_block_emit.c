@@ -23,8 +23,10 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
             return false;
         }
         const char *name = runtime != NULL ?
-            (strcmp(runtime->call_shape, "map_ptr_to_void") == 0
-                ? "pgy_map_drop_raw_export" : runtime->runtime_fn) :
+            (strcmp(runtime->call_shape, "owned_string_map_ptr_to_void") == 0
+                ? "pgy_map_drop_string_value_raw_export"
+                : strcmp(runtime->call_shape, "map_ptr_to_void") == 0
+                    ? "pgy_map_drop_raw_export" : runtime->runtime_fn) :
             (inst->collection_cleanup_kind == 2 ?
                 "pgy_array_drop_owned_String" : "pgy_array_drop_storage_raw_export");
         LLVMFuncEntry *fn = llvm_lookup_function(ctx, name);
