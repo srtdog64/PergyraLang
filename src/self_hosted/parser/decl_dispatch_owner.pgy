@@ -61,10 +61,10 @@ func ParseDeclsInto(
     let has_exports: Bool = is_imported &&
         ParserImportedSourceHasExplicitExport(content);
     var private_prefix: String = name_prefix;
-    if has_exports {
+    if is_imported {
         private_prefix = Concat(ImportPrivatePrefix(MapGet(import_paths, source_path)), name_prefix);
     }
-    location_context.bindings = ParserModuleBindingsAt(content, start, private_prefix, has_exports);
+    location_context.bindings = ParserModuleBindingsAt(content, start, private_prefix, is_imported, has_exports);
 
     while true {
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
@@ -336,23 +336,13 @@ func ParseDeclsInto(
                 "ability, nominal or domain declaration", "construct", "access_modifier");
         }
 
-        // Ability declarations are public by default. The same visibility
-        // controls their export marker and their imported symbol identity.
         let is_ability: Bool = MatchLanguageWordWithin(content, n, i, LanguageWordId.WordAbility) ||
             MatchLanguageWordWithin(content, n, i, LanguageWordId.WordInnate);
-        if is_ability { is_export = !is_private; }
-        // Native's module normalizer re-marks every named declaration of an
-        // imported file: it is exported when the file is visible (it has no
-        // `export` at all, or this declaration is exported) and the
-        // declaration is not private. A root-file declaration keeps the
-        // marker its own `export`/`public` prefix gave it.
-        var effective_export: Bool = is_export;
-        if is_imported {
-            effective_export = (!has_exports || is_export) && !is_private;
-        }
+        let effective_export: Bool = ParserModuleDeclarationExported(
+            is_imported, has_exports, is_export, is_private, is_ability);
 
         var decl_prefix: String = name_prefix;
-        if is_imported && has_exports && !is_export {
+        if is_imported && !effective_export {
             decl_prefix = location_context.bindings.prefix;
         }
 

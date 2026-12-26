@@ -407,7 +407,7 @@ func ParsePrimaryFact(
         // value (`true`, `false`, `parallel`, `async`). Any other reserved
         // word is no value and no name, as in native parse_primary; read as
         // a name it would bind or resolve a word native never admits.
-        if (ImportPrivateIdentity(base) || ParserBindingNameReserved(base)) && !preserves_bool_literal_fact &&
+        if ((!bindings.serialized && ImportPrivateIdentity(base)) || ParserBindingNameReserved(base)) && !preserves_bool_literal_fact &&
             !MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordParallel) &&
             !MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordAsync) {
             return ParserExpressionInvalidAt(base_start, "reserved_word_not_a_value");

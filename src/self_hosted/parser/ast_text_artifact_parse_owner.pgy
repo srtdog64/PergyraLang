@@ -6,6 +6,15 @@ import "expr_owner.pgy";
 import "../hir/ast_text_arena_projection_owner.pgy";
 import "../hir/ast_expression_lane_policy_owner.pgy";
 
+// The source parser already qualified module-local names. The wire
+// graph must preserve those identities without opening them to source.
+func ParserSerializedExpressionGraph(text: String, extent: Int, cursor: Array<Int>) -> ParserExpressionFact {
+    let types: Array<String> = [];
+    let calls: Array<String> = [];
+    let bindings: ParserModuleBindings = ParserModuleBindings("", true, types, calls);
+    return ParseBoundExprFact(bindings, text, extent, 0, cursor);
+}
+
 func ParserSerializedExpressionFact(text: String) -> ParserExpressionFact {
     let expression: String = StringTrim(text);
     let expression_extent: Int = StringLength(expression);
@@ -34,7 +43,7 @@ func ParserSerializedExpressionFact(text: String) -> ParserExpressionFact {
         );
     }
     let cursor: Array<Int> = [0];
-    var parsed: ParserExpressionFact = ParseExprFact(expression, expression_extent, 0, cursor);
+    var parsed: ParserExpressionFact = ParserSerializedExpressionGraph(expression, expression_extent, cursor);
     if parsed.ok && cursor[0] == StringLength(expression) {
         // The recursive graph owns grouping, while its root spelling seals the
         // exact serialized AST lane.  Do not replace that spelling with the

@@ -1,9 +1,11 @@
 // A declaration and its same-module references use the same lexical scope.
 // Type names never rewrite field selectors, argument names, or string data.
 import "cursor_owner.pgy";
+import "decl_export_owner.pgy";
 
 struct ParserModuleBindings {
     prefix: String;
+    serialized: Bool;
     type_names: Array<String>;
     call_names: Array<String>;
 }
@@ -11,7 +13,7 @@ struct ParserModuleBindings {
 func ParserModuleBindingsEmpty() -> ParserModuleBindings {
     let types: Array<String> = [];
     let calls: Array<String> = [];
-    return ParserModuleBindings("", types, calls);
+    return ParserModuleBindings("", false, types, calls);
 }
 
 func ParserBoundName(ref names: Array<String>, prefix: String, name: String) -> String {
@@ -35,7 +37,7 @@ func ParserBoundCall(ref bindings: ParserModuleBindings, name: String) -> String
 // inventory before a body builds its expression graph. Nested scopes have
 // their own declaration cursor and do not contribute names to their parent.
 func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
-    hidden_only: Bool) -> ParserModuleBindings {
+    imported: Bool, has_exports: Bool) -> ParserModuleBindings {
     var types: Array<String> = [];
     var calls: Array<String> = [];
     if prefix == "" { return ParserModuleBindingsEmpty(); }
@@ -83,7 +85,8 @@ func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let name: String = ReadIdentWithin(content, n, i, cursor);
             i = cursor[0];
-            if name != "" && (!hidden_only || (!published && (word != "ability" || hidden))) {
+            let visible: Bool = ParserModuleDeclarationExported(imported, has_exports, published, hidden, word == "ability");
+            if name != "" && (!imported || !visible) {
                 if type_decl { ArrayPush(types, name); }
                 if callable { ArrayPush(calls, name); }
             }
@@ -91,5 +94,5 @@ func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
         published = false;
         hidden = false;
     }
-    return ParserModuleBindings(prefix, types, calls);
+    return ParserModuleBindings(prefix, false, types, calls);
 }

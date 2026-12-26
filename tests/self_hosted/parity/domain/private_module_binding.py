@@ -30,6 +30,16 @@ export func Test{name}() -> Int {{
     zones = {row["source_module_path"]: row["fields"][0]["type"] for row in decls
              if row.get("nominal_kind") == "zone"}
     assert len(set(subjects.values())) == 2 and subjects == zones, (subjects, zones)
+    # Explicit private has the same boundary in an otherwise implicit module.
+    (directory / "implicit.pgy").write_text(
+        "private subject Secret { let token: Int; }\n"
+        "func ReadToken() -> Int { let s: Secret = Secret(7); return s.token; }\n")
+    main.write_text('import "implicit.pgy";\nfunc Main() -> Void { Log(ReadToken()); }\n')
+    invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "inside.json")
+    main.write_text('import "implicit.pgy";\nfunc Main() -> Void { let x = Secret(7); Log(x.token); }\n')
+    refusal = invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "bad.json", success=False)
+    assert "Code: undefined_function" in refusal and "Span: main.pgy:2:" in refusal, refusal
+    assert not (directory / "bad.json").exists()
     # A single hidden candidate used to resolve via the namespace suffix.
     for constructor, code in (("Hidden", "undefined_function"),
                               (subjects["One.pgy"], "reserved_word_not_a_value")):

@@ -41,7 +41,7 @@ func ReadTypeFact(ref bindings: ParserModuleBindings,
     let base_start: Int = i;
     var base: String = ReadIdentWithin(content, content_extent, i, cursor_out);
     i = cursor_out[0];
-    if ImportPrivateIdentity(base) { return ""; }
+    if !bindings.serialized && ImportPrivateIdentity(base) { return ""; }
     if StringLength(base) == 0 {
         ArraySet(cursor_out, 0, i);
         return base;
