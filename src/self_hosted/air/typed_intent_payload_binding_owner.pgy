@@ -1,0 +1,17 @@
+// Narrow typed intent payload binding for the next source publication seam.
+// Not a target plan or emission grant. The caller must hold the actual
+// current source issuer packet and the actual admitted canonical payload.
+import "typed_intent_canonical_obligation_owner.pgy";
+import "../mir_lower/machine_layer_fact_owner.pgy";
+import "mir_cfg_identity_owner.pgy";
+
+func SelfAirIntentPayloadBind(inout started: Bool, ref obligations: SelfAirIntentObligations,
+    source_digest: Int, source_count: Int, dir_digest: Int,
+    canonical_json: String, ref admitted: MirMachineLayerAdmittedJsonInput) -> Option<Int> {
+    if started{return None;} started=true;
+    if (obligations.status!=1&&obligations.status!=2)||dir_digest!=obligations.dir_digest||
+        canonical_json==""||!admitted.document.valid||!admitted.routines.valid||
+        admitted.document.root.json!=canonical_json||admitted.routines.source_json!=canonical_json||
+        !SelfAirIntentScopeCurrentForCanonical(obligations,true,source_digest,source_count,admitted.intent_execution_plan){return None;}
+    return Some(DirectMirCfgMirDigest(admitted.routines.source_json));
+}

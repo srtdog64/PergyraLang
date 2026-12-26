@@ -1639,6 +1639,14 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/direct_mir_llvm_text_format_owner.pgy" 60
 require_max_lines "src/self_hosted/air/mir_cfg_identity_owner.pgy" 120
+require_max_lines "src/self_hosted/air/typed_intent_source_obligation_owner.pgy" 100
+require_max_lines "src/self_hosted/air/typed_intent_canonical_obligation_owner.pgy" 70
+require_max_lines "src/self_hosted/air/typed_intent_payload_binding_owner.pgy" 40
+require_max_lines "src/self_hosted/mir/current_source_evidence_candidate_owner.pgy" 60
+require_max_lines "tests/self_hosted/fixtures/air_current_intent_source_capture_probe.pgy" 130
+require_max_lines "tests/self_hosted/parity/mir/air_current_intent_source_capture_owner.sh" 120
+require_max_lines "tests/self_hosted/parity/mir/air_current_intent_installed_owner.sh" 100
+require_max_lines "tests/self_hosted/parity/mir/air_current_intent_native_oracle.py" 90
 require_max_lines "tests/self_hosted/fixtures/direct_mir_cfg_identity_digest.pgy" 30
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_cfg_identity_digest_owner.sh" 90
 require_max_lines \

@@ -1,0 +1,32 @@
+// Sibling current-source evidence candidates. Projection-chain observations
+// and AIR obligations have separate scope/absence states and no shared grant.
+import "current_projection_boundary_source_fact_owner.pgy";
+import "../air/typed_intent_source_obligation_owner.pgy";
+import "../dir/domain_graph_fact_owner.pgy";
+
+struct SelfMirCurrentSourceEvidenceCandidate {
+    let boundary: SelfMirCurrentProjectionCandidate;
+    let air_intents: SelfAirIntentObligations;
+}
+func SelfMirCurrentSourceEvidenceCandidateEmpty() -> SelfMirCurrentSourceEvidenceCandidate {
+    return SelfMirCurrentSourceEvidenceCandidate(SelfMirCurrentProjectionCandidateInvalid(),SelfAirIntentObligationsUnrequested());
+}
+func SelfMirCurrentSourceEvidenceCandidateEmptyReady(ref evidence: SelfMirCurrentSourceEvidenceCandidate) -> Bool {
+    return SelfMirCurrentProjectionCandidateInvalidReady(evidence.boundary)&&
+        SelfAirIntentObligationsUnrequestedReady(evidence.air_intents);
+}
+func SelfMirCurrentSourceEvidenceFromDomain(ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis, ref zone_carriage: SemanticAstZoneValueCarriageVerdict,
+    ref initializer_types: SemanticAstInitializerTypeFacts, ref assignment_types: SemanticAstAssignmentTypeFacts,
+    ref statement_types: SemanticAstStatementTypeFacts, ref facts: SelfMirProgramFacts, ref dir: SelfDirDomainGraphFacts,
+    boundary_enabled: Bool, air_enabled: Bool) -> SelfMirCurrentSourceEvidenceCandidate {
+    var boundary: SelfMirCurrentProjectionCandidate=SelfMirCurrentProjectionCandidateInvalid();
+    if boundary_enabled {
+        boundary=SelfMirCurrentProjectionCandidateFromSource(artifact,analysis,zone_carriage,initializer_types,assignment_types,statement_types,facts);
+    }
+    var air_intents: SelfAirIntentObligations=SelfAirIntentObligationsUnrequested();
+    if air_enabled {
+        air_intents=SelfAirIntentObligationsFromAdmittedDir(artifact,analysis.intent_signatures,dir.intents);
+    }
+    return SelfMirCurrentSourceEvidenceCandidate(boundary,air_intents);
+}

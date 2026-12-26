@@ -3,12 +3,14 @@ import "../../mir/required_map_backing_canonical_projection_owner.pgy";
 import "../../mir/program_json_memory_projection.pgy";
 import "../../mir/returned_formal_origin_canonical_projection_owner.pgy";
 import "../../mir/current_projection_boundary_schema_fact_owner.pgy";
+import "../../air/typed_intent_source_obligation_owner.pgy";
 
 struct DriverRung2MirProjection {
     facts: SelfMirProgramFacts;
     required_map_backing: SelfMirRequiredMapBackingProjection;
     returned_formal_origins: Option<SelfMirReturnedFormalOriginProjection>;
     current_projection_boundary: SelfMirCurrentProjectionBoundary;
+    air_intents: SelfAirIntentObligations;
 }
 
 func DriverRung2PressureStage(enabled: Bool, stage: String) -> Void {

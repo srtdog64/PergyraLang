@@ -1,0 +1,94 @@
+// Private actual proof of the production capture/canonical join. The second
+// DIR projection is an independent test oracle only, never production work.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/air/typed_intent_payload_binding_owner.pgy";
+
+func AirCurrentIntentPacketEqual(ref a: SelfAirIntentObligations, ref b: SelfAirIntentObligations) -> Bool {
+    if a.status!=b.status||a.source_digest!=b.source_digest||a.source_count!=b.source_count||
+        a.dir_digest!=b.dir_digest||a.intent_count!=b.intent_count||
+        ArrayLength(a.steps)!=ArrayLength(b.steps)||ArrayLength(a.terminals)!=ArrayLength(b.terminals){return false;}
+    var row: Int=0;
+    while row<ArrayLength(a.steps) {
+        if a.steps[row].intent_id!=b.steps[row].intent_id||a.steps[row].step_id!=b.steps[row].step_id||
+            a.steps[row].action_id!=b.steps[row].action_id||a.steps[row].predecessor_id!=b.steps[row].predecessor_id||
+            a.steps[row].outcome_enum_id!=b.steps[row].outcome_enum_id||
+            a.steps[row].success_variant!=b.steps[row].success_variant||a.steps[row].failure_variant!=b.steps[row].failure_variant{return false;}
+        row=row+1;
+    }
+    row=0;
+    while row<ArrayLength(a.terminals) {
+        if a.terminals[row].intent_id!=b.terminals[row].intent_id||a.terminals[row].expression_id!=b.terminals[row].expression_id||
+            a.terminals[row].source_step_id!=b.terminals[row].source_step_id||a.terminals[row].success!=b.terminals[row].success||
+            a.terminals[row].source_variant!=b.terminals[row].source_variant||
+            a.terminals[row].result_enum_id!=b.terminals[row].result_enum_id||a.terminals[row].result_variant!=b.terminals[row].result_variant{return false;}
+        row=row+1;
+    }
+    return true;
+}
+func Main() -> Int with caps env, io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args)!=4{return 99;}
+    let want: Int=ToInt(args[1]);
+    let artifact: AstTreeArtifact=CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0],false);
+    let verified: DriverRung2VerifiedFacts=VerifyArtifactForMirProduction(artifact);
+    let source_digest: Int=artifact.identity_digest; let source_count: Int=artifact.count;
+    let domain: SelfMirProgramDomainProjection=SelfMirProgramDomainFactsFromReadyArtifact(artifact,verified.analysis,false);
+    if !domain.facts.ok{return 1;}
+    let dir_digest: Int=domain.domain_graph.intents.identity_digest;
+    let oracle: SelfAirIntentObligations=SelfAirIntentObligationsFromAdmittedDir(artifact,verified.analysis.intent_signatures,domain.domain_graph.intents);
+    if oracle.status!=want||ArrayLength(oracle.steps)!=ToInt(args[2])||ArrayLength(oracle.terminals)!=ToInt(args[3]){return 2;}
+    if want==1 {
+        let foreign_empty: SelfDirIntentFacts=SelfDirIntentFactsSealedEmpty(source_count,source_digest+1);
+        let stale_empty: SelfDirIntentFacts=SelfDirIntentFactsSealedEmpty(source_count+1,source_digest);
+        if !SelfDirIntentReceiptEmptyReady(foreign_empty)||!SelfDirIntentReceiptEmptyReady(stale_empty){return 3;}
+        let foreign_obligation: SelfAirIntentObligations=SelfAirIntentObligationsFromAdmittedDir(artifact,verified.analysis.intent_signatures,foreign_empty);
+        let stale_obligation: SelfAirIntentObligations=SelfAirIntentObligationsFromAdmittedDir(artifact,verified.analysis.intent_signatures,stale_empty);
+        if foreign_obligation.status!=4||stale_obligation.status!=4{return 4;}
+    }
+    let machine: SelfHostMachineLayerDeclaration=SelfHostMachineLayerDeclarationEmpty();
+    let projection: DriverRung2MirProjection=DriverRung2MirProjectionFromVerifiedFactsObserved(artifact,verified,machine,false,false);
+    if !AirCurrentIntentPacketEqual(oracle,projection.air_intents)||
+        !SelfAirIntentScopeCurrentForCanonical(projection.air_intents,true,source_digest,source_count,projection.facts.intent_execution){return 5;}
+    let json: String=DriverRung2MirProjectionJson(projection,false);
+    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine);
+    if !IsSome(admitted_opt){return 6;}
+    let admitted: MirMachineLayerAdmittedJsonInput=UnwrapOption(admitted_opt);
+    var started: Bool=false;
+    let binding: Option<Int> = SelfAirIntentPayloadBind(started,projection.air_intents,source_digest,source_count,dir_digest,json,admitted);
+    if want==3 {
+        if IsSome(binding)||!started{return 7;}
+    } else {
+        if !IsSome(binding)||UnwrapOption(binding)!=DirectMirCfgMirDigest(json)||!started{return 8;}
+    }
+    if IsSome(SelfAirIntentPayloadBind(started,projection.air_intents,source_digest,source_count,dir_digest,json,admitted)){return 9;}
+    var stale_started: Bool=false;
+    let stale_json: String=Concat(json," ");
+    if IsSome(SelfAirIntentPayloadBind(stale_started,projection.air_intents,source_digest,source_count,dir_digest,stale_json,admitted))||
+        !stale_started||IsSome(SelfAirIntentPayloadBind(stale_started,projection.air_intents,source_digest,source_count,dir_digest,json,admitted)){return 10;}
+    var foreign_started: Bool=false;
+    if IsSome(SelfAirIntentPayloadBind(foreign_started,projection.air_intents,source_digest+1,source_count,dir_digest,json,admitted)){return 11;}
+    var count_started: Bool=false;
+    if IsSome(SelfAirIntentPayloadBind(count_started,projection.air_intents,source_digest,source_count+1,dir_digest,json,admitted)){return 12;}
+    var dir_started: Bool=false;
+    if IsSome(SelfAirIntentPayloadBind(dir_started,projection.air_intents,source_digest,source_count,dir_digest+1,json,admitted)){return 13;}
+    let missing: SelfAirIntentObligations=SelfAirIntentObligationsUnrequested();
+    var missing_started: Bool=false;
+    if IsSome(SelfAirIntentPayloadBind(missing_started,missing,source_digest,source_count,dir_digest,json,admitted)){return 14;}
+    if want==2 {
+        var crossed: MirIntentExecutionPlan=MirIntentExecutionPlanOwnedCopy(admitted.intent_execution_plan);
+        ArraySet(crossed.steps.action_syntax_ids,0,crossed.steps.action_syntax_ids[0]+1);
+        crossed.plan_digest=MirIntentExecutionPlanDigest(crossed);
+        if !MirIntentExecutionPlanReady(crossed)||
+            SelfAirIntentScopeCurrentForCanonical(projection.air_intents,true,source_digest,source_count,crossed){return 15;}
+        var duplicate: MirIntentExecutionPlan=MirIntentExecutionPlanOwnedCopy(admitted.intent_execution_plan);
+        if ArrayLength(duplicate.steps.transition_ids)<2{return 16;}
+        ArraySet(duplicate.steps.transition_ids,1,duplicate.steps.transition_ids[0]);
+        ArraySet(duplicate.steps.step_syntax_ids,1,duplicate.steps.step_syntax_ids[0]);
+        duplicate.plan_digest=MirIntentExecutionPlanDigest(duplicate);
+        if SelfAirIntentScopeCurrentForCanonical(projection.air_intents,true,source_digest,source_count,duplicate){return 17;}
+        let missing_plan: MirIntentExecutionPlan=MirIntentExecutionPlanEmpty(true,false);
+        if SelfAirIntentScopeCurrentForCanonical(projection.air_intents,true,source_digest,source_count,missing_plan){return 18;}
+    }
+    Log("AIR CURRENT INTENT STATUS "+ToString(want)+" STEPS "+args[2]+" TERMINALS "+args[3]+" PASS");
+    return 0;
+}
