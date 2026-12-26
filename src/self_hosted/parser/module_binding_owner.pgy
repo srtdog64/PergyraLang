@@ -1,0 +1,95 @@
+// A declaration and its same-module references use the same lexical scope.
+// Type names never rewrite field selectors, argument names, or string data.
+import "cursor_owner.pgy";
+
+struct ParserModuleBindings {
+    prefix: String;
+    type_names: Array<String>;
+    call_names: Array<String>;
+}
+
+func ParserModuleBindingsEmpty() -> ParserModuleBindings {
+    let types: Array<String> = [];
+    let calls: Array<String> = [];
+    return ParserModuleBindings("", types, calls);
+}
+
+func ParserBoundName(ref names: Array<String>, prefix: String, name: String) -> String {
+    var index: Int = 0;
+    while index < ArrayLength(names) {
+        if names[index] == name { return Concat(prefix, name); }
+        index = index + 1;
+    }
+    return name;
+}
+
+func ParserBoundType(ref bindings: ParserModuleBindings, name: String) -> String {
+    return ParserBoundName(bindings.type_names, bindings.prefix, name);
+}
+
+func ParserBoundCall(ref bindings: ParserModuleBindings, name: String) -> String {
+    return ParserBoundName(bindings.call_names, bindings.prefix, name);
+}
+
+// Index only the headers in this scope. Forward references need the complete
+// inventory before a body builds its expression graph. Nested scopes have
+// their own declaration cursor and do not contribute names to their parent.
+func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
+    hidden_only: Bool) -> ParserModuleBindings {
+    var types: Array<String> = [];
+    var calls: Array<String> = [];
+    if prefix == "" { return ParserModuleBindingsEmpty(); }
+    let n: Int = StringLength(content);
+    var cursor: Array<Int> = [start];
+    var i: Int = start;
+    var depth: Int = 0;
+    var published: Bool = false;
+    var hidden: Bool = false;
+    while i < n {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if i >= n { break; }
+        if ParserByteIsWithin(content, n, i, "\"") {
+            ReadStringWithin(content, n, i, cursor);
+            if cursor[0] <= i { break; }
+            i = cursor[0];
+            continue;
+        }
+        if ParserByteIsWithin(content, n, i, "{") {
+            depth = depth + 1;
+            i = i + 1;
+            continue;
+        }
+        if ParserByteIsWithin(content, n, i, "}") {
+            if depth == 0 { break; }
+            depth = depth - 1;
+            i = i + 1;
+            continue;
+        }
+        if depth > 0 || !SourceByteIsAlpha(CharCode(content, n, i)) {
+            i = i + 1;
+            continue;
+        }
+        let word: String = ReadIdentWithin(content, n, i, cursor);
+        i = cursor[0];
+        if word == "export" || word == "public" { published = true; continue; }
+        if word == "private" { hidden = true; continue; }
+        if word == "async" || word == "innate" { continue; }
+        let nominal: Bool = word == "subject" || word == "zone" || word == "struct" ||
+            word == "class" || word == "object" || word == "tobject" || word == "vessel" ||
+            word == "world" || word == "party" || word == "roster";
+        let type_decl: Bool = nominal || word == "ability" || word == "enum" || word == "type";
+        let callable: Bool = nominal || word == "func" || word == "intent";
+        if type_decl || callable {
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+            let name: String = ReadIdentWithin(content, n, i, cursor);
+            i = cursor[0];
+            if name != "" && (!hidden_only || (!published && (word != "ability" || hidden))) {
+                if type_decl { ArrayPush(types, name); }
+                if callable { ArrayPush(calls, name); }
+            }
+        }
+        published = false;
+        hidden = false;
+    }
+    return ParserModuleBindings(prefix, types, calls);
+}

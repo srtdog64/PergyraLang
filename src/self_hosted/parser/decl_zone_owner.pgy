@@ -29,7 +29,7 @@ func ParseZoneDecl(
     if StringLength(zone_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "zone", "", "");
     }
-    ArrayPush(involve_types, zone_name);
+    ArrayPushOwnedString(involve_types, Concat(decl_prefix, zone_name));
     let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     i = ParseExpectInWithin(location_context, content, n, i, "{", "zone");
     var slot_accum: String = "";

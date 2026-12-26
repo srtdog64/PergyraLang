@@ -11,6 +11,7 @@
 
 import "../hir/ast_text_inventory_owner.pgy";
 import "diagnostic_owner.pgy";
+import "module_binding_owner.pgy";
 
 struct ParserSourceLocationContext {
     known: Bool;
@@ -20,6 +21,7 @@ struct ParserSourceLocationContext {
     source_length: Int;
     line_starts: Array<Int>;
     projection: ParseDiagnosticProjection;
+    bindings: ParserModuleBindings;
 }
 
 struct ParserSourceLocationObservation {
@@ -45,7 +47,7 @@ func ParserSourceLocationContextUnknownProjected(
 ) -> ParserSourceLocationContext {
     let no_starts: Array<Int> = [];
     return ParserSourceLocationContext(
-        false, false, "", "", 0, no_starts, projection
+        false, false, "", "", 0, no_starts, projection, ParserModuleBindingsEmpty()
     );
 }
 
@@ -70,7 +72,7 @@ func ParserSourceLocationContextFromSource(
     }
     return ParserSourceLocationContext(
         source_path != "", source_path != "", source_path, display_path,
-        length, starts, projection
+        length, starts, projection, ParserModuleBindingsEmpty()
     );
 }
 

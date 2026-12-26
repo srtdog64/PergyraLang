@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Cross-module identity, forward references, and source visibility."""
+import json
+from pathlib import Path
+import tempfile
+
+from imported_zone_authority import invoke
+
+
+def check(directory):
+    for name, value in (("One", 1), ("Two", 2)):
+        (directory / f"{name}.pgy").write_text(f"""
+export zone {name} {{ subject slot item: Hidden }}
+subject Hidden {{
+    let token: Int;
+    action Read(self) -> Int {{ return self.token; }}
+}}
+export func Test{name}() -> Int {{
+    let x: {name} = {name}(Hidden({value}));
+    return x.item.Read();
+}}
+""")
+    main = directory / "main.pgy"
+    main.write_text('import "One.pgy"; import "Two.pgy";\n'
+                    'func Main() -> Void { Log(TestOne()); Log(TestTwo()); }\n')
+    invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "both.json")
+    decls = json.loads((directory / "both.json").read_text())["decls"]
+    subjects = {row["source_module_path"]: row["name"] for row in decls
+                if row.get("nominal_kind") == "subject"}
+    zones = {row["source_module_path"]: row["fields"][0]["type"] for row in decls
+             if row.get("nominal_kind") == "zone"}
+    assert len(set(subjects.values())) == 2 and subjects == zones, (subjects, zones)
+    # A single hidden candidate used to resolve via the namespace suffix.
+    for constructor, code in (("Hidden", "undefined_function"),
+                              (subjects["One.pgy"], "reserved_word_not_a_value")):
+        main.write_text('import "One.pgy";\nfunc Main() -> Void { let h = '
+                        + constructor + '(3); Log(h.token); }\n')
+        refusal = invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "bad.json", success=False)
+        assert f"Code: {code}" in refusal and "Span: main.pgy:2:" in refusal, refusal
+        assert not (directory / "bad.json").exists()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp:
+        check(Path(temp))
+    print("private module binding PASS")

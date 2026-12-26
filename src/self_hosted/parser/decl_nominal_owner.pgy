@@ -69,7 +69,7 @@ func ParseNominalDecl(
                 "name", decl_name, "construct", decl_label);
         }
         if decl_label == "Subject" {
-            ArrayPush(involve_types, decl_name);
+            ArrayPushOwnedString(involve_types, Concat(decl_prefix, decl_name));
         }
         // Optional generic parameter list `<T, U>` after the type
         // name — emitted on its own `Generic params:` line at +4

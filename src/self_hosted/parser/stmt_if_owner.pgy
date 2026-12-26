@@ -81,7 +81,7 @@ func ParseIfStmt(
         return match_out;
     }
     ArraySet(cursor_out, 0, i);
-    let condition: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+    let condition: ParserExpressionFact = ParseBoundExprFact(location_context.bindings, content, content_extent, i, cursor_out);
     if !condition.ok { ParseExpressionRefuse(location_context, condition, i, "statement"); }
     ParserExpressionGraphsAppendInto(
         expression_graphs, TypedAstKindIfStmtTag(),

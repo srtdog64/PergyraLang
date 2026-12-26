@@ -24,6 +24,7 @@ struct ParserLambdaReturnType {
 }
 
 func ParserLambdaReturnTypeAt(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int, after_params: Int, inout cursor_out: Array<Int>
 ) -> ParserLambdaReturnType {
     let arrow: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_params);
@@ -32,7 +33,7 @@ func ParserLambdaReturnTypeAt(
         return ParserLambdaReturnType(true, after_params, "");
     }
     ArraySet(cursor_out, 0, arrow + 2);
-    let return_type: String = ReadType(content, content_extent, arrow + 2, cursor_out);
+    let return_type: String = ReadTypeFact(bindings, content, content_extent, arrow + 2, cursor_out);
     if return_type == "" {
         return ParserLambdaReturnType(false, cursor_out[0], "");
     }
@@ -40,6 +41,7 @@ func ParserLambdaReturnTypeAt(
 }
 
 func ParsePrimaryFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
@@ -109,7 +111,7 @@ func ParsePrimaryFact(
             return ParserExpressionInvalidAt(i, "expected_token");
         }
         i = i + 1;
-        let pipe_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(content, content_extent, i, cursor_out);
+        let pipe_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(bindings, content, content_extent, i, cursor_out);
         if !pipe_return.ok { return ParserExpressionInvalidAt(pipe_return.at, "type_name_invalid"); }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, pipe_return.at);
         if ParserByteIsWithin(content, content_extent, i, "{") {
@@ -130,7 +132,7 @@ func ParsePrimaryFact(
             ArraySet(cursor_out, 0, i);
             // An invalid body is this primary's failure: the caller holding
             // the source context refuses it at its position.
-            let pipe_body: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+            let pipe_body: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
             if !pipe_body.ok { return pipe_body; }
             i = cursor_out[0];
         }
@@ -211,7 +213,7 @@ func ParsePrimaryFact(
                     if ParserByteIsWithin(content, content_extent, after_lp_name, ":") {
                         i = after_lp_name + 1;
                         ArraySet(cursor_out, 0, i);
-                        let lp_type: String = ReadType(content, content_extent, i, cursor_out);
+                        let lp_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
                         i = cursor_out[0];
                         if StringLength(lp_type) == 0 {
                             return ParserExpressionInvalidAt(i, "type_name_invalid");
@@ -238,7 +240,7 @@ func ParsePrimaryFact(
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i), "expected_token");
             }
-            let paren_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(
+            let paren_return: ParserLambdaReturnType = ParserLambdaReturnTypeAt(bindings,
                 content, content_extent, UnwrapOption(lambda_close), cursor_out);
             if !paren_return.ok { return ParserExpressionInvalidAt(paren_return.at, "type_name_invalid"); }
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, paren_return.at);
@@ -271,7 +273,7 @@ func ParsePrimaryFact(
                 }
             } else {
                 ArraySet(cursor_out, 0, i);
-                let body_expr: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+                let body_expr: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
                 if !body_expr.ok { return body_expr; }
                 i = cursor_out[0];
             }
@@ -314,7 +316,7 @@ func ParsePrimaryFact(
                     base = "<node:27>";
                 } else {
                     i = i + 1;
-                    grouped = ParseExprFact(content, content_extent, i, cursor_out);
+                    grouped = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
                     if !grouped.ok { return grouped; }
                     base = grouped.text;
                     preserves_grouped_graph = true;
@@ -335,7 +337,7 @@ func ParsePrimaryFact(
         // placeholders, and the C oracle routes both through one body. The
         // check precedes the identifier branch so `f"` is not read as a name.
         let raw_interp: String = ReadStringWithin(content, content_extent, i + 1, cursor_out);
-        interpolation = ParseDollarStringInterpolationFact(raw_interp);
+        interpolation = ParseDollarStringInterpolationFact(bindings, raw_interp);
         if !interpolation.ok {
             return ParserExpressionStringRefusal(content, i, cursor_out[0]);
         }
@@ -344,7 +346,7 @@ func ParsePrimaryFact(
         i = cursor_out[0];
     } else if c == SourceByteOf("\"") {
         let raw_str: String = ReadStringWithin(content, content_extent, i, cursor_out);
-        interpolation = ParseStringInterpolationFact(raw_str);
+        interpolation = ParseStringInterpolationFact(bindings, raw_str);
         if !interpolation.ok {
             return ParserExpressionStringRefusal(content, i, cursor_out[0]);
         }
@@ -405,7 +407,7 @@ func ParsePrimaryFact(
         // value (`true`, `false`, `parallel`, `async`). Any other reserved
         // word is no value and no name, as in native parse_primary; read as
         // a name it would bind or resolve a word native never admits.
-        if ParserBindingNameReserved(base) && !preserves_bool_literal_fact &&
+        if (ImportPrivateIdentity(base) || ParserBindingNameReserved(base)) && !preserves_bool_literal_fact &&
             !MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordParallel) &&
             !MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordAsync) {
             return ParserExpressionInvalidAt(base_start, "reserved_word_not_a_value");
@@ -459,11 +461,10 @@ func ParsePrimaryFact(
                 ArraySet(cursor_out, 0, i);
             }
         }
-        if base == "HiddenAdd" {
-            if ParserSourceIsImported(content) {
-                base = "__imp0_Math_HiddenAdd";
-            } else {
-                base = "Math_HiddenAdd";
+        if ArrayLength(bindings.call_names) > 0 {
+            let after_name: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            if ParserByteIsWithin(content, content_extent, after_name, "(") {
+                base = ParserBoundCall(bindings, base);
             }
         }
     } else if c == SourceByteOf("[") {
@@ -476,7 +477,7 @@ func ParsePrimaryFact(
         if !ParserByteIsWithin(content, content_extent, i, "]") {
             while true {
                 ArraySet(cursor_out, 0, i);
-                let element: ParserExpressionFact = ParseExprFact(
+                let element: ParserExpressionFact = ParseBoundExprFact(bindings,
                     content, content_extent, i, cursor_out
                 );
                 if !element.ok { return element; }
@@ -522,13 +523,13 @@ func ParsePrimaryFact(
                 return ParserExpressionInvalidAt(
                     SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1), "expected_token");
             }
-            return ApplyPostfixFact(content, content_extent, ParserExpressionLeaf("{:}"),
+            return ApplyPostfixFact(bindings, content, content_extent, ParserExpressionLeaf("{:}"),
                 UnwrapOption(empty_map_close), cursor_out);
         }
         if !ParserByteIsWithin(content, content_extent, i, "}") {
             while true {
                 ArraySet(cursor_out, 0, i);
-                let element: ParserExpressionFact = ParseExprFact(
+                let element: ParserExpressionFact = ParseBoundExprFact(bindings,
                     content, content_extent, i, cursor_out
                 );
                 if !element.ok { return element; }
@@ -537,10 +538,10 @@ func ParsePrimaryFact(
                 if StringLength(elems) == 0 &&
                     ParserByteIsWithin(content, content_extent, after_element, ":") &&
                     !ParserByteIsWithin(content, content_extent, after_element + 1, ":") {
-                    let map_literal: ParserExpressionFact = ParserMapLiteralFact(
+                    let map_literal: ParserExpressionFact = ParserMapLiteralFact(bindings,
                         content, content_extent, element, after_element, cursor_out);
                     if !map_literal.ok { return map_literal; }
-                    return ApplyPostfixFact(content, content_extent, map_literal, cursor_out[0], cursor_out);
+                    return ApplyPostfixFact(bindings, content, content_extent, map_literal, cursor_out[0], cursor_out);
                 }
                 if StringLength(elems) == 0 {
                     elems = element.text;
@@ -590,13 +591,14 @@ func ParsePrimaryFact(
     if preserves_array_literal_graph { base_fact = array_literal; }
     if preserves_set_literal_graph { base_fact = set_literal; }
     if preserves_interpolation_graph { base_fact = interpolation; }
-    return ApplyPostfixFact(content, content_extent, base_fact, i, cursor_out);
+    return ApplyPostfixFact(bindings, content, content_extent, base_fact, i, cursor_out);
 }
 
 // Native's map literal `{ KEY: VALUE, ... }`, a trailing `,` allowed. The
 // expression graph has no map node kind yet, so the literal is one leaf
 // spelled as native prints it; no consumer reads its entries.
 func ParserMapLiteralFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     first_key: ParserExpressionFact,
     colon_at: Int,
@@ -607,7 +609,7 @@ func ParserMapLiteralFact(
     var entries: String = "";
     while true {
         ArraySet(cursor_out, 0, i);
-        let value: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+        let value: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
         if !value.ok { return value; }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
         let entry: String = Concat(key_text, Concat(": ", value.text));
@@ -620,7 +622,7 @@ func ParserMapLiteralFact(
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
         if ParserByteIsWithin(content, content_extent, i, "}") { break; }
         ArraySet(cursor_out, 0, i);
-        let key: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+        let key: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
         if !key.ok { return key; }
         key_text = key.text;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);

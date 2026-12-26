@@ -50,7 +50,7 @@ func ParseDeclsInto(
     inout out_module_paths: Array<String>,
     inout script_blocks: Array<String>
 ) -> Void {
-    let location_context: ParserSourceLocationContext = ParserSourceLocationContextFromSource(source_path,
+    var location_context: ParserSourceLocationContext = ParserSourceLocationContextFromSource(source_path,
         SelfHostPath.RelativeToDirectory(source_path, display_root), content, diagnostic_projection);
     var i: Int = start;
     let n: Int = StringLength(content);
@@ -60,6 +60,11 @@ func ParseDeclsInto(
     let is_imported: Bool = ParserSourceIsImported(content);
     let has_exports: Bool = is_imported &&
         ParserImportedSourceHasExplicitExport(content);
+    var private_prefix: String = name_prefix;
+    if has_exports {
+        private_prefix = Concat(ImportPrivatePrefix(MapGet(import_paths, source_path)), name_prefix);
+    }
+    location_context.bindings = ParserModuleBindingsAt(content, start, private_prefix, has_exports);
 
     while true {
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
@@ -102,7 +107,8 @@ func ParseDeclsInto(
                 let imp_path: String = SelfHostPath.NormalizeImportRelative(source_dir, imp_rel);
                 if ParserImportChainHolds(import_chain, imp_path) { ParseRefuse(location_context, decl_start, "import_cycle", "path", imp_path, "", ""); }
                 if ParserImportGraphSeen(import_paths, imp_path) { continue; }
-                MapSet(import_paths, imp_path, 1);
+                let import_index: Int = MapSize(import_paths) - 1;
+                MapSet(import_paths, imp_path, import_index);
                 let imp_content: String = ParserReadImportedSource(location_context, decl_start, imp_path);
                 let imp_dir: String = SelfHostPath.Dirname(imp_path);
                 var imp_cursor: Array<Int> = [0];
@@ -207,7 +213,8 @@ func ParseDeclsInto(
                 }
                 if ParserImportChainHolds(import_chain, use_path) { ParseRefuse(location_context, decl_start, "import_cycle", "path", use_path, "", ""); }
                 if ParserImportGraphSeen(import_paths, use_path) { continue; }
-                MapSet(import_paths, use_path, 1);
+                let use_index: Int = MapSize(import_paths) - 1;
+                MapSet(import_paths, use_path, use_index);
                 let use_content: String = ParserReadImportedSource(location_context, decl_start, use_path);
                 var use_cursor: Array<Int> = [0];
                 ArrayPush(import_chain, use_path);
@@ -346,7 +353,7 @@ func ParseDeclsInto(
 
         var decl_prefix: String = name_prefix;
         if is_imported && has_exports && !is_export {
-            decl_prefix = Concat("__imp0_", name_prefix);
+            decl_prefix = location_context.bindings.prefix;
         }
 
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordType) {
