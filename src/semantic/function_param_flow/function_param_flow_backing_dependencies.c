@@ -1,4 +1,5 @@
 #include "function_param_flow_backing_dependencies_shared.h"
+#include "../array_storage_element_lifetime_owner.h"
 
 bool function_param_flow_receiver_independent(ReturnedBacking *state, ASTNode *call)
 {
@@ -82,7 +83,7 @@ FunctionParamFlowBackingBinding *backing_identifier_row(ReturnedBacking *state, 
 bool backing_storage_free_enum(ReturnedBacking *state, SemanticPublishedValue value)
 {
     return value.ok && !value.meta && value.type != NULL && value.type->kind == TYPE_KIND_ENUM &&
-        semantic_classify_ownership_type(value.type, state->store->ctx) == OWNERSHIP_TYPE_COPY_ONLY;
+        semantic_array_storage_plain_element(value.type, state->store->ctx);
 }
 
 /* A bare unit variant is bound to its enum's declaration (a payload variant

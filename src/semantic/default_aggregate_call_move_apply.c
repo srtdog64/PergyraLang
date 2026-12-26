@@ -1,4 +1,5 @@
 #include "default_aggregate_call_move_owner_shared.h"
+#include "array_storage_element_lifetime_owner.h"
 
 void
 move_walk_apply_call_moves(MoveWalk *walk, MoveState *state, ASTNode *call)
@@ -491,6 +492,10 @@ move_walk_reject_overlapping_moving_arguments(MoveWalk *walk,
         }
         if (!body_call || !semantic_default_aggregate_formal_moves(
                 walk->ctx, callee, formal))
+            continue;
+        FuncParam *moving_param = ast_func_param(callee, formal);
+        if (moving_param != NULL && moving_param->mode == PARAM_MODE_DEFAULT
+            && semantic_array_storage_plain_element(moving_value.type, walk->ctx))
             continue;
         for (size_t other = 0;
              other < ast_call_arg_count(call); other++) {

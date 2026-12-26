@@ -31,9 +31,10 @@ static const uint64_t *backing_origin_impl(ReturnedBacking *state,
         return &zero;
     }
     if (node != state->loan_seed &&
-        semantic_param_publication_value_is_physical_scalar(
-            state->store->ctx, node)) {
-        /* A primitive result can read or compute from owned storage, but the
+        (semantic_param_publication_value_is_physical_scalar(
+            state->store->ctx, node) || backing_storage_free_enum(state,
+                semantic_param_publication_value(state->store->ctx, node)))) {
+        /* A primitive or storage-free enum can read owned storage, but the
          * resulting value does not retain that storage. The consumer walk
          * still visits its operands and applies every call effect. */
         static const uint64_t zero = 0;
