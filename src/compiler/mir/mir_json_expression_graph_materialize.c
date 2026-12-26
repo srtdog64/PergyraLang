@@ -346,12 +346,11 @@ mir_json_expression_graph_build_call(MIRJsonExpressionGraph *graph,
 
     if (callee == NULL)
         return -1;
-    callee_root = mir_json_expression_graph_build(graph, callee);
-    if (callee_root < 0)
+    callee_binding_root = mir_json_expression_graph_build(graph, callee);
+    if (callee_binding_root < 0)
         return -1;
-    callee_binding_root = callee_root;
     callee_root = mir_json_expression_graph_build_generic_callee(
-        graph, expr, callee_root);
+        graph, expr, callee_binding_root);
     if (callee_root < 0)
         return -1;
     if (callee->type == AST_IDENTIFIER) {
