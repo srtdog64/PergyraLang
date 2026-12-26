@@ -320,6 +320,10 @@ jobs:
           PGY_SELF_DRIVER_BIN: ${{ github.workspace }}/bin/pgy-self-driver
         run: make LLVM_ENABLED=0 PGY_ASAN_CASES=40 test-asan
 
+      - name: Require TypeRegistry allocation and identity under ASan UBSan and LSan
+        timeout-minutes: 5
+        run: python3 tests/registry/type_registry_transaction_gate.py
+
       - name: Check actual String copy release on native C and LLVM
         timeout-minutes: 5
         env:
