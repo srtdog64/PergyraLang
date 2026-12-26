@@ -340,7 +340,7 @@ func DirectMirScalarProgramSliceCopyReached(
         expressions, DirectMirScalarProgramExprSliceCopy()
     ) || DirectMirScalarProgramExpressionContainsKind(
         expressions, DirectMirScalarProgramExprArrayClone()
-    );
+    ) || DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprLogicalRecordArrayClone());
 }
 
 func DirectMirScalarProgramSliceAnyReached(
@@ -375,7 +375,8 @@ func DirectMirScalarProgramLlvmSlicePreamble(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     target: CompilerTargetProjectionFact
 ) -> String {
-    var int_reached: Bool = false;
+    let record_copy: Bool = DirectMirScalarProgramExpressionContainsKind(expressions, DirectMirScalarProgramExprLogicalRecordArrayClone());
+    var int_reached: Bool = record_copy;
     var string_reached: Bool = false;
     var row: Int = 0;
     while row < ArrayLength(expressions.node_kinds) {
@@ -445,7 +446,7 @@ func DirectMirScalarProgramLlvmSlicePreamble(
         );
     }
     var copy_row: Int = 0;
-    var int_copy: Bool = false;
+    var int_copy: Bool = record_copy;
     var bool_copy: Bool = false;
     var string_copy: Bool = false;
     while copy_row < ArrayLength(expressions.node_kinds) {

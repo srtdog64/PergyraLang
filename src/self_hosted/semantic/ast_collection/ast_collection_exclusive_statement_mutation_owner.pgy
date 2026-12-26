@@ -12,18 +12,6 @@ struct SemanticAstCollectionExclusiveStatementMutationProof {
     compiler_clone_storage_detached: Bool;
 }
 
-func SemanticAstCollectionExclusiveStatementMutationProofReady(
-    compiler_clone_storage_detached: Bool
-) -> SemanticAstCollectionExclusiveStatementMutationProof {
-    return SemanticAstCollectionExclusiveStatementMutationProof(
-        true, compiler_clone_storage_detached);
-}
-
-func SemanticAstCollectionExclusiveStatementMutationProofInvalid(
-) -> SemanticAstCollectionExclusiveStatementMutationProof {
-    return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
-}
-
 // A constructor escape no longer names the caller's storage only when every
 // reached input of the current definition has an exact compiler Clone. Other
 // retained-formal escapes remain owned by the call-effect fact and fail closed.
@@ -351,6 +339,11 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         var root: Int = 0;
         if target.ok {
             root = locals.node_ids[target.row];
+            if inferred_types[target.row] == "Array<Int>" &&
+                SemanticAstCollectionExclusiveIndexedArrayFieldDefinition(surfaces, root) {
+                SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
+                    constructors, locals, inferred_types, surfaces, clone_nodes, landed, root);
+            }
         } else {
             let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
                 artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id);
@@ -421,23 +414,23 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
 ) -> SemanticAstCollectionExclusiveStatementMutationProof {
     let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id);
-    if !place.ok { return SemanticAstCollectionExclusiveStatementMutationProofInvalid(); }
-    if place.temporary { return SemanticAstCollectionExclusiveStatementMutationProofReady(false); }
+    if !place.ok { return SemanticAstCollectionExclusiveStatementMutationProof(false, false); }
+    if place.temporary { return SemanticAstCollectionExclusiveStatementMutationProof(true, false); }
     let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
     // A formal root grows the caller's argument: the mutating-formal summary
     // carries that to every call site, which copies or refuses there.
     if place.key < 0 || SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types,
             surfaces, assignments, function_id, root) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     var field: String = "*";
     if ArrayLength(place.chain) > 0 {
         let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
-        if !IsSome(first) { return SemanticAstCollectionExclusiveStatementMutationProofInvalid(); }
+        if !IsSome(first) { return SemanticAstCollectionExclusiveStatementMutationProof(false, false); }
         field = UnwrapOption(first);
     }
     if place.key >= 0 && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, root) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let key: String = ToString(function_id);
     if !MapHas(surface_starts, key) || !MapHas(surface_ends, key) || MapGet(surface_starts, key) < 0 {
@@ -448,9 +441,9 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
         if place.key >= 0 && SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures, locals,
                 inferred_types, surfaces, assignments, copies, surface_starts, surface_ends, function_id,
                 syntax_id, root) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let root_key: String = ToString(root);
     // A field whose defining constructor argument is a landed Clone owns a
@@ -458,13 +451,13 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
     let field_landed: Bool = field != "*" && SemanticAstCollectionExclusiveFieldArgumentLanded(
         constructors, locals, surfaces, compiler_clone_expression_node_ids, root, field);
     if place.key >= 0 && !field_landed && MapHas(copies, Concat("d:", root_key)) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     var copy_index: Int = 0;
     while copy_index < SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", root_key)) {
         let copied_at: Int = MapGet(copies, Concat("s_i:", Concat(root_key, Concat(":", ToString(copy_index)))));
         if copied_at <= syntax_id || SemanticAstCollectionExclusiveLoopCarries(artifact, root, syntax_id, copied_at) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         copy_index = copy_index + 1;
     }
@@ -473,7 +466,7 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
     // a landed field shares nothing, but a shared root value still refuses.
     if !SemanticAstCollectionExclusiveMemberRootReady(signatures, locals, shared_locals, function_id, root, field) &&
         (MapHas(shared_locals, root_key) || !field_landed) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     let no_uses: Array<Int> = [];
     let no_grown: Array<String> = [];
@@ -595,7 +588,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
 ) -> SemanticAstCollectionExclusiveStatementMutationProof {
     let kind: Int = SemanticAstCollectionExclusiveStatementMutationKind(statements, assignments, syntax_id);
     if kind < 0 {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let target: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForStatementTarget(
         artifact, locals, inferred_types, surfaces, function_id, syntax_id);
@@ -614,7 +607,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
     let ordered: Bool = MapHas(surface_starts, function_key) && MapGet(surface_starts, function_key) >= 0;
     if !ordered && (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
         SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, locals.node_ids[target.row]) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     if !ordered || !MapHas(surface_ends, function_key) {
         return SemanticAstCollectionExclusiveStatementMutationProof(SemanticAstCollectionUnsharedLocal(artifact, signatures,
@@ -632,7 +625,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
             SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures, locals, inferred_types,
                 surfaces, assignments, copies, surface_starts, surface_ends, function_id, syntax_id,
                 locals.node_ids[target.row]) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         var detached: Bool = false;
         if target.row < ArrayLength(current_definitions) {
@@ -642,13 +635,13 @@ func SemanticAstCollectionExclusiveStatementRootReady(
                 function_id, syntax_id,
                 compiler_clone_expression_node_ids);
         }
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(detached);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, detached);
     }
     if target.row >= ArrayLength(origins) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     if SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, locals.node_ids[target.row]) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     // A local that shares its buffer grows it under every other name: its
     // own definition names shared storage, a copy of it made before the
@@ -659,14 +652,14 @@ func SemanticAstCollectionExclusiveStatementRootReady(
         let local_key: String = ToString(locals.node_ids[target.row]);
         if MapHas(copies, Concat("d:", local_key)) || !MapHas(surface_starts, key) ||
             !MapHas(surface_ends, key) || MapGet(surface_starts, key) < 0 {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         var copy_index: Int = 0;
         while copy_index < SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", local_key)) {
             let copied_at: Int = MapGet(copies, Concat("s_i:", Concat(local_key, Concat(":", ToString(copy_index)))));
             if copied_at <= syntax_id ||
                 SemanticAstCollectionExclusiveLoopCarries(artifact, locals.node_ids[target.row], syntax_id, copied_at) {
-                return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+                return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
             }
             copy_index = copy_index + 1;
         }
@@ -684,7 +677,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
     }
     // The alias must have consumed its source: no later read sees the old buffer.
     if MapHas(shared_locals, ToString(locals.node_ids[target.row])) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     let ready: Bool = SemanticAstCollectionExclusiveMemberRootReady(signatures, locals, shared_locals, function_id,
         source_binding_syntax_ids[target.row], SemanticAstCollectionExclusiveAliasField(surfaces, locals,

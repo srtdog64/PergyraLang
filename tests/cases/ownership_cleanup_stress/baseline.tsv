@@ -72,10 +72,10 @@ s13_list_get_copy	default-c	CLEAN	0	0
 s13_list_get_copy	default-llvm	CLEAN	0	0
 s13_list_get_copy	general-c	CLEAN	0	0
 s13_list_get_copy	general-llvm	CLEAN	0	0
-s14_shared_parts_clone	default-c	REFUSED	0	0
-s14_shared_parts_clone	default-llvm	REFUSED	0	0
-s14_shared_parts_clone	general-c	REFUSED	0	0
-s14_shared_parts_clone	general-llvm	REFUSED	0	0
+s14_shared_parts_clone	default-c	CLEAN	0	0
+s14_shared_parts_clone	default-llvm	CLEAN	0	0
+s14_shared_parts_clone	general-c	CLEAN	0	0
+s14_shared_parts_clone	general-llvm	CLEAN	0	0
 s15_static_return_text	default-c	LEAK	920	200
 s15_static_return_text	default-llvm	LEAK	920	200
 s15_static_return_text	general-c	LEAK	920	200

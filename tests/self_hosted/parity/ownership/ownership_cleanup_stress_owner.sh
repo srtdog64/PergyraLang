@@ -114,6 +114,15 @@ for source in "$CASES_REL"/programs/*.pgy "$explicit"; do
     fi
     echo "$rc" >"$dir/native.rc"
     run_routes "$source" "$dir" program >>"$WORK_DIR/verdict.tsv"
+    # These programs carry the same verified ownership facts on both
+    # routes. Matching stdout and aggregate leak bounds can hide a lost
+    # retirement in one projection. Compare the unsanitized artifacts.
+    for pair in c.c llvm.ll; do
+        if [[ -s "$dir/general-$pair" && -s "$dir/default-$pair" ]]; then
+            cmp -s "$dir/general-$pair" "$dir/default-$pair" ||
+                fail "$name: default and verified MIR ${pair%.*} artifacts differ"
+        fi
+    done
 done
 for source in "$CASES_REL"/must_refuse/*.pgy; do
     name="$(basename "$source" .pgy)"

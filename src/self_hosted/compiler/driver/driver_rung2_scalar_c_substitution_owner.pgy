@@ -4,6 +4,7 @@
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 import "../direct_mir/direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy";
+import "../direct_mir/scalar_program/direct_mir_scalar_program_local_storage_demand_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";

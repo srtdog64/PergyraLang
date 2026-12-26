@@ -62,6 +62,7 @@ func DirectMirScalarProgramExpressionNodeReady(
         kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
         kind == DirectMirScalarProgramExprIdentityCellMember() ||
         kind == DirectMirScalarProgramExprLogicalRecordMember() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
         return DirectMirScalarProgramLogicalRecordExpressionNodeReady(facts, node);
     }

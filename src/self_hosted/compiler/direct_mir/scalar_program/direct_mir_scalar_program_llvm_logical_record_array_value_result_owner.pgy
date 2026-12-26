@@ -8,6 +8,7 @@ import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_array_construction_owner.pgy";
 
 func DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(
     ref plan: DirectMirScalarCfgGraphPlan,
@@ -38,7 +39,8 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(
             }
             // The push grow path calls realloc and abort; the foreign
             // declaration owner declares them under this same predicate.
-            if DirectMirScalarProgramLogicalRecordArrayMutationRequired(plan.operation_kinds) ||
+            let copy: Bool = DirectMirRecordArrayCloneReached(plan.program.expressions, array_type);
+            if copy || DirectMirScalarProgramLogicalRecordArrayMutationRequired(plan.operation_kinds) ||
                 DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral()) {
                 let element_type: String =
                     DirectMirScalarProgramLlvmLogicalRecordTypeName(
@@ -61,6 +63,9 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(
                     ", ptr %data, i64 %length\n  store "));
                 TextBuilderAppend(output, Concat(element_type,
                     " %value, ptr %slot, align 8\n  %next.length = add i64 %length, 1\n  store i64 %next.length, ptr %length.ptr, align 8\n  ret void\n}\n\n"));
+                if copy {
+                    TextBuilderAppend(output, DirectMirLlvmRecordArrayClone(plan.program.logical_record, projected, target));
+                }
                 if DirectMirScalarProgramLogicalRecordArraySetRequired(
                         plan.operation_kinds) {
                     let set_symbol: String = Concat(
@@ -142,4 +147,3 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayValueResultCopyOut(
     }
     return output;
 }
-

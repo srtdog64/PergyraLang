@@ -247,3 +247,14 @@ func DirectMirOwnedResultLifetimesFromPlan(
     }
     return DirectMirOwnedResultLifetimes(fresh_returns, result_recipes);
 }
+
+// A borrowed String return normalized to an owned copy calls the String
+// concat runtime, so the program must materialize it.
+func DirectMirOwnedStorageResultCloneReached(ref return_clones: Array<Bool>) -> Bool {
+    var graph: Int = 0;
+    while graph < ArrayLength(return_clones) {
+        if return_clones[graph] { return true; }
+        graph = graph + 1;
+    }
+    return false;
+}

@@ -1,7 +1,8 @@
 // One target-neutral retirement decision from the admitted typed GraphPlan.
 // Missing provenance grants no new retirement permission. Parameters, aliases,
 // mutation and retained operands stay with their existing lifetime owner.
-import "owned_map_keys_local_owner.pgy";
+import "owned_storage_return_closure_owner.pgy";
+import "owned_local_storage_recipe_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_record_variant_retirement_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
@@ -180,7 +181,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 // stored element with backing also needs a transfer recipe.
                 let record_buffer: Bool = DirectMirScalarProgramLogicalRecordArrayMutationKind(operation_kind) &&
                     (DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) > 0 ||
-                     DirectMirOwnedLocalStorageMode(plan, plan.local_types[left], 0) == 9) ||
+                     DirectMirOwnedLocalStorageMode(plan, plan.local_types[left], 0) == 9 ||
+                     (operation_kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() &&
+                      DirectMirRecordArrayCloneElement(plan.program.logical_record, plan.local_types[left]) >= 0)) ||
                     DirectMirOwnedPrimitiveMemberMutationPreserves(plan, operation, left);
                 if !record_buffer && !(DirectMirScalarProgramLocalArrayMutationKind(operation_kind) &&
                     DirectMirScalarProgramArrayMutationTargetTypeReady(operation_kind, plan.local_types[left])) { blocked[left] = true; }
@@ -407,16 +410,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             if graph >= 0 && plan.local_types[local_row] != CompilerAbiLayoutArrayStringTypeName() {
                 var recipe: Int = local_recipes[local_row];
                 if recipe < 0 {
-                    var local_origins: Array<Int> = []; var frames: Array<Int> = [];
-                    recipe = DirectMirOwnedStorageRecipe(
-                        plan, definitions, blocked, result_recipes,
-                        result_parameter_ordinals, moved_formals, routine,
-                        plan.program.expressions.graph_roots[graph], false, 0, frames, local_origins, release);
-                }
-                if recipe < 0 && definitions[local_row] == operation { let mode: Int = DirectMirOwnedMapKeysLocalRecipeMode(plan, local_row, operation, graph); if mode > 0 { let no_children: Array<Int> = []; recipe = DirectMirOwnedStorageReleaseAppend(release, mode, plan.local_types[local_row], no_children); } }
-                if recipe < 0 && plan.local_types[local_row] == CompilerAbiLayoutStringTypeName() {
-                    let held: Int = DirectMirScalarProgramStringFormalAllocatorOrdinal(plan, plan.program.expressions.graph_roots[graph], routine);
-                    if held >= 0 { recipe = DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
+                    recipe = DirectMirOwnedLocalDefinitionRecipe(plan, routine, local_row, operation, graph,
+                        definitions, blocked, result_recipes, result_parameter_ordinals, moved_formals, holders, release);
                 }
                 recipe = DirectMirOwnedWithheldRecipe(release, recipe, local_row);
                 if lent_beside_inout[local_row] {

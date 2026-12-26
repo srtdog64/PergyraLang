@@ -90,7 +90,7 @@ project_and_run() {
             -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
             { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
     fi
-    # Enable leak detection for the append case with an explicit exit recipe.
+    # Require leak-free execution when a complete exit recipe is available.
     ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
         LSAN_OPTIONS="$lsan" "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
         tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
@@ -109,6 +109,43 @@ for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool
     produce_mir "$name"
     native_run "$name"
     for backend in c llvm; do project_and_run "$name" "$backend"; done
+done
+
+name=direct_mir_owned_record_array_clone
+produce_mir "$name"
+native_run "$name"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+
+# A write to the projected holder needs one inferred copy. Its read-only
+# twin shares the element. The explicit outer Clone is not an inferred copy.
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed '/ArraySet(first, 1, 56);/d' "$fixture" > "$WORK_DIR/$name.read.pgy"
+produce_mir "$name.read" "$WORK_REL/$name.read.pgy"
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.read.mir.json" <<'PY'
+import json, sys
+for path, expected in zip(sys.argv[1:], (1, 0)):
+    with open(path, encoding="utf-8") as source:
+        main, = (r for r in json.load(source)["routines"] if r["name"] == "Main")
+    handoff = main["call_handoff"]
+    if handoff["complete"] is not True or handoff["clone_count"] != expected or len(handoff["clones"]) != expected:
+        raise SystemExit(f"{path} expected {expected} independent copies in the call handoff")
+PY
+
+# An extra reference-bearing field needs its own deep copy recipe.
+# A successful shallow projection would let the new owner retire borrowed text.
+sed -e 's/b: Array<Int>/b: Array<String>/' -e 's/\[21\]/["left"]/' -e 's/\[22\]/["right"]/' \
+    "$fixture" > "$WORK_DIR/$name.text.pgy"
+produce_mir "$name.text" "$WORK_REL/$name.text.pgy"
+for backend in c llvm; do
+    output="$WORK_REL/$name.text.$backend"
+    diagnostic="$WORK_DIR/$name.text.$backend.refusal"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.text.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+        fail "$backend admitted a record array Clone with no child recipe for text"
+    fi
+    [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published a partial record array Clone"
+    grep -Fq 'stage=builtin-call' "$diagnostic" ||
+        { cat "$diagnostic" >&2; fail "$backend did not reach Clone admission"; }
 done
 
 name=direct_mir_owned_record_array_append

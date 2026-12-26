@@ -38,3 +38,17 @@ the ownership and stress harnesses and isolated corpus runs. Budget 60 s
 for static checks, 300 s for focused checks and 1,800 s per integration
 shard. Integration requires the published compiler pair, bootstrap join
 and installed-driver CI on one revision. A local pass covers only its input.
+
+## Independent member after indexing
+
+The holder of a mutable array read from an indexed record shares the
+element's buffer. A later write through that holder changed the element
+in the first implementation. At statement mutation selection, use the
+typed definition and existing whole-copy predicate to land one compiler
+copy before replay. Keep the record and holder independent through their
+last reads. Use the same MIR copy and lifetime facts in both backends.
+No new source annotation. A read-only projection costs no extra copy.
+Drop this conservative copy when the existing owner proves the element
+is consumed and no other reader or cleanup reaches its buffer.
+Require native parity, a single inferred copy, the second field intact
+and zero leaks on both projections. Check the original compiler input.

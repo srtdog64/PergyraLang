@@ -1,0 +1,42 @@
+import "direct_mir_scalar_program_c_logical_record_array_literal_expression_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_clone_owner.pgy";
+import "direct_mir_scalar_program_c_slice_expression_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+
+func DirectMirCRecordArrayConstruction(kind: Int, node: Int, array_type: String, source: String,
+    ref elements: Array<String>, ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref target: CompilerTargetProjectionFact) -> Option<String> {
+    if kind != DirectMirScalarProgramExprLogicalRecordArrayClone() {
+        return DirectMirScalarProgramCLogicalRecordArrayLiteralExpression(kind, node, array_type, elements, records, target);
+    }
+    let layout: DirectMirScalarProgramLogicalRecordArrayTarget =
+        DirectMirScalarProgramLogicalRecordArrayTargetFromType(records, array_type, target);
+    if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(layout, CompilerTargetCpuCProjection()) ||
+        source == "" || ArrayLength(elements) != 0 { return None; }
+    return Some("pgy_scalar_logical_record_array_clone_" + ToString(layout.record_row) + "(" + source + ")");
+}
+
+func DirectMirCRecordArrayClone(ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref projected: DirectMirScalarProgramLogicalRecordArrayTarget) -> String {
+    let row: Int = projected.record_row;
+    if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(projected, CompilerTargetCpuCProjection()) ||
+        DirectMirRecordArrayCloneElement(records, projected.array_type) != row {
+        Die("direct MIR record array copy lacks a C element recipe");
+    }
+    let symbol: String = ToString(row);
+    var body: String = "static ${projected.c_array_type} pgy_scalar_logical_record_array_clone_${symbol}(${projected.c_array_type} source) {\n" +
+        "    ${projected.c_array_type} result = {0};\n    for (long long i = 0; i < source.len; ++i) {\n" +
+        "        ${projected.c_element_type} item = source.data[i];\n";
+    var field: Int = 0;
+    while field < records.field_counts[row] {
+        if records.field_types[records.field_starts[row] + field] == CompilerAbiLayoutArrayIntTypeName() {
+            let member: String = "item.field_" + ToString(field);
+            let copy: Option<String> = DirectMirScalarProgramCSliceExpression(DirectMirScalarProgramExprArrayClone(),
+                CompilerAbiLayoutArrayIntTypeName(), CompilerAbiLayoutArrayIntTypeName(), member, "", [], false);
+            if !IsSome(copy) { Die("direct MIR record array field lacks a C copy"); }
+            body = body + "        " + member + " = " + UnwrapOption(copy) + ";\n";
+        }
+        field = field + 1;
+    }
+    return body + "        pgy_scalar_logical_record_array_push_${symbol}(&result, item);\n    }\n    return result;\n}\n";
+}

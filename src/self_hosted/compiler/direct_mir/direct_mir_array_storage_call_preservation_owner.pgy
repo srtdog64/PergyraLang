@@ -34,7 +34,7 @@ func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> 
         kind == DirectMirScalarProgramExprArrayBoolIndex() ||
         kind == DirectMirScalarProgramExprArrayLongIndex() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() ||
-        kind == DirectMirScalarProgramExprArrayClone() ||
+        kind == DirectMirScalarProgramExprArrayClone() || kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||
         DirectMirScalarProgramArrayIntCombinatorKind(kind) ||
         (string_elements && (kind == DirectMirScalarProgramExprArrayStringIndex() ||
             kind == DirectMirScalarProgramExprStringJoin() ||

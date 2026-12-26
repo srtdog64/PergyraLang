@@ -1,3 +1,4 @@
+import "owned_storage_return_closure_owner.pgy";
 // The exits that return one String field of a record local
 // (direct_mir/scalar_program/direct_mir_scalar_program_moved_record_field_owner.pgy).
 // The text leaves with the result, so the exit releases the record without
