@@ -27,11 +27,13 @@ PGY_CI_PUSH_LINUX_SHARD="${PGY_CI_PUSH_LINUX_SHARD:-all}"
 PGY_CI_PUSH_LINUX_RUN_CORE=0
 PGY_CI_PUSH_LINUX_RUN_SELF_HOST=0
 PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=0
+PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=0
 case "$PGY_CI_PUSH_LINUX_SHARD" in
     all)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST=1
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=1
         ;;
     core)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
@@ -42,8 +44,11 @@ case "$PGY_CI_PUSH_LINUX_SHARD" in
     self-host-gates)
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
         ;;
+    self-host-preparation)
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=1
+        ;;
     *)
-        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, or self-host-gates" >&2
+        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, self-host-gates, or self-host-preparation" >&2
         exit 2
         ;;
 esac
@@ -206,6 +211,12 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST" == "1" ]]; then
     run 'make self-host-collection-ownership-semantic-test-smoke'
     run 'make self-host-semantic-query-reuse-test-smoke'
     run 'make self-host-dir-intent-source-receipt-test-smoke'
+fi
+
+# Gates that do not read the semantic owner probe, split from the self-host
+# shard (2026-12-27): the probe build alone took 6 to 16 minutes of that
+# job's 30 on main, and the job stopped at its limit on 9b218b26d.
+if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION" == "1" ]]; then
     run 'make self-host-direct-mir-array-string-cleanup-test-smoke'
     run 'make self-host-shared-storage-copy-landing-test-smoke'
     run 'make self-host-mir-round-trip-semantic-test-smoke'

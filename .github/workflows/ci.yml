@@ -130,21 +130,17 @@ jobs:
           bash tests/language/call_scalar_widening_smoke.sh
 
   build-linux-self-host-contracts:
-    needs: [classify-changes, backend-compare-toolchain-linux, formal-proofs-rocq9]
+    needs: [classify-changes, backend-compare-toolchain-linux]
     if: needs.classify-changes.outputs.run_full == 'true'
     runs-on: ubuntu-latest
     # The exact same-run compiler pair is shared with build-linux. This shard
-    # keeps the four installed self-host contract gates below the 30-minute
-    # integration budget without dropping or weakening any gate.
+    # builds the semantic owner probe and runs the gates that read it.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
       - name: Install dependencies
         timeout-minutes: 10
-        # The required Coq corpus is kernel-checked by the same-run
-        # formal-proofs-rocq9 dependency. Do not duplicate its OCaml/Coq
-        # implementation toolchain in this bounded compiler-contract shard.
         run: |
           printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
             | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
@@ -168,7 +164,6 @@ jobs:
         env:
           PGY_CI_SELF_HOST_MODE: prebuilt
           PGY_CI_PUSH_LINUX_SHARD: self-host
-          PGY_ALLOW_MISSING_COQ: "1"
         run: make ci-push-linux
 
   build-linux-self-host-gates:
@@ -207,6 +202,48 @@ jobs:
         env:
           PGY_CI_SELF_HOST_MODE: prebuilt
           PGY_CI_PUSH_LINUX_SHARD: self-host-gates
+        run: make ci-push-linux
+
+  build-linux-self-host-preparation:
+    needs: [classify-changes, backend-compare-toolchain-linux, formal-proofs-rocq9]
+    if: needs.classify-changes.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    # The preparation contract, the MIR lowering tool gates and short
+    # installed-pair gates. None of them reads the semantic owner probe, so
+    # they do not wait for its build in build-linux-self-host-contracts.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        timeout-minutes: 10
+        # The required Coq corpus is kernel-checked by the same-run
+        # formal-proofs-rocq9 dependency. Do not duplicate its OCaml/Coq
+        # implementation toolchain in this bounded compiler-contract shard.
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev
+
+      - name: Download the exact installed compiler pair
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-compare-linux-toolchain
+          path: bin
+
+      - name: Admit the exact installed compiler pair
+        run: |
+          chmod +x bin/pgy bin/pgy-self-driver
+          test -x bin/pgy
+          test -x bin/pgy-self-driver
+          test -s bin/pgy-self-driver.machine-layer-manifest.json
+
+      - name: Run Linux self-host preparation shard
+        env:
+          PGY_CI_SELF_HOST_MODE: prebuilt
+          PGY_CI_PUSH_LINUX_SHARD: self-host-preparation
+          PGY_ALLOW_MISSING_COQ: "1"
         run: make ci-push-linux
 
   sanitizers-linux:
