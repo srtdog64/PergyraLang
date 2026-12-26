@@ -4,6 +4,7 @@
 
 import "ast_nominal_constructor_fact_owner.pgy";
 import "ast_signature_fact_owner.pgy";
+import "nominal_constructor_argument_policy_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
 import "ast_expression/ast_expression_surface_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_call_view_owner.pgy";
@@ -52,12 +53,37 @@ func SemanticAstZoneValueCarriageTypeOwnsResource(
     ) != 0;
 }
 
+// A fresh outer constructor cannot carry a borrowed subject across return.
+// Only the supplied fields consume arguments. Projection fields have no row.
+func SemanticAstZoneReturnSubjectsFresh(ref constructors: SemanticAstNominalConstructorFacts,
+    ref graph: SemanticExpressionGraphFacts, zone: String, ref args: Array<Int>) -> Bool {
+    let index: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, zone);
+    if !IsSome(index) { return false; }
+    let owner: Int = UnwrapOption(index);
+    var arg: Int = 0;
+    var field: Int = 0;
+    while field < constructors.param_counts[owner] {
+        if SemanticAstNominalConstructorFieldIsArgument(constructors, owner, field) {
+            if arg >= ArrayLength(args) { return false; }
+            let row: Int = constructors.param_starts[owner] + field;
+            if constructors.field_kinds[row] == NominalFieldKindSubjectSlot() {
+                let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, args[arg]);
+                if !head.ok || graph.arena.call_target_kinds[head.call_node] != SemanticCallTargetDirect() ||
+                    graph.arena.call_target_names[head.call_node] != constructors.param_type_names[row] { return false; }
+            }
+            arg = arg + 1;
+        }
+        field = field + 1;
+    }
+    return arg == ArrayLength(args);
+}
+
 func SemanticAstZoneValueCarriageFreshIdentity(
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     syntax_node_id: Int,
     type_name: String,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    lane: Int,
+    ref constructors: SemanticAstNominalConstructorFacts, lane: Int,
     allow_zone_origin: Bool
 ) -> Bool {
     if !expression_surfaces.ok || syntax_node_id < 0 ||
@@ -99,7 +125,10 @@ func SemanticAstZoneValueCarriageFreshIdentity(
         UnwrapOption(target_kind) != SemanticCallTargetDirect() {
         return false;
     }
-    if UnwrapOption(target_name) == type_name { return true; }
+    if UnwrapOption(target_name) == type_name {
+        return lane != AstExpressionLaneAtom() || SemanticAstZoneReturnSubjectsFresh(
+            constructors, expression_surfaces.expression_graph, type_name, call.argument_nodes);
+    }
     // Only locals may consume a factory result. Every zone-valued signature
     // has already proved fresh construction on all of its return edges.
     if !allow_zone_origin { return false; }

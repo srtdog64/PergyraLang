@@ -41,27 +41,30 @@ func SemanticAstZoneParameterBoundaryVerdictError(
 
 // A named cell, a world or a forwarded argument does not supply storage
 // for a fresh result. Validate each return, including early branch exits.
-func SemanticAstZoneFactoryReturnsFresh(
-    ref statements: SemanticAstStatementFacts,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    ref signatures: SemanticAstFunctionSignatureFacts, index: Int
-) -> Bool {
-    if !statements.ok || signatures.owner_names[index] != "" { return false; }
+func SemanticAstZoneReturnViolation(
+    ref statements: SemanticAstStatementFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    index: Int
+) -> Option<Int> {
+    let declaration: Int = signatures.function_node_ids[index];
+    if !statements.ok || signatures.owner_names[index] != "" { return Some(declaration); }
+    let scope: SemanticAstLocalBindingFunctionRange = SemanticAstStatementRangeForFunction(statements, declaration);
+    if !scope.ok { return Some(declaration); }
     var found: Bool = false;
-    let scope: SemanticAstLocalBindingFunctionRange =
-        SemanticAstStatementRangeForFunction(statements, signatures.function_node_ids[index]);
-    if !scope.ok { return false; }
     var row: Int = scope.start;
     while row < scope.end {
-        if statements.kind_tags[row] == TypedAstKindBareReturnStmtTag() { return false; }
+        if statements.kind_tags[row] == TypedAstKindBareReturnStmtTag() { return Some(statements.node_ids[row]); }
         if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
             if !SemanticAstZoneValueCarriageFreshIdentity(surfaces, statements.node_ids[row],
-                signatures.return_types[index], signatures, AstExpressionLaneAtom(), false) { return false; }
+                signatures.return_types[index], signatures, constructors, AstExpressionLaneAtom(), false) {
+                return Some(statements.node_ids[row]);
+            }
             found = true;
         }
         row = row + 1;
     }
-    return found;
+    if !found { return Some(declaration); }
+    return None;
 }
 
 func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
@@ -90,19 +93,19 @@ func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
         let function_name: String = signatures.names[signature_index];
         let return_type: String = signatures.return_types[signature_index];
         let result_kind: Int = SemanticAstZoneValueCarriageResourceKind(constructors, return_type);
-        if result_kind != 0 && (result_kind != 1 ||
-            !SemanticAstZoneFactoryReturnsFresh(statements, expression_surfaces, signatures, signature_index)) {
-            return SemanticAstZoneParameterBoundaryVerdictError(
-                "zone_value_copy_requires_transfer",
-                SemanticError2(
-                    "zone_value_copy_requires_transfer",
-                    "type", return_type,
-                    "binding", Concat("return:", function_name)
-                ),
-                signatures.function_node_ids[signature_index]
-            );
+        if result_kind != 0 {
+            var violation: Option<Int> = Some(signatures.function_node_ids[signature_index]);
+            if result_kind == 1 {
+                violation = SemanticAstZoneReturnViolation(statements, expression_surfaces, signatures,
+                    constructors, signature_index);
+            }
+            if IsSome(violation) {
+                return SemanticAstZoneParameterBoundaryVerdictError("zone_value_copy_requires_transfer",
+                    SemanticError2("zone_value_copy_requires_transfer", "type", return_type,
+                        "binding", Concat("return:", function_name)), UnwrapOption(violation));
+            }
+            has_zone_result = true;
         }
-        if result_kind == 1 { has_zone_result = true; }
         let parameter_count: Int = signatures.param_counts[signature_index];
         let parameter_start: Int = signatures.param_starts[signature_index];
         var parameter_index: Int = 0;
