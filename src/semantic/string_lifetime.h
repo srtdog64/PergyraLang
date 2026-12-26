@@ -11,10 +11,14 @@ enum {
     PGY_STRING_OPERANDS = 3,
     PGY_STRING_RELEASE_MASK = (1u << PGY_STRING_OPERANDS) - 1,
     PGY_STRING_HEAP = 1u << 3,
-    PGY_STRING_VOID = 1u << 4
+    PGY_STRING_VOID = 1u << 4,
+    PGY_STRING_RESULT_OK = 1u << 5,
+    PGY_STRING_RECORD = 1u << 6,
+    PGY_STRING_SCALAR = 1u << 7,
+    PGY_STRING_VALUE = 1u << 8
 };
 typedef struct {
-    uint8_t *sites;
+    uint16_t *sites;
     size_t count;
 } PgyStringLifetime;
 

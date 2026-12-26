@@ -3,6 +3,7 @@
 #include "function_param_publication_internal.h"
 #include "../indexed_string_borrow_owner.h"
 #include "../string_lifetime.h"
+#include "../../common/match_variant_policy.h"
 #include "../type_checker/type_checker_internal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -34,13 +35,15 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
     const PgyRegionEscapeFact *regions, size_t count, PgyStringLifetime *out)
 {
     const FunctionParamPublicationStore *store = ctx->function_param_publications;
-    if (!store) return true;
+    if (!store) return false;
     out->sites = calloc(store->node_capacity, sizeof(*out->sites));
     if (!out->sites) return false;
     out->count = store->node_capacity;
     for (size_t i = 1; i < out->count; i++) {
         const PublishedNode *row = &store->nodes[i];
-        if (row->node && heap_string(ctx, row)) out->sites[i] = PGY_STRING_HEAP;
+        if (!row->node) continue;
+        if (row->id != i || ast_node_stable_id(row->node) != i) return false;
+        if (heap_string(ctx, row)) out->sites[i] = PGY_STRING_HEAP;
     }
     /* Arena lifetime already has an owner, even inside a heap expression. */
     for (size_t i = 0; i < count; i++) {
@@ -51,6 +54,8 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
         const PublishedNode *row = &store->nodes[i];
         const ASTNode *expr = row->node;
         if (!expr) continue;
+        if (row->value_present && row->physical_scalar) out->sites[i] |= PGY_STRING_SCALAR;
+        if (row->value_present && row->string_value) out->sites[i] |= PGY_STRING_VALUE;
         if (expr->type == AST_BINARY) {
             PgyTokenType op = ast_binary_operator(expr).type;
             if (!row->builtin_string_concat && op != TOKEN_EQUAL && op != TOKEN_NOT_EQUAL)
@@ -63,6 +68,25 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             if (heap_operand(out, left)) out->sites[i] |= 1u;
             if (heap_operand(out, right)) out->sites[i] |= 2u;
         } else if (expr->type == AST_CALL && row->call_present) {
+            if (row->stdlib && !row->declaration && !row->value_binding &&
+                row->argument_count == 1 && row->value_type &&
+                row->value_type->kind == TYPE_KIND_CONSTRUCTED &&
+                row->value_type->data.constructed.constructor == TYPE_RESULT &&
+                pgy_match_variant_lookup(row->target_name) == PGY_MATCH_VARIANT_OK &&
+                publication_result_current(ctx, expr))
+                out->sites[i] |= PGY_STRING_RESULT_OK;
+            if (row->nominal_result && row->nominal_result->is_struct &&
+                semantic_param_publication_nominal_result_complete(ctx, expr)) {
+                /* A single String and storage-free siblings: one release
+                 * receipt suffices, with no partial aggregate destructor. */
+                size_t strings = 0, scalars = 0;
+                for (size_t p = 0; p < row->argument_count; p++) {
+                    strings += row->arguments[p].type == TYPE_STRING;
+                    scalars += publication_physical_scalar(row->arguments[p].type);
+                }
+                if (strings == 1 && scalars + 1 == row->argument_count)
+                    out->sites[i] |= PGY_STRING_RECORD;
+            }
             for (size_t p = 0; p < row->argument_count && p < PGY_STRING_OPERANDS; p++) {
                 if (heap_operand(out, ast_call_argument(expr, p)) &&
                     semantic_param_publication_string_argument_read_only(ctx, expr, p)) {

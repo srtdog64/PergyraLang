@@ -250,6 +250,8 @@ typedef struct
     bool                 machine_layer_hardware_adequate;
     bool                 machine_layer_authority_required;
     bool                 machine_layer_live_lease_required;
+    /* A direct call whose terminal match consumes the fresh String, if any. */
+    uint32_t             string_receipt_callee;
 } MIRInstruction;
 
 typedef struct
@@ -317,6 +319,10 @@ typedef struct
     MIRInstruction  *instructions;
     size_t           instruction_count;
     size_t           instruction_capacity;
+    /* Borrowed declaration field on an allocating Ok exit, or a last read
+     * of the current synchronous match result on the consumer side. */
+    const char      *string_receipt_field;
+    bool             consumes_string_receipt;
 } MIRBasicBlock;
 
 typedef struct
@@ -580,6 +586,8 @@ typedef struct
     MIRIntentTerminalTransitionFact *intent_terminal_transitions;
     size_t             intent_terminal_transition_count;
     size_t             intent_terminal_transition_capacity;
+    bool               produces_string_receipt;
+    bool               uses_string_receipt;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,
      * future liveness/DCE transforms).  Lifetime binds to the enclosing
      * MIRRoutine: initialised at construction, destroyed in mir_destroy().
