@@ -76,7 +76,8 @@ func Main() -> Int with caps env,io_read,io_write {
         Log(denied.message);return 11;
     }
     var refusal: String="";
-    let plan: DirectMirScalarCfgGraphPlan=DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(admitted,route.route,refusal,scope);
+    let admitted_route: DirectMirScalarProgramRouteFact = route.route;
+    let plan: DirectMirScalarCfgGraphPlan=DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(admitted,admitted_route,refusal,scope);
     if refusal!=""{Log(refusal);return 12;}
     let caller_row:Int=DirectMirProjectionNormalizedRoutine(plan,admitted.current_projection_boundary.caller);
     if caller_row<0{return 14;}

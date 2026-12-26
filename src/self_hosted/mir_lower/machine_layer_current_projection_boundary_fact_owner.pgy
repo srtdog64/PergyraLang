@@ -79,14 +79,13 @@ func MirCurrentProjectionDomainEdgeMatches(ref admitted: MirMachineLayerAdmitted
 }
 func MirCurrentProjectionBoundaryReady(ref admitted: MirMachineLayerAdmittedJsonInput,ref f: SelfMirCurrentProjectionBoundary) -> Bool {
     if !f.present{return SelfMirCurrentProjectionBoundaryEmptyReady(f);}
+    let slots: Array<Int> = [f.subject_slot, f.middle_slot, f.final_slot];
     if f.canonical_payload==""||f.canonical_payload!=admitted.document.root.json||
         f.binding<=0||f.first_target==f.second_target||f.first_formal==f.second_formal||
-        f.owner<=0||f.subject_slot==f.middle_slot||f.subject_slot==f.final_slot||f.middle_slot==f.final_slot||
+        f.owner<=0||
         f.first_directive==f.second_directive||
-        !admitted.domain_topology_plan.present||ArrayLength(admitted.domain_topology_plan.owner_source_syntax_ids)!=1||
-        admitted.domain_topology_plan.owner_source_syntax_ids[0]!=ToString(f.owner)||
-        admitted.domain_topology_plan.owner_has_cycles[0]||ArrayLength(admitted.domain_topology_plan.schedule_node_indexes)!=3||
-        ArrayLength(admitted.domain_topology_plan.edge_from_node_indexes)!=2||
+        !MirDomainTopologyGraphPlanMatchesPath(admitted.domain_topology_plan, f.owner, slots) ||
+        !MirDomainTopologyGraphPlanMatchesPath(admitted.domain_runtime_admission.domain_topology_plan, f.owner, slots) ||
         ArrayLength(admitted.domain_topology.kinds)!=2||
         MirDomainRuntimeProjectionAssignmentCount(admitted.domain_runtime_assignments)!=2||
         MirProgramRoutineIndexCount(admitted.routines)!=3||
