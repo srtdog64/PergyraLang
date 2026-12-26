@@ -203,6 +203,49 @@ static bool local_string_view(const MIRRoutine *r, const MIRInstruction *def,
     return true;
 }
 
+/* A checked independent String Clone can retain its result without
+ * retaining the indexed element. Require its exact graph and source binding. */
+static bool copied_indexed_string_argument(const MIRRoutine *r,
+    const MIRJsonExpressionGraph *g, size_t value, size_t index)
+{
+    const MIRJsonExpressionGraphNode *arg = NULL;
+    size_t uses = 0, array_uses = 0;
+    for (size_t p = value + 1; p < g->count; p++) {
+        const MIRJsonExpressionGraphNode *node = &g->nodes[p];
+        if (node->left == (int)value || node->right == (int)value)
+            array_uses++;
+        if (node->left != (int)index && node->right != (int)index) continue;
+        uses++;
+        if (strcmp(node->kind, "call_argument") == 0 && node->right == (int)index)
+            arg = node;
+    }
+    if (array_uses != 1 || uses != 1 || !arg || arg->left < 0 ||
+        (size_t)arg->left >= g->count)
+        return false;
+    const MIRJsonExpressionGraphNode *call = &g->nodes[arg->left];
+    const ASTNode *source = call->source_call;
+    uint32_t builtin;
+    if (strcmp(call->kind, "call") != 0 ||
+        strcmp(call->call_target_kind, "direct") != 0 ||
+        call->call_target_syntax_id != 0 || !source ||
+        !ast_call_semantic_callee_builtin_kind(source, &builtin) ||
+        builtin != BUILTIN_CLONE || ast_call_semantic_callee_decl_id(source) ||
+        ast_call_semantic_callee_declared_callable(source) ||
+        ast_call_semantic_callee_value_binding_id(source) ||
+        ast_call_arg_count(source) != 1 ||
+        !(pgy_string_site(r->program->string_lifetime, ast_node_stable_id(source)) &
+          PGY_STRING_INDEPENDENT_CLONE))
+        return false;
+    const char *type = ast_call_semantic_value_type_name(source);
+    const ASTNode *actual = ast_call_argument(source, 0);
+    const ASTNode *array = actual && actual->type == AST_ARRAY_ACCESS
+        ? ast_array_access_array(actual) : NULL;
+    return type && strcmp(type, "String") == 0 && array &&
+        array->type == AST_IDENTIFIER &&
+        ast_identifier_binding_syntax_id(array) ==
+            g->nodes[value].source_binding_syntax_id;
+}
+
 /* Array<String> indexing materializes a temporary String descriptor.  It is
  * still a synchronous read when that exact descriptor flows directly into an
  * argument whose retention contract ends with the call.  Any stored, returned,
@@ -221,7 +264,9 @@ static bool borrowed_indexed_argument(const MIRRoutine *r,
         index_node = p;
         matches++;
     }
-    return matches == 1 && mir_loop_cleanup_borrowed_argument(r, g, index_node, COLLECTION_BORROW, NULL, NULL);
+    return matches == 1 &&
+        (mir_loop_cleanup_borrowed_argument(r, g, index_node, COLLECTION_BORROW, NULL, NULL) ||
+         copied_indexed_string_argument(r, g, value, index_node));
 }
 
 /* Reading one String element for an immediate Bool comparison does not

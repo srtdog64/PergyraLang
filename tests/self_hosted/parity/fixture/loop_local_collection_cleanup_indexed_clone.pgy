@@ -1,0 +1,10 @@
+struct Row { name: String }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    let row = Row(items[0]);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
