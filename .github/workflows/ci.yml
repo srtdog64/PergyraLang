@@ -129,13 +129,11 @@ jobs:
           bash tests/runtime/runtime_now_compiler_smoke.sh
           bash tests/language/call_scalar_widening_smoke.sh
 
-  build-linux-self-host-contracts:
+  build-linux-self-host-contracts-a:
     needs: [classify-changes, backend-compare-toolchain-linux, formal-proofs-rocq9]
     if: needs.classify-changes.outputs.run_full == 'true'
     runs-on: ubuntu-latest
-    # The exact same-run compiler pair is shared with build-linux. This shard
-    # keeps the four installed self-host contract gates below the 30-minute
-    # integration budget without dropping or weakening any gate.
+    # Preserve the exact same-run compiler pair and this half of the contract list.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -167,9 +165,61 @@ jobs:
       - name: Run Linux self-host contract shard
         env:
           PGY_CI_SELF_HOST_MODE: prebuilt
-          PGY_CI_PUSH_LINUX_SHARD: self-host
+          PGY_CI_PUSH_LINUX_SHARD: self-host-contracts-a
           PGY_ALLOW_MISSING_COQ: "1"
         run: make ci-push-linux
+
+  build-linux-self-host-contracts-b:
+    needs: [classify-changes, backend-compare-toolchain-linux, formal-proofs-rocq9]
+    if: needs.classify-changes.outputs.run_full == 'true'
+    runs-on: ubuntu-latest
+    # Preserve the exact same-run compiler pair and this half of the contract list.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        timeout-minutes: 10
+        # The required Coq corpus is kernel-checked by the same-run
+        # formal-proofs-rocq9 dependency. Do not duplicate its OCaml/Coq
+        # implementation toolchain in this bounded compiler-contract shard.
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev
+
+      - name: Download the exact installed compiler pair
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-compare-linux-toolchain
+          path: bin
+
+      - name: Admit the exact installed compiler pair
+        run: |
+          chmod +x bin/pgy bin/pgy-self-driver
+          test -x bin/pgy
+          test -x bin/pgy-self-driver
+          test -s bin/pgy-self-driver.machine-layer-manifest.json
+
+      - name: Run Linux self-host contract shard
+        env:
+          PGY_CI_SELF_HOST_MODE: prebuilt
+          PGY_CI_PUSH_LINUX_SHARD: self-host-contracts-b
+          PGY_ALLOW_MISSING_COQ: "1"
+        run: make ci-push-linux
+
+  build-linux-self-host-contracts:
+    needs: [classify-changes, build-linux-self-host-contracts-a, build-linux-self-host-contracts-b]
+    if: ${{ always() && needs.classify-changes.outputs.run_full == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require both exact self-host contract shards
+        env:
+          SHARD_A_RESULT: ${{ needs.build-linux-self-host-contracts-a.result }}
+          SHARD_B_RESULT: ${{ needs.build-linux-self-host-contracts-b.result }}
+        run: test "$SHARD_A_RESULT" = success && test "$SHARD_B_RESULT" = success
 
   build-linux-self-host-gates:
     needs: [classify-changes, backend-compare-toolchain-linux]
