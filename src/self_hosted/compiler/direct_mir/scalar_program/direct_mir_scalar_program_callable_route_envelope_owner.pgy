@@ -69,30 +69,3 @@ func DirectMirScalarProgramCallableRouteEnvelopeAssessWithReferencedEnum(
     return DirectMirScalarProgramCallableRouteEnvelopeAssessment(
         true, true, "ready", -1, "", "");
 }
-func DirectMirScalarProgramCallableRouteEnvelopeAssess(
-    ref signature: DirectMirRoutineSignatureFact,
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
-    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact
-) -> DirectMirScalarProgramCallableRouteEnvelopeAssessment {
-    let referenced_enum: DirectMirScalarProgramReferencedEnumFact =
-        DirectMirScalarProgramReferencedEnumFactCanonicalEmpty();
-    let opaque_readonly_zones:
-        DirectMirScalarProgramOpaqueReadonlyZoneFact =
-            DirectMirScalarProgramOpaqueReadonlyZoneFactEmpty();
-    return DirectMirScalarProgramCallableRouteEnvelopeAssessWithReferencedEnum(
-        signature, logical_record, payload_free_enum,
-        referenced_enum, opaque_readonly_zones);
-}
-func DirectMirScalarProgramCallableRouteEnvelopeSupported(
-    ref signature: DirectMirRoutineSignatureFact
-) -> Bool {
-    let logical_record: DirectMirScalarProgramLogicalRecordFact =
-        DirectMirScalarProgramLogicalRecordFactCanonicalEmpty();
-    let payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact =
-        DirectMirScalarProgramPayloadFreeEnumFactCanonicalEmpty();
-    let assessment: DirectMirScalarProgramCallableRouteEnvelopeAssessment =
-        DirectMirScalarProgramCallableRouteEnvelopeAssess(
-            signature, logical_record, payload_free_enum);
-    return DirectMirScalarProgramCallableRouteEnvelopeAssessmentReady(
-            assessment) && assessment.supported;
-}
