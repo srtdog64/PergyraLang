@@ -312,6 +312,30 @@ type_create_primitive(const char *name, size_t size, bool is_signed)
     return t;
 }
 
+/* Nominal declarations own their name, but the registry must never publish
+ * an incomplete Type when name allocation fails. */
+Type *
+type_create_nominal(const char *name, TypeKind kind, TypeNominalFlavor flavor)
+{
+    if (name == NULL || name[0] == '\0'
+        || (kind == TYPE_KIND_CLASS
+            ? (flavor < TYPE_NOMINAL_CLASS || flavor > TYPE_NOMINAL_TOBJECT)
+            : (kind != TYPE_KIND_ENUM || flavor != TYPE_NOMINAL_NONE)))
+        return NULL;
+    char *owned_name = pergyra_strdup(name);
+    if (owned_name == NULL)
+        return NULL;
+    Type *type = type_alloc();
+    if (type == NULL) {
+        free(owned_name);
+        return NULL;
+    }
+    type->kind = kind;
+    type->nominal_flavor = flavor;
+    type->name = owned_name;
+    return type;
+}
+
 Type *
 type_create_generic(const char *param_name)
 {

@@ -164,17 +164,21 @@ type_check_class_decl(ASTNode *node, SemanticContext *ctx)
         }
     }
 
-    Type *class_type = type_alloc();
+    Type *class_type = type_create_nominal(name, TYPE_KIND_CLASS,
+        nominal_flavor_from_decl(node));
     if (class_type == NULL) {
         if (has_generics) scope_exit(&ctx->scope);
+        semantic_error(ctx, node, "Cannot create class type");
         return false;
     }
-    class_type->kind = TYPE_KIND_CLASS;
-    class_type->nominal_flavor = nominal_flavor_from_decl(node);
-    class_type->name = pergyra_strdup(name);
 
     Symbol *class_sym = symbol_create_function(name, class_type,
                                                 node->line, node->column);
+    if (class_sym == NULL) {
+        if (has_generics) scope_exit(&ctx->scope);
+        semantic_error(ctx, node, "Cannot create class symbol");
+        return false;
+    }
     symbol_mark_declaration(class_sym, ast_node_stable_id(node), false);
     class_sym->kind = SYMBOL_CLASS;
 

@@ -6,13 +6,8 @@
 Type *
 create_overlay_nominal_type(const char *name)
 {
-    Type *type = type_alloc();
-    if (type == NULL)
-        return TYPE_UNKNOWN;
-    type->kind = TYPE_KIND_CLASS;
-    type->nominal_flavor = TYPE_NOMINAL_CLASS;
-    type->name = pergyra_strdup(name);
-    return type;
+    Type *type = type_create_nominal(name, TYPE_KIND_CLASS, TYPE_NOMINAL_CLASS);
+    return type != NULL ? type : TYPE_UNKNOWN;
 }
 
 size_t

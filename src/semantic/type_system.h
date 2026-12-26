@@ -192,6 +192,7 @@ void          type_registry_destroy(TypeRegistry* registry);
 
 /* Type operations */
 Type* type_create_primitive(const char* name, size_t size, bool is_signed);
+Type* type_create_nominal(const char* name, TypeKind kind, TypeNominalFlavor flavor);
 Type* type_create_generic(const char* param_name);
 const char* type_generic_param_name(const Type* type);
 Type* type_create_constructed(Type* constructor, Type** args, size_t arg_count);
