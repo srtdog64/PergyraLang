@@ -5,7 +5,16 @@ func Select(owned: Bool) -> String {
     return "literal";
 }
 
+func Named() -> String {
+    var m: HashMap<Int, String> = MapNew();
+    MapSet(m, 1, "saved");
+    let saved: String = MapGet(m, 1);
+    return saved;
+}
+
 func Main() -> Void {
+    let named: String = Named();
+    Log(named);
     let first: String = Select(true);
     let second: String = Select(false);
     Log(first);

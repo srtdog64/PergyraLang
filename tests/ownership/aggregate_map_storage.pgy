@@ -40,10 +40,18 @@ func CheckArrays(early: Bool) -> Bool {
     MapRemove(m, 1);
     return item[1] == 8 && row[0] == 7;
 }
+func CheckLabels() -> Bool {
+    var rows: HashMap<Int, Array<String>> = MapNew();
+    let row: Array<String> = ["a" + "b", "c" + "d"];
+    MapSet(rows, 1, row);
+    let saved: Array<String> = MapGet(rows, 1);
+    MapRemove(rows, 1);
+    return saved[0] == "ab" && saved[1] == "cd";
+}
 func Main() -> Void {
     var i: Int = 0;
     while i < 1000 {
-        if !CheckPayload(i < 500) || !CheckArrays(i < 500) { Exit(10); }
+        if !CheckPayload(i < 500) || !CheckArrays(i < 500) || !CheckLabels() { Exit(10); }
         i = i + 1;
     }
     if !Observe(true) || !Observe(false) { Exit(9); }

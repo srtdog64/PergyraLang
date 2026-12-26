@@ -121,16 +121,9 @@ static bool scalar_private_uses(const MIRRoutine *r, uint32_t binding,
                         for (size_t a = 1; a < count; a++)
                             slice_birth |= inst->kind == MIR_INST_DEF &&
                                 inst->binding_syntax_id == views[a].binding;
-                        const ASTNode *stored_arg = v == 0 && e == 0 && mir_private_map_effect(r, inst) &&
-                            ast_call_arg_count(inst->expr0) == 3 ? ast_call_argument(inst->expr0, 2) : NULL;
-                        if (stored_arg && stored_arg->type == AST_CALL &&
-                            (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(stored_arg)) &
-                             PGY_STRING_INDEPENDENT_CLONE)) stored_arg = ast_call_argument(stored_arg, 0);
-                        bool stored = stored_arg && stored_arg->type == AST_IDENTIFIER &&
-                            ast_identifier_binding_syntax_id(stored_arg) == binding;
                         valid = consumers == 1 && (indexed || (v == 0 && e == 0 &&
                             slice_birth && scalar_slice_origin(&g, root, binding)) ||
-                            (stored && mir_local_value_reader(r)));
+                            (v == 0 && e == 0 && mir_local_array_store(r, inst, binding)));
                     }
                 }
                 mir_json_expression_graph_dispose(&g);
@@ -183,6 +176,17 @@ bool mir_private_map_effect(const MIRRoutine *r, const MIRInstruction *inst)
      * instruction slot cannot discharge a loop-carried loan. */
     if (r->loop_flow_summary_count) return false;
     return true;
+}
+
+bool mir_local_array_store(const MIRRoutine *r, const MIRInstruction *inst, uint32_t binding)
+{
+    if (!mir_private_map_effect(r, inst) || ast_call_arg_count(inst->expr0) != 3) return false;
+    const ASTNode *value = ast_call_argument(inst->expr0, 2);
+    if (value && value->type == AST_CALL &&
+        (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(value)) &
+         PGY_STRING_INDEPENDENT_CLONE)) value = ast_call_argument(value, 0);
+    return value && value->type == AST_IDENTIFIER &&
+        ast_identifier_binding_syntax_id(value) == binding && mir_local_value_reader(r);
 }
 
 static const MIRRoutine *map_function(const MIRRoutine *r, const ASTNode *call, const char *type)

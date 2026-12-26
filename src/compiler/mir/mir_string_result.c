@@ -3,8 +3,6 @@
 #include "mir_string_result.h"
 #include "mir_call_fact.h"
 #include "mir_loop_collection_cleanup.h"
-#include "mir_resource_runtime_population.h"
-#include "mir_abi_layout.h"
 #include "../hir/hir_cfg.h"
 #include "mir_source_local_type_shape.h"
 #include "mir_branch_source_facts.h"
@@ -284,6 +282,11 @@ uint32_t mir_string_return_map_binding(const MIRRoutine *r, const MIRInstruction
     if (!ret || ret->kind != MIR_INST_RETURN || ret->defer_part_count ||
         !receipt_signature(r) || strcmp(r->return_type_name, "String")) return 0;
     const ASTNode *call = ret->expr0;
+    if (call && call->type == AST_IDENTIFIER) {
+        const MIRInstruction *def = mir_immediate_return_binding(r, ret);
+        if (!def) return 0;
+        call = def->expr0;
+    }
     if (!mir_checked_stdlib_call(call) || ast_call_arg_count(call) != 2 ||
         !(site(r, call) & PGY_STRING_VALUE) ||
         strcmp(ast_identifier_name(ast_call_callee(call)), "MapGet")) return 0;
@@ -447,7 +450,9 @@ static bool local_expression(const MIRRoutine *r, const ASTNode *expr)
         return reads_only(r, expr);
     case AST_ARRAY_LITERAL:
         for (size_t i = 0; i < ast_array_literal_count(expr); i++)
-            if (!scalar_read(r, ast_array_literal_element(expr, i))) return false;
+            if (!scalar_read(r, ast_array_literal_element(expr, i)) &&
+                ast_array_literal_element(expr, i)->type != AST_STRING &&
+                !(site(r, ast_array_literal_element(expr, i)) & PGY_STRING_HEAP)) return false;
         return true;
     case AST_MEMBER_ACCESS:
         return local_expression(r, ast_member_object(expr));
@@ -512,7 +517,7 @@ bool mir_local_value_reader(const MIRRoutine *r)
             if (inst->defer_part_count || inst->has_collection_ownership_receipt) return false;
             if (inst->kind == MIR_INST_RETURN && (!inst->expr0 || scalar_read(r, inst->expr0))) continue;
             if (is_read_statement(r, inst)) continue;
-            if (mir_collection_retirement_runtime_row(inst)) continue;
+            if (inst->kind == MIR_INST_CLEANUP_EDGE && inst->collection_cleanup_kind) continue;
             if (mir_private_map_birth(inst)) continue;
             if (mir_private_map_effect(r, inst)) {
                 for (size_t p = 1; p < ast_call_arg_count(inst->expr0); ++p)
@@ -567,26 +572,12 @@ static bool local_results(MIRRoutine *r)
                     (site(r, root) & PGY_STRING_MAP_COPY)) continue;
                 root = ast_call_argument(root, 2);
             }
-            /* A checked store can contain an injected independent array
-             * copy. The table only holds a descriptor. Keep the exact copy
-             * for release even if another store later replaces its key. */
             if (inst->kind == MIR_INST_STMT && (site(r, root) & PGY_STRING_INDEPENDENT_CLONE)) {
                 const char *type = ast_call_semantic_value_type_name(root);
-                if (type && !strncmp(type, "Array<", 6) &&
-                    mir_abi_resource_runtime_row_for_type_name(type, "ReleaseStorage")) {
+                if (type && !strncmp(type, "Array<", 6)) {
                     if (!checked && !mir_local_value_reader(r)) return true;
                     checked = true;
-                    if (!r->stored_array_rows) {
-                        if (r->instruction_count > SIZE_MAX / sizeof(*r->stored_array_rows)) return false;
-                        r->stored_array_rows = pgy_arena_calloc(&r->scratch,
-                            r->instruction_count * sizeof(*r->stored_array_rows));
-                    }
-                    if (!r->stored_array_rows || r->stored_array_count >= r->instruction_count) return false;
-                    MIRResourceRuntimeRow *row = &r->stored_array_rows[r->stored_array_count];
-                    if (!mir_materialize_resource_runtime_row(r, type, "ReleaseStorage", row) ||
-                        !row->runtime_call_abi_id) return false;
-                    inst->stored_array_site = root;
-                    inst->stored_array_slot = r->stored_array_count++;
+                    if (!mir_plan_stored_array(r, inst, root, type)) return false;
                     continue;
                 }
             }

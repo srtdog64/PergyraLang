@@ -3,6 +3,7 @@
 
 #include "../mir.h"
 
+bool mir_local_array_store(const MIRRoutine *r, const MIRInstruction *inst, uint32_t binding);
 bool mir_private_map_birth(const MIRInstruction *def);
 bool mir_private_map_effect(const MIRRoutine *r, const MIRInstruction *inst);
 bool mir_synthesize_loop_collection_cleanup(MIRRoutine *routine, char **error);

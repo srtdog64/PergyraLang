@@ -190,7 +190,9 @@ static bool local_string_view(const MIRRoutine *r, const MIRInstruction *def,
                     if (graph.nodes[n].source_binding_syntax_id != def->binding_syntax_id ||
                         strcmp(graph.nodes[n].kind, "leaf")) continue;
                     accounted = true;
-                    valid = view_observed(r, &graph, n);
+                    valid = view_observed(r, &graph, n) ||
+                        (inst->kind == MIR_INST_RETURN && mir_immediate_return_binding(r, inst) == def &&
+                         mir_string_return_map_binding(r, inst));
                 }
                 mir_json_expression_graph_dispose(&graph);
                 if (!valid) return false;
@@ -442,6 +444,7 @@ bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const 
                         source_use = true;
                         if (!region[b] || mir_instruction_source_is_defer_stmt(inst) ||
                             (!mir_loop_cleanup_borrowed_argument(r, &graph, n, COLLECTION_BORROW, NULL, NULL) &&
+                             !mir_local_array_store(r, inst, binding) &&
                              !borrowed_indexed_argument(r, &graph, n) &&
                              !borrowed_indexed_scalar_observation(&graph, n) &&
                              !local_nominal_carrier_argument(

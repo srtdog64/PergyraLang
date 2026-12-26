@@ -2,6 +2,8 @@
 #include "../../parser/ast_api.h"
 #include "mir_source_local_type_shape.h"
 #include "mir_program_fact_validate.h"
+#include "mir_abi_layout.h"
+#include "mir_resource_runtime_population.h"
 #include <string.h>
 
 /* Follow only proven construction edges. Stop at an allocation, even
@@ -70,4 +72,44 @@ bool mir_string_clone_leaves(const MIRProgram *program, const char *type, size_t
             !mir_string_clone_leaves(program, f->type_name, depth + 1, count)) return false;
     }
     return true;
+}
+
+/* The table holds a descriptor. Preserve the actual independent copy
+ * through all local uses, including key replacement and early returns. */
+bool mir_plan_stored_array(MIRRoutine *r, MIRInstruction *inst, const ASTNode *root, const char *type)
+{
+    if (!mir_abi_resource_runtime_row_for_type_name(type, "ReleaseStorage")) return true;
+    if (!r->stored_array_rows) {
+        if (r->instruction_count > SIZE_MAX / sizeof(*r->stored_array_rows)) return false;
+        r->stored_array_rows = pgy_arena_calloc(&r->scratch,
+            r->instruction_count * sizeof(*r->stored_array_rows));
+    }
+    if (!r->stored_array_rows || r->stored_array_count >= r->instruction_count) return false;
+    MIRResourceRuntimeRow *row = &r->stored_array_rows[r->stored_array_count];
+    if (!mir_materialize_resource_runtime_row(r, type, "ReleaseStorage", row) ||
+        !row->runtime_call_abi_id) return false;
+    inst->stored_array_site = root;
+    inst->stored_array_slot = r->stored_array_count++;
+    return true;
+}
+
+/* Resolve only an immutable SSA definition immediately preceding this
+ * exit. No mutation of a lending table can intervene. */
+const MIRInstruction *mir_immediate_return_binding(const MIRRoutine *r, const MIRInstruction *ret)
+{
+    if (!ret || ret->kind != MIR_INST_RETURN || !ret->expr0 ||
+        ret->expr0->type != AST_IDENTIFIER || ret->use_count != 1 || !ret->uses) return NULL;
+    for (size_t b = 0; b < r->block_count; ++b) {
+        const MIRBasicBlock *block = &r->blocks[b];
+        for (size_t j = 1; j < block->instruction_count; ++j) {
+            if (&block->instructions[j] != ret) continue;
+            const MIRInstruction *def = &block->instructions[j - 1];
+            return def->kind == MIR_INST_DEF && def->binding_syntax_id && def->ast &&
+                def->ast->type == AST_LET_DECL && !ast_let_is_mutable(def->ast) &&
+                !ast_let_is_alias(def->ast) && !def->defer_part_count && def->result_name &&
+                ret->uses[0] && !strcmp(ret->uses[0], def->result_name) &&
+                ast_identifier_binding_syntax_id(ret->expr0) == def->binding_syntax_id ? def : NULL;
+        }
+    }
+    return NULL;
 }
