@@ -63,8 +63,28 @@ class StressControls(unittest.TestCase):
         log.write_text("")
         self.assertEqual(observe.refusal(log, "native"), "ORACLE_INVALID")
         self.assertEqual(observe.refusal(log, "refuse"), "EMIT_FAIL")
-        self.assertEqual(verdict.compare(("REFUSED_OK", 0, 0), ("ADMITTED_CLEAN", 0, 0)), "changed")
+        self.assertEqual(verdict.compare(("REFUSED_OK", 0, 0), ("ADMITTED_CLEAN", 0, 0)), "worse")
         self.assertEqual(verdict.compare(("CODEGEN_BLOCKED", 0, 0), ("REFUSED_OK", 0, 0)), "better")
+
+    def test_one_complete_diagnostic_for_this_source(self):
+        log = self.root / "mir.log"
+        valid = ("Diagnostic: pgy.selfhost.semantic.v1\nStatus: error\nStage: semantic\n"
+                 "Severity: error\nCode: borrow_boundary_escape\nReason: retained loan\n"
+                 f"Fix: read earlier\nSpan: {self.root.name}.pgy:8:5\nFacts:\n"
+                 "- boundary: indexed_string_use_after_element_release\n- type: String\n")
+        for trailer in ("", "pgy: self-host source LLVM intent failed with code 1\n",
+                        "pgy: self-host driver failed (exit 1) emitting C for input.pgy -> out.c\n"):
+            log.write_text(valid + trailer)
+            self.assertEqual(observe.refusal(log, "refuse"), "REFUSED_OK")
+        wrong_code = valid.replace("borrow_boundary_escape", "unrelated")
+        wrong_boundary = valid.replace("indexed_string_use_after_element_release", "unrelated")
+        for invalid in (wrong_boundary + wrong_code, valid + valid, valid + "- boundary: unrelated\n",
+                        valid.replace("Severity: error\n", ""), valid.replace("String", "Int"),
+                        valid.replace(self.root.name + ".pgy", "another.pgy"),
+                        valid.replace("Facts:\n", ""), valid + "Status: success\n"):
+            with self.subTest(invalid=invalid):
+                log.write_text(invalid)
+                self.assertEqual(observe.refusal(log, "refuse"), "EMIT_FAIL")
 
     def test_incomplete_or_worse_run_cannot_replace_baseline(self):
         baseline, current = self.root / "baseline", self.root / "current"
@@ -82,6 +102,7 @@ class StressControls(unittest.TestCase):
             "wrong oracle": good + ["loan\tnative\tORACLE_INVALID\t0\t0\n"],
             "inconsistent count": [good[0].replace("0\t0", "7\t1")] + good[1:] + negative,
             "lost diagnostic": good + [negative[0].replace("REFUSED_OK", "CODEGEN_BLOCKED")] + negative[1:],
+            "admitted negative": good + [negative[0].replace("REFUSED_OK", "ADMITTED_CLEAN")] + negative[1:],
             "leak": [good[0].replace("CLEAN\t0\t0", "LEAK\t1\t1")] + good[1:] + negative,
             "measurement": [good[0].replace("CLEAN", "SAN_FAIL")] + good[1:] + negative,
         }

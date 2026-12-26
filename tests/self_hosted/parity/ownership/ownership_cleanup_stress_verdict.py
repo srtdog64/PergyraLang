@@ -83,13 +83,13 @@ def cell(row: Row | None) -> str:
 
 
 def compare(old: Row, new: Row) -> str:
-    """A clean admission of a native negative changes the available evidence."""
+    """A clean run cannot replace a previously required borrow refusal."""
     if old[0] == new[0] and old[1] == new[1]:
         return "same"
     if (old[0] in NEGATIVE) != (new[0] in NEGATIVE):
         return "worse"
     if old[0] in NEGATIVE:
-        if new[0] == "CODEGEN_BLOCKED" or new[1] > old[1]:
+        if old[0] == "REFUSED_OK" or new[0] == "CODEGEN_BLOCKED" or new[1] > old[1]:
             return "worse"
         if old[0] == "CODEGEN_BLOCKED" and new[0] == "REFUSED_OK":
             return "better"

@@ -8,6 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "backend"))
+from semantic_borrow_diagnostic import matches_borrow_error
+
 LEAK_EXIT = 23
 SUMMARY = re.compile(rb"^SUMMARY: AddressSanitizer: (\d+) byte\(s\) leaked in (\d+) allocation\(s\)\.$", re.M)
 
@@ -28,16 +31,20 @@ def refusal(log: Path, kind: str) -> str:
         return "ORACLE_INVALID"
 
     lines = text.splitlines()
-    semantic = {"Diagnostic: pgy.selfhost.semantic.v1", "Status: error", "Stage: semantic"} <= set(lines)
     if kind == "refuse":
-        if (semantic and "Code: borrow_boundary_escape" in lines
-                and "- boundary: indexed_string_use_after_element_release" in lines):
+        # The native wrapper appends one failure summary on the default routes.
+        if lines and (lines[-1] == "pgy: self-host source LLVM intent failed with code 1"
+                      or lines[-1].startswith("pgy: self-host driver failed (exit 1) emitting C for ")):
+            lines.pop()
+        facts = ("- boundary: indexed_string_use_after_element_release", "- type: String")
+        if matches_borrow_error(lines, log.parent.name + ".pgy", facts):
             return "REFUSED_OK"
         # Loop bindings can still reach the emitter before a borrow diagnostic.
-        if any(line.startswith("CODEGEN ERROR:") and "stage=collection_range" in line.split()
-               and "source=AST_FOR_LOOP" in line.split() for line in lines):
+        if (len(lines) == 1 and lines[0].startswith("CODEGEN ERROR:")
+                and {"stage=collection_range", "source=AST_FOR_LOOP"} <= set(lines[0].split())):
             return "CODEGEN_BLOCKED"
-    elif semantic or text.startswith(("CODEGEN ERROR:", "MIR collection ownership rows ")):
+    elif (lines[:3] == ["Diagnostic: pgy.selfhost.semantic.v1", "Status: error", "Stage: semantic"]
+          or text.startswith(("CODEGEN ERROR:", "MIR collection ownership rows "))):
         return "REFUSED"
     return "EMIT_FAIL"
 

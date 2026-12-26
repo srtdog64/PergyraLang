@@ -12,6 +12,7 @@
     "sha256": "4ab47dcc791d36086de8d85ca563627a0b5670f3dc8c6758866434a16d7b229d",
     "native_expected": "Array argument call requires preserved array storage; a prior call may retain or rebind the descriptor",
     "selfhost_expected": "unproved_inout_copy_entry",
+    "selfhost_binding": "keys",
     "native_error_count": 14,
     "selfhost_code": "borrow_boundary_escape"
   },

@@ -13,7 +13,8 @@
 #
 # Only a borrow diagnostic earns REFUSED_OK. Track a code generation block
 # separately. An admitted negative has no native stdout oracle, but both runs
-# must finish, and leak accounting still applies.
+# must finish, and leak accounting still applies. Admission fails the
+# comparison if the baseline required a semantic refusal.
 # PGY_OWNERSHIP_STRESS_WRITE_BASELINE=1 records a complete, safe run.
 set -euo pipefail
 
@@ -93,8 +94,10 @@ run_routes() {
     done
 }
 
+# Reuse Stage 1's written Clone as a control for the inferred copy.
+explicit=tests/self_hosted/parity/fixture/formal_element_copy_stage1/explicit.pgy
 : >"$WORK_DIR/verdict.tsv"
-for source in "$CASES_REL"/programs/*.pgy; do
+for source in "$CASES_REL"/programs/*.pgy "$explicit"; do
     name="$(basename "$source" .pgy)"
     dir="$WORK_REL/$name"
     mkdir -p "$dir"

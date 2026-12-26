@@ -357,7 +357,7 @@ def main():
             )
             for label, command, artifact in commands:
                 q = leg(label, command, artifact)
-                if not formal_stage1.self_refused(name, q, artifact):
+                if not formal_stage1.self_refused(name, src, q, artifact):
                     failure("formal_stage1_semantic_refusal_mismatch", name, label)
             row["compile_only_selfhost"] = True
             row["pass"] = before == len(receipt["failures"])
@@ -421,7 +421,23 @@ def main():
             try:
                 if not successful(m, True):
                     raise ValueError("missing canonical MIR")
-                row["formal_stage1_landing"] = formal_stage1.check_landing(mir, pin["formal_stage1_index"])
+                doc = json.loads(mir.read_bytes())
+                index = pin["formal_stage1_index"]
+                landing = formal_stage1.check_landing(doc, src, index)
+                row["formal_stage1_landing"] = landing
+                row["formal_stage1_rejected_controls"] = formal_stage1.check_copy_controls(
+                    doc, src, index, landing)
+                if name == "original":
+                    # Same expression, written Clone. Its runtime routes are
+                    # measured independently by the cleanup stress suite.
+                    explicit = folder / "explicit.mir.json"
+                    q = leg("explicit-MIR.control", [driver, "--emit-mir-json-verified",
+                            formal_stage1.EXPLICIT, "-o", explicit.relative_to(root)], explicit)
+                    if not successful(q, True):
+                        raise ValueError("missing explicit Clone control")
+                    row["explicit_source_sha"] = formal_stage1.EXPLICIT_SHA
+                    row["explicit_landing"] = formal_stage1.check_landing(
+                        json.loads(explicit.read_bytes()), formal_stage1.EXPLICIT, index, inferred=False)
                 for flag, original in (("c", rc), ("llvm", rl)):
                     replay = folder / ("raw.replay." + ("c" if flag == "c" else "ll"))
                     q = leg("raw-" + flag + ".replay", [driver, "--mir-json-backend="+flag,
@@ -438,6 +454,8 @@ def main():
             except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
                 failure("formal_stage1_canonical_landing_failure", name, str(exc))
             checkpoint()
+            if before != len(receipt["failures"]):
+                continue
         # These exact registered scalar and caller-owned array sources have a
         # verified current-source direct claim, rather than legacy reconstruction.
         if name in ("algo_circuit_breaker_retry", "algo_token_bucket_limiter",

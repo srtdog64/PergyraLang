@@ -1,8 +1,14 @@
 """Pinned Stage1 contract; no executable path selection from user input."""
-import hashlib,json,re
+import hashlib
+import re
+from copy import deepcopy
 from pathlib import Path
 
+from semantic_borrow_diagnostic import matches_borrow_error
+
 F=Path("tests/self_hosted/parity/fixture/formal_element_copy_stage1")
+EXPLICIT = F / "explicit.pgy"
+EXPLICIT_SHA = "53dc9f4f79463369df558c66e3aefad8c0b316ef11a46f5dc70ad6cea6c39f16"
 B=Path("tests/cases/function_param_flow_summary")
 O=Path("tests/cases/inout_formal_element_store/constructor_argument_then_set_copied_valid.pgy")
 
@@ -33,12 +39,19 @@ SELF_FACTS={
  "defer_drop_invalid":("- boundary: indexed_string_read_after_deep_drop","- use: deferred body"),
 }
 def sha(data):return hashlib.sha256(data).hexdigest()
+
+def check_source(root, src, pin):
+    source = root / src
+    if (source.is_symlink() or source.parent.is_symlink() or not source.is_file()
+            or sha(source.read_bytes()) != pin):
+        raise ValueError("formal element copy fixture bytes drifted: " + str(src))
+
+
 def inputs(root):
+    check_source(root, EXPLICIT, EXPLICIT_SHA)
     result={}
     for name,mode,src,pin,expected,index in ROWS:
-        source=root/src
-        if source.is_symlink() or source.parent.is_symlink() or not source.is_file() or sha(source.read_bytes())!=pin:
-            raise ValueError("formal element copy fixture bytes drifted: "+str(src))
+        check_source(root, src, pin)
         result[name]=(src, expected or b"",dict(source_sha256=pin,
             expected_stdout_sha256=sha(expected) if expected is not None else None,
             formal_stage1_mode=mode, formal_stage1_index=index))
@@ -55,54 +68,174 @@ def native_refused(name, result, artifact=None):
                 for want,actual in zip(expected,errors))
         and f"pgy: {len(expected)} error(s); aborting" in lines)
 
-def self_refused(name,result,artifact=None):
-    status,stdout,stderr=result[:3]
-    lines=stdout.decode(errors="replace").splitlines()
-    required=["Diagnostic: pgy.selfhost.semantic.v1","Status: error","Stage: semantic",
-              "Severity: error","Code: borrow_boundary_escape","Facts:",*SELF_FACTS[name]]
-    if not(status==1 and not stderr and lines and lines[0]==required[0] and
-           all(lines.count(x)==1 for x in required) and (artifact is None or not artifact.exists())):
-        return False
-    at=lines.index("Facts:")
-    return (all(x in required or x.startswith(("Reason: ","Fix: ","Span: ")) for x in lines[:at]) and
-            tuple(lines[at+1:])==SELF_FACTS[name])
+def self_refused(name, src, result, artifact=None):
+    status, stdout, stderr = result[:3]
+    return (status == 1 and not stderr and (artifact is None or not artifact.exists())
+            and matches_borrow_error(stdout.decode(errors="replace").splitlines(),
+                                     src.name, SELF_FACTS[name]))
 
-def check_landing(mir,index):
-    def need(ok,msg):
-        if not ok:raise ValueError(msg)
-    doc=json.loads(mir.read_bytes())
-    rs=[r for r in doc["routines"] if r["source_syntax_id"]==4]
-    need(len(rs)==1,"missing exact routine 4")
-    routine=rs[0]
-    need(len(routine["params"])==1 and routine["params"][0]["source_syntax_id"]==6
-         and routine["params"][0]["type"]=="Array<String>","formal identity mismatch")
-    captures=[];mutations=[]
-    for block in routine["blocks"]:
-        for pos,ins in enumerate(block["instructions"]):
-            rc=ins.get("collection_ownership_receipt") or {}
-            if rc.get("kind")=="owned-string-set" and rc.get("receiver_binding_syntax_id")==6 and rc.get("source_binding_syntax_id")==0:
-                mutations.append((block["id"],pos,ins["id"]))
-            g=ins.get("expr0_graph")
-            if not g:continue
-            ns=g["nodes"];r=ns[g["root"]]
-            def child(n,side):
-                at=n.get(side)
-                need(isinstance(at,int) and 0<=at<len(ns),"malformed graph edge")
-                return ns[at]
-            if r.get("kind")!="call_argument":continue
-            ctor=child(r,"left")
-            if ctor.get("kind")!="call" or ctor.get("call_target_syntax_id")!=1:continue
-            clone=child(r,"right")
-            need(clone["kind"]=="call_argument","constructor argument missing Clone wrapper")
-            cc=child(clone,"left")
-            need(cc["kind"]=="call" and cc["call_target_name"]=="Clone" and cc["call_target_kind"]=="direct","not actual Clone call")
-            ix=child(clone,"right");need(ix["kind"]=="index","Clone operand not indexed formal")
-            leaf,sub=child(ix,"left"),child(ix,"right")
-            need(leaf["binding_syntax_id"]==6 and leaf["binding_ordinal"]==0 and
-                 sub["kind"]=="integer_literal" and sub["text"]==str(index),"exact Clone/index/formal mismatch")
-            need(ins.get("source_type")=="AST_LET_DECL","Clone not on let declaration lane")
-            captures.append((block["id"],pos,ins["id"],g["digest"]))
-    need(len(captures)==1 and len(mutations)==1,"expected unique capture and owned Set")
-    need(captures[0][0]==mutations[0][0] and captures[0][1]<mutations[0][1],"Clone not before release in same block")
-    return {"source_function_id":4,"source_formal_id":6,"source_constructor_id":1,
-            "capture":captures[0],"mutation":mutations[0],"index":index}
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def is_id(value, expected):
+    # Python also treats False and 0.0 as equal to the integer ID 0.
+    return type(value) is int and value == expected
+
+
+def graph_node(graph, position):
+    nodes = graph["nodes"]
+    require(isinstance(nodes, list) and type(position) is int and 0 <= position < len(nodes),
+            "invalid graph position")
+    return nodes[position]
+
+
+def check_formal(node, param):
+    require(node["kind"] == "leaf" and node["binding_kind"] == "formal_parameter"
+            and is_id(node["binding_syntax_id"], param["source_syntax_id"])
+            and is_id(node["binding_ordinal"], 0),
+            "wrong formal binding")
+
+
+def check_direct_call(node, name, syntax_id):
+    require(node["kind"] == "call" and node["call_target_name"] == name
+            and node["call_target_kind"] == "direct" and is_id(node["call_target_syntax_id"], syntax_id)
+            and is_id(node["runtime_call_abi_id"], 0), "wrong call target: " + name)
+
+
+def check_replacement(ins, param, index):
+    require(ins["kind"] == "stmt" and ins["source_type"] == "AST_CALL"
+            and ins["arg0"] == "ArraySet" and ins["local_ref"] == "parameter:4:0",
+            "wrong replacement operation")
+    receipt = ins["collection_ownership_receipt"]
+    require(receipt and receipt["kind"] == "owned-string-set"
+            and is_id(receipt["receiver_binding_syntax_id"], param["source_syntax_id"])
+            and is_id(receipt["source_binding_syntax_id"], 0), "wrong owned Set receipt")
+    target = ins["collection_mutation_target_graph"]
+    check_formal(graph_node(target, target["root"]), param)
+    index_graph = ins["expr1_graph"]
+    sub = graph_node(index_graph, index_graph["root"])
+    require(sub["kind"] == "integer_literal" and sub["text"] == str(index),
+            "replacement index differs from capture")
+    # The replacement in these fixtures owns a fresh two-argument Concat.
+    value = ins["expr0_graph"]
+    require(value and not ins["expr0_local_refs"], "missing or borrowed replacement")
+    node = graph_node(value, value["root"])
+    for _ in range(2):
+        require(node["kind"] == "call_argument", "missing Concat argument")
+        arg = graph_node(value, node["right"])
+        require(arg["kind"] == "string_literal", "wrong Concat operand")
+        node = graph_node(value, node["left"])
+    check_direct_call(node, "Concat", 0)
+
+
+def check_landing(doc, src, index, *, inferred=True):
+    """Check the pinned Stage 1 occurrence against both sides of its MIR handoff."""
+    require(doc["schema"] == "pgy.mir.v1", "wrong MIR schema")
+    routine, = [r for r in doc["routines"] if is_id(r["source_syntax_id"], 4)]
+    param, = routine["params"]
+    require(is_id(param["source_syntax_id"], 6) and param["type"] == "Array<String>"
+            and param["carriage"] == "value-result", "wrong inout formal")
+    decl, = [d for d in doc["decls"] if is_id(d["source_syntax_id"], 1)]
+    field, = decl["fields"]
+    require(decl["source_module_path"] == routine["source_module_path"] == src.as_posix(),
+            "wrong fixture source")
+    require(decl["kind"] == "struct" and is_id(field["source_syntax_id"], 3)
+            and field["type"] == "String", "wrong constructor field")
+
+    # The merged semantic probe pins source element 4. This is a source
+    # occurrence, not an offset into the rewritten MIR expression graph.
+    handoff = routine["call_handoff"]
+    count = 1 if inferred else 0
+    require(handoff["complete"] is True and is_id(handoff["clone_count"], count)
+            and isinstance(handoff["clones"], list) and len(handoff["clones"]) == count,
+            "wrong compiler copy count")
+    site = None
+    if inferred:
+        site, = handoff["clones"]
+        require(site["callee"] == decl["name"] and is_id(site["site"], 4)
+                and is_id(site["binding_syntax_id"], 0) and is_id(site["argument_index"], 0),
+                "wrong compiler copy site")
+
+    block, = routine["blocks"]
+    require(block["reachable"] is True, "unreachable copy")
+    instructions = block["instructions"]
+    captures, mutations = [], []
+    for pos, ins in enumerate(instructions):
+        if ins["arg0"] == "ArraySet" or ins["collection_ownership_receipt"] is not None:
+            check_replacement(ins, param, index)
+            mutations.append((block["id"], pos, ins["id"]))
+            continue
+
+        graph = ins.get("expr0_graph")
+        if not graph:
+            continue
+        root = graph_node(graph, graph["root"])
+        if root["kind"] != "call_argument":
+            continue
+        ctor = graph_node(graph, root["left"])
+        if ctor["kind"] != "call" or not is_id(ctor["call_target_syntax_id"], decl["source_syntax_id"]):
+            continue
+        check_direct_call(ctor, decl["name"], decl["source_syntax_id"])
+        require(ins["kind"] == "def" and ins["name"] == "ssa-def" and ins["source_type"] == "AST_LET_DECL"
+                and ins["local_ref"] == "declaration:10:0" and ins["abi_type_name"] == decl["name"],
+                "wrong constructor capture")
+        clone = graph_node(graph, root["right"])
+        require(clone["kind"] == "call_argument", "constructor argument missing Clone wrapper")
+        check_direct_call(graph_node(graph, clone["left"]), "Clone", 0)
+        element = graph_node(graph, clone["right"])
+        require(element["kind"] == "index", "Clone operand is not an indexed formal")
+        check_formal(graph_node(graph, element["left"]), param)
+        ref, = ins["expr0_local_refs"]
+        require(is_id(ref["node"], element["left"]) and ref["ref"] == "parameter:4:0",
+                "wrong capture reference")
+        sub = graph_node(graph, element["right"])
+        require(sub["kind"] == "integer_literal" and sub["text"] == str(index),
+                "wrong capture index")
+        captures.append((block["id"], pos, ins["id"], graph["digest"]))
+
+    require(len(captures) == len(mutations) == 1, "expected unique capture and owned Set")
+    require(captures[0][1] + 1 == mutations[0][1], "copy must immediately precede replacement")
+    return {"source_function_id": 4, "source_formal_id": 6, "source_constructor_id": 1,
+            "capture": captures[0], "mutation": mutations[0], "index": index,
+            "compiler_copy": site}
+
+
+def check_copy_controls(doc, src, index, landing):
+    """Change one fact at a time in memory. Only the judge sees these copies."""
+    routine, = [r for r in doc["routines"] if r["source_syntax_id"] == landing["source_function_id"]]
+    handoff = routine["call_handoff"]
+    instructions = routine["blocks"][0]["instructions"]
+    capture = instructions[landing["capture"][1]]
+    store = instructions[landing["mutation"][1]]
+    ref, = capture["expr0_local_refs"]
+    formal = graph_node(capture["expr0_graph"], ref["node"])
+    target = store["collection_mutation_target_graph"]
+    sub = store["expr1_graph"]
+    changes = (
+        ("no compiler copy", handoff, dict(clone_count=0, clones=[])),
+        ("wrong site", handoff["clones"][0], dict(site=5)),
+        ("negative root", capture["expr0_graph"], dict(root=-1)),
+        ("wrong reference", ref, dict(ref="parameter:4:1")),
+        ("boolean ordinal", formal, dict(binding_ordinal=False)),
+        ("wrong binding", formal, dict(binding_kind="local")),
+        ("wrong operation", store, dict(arg0="ArrayPush")),
+        ("missing replacement", store, dict(expr0_graph=None)),
+        ("missing receipt", store, dict(collection_ownership_receipt=None)),
+        ("wrong receiver", graph_node(target, target["root"]), dict(binding_syntax_id=7)),
+        ("wrong index", graph_node(sub, sub["root"]), dict(text=str(1 - index))),
+    )
+    rejected = []
+    for label, node, change in changes:
+        # Copy the pair together so the edited node belongs to this copy only.
+        altered, selected = deepcopy((doc, node))
+        selected.update(change)
+        try:
+            check_landing(altered, src, index)
+        except ValueError:
+            rejected.append(label)
+        else:
+            raise ValueError("accepted altered copy evidence: " + label)
+    return rejected

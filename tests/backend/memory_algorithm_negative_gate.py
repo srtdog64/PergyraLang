@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 
+from semantic_borrow_diagnostic import matches_borrow_error
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -105,20 +107,10 @@ def main():
                 lines = stdout.decode(errors="replace").splitlines()
                 # Source driver reports its structured semantic diagnostic
                 # on stdout; do not mistake generated C/MIR/LLVM for refusal.
-                required = ["Diagnostic: pgy.selfhost.semantic.v1", "Status: error",
-                            "Stage: semantic", "Severity: error",
-                            "Code: " + entry["selfhost_code"], "Facts:",
-                            "- boundary: " + entry["selfhost_expected"],
-                            "- type: Array<String>"]
-                diagnostic_ok = (not stderr and bool(lines) and lines[0] == required[0]
-                                 and all(lines.count(line) == 1 for line in required))
-                if diagnostic_ok:
-                    # The only allowed trailing content is the fact listing.
-                    allowed = ("Reason: ", "Fix: ", "Span: ")
-                    facts = lines.index("Facts:")
-                    diagnostic_ok = (all(line in required or line.startswith(allowed)
-                                         for line in lines[:facts])
-                                     and all(line.startswith("- ") for line in lines[facts+1:]))
+                facts = ["- boundary: " + entry["selfhost_expected"], "- type: Array<String>"]
+                if "selfhost_binding" in entry:
+                    facts.append("- binding: " + entry["selfhost_binding"])
+                diagnostic_ok = not stderr and matches_borrow_error(lines, src.name, facts)
             ok = status == 1 and diagnostic_ok and not published
             row["legs"][label] = {"status": status, "stdout_sha": sha(stdout),
                                  "stderr_sha": sha(stderr), "artifact_present": published,
