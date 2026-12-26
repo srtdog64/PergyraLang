@@ -130,11 +130,14 @@ normalize_statement_list(ASTNode **statements,
         const char *name;
         if (stmt == NULL || stmt->type == AST_NAMESPACE_DECL)
             continue;
-        bool visible = !imported || !has_explicit_exports
-            || inherited_export || stmt->is_exported;
         bool explicit_private =
             stmt->has_explicit_access
             && (stmt->access == ACCESS_PRIVATE || stmt->access == ACCESS_PROTECTED);
+        /* Imported explicit privacy owns the name as well as the export bit.
+         * The root module retains its local spelling. Inherited exports and
+         * implicit exports still publish declarations without private access. */
+        bool visible = !imported || (!explicit_private
+            && (!has_explicit_exports || inherited_export || stmt->is_exported));
         name = ast_declaration_name(stmt);
         if (name == NULL) {
             /* An intent has no renamable name slot, so it keeps its name,
