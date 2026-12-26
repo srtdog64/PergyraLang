@@ -8,6 +8,6 @@ bool transpiler_local_release_storage(TranspilerCtx *ctx, const MIRRoutine *rout
 void transpiler_string_result_signature(CodeBuf *out, const MIRRoutine *routine,
     const char *result_type, const char *params, bool definition);
 char *transpiler_string_result_call(TranspilerCtx *ctx,
-    const MIRRoutine *callee, const char *args);
+    const MIRRoutine *callee, const MIRStringCall *call, const char *args);
 
 #endif

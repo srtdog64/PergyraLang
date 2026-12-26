@@ -398,41 +398,6 @@ static const char *returned_buffer(const MIRRoutine *r, const MIRBasicBlock *blo
     return NULL;
 }
 
-/* Receipt propagation is monotonic. An implementation forwards one call
- * per path, to a return or through the entry match. Ordinary public callers
- * still receive the value without a retirement obligation being executed. */
-static bool propagate_returns(MIRRoutine *r, bool allow_projection)
-{
-    if (!receipt_signature(r)) return false;
-    /* A producer may still have another edge whose callee was discovered
-     * later. Only publishing a new producer requires another pass. */
-    size_t width = r->string_receipt_width;
-    bool general = r->string_receipt_general;
-    for (size_t b = 0; b < r->block_count; b++) {
-        MIRBasicBlock *block = &r->blocks[b];
-        if (!block->is_reachable || !block->instruction_count) continue;
-        MIRInstruction *inst = &block->instructions[block->instruction_count - 1];
-        bool match = b == r->entry_block && forwarded_ok(r, block, false);
-        if (match && allow_projection) inst--;
-        else if (inst->kind != MIR_INST_RETURN) continue;
-        const ASTNode *nested = match ? NULL : mir_nested_receipt_call(r, inst);
-        const ASTNode *call = nested ? nested : inst->expr0;
-        const MIRRoutine *fn = mir_direct_callee(r, call);
-        if (!fn || !fn->produces_string_receipt ||
-            (match && fn->string_receipt_general) ||
-            fn == r || !fn->return_type_name ||
-            (!match && !nested && strcmp(fn->return_type_name, r->return_type_name))) continue;
-        inst->string_receipt_callee = fn->source_syntax_id;
-        inst->string_receipt_call = call;
-        inst->string_receipt_forward = true;
-        r->produces_string_receipt = true;
-        r->string_receipt_general |= nested != NULL || fn->string_receipt_general;
-        if (r->string_receipt_width < fn->string_receipt_width)
-            r->string_receipt_width = fn->string_receipt_width;
-    }
-    return width != r->string_receipt_width || general != r->string_receipt_general;
-}
-
 static const ASTNode *result_call(const ASTNode *expr)
 {
     return intrinsic(expr, BUILTIN_CLONE) && ast_call_arg_count(expr) == 1
@@ -587,7 +552,8 @@ static bool local_results(MIRRoutine *r)
                     continue;
                 }
             }
-            if (inst->string_receipt_callee || inst->string_receipt_option || inst->string_receipt_forward) continue;
+            if (inst->string_receipt_option || inst->string_receipt_forward ||
+                mir_string_call_at(inst, root)) continue;
             const ASTNode *call = result_call(root);
             const MIRRoutine *fn = mir_direct_callee(r, call);
             bool returned = fn && fn->produces_string_receipt;
@@ -599,18 +565,12 @@ static bool local_results(MIRRoutine *r)
             if (!checked && !local_reader(r, &retains)) return true;
             checked = true;
             size_t first = r->local_string_count;
-            if (!returned && !leaves) {
+            if (returned || !leaves) {
                 inst->string_leaf_first = r->local_string_count;
-                size_t width = mir_string_plan_leaves(r, inst, root);
+                size_t width = mir_string_plan_leaves(r, inst, returned ? call : root);
                 if (width >= SIZE_MAX - r->local_string_count) return false;
                 r->local_string_count += width;
-            }
-            if (returned) {
-                inst->string_receipt_call = call;
-                inst->string_receipt_callee = fn->source_syntax_id;
-                if (fn->string_receipt_width >= SIZE_MAX - r->local_string_count) return false;
-                inst->string_receipt_slot = r->local_string_count + 1;
-                r->local_string_count += fn->string_receipt_width;
+                if (!mir_layout_local_calls(r, inst, &r->local_string_count)) return false;
             }
             if (leaves >= SIZE_MAX - r->local_string_count) return false;
             if (leaves) {
@@ -664,7 +624,7 @@ static bool publish_returns(MIRRoutine *r)
                 MIRInstruction *ret = &block->instructions[j];
                 if (ret->kind != MIR_INST_RETURN || ret->defer_part_count) continue;
                 size_t width = mir_string_plan_leaves(r, ret, ret->expr0);
-                if (!width) width = mir_forward_stored_leaves(r, block, j);
+                if (!width && !ret->string_call_count) width = mir_forward_stored_leaves(r, block, j);
                 if (width == SIZE_MAX) return false;
                 if (!width) continue;
                 if (width > r->string_receipt_width) r->string_receipt_width = width;
@@ -672,6 +632,9 @@ static bool publish_returns(MIRRoutine *r)
             }
         }
         if (block->string_receipt_field) r->produces_string_receipt = true;
+        if (i == r->entry_block && forwarded_ok(r, block, false) &&
+            !mir_string_single_call(r, &block->instructions[block->instruction_count - 2],
+                MIR_STRING_PROJECT)) return false;
         MIRBasicBlock *exit = forwarded_ok(r, block, true);
         if (exit) {
             exit->string_receipt_local = returned_buffer(r, block,
@@ -690,14 +653,7 @@ bool mir_plan_string_result_releases(MIRProgram *program)
         if (!publish_returns(&program->routines[k])) return false;
         producer |= program->routines[k].produces_string_receipt;
     }
-    bool changed;
-    for (unsigned pass = 0; producer && pass < 2; pass++) {
-        do {
-            changed = false;
-            for (size_t k = 0; k < program->routine_count; ++k)
-                changed |= propagate_returns(&program->routines[k], pass != 0);
-        } while (changed);
-    }
+    if (producer && !mir_layout_string_returns(program)) return false;
     for (size_t k = 0; k < program->routine_count; k++) {
         MIRRoutine *r = &program->routines[k];
         if (!plain_function(r)) continue;
@@ -706,7 +662,7 @@ bool mir_plan_string_result_releases(MIRProgram *program)
             if (!b->is_reachable || b->instruction_count < 2) continue;
             MIRInstruction *def = &b->instructions[b->instruction_count - 2];
             const MIRInstruction *branch = &b->instructions[b->instruction_count - 1];
-            if (def->string_receipt_callee || def->kind != MIR_INST_DEF || !def->expr0 || def->expr0->type != AST_CALL ||
+            if (def->string_receipt_forward || def->kind != MIR_INST_DEF || !def->expr0 || def->expr0->type != AST_CALL ||
                 branch->kind != MIR_INST_BRANCH || branch->branch_shape != MIR_BRANCH_MATCH_CASE)
                 continue;
             bool option = branch->match_subject_family == PGY_MATCH_SUBJECT_OPTION &&
@@ -720,8 +676,7 @@ bool mir_plan_string_result_releases(MIRProgram *program)
                 const MIRRoutine *found = mir_direct_callee(r, def->expr0);
                 if (!found || !found->produces_string_receipt || found->string_receipt_general)
                     continue;
-                def->string_receipt_callee = found->source_syntax_id;
-                def->string_receipt_call = def->expr0;
+                if (!mir_string_single_call(r, def, MIR_STRING_MATCH)) return false;
             }
             r->uses_string_receipt = true;
             last->consumes_string_receipt = true;

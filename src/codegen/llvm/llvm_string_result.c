@@ -116,18 +116,26 @@ LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
     return fn;
 }
 
-LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, uint32_t id,
+LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, const MIRStringCall *call,
     LLVMValueRef *args, unsigned count)
 {
-    LLVMValueRef fn = implementation(ctx, id, count);
+    LLVMValueRef fn = implementation(ctx, call->callee, count);
     if (!fn) return NULL;
-    const MIRInstruction *inst = ctx->current_mir_instruction;
-    LLVMValueRef out = ctx->string_receipt;
-    if (inst->string_receipt_forward)
-        out = LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1);
-    if (inst->string_receipt_slot)
-        out = ctx->local_strings && inst->string_receipt_slot <= ctx->current_mir_routine->local_string_count
-            ? ctx->local_strings[inst->string_receipt_slot - 1] : NULL;
+    LLVMValueRef out = NULL;
+    const MIRRoutine *r = ctx->current_mir_routine;
+    if (call->destination == MIR_STRING_MATCH && call->width == 1)
+        out = ctx->string_receipt;
+    if ((call->destination == MIR_STRING_RETURN || call->destination == MIR_STRING_PROJECT) &&
+        r && call->first < r->string_receipt_width &&
+        call->width <= r->string_receipt_width - call->first) {
+        LLVMValueRef index = LLVMConstInt(ctx->type_i64, call->first, false);
+        out = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
+            LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1),
+            &index, 1, "result.receipt");
+    }
+    if (call->destination == MIR_STRING_LOCAL && r && ctx->local_strings &&
+        call->first < r->local_string_count && call->width <= r->local_string_count - call->first)
+        out = ctx->local_strings[call->first];
     if (!out) {
         llvm_set_mir_inventory_missing(ctx, "Missing String receipt slot");
         return NULL;

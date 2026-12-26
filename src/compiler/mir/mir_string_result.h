@@ -9,7 +9,10 @@
 uint32_t mir_string_return_map_binding(const MIRRoutine *r, const MIRInstruction *ret);
 bool mir_plan_stored_array(MIRRoutine *r, MIRInstruction *inst, const ASTNode *root, const char *type);
 const MIRInstruction *mir_immediate_return_binding(const MIRRoutine *r, const MIRInstruction *ret);
-const ASTNode *mir_nested_receipt_call(const MIRRoutine *r, const MIRInstruction *ret);
+const MIRStringCall *mir_string_call_at(const MIRInstruction *inst, const ASTNode *node);
+bool mir_layout_string_returns(MIRProgram *program);
+bool mir_layout_local_calls(const MIRRoutine *r, MIRInstruction *inst, size_t *first);
+bool mir_string_single_call(MIRRoutine *r, MIRInstruction *inst, MIRStringDestination dest);
 size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos);
 bool mir_scalar_loop_join(const MIRRoutine *r, const MIRInstruction *join);
 bool mir_string_local_carrier(const MIRRoutine *r, uint32_t binding);

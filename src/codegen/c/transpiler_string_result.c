@@ -26,22 +26,21 @@ void transpiler_string_result_signature(CodeBuf *out, const MIRRoutine *routine,
 }
 
 char *transpiler_string_result_call(TranspilerCtx *ctx,
-    const MIRRoutine *callee, const char *args)
+    const MIRRoutine *callee, const MIRStringCall *call, const char *args)
 {
-    uint32_t id = ctx->active_mir_instruction->string_receipt_callee;
-    if (!callee || !callee->produces_string_receipt || id != callee->source_syntax_id ||
-        (callee->param_count && !args)) {
+    if (!callee || !callee->produces_string_receipt || call->callee != callee->source_syntax_id ||
+        call->width != callee->string_receipt_width || (callee->param_count && !args)) {
         transpiler_set_mir_topology_invalid(ctx, "Missing String result implementation");
         return NULL;
     }
-    const MIRInstruction *inst = ctx->active_mir_instruction;
-    const char *output = inst->string_receipt_forward ? "__pgy_out_string" : "&__pgy_read_string";
-    if (inst->string_receipt_slot)
-        return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&__pgy_local_strings[%zu])",
-            id, callee->param_count ? args : "", callee->param_count ? ", " : "",
-            inst->string_receipt_slot - 1);
-    return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s%s)",
-        id, callee->param_count ? args : "", callee->param_count ? ", " : "", output);
+    const char *params = callee->param_count ? args : "";
+    const char *sep = callee->param_count ? ", " : "";
+    if (call->destination == MIR_STRING_MATCH)
+        return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&__pgy_read_string)",
+            call->callee, params, sep);
+    return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&%s[%zu])", call->callee, params, sep,
+        call->destination == MIR_STRING_LOCAL ? "__pgy_local_strings" : "__pgy_out_string",
+        call->first);
 }
 
 bool transpiler_local_release_storage(TranspilerCtx *ctx, const MIRRoutine *routine)

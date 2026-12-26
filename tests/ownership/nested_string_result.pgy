@@ -44,7 +44,27 @@ func StoredItem() -> HashMap<Int, Item> {
     MapSet(m, 1, Item("a" + "b"));
     return m;
 }
+struct Siblings { a: Item; b: Item; label: String; }
+enum Packed { Ready(Siblings), Missing }
+func Entry(i: Int) -> Item { return Item("k" + ToString(i)); }
+func Bundle() -> Packed { return Packed.Ready(Siblings(Entry(1), Entry(2), "a" + "b")); }
+
+func Even(n: Int) -> Settle {
+    if n == 0 { return Settle.Made(Entry(4)); }
+    return Odd(n - 1);
+}
+func Odd(n: Int) -> Settle {
+    if n == 0 { return Settle.Empty; }
+    return Even(n - 1);
+}
 func ReadNested() -> Void {
+    match Even(6) { case Made(it): Check(it.text == "k4"); default: Exit(16); }
+    let group: Settle = Settle.Made(Entry(3));
+    match group { case Made(it): Check(it.text == "k3"); default: Exit(14); }
+    match Bundle() {
+        case Ready(p): Check(p.a.text == "k1" && p.b.text == "k2" && p.label == "ab");
+        default: Exit(15);
+    }
     let rows: HashMap<Int, Item> = StoredItem();
     let item: Item = MapGet(rows, 1);
     let other: Item = MapGet(rows, 3);

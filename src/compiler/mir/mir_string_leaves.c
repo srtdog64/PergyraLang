@@ -11,33 +11,162 @@
 /* Follow only proven construction edges. Stop at an allocation, even
  * when its operands also allocate: those die at the operand consumer.
  * References, inactive variants and regions contribute no addresses. */
-static void collect(const MIRRoutine *r, const ASTNode *node,
-    const ASTNode **out, size_t *count)
+typedef struct {
+    size_t heaps, calls;
+} StringSites;
+
+static void record_call(const MIRRoutine *r, MIRStringCall *out, const ASTNode *call,
+    const MIRRoutine *fn, MIRStringDestination dest)
+{
+    out->node = call;
+    out->routine_index = (size_t)(fn - r->program->routines);
+    out->callee = fn->source_syntax_id;
+    out->destination = dest;
+}
+
+static void collect(const MIRRoutine *r, const ASTNode *node, MIRInstruction *out, StringSites *n)
 {
     if (!node) return;
     unsigned facts = pgy_string_site(r->program->string_lifetime, ast_node_stable_id(node));
     if (facts & PGY_STRING_HEAP) {
-        if (out) out[*count] = node;
-        ++*count;
+        if (out) out->string_leaves[n->heaps] = node;
+        ++n->heaps;
     } else if ((facts & PGY_STRING_VALUE_CONSTRUCTION) && node->type == AST_CALL) {
         for (size_t i = 0; i < ast_call_arg_count(node); ++i)
-            collect(r, ast_call_argument(node, i), out, count);
+            collect(r, ast_call_argument(node, i), out, n);
+    } else {
+        const MIRRoutine *fn = mir_direct_callee(r, node);
+        if (!fn || !fn->return_type_name) return;
+        if (out) record_call(r, &out->string_calls[n->calls], node, fn, MIR_STRING_LOCAL);
+        ++n->calls;
     }
 }
 
 size_t mir_string_plan_leaves(MIRRoutine *r, MIRInstruction *inst, const ASTNode *root)
 {
-    size_t count = 0;
-    collect(r, root, NULL, &count);
-    if (!count) return 0;
-    if (count > SIZE_MAX / sizeof(*inst->string_leaves)) return SIZE_MAX;
-    const ASTNode **nodes = pgy_arena_calloc(&r->scratch, count * sizeof(*nodes));
-    if (!nodes) return SIZE_MAX;
-    count = 0;
-    collect(r, root, nodes, &count);
-    inst->string_leaves = nodes;
-    inst->string_leaf_count = count;
-    return count;
+    StringSites n = {0};
+    collect(r, root, NULL, &n);
+    if (!n.heaps && !n.calls) return 0;
+    if (n.heaps > SIZE_MAX / sizeof(*inst->string_leaves) ||
+        n.calls > SIZE_MAX / sizeof(*inst->string_calls)) return SIZE_MAX;
+    if (n.heaps) {
+        inst->string_leaves = pgy_arena_calloc(&r->scratch, n.heaps * sizeof(*inst->string_leaves));
+        if (!inst->string_leaves) return SIZE_MAX;
+    }
+    if (n.calls) {
+        inst->string_calls = pgy_arena_calloc(&r->scratch, n.calls * sizeof(*inst->string_calls));
+        if (!inst->string_calls) return SIZE_MAX;
+    }
+    n = (StringSites){0};
+    collect(r, root, inst, &n);
+    inst->string_leaf_count = n.heaps;
+    inst->string_call_count = n.calls;
+    return n.heaps;
+}
+
+const MIRStringCall *mir_string_call_at(const MIRInstruction *inst, const ASTNode *node)
+{
+    if (inst)
+        for (size_t i = 0; i < inst->string_call_count; i++)
+            if (inst->string_calls[i].node == node && inst->string_calls[i].width)
+                return &inst->string_calls[i];
+    return NULL;
+}
+
+bool mir_string_single_call(MIRRoutine *r, MIRInstruction *inst, MIRStringDestination dest)
+{
+    const MIRRoutine *fn = mir_direct_callee(r, inst->expr0);
+    if (!fn) return dest == MIR_STRING_PROJECT;
+    inst->string_calls = pgy_arena_calloc(&r->scratch, sizeof(*inst->string_calls));
+    if (!inst->string_calls) return false;
+    record_call(r, inst->string_calls, inst->expr0, fn, dest);
+    inst->string_call_count = 1;
+    if (dest == MIR_STRING_MATCH) {
+        if (fn->string_receipt_width != 1 || fn->string_receipt_general) return false;
+        inst->string_calls->width = 1;
+    }
+    return true;
+}
+
+static bool reserve_call(MIRStringCall *call, const MIRRoutine *fn, size_t *first)
+{
+    if (!fn->string_receipt_width || fn->string_receipt_width >= SIZE_MAX - *first)
+        return false;
+    call->first = *first;
+    call->width = fn->string_receipt_width;
+    *first += call->width;
+    return true;
+}
+
+bool mir_layout_local_calls(const MIRRoutine *r, MIRInstruction *inst, size_t *first)
+{
+    for (size_t i = 0; i < inst->string_call_count; ++i) {
+        MIRStringCall *call = &inst->string_calls[i];
+        const MIRRoutine *fn = &r->program->routines[call->routine_index];
+        if (fn->produces_string_receipt && !reserve_call(call, fn, first)) return false;
+    }
+    return true;
+}
+
+/* Calls in one construction coexist, so their widths add. Alternative
+ * exits share storage and take the maximum. Direct recursive forwards
+ * consequently converge on the widest exit of the cycle. The success-only
+ * projection cannot participate until all general returns are known. */
+static bool layout_return(MIRRoutine *r, bool projections, bool *changed)
+{
+    size_t width = r->string_receipt_width;
+    bool general = r->string_receipt_general;
+    for (size_t b = 0; b < r->block_count; ++b) {
+        MIRBasicBlock *block = &r->blocks[b];
+        if (!block->is_reachable) continue;
+        size_t first = 0;
+        for (size_t i = 0; i < block->instruction_count; ++i) {
+            const MIRInstruction *inst = &block->instructions[i];
+            if (inst->string_leaf_count >= SIZE_MAX - first) return false;
+            first += inst->string_leaf_count;
+        }
+        for (size_t i = 0; i < block->instruction_count; ++i) {
+            MIRInstruction *inst = &block->instructions[i];
+            for (size_t k = 0; k < inst->string_call_count; ++k) {
+                MIRStringCall *call = &inst->string_calls[k];
+                if (call->routine_index >= r->program->routine_count) return false;
+                const MIRRoutine *fn = &r->program->routines[call->routine_index];
+                if (!fn->produces_string_receipt) continue;
+                bool project = call->destination == MIR_STRING_PROJECT;
+                if (project && (!projections || fn->string_receipt_general ||
+                                fn->string_receipt_width != 1)) continue;
+                bool direct = inst->kind == MIR_INST_RETURN && inst->expr0 == call->node;
+                if (direct && (!fn->return_type_name || strcmp(fn->return_type_name, r->return_type_name)))
+                    continue;
+                if (!reserve_call(call, fn, &first)) return false;
+                if (!project) call->destination = MIR_STRING_RETURN;
+                inst->string_receipt_forward = true;
+                r->produces_string_receipt = true;
+                r->string_receipt_general |= (!direct && !project) || fn->string_receipt_general;
+                if (first > r->string_receipt_width) r->string_receipt_width = first;
+            }
+        }
+    }
+    *changed |= width != r->string_receipt_width || general != r->string_receipt_general;
+    return true;
+}
+
+bool mir_layout_string_returns(MIRProgram *program)
+{
+    for (unsigned phase = 0; phase < 2; ++phase) {
+        bool changed;
+        size_t remaining = program->routine_count;
+        do {
+            changed = false;
+            for (size_t i = 0; i < program->routine_count; ++i)
+                if (!layout_return(&program->routines[i], phase != 0, &changed)) return false;
+            /* A growing cycle has no finite output range. Never emit a
+             * smaller buffer or silently drop just its recursive edges. */
+            if (changed && !remaining) return false;
+            if (changed) --remaining;
+        } while (changed);
+    }
+    return true;
 }
 
 size_t mir_string_leaf_slot(const MIRInstruction *inst, const ASTNode *node)
@@ -136,16 +265,6 @@ static bool forwarded_value(const MIRRoutine *r, const ASTNode *node, const ASTN
         node->type == AST_NUMBER || (facts & PGY_STRING_INERT_VALUE);
 }
 
-const ASTNode *mir_nested_receipt_call(const MIRRoutine *r, const MIRInstruction *ret)
-{
-    const ASTNode *value = NULL;
-    if (!ret->expr0 || ret->string_leaf_count || ret->defer_part_count ||
-        ret->expr0->type != AST_CALL ||
-        !(pgy_string_site(r->program->string_lifetime, ast_node_stable_id(ret->expr0)) &
-          PGY_STRING_VALUE_CONSTRUCTION)) return NULL;
-    return forwarded_value(r, ret->expr0, &value) && value && value->type == AST_CALL ? value : NULL;
-}
-
 /* An exit transfers the immutable binding, or the complete private
  * MapNew-to-return interval. All stores must be effects on that same
  * descriptor. Replaced and removed values also need one release, since
@@ -163,7 +282,7 @@ size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos
         source->ast && source->ast->type == AST_LET_DECL && !ast_let_is_alias(source->ast) &&
         !ast_let_is_mutable(source->ast)) {
         size_t width = mir_string_plan_leaves(r, source, source->expr0);
-        if (width) source->string_receipt_forward = true;
+        if (width || source->string_call_count) source->string_receipt_forward = true;
         return width;
     }
     if (ret->expr0 != value) return 0;
@@ -185,7 +304,7 @@ size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos
         if (ast_call_arg_count(effect->expr0) != 3) continue;
         size_t width = mir_string_plan_leaves(r, effect, ast_call_argument(effect->expr0, 2));
         if (width >= SIZE_MAX - total) return SIZE_MAX;
-        if (!width) continue;
+        if (!width && !effect->string_call_count) continue;
         effect->string_receipt_forward = true;
         effect->string_leaf_first = total;
         total += width;

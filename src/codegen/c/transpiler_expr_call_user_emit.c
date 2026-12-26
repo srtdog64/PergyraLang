@@ -6,6 +6,7 @@
 #include "../../parser/ast_api.h"
 #include "../../common/string_compat.h"
 #include "transpiler_string_result.h"
+#include "../../compiler/mir/mir_string_result.h"
 #include "../../semantic/diag_codes.h"
 #include "../transpiler.h"
 #include "transpiler_call_subject_arg_policy.h"
@@ -694,16 +695,15 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
      * is called as `clo.fn(&clo.env, args)` (docs/135 Stage A). The hidden env
      * pointer is the leading argument. */
     char *result;
+    const MIRStringCall *receipt = mir_string_call_at(ctx->active_mir_instruction, call);
     if (callee_is_closure) {
         if (args_buf->data != NULL && args_buf->data[0] != '\0')
             result = strdup_fmt("%s.fn(&%s.env, %s)",
                 callee_str, callee_str, args_buf->data);
         else
             result = strdup_fmt("%s.fn(&%s.env)", callee_str, callee_str);
-    } else if (ctx->active_mir_instruction &&
-               ctx->active_mir_instruction->string_receipt_call == call &&
-               ctx->active_mir_instruction->string_receipt_callee) {
-        result = transpiler_string_result_call(ctx, callee_routine, args_buf->data);
+    } else if (receipt) {
+        result = transpiler_string_result_call(ctx, callee_routine, receipt, args_buf->data);
     } else {
         result = strdup_fmt("%s(%s)", callee_str, args_buf->data);
     }

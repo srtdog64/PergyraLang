@@ -121,6 +121,18 @@ typedef struct
     size_t    count;
 } MIRStatementInventory;
 
+/* Only an admitted call with a nonzero width has a private output.
+ * The ordinary result ABI is unchanged. */
+typedef enum {
+    MIR_STRING_LOCAL, MIR_STRING_RETURN, MIR_STRING_MATCH, MIR_STRING_PROJECT
+} MIRStringDestination;
+typedef struct {
+    const ASTNode *node;
+    size_t routine_index, first, width;
+    uint32_t callee;
+    MIRStringDestination destination;
+} MIRStringCall;
+
 typedef struct
 {
     size_t           id;
@@ -250,13 +262,11 @@ typedef struct
     bool                 machine_layer_hardware_adequate;
     bool                 machine_layer_authority_required;
     bool                 machine_layer_live_lease_required;
-    /* A direct call whose terminal match consumes the fresh String, if any. */
-    uint32_t             string_receipt_callee;
+    MIRStringCall       *string_calls;
+    size_t               string_call_count;
     bool                 string_receipt_option;
-    const ASTNode       *string_receipt_call;
     bool                 string_receipt_forward;
     bool                 string_detach_map_value;
-    size_t               string_receipt_slot;
     size_t               string_clone_first, string_clone_count;
     const ASTNode      **string_leaves;
     size_t               string_leaf_count, string_leaf_first;

@@ -1,5 +1,6 @@
 #ifdef PGY_LLVM_ENABLED
 #include "llvm_string_result.h"
+#include "../../compiler/mir/mir_string_result.h"
 #include "llvm_expr_call_dispatch.h"
 #include "llvm_expr_call_builtin_families.h"
 #include "llvm_expr_array_calls.h"
@@ -579,16 +580,14 @@ emit_declared_callable:;
         }
     }
 
+    const MIRStringCall *receipt = mir_string_call_at(ctx->current_mir_instruction, node);
     if (func->ret_type == ctx->type_void) {
         LLVMBuildCall2(ctx->builder, func->fn_type, func->fn,
                        args, emitted_argc, "");
         result = llvm_void_expression_placeholder(ctx, node,
             "direct-call");
-    } else if (ctx->current_mir_instruction &&
-               ctx->current_mir_instruction->string_receipt_call == node &&
-               ctx->current_mir_instruction->string_receipt_callee) {
-        result = llvm_string_result_call(ctx, ctx->current_mir_instruction->string_receipt_callee,
-            args, emitted_argc);
+    } else if (receipt) {
+        result = llvm_string_result_call(ctx, receipt, args, emitted_argc);
     } else {
         result = LLVMBuildCall2(ctx->builder, func->fn_type, func->fn,
                                 args, emitted_argc, llvm_tmp_name(ctx));
