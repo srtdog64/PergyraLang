@@ -1,0 +1,13 @@
+// Independent V1 SubEquals witness; no protected source-length overread.
+func Main() -> Void {
+    let text: String = "alpha beta";
+    Log(SubEquals(text, 0, 5, "alpha"));
+    Log(SubEquals(text, 6, 100, "beta"));
+    Log(SubEquals(text, 6, 4, "Beta"));
+    Log(SubEquals(text, 6, 2, "beta"));
+    Log(SubEquals(text, -1, 5, ""));
+    Log(SubEquals(text, 10, 1, ""));
+    Log(SubEquals(text, 2, 0, ""));
+    Log(SubEquals(text, 2, -1, "a"));
+    Log(SubEquals(text, 6, 4, ""));
+}

@@ -1,0 +1,13 @@
+// Independent V1 SubIndexOf witness; no protected source-length overread.
+func Main() -> Void {
+    let text: String = "alpha beta";
+    Log(SubIndexOf(text, 0, 5, "ph"));
+    Log(SubIndexOf(text, 6, 100, "ta"));
+    Log(SubIndexOf(text, 6, 4, "alpha"));
+    Log(SubIndexOf(text, 6, 2, "eta"));
+    Log(SubIndexOf(text, -1, 5, "a"));
+    Log(SubIndexOf(text, 10, 1, "a"));
+    Log(SubIndexOf(text, 2, 0, "a"));
+    Log(SubIndexOf(text, 0, 0, ""));
+    Log(SubIndexOf(text, 6, 4, ""));
+}

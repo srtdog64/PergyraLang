@@ -764,6 +764,13 @@ jobs:
             --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
             --scope formal-element-copy-stage2 --work .tmp/formal-element-copy-stage2-lsan
 
+      - name: Run all stable String-window positives with real LeakSanitizer
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --scope string-window --work .tmp/string-window-lsan
+
       - name: Require exact memory algorithm semantic refusals (compile only)
         if: ${{ !cancelled() }}
         run: |
@@ -802,6 +809,11 @@ jobs:
             .tmp/formal-element-copy-stage2-lsan/**/*.stdout
             .tmp/formal-element-copy-stage2-lsan/**/*.stderr
             .tmp/formal-element-copy-stage2-lsan/**/*.exit
+            .tmp/string-window-lsan/receipt.json
+            .tmp/string-window-lsan/**/*.command.json
+            .tmp/string-window-lsan/**/*.stdout
+            .tmp/string-window-lsan/**/*.stderr
+            .tmp/string-window-lsan/**/*.exit
             .tmp/memory-algorithm-negative/receipt.json
             .tmp/memory-algorithm-negative/**/*.command.json
             .tmp/memory-algorithm-negative/**/*.stdout

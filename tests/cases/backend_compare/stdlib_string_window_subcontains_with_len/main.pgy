@@ -1,0 +1,14 @@
+// Independent V1 SubContainsWithLen witness; no protected source-length overread.
+func Main() -> Void {
+    let text: String = "alpha beta";
+    let actual_len: Int = StringLength(text);
+    Log(SubContainsWithLen(text, actual_len, 0, 5, "ph"));
+    Log(SubContainsWithLen(text, actual_len, 6, 100, "ta"));
+    Log(SubContainsWithLen(text, actual_len, 6, 4, "alpha"));
+    Log(SubContainsWithLen(text, actual_len, 6, 2, "eta"));
+    Log(SubContainsWithLen(text, actual_len, -1, 5, "a"));
+    Log(SubContainsWithLen(text, actual_len, 10, 1, "a"));
+    Log(SubContainsWithLen(text, actual_len, 2, 0, "a"));
+    Log(SubContainsWithLen(text, actual_len, 0, 0, ""));
+    Log(SubContainsWithLen(text, actual_len, 6, 4, ""));
+}

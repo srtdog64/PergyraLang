@@ -1,0 +1,14 @@
+// Independent V1 SubStartsWith witness; no protected source-length overread.
+func Main() -> Void {
+    let text: String = "alpha beta";
+    Log(SubStartsWith(text, 0, "alpha"));
+    Log(SubStartsWith(text, 6, "be"));
+    Log(SubStartsWith(text, 6, "beta"));
+    Log(SubStartsWith(text, 6, "Beta"));
+    Log(SubStartsWith(text, 6, "betaz"));
+    Log(SubStartsWith(text, -1, "a"));
+    Log(SubStartsWith(text, 10, "a"));
+    Log(SubStartsWith(text, 10, ""));
+    Log(SubStartsWith(text, 11, ""));
+    Log(SubStartsWith(text, 0, ""));
+}
