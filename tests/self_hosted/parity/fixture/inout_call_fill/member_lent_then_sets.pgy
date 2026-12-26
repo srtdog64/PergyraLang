@@ -1,5 +1,5 @@
 // prints new
-// leaves 36/2
+// leaves 50/4
 func SetFirst(inout names: Array<String>) -> Void { ArraySet(names, 0, "new"); }
 func PopLast(inout names: Array<String>) -> Void { ArrayPop(names); }
 func From(inout names: Array<String>, ref from: Array<String>) -> Void { names = from; }

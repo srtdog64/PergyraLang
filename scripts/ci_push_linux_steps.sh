@@ -155,6 +155,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/ownership/member_alias_write_moves_formal_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/handed_off_row_entry_ownership_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/copy_family_write_owner.sh'
+    run 'bash tests/self_hosted/parity/ownership/caller_storage_write_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/growth_definition_copy_owner.sh'
     run 'bash tests/self_hosted/parity/codegen/string_array_sort_c_owner.sh'
     run 'bash tests/runtime/string_sort_runtime_smoke.sh'

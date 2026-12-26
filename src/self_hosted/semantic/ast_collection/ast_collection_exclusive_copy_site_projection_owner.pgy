@@ -3,6 +3,8 @@
 import "ast_collection_exclusive_value_field_read_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
 import "../ast_type_name_canonical_owner.pgy";
+import "ast_collection_exclusive_value_copy_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
 
 func SemanticAstCollectionExclusiveBindingFieldRow(
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -26,22 +28,42 @@ func SemanticAstCollectionExclusiveBindingFieldRow(
     return UnwrapOption(row);
 }
 
+// A copy into a holder the fixed point does not follow is a site where the
+// next analysis may land a Clone (decision 2026-10-21 rule 3), when Clone
+// copies the place whole.
+func SemanticAstCollectionExclusiveRecordUnfollowedCopySite(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, inout copies: HashMap<String, Int>, function_id: Int,
+    syntax_id: Int, node: Int, ref place: SemanticAstCollectionAggregateSinkPlace, field: String, holder: Int
+) -> Void {
+    let copied_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+        signatures, constructors, inferred_types, surfaces, function_id, place);
+    if holder <= 0 || !IsSome(copied_type) ||
+        !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, UnwrapOption(copied_type), 0) { return; }
+    let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
+    SemanticAstCollectionExclusiveRecordCopySite(copies, function_id, syntax_id, node, root,
+        SemanticAstCollectionExclusiveBindingFieldRow(signatures, constructors, locals, inferred_types,
+            function_id, root, field), holder, -1);
+    MapSet(copies, Concat("unfollowed_site:", ToString(node)), 1);
+}
+
 // Projects one admitted copy occurrence into both the storage edge and the
 // exact source/destination field rows consumed by compiler-Clone selection.
+// `edges` is false for a move: the source ends there, so it is no edge.
 func SemanticAstCollectionExclusiveRecordCopySiteProjection(
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     inout copies: HashMap<String, Int>, function_id: Int, syntax_id: Int,
     node: Int, root: Int, source: String, holder: Int,
-    ref landings: Array<String>
+    ref landings: Array<String>, edges: Bool
 ) -> Void {
     let source_field: Int = SemanticAstCollectionExclusiveBindingFieldRow(
         signatures, constructors, locals, inferred_types, function_id, root,
         source);
     if ArrayLength(landings) == 0 {
-        SemanticAstCollectionExclusiveRecordCopyEdge(
-            copies, root, source, holder, "");
+        if edges { SemanticAstCollectionExclusiveRecordCopyEdge(copies, root, source, holder, ""); }
         SemanticAstCollectionExclusiveRecordCopySite(
             copies, function_id, syntax_id, node, root, source_field, holder,
             -1);
@@ -49,8 +71,7 @@ func SemanticAstCollectionExclusiveRecordCopySiteProjection(
     }
     var index: Int = 0;
     while index < ArrayLength(landings) {
-        SemanticAstCollectionExclusiveRecordCopyEdge(
-            copies, root, source, holder, landings[index]);
+        if edges { SemanticAstCollectionExclusiveRecordCopyEdge(copies, root, source, holder, landings[index]); }
         let destination_field: Int =
             SemanticAstCollectionExclusiveBindingFieldRow(
                 signatures, constructors, locals, inferred_types, function_id,

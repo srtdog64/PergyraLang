@@ -969,6 +969,19 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   definitions (push, statement call, match), shares its source instead.
   A local declared at or after the use holds only copies made there or
   later, so it is no reader of the old storage.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_caller_storage_owner.pgy`
+  -- storage more than one binding names: a `ref` or `inout` formal, whose
+  storage the caller reads again, and each holder of a copy. A move of such
+  a holder stays a copy site, so a later write is followed to the source.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_handed_storage_owner.pgy`
+  -- copy sites of values the classification does not follow: member and
+  element stores, Some and Array literals, element reads, and calls whose
+  result shares an argument's storage. An `inout` output that takes such
+  storage gets its Clone at the store.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_before_write_owner.pgy`
+  -- the Clones a write needs: copies of the written storage that a later
+  read still sees, selected before a statement or an in-place call changes
+  it. A copy whose holder nothing follows refuses the write.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_consumption_owner.pgy`
   -- last-use proof for a consumed place: no later statement that runs after
   the use reads overlapping storage. The destination family and the fields

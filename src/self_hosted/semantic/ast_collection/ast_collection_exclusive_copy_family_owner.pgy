@@ -16,6 +16,22 @@
 // through `inner` reached `rows` until the family was followed.
 import "ast_collection_exclusive_value_copy_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "ast_collection_exclusive_caller_storage_owner.pgy";
+
+// Whether the copy at `copy_syntax` was made before the write at `syntax_id`:
+// earlier in the text, or in an earlier pass of a loop around both that
+// leaves the written binding outside. A binding declared after the write
+// (SemanticAstCollectionExclusiveDeclaredFrom) only passes such a copy on. A
+// copy whose block ends in a return reaches no further pass around that block.
+func SemanticAstCollectionExclusiveCopyMadeBefore(
+    ref artifact: AstTreeArtifact, copy_syntax: Int, syntax_id: Int, changed: Int
+) -> Bool {
+    if copy_syntax <= syntax_id { return copy_syntax < syntax_id; }
+    if !SemanticAstCollectionExclusiveLoopCarries(artifact, changed, syntax_id, copy_syntax) { return false; }
+    let left: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, copy_syntax);
+    return !IsSome(left) ||
+        SemanticAstCollectionExclusiveLoopCarries(artifact, UnwrapOption(left), syntax_id, copy_syntax);
+}
 
 // Whether a binding other than `changed` and `start_binding` that shares the
 // part `start_part` of `start_binding` (-1 the whole value, -2 a field the
@@ -26,13 +42,17 @@ import "ast_collection_exclusive_compiler_clone_owner.pgy";
 // the whole value or both name the same field; a whole copy of a whole value
 // keeps the part followed. A copy-site row that is missing answers true, so
 // the caller selects the Clone instead of admitting the sharing.
+// `written` says that the write reaches the part the first site shares, so a
+// formal the caller reads again counts as read (caller storage owner). Another
+// field of `changed` may share the part `changed_field` through the family:
+// a write into one reaches the other, and `changed` is read by its write.
 func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref copies: HashMap<String, Int>,
     ref compiler_clone_expression_node_ids: Array<Int>, first_surface: Int, end_surface: Int,
     function_id: Int, syntax_id: Int, earlier_only: Bool, own_result: Int, changed: Int,
-    start_binding: Int, start_part: Int
+    changed_field: Int, start_binding: Int, start_part: Int, written: Bool
 ) -> Bool {
     var first_part: Int = start_part;
     if first_part < -1 { first_part = -1; }
@@ -49,9 +69,12 @@ func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
         let binding: Int = bindings[next];
         let part: Int = parts[next];
         // The start binding is the caller's own check.
-        if next > 0 && !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals,
-                inferred_types, surfaces, first_surface, end_surface, function_id, syntax_id, false, 0,
-                no_uses, false, binding) {
+        if next > 0 && ((written && SemanticAstCollectionExclusiveCallerReadsBinding(
+                    signatures, function_id, binding)) ||
+                (!SemanticAstCollectionExclusiveDeclaredFrom(locals, binding, syntax_id + 1) &&
+                 !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals,
+                    inferred_types, surfaces, first_surface, end_surface, function_id, syntax_id, false, 0,
+                    no_uses, false, binding))) {
             return true;
         }
         next = next + 1;
@@ -75,12 +98,15 @@ func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
             let copy_syntax: Int = MapGet(copies, syntax_row);
             let node: Int = MapGet(copies, node_row);
             let returned_copy: Bool = copy_syntax == syntax_id && node == own_result;
-            if returned_copy || copy_syntax > syntax_id || (earlier_only && copy_syntax == syntax_id) ||
-                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_expression_node_ids, node) {
-                continue;
-            }
             let root: Int = MapGet(copies, root_row);
             let holder: Int = MapGet(copies, holder_row);
+            if returned_copy || (root != binding && holder != binding) ||
+                (earlier_only && copy_syntax == syntax_id) ||
+                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(compiler_clone_expression_node_ids, node) ||
+                (copy_syntax != syntax_id && !SemanticAstCollectionExclusiveCopyMadeBefore(
+                    artifact, copy_syntax, syntax_id, changed)) {
+                continue;
+            }
             let source_field: Int = MapGet(copies, source_field_row);
             let destination_field: Int = MapGet(copies, destination_field_row);
             var joined: Int = 0;
@@ -94,6 +120,8 @@ func SemanticAstCollectionExclusiveCopyFamilyReadAfter(
             }
             if joined_part < -1 { joined_part = -1; }
             if source_field == -1 && destination_field == -1 { joined_part = part; }
+            if written && joined == changed && changed_field >= 0 && joined_part >= 0 &&
+                joined_part != changed_field { return true; }
             if joined <= 0 || joined == changed { continue; }
             var seen: Bool = false;
             var member: Int = 0;
