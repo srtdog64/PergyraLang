@@ -1,7 +1,9 @@
 #include "../rir.h"
 #include "rir_internal.h"
 
+#include <stdlib.h>
 #include <string.h>
+#include "../../common/arena.h"
 
 #include "parser/ast_api.h"
 
@@ -133,9 +135,8 @@ rir_call_name(ASTNode *call)
 }
 
 static RIRResourceKind
-resource_kind_from_type(ASTNode *program_root, ASTNode *type_node)
+resource_kind_from_name(ASTNode *program_root, const char *name)
 {
-    const char *name = type_name(type_node);
     if (name == NULL)
         return RIR_RESOURCE_UNKNOWN;
     if (strcmp(name, "Slot") == 0)
@@ -151,6 +152,12 @@ resource_kind_from_type(ASTNode *program_root, ASTNode *type_node)
     if (strcmp(name, "RemoteFuture") == 0)
         return RIR_RESOURCE_REMOTE_FUTURE_HANDLE;
     return rir_nominal_kind_from_name(program_root, name);
+}
+
+static RIRResourceKind
+resource_kind_from_type(ASTNode *program_root, ASTNode *type_node)
+{
+    return resource_kind_from_name(program_root, type_name(type_node));
 }
 
 static RIRResourceState
@@ -230,23 +237,86 @@ add_resource_fact(RIRScope *scope,
     return scope_add_fact(scope, fact);
 }
 
-bool
-add_param_resource_fact(RIRScope *scope, const char *name, ASTNode *type_node,
-                        ParamMode mode, ASTNode *ast)
+static bool
+add_param_resource_fact_for_kind(RIRScope *scope, const char *name,
+                                 const char *parameter_type_name,
+                                 ParamMode mode, RIRResourceKind kind, ASTNode *ast)
 {
-    RIRResourceKind kind = resource_kind_from_type(scope->program_root,
-                                                   type_node);
-    if (kind == RIR_RESOURCE_UNKNOWN)
-        return true;
     RIRResourceState state = rir_default_state_for_kind(kind);
     if (kind == RIR_RESOURCE_ZONE_HANDLE && mode == PARAM_MODE_REF)
         state = RIR_STATE_BORROWED_READ;
     return add_named_resource_fact(scope,
                                    name,
-                                   type_name(type_node),
+                                   parameter_type_name,
                                    kind,
                                    state,
                                    ast);
+}
+
+bool
+add_param_resource_fact_from_name(RIRScope *scope, const char *name,
+                                  const char *parameter_type_name,
+                                  ParamMode mode, ASTNode *ast)
+{
+    RIRResourceKind kind = resource_kind_from_name(scope->program_root, parameter_type_name);
+    return kind == RIR_RESOURCE_UNKNOWN ||
+        add_param_resource_fact_for_kind(scope, name, parameter_type_name, mode, kind, ast);
+}
+
+struct RIRParameterTextOwner {
+    PgyArena arena;
+};
+
+static bool
+rir_parameter_text_copy(RIRParameterTextOwner *owner, const char *source,
+                         const char **destination)
+{
+    *destination = NULL;
+    if (source == NULL) return true;
+    char *copy = pgy_arena_strdup(&owner->arena, source);
+    if (copy == NULL) return false;
+    pgy_arena_note_cross_stage_copy(&owner->arena, strlen(source) + 1);
+    *destination = copy;
+    return true;
+}
+
+bool
+add_hir_param_resource_fact(RIRProgram *rir, RIRScope *scope,
+                            const char *name, const char *parameter_type_name,
+                            ParamMode mode, ASTNode *ast)
+{
+    RIRResourceKind kind = resource_kind_from_name(scope->program_root, parameter_type_name);
+    if (kind == RIR_RESOURCE_UNKNOWN) return true; /* no owned text for nonresources */
+    if (rir->parameter_text_owner == NULL) {
+        RIRParameterTextOwner *owner = calloc(1, sizeof(*owner));
+        if (owner == NULL) return false;
+        pgy_arena_init_named(&owner->arena, 0, "rir-hir-parameter-text");
+        rir->parameter_text_owner = owner;
+    }
+    const char *owned_name, *owned_type;
+    if (!rir_parameter_text_copy(rir->parameter_text_owner, name, &owned_name) ||
+        !rir_parameter_text_copy(rir->parameter_text_owner, parameter_type_name, &owned_type))
+        return false;
+    return add_param_resource_fact_for_kind(scope, owned_name, owned_type, mode, kind, ast);
+}
+
+void
+rir_parameter_text_release(RIRProgram *rir)
+{
+    if (rir == NULL || rir->parameter_text_owner == NULL) return;
+    RIRParameterTextOwner *owner = rir->parameter_text_owner;
+    pgy_arena_set_last_consumer(&owner->arena, "rir-resource-fact-and-flow-readers");
+    pgy_arena_set_release_point(&owner->arena, "rir-destroy-after-scopes");
+    pgy_arena_destroy(&owner->arena);
+    free(owner);
+    rir->parameter_text_owner = NULL;
+}
+
+bool
+add_param_resource_fact(RIRScope *scope, const char *name, ASTNode *type_node,
+                        ParamMode mode, ASTNode *ast)
+{
+    return add_param_resource_fact_from_name(scope, name, type_name(type_node), mode, ast);
 }
 
 bool

@@ -5,6 +5,18 @@
 
 #include "../hir.h"
 
+/* Parameter metadata publishes HIR-owned sealed strings. The consumer must
+ * finish its use/copy before releasing HIR. Require current source admission. */
+typedef struct {
+    uint32_t routine_source_id, parameter_source_id, type_source_id;
+    size_t ordinal;
+    bool present;
+    const char *name, *type_name;
+    ParamMode mode;
+} HIRRoutineParameter;
+
+const HIRRoutineParameter *hir_cfg_parameter_from_current(
+    const HIRRoutine *routine, size_t ordinal);
 bool hir_finalize_cfg(HIRRoutine *routine);
 bool hir_cfg_reachability_current(const HIRRoutine *routine);
 bool hir_cfg_execution_current(const HIRRoutine *routine);
