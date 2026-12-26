@@ -806,6 +806,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/semantic_landing_fixed_point_owner.c \
                    $(SEMANTIC_DIR)/semantic.c \
                    $(SEMANTIC_DIR)/nominal_layer_capacity_owner.c \
+                   $(SEMANTIC_DIR)/callable_occurrence_receipt.c \
                    $(SEMANTIC_DIR)/semantic_result.c \
                    $(SEMANTIC_DIR)/semantic_diagnostic_json.c
 CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \

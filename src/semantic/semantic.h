@@ -31,6 +31,7 @@
 #include "domain_runtime_fact.h"
 #include "nominal_layer_capacity_owner.h"
 #include "type_system.h"
+#include "callable_occurrence_receipt.h"
 #include "formal_string_store_landing_owner.h"
 
 /*
@@ -40,6 +41,7 @@ typedef struct SemanticResult
 {
     bool         success;
     ASTNode*     annotated_ast;     /* Same AST, with Type* attached */
+    PgyCallableOccurrenceSnapshot *callable_occurrences;
     PgyNominalLayerSnapshot *nominal_layer_snapshot; /* immutable checked layer occurrences */
     Diagnostic** diagnostics;
     size_t       diagnostic_count;
