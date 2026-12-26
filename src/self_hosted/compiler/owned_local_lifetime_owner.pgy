@@ -28,6 +28,7 @@ import "owned_formal_store_owner.pgy";
 import "owned_constructor_handoff_lifetime_owner.pgy";
 import "owned_moved_record_formal_owner.pgy";
 import "owned_record_array_append_owner.pgy";
+import "owned_local_record_array_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
 import "owned_record_storage_sharing_owner.pgy";
@@ -426,6 +427,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         modes, local_recipes, transferred, holders, release);
     let exit_kept: Array<Int> = DirectMirOwnedStringReturnExitsKept(plan, returned_strings, modes, transferred);
     DirectMirOwnedRecordArrayAppendsRequire(plan, definitions, result_recipes, preserving, transferred, modes, local_recipes, release);
+    DirectMirOwnedLocalRecordArrays(plan, definitions, transferred, lent_beside_inout, modes, local_recipes, release);
     var formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement> = [];
     if !DirectMirOwnedAttachedResultRetirementReady(
             plan, field_writes, result_parameter_ordinals, owned_rebinds, graph_definitions, local_recipes, modes, transferred,

@@ -1,4 +1,5 @@
 // C materialization and operation emission for typed array mutation targets.
+import "../../owned_local_lifetime_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_c_operand_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
@@ -87,7 +88,7 @@ func DirectMirScalarProgramCLocalArraySetMaterialization(
     return Concat(output, "\n");
 }
 func DirectMirScalarProgramCArrayMutation(
-    ref plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
     routine: Int, operation: Int, index: String, value: String,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref target: CompilerTargetProjectionFact
@@ -132,7 +133,7 @@ func DirectMirScalarProgramCArrayMutation(
     }
     if record_array && !DirectMirScalarProgramArrayPopKind(kind) {
         return DirectMirScalarProgramCLogicalRecordArrayMutation(
-            plan.program.logical_record, record_target, target_array, index, value, target);
+            plan, lifetime, operation, record_target, target_array, index, value, target);
     }
     if DirectMirScalarProgramArrayPopKind(kind) {
         if kind == DirectMirScalarCfgOpArrayStringPop() { return DirectMirScalarProgramCArrayStringPop(plan.program.collection_ownership, operation, target_array); }

@@ -54,8 +54,8 @@ produce_mir() {
 
 # Native's output is the expected output.
 native_run() {
-    local name="$1"
-    (cd "$ROOT_DIR" && "$PGY" "tests/self_hosted/fixtures/$name.pgy" --native-pipeline \
+    local name="$1" source="${2:-tests/self_hosted/fixtures/$1.pgy}"
+    (cd "$ROOT_DIR" && "$PGY" "$source" --native-pipeline \
         --backend=c -o "$WORK_REL/$name.native.exe") >"$WORK_DIR/$name.native.out" 2>&1 ||
         { cat "$WORK_DIR/$name.native.out" >&2; fail "$name: native compile failed"; }
     "$WORK_DIR/$name.native.exe" | tr -d '\r' >"$WORK_DIR/$name.expected"
@@ -109,6 +109,101 @@ for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool
     produce_mir "$name"
     native_run "$name"
     for backend in c llvm; do project_and_run "$name" "$backend"; done
+done
+
+# A set needs an element recipe even in a program with no indexed reads.
+# The next two examples have the same record shape. A caller owns the
+# borrowed inputs, and a returned field has to survive its owner's exit.
+# Their existing leaks are measured separately from the fresh-array gate.
+name=local_record_fresh
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Build(index: Int) -> Int {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("first" + ToString(index), [index], true));
+    ArraySet(items, index, Item("new" + ToString(index), [2, 3], false));
+    if index == 0 { return ArrayLength(items); }
+    return 0;
+}
+
+func Main() -> Int {
+    Log(Build(0));
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1
+done
+
+name=local_record_borrowed
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Observe(name: String, values: Array<Int>) -> Int {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("new" + ToString(1), [2, 3], true));
+    ArrayPush(items, Item(name, values, false));
+    ArraySet(items, 1, Item("last" + ToString(2), [4, 5], true));
+    Log(name);
+    return values[0];
+}
+
+func Main() -> Int {
+    let name: String = "saved" + ToString(42);
+    let values: Array<Int> = [11, 12];
+    Log(Observe(name, values));
+    Log(name);
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1 '235 byte(s) leaked in 7 allocation(s).'
+done
+
+name=local_record_returned
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Select(items: Array<Item>) -> String {
+    for item in items {
+        if item.live { return item.name; }
+    }
+    return "";
+}
+
+func KeepName(value: Int) -> String {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("first" + ToString(value), [value], true));
+    ArraySet(items, 0, Item("kept" + ToString(value), [4, 5], true));
+    return Select(items);
+}
+
+func Main() -> Int {
+    Log(KeepName(17));
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1 '219 byte(s) leaked in 5 allocation(s).'
 done
 
 name=direct_mir_owned_record_array_clone

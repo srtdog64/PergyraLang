@@ -1,5 +1,6 @@
 // LLVM three-field Array<Record> type and value-result copy lifecycle.
 
+import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
@@ -18,7 +19,8 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayPreamble(
         plan.program.logical_record, plan.routines.parameter_types, plan.routines.return_types,
         plan.local_types, plan.program.expressions.node_types);
     let indexed: Bool = DirectMirScalarProgramExpressionContainsKind(
-        plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex());
+        plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex()) ||
+        DirectMirScalarProgramLogicalRecordArraySetRequired(plan.operation_kinds);
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     var record: Int = 0;

@@ -36,10 +36,10 @@ s04_collections_mix	default-c	LEAK	66243	1860
 s04_collections_mix	default-llvm	LEAK	66243	1860
 s04_collections_mix	general-c	LEAK	66243	1860
 s04_collections_mix	general-llvm	LEAK	66243	1860
-s05_record_array	default-c	LEAK	148050	4800
-s05_record_array	default-llvm	LEAK	148050	4800
-s05_record_array	general-c	LEAK	148050	4800
-s05_record_array	general-llvm	LEAK	148050	4800
+s05_record_array	default-c	CLEAN	0	0
+s05_record_array	default-llvm	CLEAN	0	0
+s05_record_array	general-c	CLEAN	0	0
+s05_record_array	general-llvm	CLEAN	0	0
 s06_inout_recursion	default-c	LEAK	861	163
 s06_inout_recursion	default-llvm	LEAK	861	163
 s06_inout_recursion	general-c	LEAK	861	163

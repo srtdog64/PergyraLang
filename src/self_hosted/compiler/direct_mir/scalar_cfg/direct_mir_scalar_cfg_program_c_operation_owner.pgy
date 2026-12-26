@@ -76,7 +76,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     if DirectMirScalarProgramArrayMutationKind(kind) {
         if DirectMirScalarProgramArrayPopKind(kind) {
             return DirectMirScalarProgramCArrayMutation(
-                plan, routine, operation, "", "", runtime, target);
+                plan, lifetime, routine, operation, "", "", runtime, target);
         }
         var index: String = "";
         if DirectMirScalarProgramArraySetKind(kind) {
@@ -85,7 +85,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 plan.program.referenced_enum, plan.routines, routine, target,
                 plan.program.array_string_abi, array_string_projection);
         }
-        return DirectMirScalarProgramCArrayMutation(plan, routine, operation, index,
+        return DirectMirScalarProgramCArrayMutation(plan, lifetime, routine, operation, index,
             DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
                 expression_row, runtime, plan.program.logical_record,
                 plan.program.referenced_enum, plan.routines, routine, target,
