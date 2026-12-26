@@ -1,0 +1,99 @@
+// Parser-owned selection only. A typed mutation cannot turn a selected
+// explicit named Clone into an outside-scope legacy emission.
+import "driver_source_formal_element_copy_scope_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_formal_element_copy_named_artifact_owner.pgy";
+
+struct DriverFormalExplicitNamedPrefix {
+    status: Int; function_id: Int; block: Int; holder: Int; mutation: Int;
+    nominal: Int; entry: Int; start: Int; root: Int;
+}
+func DriverFormalExplicitNamedPrefixEmpty(status: Int) -> DriverFormalExplicitNamedPrefix {
+    return DriverFormalExplicitNamedPrefix(status,0,0,0,0,0,0,-1,-1);
+}
+func DriverFormalExplicitNamedParserWindow(ref artifact: AstTreeArtifact, holder: Int) -> Int {
+    let row: Int=SemanticAstFormalNamedCopyParserLaneRow(artifact,holder,AstExpressionLaneValue());
+    let roots: Int=ArrayLength(artifact.expression_graphs.roots);
+    if !artifact.expression_graphs.ok||row<0||row>=roots||
+        ArrayLength(artifact.expression_graphs.root_owner_kinds)!=roots||
+        ArrayLength(artifact.expression_graphs.root_lanes)!=roots||
+        artifact.expression_graphs.root_owner_kinds[row]!=TypedAstKindLetStmtTag()||
+        artifact.expression_graphs.root_lanes[row]!=AstExpressionLaneValue(){return -1;}
+    var start: Int=0;
+    if row>0 {start=artifact.expression_graphs.roots[row-1]+1;}
+    let root: Int=artifact.expression_graphs.roots[row];
+    let n: Int=AstExpressionArenaNodeCount(artifact.expression_graphs.arena);
+    if start<0||root!=start+10||root>=n||
+        ArrayLength(artifact.expression_graphs.arena.node_texts)!=n||
+        ArrayLength(artifact.expression_graphs.arena.left_children)!=n||
+        ArrayLength(artifact.expression_graphs.arena.right_children)!=n {return -1;}
+    // Exact parser marker, not a typed claim or source-string reconstruction.
+    if artifact.expression_graphs.arena.node_kinds[start]!=AstExpressionNodeLeaf()||
+        artifact.expression_graphs.arena.node_kinds[start+1]!=AstExpressionNodeStructLiteral()||
+        artifact.expression_graphs.arena.node_kinds[start+2]!=AstExpressionNodeStructFieldName()||
+        artifact.expression_graphs.arena.node_kinds[start+3]!=AstExpressionNodeLeaf()||
+        artifact.expression_graphs.arena.node_texts[start+3]!="Clone"||
+        artifact.expression_graphs.arena.node_kinds[start+4]!=AstExpressionNodeCall()||
+        artifact.expression_graphs.arena.node_kinds[start+5]!=AstExpressionNodeLeaf()||
+        artifact.expression_graphs.arena.node_kinds[start+6]!=AstExpressionNodeIntegerLiteral()||
+        artifact.expression_graphs.arena.node_kinds[start+7]!=AstExpressionNodeIndex()||
+        artifact.expression_graphs.arena.node_kinds[start+8]!=AstExpressionNodeCallArgument()||
+        artifact.expression_graphs.arena.node_kinds[start+9]!=AstExpressionNodeStructFieldBinding()||
+        artifact.expression_graphs.arena.node_kinds[root]!=AstExpressionNodeStructField() {return -1;}
+    if artifact.expression_graphs.arena.left_children[start+1]!=start||
+        artifact.expression_graphs.arena.left_children[start+4]!=start+3||
+        artifact.expression_graphs.arena.left_children[start+7]!=start+5||
+        artifact.expression_graphs.arena.right_children[start+7]!=start+6||
+        artifact.expression_graphs.arena.left_children[start+8]!=start+4||
+        artifact.expression_graphs.arena.right_children[start+8]!=start+7||
+        artifact.expression_graphs.arena.left_children[start+9]!=start+2||
+        artifact.expression_graphs.arena.right_children[start+9]!=start+8||
+        artifact.expression_graphs.arena.left_children[root]!=start+1||
+        artifact.expression_graphs.arena.right_children[root]!=start+9 {return -1;}
+    return start;
+}
+func DriverFormalExplicitNamedParserBody(ref artifact: AstTreeArtifact, fn: Int) -> Int {
+    var b: Int=-1; var at: Int=0;
+    while at<artifact.arena.child_counts[fn] {
+        let child: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,fn,at));
+        if TypedAstArenaNodeKindIs(artifact.arena,child,TypedAstKindBodyTag()) {
+            if b>=0 {return -1;} b=child;
+        }
+        at=at+1;
+    }
+    if b<0 {return -1;}
+    return DriverFormalCopyInt(SemanticAstBodyFlowBlockChild(artifact,b));
+}
+func DriverFormalExplicitNamedParserPrefix(ref artifact: AstTreeArtifact) -> DriverFormalExplicitNamedPrefix {
+    if !AstTreeArtifactReady(artifact)||!TypedAstArenaNodeKindIs(artifact.arena,0,TypedAstKindProgramTag())||
+        artifact.arena.child_counts[0]!=3 {return DriverFormalExplicitNamedPrefixEmpty(0);}
+    var nominal: Int=-1; var functions: Array<Int> = []; var at: Int=0;
+    while at<3 {
+        let child: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,0,at));
+        if TypedAstArenaNodeKindIs(artifact.arena,child,TypedAstKindNominalDeclTag()) {
+            if nominal>=0 {return DriverFormalExplicitNamedPrefixEmpty(0);} nominal=child;
+        } else if TypedAstArenaNodeKindIs(artifact.arena,child,TypedAstKindFuncDeclTag()) {ArrayPush(functions,child);}
+        else {return DriverFormalExplicitNamedPrefixEmpty(0);}
+        at=at+1;
+    }
+    if nominal<0||ArrayLength(functions)!=2 {return DriverFormalExplicitNamedPrefixEmpty(0);}
+    var selected: Int=-1; var block: Int=-1; var holder: Int=-1; var mutation: Int=-1; var start: Int=-1;
+    at=0;
+    while at<2 {
+        let candidate_block: Int=DriverFormalExplicitNamedParserBody(artifact,functions[at]);
+        if candidate_block>=0&&artifact.arena.child_counts[candidate_block]>=2 {
+            let h: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,candidate_block,0));
+            let m: Int=DriverFormalCopyInt(TypedAstArenaChildAt(artifact.arena,candidate_block,1));
+            if TypedAstArenaNodeKindIs(artifact.arena,h,TypedAstKindLetStmtTag())&&
+                TypedAstArenaNodeKindIs(artifact.arena,m,TypedAstKindArraySetStmtTag()) {
+                let window: Int=DriverFormalExplicitNamedParserWindow(artifact,h);
+                if window>=0 {
+                    if selected>=0 {return DriverFormalExplicitNamedPrefixEmpty(2);}
+                    selected=at; block=candidate_block;holder=h;mutation=m;start=window;
+                }
+            }
+        }
+        at=at+1;
+    }
+    if selected<0 {return DriverFormalExplicitNamedPrefixEmpty(0);}
+    return DriverFormalExplicitNamedPrefix(1,functions[selected],block,holder,mutation,nominal,functions[1-selected],start,start+10);
+}

@@ -1,0 +1,102 @@
+// Current-source-only explicit Clone witness. Kind 3 belongs to the source
+// dispatch scope, not to the semantic formal-element-copy row registry.
+import "driver_source_formal_named_explicit_graph_owner.pgy";
+
+func DriverFormalExplicitNamedLedgerReady(ref verified: DriverRung2VerifiedFacts, fn: Int, formal: Int, mutation: Int) -> Bool {
+    if ArrayLength(verified.body_types.collection_formal_effects.formal_element_copies.rows)!=0||
+        ArrayLength(verified.body_types.collection_ownership.compiler_clone_expression_node_ids)!=0||
+        ArrayLength(verified.body_types.collection_ownership.call_handoff.clone_sites)!=0{return false;}
+    var at: Int=0;
+    while at<ArrayLength(verified.body_types.collection_ownership.call_handoff.class_function_ids) {
+        if verified.body_types.collection_ownership.call_handoff.class_function_ids[at]==fn{return false;} at=at+1;
+    }
+    at=0;
+    while at<ArrayLength(verified.body_types.collection_ownership.call_handoff.action_function_ids) {
+        if verified.body_types.collection_ownership.call_handoff.action_function_ids[at]==fn{return false;} at=at+1;
+    }
+    var matched: Int=0; at=0;
+    while at<ArrayLength(verified.body_types.collection_ownership.receipts.function_syntax_ids) {
+        if verified.body_types.collection_ownership.receipts.function_syntax_ids[at]==fn &&
+            verified.body_types.collection_ownership.receipts.owner_node_ids[at]==mutation &&
+            verified.body_types.collection_ownership.receipts.lanes[at]==AstExpressionLaneAtom() &&
+            verified.body_types.collection_ownership.receipts.local_call_ordinals[at]==-1 &&
+            verified.body_types.collection_ownership.receipts.effect_kinds[at]==4 &&
+            verified.body_types.collection_ownership.receipts.receiver_binding_syntax_ids[at]==formal &&
+            verified.body_types.collection_ownership.receipts.source_binding_syntax_ids[at]==0 {matched=matched+1;}
+        at=at+1;
+    }
+    return matched==1&&
+        SemanticAstCollectionFormalEffectForNode(verified.body_types.collection_formal_effects.effects,formal)==2&&
+        SemanticAstCollectionFormalEffectForNode(verified.body_types.collection_formal_effects.descriptor_effects,formal)==2;
+}
+func DriverFormalExplicitNamedEntryBlock(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    ref prefix: DriverFormalExplicitNamedPrefix) -> Int {
+    let entry_row: Int=DriverFormalCopyInt(SemanticAstEntrypointSignatureIndex(verified.analysis.signatures.entrypoint_selection,2));
+    if entry_row<0||verified.analysis.signatures.function_node_ids[entry_row]!=prefix.entry||
+        verified.analysis.signatures.owner_names[entry_row]!=""||verified.analysis.signatures.generic_counts[entry_row]!=0||
+        verified.analysis.signatures.param_counts[entry_row]!=0||verified.analysis.signatures.return_types[entry_row]!="Void"||
+        !verified.analysis.signatures.runtime_callables[entry_row]||
+        !TypedAstArenaNodeKindIs(artifact.arena,prefix.entry,TypedAstKindFuncDeclTag())||
+        artifact.arena.modes[prefix.entry]<0||artifact.arena.modes[prefix.entry]==TypedAstModeCallableAsync(){return -1;}
+    let action: Int=DriverFormalCopyInt(SemanticAstActionContractIndexForNode(verified.analysis.signatures.action_contracts,prefix.entry));
+    if action<0||verified.analysis.signatures.action_contracts.is_actions[action]{return -1;}
+    return DriverFormalCopyInt(SemanticAstBodyFlowBlockChild(artifact,verified.analysis.signatures.action_contracts.body_node_ids[action]));
+}
+func DriverFormalExplicitNamedScopeSelected(ref artifact: AstTreeArtifact, ref verified: DriverRung2VerifiedFacts,
+    ref prefix: DriverFormalExplicitNamedPrefix) -> DriverSourceFormalElementCopyScope {
+    // Once the actual parser prefix selects this family, every missing or
+    // crossed typed fact is terminal; there is no legacy fallback.
+    if prefix.status!=1||!verified.require_source_body_flow||
+        !SemanticAstBodyTypeBundleAdmissionReceiptReadyFor(verified.body_type_admission,artifact,verified.analysis,verified.body_types)||
+        !SemanticAstBodyTypeBundleOwnedCollectionReceiptMatches(verified.body_type_admission,artifact,verified.analysis,verified.body_types)||
+        !SemanticAstFormalElementCopyRowsCurrent(artifact,verified.analysis.signatures,verified.analysis.constructors,
+            verified.analysis.local_bindings,verified.body_types.initializer_types.inferred_type_names,verified.analysis.expression_surfaces,
+            verified.analysis.statements,verified.body_types.collection_formal_effects,verified.body_types.collection_ownership)||
+        ArrayLength(verified.analysis.signatures.function_node_ids)!=2||ArrayLength(verified.analysis.constructors.node_ids)!=1||
+        !DriverFormalCopyTopLevel(artifact,prefix.nominal,prefix.function_id,prefix.entry){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let signature: Int=DriverFormalCopyInt(SemanticAstFunctionSignatureIndexForNode(verified.analysis.signatures,prefix.function_id));
+    if signature<0||DriverFormalCopyInt(SemanticAstFormalElementCopyEntryPrefix(artifact,verified.analysis.signatures,signature))!=prefix.block||
+        !SemanticAstCollectionSynchronousStraightLineFunction(verified.analysis.statements,prefix.function_id){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let formal: Int=verified.analysis.signatures.param_node_ids[verified.analysis.signatures.param_starts[signature]];
+    let local_row: Int=DriverFormalCopyLocalRow(artifact,verified,prefix.function_id,prefix.block,prefix.holder,0);
+    let statement_row: Int=DriverFormalCopyInt(SemanticAstStatementIndexForNode(verified.analysis.statements,prefix.mutation));
+    let graph: DriverFormalExplicitNamedGraph=DriverFormalExplicitNamedGraphFromVerified(artifact,verified,prefix,signature);
+    if !graph.ok||local_row<0||statement_row<0||
+        verified.analysis.statements.function_node_ids[statement_row]!=prefix.function_id||
+        verified.analysis.statements.scope_node_ids[statement_row]!=prefix.block||
+        verified.analysis.statements.kind_tags[statement_row]!=TypedAstKindArraySetStmtTag()||
+        !DriverFormalExplicitNamedLedgerReady(verified,prefix.function_id,formal,prefix.mutation){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let type_text: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,graph.type_node);
+    let field_text: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,graph.name_node);
+    let replacement: Option<String> = SemanticExpressionGraphNodeText(verified.analysis.expression_surfaces.expression_graph,graph.set_value);
+    if !IsSome(type_text)||!IsSome(field_text)||!IsSome(replacement)||verified.analysis.constructors.node_ids[0]!=prefix.nominal||
+        verified.analysis.constructors.nominal_kinds[0]!="struct"||verified.analysis.constructors.param_counts[0]!=1||
+        verified.analysis.constructors.names[0]!=UnwrapOption(type_text)||
+        verified.analysis.constructors.return_type_names[0]!=UnwrapOption(type_text)||
+        verified.body_types.initializer_types.inferred_type_names[local_row]!=UnwrapOption(type_text){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let nominal_row: Result<Int> = SemanticAstNominalConstructorUniqueIndexForName(verified.analysis.constructors,UnwrapOption(type_text));
+    let field_row: Int=DriverFormalCopyInt(SemanticAstNominalConstructorFieldRowForName(verified.analysis.constructors,0,UnwrapOption(field_text)));
+    if IsErr(nominal_row)||Unwrap(nominal_row)!=0||field_row<0||field_row!=verified.analysis.constructors.param_starts[0]||
+        verified.analysis.constructors.param_type_names[field_row]!="String"||
+        verified.analysis.constructors.field_defaults[field_row]!=""||
+        verified.analysis.constructors.field_kinds[field_row]!=NominalFieldKindField(){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let field: Int=verified.analysis.constructors.field_source_syntax_ids[field_row];
+    let entry_block: Int=DriverFormalExplicitNamedEntryBlock(artifact,verified,prefix);
+    if !SemanticAstFormalNamedCopyArtifactFieldReady(artifact,prefix.nominal,field,UnwrapOption(type_text),UnwrapOption(field_text))||
+        entry_block<0||!DriverFormalCopyCalleeTail(artifact,verified,prefix.function_id,prefix.block,prefix.holder,field)||
+        !DriverFormalCopyEntry(artifact,verified,prefix.entry,entry_block,prefix.function_id,graph.index_value){return DriverSourceFormalElementCopyScopeEmpty(2);}
+    let ledger: String=SelfMirCallHandoffObject(verified.body_types.collection_ownership.call_handoff,prefix.function_id);
+    return DriverSourceFormalElementCopyScope(1,artifact.identity_digest,artifact.count,verified.body_type_admission.expression_graph_node_count,
+        prefix.function_id,formal,0,prefix.block,prefix.holder,graph.surface,prefix.root,graph.element,graph.consumer,graph.call_node,
+        prefix.nominal,field,prefix.mutation,4,graph.set_value,graph.receiver,graph.index_node,graph.set_target,graph.set_index,
+        prefix.entry,ledger,3,graph.literal,graph.type_node,graph.name_node,graph.index_value,
+        Concat("",UnwrapOption(type_text)),Concat("",UnwrapOption(field_text)),Concat("",UnwrapOption(replacement)));
+}
+func DriverSourceFormalElementCopyScopeFromVerifiedOrExplicit(ref artifact: AstTreeArtifact,
+    ref verified: DriverRung2VerifiedFacts) -> DriverSourceFormalElementCopyScope {
+    let prior: DriverSourceFormalElementCopyScope=DriverSourceFormalElementCopyScopeFromVerified(artifact,verified);
+    if prior.status!=0||ArrayLength(verified.body_types.collection_formal_effects.formal_element_copies.rows)!=0{return prior;}
+    let prefix: DriverFormalExplicitNamedPrefix=DriverFormalExplicitNamedParserPrefix(artifact);
+    if prefix.status==0{return prior;}
+    return DriverFormalExplicitNamedScopeSelected(artifact,verified,prefix);
+}

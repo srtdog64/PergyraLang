@@ -190,3 +190,64 @@ func DirectMirScalarProgramNamedRecordValueExpectedType(
     }
     return "";
 }
+
+// Exact contextual result type for a direct Clone(Index(...)) occupying
+// the sole String field of an already validated passive named record.
+// All other call contexts keep their original fallback. This does not
+// select a new call, normalize an operand, or grant ownership.
+func DirectMirScalarProgramNamedRecordCloneExpectedTypeOrOuter(
+    ref plan: DirectMirScalarProgramNamedRecordLiterals,
+    ref sequence: MirExpressionGraphSequence, node: Int,
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    expected_type: String
+) -> String {
+    let binding: Int = node + 1; let consumer: Int = node + 2;
+    if !plan.valid || node < 0 || consumer >= sequence.ready_node_count ||
+        consumer >= ArrayLength(plan.seeds) ||
+        sequence.arena.topology.node_kinds[node] != AstExpressionNodeCallArgument() ||
+        sequence.arena.topology.node_kinds[binding] != AstExpressionNodeStructFieldBinding() ||
+        sequence.arena.topology.right_children[binding] != node ||
+        sequence.arena.topology.node_kinds[consumer] != AstExpressionNodeStructField() ||
+        sequence.arena.topology.right_children[consumer] != binding { return expected_type; }
+    let marker: Int = sequence.arena.topology.left_children[node];
+    let arg: Int = sequence.arena.topology.right_children[node];
+    if marker < 0 || marker >= node || arg < 0 || arg >= node ||
+        sequence.arena.topology.node_kinds[arg] != AstExpressionNodeIndex() ||
+        !DirectMirScalarProgramBuiltinCallMarkerReady(sequence, marker) ||
+        sequence.arena.call_target_kinds[marker] != SemanticCallTargetDirect() ||
+        sequence.arena.call_target_names[marker] != "Clone" ||
+        sequence.arena.identities.runtime_call_abi_ids[marker] != 0 ||
+        sequence.arena.identities.binding_kinds[marker] != SemanticExpressionBindingNone() ||
+        sequence.arena.identities.binding_syntax_ids[marker] != 0 ||
+        sequence.arena.identities.binding_ordinals[marker] != -1 { return expected_type; }
+    let callee: Int = sequence.arena.topology.left_children[marker];
+    if callee < 0 || callee >= marker ||
+        sequence.arena.topology.node_kinds[callee] != AstExpressionNodeLeaf() ||
+        sequence.arena.identities.binding_kinds[callee] != SemanticExpressionBindingNone() ||
+        sequence.arena.identities.binding_syntax_ids[callee] != 0 ||
+        sequence.arena.identities.binding_ordinals[callee] != -1 { return expected_type; }
+    let seed: Int = plan.seeds[consumer];
+    if seed < 0 || seed >= consumer || seed != sequence.arena.topology.left_children[consumer] ||
+        sequence.arena.topology.node_kinds[seed] != AstExpressionNodeStructLiteral() ||
+        plan.cells[seed] >= 0 { return expected_type; }
+    let record: Int = plan.records[seed];
+    if record < 0 || record >= ArrayLength(records.names) ||
+        records.field_counts[record] != 1 || records.source_syntax_ids[record] <= 0 { return expected_type; }
+    let field: Int = records.field_starts[record];
+    let source: Int = plan.starts[seed];
+    if field < 0 || field >= ArrayLength(records.field_types) ||
+        records.field_types[field] != CompilerAbiLayoutStringTypeName() ||
+        records.field_source_syntax_ids[field] <= 0 ||
+        records.field_source_syntax_ids[field] == records.source_syntax_ids[record] ||
+        source < 0 || source >= ArrayLength(plan.value_sources) ||
+        plan.value_sources[source] != node { return expected_type; }
+    var matches: Int = 0; var i: Int = 0;
+    while i < ArrayLength(plan.value_sources) {
+        if plan.value_sources[i] == node { matches = matches + 1; }
+        i = i + 1;
+    }
+    // A present but ambiguous value occurrence is not an expected type.
+    // Unknown forces the existing exact Clone specialization to refuse.
+    if matches != 1 { return "Unknown"; }
+    return CompilerAbiLayoutStringTypeName();
+}

@@ -3,6 +3,7 @@ import "driver_rung2_owner.pgy";
 import "../../semantic/ast_collection/ast_collection_ownership_identity_owner.pgy";
 import "../../semantic/ast_nominal_constructor_lookup_owner.pgy";
 import "../../semantic/ast_numeric_string_allocation_call_owner.pgy";
+import "../../semantic/ast_collection/ast_collection_formal_element_copy_named_graph_owner.pgy";
 
 func DriverFormalCopyInt(value: Option<Int>) -> Int {
     if !IsSome(value) { return -1; }
@@ -90,4 +91,19 @@ func DriverFormalCopyObserve(ref artifact: AstTreeArtifact, ref verified: Driver
         at=at+1;
     }
     return 0;
+}
+
+func DriverFormalCopyNamedGraphForScope(ref verified: DriverRung2VerifiedFacts, element: Int,
+    receiver: Int, index: Int) -> SemanticAstFormalNamedCopyGraph {
+    let copies_count: Int=ArrayLength(verified.body_types.collection_formal_effects.formal_element_copies.rows);
+    if copies_count!=1||verified.body_types.collection_formal_effects.formal_element_copies.rows[0].capture_kind!=2 {
+        return SemanticAstFormalNamedCopyGraphInvalid();
+    }
+    let named: SemanticAstFormalNamedCopyGraph=SemanticAstFormalNamedCopyGraphFromRoot(verified.analysis.expression_surfaces,
+        verified.body_types.collection_formal_effects.formal_element_copies.rows[0].surface_row,
+        verified.body_types.collection_formal_effects.formal_element_copies.rows[0].root);
+    if !named.ok||named.literal!=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].literal_node||
+        named.consumer!=verified.body_types.collection_formal_effects.formal_element_copies.rows[0].consumer_node||
+        named.element!=element||named.receiver!=receiver||named.index_node!=index {return SemanticAstFormalNamedCopyGraphInvalid();}
+    return named;
 }

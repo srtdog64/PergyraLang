@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import formal_element_copy_stage1_contract as formal_stage1
+import formal_element_copy_stage2_contract as formal_stage2
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -28,7 +29,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--gcc", default="gcc")
     parser.add_argument("--llc", default="llc")
-    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy", "formal-element-copy-stage1"),
+    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy", "formal-element-copy-stage1", "formal-element-copy-stage2"),
                         default="algorithms")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -292,6 +293,12 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             failure("registry_failure", "formal-element-copy-stage1", str(exc))
             return 1
+    elif args.scope == "formal-element-copy-stage2":
+        try:
+            inputs = formal_stage2.inputs(root)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            failure("registry_failure", "formal-element-copy-stage2", str(exc))
+            return 1
     # Runtime objects used by native oracle (plain) and LSan self-host legs.
     native_rt = out / "native-runtime.o"
     self_rt = out / "sanitized-runtime.o"
@@ -317,6 +324,8 @@ def main():
         }
         if args.scope == "formal-element-copy-stage1":
             row["formal_stage1_mode"] = pin.get("formal_stage1_mode")
+        if args.scope == "formal-element-copy-stage2":
+            row["formal_stage2_mode"] = pin["formal_stage2_mode"]
         receipt["rows"][name] = row
         checkpoint()
         before = len(receipt["failures"])
@@ -456,6 +465,53 @@ def main():
             checkpoint()
             if before != len(receipt["failures"]):
                 continue
+        if args.scope == "formal-element-copy-stage2":
+            try:
+                if not successful(m, True):
+                    raise ValueError("missing canonical MIR")
+                row["formal_stage2_landing"] = formal_stage2.check_landing(
+                    mir, pin["formal_stage2_index"], pin["formal_stage2_mode"])
+                source_replay = folder / "source.replay.mir.json"
+                q = leg("source-MIR.replay", [driver, "--emit-mir-json-verified", src,
+                        "--verify-reuse", "-o", source_replay.relative_to(root)], source_replay)
+                if not (successful(q, True) and source_replay.read_bytes()==mir.read_bytes()):
+                    raise ValueError("source MIR replay mismatch")
+                for flag, original in (("c", rc), ("llvm", rl)):
+                    replay = folder / ("raw.replay." + ("c" if flag == "c" else "ll"))
+                    q = leg("raw-" + flag + ".replay", [driver, "--mir-json-backend="+flag,
+                            mir.relative_to(root), "--verify-reuse", "-o", replay.relative_to(root)], replay)
+                    if not (successful(q, True) and original.is_file() and replay.read_bytes()==original.read_bytes()):
+                        raise ValueError("raw replay mismatch: "+flag)
+                if not all(f.is_file() and f.stat().st_size > 0 for f in (sc, dc, rc, sl, rl)):
+                    raise ValueError("one of five required artifacts missing")
+                row["formal_stage2_source_raw_equal"] = (
+                    sc.read_bytes()==dc.read_bytes()==rc.read_bytes() and sl.read_bytes()==rl.read_bytes())
+                if not row["formal_stage2_source_raw_equal"]:
+                    raise ValueError("source/default/raw C or source/raw LLVM mismatch")
+                if name in ("named", "explicit"):
+                    for mode, payload in formal_stage2.forged_payloads(root,mir):
+                        forged=folder/(mode+".forged.mir.json")
+                        if forged.exists():
+                            raise ValueError("stale forged graph")
+                        forged.write_bytes(payload)
+                        for flag, ext in (("c","c"),("llvm","ll")):
+                            outcomes=[]
+                            for replay in (False,True):
+                                label="forged."+mode+"."+flag+(".replay" if replay else "")
+                                artifact=folder/(label+"."+ext)
+                                cmd=[driver,"--mir-json-backend="+flag,forged.relative_to(root)]
+                                if replay:cmd.append("--verify-reuse")
+                                q=leg(label,cmd+["-o",artifact.relative_to(root)],artifact)
+                                if q[0]!=1 or artifact.exists():
+                                    raise ValueError("forged graph admitted: "+label)
+                                outcomes.append(q[:3])
+                            if outcomes[0]!=outcomes[1]:
+                                raise ValueError("forged verify-reuse refusal drift: "+mode+"."+flag)
+            except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+                failure("formal_stage2_canonical_landing_failure", name, str(exc))
+                checkpoint()
+                continue
+            checkpoint()
         # These exact registered scalar and caller-owned array sources have a
         # verified current-source direct claim, rather than legacy reconstruction.
         if name in ("algo_circuit_breaker_retry", "algo_token_bucket_limiter",

@@ -5479,6 +5479,10 @@ self-host-collection-formal-key-consumption-test-smoke: $(PGY) self-host-semanti
 self-host-formal-element-copy-stage1-test-smoke: $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/formal_element_copy_stage1_owner.sh
 
+.PHONY: self-host-formal-element-copy-stage2-test-smoke
+self-host-formal-element-copy-stage2-test-smoke: $(PGY) self-host-semantic-owner-probe-build
+	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/formal_element_copy_stage2_owner.sh
+
 .PHONY: self-host-collection-binding-move-prefix-test-smoke
 self-host-collection-binding-move-prefix-test-smoke: $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/collection_binding_move_prefix_owner.sh
@@ -5495,7 +5499,7 @@ self-host-collection-field-read-summary-test-smoke: $(PGY) self-host-semantic-ow
 self-host-collection-focus-recovery-test-smoke: $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/collection_focus_recovery_owner.sh
 
-self-host-collection-inout-effect-test-smoke: builtin-argument-retention-registry-test-smoke self-host-collection-formal-key-consumption-test-smoke self-host-formal-element-copy-stage1-test-smoke self-host-collection-binding-move-prefix-test-smoke self-host-collection-member-permission-test-smoke self-host-collection-focus-recovery-test-smoke $(PGY) self-host-semantic-owner-probe-build
+self-host-collection-inout-effect-test-smoke: builtin-argument-retention-registry-test-smoke self-host-collection-formal-key-consumption-test-smoke self-host-formal-element-copy-stage1-test-smoke self-host-formal-element-copy-stage2-test-smoke self-host-collection-binding-move-prefix-test-smoke self-host-collection-member-permission-test-smoke self-host-collection-focus-recovery-test-smoke $(PGY) self-host-semantic-owner-probe-build
 	PGY_SEMANTIC_OWNER_PROBE_DIR="$(SEMANTIC_OWNER_PROBE_DIR)" PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/self_hosted/parity/ownership/collection_inout_effect_owner.sh
 
 .PHONY: self-host-collection-owned-result-test-smoke

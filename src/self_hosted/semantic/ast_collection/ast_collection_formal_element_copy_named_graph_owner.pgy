@@ -1,0 +1,87 @@
+import "ast_collection_formal_element_copy_entry_owner.pgy";
+import "../ast_expression/ast_expression_graph_struct_view_owner.pgy";
+
+struct SemanticAstFormalNamedCopyGraph {
+    ok: Bool; root: Int; literal: Int; consumer: Int; element: Int;
+    type_node: Int; name_node: Int; receiver: Int; index_node: Int; start: Int;
+}
+func SemanticAstFormalNamedCopyGraphInvalid() -> SemanticAstFormalNamedCopyGraph {
+    return SemanticAstFormalNamedCopyGraph(false,-1,-1,-1,-1,-1,-1,-1,-1,-1);
+}
+func SemanticAstFormalNamedCopyLabelReady(ref graph: SemanticExpressionGraphFacts, node: Int, kind: Int) -> Bool {
+    let tag: Option<Int> = SemanticExpressionGraphNodeKind(graph,node);
+    let identity: SemanticExpressionBindingIdentityFact = SemanticExpressionGraphBindingIdentity(graph,node);
+    return IsSome(tag) && UnwrapOption(tag)==kind && identity.ok &&
+        identity.kind==SemanticExpressionBindingNone() && identity.syntax_id==0 && !identity.has_ordinal;
+}
+func SemanticAstFormalNamedCopyWindowStart(ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int, root: Int) -> Int {
+    let slot: Int=surface*3+AstExpressionLaneValue();
+    if surface<0 || surface>=ArrayLength(surfaces.node_ids) || slot<0 ||
+        slot>=ArrayLength(surfaces.expression_graph.roots) ||
+        ArrayLength(surfaces.expression_graph.has_roots)!=ArrayLength(surfaces.expression_graph.roots) ||
+        !surfaces.expression_graph.has_roots[slot] || surfaces.expression_graph.roots[slot]!=root { return -1; }
+    var before: Int=slot-1;
+    while before>=0 {
+        if surfaces.expression_graph.has_roots[before] {
+            let previous: Int=surfaces.expression_graph.roots[before];
+            if previous<0 || previous>=root { return -1; }
+            return previous+1;
+        }
+        before=before-1;
+    }
+    return 0;
+}
+func SemanticAstFormalNamedCopyGraphFromRoot(ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int, r: Int) -> SemanticAstFormalNamedCopyGraph {
+    let invalid: SemanticAstFormalNamedCopyGraph=SemanticAstFormalNamedCopyGraphInvalid();
+    let start: Int=SemanticAstFormalNamedCopyWindowStart(surfaces,surface,r);
+    if start<0 { return invalid; }
+    let view: SemanticStructLiteralView=SemanticStructLiteralViewFromGraph(surfaces.expression_graph,r);
+    let root_kind: Option<Int> =SemanticExpressionGraphNodeKind(surfaces.expression_graph,r);
+    let base: Option<Int> =SemanticExpressionGraphLeftChild(surfaces.expression_graph,r);
+    let consumer: Option<Int> =SemanticExpressionGraphRightChild(surfaces.expression_graph,r);
+    if !view.ok || view.field_count!=1 || view.root_node!=r || !IsSome(root_kind) ||
+        UnwrapOption(root_kind)!=AstExpressionNodeStructField() || !IsSome(base) || !IsSome(consumer) { return invalid; }
+    let literal: Int=UnwrapOption(base); let c: Int=UnwrapOption(consumer);
+    let literal_kind: Option<Int> =SemanticExpressionGraphNodeKind(surfaces.expression_graph,literal);
+    let literal_type: Option<Int> =SemanticExpressionGraphLeftChild(surfaces.expression_graph,literal);
+    if !IsSome(literal_kind) || UnwrapOption(literal_kind)!=AstExpressionNodeStructLiteral() ||
+        !IsSome(literal_type) || UnwrapOption(literal_type)!=view.type_node { return invalid; }
+    let binding: SemanticStructLiteralFieldView=SemanticStructLiteralFieldBindingFromGraph(surfaces.expression_graph,c);
+    let by_ordinal: SemanticStructLiteralFieldView=SemanticStructLiteralFieldAt(surfaces.expression_graph,view,0);
+    if !binding.ok || !by_ordinal.ok || binding.name_node!=by_ordinal.name_node || binding.value_node!=by_ordinal.value_node ||
+        !SemanticAstFormalNamedCopyLabelReady(surfaces.expression_graph,view.type_node,AstExpressionNodeLeaf()) ||
+        !SemanticAstFormalNamedCopyLabelReady(surfaces.expression_graph,binding.name_node,AstExpressionNodeStructFieldName()) { return invalid; }
+    let element: Int=binding.value_node;
+    let kind: Option<Int> =SemanticExpressionGraphNodeKind(surfaces.expression_graph,element);
+    let left: Option<Int> =SemanticExpressionGraphLeftChild(surfaces.expression_graph,element);
+    let right: Option<Int> =SemanticExpressionGraphRightChild(surfaces.expression_graph,element);
+    if !IsSome(kind) || UnwrapOption(kind)!=AstExpressionNodeIndex() || !IsSome(left) || !IsSome(right) { return invalid; }
+    let receiver: Int=UnwrapOption(left); let index: Int=UnwrapOption(right);
+    let index_kind: Option<Int> =SemanticExpressionGraphNodeKind(surfaces.expression_graph,index);
+    let text: Option<String> =SemanticExpressionGraphNodeText(surfaces.expression_graph,index);
+    if !IsSome(index_kind) || UnwrapOption(index_kind)!=AstExpressionNodeIntegerLiteral() || !IsSome(text) ||
+        !AstExpressionIntegerLiteralPayloadReady(UnwrapOption(text)) || StartsWith(UnwrapOption(text),"-") { return invalid; }
+    let count: Int=SemanticExpressionGraphArenaNodeCount(surfaces.expression_graph.arena);
+    if !surfaces.expression_graph.arena.shape_ready || view.type_node<start || view.type_node>=literal ||
+        literal>=binding.name_node || binding.name_node>=receiver || receiver>=index || index>=element ||
+        element>=c || c>=r || r>=count ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_rows)!=count ||
+        ArrayLength(surfaces.expression_graph.arena.consumer_multiplicities)!=count ||
+        surfaces.expression_graph.arena.consumer_rows[element]!=c || surfaces.expression_graph.arena.consumer_multiplicities[element]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[c]!=r || surfaces.expression_graph.arena.consumer_multiplicities[c]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[literal]!=r || surfaces.expression_graph.arena.consumer_multiplicities[literal]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[binding.name_node]!=c || surfaces.expression_graph.arena.consumer_multiplicities[binding.name_node]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[view.type_node]!=literal || surfaces.expression_graph.arena.consumer_multiplicities[view.type_node]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[receiver]!=element || surfaces.expression_graph.arena.consumer_multiplicities[receiver]!=1 ||
+        surfaces.expression_graph.arena.consumer_rows[index]!=element || surfaces.expression_graph.arena.consumer_multiplicities[index]!=1 { return invalid; }
+    return SemanticAstFormalNamedCopyGraph(true,r,literal,c,element,view.type_node,binding.name_node,receiver,index,start);
+}
+func SemanticAstFormalNamedCopyReplacementReady(ref graph: SemanticExpressionGraphFacts, root: Int) -> Bool {
+    let call: SemanticCallSpineView=SemanticCallSpineViewFromGraph(graph,root);
+    if !call.ok || ArrayLength(call.generic_actual_type_names)!=0 || ArrayLength(call.argument_nodes)!=2 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(graph,call.call_node,"Concat") { return false; }
+    let left: Option<Int> =SemanticExpressionGraphNodeKind(graph,call.argument_nodes[0]);
+    let right: Option<Int> =SemanticExpressionGraphNodeKind(graph,call.argument_nodes[1]);
+    return IsSome(left) && UnwrapOption(left)==AstExpressionNodeStringLiteral() &&
+        IsSome(right) && UnwrapOption(right)==AstExpressionNodeStringLiteral();
+}

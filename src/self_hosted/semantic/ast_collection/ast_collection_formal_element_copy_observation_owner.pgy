@@ -1,4 +1,5 @@
 import "ast_collection_formal_clone_observation_owner.pgy";
+import "ast_collection_formal_element_copy_named_observation_owner.pgy";
 import "ast_collection_formal_element_copy_plan_owner.pgy";
 import "ast_collection_formal_effect_readiness_owner.pgy";
 import "../ast_builtin_argument_retention_call_fact_owner.pgy";
@@ -31,7 +32,8 @@ func SemanticAstFormalElementCopyObserve(ref signatures: SemanticAstFunctionSign
         row >= ArrayLength(inventory.modes) || row >= ArrayLength(inventory.body_ready) {
         status = false; return false;
     }
-    if copies.rows[index].element_node != child || copies.rows[index].root != root || copies.rows[index].consumer_node != node ||
+    if copies.rows[index].capture_kind != 1 || copies.rows[index].literal_node != -1 ||
+        copies.rows[index].element_node != child || copies.rows[index].root != root || copies.rows[index].consumer_node != node ||
         copies.rows[index].call_node != argument.call_node || copies.rows[index].call_node < start || copies.rows[index].call_node >= child ||
         copies.rows[index].surface_row != slot / 3 || copies.rows[index].let_id != surfaces.node_ids[slot / 3] ||
         copies.rows[index].function_id != surfaces.function_node_ids[slot / 3] ||

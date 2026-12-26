@@ -15,6 +15,8 @@ struct SemanticAstFormalElementCopyRow {
     mutation_id: Int;
     mutation_kind: Int;
     mutation_value_node: Int;
+    capture_kind: Int;
+    literal_node: Int;
 }
 struct SemanticAstFormalElementCopyRows {
     ok: Bool; artifact_digest: Int; artifact_count: Int; graph_count: Int;
@@ -35,6 +37,10 @@ func SemanticAstFormalElementCopyRowsForCurrentEmpty(artifact_digest: Int,
     facts.graph_count = graph_count;
     return facts;
 }
+func SemanticAstFormalElementCopyCaptureShapeReady(kind: Int, root: Int, element: Int, consumer: Int, call: Int, literal: Int) -> Bool {
+    if kind == 1 { return consumer == root && call >= 0 && call < element && literal == -1; }
+    return kind == 2 && call == -1 && literal >= 0 && literal < element && element < consumer && consumer < root;
+}
 func SemanticAstFormalElementCopyRowsShapeReady(ref facts: SemanticAstFormalElementCopyRows) -> Bool {
     let count: Int = ArrayLength(facts.rows);
     if !facts.ok || MapSize(facts.row_by_element) != count { return false; }
@@ -50,8 +56,9 @@ func SemanticAstFormalElementCopyRowsShapeReady(ref facts: SemanticAstFormalElem
             facts.rows[i].block_id <= 0 || facts.rows[i].block_id >= facts.artifact_count ||
             facts.rows[i].let_id <= 0 || facts.rows[i].let_id >= facts.artifact_count || facts.rows[i].surface_row < 0 ||
             facts.rows[i].element_node <= prior_element || facts.rows[i].element_node >= facts.graph_count ||
-            facts.rows[i].consumer_node != facts.rows[i].root || facts.rows[i].root <= facts.rows[i].element_node || facts.rows[i].root >= facts.graph_count ||
-            facts.rows[i].call_node < 0 || facts.rows[i].call_node >= facts.rows[i].element_node ||
+            facts.rows[i].root <= facts.rows[i].element_node || facts.rows[i].root >= facts.graph_count ||
+            !SemanticAstFormalElementCopyCaptureShapeReady(facts.rows[i].capture_kind, facts.rows[i].root, facts.rows[i].element_node,
+                facts.rows[i].consumer_node, facts.rows[i].call_node, facts.rows[i].literal_node) ||
             facts.rows[i].constructor_id <= 0 || facts.rows[i].constructor_id >= facts.artifact_count ||
             facts.rows[i].field_id <= 0 || facts.rows[i].field_id >= facts.artifact_count ||
             facts.rows[i].mutation_id <= facts.rows[i].let_id || facts.rows[i].mutation_id >= facts.artifact_count ||
@@ -93,6 +100,11 @@ func SemanticAstFormalElementCopyRowsDigest(hash: Int, ref facts: SemanticAstFor
         out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_id);
         out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_kind);
         out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].mutation_value_node);
+        if facts.rows[i].capture_kind != 1 && facts.rows[i].capture_kind != 2 { return 0; }
+        if facts.rows[i].capture_kind == 2 {
+            out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].capture_kind);
+            out = SemanticAstFormalElementCopyRowsWordDigest(out, facts.rows[i].literal_node);
+        }
         i = i + 1;
     }
     return out;

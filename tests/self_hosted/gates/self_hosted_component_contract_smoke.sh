@@ -1925,6 +1925,10 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_effect_entry_copy_driver_owner.pgy:65 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_current_owner.pgy:110 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_entry_owner.pgy:180 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_named_entry_owner.pgy:180 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_named_graph_owner.pgy:130 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_named_artifact_owner.pgy:130 \
+    src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_named_observation_owner.pgy:100 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_observation_owner.pgy:110 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_element_copy_plan_owner.pgy:90 \
     src/self_hosted/semantic/ast_collection/ast_collection_formal_statement_effect_owner.pgy:180 \
@@ -2028,6 +2032,10 @@ for collection_owner_cap in \
     src/self_hosted/compiler/driver/driver_source_formal_element_copy_scope_tail_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_source_formal_element_copy_scope_owner.pgy:140 \
     src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_graph_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_source_formal_named_copy_canonical_graph_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_source_formal_named_explicit_prefix_owner.pgy:110 \
+    src/self_hosted/compiler/driver/driver_source_formal_named_explicit_graph_owner.pgy:110 \
+    src/self_hosted/compiler/driver/driver_source_formal_named_explicit_scope_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \

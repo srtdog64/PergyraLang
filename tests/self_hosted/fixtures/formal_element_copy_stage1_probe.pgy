@@ -9,11 +9,11 @@ func Stage1CopyOwnedRowAt(ref copies: SemanticAstFormalElementCopyRows, i: Int) 
         copies.rows[i].ordinal, copies.rows[i].block_id, copies.rows[i].let_id, copies.rows[i].surface_row,
         copies.rows[i].root, copies.rows[i].element_node, copies.rows[i].consumer_node, copies.rows[i].call_node,
         copies.rows[i].constructor_id, copies.rows[i].field_id, copies.rows[i].mutation_id,
-        copies.rows[i].mutation_kind, copies.rows[i].mutation_value_node);
+        copies.rows[i].mutation_kind, copies.rows[i].mutation_value_node, copies.rows[i].capture_kind, copies.rows[i].literal_node);
 }
 
 func Stage1CopyCheck(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
-    ref bundle: SemanticAstBodyTypeBundle, want: Int) -> Bool {
+    ref bundle: SemanticAstBodyTypeBundle, want: Int, want_tag: Int) -> Bool {
     if !bundle.verdict.ok || !SemanticAstBodyTypeBundleReady(artifact, analysis, bundle) ||
         !SemanticAstFormalElementCopyRowsCurrent(artifact, analysis.signatures, analysis.constructors,
             analysis.local_bindings, bundle.initializer_types.inferred_type_names, analysis.expression_surfaces,
@@ -29,7 +29,8 @@ func Stage1CopyCheck(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArt
     let row: SemanticAstFormalElementCopyRow = Stage1CopyOwnedRowAt(bundle.collection_formal_effects.formal_element_copies, 0);
     let payload: Int = SemanticAstCollectionFormalEffectForNode(bundle.collection_formal_effects.effects, row.formal_id);
     let descriptor: Int = SemanticAstCollectionFormalEffectForNode(bundle.collection_formal_effects.descriptor_effects, row.formal_id);
-    if payload != 2 || descriptor != 2 || row.mutation_kind != 4 ||
+    if payload != 2 || descriptor != 2 || row.mutation_kind != 4 || row.capture_kind != want_tag ||
+        (want_tag == 1 && row.literal_node != -1) || (want_tag == 2 && (row.literal_node < 0 || row.call_node != -1)) ||
         !SemanticAstFormalElementCopyLanded(bundle.collection_formal_effects.formal_element_copies, 0, analysis.expression_surfaces, bundle.collection_ownership) { return false; }
     Log("COPY_COUNT 1");
     Log("COPY " + ToString(row.function_id) + " " + ToString(row.formal_id) + " " + ToString(row.ordinal) +
@@ -38,6 +39,23 @@ func Stage1CopyCheck(ref artifact: AstTreeArtifact, ref analysis: SemanticAstArt
         " " + ToString(row.call_node) + " " + ToString(row.constructor_id) + " " + ToString(row.field_id) +
         " " + ToString(row.mutation_id) + " " + ToString(row.mutation_kind) + " " + ToString(row.mutation_value_node));
     Log("EFFECTS 2 2");
+    if want_tag == 2 { Log("NAMED 2 " + ToString(row.literal_node)); }
+    return true;
+}
+
+func Stage1CopyDropAll(ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
+    inout bundle: SemanticAstBodyTypeBundle, element: Int) -> Bool {
+    bundle.collection_formal_effects.formal_element_copies = SemanticAstFormalElementCopyRowsForCurrentEmpty(
+        artifact.identity_digest, artifact.count, SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
+    var kept: Array<Int> = [];
+    var at: Int = 0;
+    while at < ArrayLength(bundle.collection_ownership.compiler_clone_expression_node_ids) {
+        let node: Int = bundle.collection_ownership.compiler_clone_expression_node_ids[at];
+        if node != element { ArrayPush(kept, node); }
+        at = at + 1;
+    }
+    bundle.collection_ownership.compiler_clone_expression_node_ids = kept;
+    analysis.expression_surfaces.expression_graph.arena.compiler_clone_kinds[element] = 0;
     return true;
 }
 
@@ -53,7 +71,53 @@ func Stage1CopyMutate(ref artifact: AstTreeArtifact, inout analysis: SemanticAst
     else if mode == "mutation" { changed.mutation_id = original.let_id; }
     else if mode == "aux" { changed.mutation_value_node = original.root; }
     else if mode == "ordinal" { changed.ordinal = 1; }
-    else if mode == "generation" {
+    else if mode == "tag" { changed.capture_kind = 1; }
+    else if mode == "literal" { changed.literal_node = original.consumer_node; }
+    else if mode == "call" { changed.call_node = original.literal_node; }
+    else if mode == "consumer-root" { changed.consumer_node = original.root; }
+    else if mode == "foreign-field" {
+        var owned_field_row: Int=-1; var at: Int=0; var foreign: Int=-1;
+        while at<ArrayLength(analysis.constructors.field_source_syntax_ids) {
+            if analysis.constructors.field_source_syntax_ids[at]==original.field_id {owned_field_row=at;}
+            at=at+1;
+        }
+        if owned_field_row<0 {return false;}
+        at=0;
+        while at<ArrayLength(analysis.constructors.field_source_syntax_ids) {
+            if at!=owned_field_row&&analysis.constructors.field_names[at]==analysis.constructors.field_names[owned_field_row] {foreign=at;}
+            at=at+1;
+        }
+        if foreign<0 {return false;}
+        changed.field_id=analysis.constructors.field_source_syntax_ids[foreign];
+        analysis.constructors.field_source_syntax_ids[owned_field_row]=changed.field_id;
+    } else if mode == "stale-index-pair" || mode == "stale-index-remove-all" || mode == "wrong-binding" || mode == "graph-right" || mode == "multiplicity" {
+        let named: SemanticAstFormalNamedCopyGraph=SemanticAstFormalNamedCopyGraphFromRoot(analysis.expression_surfaces,original.surface_row,original.root);
+        if !named.ok {return false;}
+        if mode=="wrong-binding" {
+            analysis.expression_surfaces.expression_graph.arena.identities.binding_syntax_ids[named.receiver]=original.field_id;
+        } else if mode=="graph-right" {
+            analysis.expression_surfaces.expression_graph.arena.topology.right_children[named.consumer]=named.name_node;
+        } else if mode=="multiplicity" {
+            analysis.expression_surfaces.expression_graph.arena.consumer_multiplicities[named.element]=2;
+        } else {
+            let set_root: Option<Int> =SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,original.mutation_id,AstExpressionLaneValue());
+            if !IsSome(set_root) {return false;}
+            let second: Int=UnwrapOption(set_root);
+            // Adversarial same-count simultaneous edit of both physical index leaves.
+            analysis.expression_surfaces.expression_graph.arena.node_texts[named.index_node]="1";
+            analysis.expression_surfaces.expression_graph.arena.topology.node_texts[named.index_node]="1";
+            analysis.expression_surfaces.expression_graph.arena.node_texts[second]="1";
+            analysis.expression_surfaces.expression_graph.arena.topology.node_texts[second]="1";
+        }
+        if mode=="stale-index-remove-all" {return Stage1CopyDropAll(artifact,analysis,bundle,original.element_node);}
+        return true;
+    } else if mode == "remove-clone" {
+        analysis.expression_surfaces.expression_graph.arena.compiler_clone_kinds[original.element_node]=0;
+        return true;
+    } else if mode == "duplicate-clone" {
+        ArrayPush(bundle.collection_ownership.compiler_clone_expression_node_ids,original.element_node);
+        return true;
+    } else if mode == "generation" {
         bundle.collection_formal_effects.formal_element_copies.artifact_digest =
             bundle.collection_formal_effects.formal_element_copies.artifact_digest + 1;
         return true;
@@ -61,18 +125,7 @@ func Stage1CopyMutate(ref artifact: AstTreeArtifact, inout analysis: SemanticAst
         ArrayPush(bundle.collection_formal_effects.formal_element_copies.rows, original);
         return true;
     } else if mode == "remove-all" {
-        bundle.collection_formal_effects.formal_element_copies = SemanticAstFormalElementCopyRowsForCurrentEmpty(
-            artifact.identity_digest, artifact.count, SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
-        var kept: Array<Int> = [];
-        var at: Int = 0;
-        while at < ArrayLength(bundle.collection_ownership.compiler_clone_expression_node_ids) {
-            let node: Int = bundle.collection_ownership.compiler_clone_expression_node_ids[at];
-            if node != original.element_node { ArrayPush(kept, node); }
-            at = at + 1;
-        }
-        bundle.collection_ownership.compiler_clone_expression_node_ids = kept;
-        analysis.expression_surfaces.expression_graph.arena.compiler_clone_kinds[original.element_node] = 0;
-        return true;
+        return Stage1CopyDropAll(artifact,analysis,bundle,original.element_node);
     } else if mode == "receipt" {
         var r: Int = 0;
         while r < ArrayLength(bundle.collection_ownership.receipts.function_syntax_ids) {
@@ -99,14 +152,16 @@ func FormalElementCopyStage1ProbeRun(args: Array<String>) -> Int with caps env, 
     var bundle: SemanticAstBodyTypeBundle = SemanticAstBodyTypeBundleFromAnalysis(artifact, analysis);
     let mode: String = args[2];
     var want: Int = 0;
+    var want_tag: Int=1;
     if args[1] == "1" { want = 1; }
+    else if args[1] == "2" { want = 1; want_tag=2; }
     if mode == "outside" {
         if bundle.verdict.ok {
-            if !Stage1CopyCheck(artifact, analysis, bundle, 0) { return 3; }
+            if !Stage1CopyCheck(artifact, analysis, bundle, 0, want_tag) { return 3; }
         } else { Log("BODY_REFUSED " + bundle.verdict.diagnostic_code); }
         return 0;
     }
-    if !Stage1CopyCheck(artifact, analysis, bundle, want) { Log("PROVENANCE_REFUSED"); return 3; }
+    if !Stage1CopyCheck(artifact, analysis, bundle, want, want_tag) { Log("PROVENANCE_REFUSED"); return 3; }
     if mode == "facts" { return 0; }
     var receipt: SemanticAstBodyTypeBundleAdmissionReceipt = SemanticAstBodyTypeBundleAdmissionReceiptFromFacts(
         artifact, analysis, bundle);

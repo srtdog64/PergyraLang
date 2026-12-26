@@ -124,5 +124,5 @@ func SemanticAstFormalElementCopyEntryForSignature(ref artifact: AstTreeArtifact
     return Some(SemanticAstFormalElementCopyRow(fn,
         signatures.param_node_ids[signatures.param_starts[signature]], 0, b, h, surface, r,
         element, r, edge.call_node, field.constructor_syntax_id, field.field_syntax_id, m,
-        4, UnwrapOption(value)));
+        4, UnwrapOption(value), 1, -1));
 }

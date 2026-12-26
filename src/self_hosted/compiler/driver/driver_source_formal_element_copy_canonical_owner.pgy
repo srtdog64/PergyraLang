@@ -1,6 +1,7 @@
 // Current-source-only pre-serialization canonical receipt replay.
 // This owner never issues source authority from raw or reconstructed input.
-import "driver_source_formal_element_copy_canonical_graph_owner.pgy";
+import "driver_source_formal_named_copy_canonical_graph_owner.pgy";
+import "../../air/mir_cfg_identity_owner.pgy";
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 
 func DriverFormalCopyCanonicalRoutineRow(ref facts: SelfMirProgramFacts, syntax: Int) -> Int {
@@ -48,8 +49,9 @@ func DriverSourceFormalElementCopyCanonicalClaimed(ref facts: SelfMirProgramFact
         l=l+1;
     }
     if local_count!=1 {return false;}
-    var d: Int=-1; var m: Int=-1; var i: Int=start;
+    var d: Int=-1; var m: Int=-1; var i: Int=start; var named_sets: Int=0;
     while i<end {
+        if (witness.capture_kind==2||witness.capture_kind==3)&&facts.cfg.instructions.kinds[i]=="stmt"&&facts.cfg.instructions.arg0s[i]=="ArraySet" {named_sets=named_sets+1;}
         if facts.cfg.local_refs.primary_refs[i]==SelfMirLocalRef("declaration",witness.let_id,0) && facts.cfg.instructions.kinds[i]=="def" {
             if d>=0 {return false;} d=i;
         }
@@ -63,14 +65,21 @@ func DriverSourceFormalElementCopyCanonicalClaimed(ref facts: SelfMirProgramFact
         facts.cfg.local_refs.primary_refs[d]!=SelfMirLocalRef("declaration",witness.let_id,0)||
         facts.cfg.instructions.kinds[m]!="stmt"||facts.cfg.instructions.arg0s[m]!="ArraySet"||
         facts.cfg.local_refs.primary_refs[m]!=SelfMirLocalRef("parameter",witness.function_id,witness.ordinal) {return false;}
-    return DriverFormalCopyCanonicalLetGraph(facts,witness,d)&&DriverFormalCopyCanonicalSetGraph(facts,witness,m);
+    if witness.capture_kind==1 {
+        return DriverFormalCopyCanonicalLetGraph(facts,witness,d)&&DriverFormalCopyCanonicalSetGraph(facts,witness,m);
+    }
+    return (witness.capture_kind==2||witness.capture_kind==3)&&named_sets==1&&DriverFormalNamedCopyCanonicalLetGraph(facts,witness,d,decl)&&
+        DriverFormalNamedCopyCanonicalSetGraph(facts,witness,m);
 }
 
 // Same direct GraphPlan owner as raw C/LLVM. The source-selected path cannot
 // retry legacy emission or publish a failed target.
 func DriverSourceFormalElementCopyEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
-    source_json: String, target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
-    if admitted.routines.source_json!=source_json {Die("verified formal element canonical JSON mismatch");}
+    source_json: String, expected_mir_digest: Int, target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
+    // Exact payload bytes and independent digest, even with an empty returned-formal sidecar.
+    if expected_mir_digest<=0||admitted.routines.source_json!=source_json||
+        DirectMirCfgMirDigest(source_json)!=expected_mir_digest||
+        DirectMirCfgMirDigest(admitted.routines.source_json)!=expected_mir_digest {Die("verified formal element canonical JSON mismatch");}
     let outcome: CompilerEmissionOutcome=CompileAdmittedDirectMirForTargetObserved(admitted,target,false);
     var result: Option<CompilerEmissionArtifact> = None;
     match outcome {

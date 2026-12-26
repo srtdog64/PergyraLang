@@ -757,6 +757,13 @@ jobs:
             --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
             --scope formal-element-copy-stage1 --work .tmp/formal-element-copy-stage1-lsan
 
+      - name: Run exact named-record formal copy Stage 2 contracts with real LeakSanitizer
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/backend/algorithm_ownership_lsan_gate.py \
+            --root "$PWD" --native bin/pgy --driver bin/pgy-self-driver \
+            --scope formal-element-copy-stage2 --work .tmp/formal-element-copy-stage2-lsan
+
       - name: Require exact memory algorithm semantic refusals (compile only)
         if: ${{ !cancelled() }}
         run: |
@@ -790,6 +797,11 @@ jobs:
             .tmp/formal-element-copy-stage1-lsan/**/*.stdout
             .tmp/formal-element-copy-stage1-lsan/**/*.stderr
             .tmp/formal-element-copy-stage1-lsan/**/*.exit
+            .tmp/formal-element-copy-stage2-lsan/receipt.json
+            .tmp/formal-element-copy-stage2-lsan/**/*.command.json
+            .tmp/formal-element-copy-stage2-lsan/**/*.stdout
+            .tmp/formal-element-copy-stage2-lsan/**/*.stderr
+            .tmp/formal-element-copy-stage2-lsan/**/*.exit
             .tmp/memory-algorithm-negative/receipt.json
             .tmp/memory-algorithm-negative/**/*.command.json
             .tmp/memory-algorithm-negative/**/*.stdout

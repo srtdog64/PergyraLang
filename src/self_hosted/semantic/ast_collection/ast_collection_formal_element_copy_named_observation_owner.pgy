@@ -1,0 +1,36 @@
+import "ast_collection_formal_element_copy_named_graph_owner.pgy";
+import "ast_collection_formal_effect_identity_owner.pgy";
+
+func SemanticAstFormalNamedElementCopyObserve(ref signatures: SemanticAstFunctionSignatureFacts,
+    ref copies: SemanticAstFormalElementCopyRows, ref inventory: SemanticAstCollectionFormalEffectInventory,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, row: Int, child: Int, start: Int,
+    root: Int, node: Int, slot: Int, inout seen: HashMap<String,Int>, inout status: Bool) -> Bool {
+    if ArrayLength(copies.rows)==0 { return false; }
+    let key: String=ToString(child);
+    if !MapHas(copies.row_by_element,key) { return false; }
+    let i: Int=MapGet(copies.row_by_element,key); let n: Int=ArrayLength(inventory.formal_nodes);
+    if i<0 || i>=ArrayLength(copies.rows) || row<0 || row>=n || MapHas(seen,key) ||
+        child<start || child>=node || node>=root || slot<0 || slot%3!=AstExpressionLaneValue() ||
+        slot/3>=ArrayLength(surfaces.node_ids) || slot/3>=ArrayLength(surfaces.function_node_ids) ||
+        row>=ArrayLength(inventory.function_nodes) || row>=ArrayLength(inventory.ordinals) ||
+        row>=ArrayLength(inventory.modes) || row>=ArrayLength(inventory.body_ready) {
+        status=false; return false;
+    }
+    if copies.rows[i].capture_kind!=2 || copies.rows[i].call_node!=-1 ||
+        copies.rows[i].element_node!=child || copies.rows[i].root!=root || copies.rows[i].consumer_node!=node ||
+        copies.rows[i].literal_node<start || copies.rows[i].literal_node>=child ||
+        copies.rows[i].surface_row!=slot/3 || copies.rows[i].let_id!=surfaces.node_ids[slot/3] ||
+        copies.rows[i].function_id!=surfaces.function_node_ids[slot/3] ||
+        copies.rows[i].function_id!=inventory.function_nodes[row] || copies.rows[i].formal_id!=inventory.formal_nodes[row] ||
+        copies.rows[i].ordinal!=inventory.ordinals[row] || copies.rows[i].ordinal!=0 || inventory.modes[row]!=1 ||
+        !inventory.body_ready[row] || copies.rows[i].mutation_kind!=4 { status=false; return false; }
+    let named: SemanticAstFormalNamedCopyGraph=SemanticAstFormalNamedCopyGraphFromRoot(surfaces,slot/3,root);
+    if !named.ok || named.start!=start || named.root!=root || named.consumer!=node || named.element!=child ||
+        named.literal!=copies.rows[i].literal_node { status=false; return false; }
+    let signature: Option<Int> =SemanticAstFunctionSignatureIndexForNode(signatures,copies.rows[i].function_id);
+    if !IsSome(signature) || !SemanticAstRuntimeCallableSignatureRowReady(signatures,UnwrapOption(signature)) ||
+        !SemanticAstFormalElementCopyExactFormal(signatures,surfaces.expression_graph,UnwrapOption(signature),named.receiver) {
+        status=false; return false;
+    }
+    MapSet(seen,key,1); return true;
+}

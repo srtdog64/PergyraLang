@@ -1,0 +1,18 @@
+// Explicit source Clone: nonzero source/Set index.
+// The caller's Array owns its elements, so the owned ArraySet on the formal
+// frees the String the field would share; the field holds a copy instead.
+// Prints second 77.
+struct Row { name: String }
+func Hold(inout items: Array<String>) -> Void {
+    let row = Row { name: Clone(items[1]) };
+    ArraySet(items, 1, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Hold(items);
+}
