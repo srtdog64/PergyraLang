@@ -114,8 +114,14 @@ func InspectBox(accept: Bool) -> Void {
             }
     }
 }
+// A routine can own a fresh return and also forward a second producer.
+// The borrowed branch must not inherit either ownership obligation.
+func MixedRow(mode: Int) -> Result<Row, Failure> {
+    if mode == 3 { return Ok(Row(3, Substring("abc", 1, 2))); }
+    return Select("abc", mode);
+}
 func TakeRow(mode: Int) -> Row {
-    match Select("abc", mode) {
+    match MixedRow(mode) {
         case Ok(row): return row;
         case Err(_): return Row(0, "bad");
     }

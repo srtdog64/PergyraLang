@@ -375,7 +375,10 @@ static const char *returned_buffer(const MIRRoutine *r, const MIRBasicBlock *blo
  * still receive the value without a retirement obligation being executed. */
 static bool propagate_returns(MIRRoutine *r)
 {
-    if (r->produces_string_receipt || !receipt_signature(r)) return false;
+    if (!receipt_signature(r)) return false;
+    /* A producer may still have another edge whose callee was discovered
+     * later. Only publishing a new producer requires another pass. */
+    bool published = r->produces_string_receipt;
     for (size_t b = 0; b < r->block_count; b++) {
         MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable || !block->instruction_count) continue;
@@ -391,9 +394,8 @@ static bool propagate_returns(MIRRoutine *r)
         inst->string_receipt_call = inst->expr0;
         inst->string_receipt_forward = true;
         r->produces_string_receipt = true;
-        if (match) return true;
     }
-    return r->produces_string_receipt;
+    return !published && r->produces_string_receipt;
 }
 
 static const ASTNode *result_call(const ASTNode *expr)
