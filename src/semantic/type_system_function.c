@@ -14,111 +14,105 @@
 Type *
 type_create_function(Type **params, size_t param_count, Type *return_type)
 {
-    Type *t = type_alloc();
-    if (t == NULL)
-        return NULL;
+    char *name = NULL;
+    Type **param_types = NULL;
+    ParamMode *param_modes = NULL;
+    uint32_t *param_escape_summary_masks = NULL;
+    Type *t;
 
-    t->kind = TYPE_KIND_FUNCTION;
     if (return_type == NULL || return_type->name == NULL
-        || (param_count > 0 && params == NULL)) {
-        free(t);
+        || (param_count > 0 && params == NULL)
+        || param_count > SIZE_MAX / sizeof(*param_types)
+        || param_count > SIZE_MAX / sizeof(*param_modes)
+        || param_count > SIZE_MAX / sizeof(*param_escape_summary_masks))
         return NULL;
-    }
 
     /* Name: "(P0, P1) -> R" */
-    size_t name_len = 3; /* "()" + "->" overhead */
+    size_t name_len = 3;
     for (size_t i = 0; i < param_count; i++) {
         size_t param_len;
-        if (params[i] == NULL || params[i]->name == NULL) {
-            free(t);
+        if (params[i] == NULL || params[i]->name == NULL)
             return NULL;
-        }
         param_len = strlen(params[i]->name);
-        if (name_len > SIZE_MAX - param_len - 2) {
-            free(t);
+        if (param_len > SIZE_MAX - 2 || name_len > SIZE_MAX - param_len - 2)
             return NULL;
-        }
         name_len += param_len + 2;
     }
     {
         size_t ret_len = strlen(return_type->name);
         if (name_len > SIZE_MAX - ret_len
-            || name_len + ret_len > SIZE_MAX - 5) {
-            free(t);
+            || name_len + ret_len > SIZE_MAX - 5)
             return NULL;
-        }
         name_len += ret_len + 5;
     }
 
-    t->name = malloc(name_len);
-    if (t->name == NULL) {
-        free(t);
-        return NULL;
-    }
+    /* Stage fallible owned allocations before type_alloc enrolls a Type in
+     * the per-analysis registry. A failed constructor must not leave a freed
+     * Type in that registry for its final destructor to visit. */
+    name = malloc(name_len);
+    if (name == NULL)
+        goto fail;
     {
         size_t offset = 0;
-        t->name[offset++] = '(';
+        name[offset++] = '(';
         for (size_t i = 0; i < param_count; i++) {
             size_t param_len = strlen(params[i]->name);
-            memcpy(t->name + offset, params[i]->name, param_len);
+            memcpy(name + offset, params[i]->name, param_len);
             offset += param_len;
             if (i + 1 < param_count) {
-                t->name[offset++] = ',';
-                t->name[offset++] = ' ';
+                name[offset++] = ',';
+                name[offset++] = ' ';
             }
         }
-        t->name[offset++] = ')';
-        t->name[offset++] = ' ';
-        t->name[offset++] = '-';
-        t->name[offset++] = '>';
-        t->name[offset++] = ' ';
+        name[offset++] = ')';
+        name[offset++] = ' ';
+        name[offset++] = '-';
+        name[offset++] = '>';
+        name[offset++] = ' ';
         {
             size_t ret_len = strlen(return_type->name);
-            memcpy(t->name + offset, return_type->name, ret_len);
+            memcpy(name + offset, return_type->name, ret_len);
             offset += ret_len;
         }
-        t->name[offset] = '\0';
+        name[offset] = '\0';
     }
 
-    t->data.function.return_type  = return_type;
-    t->data.function.param_count  = param_count;
-    t->data.function.effect_mask  = EFFECT_NONE;
+    if (param_count > 0) {
+        param_types = calloc(param_count, sizeof(*param_types));
+        if (param_types == NULL)
+            goto fail;
+        param_modes = calloc(param_count, sizeof(*param_modes));
+        if (param_modes == NULL)
+            goto fail;
+        param_escape_summary_masks =
+            calloc(param_count, sizeof(*param_escape_summary_masks));
+        if (param_escape_summary_masks == NULL)
+            goto fail;
+        memcpy(param_types, params, param_count * sizeof(*param_types));
+    }
+
+    t = type_alloc();
+    if (t == NULL)
+        goto fail;
+    t->kind = TYPE_KIND_FUNCTION;
+    t->name = name;
+    t->data.function.return_type = return_type;
+    t->data.function.param_count = param_count;
+    t->data.function.effect_mask = EFFECT_NONE;
     t->data.function.body_summary_mask = BODY_SUMMARY_NONE;
     t->data.function.has_body_summary_facts = false;
     t->data.function.has_param_escape_summary_facts = false;
-    t->data.function.param_types  = (param_count > 0)
-        ? calloc(param_count, sizeof(Type *))
-        : NULL;
-    if (param_count > 0 && t->data.function.param_types == NULL) {
-        free(t->name);
-        free(t);
-        return NULL;
-    }
-    t->data.function.param_modes  = (param_count > 0)
-        ? calloc(param_count, sizeof(ParamMode))
-        : NULL;
-    if (param_count > 0 && t->data.function.param_modes == NULL) {
-        free(t->data.function.param_types);
-        free(t->name);
-        free(t);
-        return NULL;
-    }
-    t->data.function.param_escape_summary_masks = (param_count > 0)
-        ? calloc(param_count, sizeof(uint32_t))
-        : NULL;
-    if (param_count > 0
-        && t->data.function.param_escape_summary_masks == NULL) {
-        free(t->data.function.param_modes);
-        free(t->data.function.param_types);
-        free(t->name);
-        free(t);
-        return NULL;
-    }
-    if (param_count > 0 && params != NULL) {
-        memcpy(t->data.function.param_types, params,
-               param_count * sizeof(Type *));
-    }
+    t->data.function.param_types = param_types;
+    t->data.function.param_modes = param_modes;
+    t->data.function.param_escape_summary_masks = param_escape_summary_masks;
     return t;
+
+fail:
+    free(param_escape_summary_masks);
+    free(param_modes);
+    free(param_types);
+    free(name);
+    return NULL;
 }
 
 Type *
