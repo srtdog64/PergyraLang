@@ -3030,6 +3030,17 @@ filesystem-directory-walk-test-smoke:
 	PGY_FILESYSTEM_WALK_BACKENDS="$${PGY_FILESYSTEM_WALK_BACKENDS:-$(FILESYSTEM_WALK_BACKENDS)}" \
 	PGY_BIN="$(abspath $(PGY))" "$(BASH)" tests/runtime/filesystem_directory_walk_smoke.sh
 
+# Rooted typed write contract: reuse the native compiler from the same build.
+.PHONY: runtime-typed-write-root-resolution-test-smoke runtime-typed-write-root-resolution-windows-test-smoke
+runtime-typed-write-root-resolution-test-smoke:
+	$(MAKE) $(PGY)
+	PGY_BIN="$(abspath $(PGY))" CC="$(CC)" "$(BASH)" tests/runtime/typed_write_root_resolution_contract_smoke.sh
+
+runtime-typed-write-root-resolution-windows-test-smoke:
+	$(MAKE) $(PGY)
+	@mkdir -p .tmp; work="$$(mktemp -d .tmp/rooted-write-windows.XXXXXX)"; \
+	python3 tests/runtime/typed_write_root_resolution_windows_smoke.py --pgy "$$(cygpath -w "$(abspath $(PGY))")" --cc "$(CC)" --nm nm --work "$$(cygpath -w "$$work/run")" --backend c --link-lib=-lwinpthread --link-lib=-lbcrypt --link-lib=-ladvapi32 --link-lib=-liphlpapi
+
 module-test-smoke:
 	$(MAKE) $(PGY)
 	PGY_BIN="$(abspath $(PGY))" PGY_CC="$(CC)" "$(BASH)" tests/language/module_smoke.sh
