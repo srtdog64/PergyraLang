@@ -1,5 +1,6 @@
 #include "mir_loop_collection_cleanup_shared.h"
 #include "mir_branch_collection_transitions_shared.h"
+#include "mir_resource_runtime_population.h"
 
 static bool uses_value(const MIRInstruction *inst, const char *value)
 {
@@ -283,9 +284,10 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     inst.collection_cleanup_kind = kind;
     inst.collection_cleanup_target = target;
     if (runtime != NULL) {
+        if (!mir_materialize_resource_runtime_row(r, runtime->abi_type_name,
+                "ReleaseStorage", &inst.resource_runtime_fact) ||
+            !inst.resource_runtime_fact.runtime_call_abi_id) return false;
         inst.resource_runtime_fact_present = true;
-        inst.resource_runtime_fact = *runtime;
-        inst.resource_runtime_fact.runtime_call_abi_id = mir_abi_resource_runtime_row_id(runtime);
     }
     char *use = pergyra_strdup(value);
     if (use == NULL || !append_owned_name(&inst.uses, &inst.use_count, &inst.use_capacity, use)) return false;
@@ -349,6 +351,13 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
             ? &r->source_local_types[f - r->collection_ownership_fact_count] : NULL;
         const MIRResourceRuntimeRow *runtime = local != NULL
             ? mir_abi_resource_runtime_row_for_type_name(local->type_name, "ReleaseStorage") : NULL;
+        /* Validation and use analysis can perform another ABI lookup.
+         * Keep this binding's type and shape across those lookups. */
+        MIRResourceRuntimeRow selected;
+        if (runtime) {
+            selected = *runtime;
+            runtime = &selected;
+        }
         if (fact != NULL && !local_array_origin(fact)) continue;
         if (local != NULL && runtime == NULL) continue;
         uint32_t binding = fact != NULL ? fact->binding_syntax_id : local->binding_syntax_id;

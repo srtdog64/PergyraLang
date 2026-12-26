@@ -1,0 +1,16 @@
+struct Entry { text: String; }
+func Observe(first: Bool) -> Bool {
+    var a: HashMap<String, Entry> = MapNew();
+    var b: HashMap<Bool, Entry> = MapNew();
+    MapSet(a, "text", Entry("a"));
+    MapSet(b, true, MapGet(a, "text"));
+    MapRemove(a, "text");
+    let entry: Entry = MapGet(b, true);
+    if first { return entry.text == "a"; }
+    MapSet(b, true, Entry("b"));
+    return entry.text == "a";
+}
+func Main() -> Void {
+    if !Observe(true) || !Observe(false) { Exit(9); }
+    Log("TABLE PASS");
+}

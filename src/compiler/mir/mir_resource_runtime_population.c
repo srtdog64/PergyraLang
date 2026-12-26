@@ -17,7 +17,8 @@ mir_resource_runtime_operation_has_row(const char *operation)
 {
     if (operation == NULL)
         return false;
-    return strcmp(operation, "Claim") == 0
+    return strcmp(operation, "ReleaseStorage") == 0
+        || strcmp(operation, "Claim") == 0
         || strcmp(operation, "Read") == 0
         || strcmp(operation, "Write") == 0
         || strcmp(operation, "Release") == 0

@@ -325,7 +325,7 @@ mir_abi_resource_runtime_row_for_type_name(const char *abi_type_name,
         for (size_t i = 0; i < sizeof(map_releases) / sizeof(map_releases[0]); i++)
             if (strcmp(abi_type_name, map_releases[i].abi_type_name) == 0)
                 return &map_releases[i];
-        return NULL;
+        return mir_abi_map_storage_row(abi_type_name);
     }
 
     if (strncmp(abi_type_name, "Slot<", 5) == 0) {
