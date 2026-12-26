@@ -1,4 +1,5 @@
 #include "mir_loop_collection_cleanup_shared.h"
+#include "mir_branch_collection_transitions_shared.h"
 
 static bool uses_value(const MIRInstruction *inst, const char *value)
 {
@@ -289,6 +290,15 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     return false;
 }
 
+static bool local_array_origin(const MIRCollectionOwnershipFact *fact)
+{
+    return fact->origin == PGY_COLLECTION_ORIGIN_EMPTY_LITERAL ||
+        fact->origin == PGY_COLLECTION_ORIGIN_CALL_RESULT ||
+        fact->origin == PGY_COLLECTION_ORIGIN_OWNED_LITERAL ||
+        (fact->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS &&
+            fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT);
+}
+
 static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
 {
     size_t expected = 0, actual = 0;
@@ -311,12 +321,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
     if (issue && actual != 0) goto invalid;
     bool candidates = false;
     for (size_t f = 0; f < r->collection_ownership_fact_count; f++)
-        candidates |= r->collection_ownership_facts[f].origin ==
-                PGY_COLLECTION_ORIGIN_EMPTY_LITERAL
-            || r->collection_ownership_facts[f].origin ==
-                PGY_COLLECTION_ORIGIN_CALL_RESULT
-            || r->collection_ownership_facts[f].origin ==
-                PGY_COLLECTION_ORIGIN_OWNED_LITERAL;
+        candidates |= local_array_origin(&r->collection_ownership_facts[f]);
     for (size_t l = 0; l < r->source_local_type_count; l++)
         candidates |= mir_abi_resource_runtime_row_for_type_name(
             r->source_local_types[l].type_name, "ReleaseStorage") != NULL;
@@ -336,10 +341,7 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
             ? &r->source_local_types[f - r->collection_ownership_fact_count] : NULL;
         const MIRResourceRuntimeRow *runtime = local != NULL
             ? mir_abi_resource_runtime_row_for_type_name(local->type_name, "ReleaseStorage") : NULL;
-        if (fact != NULL && fact->origin != PGY_COLLECTION_ORIGIN_EMPTY_LITERAL &&
-            fact->origin != PGY_COLLECTION_ORIGIN_CALL_RESULT &&
-            fact->origin != PGY_COLLECTION_ORIGIN_OWNED_LITERAL)
-            continue;
+        if (fact != NULL && !local_array_origin(fact)) continue;
         if (local != NULL && runtime == NULL) continue;
         uint32_t binding = fact != NULL ? fact->binding_syntax_id : local->binding_syntax_id;
         size_t birth = SIZE_MAX;
@@ -347,6 +349,9 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         const char *value = definition != NULL ? definition->result_name : NULL;
         if (value == NULL || birth >= hir->cfg.block_count ||
             !r->blocks[birth].is_reachable) continue;
+        if (fact && fact->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS &&
+            (!mir_checked_stdlib_call(definition->expr0) ||
+             !mir_collection_owned_birth_ready(r, definition, fact))) goto invalid;
         bool scalar_map = runtime != NULL && strcmp(runtime->call_shape, "map_ptr_to_void") == 0;
         if (runtime != NULL) {
             if (definition->abi_type_name == NULL ||
@@ -412,7 +417,8 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
         bool private = runtime != NULL
             ? scalar_private_uses(r, binding, value, local->type_name, region, scalar_map, false)
             : mir_loop_cleanup_private_uses(r, binding, value, region,
-                fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS, &kind);
+                fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS ||
+                fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT, &kind);
         if (runtime != NULL) kind = 3;
         if (private)
             for (size_t q = 0; valid && q < count; q++) {

@@ -101,7 +101,8 @@ bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
             if (arity == 3 && strcmp(name, "MapSet") == 0) return true;
             if (arity == 2 && (strcmp(name, "MapGet") == 0 ||
                 strcmp(name, "MapRemove") == 0)) return true;
-            if (strcmp(name, "MapSize") != 0 && strcmp(name, "MapHas") != 0)
+            if (strcmp(name, "MapSize") != 0 && strcmp(name, "MapHas") != 0 &&
+                strcmp(name, "MapKeys") != 0)
                 return false;
         }
         if (node->call_target_syntax_id != 0)

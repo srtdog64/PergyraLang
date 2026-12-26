@@ -12,7 +12,7 @@ export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
 check() {
     local source=$1 prefix="$work/$(basename "$1" .pgy)" expected=$2
-    printf '%s\n' "$expected" >"$prefix.expected"
+    printf '%s' "$expected" >"$prefix.expected"
     "$pgy" "$source" --native-pipeline --backend=c --emit-c -o "$prefix.c"
     "$pgy" "$source" --native-pipeline --backend=llvm --emit-llvm -o "$prefix.ll"
     opt -passes=forceattrs,verify -force-attribute=sanitize_address -S "$prefix.ll" -o "$prefix.asan.ll"
@@ -23,6 +23,9 @@ check() {
         cmp "$prefix.expected" "$prefix-$backend.out"
     done
 }
-check tests/ownership/local_map_storage.pgy "LOCAL MAP PASS iterations=1000"
-check tests/ownership/local_map_escape.pgy "MAP ESCAPE PASS"
+check tests/ownership/local_map_storage.pgy $'LOCAL MAP PASS iterations=1000\n'
+check tests/ownership/local_map_escape.pgy $'MAP ESCAPE PASS\n'
+for op in push set pop; do
+    check "tests/concept_semantics/hashmap/map_keys_shallow_$op.pgy" ""
+done
 echo "[local-map] C and LLVM output + ASan/UBSan/LSan PASS ($work)"
