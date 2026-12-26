@@ -458,7 +458,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         payload_enum_parameters.cleanup_blocks, payload_enum_parameters.cleanup_parameters,
         payload_enum_parameters.recipes, formal_exit_retirements);
     let members: DirectMirOwnedMemberReplacements = DirectMirOwnedMemberReplacementsFromPlan(plan, definitions, text_storage, local_recipes, release);
-    let result_modes: Array<Int> = DirectMirOwnedArrayStringResultModes(plan, result_recipes, result_parameter_ordinals, release);
+    let result_modes: Array<Int> = DirectMirOwnedTextResultModes(plan, result_recipes, result_parameter_ordinals, release);
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
         plan, transferred, definitions, blocked, text_storage, members.operations, modes, result_modes, release);
     let held_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(

@@ -88,7 +88,7 @@ s17_formal_lane_text_uses	default-c	LEAK	300	50
 s17_formal_lane_text_uses	default-llvm	LEAK	300	50
 s17_formal_lane_text_uses	general-c	LEAK	300	50
 s17_formal_lane_text_uses	general-llvm	LEAK	300	50
-s18_mixed_result_copies	default-c	LEAK	1100	200
-s18_mixed_result_copies	default-llvm	LEAK	1100	200
-s18_mixed_result_copies	general-c	LEAK	1100	200
-s18_mixed_result_copies	general-llvm	LEAK	1100	200
+s18_mixed_result_copies	default-c	CLEAN	0	0
+s18_mixed_result_copies	default-llvm	CLEAN	0	0
+s18_mixed_result_copies	general-c	CLEAN	0	0
+s18_mixed_result_copies	general-llvm	CLEAN	0	0
