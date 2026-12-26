@@ -1,4 +1,5 @@
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_string_result.h"
 
 #include "llvm_mir_block_emit_shared.h"
 
@@ -453,6 +454,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                             vars, var_count, ctx))
                         return;
                     llvm_mir_region_scope_destroy(ctx);
+                    if (!llvm_string_result_exit(ctx, mir_block, val)) return;
                     LLVMBuildRet(ctx->builder, val);
                     emitted_terminator = true;
                 } else {
@@ -484,6 +486,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     return;
                 if (function_ret_type == ctx->type_void) {
                     llvm_mir_region_scope_destroy(ctx);
+                    if (!llvm_string_result_exit(ctx, mir_block, NULL)) return;
                     LLVMBuildRetVoid(ctx->builder);
                 } else {
                     llvm_set_mir_topology_invalid(ctx,
@@ -584,6 +587,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                 LLVMBuildUnreachable(ctx->builder);
             return;
         } else if (mir_block->has_succ_true) {
+            if (!llvm_string_result_exit(ctx, mir_block, NULL)) return;
             if (!llvm_mir_collection_retirements(ctx, mir_block, vars, var_count,
                     mir_block->succ_true, NULL, false)) return;
             if (!llvm_mir_emit_loop_backedge_increment(routine, mir_block, ctx))

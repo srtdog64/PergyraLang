@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "transpiler_context.h"
+#include "../codegen_match_variant_policy.h"
 #include "transpiler_control_flow_emit.h"
 #include "transpiler_defer_emit.h"
 #include "transpiler_func_flow_policy.h"
@@ -218,6 +219,16 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         return false;
     }
     transpiler_region_scope_destroy(ctx);
+    if (block->string_receipt_field) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s.%s.%s;\n", return_expr,
+            pgy_codegen_match_variant_c_payload_field(PGY_MATCH_VARIANT_OK),
+            block->string_receipt_field);
+    }
+    if (block->consumes_string_receipt) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "free(__pgy_read_string);\n");
+    }
     write_indent(ctx);
     if (inst->expr0 != NULL) {
         codebuf_write(ctx->out, "return %s;\n", return_expr);
@@ -279,6 +290,10 @@ transpiler_emit_mir_fallthrough_terminator(const MIRRoutine *mir_routine,
                                            size_t block_reason_cap)
 {
     if (block->has_succ_true) {
+        if (block->consumes_string_receipt) {
+            write_indent(ctx);
+            codebuf_write(ctx->out, "free(__pgy_read_string);\n");
+        }
         if (!transpiler_emit_collection_retirements(ctx, block, block->succ_true, ctx->indent))
             return false;
         transpiler_emit_mir_phi_copies(ctx->out, ctx, ctx->indent,

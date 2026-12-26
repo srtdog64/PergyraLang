@@ -1,0 +1,14 @@
+#ifndef PGY_LLVM_STRING_RESULT_H
+#define PGY_LLVM_STRING_RESULT_H
+#include "llvm_internal.h"
+
+void llvm_string_result_declare(LLVMGenCtx *ctx, const MIRRoutine *routine,
+    LLVMTypeRef ret, LLVMTypeRef *params, unsigned count);
+LLVMValueRef llvm_string_result_body(LLVMGenCtx *ctx, const MIRRoutine *routine,
+    LLVMValueRef public_fn);
+LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, uint32_t id,
+    LLVMValueRef *args, unsigned count);
+bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
+    LLVMValueRef result);
+
+#endif

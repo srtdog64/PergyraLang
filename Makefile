@@ -1354,6 +1354,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_mir_contract.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_signature.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_emit.c \
+                        $(CODEGEN_DIR)/llvm/llvm_string_result.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_region_scope.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_await_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_bind_emit.c \

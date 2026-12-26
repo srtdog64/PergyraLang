@@ -6,6 +6,7 @@
  */
 
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_string_result.h"
 
 #include "llvm_boundary_slot_param.h"
 #include "llvm_internal.h"
@@ -425,7 +426,10 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             fn_name != NULL ? fn_name : "(anonymous)");
         return NULL;
     }
-    LLVMValueRef fn = entry != NULL ? entry->fn : NULL;
+    LLVMValueRef public_fn = entry->fn;
+    LLVMValueRef fn = public_fn;
+    if (fn && routine->produces_string_receipt)
+        fn = llvm_string_result_body(ctx, routine, fn);
     if (fn == NULL)
         return NULL;
     {
@@ -443,6 +447,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     const char *saved_within_zone_name = ctx->current_within_zone_name;
     ASTNode *saved_func_decl = ctx->current_func_decl;
     const MIRRoutine *saved_mir_routine = ctx->current_mir_routine;
+    LLVMValueRef saved_receipt = ctx->string_receipt;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
         llvm_lexical_registry_snapshot(ctx);
@@ -513,6 +518,11 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             ctx, llvm_find_host_decl_in_active_inventory(ctx, owner_name));
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
+    ctx->string_receipt = routine->uses_string_receipt
+        ? LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "string.receipt") : NULL;
+    if (routine->produces_string_receipt)
+        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr),
+            LLVMGetParam(fn, LLVMCountParams(fn) - 1));
     llvm_mir_region_scope_begin(ctx, routine);
     if (ctx->has_error)
         goto restore_state;
@@ -648,12 +658,13 @@ restore_state:
     ctx->current_within_zone_name = saved_within_zone_name;
     ctx->current_func_decl = saved_func_decl;
     ctx->current_mir_routine = saved_mir_routine;
+    ctx->string_receipt = saved_receipt;
     if (saved_bb != NULL)
         LLVMPositionBuilderAtEnd(ctx->builder, saved_bb);
     if (is_method)
         llvm_restore_current_host_decl(ctx, saved_host_decl);
     llvm_mir_debug_stage("emit_func_from_mir:return", routine);
-    return fn;
+    return public_fn;
 }
 
 #endif

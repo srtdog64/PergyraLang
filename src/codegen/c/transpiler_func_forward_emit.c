@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../../common/string_compat.h"
+#include "../../compiler/mir/mir_string_result.h"
 #include "../../semantic/diag_codes.h"
 #include "transpiler_context.h"
 #include "transpiler_decl_lookup.h"
@@ -262,6 +263,11 @@ emit_func_forward_decl_named(ASTNode *node, const char *emitted_name,
                 codebuf_destroy(params_sig);
             return;
         }
+        if (mir_routine && mir_routine->produces_string_receipt)
+            codebuf_write(buf, "static %s " PGY_STRING_RECEIPT_IMPL "(%s%schar **);\n",
+                return_c_type, mir_routine->source_syntax_id,
+                mir_routine->param_count ? params_text : "",
+                mir_routine->param_count ? ", " : "");
         header_decl = pergyra_strdup_printf("%s %s(%s)",
             return_c_type,
             name != NULL ? name : "value",
