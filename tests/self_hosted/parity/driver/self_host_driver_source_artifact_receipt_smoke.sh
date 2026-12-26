@@ -44,6 +44,12 @@ admit adopt "$ARTIFACT_C" "$RECEIPT" || fail "exact source artifact was refused 
 admit reemit "$ARTIFACT_C" "$RECEIPT" || fail "exact source artifact was refused for reemit"
 admit "" "" "" || fail "an ordinary build without an artifact was refused"
 
+sed 's/^schema=.*/schema=pgy.selfhost.driver-source-artifact.v1/' "$RECEIPT" >"${RECEIPT}.seed"
+require_refused "a pre-MIR source receipt" adopt "$ARTIFACT_C" "${RECEIPT}.seed"
+if PGY_SELFHOST_FIXED_POINT_DRIVER_BIN="$ARTIFACT_C" admit adopt "$ARTIFACT_C" "$RECEIPT"; then
+    fail "a partial fixed-point input beside a source artifact was admitted"
+fi
+
 # A host whose sha256sum marks binary reads ('*', as MSYS2 does) reads the
 # same source graph.
 SHIM_DIR="$BUILD_DIR/msys-sha256sum"

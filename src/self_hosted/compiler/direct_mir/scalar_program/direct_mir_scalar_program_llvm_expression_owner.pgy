@@ -15,7 +15,7 @@ import "direct_mir_scalar_program_llvm_array_bool_empty_literal_expression_owner
 import "direct_mir_scalar_program_llvm_short_circuit_owner.pgy";
 import "direct_mir_scalar_program_llvm_numeric_cast_expression_owner.pgy";
 import "../direct_mir_identity_cell_projection_owner.pgy";
-import "direct_mir_scalar_program_llvm_logical_record_array_literal_expression_owner.pgy";
+import "direct_mir_scalar_program_llvm_logical_record_array_construction_owner.pgy";
 import "direct_mir_scalar_program_llvm_external_runtime_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_array_readonly_ref_owner.pgy";
 import "direct_mir_scalar_program_llvm_logical_record_readonly_ref_member_argument_owner.pgy";
@@ -287,14 +287,14 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                 return DirectMirScalarProgramLlvmExpression(false, "", "", "");
             }
             value = empty_bool.value;
-        } else if kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
-            let empty_record_array: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmLogicalRecordArrayLiteralExpressionAt(
-                kind, result, expressions.node_types[node], arguments, logical_record, target);
-            if !empty_record_array.matched || !empty_record_array.valid {
+        } else if DirectMirRecordArrayConstructionKind(kind) {
+            let record_array: DirectMirScalarProgramLlvmStringExpression = DirectMirLlvmRecordArrayConstruction(
+                kind, result, expressions.node_types[node], left, arguments, logical_record, target);
+            if !record_array.matched || !record_array.valid {
                 return DirectMirScalarProgramLlvmExpression(false, "", "", "");
             }
-            node_instructions = empty_record_array.instructions;
-            value = empty_record_array.value;
+            node_instructions = record_array.instructions;
+            value = record_array.value;
         } else {
             let match_value: DirectMirScalarProgramLlvmMatchExpression =
                 DirectMirScalarProgramLlvmMatchExpressionAt(

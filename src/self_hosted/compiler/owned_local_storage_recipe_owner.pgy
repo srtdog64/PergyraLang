@@ -1,0 +1,87 @@
+// Only a definition can grant an exit recipe for a local. Its caller
+// withholds transferred fields after this check and before publishing it.
+import "owned_storage_result_recipe_owner.pgy";
+import "owned_map_keys_local_owner.pgy";
+import "owned_storage_holder_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+
+func DirectMirOwnedLocalDefinitionRecipe(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, local_row: Int, operation: Int, graph: Int,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
+    ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>,
+    ref holders: DirectMirOwnedHolders, inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    var local_origins: Array<Int> = []; var frames: Array<Int> = [];
+    var recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+        result_parameter_ordinals, moved_formals, routine, root, false, 0, frames, local_origins, release);
+    if recipe >= 0 { return recipe; }
+    if definitions[local_row] == operation {
+        if !holders.written[local_row] && !holders.deep[local_row] {
+            recipe = DirectMirOwnedLocalCopyFields(plan, routine, operation, graph, definitions, blocked,
+                result_recipes, result_parameter_ordinals, moved_formals, release);
+            if recipe >= 0 { return recipe; }
+        }
+        let mode: Int = DirectMirOwnedMapKeysLocalRecipeMode(plan, local_row, operation, graph);
+        if mode > 0 {
+            let no_children: Array<Int> = [];
+            return DirectMirOwnedStorageReleaseAppend(release, mode, plan.local_types[local_row], no_children);
+        }
+    }
+    if plan.local_types[local_row] == CompilerAbiLayoutStringTypeName() {
+        let held: Int = DirectMirScalarProgramStringFormalAllocatorOrdinal(plan, root, routine);
+        if held >= 0 { return DirectMirOwnedStorageReleaseAppendAllocatorText(release, held); }
+    }
+    return recipe;
+}
+
+// A local record may combine an independent record copy with a borrowed
+// field of another live local. Only the independent fields retire here.
+// No source transfer is published and this partial recipe cannot be returned.
+func DirectMirOwnedLocalCopyFields(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int, graph: Int,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
+    ref result_parameters: Array<Int>, ref moved_formals: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordConstructor() { return -1; }
+    let type_name: String = plan.program.expressions.node_types[root];
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    if !args.valid || DirectMirOwnedLocalStorageMode(plan, type_name, 0) != 4 { return -1; }
+    var fields: Array<Int> = [];
+    var origins: Array<Int> = []; var frames: Array<Int> = [];
+    var copied: Bool = false; var borrowed: Bool = false;
+    var field: Int = 0;
+    while field < args.count {
+        let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+        let kind: Int = plan.program.expressions.node_kinds[child];
+        var recipe: Int = -1;
+        if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+            let base: Int = plan.program.expressions.node_lefts[child];
+            if base < 0 || plan.program.expressions.node_kinds[base] != DirectMirScalarProgramExprLocal() { return -1; }
+            let source: Int = plan.program.expressions.node_local_rows[base];
+            if source < 0 || definitions[source] < 0 || definitions[source] >= operation { return -1; }
+            borrowed = true;
+        } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
+            // With follow_locals disabled, reject any named input even under
+            // a nested constructor. The detached copy must stand on its own.
+            let parts: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, child);
+            var part: Int = 0;
+            var detached: Bool = false;
+            while parts.valid && part < parts.count {
+                let node: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, parts, part);
+                let value: Int = plan.program.expressions.node_kinds[node];
+                if value == DirectMirScalarProgramExprLogicalRecordArrayClone() { detached = true; }
+                else if value != DirectMirScalarProgramExprArrayClone() &&
+                    !DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[node]) { return -1; }
+                part = part + 1;
+            }
+            if !detached { return -1; }
+            recipe = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
+                result_parameters, moved_formals, routine, child, false, 0, frames, origins, release);
+            if recipe < 0 { return -1; }
+            copied = true;
+        } else if !DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[child]) { return -1; }
+        ArrayPush(fields, recipe);
+        field = field + 1;
+    }
+    if !copied || !borrowed { return -1; }
+    return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, fields);
+}

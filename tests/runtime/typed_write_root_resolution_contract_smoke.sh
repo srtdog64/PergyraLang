@@ -67,7 +67,8 @@ PY
 }
 
 run_abi() {
-    local link="$1" mode="$2" file="$3" ordinal="$4" base="$WORK_ABS/$link.$mode"
+    local link="$1" mode="$2" file="$3" ordinal="$4"
+    local base="$WORK_ABS/$link.$mode"
     seed "$base"
     local -a env_args=(-u PGY_IO_ROOT -u PGY_IO_ALLOW_ABSOLUTE)
     if [[ "$mode" == absent ]]; then env_args+=("PGY_IO_ROOT=$base/absent");

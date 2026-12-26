@@ -1,10 +1,13 @@
 // C invocation of a record-array operation on the admitted array lvalue.
+import "../../owned_local_lifetime_emission_owner.pgy";
+import "../../owned_local_record_array_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
 
 func DirectMirScalarProgramCLogicalRecordArrayMutation(
-    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, op: Int,
     ref mutation_target: DirectMirScalarProgramLogicalRecordArrayMutationTargetFact,
     storage: String,
     index: String, value: String,
@@ -15,7 +18,7 @@ func DirectMirScalarProgramCLogicalRecordArrayMutation(
     }
     let projected: DirectMirScalarProgramLogicalRecordArrayTarget =
         DirectMirScalarProgramLogicalRecordArrayTargetFromType(
-            logical_record, mutation_target.array_type, target);
+            plan.program.logical_record, mutation_target.array_type, target);
     if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(
             projected, CompilerTargetCpuCProjection()) {
         Die("direct MIR C logical-record Array mutation type is invalid");
@@ -23,11 +26,19 @@ func DirectMirScalarProgramCLogicalRecordArrayMutation(
     let row: Int = projected.record_row;
     if index != "" {
         // C call operands do not guarantee the language's index-first order.
+        let child: Int = DirectMirOwnedRecordArrayReplacement(plan, op, projected.element_type,
+            lifetime.local_modes, lifetime.local_recipes, lifetime.release);
+        var write: String = "        pgy_scalar_logical_record_array_set_${row}(&${storage}, pgy_index, pgy_value);\n";
+        if child >= 0 {
+            let address: String = DirectMirScalarProgramCLogicalRecordArrayAddressFn(row);
+            write = "        ${projected.c_element_type} *pgy_slot = ${address}(${storage}, pgy_index);\n" +
+                DirectMirOwnedLocalCRelease(plan, lifetime.release, child, "(*pgy_slot)", "") +
+                "        *pgy_slot = pgy_value;\n";
+        }
         return "    {\n" +
             "        ${projected.c_length_type} pgy_index = (${index});\n" +
             "        ${projected.c_element_type} pgy_value = ${value};\n" +
-            "        pgy_scalar_logical_record_array_set_${row}(&${storage}, pgy_index, pgy_value);\n" +
-            "    }\n";
+            write + "    }\n";
     }
     return "    pgy_scalar_logical_record_array_push_${row}(&${storage}, ${value});\n";
 }

@@ -15,36 +15,27 @@ import "declaration_zone_authority_projection_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
 func EmitDeclFields(
-    json: String, json_extent: Int,
-    decl_start: Int,
-    decl_end: Int,
-    owner_name: String,
-    nominal_kind: String,
+    ref fields: MirProgramDeclarationFieldIdentityIndex, declaration: Int,
     inout storage_rows: Array<String>,
     inout slot_rows: Array<String>,
     inout subject_slot_names: Array<String>
 ) -> Int {
-    var subject_slot_count: Int = 0;
-    var fields_bounds: Array<Int> = [0, 0];
-    if !MirObjectArrayBoundsAtBounds(
-        json, json_extent, decl_start, decl_end, "fields", fields_bounds
-    ) {
-        return 0;
+    if !fields.valid || declaration < 0 || declaration >= ArrayLength(fields.declaration_names) {
+        MirLowerFailClosed("declaration field inventory is missing");
     }
-    var field_bounds: Array<Int> = [0, 0];
-    var cursor: Int = fields_bounds[0] + 1;
-    while JsonArrayNextObjectBounds(json, json_extent, cursor, fields_bounds[1], field_bounds) {
-        let fname: String = MirObjectStringFactAtBounds(json, json_extent, field_bounds[0], field_bounds[1], "name");
-        if StringLength(fname) == 0 {
-            MirLowerFailClosed(Concat("malformed field name fact: ", owner_name));
+    let owner_name: String = fields.declaration_names[declaration];
+    let nominal_kind: String = fields.declaration_nominal_kinds[declaration];
+    var subject_slot_count: Int = 0;
+    var cursor: Int = MirProgramDeclarationFieldStart(fields, declaration);
+    while cursor < ArrayLength(fields.field_owner_indices) && fields.field_owner_indices[cursor] == declaration {
+        let fname: String = fields.field_names[cursor];
+        let ftype: String = fields.field_type_names[cursor];
+        let field_kind: String = fields.field_kinds[cursor];
+        let spelling: String = fields.field_defaults[cursor];
+        if spelling != "" && (field_kind != NominalFieldKindSharedField() ||
+            StringContains(spelling, "\n") || StringContains(spelling, "\r")) {
+            MirLowerFailClosed("invalid declaration default on ${owner_name}.${fname}");
         }
-        let ftype: String = MirObjectStringFactAtBounds(json, json_extent, field_bounds[0], field_bounds[1], "type");
-        if StringLength(ftype) == 0 {
-            MirLowerFailClosed(Concat("field is missing type fact: ", fname));
-        }
-        let field_kind: String = MirObjectStringFactAtBounds(
-            json, json_extent, field_bounds[0], field_bounds[1], "field_kind"
-        );
         if !NominalFieldKindAllowedForDeclaration(nominal_kind, field_kind) {
             MirLowerFailClosed(Concat(
                 "field kind is invalid for nominal declaration: ",
@@ -73,13 +64,11 @@ func EmitDeclFields(
                     "field kind has no canonical AST projection: ", field_kind
                 ));
             }
-            ArrayPush(slot_rows, Concat(
-                "    ", Concat(label, Concat(
-                    ": ", Concat(fname, Concat(": ", Concat(ftype, "\n")))
-                ))
-            ));
+            var line: String = "    ${label}: ${fname}: ${ftype}";
+            if spelling != "" { line = Concat(line, Concat(" = ", spelling)); }
+            ArrayPush(slot_rows, Concat(line, "\n"));
         }
-        cursor = field_bounds[1];
+        cursor = cursor + 1;
     }
     return subject_slot_count;
 }
@@ -346,7 +335,7 @@ func MirCanonicalDeclarationPhase(kind: String) -> Int {
 func EmitCanonicalNominalDecl(
     ref declarations: MirProgramDeclarationIndex,
     ref routines: MirProgramRoutineIndex,
-    decl_start: Int, decl_end: Int, kind: String, name: String,
+    row: Int, decl_start: Int, decl_end: Int, kind: String, name: String,
     observe_pressure: Bool,
     inout expression_order: MirStructuredExpressionEmissionOrder,
     inout abi_validation: MirAbiLayoutValidationSession
@@ -358,7 +347,7 @@ func EmitCanonicalNominalDecl(
         var slot_rows: Array<String> = [];
         var subject_slot_names: Array<String> = [];
         let subject_slot_count: Int = EmitDeclFields(
-            routines.source_json, routines.source_json_extent, decl_start, decl_end, name, "struct",
+            declarations.field_identities, row,
             storage_rows, slot_rows, subject_slot_names
         );
         if observe_pressure {
@@ -418,7 +407,7 @@ func EmitCanonicalNominalDecl(
     var slot_rows: Array<String> = [];
     var subject_slot_names: Array<String> = [];
     let subject_slot_count: Int = EmitDeclFields(
-        routines.source_json, routines.source_json_extent, decl_start, decl_end, name, nominal_kind,
+        declarations.field_identities, row,
         storage_rows, slot_rows, subject_slot_names
     );
     if observe_pressure {
@@ -470,7 +459,7 @@ func EmitCanonicalNominalDecl(
 func EmitCanonicalDeclRow(
     ref declarations: MirProgramDeclarationIndex,
     ref routines: MirProgramRoutineIndex,
-    decl_start: Int, decl_end: Int, kind: String, name: String,
+    row: Int, decl_start: Int, decl_end: Int, kind: String, name: String,
     observe_pressure: Bool,
     inout expression_order: MirStructuredExpressionEmissionOrder,
     inout abi_validation: MirAbiLayoutValidationSession
@@ -478,7 +467,7 @@ func EmitCanonicalDeclRow(
     if MirCanonicalDeclarationPhase(kind) == 0 || kind == "party" ||
         kind == "relation" || kind == "effect" {
         return EmitCanonicalNominalDecl(
-            declarations, routines, decl_start, decl_end, kind, name,
+            declarations, routines, row, decl_start, decl_end, kind, name,
             observe_pressure, expression_order, abi_validation
         );
     }
@@ -574,7 +563,7 @@ func EmitStructDecls(
                     ));
                 }
                 let decl_text: String = EmitCanonicalDeclRow(
-                    routines.declarations, routines, decl_start, decl_end,
+                    routines.declarations, routines, row, decl_start, decl_end,
                     kind, name, observe_pressure,
                     expression_order, abi_validation
                 );

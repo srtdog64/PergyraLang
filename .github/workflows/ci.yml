@@ -338,68 +338,18 @@ jobs:
           name: backend-compare-linux-toolchain
           path: bin
 
-      - name: Download the exact codegen seed
-        uses: actions/download-artifact@v4
-        with:
-          name: self-host-codegen-linux-seed
-          path: .tmp/self_hosted/codegen/bootstrap
-
-      - name: Admit the exact compiler pair and codegen seed
+      - name: Test the installed fixed-point driver on both source routes
+        env:
+          PGY_SELF_HOST_COMPILER_ADMITTED: '1'
         run: |
           chmod +x bin/pgy bin/pgy-self-driver
-          chmod +x .tmp/self_hosted/codegen/bootstrap/gen2.exe
-          test -s bin/pgy-self-driver.machine-layer-manifest.json
-          test -s .tmp/self_hosted/codegen/bootstrap/gen2.c
-          test -s .tmp/self_hosted/codegen/bootstrap/codegen-seed.output.receipt
-          test -s .tmp/self_hosted/codegen/bootstrap/codegen-seed.prebuild.key
-
-      - name: Run the seed side of the self-host fixed point and policy-corpus census
-        # Reuse one fixed-point build. A second bootstrap job duplicates the
-        # compiler-scale text artifacts and can exceed the runner memory budget.
-        # The native oracle runs in self-host-native-oracle-linux and the
-        # comparisons in self-host-fixed-point-join-linux
-        # (docs/truth/decisions/2026-11-11_native_oracle_emission_runs_in_its_own_job.md).
-        env:
-          PGY_SELFHOST_CODEGEN_SEED_MODE: prebuilt
-          # A producer gets 14 GiB; the 16 GiB job retains harness/OS headroom.
-          PGY_SELFHOST_FULL_MIR_BULKHEAD: '1'
-        run: |
-          python3 tests/self_hosted/parity/mir/full_mir_phase_process_smoke.py
-          PGY_SELFHOST_DRIVER_BOOTSTRAP_PART=seed \
-          PGY_SELFHOST_PROFILE_REQUIRE_RESOURCE=1 \
-          PGY_SELFHOST_FIXED_POINT_PROFILE_RECEIPT="$PWD/.tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt" \
-          PGY_SELFHOST_FIXED_POINT_DRIVER_C="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen2.c" \
-          PGY_SELFHOST_FIXED_POINT_DRIVER_GEN3_C="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen3.c" \
-          PGY_SELFHOST_FIXED_POINT_DRIVER_BIN="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen2.exe" \
-          PGY_SELFHOST_FIXED_POINT_DRIVER_RECEIPT="$PWD/.tmp/self_hosted/driver/bootstrap/driver_gen2.fixed-point.receipt" \
-          make self-host-driver-bootstrap-full-test-smoke \
-            self-host-intent-program-execution-test-smoke \
+          bash tests/self_hosted/parity/driver/installed_driver_source_scale.sh
+          make self-host-intent-program-execution-test-smoke \
             self-host-intent-program-mir-refusal-test-smoke \
             self-host-driver-source-c-execution-action-test-smoke \
             self-host-installed-driver-cli-mode-test-smoke
           PGY_BIN="$PWD/bin/pgy" PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver" \
             bash tests/self_hosted/parity/direct_mir/direct_mir_record_field_array_abi_owner.sh
-
-      - name: Hand the seed side to the fixed-point join
-        uses: actions/upload-artifact@v4
-        with:
-          name: self-host-fixed-point-seed-part
-          path: |
-            .tmp/self_hosted/driver/bootstrap/driver_seed.c
-            .tmp/self_hosted/driver/bootstrap/driver_seed.exe
-            .tmp/self_hosted/driver/bootstrap/sample_self.c
-            .tmp/self_hosted/driver/bootstrap/bounded_seed.mir.json
-            .tmp/self_hosted/driver/bootstrap/bounded_seed.c
-            .tmp/self_hosted/driver/bootstrap/driver_source.mir.json
-            .tmp/self_hosted/driver/bootstrap/driver_gen2.c
-            .tmp/self_hosted/driver/bootstrap/driver_gen3.c
-            .tmp/self_hosted/driver/bootstrap/driver_gen2.exe
-            .tmp/self_hosted/driver/bootstrap/driver_gen2.fixed-point.receipt
-            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.seed.phases
-            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.seed.stages
-            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.full_mir_seed.process.json
-          if-no-files-found: error
-          retention-days: 1
 
   self-host-native-oracle-linux:
     # The native oracle emission of the canonical driver, beside the seed
@@ -588,7 +538,7 @@ jobs:
           printf 'Acquire::Retries "3";\nAcquire::ForceIPv4 "true";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
             | sudo tee /etc/apt/apt.conf.d/99-pgy-ci-hardening >/dev/null
           sudo apt-get update
-          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev
+          sudo apt-get install -y gcc make llvm-dev llvm libomp-dev time
 
       - name: Download the exact native seed compiler
         uses: actions/download-artifact@v4
@@ -614,12 +564,44 @@ jobs:
           test -s .tmp/self_hosted/codegen/bootstrap/codegen-seed.prebuild.key
           bash tests/self_hosted/parity/codegen/codegen_bootstrap.sh
 
-      - name: Build the installed backend-compare driver once
+      # Build the seed side once. The other jobs consume this exact installed
+      # driver and the join compares its seed artifacts with the native oracle.
+      - name: Build and install the receipt-bound general MIR driver
         env:
           PGY_BIN: ${{ github.workspace }}/bin/pgy
           PGY_SELF_DRIVER_BIN: ${{ github.workspace }}/bin/pgy-self-driver
           PGY_SELFHOST_CC: gcc
-        run: bash tests/self_hosted/parity/driver/self_host_compiler_build.sh
+          PGY_SELFHOST_PROFILE_REQUIRE_RESOURCE: '1'
+          PGY_SELFHOST_FULL_MIR_BULKHEAD: '1'
+          PGY_SELFHOST_DRIVER_BUILD_DIR: ${{ github.workspace }}/.tmp/self_hosted/driver/bootstrap
+        run: |
+          python3 tests/self_hosted/parity/mir/full_mir_phase_process_smoke.py
+          bash tests/self_hosted/parity/driver/self_host_driver_fixed_point_receipt_smoke.sh
+          bash tests/self_hosted/parity/driver/self_host_driver_source_artifact_receipt_smoke.sh
+          bash tests/self_hosted/parity/driver/self_host_compiler_build.sh
+          cmp bin/pgy-self-driver .tmp/self_hosted/driver/bootstrap/driver_gen2.exe
+          cmp .tmp/self_hosted/compiler/bootstrap/driver.c .tmp/self_hosted/driver/bootstrap/driver_gen3.c
+
+      - name: Hand the seed side to the fixed-point join
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-host-fixed-point-seed-part
+          path: |
+            .tmp/self_hosted/driver/bootstrap/driver_seed.c
+            .tmp/self_hosted/driver/bootstrap/driver_seed.exe
+            .tmp/self_hosted/driver/bootstrap/sample_self.c
+            .tmp/self_hosted/driver/bootstrap/bounded_seed.mir.json
+            .tmp/self_hosted/driver/bootstrap/bounded_seed.c
+            .tmp/self_hosted/driver/bootstrap/driver_source.mir.json
+            .tmp/self_hosted/driver/bootstrap/driver_gen2.c
+            .tmp/self_hosted/driver/bootstrap/driver_gen3.c
+            .tmp/self_hosted/driver/bootstrap/driver_gen2.exe
+            .tmp/self_hosted/driver/bootstrap/driver_gen2.fixed-point.receipt
+            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.seed.phases
+            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.seed.stages
+            .tmp/self_hosted/driver/bootstrap/driver.fixed-point.profile.receipt.full_mir_seed.process.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Verify source-only scalar authority
         env:

@@ -119,6 +119,19 @@ def main():
         records[label] = {"status": result.returncode,
                           "stdout_sha": sha(result.stdout), "stderr_sha": sha(result.stderr)}
         save()
+        if result.returncode != 0:
+            print("[rooted-write-windows] failing " + label + " rc=" +
+                  str(result.returncode) + " argv=" + json.dumps(argv),
+                  file=sys.stderr, flush=True)
+            for stream, raw in (("stdout", result.stdout), ("stderr", result.stderr)):
+                limit = 24 * 1024
+                print(stream + " bytes=" + str(len(raw)) + " sha256=" + sha(raw),
+                      file=sys.stderr, flush=True)
+                shown = raw if len(raw) <= limit else (
+                    raw[:limit // 2] + b"\n[... diagnostic truncated ...]\n" +
+                    raw[-limit // 2:])
+                print(shown.decode("utf-8", errors="backslashreplace"),
+                      file=sys.stderr, flush=True)
         need(result.returncode == 0, "nonzero: " + label)
         return result.stdout, result.stderr
     def run_env(root, mode):

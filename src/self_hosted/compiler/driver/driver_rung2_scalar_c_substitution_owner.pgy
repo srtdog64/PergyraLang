@@ -4,13 +4,12 @@
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 import "../direct_mir/direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_route_owner.pgy";
+import "../direct_mir/scalar_program/direct_mir_scalar_program_local_storage_demand_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 
-// Whether a routine declares a Channel<T> local. The round trip writes MIR
-// text back to an AST and has no channel operation there.
 func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
     // The type's text comes first, so other programs build no routine facts.
     if !StringContains(admitted.routines.source_json, "Channel<") { return false; }
@@ -27,8 +26,6 @@ func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonIn
     return false;
 }
 
-// Whether the program runs the arms of a `parallel` block, which has no form
-// in the round trip either.
 func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
     return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"");
 }
@@ -36,7 +33,6 @@ func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput
 func DriverRung2ScalarCSubstitutionEmitClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput, target: CompilerTargetProjectionFact
 ) -> Option<CompilerEmissionArtifact> {
-    // The C substitution has no typed refusal consumer: a refusal ends it.
     let emission: CompilerEmissionOutcome =
         CompileAdmittedDirectMirForTargetObserved(admitted, target, false);
     var artifact: Option<CompilerEmissionArtifact> = None;
@@ -51,14 +47,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     target: CompilerTargetProjectionFact
 ) -> Option<CompilerEmissionArtifact> {
-    // A claim never retries, so it must not be wider than what the route
-    // emits. Program route admission reads signatures and types, not every
-    // statement and expression, and routine control-flow claims do not prove
-    // the program route: neither alone is a reason to claim. Programs with
-    // declarations keep the round-trip owner until the general route admits
-    // the programs it still refuses among them; the round trip rebuilds their
-    // cleanup from the AST and drops the MIR ownership facts. A program with a
-    // channel or a parallel run has this owner alone.
+    // An admitted lifetime must reach GraphPlan without an AST round trip.
     if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) ||
         !JsonArrayObjectFactTableReady(admitted.document.declarations) { return None; }
     // Only the current-source sidecar can issue this scoped claim. The shared
@@ -68,9 +57,13 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         if projection_scope.valid{return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);}
     }
     let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted);
-    if !route_required && JsonArrayObjectFactCount(admitted.document.declarations) != 0 { return None; }
-    var identity_required: Bool = false;
-    var ownership_required: Bool = false;
+    if route_required { return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target); }
+    let declared: Bool = JsonArrayObjectFactCount(admitted.document.declarations) != 0;
+    var local_storage: Bool = IsSome(admitted.current_returned_formal) &&
+        DirectMirScalarStorageDeclarationsReady(admitted.domain_runtime_admission.declarations);
+    if declared && !local_storage { return None; }
+    var identity_required: Bool = false; var ownership_required: Bool = false;
+    var storage_required: Bool = false;
     var every_routine_claimed: Bool = true;
     var destructure_temporary: Bool = false;
     var row: Int = 0;
@@ -78,29 +71,30 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, row);
         let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactAt(
             admitted.routines, row, MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines, row, 0));
-        if !DirectMirScalarControlFlowRoutineRouteClaimed(
+        if local_storage {
+            let demand: Int = DirectMirScalarLocalStorageDemand(admitted, signature, index);
+            if demand < 0 { local_storage = false; }
+            if demand > 0 { storage_required = true; }
+        }
+        if declared && !local_storage { return None; }
+        if !declared && !DirectMirScalarControlFlowRoutineRouteClaimed(
                 admitted, signature, index) {
             every_routine_claimed = false;
         }
-        if DirectMirScalarCfgWireLocalRefsRouteIdentityRequired(
+        if !declared && DirectMirScalarCfgWireLocalRefsRouteIdentityRequired(
                 admitted, index, signature.parameters.names) {
             identity_required = true;
         }
-        // Collection ownership has one direct consumer. Falling through here
-        // would reconstruct cleanup from the AST and discard the MIR fact.
-        if ArrayLength(index.collection_ownership_facts.binding_syntax_ids) > 0 {
+        if !declared && ArrayLength(index.collection_ownership_facts.binding_syntax_ids) > 0 {
             ownership_required = true;
         }
-        // Raw MIR carries a destructure temporary on its row, where canonical
-        // MIR carries the same ownership fact on the temporary's definition.
-        if DirectMirScalarCfgRoutineDestructureTemporary(admitted.routines, index) {
+        if !declared && DirectMirScalarCfgRoutineDestructureTemporary(admitted.routines, index) {
             destructure_temporary = true;
         }
         row = row + 1;
     }
-    // Primitive local types alone do not prove every expression is in scalar
-    // GraphPlan (for example Log(1.5) has no source-local Float row).
-    if !route_required && !ownership_required && (!(identity_required || destructure_temporary) || !every_routine_claimed) {
+    if !(local_storage && storage_required) && !ownership_required &&
+        (!(identity_required || destructure_temporary) || !every_routine_claimed) {
         return None;
     }
     return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);

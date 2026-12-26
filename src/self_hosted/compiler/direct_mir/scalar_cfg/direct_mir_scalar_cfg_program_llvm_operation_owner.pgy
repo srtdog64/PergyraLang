@@ -66,7 +66,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
     let expression_row: Int = plan.program.operation_expression_rows[operation];
     if DirectMirScalarProgramArrayPopKind(kind) {
         return DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, "", "", "", array_string_projection,
+            plan, lifetime, routine, operation, "", "", "", array_string_projection,
             runtime, target);
     }
     if DirectMirScalarProgramArraySetKind(kind) {
@@ -92,7 +92,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
         }
         let output: String = Concat(index.instructions, value.instructions);
         return Concat(output, DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, index.value, value.value, value.type_name,
+            plan, lifetime, routine, operation, index.value, value.value, value.type_name,
             array_string_projection, runtime, target));
     }
     let expression: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
@@ -130,7 +130,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
     }
     if DirectMirScalarProgramArrayPushKind(kind) {
         return Concat(output, DirectMirScalarProgramLlvmArrayMutation(
-            plan, routine, operation, "", expression.value, expression.type_name,
+            plan, lifetime, routine, operation, "", expression.value, expression.type_name,
             array_string_projection, runtime, target));
     }
     if kind == DirectMirScalarCfgOpExpressionDefinition() {

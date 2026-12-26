@@ -1,42 +1,40 @@
 # Collection field cleanup · 2026-12-26 KST
 
-The [collection lane](../lanes/collection_field_cleanup.md) verified
-`fe1169f82` locally on the compiler from `9b3375d6a`.
-[Run, commands and limits](../evidence/2026-12-26_ownership_review.md).
-[Published CI](main.md) and [the integration blocker](blocker.md) are
-tracked separately.
+The [collection lane](../lanes/collection_field_cleanup.md) tested
+`2150c54c5ddff6ba15ea5aadb4611ae3bb0cc946` in a separate Linux tree.
+The publication worktree was clean at that revision. This update adds
+only this page and the [run record](../evidence/2026-12-26_c_parity_record_array.md).
+The main checkout's local work is separate.
 
-## What the gates now prove
+## What changed
 
-The [Stage 1 gate](../../../tests/backend/algorithm_ownership_lsan_gate.py)
-checks the handoff from `SemanticAstFormalElementCopyPlanPublish` through
-MIR to the captured constructor argument and the next owned replacement.
-An explicit `Clone` has its own control. The [stress judge](../../../tests/self_hosted/parity/ownership/ownership_cleanup_stress_verdict.py)
-protects prior borrow refusals and per-route leak limits, including when
-rewriting the baseline. A passing comparison still allows existing leaks.
+- [Default C](../../../tests/self_hosted/parity/direct_mir/default_route_native_runtime_parity_owner.sh)
+  now matches native output and exits normally for both regressions.
+  The party constructor uses the declared shared default. The receiver
+  clones its zero-initialized prefix as empty text. Both examples still
+  stop in the LLVM driver before emission.
+- [s05](../../../tests/cases/ownership_cleanup_stress/programs/s05_record_array.pgy)
+  now releases the old record on replacement and the remaining elements
+  and outer array at exit. The [lifetime owner](../../../src/self_hosted/compiler/owned_local_record_array_owner.pgy)
+  checks every insertion and follows read-only uses into value calls and
+  iteration bindings. Borrowed inputs and escaping fields stay unproved.
+- The [stress baseline](../../../tests/cases/ownership_cleanup_stress/baseline.tsv)
+  requires zero leakage on all four s05 routes. Nine of 19 admitted
+  programs per route were leak-free. All four required borrow errors
+  still occurred. The remaining ten programs leaked 248,347 bytes
+  in 15,635 allocations per route.
 
-## Next implementation after the scale check
+## What remains open
 
-1. **Preserve cleanup on source C.** Start with the [written copy](../../../tests/self_hosted/parity/fixture/formal_element_copy_stage1/explicit.pgy)
-   in `CompileSourceToCVerified`. Trace the admitted ownership facts through
-   `DriverRung2ScalarCSubstitutionIfClaimed` to general C emission.
-   Cover declarations and unclaimed programs before removing their
-   MIR to AST round trip. Inventory all refusals on the same native corpus
-   before changing admission. Keep the distinction between zero and one
-   compiler copy. Never add a route keyed on this source or shape.
-2. **Check the full handoff.** The caller keeps the array after writeback.
-   Retire the replaced element once, keep the captured text through its
-   last read and release the final elements and storage at the owner exit.
-   Require native output and zero leaks on all five self-host routes
-   for the pair, then promote the written copy to the strict gate.
-   Recheck the 13 differing C pairs and preserve every prior admission.
-3. **Separate the remaining failures.** [s14](../../../tests/cases/ownership_cleanup_stress/programs/s14_shared_parts_clone.pgy)
-   needs record-element layout and independent nested copies before its
-   cleanup can be measured. For [s18](../../../tests/cases/ownership_cleanup_stress/programs/s18_mixed_result_copies.pgy)
-   follow [String result ownership](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
-   from the returned value to each insertion. Source binding 0 alone
-   gives no permission to retire an element.
+1. Verify the published installation against the [prior comparison](../evidence/2026-12-26_installed_driver_ownership.md#default-driver-comparison).
+   The two LLVM refusals identify separate missing facts in the general
+   emitter. Track the Speaker definition projection and the receiver's
+   let-expression root mapping. Keep the runtime comparison on both.
+2. The largest remaining stress leak is [s01](../../../tests/cases/ownership_cleanup_stress/programs/s01_deep_tree_churn.pgy).
+   Trace each nested allocation to the last holder before extending
+   retirement. The [record array controls](../../../tests/self_hosted/parity/direct_mir/direct_mir_record_field_array_abi_owner.sh)
+   still require a borrowed field and a returned String to stay live.
 
-Keep the [Rocq model](../evidence/2026-12-14_string_return_rocq.md)
-and the production binding separate. No compiler admission rule or
-program annotation changed in this review.
+Local results here use a candidate driver. The [integration lane](main.md)
+owns installed-driver CI. The [bounded Rocq model](../evidence/2026-12-14_string_return_rocq.md)
+and these tests leave V1 open.

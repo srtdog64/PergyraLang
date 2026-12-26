@@ -6,8 +6,6 @@ import "direct_mir/direct_mir_array_storage_aggregate_argument_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_lifetime_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
 
-func DirectMirOwnedStorageRecordArrayRecipe() -> Int { return 11; }
-
 struct DirectMirOwnedRecordArrayBinding {
     let routine: Int;
     let local_row: Int;
