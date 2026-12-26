@@ -27,15 +27,6 @@ func DirectMirProjectionNormalizationScopeSeal(ref s: DirectMirProjectionNormali
     return DirectMirProjectionNormalizationScope(s.valid,DirectMirProjectionNormalizationScopeChecksum(s),Concat("",s.graph_id),
         s.owner_decl,s.subject_node,s.middle_node,s.final_node,s.first_runtime,s.second_runtime,s.first_assignment,s.second_assignment);
 }
-func DirectMirProjectionNormalizationEdge(ref graph: MirDomainTopologyGraphPlan, from_row: Int,to_row: Int) -> Bool {
-    var matches: Int=0;var e: Int=0;
-    while e<ArrayLength(graph.edge_from_node_indexes){
-        if graph.edge_owner_indexes[e]==0&&graph.edge_from_node_indexes[e]==from_row&&graph.edge_to_node_indexes[e]==to_row&&
-            graph.edge_from_source_syntax_ids[e]==graph.node_source_syntax_ids[from_row]&&graph.edge_to_source_syntax_ids[e]==graph.node_source_syntax_ids[to_row]{matches=matches+1;}
-        e=e+1;
-    }
-    return matches==1;
-}
 func DirectMirProjectionNormalizationRuntimeRow(ref topology: MirDomainTopologyFacts, ref runtime: MirDomainRuntimePlan, ref assignments: MirDomainRuntimeAssignmentFacts,
     ref f: SelfMirCurrentProjectionBoundary,directive: Int, from_row: Int,to_row: Int,from_decl: Int,to_decl: Int,from_field: Int,to_field: Int) -> Int {
     var row: Int=0;var found: Int=-1;
@@ -74,9 +65,11 @@ func DirectMirProjectionNormalizationRuntimeRow(ref topology: MirDomainTopologyF
 }
 func DirectMirProjectionNormalizationOwnerDecl(ref admitted: MirMachineLayerAdmittedJsonInput) -> Int {
     let json: String=admitted.document.root.json;let n: Int=StringLength(json);
-    if n!=admitted.document.root.json_extent||MirProgramDeclarationIndexCount(admitted.domain_runtime_admission.declarations)!=4{return -1;}
+    let count: Int = MirProgramDeclarationIndexCount(admitted.domain_runtime_admission.declarations);
+    if n != admitted.document.root.json_extent ||
+        count != ArrayLength(admitted.domain_runtime_admission.declarations.nominal_kinds) { return -1; }
     var row: Int=0;var found: Int=-1;var subject_count: Int=0;var middle: Int=0;var final: Int=0;
-    while row<4{
+    while row < count {
         let id: Option<String> =MirProgramDeclarationSourceSyntaxIdAt(json,n,admitted.domain_runtime_admission.declarations,row);
         if !IsSome(id){return -1;}
         let syntax: String=UnwrapOption(id);
@@ -89,28 +82,22 @@ func DirectMirProjectionNormalizationOwnerDecl(ref admitted: MirMachineLayerAdmi
         row=row+1;
     }
     if subject_count!=1||middle!=1||final!=1{return -1;}
+    // The domain declaration and the checked method receiver must identify
+    // the same row, even if two indexes disagree about declaration ordering.
+    let receiver: Int = MirCurrentProjectionRoutineRow(admitted.routines, admitted.current_projection_boundary.first_target);
+    if receiver < 0 || receiver >= ArrayLength(admitted.routines.owner_declaration_rows) ||
+        admitted.routines.owner_declaration_rows[receiver] != found { return -1; }
     return found;
-}
-func DirectMirProjectionNormalizationGraphReady(ref graph: MirDomainTopologyGraphPlan, ref f: SelfMirCurrentProjectionBoundary) -> Bool {
-    if !MirDomainTopologyGraphPlanReady(graph)||!graph.present||ArrayLength(graph.owner_source_syntax_ids)!=1||
-        graph.owner_source_syntax_ids[0]!=ToString(f.owner)||graph.owner_has_cycles[0]||
-        ArrayLength(graph.schedule_node_indexes)!=3||ArrayLength(graph.node_source_syntax_ids)!=3||ArrayLength(graph.edge_from_node_indexes)!=2{return false;}
-    let a: Int=graph.schedule_node_indexes[0];let b: Int=graph.schedule_node_indexes[1];let c: Int=graph.schedule_node_indexes[2];
-    return a>=0&&a<3&&b>=0&&b<3&&c>=0&&c<3&&a!=b&&a!=c&&b!=c&&
-        graph.node_source_syntax_ids[a]==ToString(f.subject_slot)&&graph.node_source_syntax_ids[b]==ToString(f.middle_slot)&&
-        graph.node_source_syntax_ids[c]==ToString(f.final_slot)&&DirectMirProjectionNormalizationEdge(graph,a,b)&&DirectMirProjectionNormalizationEdge(graph,b,c);
 }
 // Rejoin from_row the actual source-issued carrier and existing admitted row owners.
 func DirectMirProjectionNormalizationScopeFromAdmitted(ref admitted: MirMachineLayerAdmittedJsonInput) -> DirectMirProjectionNormalizationScope {
     if !admitted.current_projection_boundary.present{return DirectMirProjectionNormalizationScopeEmpty();}
     let wire_graph: Option<String> =JsonObjectFactNumberFieldOpt(admitted.document.domain_topology,"domain_graph_id");
     if !IsSome(wire_graph)||UnwrapOption(wire_graph)!=admitted.domain_topology.domain_graph_id{return DirectMirProjectionNormalizationScopeEmpty();}
-    if !DirectMirProjectionNormalizationGraphReady(admitted.domain_topology_plan,admitted.current_projection_boundary)||
-        !DirectMirProjectionNormalizationGraphReady(admitted.domain_runtime_admission.domain_topology_plan,admitted.current_projection_boundary)||
-        !MirDomainRuntimePlanReady(admitted.domain_runtime_plan)||!MirDomainRuntimePlanReady(admitted.domain_runtime_admission.domain_runtime_plan)||
+    if !MirDomainRuntimePlanReady(admitted.domain_runtime_plan)||!MirDomainRuntimePlanReady(admitted.domain_runtime_admission.domain_runtime_plan)||
         !admitted.domain_topology.valid||!admitted.domain_runtime_assignments.valid||
         !MirCurrentProjectionBoundaryReady(admitted,admitted.current_projection_boundary)||
-        !admitted.domain_topology_plan.present||!admitted.domain_runtime_plan.present||
+        !admitted.domain_runtime_plan.present||
         admitted.domain_topology.domain_graph_id!=admitted.domain_topology_plan.domain_graph_id||
         admitted.domain_topology.domain_graph_id!=admitted.domain_runtime_plan.domain_graph_id||
         admitted.domain_runtime_admission.domain_topology_plan.domain_graph_id!=admitted.domain_topology_plan.domain_graph_id||

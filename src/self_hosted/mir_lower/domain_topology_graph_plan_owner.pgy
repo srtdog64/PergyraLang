@@ -303,8 +303,7 @@ func MirDomainTopologyGraphPlanReady(
     let node_count: Int = ArrayLength(plan.node_names);
     let edge_count: Int = ArrayLength(plan.edge_from_node_indexes);
     if !plan.valid || plan.schema != MirDomainTopologyGraphPlanSchema() ||
-        plan.plan_digest == 0 ||
-        plan.plan_digest != MirDomainTopologyGraphPlanDigest(plan) {
+        plan.plan_digest == 0 {
         return false;
     }
     if !plan.present {
@@ -327,7 +326,8 @@ func MirDomainTopologyGraphPlanReady(
             ArrayLength(plan.edge_to_node_indexes) == 0 &&
             ArrayLength(plan.edge_from_source_syntax_ids) == 0 &&
             ArrayLength(plan.edge_to_source_syntax_ids) == 0 &&
-            ArrayLength(plan.schedule_node_indexes) == 0;
+            ArrayLength(plan.schedule_node_indexes) == 0 &&
+            plan.plan_digest == MirDomainTopologyGraphPlanDigest(plan);
     }
     if !MirDomainTopologyPositiveDecimal(plan.domain_graph_id) ||
         owner_count != ArrayLength(plan.owner_source_syntax_ids) ||
@@ -423,7 +423,46 @@ func MirDomainTopologyGraphPlanReady(
         expected_order_start = order_end;
         owner = owner + 1;
     }
+    // Digest reads scheduled node identities. Check all spans and indexes first.
     return expected_node_start == node_count &&
         expected_edge_start == edge_count &&
-        expected_order_start == node_count;
+        expected_order_start == node_count &&
+        plan.plan_digest == MirDomainTopologyGraphPlanDigest(plan);
+}
+
+// Match the complete schedule of a single owner to an ordered source path.
+// GraphPlanReady already checks the schedule permutation, endpoints and their
+// identities. Edge storage order is independent of execution order.
+func MirDomainTopologyGraphPlanMatchesPath(
+    ref plan: MirDomainTopologyGraphPlan, owner: Int, ref slots: Array<Int>
+) -> Bool {
+    let count: Int = ArrayLength(slots);
+    if count < 1 || !MirDomainTopologyGraphPlanReady(plan) || !plan.present ||
+        ArrayLength(plan.owner_source_syntax_ids) != 1 ||
+        plan.owner_source_syntax_ids[0] != ToString(owner) || plan.owner_has_cycles[0] ||
+        ArrayLength(plan.schedule_node_indexes) != count ||
+        ArrayLength(plan.edge_from_node_indexes) != count - 1 { return false; }
+    var step: Int = 0;
+    while step < count {
+        let node: Int = plan.schedule_node_indexes[step];
+        if plan.node_source_syntax_ids[node] != ToString(slots[step]) { return false; }
+        var prior: Int = 0;
+        while prior < step {
+            if slots[prior] == slots[step] { return false; }
+            prior = prior + 1;
+        }
+        if step > 0 {
+            let previous: Int = plan.schedule_node_indexes[step - 1];
+            var matches: Int = 0;
+            var edge: Int = 0;
+            while edge < ArrayLength(plan.edge_from_node_indexes) {
+                if plan.edge_from_node_indexes[edge] == previous &&
+                    plan.edge_to_node_indexes[edge] == node { matches = matches + 1; }
+                edge = edge + 1;
+            }
+            if matches != 1 { return false; }
+        }
+        step = step + 1;
+    }
+    return true;
 }

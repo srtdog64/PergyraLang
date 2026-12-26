@@ -63,6 +63,34 @@ set -e
 grep -Fq 'artifact transaction rejected:' "$WORK_DIR/rejected.out" "$WORK_DIR/rejected.err" ||
     fail "artifact transaction failure lost its typed diagnostic"
 
+# A renamed declaration and a reordered layout must use the same source
+# evidence. Serializing the MIR alone must not confer receiver authority.
+(
+    cd "$ROOT_DIR"
+    for fixture in current_projection_boundary/renamed current_projection_execution/reordered_slots; do
+        input="tests/self_hosted/parity/fixture/$fixture.pgy"
+        output="$WORK_REL/$(basename "$fixture")"
+        "$SELF_DRIVER" --emit-c-artifact-verified "$input" "$output.c"
+        "$SELF_DRIVER" "$input" | tr -d '\r' >"$output.stdout.c"
+        tr -d '\r' <"$output.c" | cmp - "$output.stdout.c"
+        "$CC" -std=c11 -Isrc -Isrc/runtime -pthread "$output.c" -o "$output.exe" -lm
+        "$output.exe" >"$output.out" 2>"$output.err"
+        [[ ! -s "$output.err" ]] || fail "unexpected projection diagnostic for $fixture"
+        printf '12\n' >"$output.expected"
+        tr -d '\r' <"$output.out" | cmp - "$output.expected"
+        "$SELF_DRIVER" --emit-source-llvm-ir-verified "$input" -o "$output.ll"
+        [[ -s "$output.ll" ]] || fail "missing projected LLVM for $fixture"
+        "$SELF_DRIVER" --emit-mir-json-verified "$input" -o "$output.json"
+        for backend in c llvm; do
+            status=0
+            "$SELF_DRIVER" "--mir-json-backend=$backend" "$output.json" -o "$output.raw.$backend" \
+                >"$output.$backend.log" 2>&1 || status=$?
+            [[ "$status" == 1 && ! -e "$output.raw.$backend" ]] ||
+                fail "raw $backend projection did not fail closed for $fixture"
+        done
+    done
+)
+
 source "$ROOT_DIR/tests/self_hosted/parity/driver/driver_source_c_stdout_execution_action_gate.sh"
 
 echo "[driver-source-c-execution-action] world/action artifact parity, execution, and transaction rejection: PASS"
