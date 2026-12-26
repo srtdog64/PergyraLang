@@ -450,15 +450,20 @@ ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
   .tmp/loop_view
 ```
 
-The ownership stress gate runs fourteen looping programs on the driver's
-general and default routes to C and LLVM under the same sanitizers, with
-native C as the oracle. The programs nest records, copies, Clones, String
-elements, collections, inout recursion and defer exits. Four more programs
-read a String element after its Array freed it, and every route must refuse
-them or run them without a memory error. The gate fails on a memory error or a
-wrong output. It also fails when a route refuses a program or leaks more than
-its row in `tests/cases/ownership_cleanup_stress/baseline.tsv`. Most programs
-still leak, and the baseline records how much.
+The ownership stress test covers 18 programs with loops and one
+[explicit `Clone` example](tests/self_hosted/parity/fixture/formal_element_copy_stage1/explicit.pgy).
+The loops combine nested records, collections, String copies, recursive
+`inout` calls and `defer`. The test runs both C and LLVM through the default
+driver and directly from verified MIR. For each program the driver accepts,
+the test checks stdout and exit status against native C and runs the
+sanitizers. Four more programs read a String after the Array has freed it.
+All four routes must reject each of them with a borrow diagnostic.
+
+The [baseline](tests/cases/ownership_cleanup_stress/baseline.tsv) records
+which programs each route accepts and how many bytes it leaks. The test
+fails on a memory access error, a different result, a lost admission or
+refusal, or an increase in leaked bytes. Existing leaks can still pass.
+See the [results by route](docs/truth/evidence/2026-12-26_ownership_review.md#stress-measurements).
 
 ```bash
 bash tests/self_hosted/parity/ownership/ownership_cleanup_stress_owner.sh

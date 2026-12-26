@@ -1,58 +1,55 @@
 # Current blocker
 
-Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-26 KST; [published revision and CI](main.md),
-[verified combination and open measurements](../evidence/2026-12-25_verified_combination.md).
-[Remaining work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md).
+Main integration owner is the Claude lane. Checked 2026-12-26 KST.
+[Published jobs](main.md) · [Local measurements](measurements.md) ·
+[V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md)
 
-## One commit / compiler-scale execution
+## Keep the source requests inside the existing budget
 
-- PR #10 on the exact tree of `cce152559` passed all 35 PR jobs, including
-  codegen and installed-driver fixed-point checks, native oracle, compare
-  shards and strict LSan 28 algorithm + 1 contract. External `e25cd555`
-  passed 35/35 and strict LSan 34 + 1; current `39c81a47` (40 + 1) is pending. V1/global leak freedom remain open.
-- Compiler-source-scale LLVM: two PR #8 attempts were killed (137,
-  maximum observed HWM 8,270,776 KiB), without an emitted artifact. The
-  cause is unconfirmed. PR #9/10 establish no compiler-scale LLVM pass.
-  This is separate from the historical fixed DRV-2 replay, which succeeded
-  in both targets at `dd8683aeb` ([run](../evidence/2026-12-24_channels_and_parallel.md#fixed-drv-2)).
-  Repeat the full source-scale C/LLVM pair and frozen replay on one current
-  exact revision, with exit/status, artifact bytes, time and memory.
-- Raw case `tests/cases/raw_view_ownership/node_projection_probe.pgy` (2373)
-  exceeded the 30 s bound; 120 s retries reached native-equivalent -6
-  status, not a wrong-output result. Keep the ordinary time-budget HOLD.
+On `fe1169f82`, both single-process C and LLVM requests for the current
+DRV-2 source failed to allocate memory. The same entrypoint compiled
+when each backend read its verified MIR file. The frozen input and the
+installed bootstrap root have separate results in the [scale record](../evidence/2026-12-26_compiler_scale.md).
+V1 remains open.
 
-## Ownership and SoT
+1. Start with the [source C projection](../../../src/self_hosted/compiler/driver/driver_source_c_projection_owner.pgy)
+   and [LLVM source admission](../../../src/self_hosted/compiler/driver/driver_source_llvm_intent_execution_owner.pgy).
+   Use the [two direct commands](../evidence/2026-12-26_compiler_scale.md#reproduction)
+   on the same import closure. Capture current and peak resident memory
+   and address-space use at projection, JSON production, machine-layer
+   admission and emission. Identify which buffers are still live together.
+2. Track the backing, returned formal and projection boundary through
+   their last uses in C and [LLVM publication](../../../src/self_hosted/compiler/driver/driver_source_llvm_projection_publication_owner.pgy).
+   Check the [payload producer](../../../src/self_hosted/compiler/driver/driver_source_mir_execution_owner.pgy)
+   at `DriverSourceMirProducePayloadAdmittedWithBacking` and compare it
+   with the C route's attachment of the same facts. Retire a buffer only
+   after its last reader. Never silently retry via a file or drop evidence.
+3. Require both commands to exit 0 within the same limits, validate the
+   C and LLVM outputs, rerun the fixed input and preserve the [copy and
+   refusal checks](collection_field_cleanup.md). Keep the bootstrap root's
+   explicit pressure check, including its unobserved-request refusal.
+4. Time default `llc` on the installed root's verified LLVM output as a
+   separate step. The [object build](../evidence/2026-12-26_compiler_scale.md#executable-drivers)
+   timed out. Keep the same limit and check the linked driver against
+   the same cases that passed on the C and LLVM `-O0` builds.
 
-- Historical 12/24–earlier ownership risks to revalidate: proofless storage,
-  borrowed-only own enum/record release, owned Option return publication,
-  kept ref map/Array growth, return provenance and String copies. The
-  [active plan](../../agent_work_directives/selfhost_owned_value_lifetime_execution_2026-11-18.md)
-  and [O4 directive](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
-  own these boundaries; narrow 12/25 fixes are not a global closure.
-- Preserve the existing [O5 leak inventory](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)
-  and [O3/native-refused controls](../evidence/2026-12-24_static_text_and_loans.md#defects-open-in-this-change)
-  until fresh exact receipts supersede them. The 12/24 count of 16 default
-  LLVM false admissions is historical, not a new census.
-- `CompilerRetireArrayStorage`, its caller registry and old `?` operation
-  stay until the fixed input is replaced; it still uses them.
-- Fresh private memory regression found native refuses the persistent arena's
-  explicit `ArrayDropOwnedStrings` after recursive owned-set forwarding,
-  while self-host emits it. Owned-element preservation is unproved; never
-  execute that native-refused program. Preserve the compile-only negative,
-  independently verify the automatic-retirement positive, and close the
-  source receipt gap.
-- The registry owns fact status; the two historical ACTIVE rows and eleven
-  BRIDGE rows in [gates](gates.md) are not closed by scalar/Map private probes.
+## Ownership and generality
 
-## Generality
-
-- [Measurements](measurements.md) separates historical 2,746-program sweep
-  at `dd8683aeb` from PR8/9's differently sized positive/negative censuses.
-  Do not reuse older counts as exact current main coverage.
-- Default C round trips remain for unclaimed cases. The [stress admission
-  record](../evidence/2026-12-17_general_route_stress_admission.md#sweep)
-  describes earlier missing facts; fresh generality and seven non-push gates
-  still require revalidation.
-- V1 requires both [published goals](../decisions/2026-11-22_v1_stays_two_goals.md)
-  on one revision, with actual non-skipped bootstrap and installed-driver CI.
+- The persistent arena, forwarded set and Robin Hood cases now have
+  [compile-only refusal evidence](../evidence/2026-12-26_ownership_review.md#reproduction).
+  Keep the automatic-retirement positive independent.
+- [Source C cleanup](collection_field_cleanup.md#next-implementation-after-the-scale-check)
+  still diverges from verified MIR on the written copy. Preserve the
+  [O5 inventory](../evidence/2026-12-06_record_sharing_guard_and_review_repairs.md)
+  and [O3 controls](../evidence/2026-12-24_static_text_and_loans.md#defects-open-in-this-change).
+  The [lifetime plan](../../agent_work_directives/selfhost_owned_value_lifetime_execution_2026-11-18.md)
+  covers return provenance, unproved storage, aggregate releases,
+  owned Option results and container growth with outstanding loans.
+- Retain `CompilerRetireArrayStorage`, its registry and the old `?`
+  operation while the frozen input uses them.
+- The [30-second probe](../evidence/2026-12-26_compiler_scale.md#node-projection)
+  passed locally. Repeat it in the [native corpus comparison](measurements.md#default-route-parity)
+  and refresh the seven [non-push gates](gates.md) before claiming generality.
+- Both [V1 goals](../decisions/2026-11-22_v1_stays_two_goals.md) require
+  one published revision with all required jobs actually executed.
+  The SoT registry still owns fact status.

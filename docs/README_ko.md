@@ -211,6 +211,18 @@ func Main() -> Void {
 [실제 구현 범위](semantics/ownership_lifecycle_implementation_boundaries.md)와
 [컴파일러 전체를 빌드할 때 남은 과제](truth/state/blocker.md)는 따로 확인할 수 있습니다.
 
+Linux에서 [소유권 스트레스 검사](../tests/self_hosted/parity/ownership/ownership_cleanup_stress_owner.sh)를
+실행하면 기본 경로와 검증된 MIR을 읽는 경로에서 프로그램을 C와 LLVM으로 각각 빌드합니다.
+실행 결과는 네이티브 C와 비교합니다.
+네 경로 모두 배열에서 이미 해제한 문자열을 읽는 예제 4개를 대여 오류로 거부해야 합니다.
+[기준표](../tests/cases/ownership_cleanup_stress/baseline.tsv)에 기록된 누수량을 넘지 않으면
+기존 누수가 그대로 남아 있어도 검사를 통과할 수 있습니다.
+[실행 결과](truth/evidence/2026-12-26_ownership_review.md#stress-measurements)에서 경로별 누수량을 확인하세요.
+
+```bash
+bash tests/self_hosted/parity/ownership/ownership_cleanup_stress_owner.sh
+```
+
 <a id="기계층-주소의-증거와-접촉의-허가"></a>
 
 ## 장치 주소와 접근 권한

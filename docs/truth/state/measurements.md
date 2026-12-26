@@ -2,19 +2,19 @@
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
 Checked 2026-12-26 KST. Each run records its own source and executable.
-**Latest integration:** [verified combination](../evidence/2026-12-25_verified_combination.md): PR #10 35/35 and calibrated LSan 29/29; external `e25cd555` push 35/35, exact hosted LSan 34 + 1 (875 successful legs). Current `39c81a47` adds six test-only families (registry 40 + 1), hosted CI pending. Compiler-source-scale LLVM SIGKILL137/HWM 8,270,776 KiB and raw node projection 30 s HOLD remain; 120 s retries are native-equivalent. No new comparable whole-corpus or frozen timing on this main.
+[Current source and fixed replay](../evidence/2026-12-26_compiler_scale.md) · [Ownership stress](../evidence/2026-12-26_ownership_review.md#stress-measurements) · [CI](main.md)
+
 ## Fixed DRV-2 (historical source anchors)
 
-The active input is 377,264,796 bytes, SHA-256 `9d809a103efffbf6c3227fe0a1671e5be73a0a02893a51b58c93a8c01c5cf183`.
-It uses the source at `a1608bfb3`, with a 14 GiB address-space limit and
-1,800 s per process. [Decision](../decisions/2026-12-17_fixed_drv2_input_owned_string_paths.md)
+The [fixed input](../decisions/2026-12-17_fixed_drv2_input_owned_string_paths.md) from `a1608bfb3` is 377,264,796 bytes, SHA-256 `9d809a103efffbf6c3227fe0a1671e5be73a0a02893a51b58c93a8c01c5cf183`. Limits per process are 14 GiB and 1,800 seconds.
 
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
-| `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | Published the regenerated input; the `d3442084f` driver published it byte-identical in 25.11 s |
+| `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | The `d3442084f` driver reproduced the published input byte for byte in 25.11 s. |
 | `d36b5b46…` (`2d296c23c`), release, both targets side by side in one idle session, second of two runs | C / LLVM | 2:14.21 / 2:14.87 | 128.15 / 126.99 s | 5,332,308 / 7,658,108 | Both emit the program; [record](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#fixed-drv-2) |
 | `9deaf50f…` (`57598a885`), release, both targets side by side in one idle session | C / LLVM | 0:36.23 / 0:38.67 | 34.25 / 35.04 s | 5,328,452 / 7,868,800 | Both emit the program; [record](../evidence/2026-12-24_static_text_and_loans.md#fixed-drv-2) |
 | `876a24ad…` (`dd8683aeb`), release, both targets side by side | C / LLVM | 0:41.51 / 0:44.01 | 36.77 / 38.01 s | 5,323,048 / 7,870,492 | Both emit the program; [record](../evidence/2026-12-24_channels_and_parallel.md#fixed-drv-2) |
+| `3afb6e74…` (`9b3375d6a`), release driver with tests at `fe1169f82` | C / LLVM | 1:06.77 / 1:14.68 | 48.52 / 48.99 s | 5,293,672 / 7,243,644 | Both emitted. See the [direct source failures](../evidence/2026-12-26_compiler_scale.md#direct-source-requests). |
 
 Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a);
 its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
