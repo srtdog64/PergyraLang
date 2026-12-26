@@ -1,0 +1,7 @@
+func AddOne(x: Int) -> Int { return x + 1; }
+func Pick() -> func(Int) -> Int { return AddOne; }
+func Main() -> Void {
+    let Pick: func(Int) -> Int = (x: Int) => x * 2;
+    let n = Pick(4);
+    Log(n);
+}

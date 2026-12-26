@@ -2412,6 +2412,36 @@ $(MIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJ
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(call pgy_link,$(THREAD_LINK_LIB))
 
+# Native callable occurrence mutation and structural ABI witnesses. The
+# mutation probe includes its exact semantic owner to inspect sealed rows;
+# omit only that duplicate owner from the official MIR link closure.
+ifeq ($(LLVM_ENABLED),1)
+CALLABLE_NATIVE_UNIT_STEMS = callable_occurrence_mutation_witness declarator_unit llvm_declarator_unit
+ALL_DEP_FILES += $(addprefix $(BUILD_DIR)/tests/callable/,$(addsuffix .d,$(CALLABLE_NATIVE_UNIT_STEMS)))
+
+$(BUILD_DIR)/tests/callable/%.o: tests/compiler/callable_native_authority/%.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -MF $(@:.o=.d) -I$(SRC_DIR) -c $< -o $@
+
+$(BIN_DIR)/callable_occurrence_mutation_witness$(EXEEXT): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(filter-out $(BUILD_DIR)/semantic/callable_occurrence_receipt.o,$(SEMANTIC_OBJECTS)) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS) $(MIR_CORE_OBJECTS) $(BUILD_DIR)/tests/callable/callable_occurrence_mutation_witness.o | $(BIN_DIR)
+	$(call pgy_link,$(THREAD_LINK_LIB))
+
+$(BIN_DIR)/callable_c_declarator_unit$(EXEEXT): $(FRONTEND_OBJECTS) $(BUILD_DIR)/tests/callable/declarator_unit.o | $(BIN_DIR)
+	$(call pgy_link,$(LDFLAGS_LLVM) $(THREAD_LINK_LIB) -lm)
+
+$(BIN_DIR)/callable_llvm_declarator_unit$(EXEEXT): $(FRONTEND_OBJECTS) $(BUILD_DIR)/tests/callable/llvm_declarator_unit.o | $(BIN_DIR)
+	$(call pgy_link,$(LDFLAGS_LLVM) $(THREAD_LINK_LIB) -lm)
+
+.PHONY: callable-native-authority-test-smoke
+callable-native-authority-test-smoke: $(PGY) $(BIN_DIR)/callable_occurrence_mutation_witness$(EXEEXT) $(BIN_DIR)/callable_c_declarator_unit$(EXEEXT) $(BIN_DIR)/callable_llvm_declarator_unit$(EXEEXT)
+	python3 tests/compiler/callable_native_authority/callable_native_authority_gate.py --compiler "$(abspath $(PGY))" --mutation "$(abspath $(BIN_DIR)/callable_occurrence_mutation_witness$(EXEEXT))" --c-unit "$(abspath $(BIN_DIR)/callable_c_declarator_unit$(EXEEXT))" --llvm-unit "$(abspath $(BIN_DIR)/callable_llvm_declarator_unit$(EXEEXT))" --output-parent .tmp
+else
+.PHONY: callable-native-authority-test-smoke
+callable-native-authority-test-smoke:
+	@echo "callable-native-authority-test-smoke requires LLVM_ENABLED=1 for exact dual-backend checks" >&2
+	@exit 1
+endif
+
 # HIR lowering test
 $(HIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(HIR_CORE_OBJECTS) $(TEST_HIR_OBJ) | $(BIN_DIR)
 	@$(call pgy_mkdir_p,$(dir $@))

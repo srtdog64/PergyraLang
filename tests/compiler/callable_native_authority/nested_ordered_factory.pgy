@@ -1,0 +1,8 @@
+func Pair(a: Int, b: Long) -> Int { return a + 1; }
+func MakePair() -> func(Int,Long)->Int { return Pair; }
+func Main() -> Void {
+    let factory = MakePair;
+    let f = factory();
+    let v: Long = 9;
+    Log(f(4,v));
+}
