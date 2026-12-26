@@ -1,0 +1,85 @@
+// AIR typed intent source obligations. Produced once from admitted DIR while
+// the current source artifact is alive; not a raw-wire schema or emission grant.
+import "../dir/intent_exact_identity_contract_owner.pgy";
+import "../hir/ast_text_arena_projection_owner.pgy";
+
+struct SelfAirIntentSourceStepObligation {
+    let intent_id: Int; let step_id: Int; let action_id: Int; let predecessor_id: Int;
+    let outcome_enum_id: Int; let success_variant: Int; let failure_variant: Int;
+}
+struct SelfAirIntentSourceTerminalObligation {
+    let intent_id: Int; let expression_id: Int; let source_step_id: Int; let success: Bool;
+    let source_variant: Int; let result_enum_id: Int; let result_variant: Int;
+}
+// 0 unrequested (reconstructed/raw), 1 checked empty intent family,
+// 2 selected typed-action family, 3 unsupported intent family, 4 invalid.
+// Empty intent family does not mean absence of other AIR obligations.
+struct SelfAirIntentObligations {
+    let status: Int; let source_digest: Int; let source_count: Int; let dir_digest: Int; let intent_count: Int;
+    let steps: Array<SelfAirIntentSourceStepObligation>; let terminals: Array<SelfAirIntentSourceTerminalObligation>;
+}
+func SelfAirIntentObligationsSentinel(status: Int) -> SelfAirIntentObligations {
+    let steps: Array<SelfAirIntentSourceStepObligation> = []; let terminals: Array<SelfAirIntentSourceTerminalObligation> = [];
+    return SelfAirIntentObligations(status,0,0,0,0,steps,terminals);
+}
+func SelfAirIntentObligationsUnrequested() -> SelfAirIntentObligations {return SelfAirIntentObligationsSentinel(0);}
+func SelfAirIntentObligationsUnrequestedReady(ref facts: SelfAirIntentObligations) -> Bool {
+    return facts.status==0&&facts.source_digest==0&&facts.source_count==0&&facts.dir_digest==0&&facts.intent_count==0&&
+        ArrayLength(facts.steps)==0&&ArrayLength(facts.terminals)==0;
+}
+func SelfAirIntentObligationsUnsupported(ref artifact: AstTreeArtifact, ref dir: SelfDirIntentFacts, count: Int) -> SelfAirIntentObligations {
+    let steps: Array<SelfAirIntentSourceStepObligation> = []; let terminals: Array<SelfAirIntentSourceTerminalObligation> = [];
+    return SelfAirIntentObligations(3,artifact.identity_digest,artifact.count,dir.identity_digest,count,steps,terminals);
+}
+func SelfAirIntentObligationsFromAdmittedDir(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstIntentSignatureFacts, ref dir: SelfDirIntentFacts) -> SelfAirIntentObligations {
+    let invalid: SelfAirIntentObligations=SelfAirIntentObligationsSentinel(4);
+    if !signatures.ok||artifact.identity_digest<=0||artifact.count<=0||
+        dir.artifact_node_count!=artifact.count||dir.artifact_identity_digest!=artifact.identity_digest{return invalid;}
+    let count: Int=SemanticAstIntentSignatureCount(signatures);
+    var steps: Array<SelfAirIntentSourceStepObligation> = []; var terminals: Array<SelfAirIntentSourceTerminalObligation> = [];
+    if count==0 {
+        if !SelfDirIntentReceiptEmptyReady(dir){return invalid;}
+        return SelfAirIntentObligations(1,artifact.identity_digest,artifact.count,dir.identity_digest,0,steps,terminals);
+    }
+    if !SelfDirIntentReceiptIdentityReady(artifact.identity_digest,signatures,dir){return invalid;}
+    // Other valid DIR families explicitly remain uncovered; absence of
+    // canonical MIR rows can never turn a selected family into unsupported.
+    if count!=1||dir.result_modes[0]!="typed_enum"{return SelfAirIntentObligationsUnsupported(artifact,dir,count);}
+    if dir.step_starts[0]!=0||dir.step_counts[0]!=ArrayLength(dir.steps.node_ids)||
+        dir.transitions.terminal_starts[0]!=0||dir.transitions.terminal_counts[0]!=ArrayLength(dir.transitions.terminal_roles){return invalid;}
+    if dir.step_counts[0]<=0||dir.transitions.terminal_counts[0]<=0{return SelfAirIntentObligationsUnsupported(artifact,dir,count);}
+    var row: Int=0;
+    while row<dir.step_counts[0] {
+        if dir.steps.target_kinds[row]!="action"||!dir.transitions.step_requireds[row] {
+            return SelfAirIntentObligationsUnsupported(artifact,dir,count);
+        }
+        row=row+1;
+    }
+    let intent_id: Int=dir.intent_node_ids[0];
+    row=0;
+    while row<dir.step_counts[0] {
+        if intent_id<=0||dir.steps.node_ids[row]<=0||dir.steps.target_declaration_node_ids[row]<=0||
+            dir.steps.node_ids[row]!=dir.transitions.step_node_ids[row]{return invalid;}
+        var predecessor: Int=dir.transitions.predecessor_step_node_ids[row];
+        if predecessor<0 {predecessor=0;}
+        ArrayPush(steps,SelfAirIntentSourceStepObligation(intent_id,dir.steps.node_ids[row],dir.steps.target_declaration_node_ids[row],
+            predecessor,dir.transitions.outcome_enum_node_ids[row],
+            dir.transitions.success_variant_indices[row],dir.transitions.failure_variant_indices[row]));
+        row=row+1;
+    }
+    row=0;
+    while row<dir.transitions.terminal_counts[0] {
+        let source: Int=dir.transitions.terminal_source_step_indices[row];
+        let success: Bool=dir.transitions.terminal_roles[row]=="success";
+        if source<0||source>=ArrayLength(steps)||(!success&&dir.transitions.terminal_roles[row]!="failure")||
+            dir.transitions.terminal_source_step_node_ids[row]!=steps[source].step_id{return invalid;}
+        var variant: Int=steps[source].failure_variant;
+        if success {variant=steps[source].success_variant;}
+        ArrayPush(terminals,SelfAirIntentSourceTerminalObligation(intent_id,dir.transitions.terminal_expression_node_ids[row],
+            steps[source].step_id,success,variant,dir.transitions.terminal_result_enum_node_ids[row],
+            dir.transitions.terminal_variant_indices[row]));
+        row=row+1;
+    }
+    return SelfAirIntentObligations(2,artifact.identity_digest,artifact.count,dir.identity_digest,count,steps,terminals);
+}

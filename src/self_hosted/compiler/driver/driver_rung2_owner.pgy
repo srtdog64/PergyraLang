@@ -21,6 +21,7 @@ import "../../semantic/ast_body_type_bundle_owner.pgy";
 import "../../mir/program_json_artifact_writer_owner.pgy";
 import "driver_rung2_mir_projection_owner.pgy";
 import "../../mir/current_projection_boundary_canonical_fact_owner.pgy";
+import "../../air/typed_intent_canonical_obligation_owner.pgy";
 import "../machine_layer_declaration_consumer.pgy";
 import "../canonical_mir_identity_epoch_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
@@ -131,6 +132,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
         SemanticAstReturnedFormalOriginFacts(0, 0, 0, []);
     var origin_digest: Int = 0; var origin_count: Int = 0;
     let source_digest: Int = artifact.identity_digest;
+    let source_count: Int = artifact.count;
     let source_graph_count: Int = verified.body_type_admission.expression_graph_node_count;
     let current_source: Bool = verified.require_source_body_flow;
     if current_source {
@@ -140,7 +142,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
         origin_count = ArrayLength(origins.rows);
     }
     DriverRung2PressureStage(observe_pressure, "mir-facts:start");
-    var source_projection: SelfMirCurrentProjectionCandidate=SelfMirCurrentProjectionCandidateInvalid();
+    var source_evidence: SelfMirCurrentSourceEvidenceCandidate=SelfMirCurrentSourceEvidenceCandidateEmpty();
     var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
         artifact, verified.analysis, verified.body_types.initializer_types,
         verified.body_types.iteration_types,
@@ -148,7 +150,7 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
         verified.body_types.statement_types, verified.body_types.collection_ownership,
         verified.body_types.generic_specializations,
         verified.body_types.loop_flow_flags,
-        machine_declaration, observe_pressure, verify_reuse,boundary_enabled&&current_source,verified.body_types.zone_carriage,source_projection
+        machine_declaration, observe_pressure, verify_reuse,boundary_enabled&&current_source,current_source,verified.body_types.zone_carriage,source_evidence
     );
     SelfMirArtifactPressureStage(observe_pressure, "canonical-ids:start");
     mir_facts = SelfMirCanonicalInstructionIds(mir_facts);
@@ -173,11 +175,14 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
             Die("MIR returned-formal origin source-to-canonical identity join failed");
         }
     }
+    if !SelfAirIntentScopeCurrentForCanonical(source_evidence.air_intents,current_source,source_digest,source_count,mir_facts.intent_execution) {
+        Die("AIR current source intent/canonical MIR join rejected");
+    }
     var boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
-    if source_projection.valid{
-        boundary=SelfMirCurrentProjectionBoundaryFromCanonical(mir_facts,source_projection);
-    } else if !SelfMirCurrentProjectionCandidateInvalidReady(source_projection){Die("invalid source projection sentinel");}
-    return DriverRung2MirProjection(mir_facts, backing, canonical_origins,boundary);
+    if source_evidence.boundary.valid{
+        boundary=SelfMirCurrentProjectionBoundaryFromCanonical(mir_facts,source_evidence.boundary);
+    } else if !SelfMirCurrentProjectionCandidateInvalidReady(source_evidence.boundary){Die("invalid source projection sentinel");}
+    return DriverRung2MirProjection(mir_facts, backing, canonical_origins,boundary,source_evidence.air_intents);
 }
 
 // Preserve the existing verified/O4 entry; no projection shape is issued.
