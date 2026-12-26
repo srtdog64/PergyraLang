@@ -17,6 +17,7 @@ import sys
 import time
 import formal_element_copy_stage1_contract as formal_stage1
 import formal_element_copy_stage2_contract as formal_stage2
+import string_window_regression_contract as string_window
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -29,7 +30,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--gcc", default="gcc")
     parser.add_argument("--llc", default="llc")
-    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy", "formal-element-copy-stage1", "formal-element-copy-stage2"),
+    parser.add_argument("--scope", choices=("algorithms", "inout-literal-copy", "map-payload-copy", "formal-element-copy-stage1", "formal-element-copy-stage2", "string-window"),
                         default="algorithms")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -81,6 +82,10 @@ def main():
     receipt["sanitizer_options"] = {
         k: env[k] for k in ("ASAN_OPTIONS", "UBSAN_OPTIONS", "LSAN_OPTIONS")
     }
+    if args.scope == "string-window":
+        env.pop("PGY_NATIVE_PIPELINE", None)
+        env["PGY_SELF_DRIVER_BIN"] = str(driver)
+        env["PGY_DEBUG_PIPELINE_TIMING"] = "1"
 
     def run(folder, label, command, artifact=None):
         cmd = list(map(str, command))
@@ -299,6 +304,13 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             failure("registry_failure", "formal-element-copy-stage2", str(exc))
             return 1
+    elif args.scope == "string-window":
+        try:
+            inputs = string_window.inputs(root)
+            receipt["string_window_contract_sha"] = sha(Path(string_window.__file__).read_bytes())
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            failure("registry_failure", "string-window", str(exc))
+            return 1
     # Runtime objects used by native oracle (plain) and LSan self-host legs.
     native_rt = out / "native-runtime.o"
     self_rt = out / "sanitized-runtime.o"
@@ -417,7 +429,16 @@ def main():
         routes = [("source-C", "c", sc, successful(c, True)),
                   ("source-LLVM", "llvm", sl, successful(l, True)),
                   ("default-C", "c", dc, default[0] == 0 and dc.is_file())]
-        if successful(m, True):
+        mir_ready = successful(m, True)
+        if args.scope == "string-window" and mir_ready:
+            try:
+                doc = json.loads(mir.read_bytes())
+                if not isinstance(doc, dict) or doc.get("schema") != "pgy.mir.v1":
+                    raise ValueError("not canonical MIR schema")
+            except (OSError, ValueError, UnicodeError) as exc:
+                failure("string_window_mir_invalid", name, str(exc))
+                mir_ready = False
+        if mir_ready:
             rawc = leg("raw-C.emit", [driver, "--mir-json-backend=c",
                                     mir.relative_to(root), "-o", rc.relative_to(root)], rc)
             rawl = leg("raw-LLVM.emit", [driver, "--mir-json-backend=llvm",
@@ -511,6 +532,81 @@ def main():
                 failure("formal_stage2_canonical_landing_failure", name, str(exc))
                 checkpoint()
                 continue
+            checkpoint()
+        if args.scope == "string-window":
+            # The direct LLVM source route must consume the same verified MIR.
+            # Source/default C can still be a distinct legacy materialization;
+            # check behavior on every route rather than require raw-C bytes.
+            try:
+                if not mir_ready or not all(p.is_file() and p.stat().st_size > 0 for p in (sc, dc, rc, sl, rl)):
+                    raise ValueError("one of five required artifacts missing")
+                original_mir_sha = m[3]["artifact_sha"]
+                if sha(mir.read_bytes()) != original_mir_sha or sl.read_bytes() != rl.read_bytes():
+                    raise ValueError("canonical MIR mutated or source/raw LLVM artifact mismatch")
+                row["string_window_source_raw_llvm_equal"] = True
+                row["string_window_source_raw_c_equal"] = sc.read_bytes() == rc.read_bytes()
+                for target, original in (("c", rc), ("llvm", rl)):
+                    replay = folder / ("raw.replay." + ("c" if target == "c" else "ll"))
+                    q = leg("raw-" + target + ".replay", [driver, "--mir-json-backend=" + target,
+                           mir.relative_to(root), "--verify-reuse", "-o", replay.relative_to(root)], replay)
+                    if not successful(q, True) or replay.read_bytes() != original.read_bytes():
+                        raise ValueError("raw replay mismatch: " + target)
+                if sha(mir.read_bytes()) != original_mir_sha:
+                    raise ValueError("raw replay mutated canonical MIR")
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                failure("string_window_artifact_contract_failure", name, str(exc))
+            checkpoint()
+            # Verify the public launcher too. The source artifacts can reuse
+            # the strict direct artifact execution only with exact bytes.
+            public_c, public_ll = folder / "public.c", folder / "public.ll"
+            pc = leg("public-source-C.emit", [native, src, "--verbose",
+                     "--emit-c", "-o", public_c.relative_to(root)], public_c)
+            pl = leg("public-source-LLVM.emit", [native, src, "--backend=llvm",
+                     "--emit-llvm", "-o", public_ll.relative_to(root)], public_ll)
+            for label, kind, q, artifact, direct in (
+                    ("public-source-C", "c", pc, public_c, sc),
+                    ("public-source-LLVM", "llvm", pl, public_ll, sl)):
+                log = q[1] + q[2]
+                if not successful(q, True) or b"[pipeline timing]" in log:
+                    failure("string_window_public_projection_failure", name, label)
+                    continue
+                if kind == "c" and (str(driver).encode() not in log
+                        or b"--emit-c-artifact-verified" not in log):
+                    failure("string_window_public_route_unproved", name, label)
+                    continue
+                same = direct.is_file() and artifact.read_bytes() == direct.read_bytes()
+                row[label + "_direct_bytes_equal"] = same
+                if same:
+                    # The required five-route sanitizer execution below proves
+                    # this exact emitted artifact too.
+                    continue
+                if kind == "llvm":
+                    failure("string_window_public_llvm_artifact_mismatch", name, label)
+                    continue
+                # Legitimate distinct C materialization must execute its own
+                # emitted bytes with the same sanitizer and independent oracle.
+                exe = build(label, kind, artifact, True)
+                if exe is not None:
+                    problem = execute_kind(leg(label + ".run", [exe]), expected)
+                    if problem:
+                        failure(problem, name, label + ".run")
+                    else:
+                        row[label + "_exact_lsan"] = True
+            public_default = folder / "public-default-c.exe"
+            q = leg("public-default-C.compile", [native, src, "--verbose", "--backend=c",
+                    "-o", public_default.relative_to(root)], public_default)
+            log = q[1] + q[2]
+            if (not successful(q, True) or b"[pipeline timing]" in log
+                    or str(driver).encode() not in log
+                    or b"--emit-c-artifact-verified" not in log
+                    or public_default.read_bytes()[:4] != b"\x7fELF"):
+                failure("string_window_public_default_compile_failure", name, "public-default-C")
+            else:
+                q = leg("public-default-C.run", [public_default])
+                if q[0] != 0 or q[1] != expected or q[2]:
+                    failure("string_window_public_default_output_mismatch", name, "public-default-C")
+                else:
+                    row["public_default_C_exact_output"] = True
             checkpoint()
         # These exact registered scalar and caller-owned array sources have a
         # verified current-source direct claim, rather than legacy reconstruction.

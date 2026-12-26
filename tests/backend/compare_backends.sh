@@ -1667,6 +1667,15 @@ main() {
         "tests/cases/backend_compare/algo_vector_clock_crdt"
         "tests/cases/backend_compare/algo_z_manacher"
         "tests/cases/backend_compare/algo_z_manacher_inout"
+        "tests/cases/backend_compare/stdlib_string_window_empty_view_boundaries"
+        "tests/cases/backend_compare/stdlib_string_window_subcontains"
+        "tests/cases/backend_compare/stdlib_string_window_subcontains_with_len"
+        "tests/cases/backend_compare/stdlib_string_window_subequals"
+        "tests/cases/backend_compare/stdlib_string_window_subequals_with_len"
+        "tests/cases/backend_compare/stdlib_string_window_subindexof"
+        "tests/cases/backend_compare/stdlib_string_window_subindexof_with_len"
+        "tests/cases/backend_compare/stdlib_string_window_substartswith"
+        "tests/cases/backend_compare/stdlib_string_window_substartswith_with_len"
     )
 
     local use_default_cases=0

@@ -1,0 +1,14 @@
+// Independent V1 SubEqualsWithLen witness; no protected source-length overread.
+func Main() -> Void {
+    let text: String = "alpha beta";
+    let actual_len: Int = StringLength(text);
+    Log(SubEqualsWithLen(text, actual_len, 0, 5, "alpha"));
+    Log(SubEqualsWithLen(text, actual_len, 6, 100, "beta"));
+    Log(SubEqualsWithLen(text, actual_len, 6, 4, "Beta"));
+    Log(SubEqualsWithLen(text, actual_len, 6, 2, "beta"));
+    Log(SubEqualsWithLen(text, actual_len, -1, 5, ""));
+    Log(SubEqualsWithLen(text, actual_len, 10, 1, ""));
+    Log(SubEqualsWithLen(text, actual_len, 2, 0, ""));
+    Log(SubEqualsWithLen(text, actual_len, 2, -1, "a"));
+    Log(SubEqualsWithLen(text, actual_len, 6, 4, ""));
+}
