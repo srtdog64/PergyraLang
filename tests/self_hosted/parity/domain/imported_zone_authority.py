@@ -21,11 +21,26 @@ export zone Canvas {
 
 
 def invoke(directory, *args, success=True):
+    if not __debug__:
+        raise RuntimeError("the parity checks require Python assertions")
     result = subprocess.run([DRIVER, *args], cwd=directory, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, timeout=60)
     if result.returncode != (0 if success else 1):
         raise AssertionError((args, result.returncode, result.stdout[:1200]))
     return result.stdout
+
+
+def run(directory, backend, name, expected):
+    source = directory / name
+    binary = directory / (name + ".bin")
+    if backend == "c":
+        command = [os.environ.get("CC", "gcc"), "-std=c11", "-D_DEFAULT_SOURCE", "-pthread",
+                   "-fwrapv", "-fno-strict-aliasing", "-I", ROOT / "src", "-I", ROOT / "src/runtime"]
+    else:
+        command = [os.environ.get("CLANG_BIN", "clang"), "-x", "ir"]
+    subprocess.run([*command, "-O2", source, "-o", binary], check=True, timeout=60)
+    output = subprocess.check_output([binary], text=True, timeout=10)
+    assert output == expected, output
 
 
 def check(directory):
@@ -39,12 +54,16 @@ def check(directory):
         {"subject_slot": "pen", "requires": [{"base": "Paint", "actuals": []}]}
     ]
     for change, reason, line, column in (
+        (None, "PGY_SEM_ABILITY_CONTRACT_INVALID", 5, 5),
         ("authority pen requires Missing", "PGY_SEM_ABILITY_CONTRACT_INVALID", 8, 28),
         ("authority lost requires Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 5),
         ("authority pen requires Paint, Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 28),
         ("authority pen requires Paint\n    authority pen", "PGY_SEM_ZONE_CONTRACT_INVALID", 9, 5),
     ):
-        module.write_text(MODULE.replace("authority pen requires Paint", change))
+        if change is None:
+            module.write_text(MODULE[:MODULE.index("role Ink")] + MODULE[MODULE.index("export zone"):])
+        else:
+            module.write_text(MODULE.replace("authority pen requires Paint", change))
         for backend, args in (
             ("c", ("--emit-c-artifact-verified", "main.pgy", "bad.c")),
             ("ll", ("--emit-source-llvm-ir-json-diagnostic-verified", "main.pgy", "-o", "bad.ll")),

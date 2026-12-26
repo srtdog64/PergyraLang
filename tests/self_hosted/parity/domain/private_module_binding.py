@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from imported_zone_authority import invoke
+from imported_zone_authority import invoke, run
 
 
 def check(directory):
@@ -30,6 +30,10 @@ export func Test{name}() -> Int {{
     zones = {row["source_module_path"]: row["fields"][0]["type"] for row in decls
              if row.get("nominal_kind") == "zone"}
     assert len(set(subjects.values())) == 2 and subjects == zones, (subjects, zones)
+    invoke(directory, "--emit-c-artifact-verified", main.name, "both.c")
+    invoke(directory, "--emit-source-llvm-ir-verified", main.name, "-o", "both.ll")
+    run(directory, "c", "both.c", "1\n2\n")
+    run(directory, "llvm", "both.ll", "1\n2\n")
     # Explicit private has the same boundary in an otherwise implicit module.
     (directory / "implicit.pgy").write_text(
         "private subject Secret { let token: Int; }\n"
@@ -39,6 +43,11 @@ export func Test{name}() -> Int {{
     main.write_text('import "implicit.pgy";\nfunc Main() -> Void { let x = Secret(7); Log(x.token); }\n')
     refusal = invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "bad.json", success=False)
     assert "Code: undefined_function" in refusal and "Span: main.pgy:2:" in refusal, refusal
+    assert not (directory / "bad.json").exists()
+    main.write_text('import "One.pgy";\nfunc Main() -> Void { let h: '
+                    + subjects["One.pgy"] + ' = 3; Log(h); }\n')
+    refusal = invoke(directory, "--emit-mir-json-verified", "main.pgy", "-o", "bad.json", success=False)
+    assert "Code: type_name_invalid" in refusal and "Span: main.pgy:2:" in refusal, refusal
     assert not (directory / "bad.json").exists()
     # A single hidden candidate used to resolve via the namespace suffix.
     for constructor, code in (("Hidden", "undefined_function"),
