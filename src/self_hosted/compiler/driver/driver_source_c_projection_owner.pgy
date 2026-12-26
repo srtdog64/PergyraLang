@@ -23,6 +23,9 @@ func CompileSourceToCVerified(
             artifact, analysis, false, false, true, true, emit_json_diagnostic);
     // Body admission owns resolved callable identities; the earlier artifact
     // analysis has only the unsealed call target capture.
+    // A returned zone requires caller cell storage. Only the general
+    // MIR emitter has its lifetime proof and the corresponding call ABI.
+    let needs_zone_result: Bool = verified.body_types.zone_carriage.has_zone_result;
     let plain_arrays: DriverSourcePlainIntArrayScope =
         DriverSourcePlainIntArrayScopeFromAnalysis(artifact,verified.analysis);
     let scalar_only: DriverSourceScalarOnlyScope = DriverSourceScalarOnlyScopeFromAnalysis(artifact,verified.analysis);
@@ -50,12 +53,21 @@ func CompileSourceToCVerified(
     if formal_copy.status==1 {return DriverSourceFormalElementCopyEmit(admitted,json,formal_mir_digest,target);}
     if map_copy.witness.valid {
         if !DriverSourceMapCopyClaimed(admitted,map_copy,json) { Die("verified map loan canonical join mismatch"); }
-        return DriverSourcePlainIntArrayEmit(admitted,target);
+        return DriverSourceAdmittedMirCEmit(admitted,target);
     }
-    if DriverSourceScalarOnlyClaimed(admitted,scalar_only) { return DriverSourcePlainIntArrayEmit(admitted,target); }
+    if needs_zone_result || DriverSourceScalarOnlyClaimed(admitted,scalar_only) { return DriverSourceAdmittedMirCEmit(admitted,target); }
     if DriverSourcePlainIntArrayClaimed(admitted,plain_arrays) {
-        return DriverSourcePlainIntArrayEmit(admitted,target);
+        return DriverSourceAdmittedMirCEmit(admitted,target);
     }
     return CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(admitted,target,false,
         DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource());
+}
+
+func DriverSourceAdmittedMirCEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
+    target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
+    // A claimed failure is terminal. Never reinterpret it through legacy AST.
+    let produced: Option<CompilerEmissionArtifact> =
+        DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);
+    if !IsSome(produced) { Die("claimed source MIR C emission missing"); }
+    return UnwrapOption(produced);
 }

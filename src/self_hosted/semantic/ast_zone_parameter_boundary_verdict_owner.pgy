@@ -2,9 +2,10 @@
 // Default-mode zone/world parameters use the language-wide automatic identity
 // reference; explicit ref is also admitted, and worlds with embedded zones
 // additionally admit an in-place inout borrow. Explicit ownership carriage
-// and every zone-owning return fail closed until a transfer owner exists.
+// and existing identities cannot escape through a return.
 
 import "ast_signature_fact_owner.pgy";
+import "ast_statement_fact_owner.pgy";
 import "ast_nominal_constructor_fact_owner.pgy";
 import "ast_body_analysis_shape_owner.pgy";
 import "ast_zone_value_carriage_verdict_owner.pgy";
@@ -16,13 +17,14 @@ struct SemanticAstZoneParameterBoundaryVerdict {
     diagnostic_message: String;
     syntax_node_id: Int;
     mutable_resource_parameter_node_ids: Array<Int>;
+    has_zone_result: Bool;
 }
 
 func SemanticAstZoneParameterBoundaryVerdictOk(
-    mutable_resource_parameter_node_ids: Array<Int>
+    mutable_resource_parameter_node_ids: Array<Int>, has_zone_result: Bool
 ) -> SemanticAstZoneParameterBoundaryVerdict {
     return SemanticAstZoneParameterBoundaryVerdict(
-        true, "", "", -1, mutable_resource_parameter_node_ids
+        true, "", "", -1, mutable_resource_parameter_node_ids, has_zone_result
     );
 }
 
@@ -33,14 +35,41 @@ func SemanticAstZoneParameterBoundaryVerdictError(
 ) -> SemanticAstZoneParameterBoundaryVerdict {
     let empty_parameter_ids: Array<Int> = [];
     return SemanticAstZoneParameterBoundaryVerdict(
-        false, code, message, syntax_node_id, empty_parameter_ids
+        false, code, message, syntax_node_id, empty_parameter_ids, false
     );
+}
+
+// A named cell, a world or a forwarded argument does not supply storage
+// for a fresh result. Validate each return, including early branch exits.
+func SemanticAstZoneFactoryReturnsFresh(
+    ref statements: SemanticAstStatementFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, index: Int
+) -> Bool {
+    if !statements.ok || signatures.owner_names[index] != "" { return false; }
+    var found: Bool = false;
+    let scope: SemanticAstLocalBindingFunctionRange =
+        SemanticAstStatementRangeForFunction(statements, signatures.function_node_ids[index]);
+    if !scope.ok { return false; }
+    var row: Int = scope.start;
+    while row < scope.end {
+        if statements.kind_tags[row] == TypedAstKindBareReturnStmtTag() { return false; }
+        if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {
+            if !SemanticAstZoneValueCarriageFreshIdentity(surfaces, statements.node_ids[row],
+                signatures.return_types[index], signatures, AstExpressionLaneAtom(), false) { return false; }
+            found = true;
+        }
+        row = row + 1;
+    }
+    return found;
 }
 
 func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
-    ref constructors: SemanticAstNominalConstructorFacts
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref statements: SemanticAstStatementFacts,
+    ref expression_surfaces: SemanticAstExpressionSurfaceFacts
 ) -> SemanticAstZoneParameterBoundaryVerdict {
     var mutable_resource_parameter_node_ids: Array<Int> = [];
     if !SemanticAstSignatureRowsAdmittedReady(artifact, signatures) ||
@@ -55,13 +84,14 @@ func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
             -1
         );
     }
+    var has_zone_result: Bool = false;
     var signature_index: Int = 0;
     while signature_index < SemanticAstFunctionSignatureCount(signatures) {
         let function_name: String = signatures.names[signature_index];
         let return_type: String = signatures.return_types[signature_index];
-        if SemanticAstZoneValueCarriageResourceKind(
-            constructors, return_type
-        ) != 0 {
+        let result_kind: Int = SemanticAstZoneValueCarriageResourceKind(constructors, return_type);
+        if result_kind != 0 && (result_kind != 1 ||
+            !SemanticAstZoneFactoryReturnsFresh(statements, expression_surfaces, signatures, signature_index)) {
             return SemanticAstZoneParameterBoundaryVerdictError(
                 "zone_value_copy_requires_transfer",
                 SemanticError2(
@@ -72,6 +102,7 @@ func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
                 signatures.function_node_ids[signature_index]
             );
         }
+        if result_kind == 1 { has_zone_result = true; }
         let parameter_count: Int = signatures.param_counts[signature_index];
         let parameter_start: Int = signatures.param_starts[signature_index];
         var parameter_index: Int = 0;
@@ -114,7 +145,7 @@ func SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
         signature_index = signature_index + 1;
     }
     return SemanticAstZoneParameterBoundaryVerdictOk(
-        mutable_resource_parameter_node_ids
+        mutable_resource_parameter_node_ids, has_zone_result
     );
 }
 
@@ -122,6 +153,7 @@ func SemanticAstZoneCarriageVerdictFromAdmittedFacts(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
+    ref statements: SemanticAstStatementFacts,
     ref locals: SemanticAstLocalBindingFacts,
     ref initializer_types: SemanticAstInitializerTypeFacts,
     ref assignments: SemanticAstAssignmentFacts,
@@ -130,7 +162,7 @@ func SemanticAstZoneCarriageVerdictFromAdmittedFacts(
 ) -> SemanticAstZoneValueCarriageVerdict {
     let boundary: SemanticAstZoneParameterBoundaryVerdict =
         SemanticAstZoneParameterBoundaryVerdictFromAdmittedFacts(
-            artifact, signatures, constructors
+            artifact, signatures, constructors, statements, expression_surfaces
         );
     if !boundary.ok {
         return SemanticAstZoneValueCarriageVerdictError(
@@ -140,7 +172,7 @@ func SemanticAstZoneCarriageVerdictFromAdmittedFacts(
     }
     return SemanticAstZoneValueCarriageVerdictFromAdmittedFacts(
         artifact, constructors, locals, initializer_types, assignments,
-        assignment_types, expression_surfaces,
-        boundary.mutable_resource_parameter_node_ids
+        assignment_types, expression_surfaces, signatures,
+        boundary.mutable_resource_parameter_node_ids, boundary.has_zone_result
     );
 }

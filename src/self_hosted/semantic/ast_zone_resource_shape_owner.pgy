@@ -3,6 +3,7 @@
 // C layout is not an input to this owner.
 
 import "ast_nominal_constructor_fact_owner.pgy";
+import "ast_signature_fact_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
 import "ast_expression/ast_expression_surface_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_call_view_owner.pgy";
@@ -55,7 +56,9 @@ func SemanticAstZoneValueCarriageFreshIdentity(
     ref expression_surfaces: SemanticAstExpressionSurfaceFacts,
     syntax_node_id: Int,
     type_name: String,
-    allow_explicit_clone: Bool
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    lane: Int,
+    allow_zone_origin: Bool
 ) -> Bool {
     if !expression_surfaces.ok || syntax_node_id < 0 ||
         syntax_node_id >= expression_surfaces.artifact_node_count {
@@ -75,7 +78,7 @@ func SemanticAstZoneValueCarriageFreshIdentity(
     if low >= count || expression_surfaces.node_ids[low] != syntax_node_id {
         return false;
     }
-    let root_index: Int = low * 3 + AstExpressionLaneValue();
+    let root_index: Int = low * 3 + lane;
     if root_index < 0 ||
         root_index >= ArrayLength(expression_surfaces.expression_graph.roots) ||
         root_index >= ArrayLength(expression_surfaces.expression_graph.has_roots) ||
@@ -97,6 +100,15 @@ func SemanticAstZoneValueCarriageFreshIdentity(
         return false;
     }
     if UnwrapOption(target_name) == type_name { return true; }
-    return allow_explicit_clone && UnwrapOption(target_name) == "Clone" &&
-        ArrayLength(call.argument_nodes) == 1;
+    // Only locals may consume a factory result. Every zone-valued signature
+    // has already proved fresh construction on all of its return edges.
+    if !allow_zone_origin { return false; }
+    let name: String = UnwrapOption(target_name);
+    if name == "Clone" { return ArrayLength(call.argument_nodes) == 1; }
+    if SemanticAstSignatureCanonicalNameValue(signatures.canonical_name_row_counts, name) != 1 {
+        return false;
+    }
+    let row: Int = SemanticAstSignatureCanonicalNameValue(signatures.canonical_name_first_rows, name);
+    return row >= 0 && row < ArrayLength(signatures.names) && signatures.owner_names[row] == "" &&
+        signatures.return_types[row] == type_name && signatures.param_counts[row] == ArrayLength(call.argument_nodes);
 }
