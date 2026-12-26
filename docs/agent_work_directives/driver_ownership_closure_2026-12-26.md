@@ -61,3 +61,18 @@ but cannot rule out that second output. Restrict borrowed-push recovery
 to a sealed mixed result normalized on every edge with value parameters.
 Leave other storage with the existing ownership policy. Run the field-path
 checks and the two nested-copy controls alongside s18 on the installed pair.
+
+## Keep indexed writes separate from growth
+
+The full comparison on `446a019a0` found an extra admission on both
+backends. The statement copy planner made the holder of an indexed
+field fresh before checking a growth through a shallow outer copy.
+Preserve the existing refusal when the indexed place cannot prove
+exclusive growth. A whole copy for an element write must never serve
+as that proof, including on a subsequent push. Check both orders at
+the verified MIR boundary and rerun the native comparison.
+
+Both the planner and the ordered scan report through the same refusal
+owner. Read the target type from the admitted place and field path.
+When no type is known, retain the receiver and boundary and omit the
+type fact. A hard-coded String element misreports the Int case.

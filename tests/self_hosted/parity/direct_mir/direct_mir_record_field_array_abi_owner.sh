@@ -131,6 +131,33 @@ for path, expected in zip(sys.argv[1:], (1, 0)):
         raise SystemExit(f"{path} expected {expected} independent copies in the call handoff")
 PY
 
+# Copying an indexed holder for an element write must not grant permission
+# to grow it through a shallow aggregate copy while a loan remains live.
+loan=tests/cases/function_param_flow_summary/by_value_lend_then_shallow_clone_grown_invalid.pgy
+sed '/var grown: Array<Int> =/a\    ArraySet(grown, 1, 9);' "$ROOT_DIR/$loan" > "$WORK_DIR/write_before_growth.pgy"
+for source in "$loan" "$WORK_REL/write_before_growth.pgy"; do
+    output="$WORK_REL/${source##*/}.mir.json"
+    diagnostic="$ROOT_DIR/$output.log"
+    status=0
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$output") \
+        >"$diagnostic" 2>&1 || status=$?
+    [[ $status == 1 && ! -e "$ROOT_DIR/$output" ]] || fail "$source: expected refusal before MIR publication"
+    "$PYTHON_BIN" - "$ROOT_DIR/tests/backend" "$diagnostic" "$ROOT_DIR/$source" <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+from semantic_borrow_diagnostic import matches_borrow_error
+
+lines = Path(sys.argv[2]).read_text().splitlines()
+source = Path(sys.argv[3])
+first_push = next(i for i, line in enumerate(source.read_text().splitlines(), 1) if line.strip().startswith("ArrayPush("))
+if (not matches_borrow_error(lines, source.name, [
+            "- boundary: unproved_exclusive_member_mutation", "- type: Array<Int>", "- receiver: grown"]) or
+        not lines[7].startswith(f"Span: {source.name}:{first_push}:")):
+    raise SystemExit(f"{source.name}: expected a borrow refusal at the first growth, got {lines}")
+PY
+done
+
 # An extra reference-bearing field needs its own deep copy recipe.
 # A successful shallow projection would let the new owner retire borrowed text.
 sed -e 's/b: Array<Int>/b: Array<String>/' -e 's/\[21\]/["left"]/' -e 's/\[22\]/["right"]/' \

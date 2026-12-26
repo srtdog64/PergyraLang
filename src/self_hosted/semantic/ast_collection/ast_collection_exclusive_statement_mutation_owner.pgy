@@ -341,6 +341,11 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
             root = locals.node_ids[target.row];
             if inferred_types[target.row] == "Array<Int>" &&
                 SemanticAstCollectionExclusiveIndexedArrayFieldDefinition(surfaces, root) {
+                // The holder copy isolates element writes. It cannot discharge
+                // an outstanding loan through the indexed aggregate on growth.
+                if kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag() {
+                    return syntax_id;
+                }
                 SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
                     constructors, locals, inferred_types, surfaces, clone_nodes, landed, root);
             }
