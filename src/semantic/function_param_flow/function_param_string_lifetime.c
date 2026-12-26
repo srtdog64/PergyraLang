@@ -44,6 +44,9 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
         if (!row->node) continue;
         if (row->id != i || ast_node_stable_id(row->node) != i) return false;
         if (heap_string(ctx, row)) out->sites[i] = PGY_STRING_HEAP;
+        if (row->builtin == BUILTIN_TEXT_BUILDER_FINISH &&
+            semantic_param_publication_checked_finish_independent(ctx, row->node))
+            out->sites[i] |= PGY_STRING_RESULT_BUFFER;
     }
     /* Arena lifetime already has an owner, even inside a heap expression. */
     for (size_t i = 0; i < count; i++) {
@@ -56,6 +59,9 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
         if (!expr) continue;
         if (row->value_present && row->physical_scalar) out->sites[i] |= PGY_STRING_SCALAR;
         if (row->value_present && row->string_value) out->sites[i] |= PGY_STRING_VALUE;
+        if (expr->type == AST_MEMBER_ACCESS &&
+            semantic_param_publication_checked_unit_enum_selection(ctx, expr))
+            out->sites[i] |= PGY_STRING_INERT_VALUE;
         if (expr->type == AST_BINARY) {
             PgyTokenType op = ast_binary_operator(expr).type;
             if (!row->builtin_string_concat && op != TOKEN_EQUAL && op != TOKEN_NOT_EQUAL)
@@ -87,16 +93,25 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             if (row->builtin == BUILTIN_TEXT_BUILDER_APPEND &&
                 semantic_param_publication_string_argument_read_only(ctx, expr, 1))
                 out->sites[i] |= PGY_STRING_COPY_INPUT;
+            if (row->value_type && row->value_type->kind == TYPE_KIND_ENUM &&
+                row->declaration && row->argument_count) {
+                bool depends, retained;
+                if (semantic_param_publication_checked_result_relation(ctx, expr, 0, &depends, &retained)
+                    && depends && !retained)
+                    out->sites[i] |= PGY_STRING_VALUE_CONSTRUCTION;
+            }
+            if (semantic_param_publication_checked_none(ctx, expr))
+                out->sites[i] |= PGY_STRING_INERT_VALUE;
             if (row->nominal_result && row->nominal_result->is_struct &&
                 semantic_param_publication_nominal_result_complete(ctx, expr)) {
-                /* A single String and storage-free siblings: one release
-                 * receipt suffices, with no partial aggregate destructor. */
-                size_t strings = 0, scalars = 0;
+                /* MIR checks the sibling expressions before transferring a
+                 * single direct String. Other fields keep their own backing. */
+                out->sites[i] |= PGY_STRING_VALUE_CONSTRUCTION;
+                size_t strings = 0;
                 for (size_t p = 0; p < row->argument_count; p++) {
                     strings += row->arguments[p].type == TYPE_STRING;
-                    scalars += publication_physical_scalar(row->arguments[p].type);
                 }
-                if (strings == 1 && scalars + 1 == row->argument_count)
+                if (strings == 1)
                     out->sites[i] |= PGY_STRING_RECORD;
             }
             for (size_t p = 0; p < row->argument_count && p < PGY_STRING_OPERANDS; p++) {

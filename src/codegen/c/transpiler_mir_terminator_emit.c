@@ -162,7 +162,10 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
             && strcmp(ctx->current_return_type, "void") != 0) {
             ctx->expected_type = ctx->current_return_type;
         }
+        const MIRInstruction *saved_inst = ctx->active_mir_instruction;
+        ctx->active_mir_instruction = inst;
         ret_expr = emit_expression_with_ssa_map(inst->expr0, ctx, block_ssa_map);
+        ctx->active_mir_instruction = saved_inst;
         ctx->expected_callable_type = saved_expected_callable_type;
         ctx->expected_type = saved_expected_type;
         if (ret_expr == NULL) {
@@ -219,6 +222,18 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         return false;
     }
     transpiler_region_scope_destroy(ctx);
+    if (block->string_receipt_local) {
+        char *value = transpiler_render_ssa_name(ctx, block->string_receipt_local);
+        if (!value) { free(ret_expr); return false; }
+        write_indent(ctx);
+        codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s;\n", value);
+        free(value);
+    }
+    if (block->string_release_count) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "for (size_t i = 0; i < %zu; ++i) free(__pgy_local_strings[i]);\n",
+            block->string_release_count);
+    }
     if (block->string_receipt_field) {
         write_indent(ctx);
         codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s.%s.%s;\n", return_expr,

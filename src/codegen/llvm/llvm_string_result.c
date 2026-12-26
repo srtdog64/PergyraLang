@@ -61,7 +61,14 @@ LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, uint32_t id,
 {
     LLVMValueRef fn = implementation(ctx, id, count);
     if (!fn) return NULL;
-    if (!ctx->string_receipt) {
+    const MIRInstruction *inst = ctx->current_mir_instruction;
+    LLVMValueRef out = ctx->string_receipt;
+    if (inst->string_receipt_forward)
+        out = LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1);
+    if (inst->string_receipt_slot)
+        out = ctx->local_strings && inst->string_receipt_slot <= ctx->current_mir_routine->local_string_count
+            ? ctx->local_strings[inst->string_receipt_slot - 1] : NULL;
+    if (!out) {
         llvm_set_mir_inventory_missing(ctx, "Missing String receipt slot");
         return NULL;
     }
@@ -71,7 +78,7 @@ LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, uint32_t id,
         return NULL;
     }
     for (unsigned i = 0; i < count; i++) actual[i] = args[i];
-    actual[count] = ctx->string_receipt;
+    actual[count] = out;
     return LLVMBuildCall2(ctx->builder, LLVMGlobalGetValueType(fn), fn,
         actual, count + 1u, llvm_tmp_name(ctx));
 }
@@ -91,6 +98,16 @@ bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
         LLVMValueRef text = LLVMBuildExtractValue(ctx->builder, ok, (unsigned)index, "receipt.value");
         LLVMValueRef fn = ctx->current_function;
         LLVMBuildStore(ctx->builder, text, LLVMGetParam(fn, LLVMCountParams(fn) - 1));
+    }
+    if (block->string_release_count) {
+        LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");
+        if (!release || !ctx->local_strings ||
+            block->string_release_count != ctx->current_mir_routine->local_string_count) goto invalid;
+        for (size_t i = 0; i < block->string_release_count; ++i) {
+            LLVMValueRef text = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr,
+                ctx->local_strings[i], "local.retire");
+            LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &text, 1, "");
+        }
     }
     if (block->consumes_string_receipt) {
         LLVMFuncEntry *release = llvm_lookup_function(ctx, "free");

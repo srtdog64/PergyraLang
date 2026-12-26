@@ -4,7 +4,7 @@
 #include "transpiler_format.h"
 
 /* Ordinary callers, including function values and exports, retain the public
- * ABI. Only a synchronous match requests the private release receipt. */
+ * ABI. A checked local reader or forwarder requests the private receipt. */
 void transpiler_string_result_signature(CodeBuf *out, const MIRRoutine *routine,
     const char *result_type, const char *params, bool definition)
 {
@@ -30,6 +30,12 @@ char *transpiler_string_result_call(TranspilerCtx *ctx,
         transpiler_set_mir_topology_invalid(ctx, "Missing String result implementation");
         return NULL;
     }
-    return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&__pgy_read_string)",
-        id, callee->param_count ? args : "", callee->param_count ? ", " : "");
+    const MIRInstruction *inst = ctx->active_mir_instruction;
+    const char *output = inst->string_receipt_forward ? "__pgy_out_string" : "&__pgy_read_string";
+    if (inst->string_receipt_slot)
+        return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s&__pgy_local_strings[%zu])",
+            id, callee->param_count ? args : "", callee->param_count ? ", " : "",
+            inst->string_receipt_slot - 1);
+    return strdup_fmt(PGY_STRING_RECEIPT_IMPL "(%s%s%s)",
+        id, callee->param_count ? args : "", callee->param_count ? ", " : "", output);
 }

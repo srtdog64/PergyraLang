@@ -29,3 +29,10 @@ void CheckForward(void)
     if (strcmp(FORWARD_SCALAR(0), "") != 0) abort();
     if (strcmp(FORWARD(source, 1), "abc") != 0) abort();
 }
+
+void CheckRow(void)
+{
+    if (!saved || strcmp(saved, "aXc") != 0) abort();
+    free(saved);
+    saved = NULL;
+}

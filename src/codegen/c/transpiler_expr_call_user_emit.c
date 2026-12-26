@@ -701,7 +701,7 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
         else
             result = strdup_fmt("%s.fn(&%s.env)", callee_str, callee_str);
     } else if (ctx->active_mir_instruction &&
-               ctx->active_mir_instruction->expr0 == call &&
+               ctx->active_mir_instruction->string_receipt_call == call &&
                ctx->active_mir_instruction->string_receipt_callee) {
         result = transpiler_string_result_call(ctx, callee_routine, args_buf->data);
     } else {

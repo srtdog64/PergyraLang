@@ -253,6 +253,9 @@ typedef struct
     /* A direct call whose terminal match consumes the fresh String, if any. */
     uint32_t             string_receipt_callee;
     bool                 string_receipt_option;
+    const ASTNode       *string_receipt_call;
+    bool                 string_receipt_forward;
+    size_t               string_receipt_slot;
 } MIRInstruction;
 
 typedef struct
@@ -324,6 +327,8 @@ typedef struct
      * of the current synchronous match result on the consumer side. */
     const char      *string_receipt_field;
     bool             consumes_string_receipt;
+    const char      *string_receipt_local;
+    size_t           string_release_count;
 } MIRBasicBlock;
 
 typedef struct
@@ -589,6 +594,7 @@ typedef struct
     size_t             intent_terminal_transition_capacity;
     bool               produces_string_receipt;
     bool               uses_string_receipt;
+    size_t             local_string_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,
      * future liveness/DCE transforms).  Lifetime binds to the enclosing
      * MIRRoutine: initialised at construction, destroyed in mir_destroy().

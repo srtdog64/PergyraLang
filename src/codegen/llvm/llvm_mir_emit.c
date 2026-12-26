@@ -448,6 +448,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     ASTNode *saved_func_decl = ctx->current_func_decl;
     const MIRRoutine *saved_mir_routine = ctx->current_mir_routine;
     LLVMValueRef saved_receipt = ctx->string_receipt;
+    LLVMValueRef *saved_locals = ctx->local_strings;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
         llvm_lexical_registry_snapshot(ctx);
@@ -518,6 +519,19 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             ctx, llvm_find_host_decl_in_active_inventory(ctx, owner_name));
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
+    ctx->local_strings = NULL;
+    if (routine->local_string_count) {
+        ctx->local_strings = pgy_arena_calloc(&ctx->scratch,
+            routine->local_string_count * sizeof(*ctx->local_strings));
+        if (!ctx->local_strings) {
+            llvm_set_mir_memory_exhausted(ctx, "Cannot allocate local String receipts");
+            goto restore_state;
+        }
+        for (size_t i = 0; i < routine->local_string_count; ++i) {
+            ctx->local_strings[i] = LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "local.string");
+            LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), ctx->local_strings[i]);
+        }
+    }
     ctx->string_receipt = routine->uses_string_receipt
         ? LLVMBuildAlloca(ctx->builder, ctx->type_i8ptr, "string.receipt") : NULL;
     if (routine->produces_string_receipt)
@@ -658,6 +672,7 @@ restore_state:
     ctx->current_within_zone_name = saved_within_zone_name;
     ctx->current_func_decl = saved_func_decl;
     ctx->current_mir_routine = saved_mir_routine;
+    ctx->local_strings = saved_locals;
     ctx->string_receipt = saved_receipt;
     if (saved_bb != NULL)
         LLVMPositionBuilderAtEnd(ctx->builder, saved_bb);

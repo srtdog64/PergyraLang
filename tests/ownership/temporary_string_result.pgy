@@ -1,5 +1,6 @@
 extern "C" {
     func CheckForward() -> Void;
+    func CheckRow() -> Void;
     func SaveScalar(value: String) -> Void;
 }
 struct Row { count: Int; value: String; }
@@ -78,6 +79,61 @@ func PrintThenReturn() -> Void {
         case Ok(row): Log(row.value); return;
     }
 }
+struct Part { value: String; }
+enum Box { Packed(Part), Unpacked }
+func Pack(text: String, accept: Bool) -> Result<Box, Failure> {
+    if !accept { return Err(Failure.Empty); }
+    return Ok(Box.Packed(Part(text)));
+}
+func Build(accept: Bool) -> Result<Box, Failure> {
+    let output: TextBuilder = TextBuilderNew(8);
+    TextBuilderAppend(output, "abc");
+    let allocator: Allocator = AllocatorResult();
+    let text: String = TextBuilderFinish(output, allocator);
+    AllocatorDestroy(allocator);
+    match Pack(text, accept) {
+        case Ok(box): return Ok(box);
+        case Err(reason):
+            let unused: Array<String> = [text];
+            ArrayDropOwnedStrings(unused);
+            return Err(reason);
+    }
+}
+func PassBox(accept: Bool) -> Result<Box, Failure> {
+    if accept { return Build(true); }
+    return Build(false);
+}
+func ExpectText(ok: Bool) -> Void { if !ok { Exit(29); } }
+func InspectBox(accept: Bool) -> Void {
+    match PassBox(accept) {
+        case Err(_): ExpectText(!accept);
+        case Ok(box):
+            match box {
+                case Packed(part): ExpectText(part.value == "abc" && accept);
+                default: ExpectText(false);
+            }
+    }
+}
+func TakeRow(mode: Int) -> Row {
+    match Select("abc", mode) {
+        case Ok(row): return row;
+        case Err(_): return Row(0, "bad");
+    }
+}
+func ReadRows(early: Bool) -> Void {
+    let first: Row = TakeRow(3);
+    let second: Row = TakeRow(4);
+    let borrowed: Row = TakeRow(1);
+    ExpectText(first.value == "bc" && second.value == "aXc" && borrowed.value == "abc");
+    if early { return; }
+    ExpectText(first.value == "bc");
+}
+// A real external sink consumes the result after this frame is gone.
+func HandOffRow() -> Void {
+    let row: Row = TakeRow(4);
+    SaveScalar(row.value);
+}
+
 func Main() -> Void {
     let mut labels: Array<String> = [];
     ArrayPushOwnedString(labels, "abc");
@@ -88,11 +144,16 @@ func Main() -> Void {
         if !Verify(labels[0], 0, "") { Exit(3); }
         if !Verify(labels[0], 3, "bc") { Exit(4); }
         if !Verify(labels[0], 2, "constant") { Exit(5); }
+        InspectBox(true);
+        InspectBox(false);
+        ReadRows(n == 0);
         n = n + 1;
     }
     CheckScalars();
     PassScalars();
     CheckForward();
+    HandOffRow();
+    CheckRow();
     PrintThenReturn();
     Log(labels[0]);
     ArrayDropOwnedStrings(labels);

@@ -454,6 +454,17 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                             vars, var_count, ctx))
                         return;
                     llvm_mir_region_scope_destroy(ctx);
+                    if (mir_block->string_receipt_local) {
+                        LLVMMirVar *source = llvm_mir_get_var_entry(vars, var_count,
+                            mir_block->string_receipt_local);
+                        if (!source || source->type != ctx->type_i8ptr || !source->alloca) {
+                            llvm_set_mir_inventory_missing(ctx, "Missing transferred String value");
+                            return;
+                        }
+                        LLVMValueRef text = LLVMBuildLoad2(ctx->builder, source->type, source->alloca, "receipt.buffer");
+                        LLVMBuildStore(ctx->builder, text, LLVMGetParam(ctx->current_function,
+                            LLVMCountParams(ctx->current_function) - 1));
+                    }
                     if (!llvm_string_result_exit(ctx, mir_block, val)) return;
                     LLVMBuildRet(ctx->builder, val);
                     emitted_terminator = true;

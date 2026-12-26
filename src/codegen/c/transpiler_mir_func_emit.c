@@ -417,6 +417,9 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
     if (mir_routine->produces_string_receipt)
         transpiler_string_result_signature(ctx->out, mir_routine,
             return_c_type, params_sig->data, true);
+    if (mir_routine->local_string_count)
+        codebuf_write(ctx->out, "    char *__pgy_local_strings[%zu] = {0};\n",
+            mir_routine->local_string_count);
     if (mir_routine->uses_string_receipt)
         codebuf_write(ctx->out, "    char *__pgy_read_string = NULL;\n");
     free(header_decl);

@@ -585,7 +585,7 @@ emit_declared_callable:;
         result = llvm_void_expression_placeholder(ctx, node,
             "direct-call");
     } else if (ctx->current_mir_instruction &&
-               ctx->current_mir_instruction->expr0 == node &&
+               ctx->current_mir_instruction->string_receipt_call == node &&
                ctx->current_mir_instruction->string_receipt_callee) {
         result = llvm_string_result_call(ctx, ctx->current_mir_instruction->string_receipt_callee,
             args, emitted_argc);
