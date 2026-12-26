@@ -5,6 +5,7 @@
 // never accept a name-only match or rediscover field rows per topology edge.
 
 import "json_fact_read.pgy";
+import "../lib/nominal_field_kind_owner.pgy";
 
 struct MirProgramDeclarationFieldIdentityIndex {
     let valid: Bool;
@@ -132,7 +133,9 @@ func BuildMirProgramDeclarationFieldIdentityIndexFromDeclarationSpans(
                 let field_default_opt: Option<String> =
                     JsonObjectFactStringFieldOpt(field, "default");
                 if JsonObjectFactHasField(field, "default") &&
-                    (!IsSome(field_default_opt) || UnwrapOption(field_default_opt) == "") {
+                    (!IsSome(field_kind_opt) || UnwrapOption(field_kind_opt) != NominalFieldKindSharedField() ||
+                    !IsSome(field_default_opt) || UnwrapOption(field_default_opt) == "" ||
+                    StringContains(UnwrapOption(field_default_opt), "\n") || StringContains(UnwrapOption(field_default_opt), "\r")) {
                     return EmptyMirProgramDeclarationFieldIdentityIndex();
                 }
                 if !IsSome(field_name_opt) ||

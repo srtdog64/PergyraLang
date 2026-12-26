@@ -74,8 +74,9 @@ func DirectMirOwnedElementCollectionLlvmDrop(type_name: String, declaration: Boo
 }
 
 // A List lending to a local stays alive when that local leaves the
-// routine or is held elsewhere, and is not released when its definition
-// can run again (a later pass would free a String the local still holds).
+// routine or is held elsewhere. An iteration binding is defined anew
+// before each read. The holder pass still vetoes any loan across a back
+// edge, including storage captured by a place outside the loop.
 func DirectMirOwnedElementLoansSettle(ref plan: DirectMirScalarCfgGraphPlan, ref borrowers: Array<Int>,
     ref lenders: Array<Int>, ref definitions: Array<Int>, inout blocked: Array<Bool>, inout transferred: Array<Bool>) -> Void {
     var loan: Int = 0;
@@ -83,7 +84,11 @@ func DirectMirOwnedElementLoansSettle(ref plan: DirectMirScalarCfgGraphPlan, ref
         let lender: Int = lenders[loan];
         if transferred[borrowers[loan]] { ArraySet(transferred, lender, true); }
         else if blocked[borrowers[loan]] || definitions[lender] < 0 ||
-            DirectMirScalarProgramOperationInCycle(plan, definitions[lender], -1) { ArraySet(blocked, lender, true); }
+            (DirectMirScalarProgramOperationInCycle(plan, definitions[lender], -1) &&
+             (definitions[borrowers[loan]] < 0 ||
+              plan.local_ref_kinds[borrowers[loan]] != DirectMirScalarCfgLocalRefIteration())) {
+            ArraySet(blocked, lender, true);
+        }
         loan = loan + 1;
     }
 }

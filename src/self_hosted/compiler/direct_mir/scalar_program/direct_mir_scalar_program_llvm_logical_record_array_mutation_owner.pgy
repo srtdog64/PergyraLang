@@ -26,8 +26,7 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
     }
     let element_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
         plan.program.logical_record, projected.element_type);
-    let child: Int = DirectMirOwnedRecordArrayReplacement(plan, op, projected.element_type,
-        lifetime.local_modes, lifetime.local_recipes, lifetime.release);
+    let child: Int = lifetime.displaced[op];
     if child >= 0 {
         let prefix: String = "%pgy.record.replace.${op}";
         let address: String = DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(projected.record_row);

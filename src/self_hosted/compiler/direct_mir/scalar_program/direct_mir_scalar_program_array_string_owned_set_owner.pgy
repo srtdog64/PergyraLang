@@ -9,7 +9,7 @@ import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "direct_mir_scalar_program_static_text_owner.pgy";
+import "../../owned_statement_result_retirement_owner.pgy";
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_array_string_owned_set_clone_leaf_owner.pgy";
 
@@ -48,12 +48,10 @@ func DirectMirScalarProgramArrayStringOwnedSetAt(
     return true;
 }
 
-// An owned set copies its operand. Retire only a unique fresh heap root:
-// two static literal operands of StringConcat, or a direct StringClone of
-// one exact typed leaf. Neither the leaf nor stored copy is retired here.
-// Both emitters use the same proof and do not infer ownership from text.
+// The set stores a separate copy. The source belongs to this use only if
+// its root is fresh and no other operation or terminator consumes the graph.
 func DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(
-    ref plan: DirectMirScalarCfgGraphPlan, operation: Int
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, ref fresh_returns: Array<Bool>
 ) -> Bool {
     if !plan.valid || !plan.program.valid || operation < 0 ||
         operation >= ArrayLength(plan.operation_kinds) ||
@@ -64,43 +62,24 @@ func DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(
     let graph: Int = plan.program.operation_expression_rows[operation];
     if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
     let count: Int = plan.program.expressions.graph_counts[graph];
-    if count != 2 && count != 3 { return false; }
     let start: Int = plan.program.expressions.graph_starts[graph];
     let root: Int = plan.program.expressions.graph_roots[graph];
-    if start < 0 || root != start + count - 1 ||
+    if count < 1 || start < 0 || root != start + count - 1 ||
         root >= ArrayLength(plan.program.expressions.node_kinds) ||
-        plan.program.expressions.node_types[root] != "String" ||
         plan.program.expressions.node_local_rows[root] != -1 ||
         plan.program.expressions.node_parameter_ordinals[root] != -1 ||
-        plan.program.expressions.node_callable_rows[root] != -1 { return false; }
-    let operands: DirectMirScalarProgramArgumentView =
-        DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
-    if count == 2 {
-        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprStringClone() ||
-            plan.program.expressions.node_lefts[root] != start ||
+        !DirectMirOwnedFreshStringRoot(plan.program.expressions, fresh_returns, graph) { return false; }
+    if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprStringClone() {
+        let operands: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+        if count != 2 || plan.program.expressions.node_lefts[root] != start ||
             plan.program.expressions.node_rights[root] != -1 ||
             !operands.valid || operands.count != 1 ||
             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
             plan.program.expressions.node_member_ordinals[root] != -1 ||
+            plan.program.expressions.node_callable_rows[root] != -1 ||
             plan.program.expressions.node_literals[root] != "" ||
             !DirectMirScalarProgramOwnedSetCloneLeafReady(plan, operation, start) { return false; }
-    } else {
-        if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprConcatString() ||
-            !operands.valid || operands.count != 2 ||
-            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 0) != start ||
-            DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, 1) != start + 1 { return false; }
-        var node: Int = start;
-        while node < root {
-            if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprStringLiteral() ||
-                plan.program.expressions.node_types[node] != "String" ||
-                plan.program.expressions.node_local_rows[node] != -1 ||
-                plan.program.expressions.node_parameter_ordinals[node] != -1 ||
-                plan.program.expressions.node_callable_rows[node] != -1 { return false; }
-            let leaf: DirectMirScalarProgramArgumentView =
-                DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
-            if !leaf.valid || leaf.count != 0 { return false; }
-            node = node + 1;
-        }
     }
     // Normalized graphs are disjoint. Refuse if the current graph itself is
     // used elsewhere, so no other operation can own or retire its fresh root.

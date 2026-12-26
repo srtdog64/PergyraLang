@@ -46,6 +46,11 @@ func DirectMirScalarProgramLlvmLogicalRecordMemberRebind(
         ordinal_index = ordinal_index + 1;
     }
     output = output + "\n";
+    if lifetime.displaced[operation] >= 0 {
+        return output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release,
+            lifetime.displaced[operation], address, address + ".displaced", "") +
+            "  store " + llvm_field + " " + stored + ", ptr " + address + "\n";
+    }
     let replacement: Option<DirectMirOwnedMemberReplacement> =
         DirectMirOwnedMemberReplacementAt(lifetime.members.operations, operation);
     if !IsSome(replacement) {

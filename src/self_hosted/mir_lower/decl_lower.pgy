@@ -8,6 +8,7 @@
 import "error_owner.pgy";
 import "json_fact_read.pgy";
 import "program_declaration_index_owner.pgy";
+import "program_declaration_role_slot_owner.pgy";
 import "program_routine_index_owner.pgy";
 import "structured_expression_emission_order_owner.pgy";
 import "declaration_callable_lower_owner.pgy";
@@ -32,10 +33,6 @@ func EmitDeclFields(
         let ftype: String = fields.field_type_names[cursor];
         let field_kind: String = fields.field_kinds[cursor];
         let spelling: String = fields.field_defaults[cursor];
-        if spelling != "" && (field_kind != NominalFieldKindSharedField() ||
-            StringContains(spelling, "\n") || StringContains(spelling, "\r")) {
-            MirLowerFailClosed("invalid declaration default on ${owner_name}.${fname}");
-        }
         if !NominalFieldKindAllowedForDeclaration(nominal_kind, field_kind) {
             MirLowerFailClosed(Concat(
                 "field kind is invalid for nominal declaration: ",
@@ -73,57 +70,24 @@ func EmitDeclFields(
     return subject_slot_count;
 }
 func EmitDeclRoleSlots(
-    json: String, json_extent: Int, decl_start: Int, decl_end: Int, owner_name: String
+    json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex, row: Int
 ) -> String {
+    let table: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+        json, json_extent, declarations.starts[row], declarations.ends[row]);
+    let slots: MirDeclarationRoleSlots = MirProgramDeclarationRoleSlots(declarations, row, table);
+    if !slots.valid { MirLowerFailClosed(Concat("invalid party role slots: ", declarations.names[row])); }
     var out: String = "";
-    var slots_bounds: Array<Int> = [0, 0];
-    if !MirObjectArrayBoundsAtBounds(
-        json, json_extent, decl_start, decl_end, "role_slots", slots_bounds
-    ) { return out; }
-    var slot_bounds: Array<Int> = [0, 0];
-    var cursor: Int = slots_bounds[0] + 1;
-    while JsonArrayNextObjectBounds(
-        json, json_extent, cursor, slots_bounds[1], slot_bounds
-    ) {
-        let slot_name: String = MirObjectStringFactAtBounds(
-            json, json_extent, slot_bounds[0], slot_bounds[1], "name"
-        );
-        var abilities_bounds: Array<Int> = [0, 0];
-        var ability_bounds: Array<Int> = [0, 0];
-        if slot_name == "" || !MirObjectArrayBoundsAtBounds(
-            json, json_extent, slot_bounds[0], slot_bounds[1], "abilities",
-            abilities_bounds
-        ) || !JsonArrayNextObjectBounds(
-            json, json_extent, abilities_bounds[0] + 1, abilities_bounds[1], ability_bounds
-        ) {
-            MirLowerFailClosed(Concat(
-                "party role slot is missing its ability fact: ", owner_name
-            ));
-        }
-        let ability_name: String = MirObjectStringFactAtBounds(
-            json, json_extent, ability_bounds[0], ability_bounds[1], "base"
-        );
-        if ability_name == "" || JsonArrayNextObjectBounds(
-            json, json_extent, ability_bounds[1], abilities_bounds[1], ability_bounds
-        ) {
-            MirLowerFailClosed(Concat(
-                "party role slot requires exactly one ability: ", slot_name
-            ));
-        }
-        let dynamic: Bool = JsonObjectBoolFieldEqualsWithin(
-            json, json_extent, slot_bounds[0], slot_bounds[1], "dynamic", true);
-        if !dynamic && !JsonObjectBoolFieldEqualsWithin(
-            json, json_extent, slot_bounds[0], slot_bounds[1], "dynamic", false) {
-            MirLowerFailClosed(Concat("party role slot is missing its dynamic fact: ", slot_name));
-        }
+    var i: Int = 0;
+    while i < ArrayLength(slots.names) {
         var slot_head: String = "    RoleSlot: ";
-        if dynamic { slot_head = "    RoleSlot: dyn "; }
+        if slots.dynamic_flags[i] { slot_head = "    RoleSlot: dyn "; }
         out = Concat(out, Concat(slot_head, Concat(
-            slot_name, Concat(" requires ", Concat(ability_name, "\n")))));
-        cursor = slot_bounds[1];
+            slots.names[i], Concat(" requires ", Concat(slots.abilities[i], "\n")))));
+        i = i + 1;
     }
     return out;
 }
+
 func EmitDeclGenericParams(
     json: String, json_extent: Int, decl_start: Int, decl_end: Int, owner_name: String
 ) -> String {
@@ -434,7 +398,7 @@ func EmitCanonicalNominalDecl(
     ));
     if nominal_kind == "party" {
         ArrayPush(chunks, EmitDeclRoleSlots(
-            routines.source_json, routines.source_json_extent, decl_start, decl_end, name
+            routines.source_json, routines.source_json_extent, declarations, row
         ));
     }
     if observe_pressure {

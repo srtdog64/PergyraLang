@@ -30,7 +30,11 @@ func DirectMirScalarProgramEmptyConstructorType(
         return Concat("", record.names[row]);
     }
     let cell: Int = DirectMirIdentityCellRow(record.identity_cells, sequence.arena.call_target_names[node]);
-    if cell < 0 || DirectMirIdentityCellConstructorRequiredCount(record.identity_cells, cell) != 0 ||
+    // A source call with no arguments may construct an implicit slot
+    // tree. The operand builder checks every field and its declared type.
+    if cell < 0 || (DirectMirIdentityCellConstructorRequiredCount(record.identity_cells, cell) != 0 &&
+        record.identity_cells.nominal_kinds[cell] != "world" && record.identity_cells.nominal_kinds[cell] != "zone" &&
+        record.identity_cells.nominal_kinds[cell] != "subject") ||
         !DirectMirScalarProgramCallArgumentsEndAt(sequence, node) ||
         sequence.arena.identities.call_target_syntax_ids[node] != record.identity_cells.source_syntax_ids[cell] {
         return "";

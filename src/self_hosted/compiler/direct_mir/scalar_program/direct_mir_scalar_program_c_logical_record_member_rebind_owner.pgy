@@ -27,6 +27,14 @@ func DirectMirScalarProgramCLogicalRecordMemberRebind(
         plan.program.logical_record, plan.program.referenced_enum,
         plan.routines, routine, target, plan.program.array_string_abi,
         array_string_projection);
+    if lifetime.displaced[operation] >= 0 {
+        let candidate: String = "pgy_member_candidate_" + ToString(operation);
+        let storage: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, path.field_type);
+        if storage == "" { Die("owned record replacement lacks its C field type"); }
+        return "    " + storage + " " + candidate + " = " + value + ";\n" +
+            DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.displaced[operation], field, "") +
+            "    " + field + " = " + candidate + ";\n";
+    }
     let replacement: Option<DirectMirOwnedMemberReplacement> =
         DirectMirOwnedMemberReplacementAt(lifetime.members.operations, operation);
     if !IsSome(replacement) { return "    " + field + " = " + value + ";\n"; }

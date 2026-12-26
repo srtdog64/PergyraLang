@@ -44,7 +44,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
         return MirCompoundAssignmentLlvm(plan, routine, operation, runtime, array_string_projection, array_int_projection, target);
     }
     if kind == DirectMirScalarCfgOpIdentityCellStore() {
-        return DirectMirIdentityCellLlvmStore(plan, routine, operation, runtime, array_string_projection, array_int_projection, target);
+        return DirectMirIdentityCellLlvmStore(plan, lifetime.fresh_returns, routine, operation, runtime, array_string_projection, array_int_projection, target);
     }
     if kind != DirectMirScalarCfgOpExpressionDefinition() &&
         kind != DirectMirScalarCfgOpOptionIntTryDefinition() &&
@@ -136,8 +136,8 @@ func DirectMirScalarCfgProgramLlvmOperation(
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let result: Int = plan.operation_result_values[operation];
         let owned_local: Int = plan.value_local_rows[result];
-        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 && !lifetime.returning_rebinds[operation] {
-            output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[owned_local],
+        if lifetime.displaced[operation] >= 0 {
+            output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.displaced[operation],
                 "%pgy.local.${owned_local}", "%pgy.replacement.${operation}.${owned_local}",
                 DirectMirOwnedMemberModeLocalPointer(plan, owned_local, true));
         }

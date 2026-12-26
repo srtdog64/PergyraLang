@@ -47,7 +47,9 @@ project() {
         >"$WORK_DIR/$name.$backend.out" 2>"$WORK_DIR/$name.$backend.err"
 }
 
-for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
+for source in tests/cases/function_param_flow_summary/receiver_of_intent_action_waits_valid.pgy \
+    tests/cases/backend_compare/party_role_bind/main.pgy \
+    tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
     tests/self_hosted/fixtures/direct_mir_zone_clone_option.pgy \
     tests/self_hosted/fixtures/direct_mir_intent_state_writeback.pgy \
     tests/concept_semantics/intent_predicates/header_success_placement_exact.pgy \
@@ -62,8 +64,8 @@ for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
         direct_mir_cell_clone_returned_option) listed='11 byte(s) leaked in 1 allocation(s).' ;;
         direct_mir_cell_clone_lent_outcome) listed='51 byte(s) leaked in 13 allocation(s).' ;;
     esac
-    lsan=exitcode=0
-    [[ -z "$listed" ]] || lsan="$lsan:use_stacks=0:use_registers=0"
+    lsan=use_stacks=0:use_registers=0
+    [[ -z "$listed" ]] || lsan="$lsan:exitcode=0"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
         >"$WORK_DIR/$name.producer.out" 2>"$WORK_DIR/$name.producer.err" || {
             cat "$WORK_DIR/$name.producer.err" >&2; fail "$name: MIR production failed"; }
@@ -101,6 +103,10 @@ for source in tests/self_hosted/fixtures/direct_mir_subject_clone.pgy \
         [[ "$leak" == "$listed" ]] || fail "$name: $backend leak '$leak' differs from the listed '$listed'"
     done
 done
+
+# Check the slot contract separately. The unused Host has no field reads.
+(cd "$ROOT_DIR" && python3 tests/self_hosted/parity/direct_mir/direct_mir_cell_state_forged.py \
+    --party-slots "$DRIVER" "$WORK_REL" main) || fail "party slot admission"
 
 # The field-by-field projection reads a place. It must not evaluate a
 # temporary constructor once per field.

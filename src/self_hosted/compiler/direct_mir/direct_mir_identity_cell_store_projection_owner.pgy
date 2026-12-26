@@ -6,6 +6,58 @@ import "scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 
+import "../owned_statement_result_retirement_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_c_tagged_copy_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_llvm_tagged_copy_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+
+// A snapshot makes a private copy. Follow its actual variant's field paths
+// back to single-use temporary operands. A borrowed field, a shared operand
+// or a value already copied into a region stays with its owner.
+func DirectMirIdentityCellSnapshotTemporaries(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
+    ref copy: DirectMirScalarProgramTaggedCopyPlan, ref fresh_returns: Array<Bool>
+) -> Array<Int> {
+    var leaves: Array<Int> = [];
+    let root: Int = expressions.graph_roots[graph];
+    let variant: Int = expressions.node_member_ordinals[root];
+    if !copy.valid || variant < 0 || variant >= ArrayLength(copy.variant_leaf_counts) {
+        Die("cell snapshot lacks the constructed variant layout");
+    }
+    var leaf: Int = copy.variant_leaf_starts[variant];
+    let end: Int = leaf + copy.variant_leaf_counts[variant];
+    while leaf < end {
+        let at: Int = leaf;
+        leaf = leaf + 1;
+        if copy.leaf_rows[at] >= 0 { continue; }
+        var path: Array<Int> = [];
+        var index: Int = copy.leaves[at];
+        while index >= 0 {
+            ArrayPush(path, copy.segment_ordinals[index]);
+            index = copy.segment_parents[index];
+        }
+        index = ArrayLength(path);
+        var node: Int = root;
+        while index > 0 {
+            if node != root && expressions.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordConstructor() { break; }
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+            let position: Int = path[index - 1];
+            if !args.valid || position < 0 || position >= args.count { Die("cell snapshot has an invalid field path"); }
+            let operand: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, position);
+            var ordinal: Int = -1;
+            if operand < 0 || DirectMirExpressionSingleConsumer(expressions, graph, operand, ordinal) != node ||
+                ordinal != position { break; }
+            node = operand;
+            index = index - 1;
+        }
+        if index == 0 && DirectMirOwnedFreshStringNode(expressions, fresh_returns, node) {
+            ArrayPush(leaves, at);
+        }
+    }
+    return leaves;
+}
+
 // The address of the cell NODE names: a formal, a local or a held cell.
 func DirectMirIdentityCellCPlace(ref expressions: DirectMirScalarProgramExpressionSet, node: Int) -> String {
     var path: String = "";
@@ -53,7 +105,7 @@ func DirectMirIdentityCellLlvmPlaceAt(
 }
 
 func DirectMirIdentityCellCStore(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
 ) -> String {
@@ -74,10 +126,26 @@ func DirectMirIdentityCellCStore(
     var output: String = "";
     if DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum, cell, member) {
         let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, member);
-        let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
-        let retire: Bool = plan.program.expressions.node_types[source] == CompilerAbiLayoutStringTypeName() &&
-            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[source]);
-        output = "    ${replace}(${holder}, ${value}, ${retire});\n";
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        let source: Int = plan.program.expressions.graph_roots[graph];
+        let retire: Bool = DirectMirOwnedFreshStringNode(plan.program.expressions, fresh_returns, source);
+        if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprPayloadEnumConstructor() {
+            let row: Int = DirectMirScalarProgramReferencedEnumRow(
+                plan.program.referenced_enum, plan.program.expressions.node_types[source]);
+            let copy: DirectMirScalarProgramTaggedCopyPlan = DirectMirScalarProgramTaggedCopyPlanFromOwners(
+                plan.program.logical_record, plan.program.referenced_enum, row);
+            let leaves: Array<Int> = DirectMirIdentityCellSnapshotTemporaries(
+                plan.program.expressions, graph, copy, fresh_returns);
+            let variant: Int = plan.program.expressions.node_member_ordinals[source];
+            let t: String = DirectMirScalarProgramCPayloadEnumTypeNameAt(row);
+            output = "    {\n        ${t} saved = ${value};\n        ${replace}(${holder}, saved, false);\n";
+            for leaf in leaves {
+                let path: String = "saved." + DirectMirScalarProgramCPayloadEnumVariantFieldName(variant) +
+                    DirectMirScalarProgramCTaggedCopyPath(copy, leaf);
+                output = output + "        " + DirectMirScalarProgramCTextRelease(path) + ";\n";
+            }
+            output = output + "    }\n";
+        } else { output = "    ${replace}(${holder}, ${value}, ${retire});\n"; }
     } else if DirectMirIdentityCellReplaceable(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[place]) {
         output = "    *" + holder + "->field_" + ToString(member) + " = *" + value + ";\n";
     } else {
@@ -124,7 +192,7 @@ func DirectMirReceiverRecordLlvmStore(
 }
 
 func DirectMirIdentityCellLlvmStore(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref fresh_returns: Array<Bool>, routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
@@ -153,10 +221,26 @@ func DirectMirIdentityCellLlvmStore(
     var output: String = value.instructions + holder.instructions;
     if DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum, cell, member) {
         let replace: String = DirectMirIdentityCellReplaceFieldSymbol(cell, member);
-        let source: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
-        let retire: Bool = field_type == CompilerAbiLayoutStringTypeName() &&
-            DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[source]);
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        let source: Int = plan.program.expressions.graph_roots[graph];
+        let retire: Bool = DirectMirOwnedFreshStringNode(plan.program.expressions, fresh_returns, source);
         output = output + "  call void @${replace}(ptr " + holder.value + ", ${t} " + value.value + ", i1 ${retire})\n";
+        if plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprPayloadEnumConstructor() {
+            let row: Int = DirectMirScalarProgramReferencedEnumRow(
+                plan.program.referenced_enum, plan.program.expressions.node_types[source]);
+            let copy: DirectMirScalarProgramTaggedCopyPlan = DirectMirScalarProgramTaggedCopyPlanFromOwners(
+                plan.program.logical_record, plan.program.referenced_enum, row);
+            let leaves: Array<Int> = DirectMirIdentityCellSnapshotTemporaries(
+                plan.program.expressions, graph, copy, fresh_returns);
+            let variant: Int = plan.program.expressions.node_member_ordinals[source];
+            let slot: Int = DirectMirScalarProgramLlvmPayloadEnumSlot(plan.program.referenced_enum, row, variant) + 1;
+            for leaf in leaves {
+                let saved: String = "%pgy.snapshot.${operation}.${leaf}";
+                let path: String = DirectMirScalarProgramLlvmTaggedCopyPath(copy, leaf, ToString(slot));
+                output = output + "  ${saved} = extractvalue ${t} " + value.value + ", " + path + "\n" +
+                    DirectMirScalarProgramLlvmTextRelease(saved);
+            }
+        }
     } else if DirectMirIdentityCellReplaceable(plan.program.logical_record.identity_cells, field_type) {
         let address: String = "%pgy.cell.store." + ToString(operation);
         let layout: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, field_type);

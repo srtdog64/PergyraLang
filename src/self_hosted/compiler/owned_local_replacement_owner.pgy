@@ -1,0 +1,321 @@
+// A local can be defined again without changing its release recipe. Check
+// every value and every reader in the owning routine before selecting one.
+// An escaped generation, a borrowed replacement or an unequal recipe gives
+// no permission to retire the old value.
+import "owned_storage_result_recipe_owner.pgy";
+import "owned_local_call_carriage_owner.pgy";
+import "owned_member_replacement_owner.pgy";
+import "direct_mir/direct_mir_array_storage_release_path_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+
+func DirectMirOwnedReplacementRead(
+    ref plan: DirectMirScalarCfgGraphPlan, ref preserving: HashMap<String, Int>,
+    routine: Int, local_row: Int, graph: Int, returned: Bool
+) -> Bool {
+    if graph < 0 { return true; }
+    let start: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = start + plan.program.expressions.graph_counts[graph];
+    var node: Int = start;
+    while node < end {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+            plan.program.expressions.node_local_rows[node] == local_row {
+            var part: Int = node;
+            while part >= 0 {
+                if returned && part == node && node == plan.program.expressions.graph_roots[graph] { break; }
+                var ordinal: Int = -1;
+                let consumer: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, part, ordinal);
+                if consumer <= part { return false; }
+                let kind: Int = plan.program.expressions.node_kinds[consumer];
+                if kind == DirectMirScalarProgramExprDirectCall() {
+                    let callee: Int = plan.program.expressions.node_callable_rows[consumer];
+                    if callee < 0 || ordinal < 0 || ordinal >= plan.routines.parameter_counts[callee] ||
+                        plan.routines.parameter_carriages[plan.routines.parameter_starts[callee] + ordinal] != "value" ||
+                        !SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[consumer]) ||
+                        DirectMirOwnedLocalDirectCallCarriage(plan, consumer, part, routine, start, preserving) != "value-observed" {
+                        return false;
+                    }
+                    break;
+                }
+                if ordinal != 0 { return false; }
+                if DirectMirArrayStorageReceiverObserves(kind, false) &&
+                    (SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[consumer]) ||
+                     kind == DirectMirScalarProgramExprArrayClone()) { break; }
+                if kind != DirectMirScalarProgramExprLogicalRecordMember() { return false; }
+                if SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[consumer]) { break; }
+                part = consumer;
+            }
+        }
+        node = node + 1;
+    }
+    return true;
+}
+
+// A bare move is accepted only from an independently created local with
+// one use, on a path that cannot take the same generation twice.
+func DirectMirOwnedReplacementMove(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    routine: Int, operation: Int, source: Int
+) -> Bool {
+    if source < 0 || definitions[source] < 0 || definitions[source] >= operation ||
+        plan.local_ref_kinds[source] != DirectMirScalarCfgLocalRefValue() ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[source], plan.routines.source_syntax_ids[routine]) >= 0 ||
+        DirectMirScalarProgramOperationInCycle(plan, operation, definitions[source]) { return false; }
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, operation);
+    if block < 0 || definitions[source] < plan.block_operation_starts[block] { return false; }
+    var at: Int = plan.routines.operation_starts[routine];
+    while at < plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine] {
+        if at != operation && DirectMirStorageOperationUses(plan, at, source, false) { return false; }
+        at = at + 1;
+    }
+    at = plan.routines.block_starts[routine];
+    while at < plan.routines.block_starts[routine] + plan.routines.block_counts[routine] {
+        if DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_condition_expression_rows[at], source, false) ||
+            DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_return_expression_rows[at], source, false) {
+            return false;
+        }
+        at = at + 1;
+    }
+    return true;
+}
+
+// Named fields are still owned by their bindings. An inline constructor
+// contributes only independent operands. Never take an alias of another
+// field just because its type has a release recipe.
+func DirectMirOwnedReplacementValue(
+    ref plan: DirectMirScalarCfgGraphPlan, ref results: Array<Int>, ref parameters: Array<Int>,
+    routine: Int, graph: Int, node: Int, partial: Bool, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    var children: Array<Int> = [];
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        if callee < 0 || parameters[callee] >= 0 || results[callee] < 0 ||
+            !DirectMirOwnedMemberReplacementCompleteRecipe(plan, release, results[callee]) { return -1; }
+        var param: Int = plan.routines.parameter_starts[callee];
+        while param < plan.routines.parameter_starts[callee] + plan.routines.parameter_counts[callee] {
+            if plan.routines.parameter_carriages[param] != "value" ||
+                !DirectMirOwnedKnownScalarType(plan.routines.parameter_types[param]) { return -1; }
+            param = param + 1;
+        }
+        return results[callee];
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
+        let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        if !arguments.valid { return -1; }
+        var ordinal: Int = 0;
+        while ordinal < arguments.count {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal);
+            var recipe: Int = -1;
+            if !DirectMirOwnedKnownScalarType(plan.program.expressions.node_types[child]) &&
+                !(partial && plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal()) {
+                var slot: Int = -1;
+                if DirectMirExpressionSingleConsumer(plan.program.expressions, graph, child, slot) != node ||
+                    slot != ordinal { return -1; }
+                recipe = DirectMirOwnedReplacementValue(plan, results, parameters, routine, graph, child, partial, release);
+                if recipe < 0 { return -1; }
+            }
+            ArrayPush(children, recipe);
+            ordinal = ordinal + 1;
+        }
+        return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, children);
+    }
+    if kind == DirectMirScalarProgramExprArrayStringLiteral() {
+        let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        if !arguments.valid { return -1; }
+        var ordinal: Int = 0;
+        while ordinal < arguments.count {
+            if plan.program.expressions.node_kinds[DirectMirScalarProgramArgumentViewAt(
+                plan.program.expressions, arguments, ordinal)] != DirectMirScalarProgramExprStringLiteral() { return -1; }
+            ordinal = ordinal + 1;
+        }
+        return DirectMirOwnedStorageReleaseAppend(release, 5, type_name, children);
+    }
+    let mode: Int = DirectMirOwnedStorageImmediateRecipeMode(kind, type_name);
+    if mode != 2 && mode != 3 { return -1; }
+    return DirectMirOwnedStorageReleaseAppend(release, mode, type_name, children);
+}
+
+func DirectMirOwnedReplacementRecipe(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref results: Array<Int>, ref parameters: Array<Int>, ref preserving: HashMap<String, Int>,
+    routine: Int, local_row: Int, returning: Bool, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    if definitions[local_row] != -2 || plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row], plan.routines.source_syntax_ids[routine]) >= 0 ||
+        DirectMirOwnedWithheldFirst(release, local_row) >= 0 { return -1; }
+    let mode: Int = DirectMirOwnedLocalStorageMode(plan, plan.local_types[local_row], 0);
+    if mode != 4 && mode != 2 && mode != 3 { return -1; }
+    var first: Int = -1;
+    var recipe: Int = -1;
+    var replaced: Bool = false;
+    var operation: Int = plan.routines.operation_starts[routine];
+    let end: Int = operation + plan.routines.operation_counts[routine];
+    while operation < end {
+        let value: Int = plan.operation_result_values[operation];
+        let kind: Int = plan.operation_kinds[operation];
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        let secondary: Int = plan.program.operation_secondary_expression_rows[operation];
+        let defines: Bool = value >= 0 && plan.value_local_rows[value] == local_row && !DirectMirScalarCfgOpJoins(kind);
+        let store: Bool = defines && kind == DirectMirScalarCfgOpLogicalRecordMemberRebind();
+        if plan.operation_right_locals[operation] == local_row ||
+            (plan.operation_left_locals[operation] == local_row && kind != DirectMirScalarCfgOpArrayIntPush() &&
+             kind != DirectMirScalarCfgOpArrayBoolPush()) { return -1; }
+        if !DirectMirOwnedReplacementRead(plan, preserving, routine, local_row, graph, false) ||
+            (!store && !DirectMirOwnedReplacementRead(plan, preserving, routine, local_row, secondary, false)) { return -1; }
+        if defines {
+            if graph < 0 || (!store && kind != DirectMirScalarCfgOpExpressionDefinition()) { return -1; }
+            var rhs: Int = graph;
+            var root: Int = plan.program.expressions.graph_roots[rhs];
+            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() {
+                let source: Int = plan.program.expressions.node_local_rows[root];
+                if store || first < 0 || !DirectMirOwnedReplacementMove(plan, definitions, routine, operation, source) ||
+                    DirectMirOwnedWithheldFirst(release, source) >= 0 { return -1; }
+                rhs = plan.program.operation_expression_rows[definitions[source]];
+                if rhs < 0 { return -1; }
+                root = plan.program.expressions.graph_roots[rhs];
+            }
+            let next: Int = DirectMirOwnedReplacementValue(plan, results, parameters, routine, rhs, root,
+                first < 0 && !returning, release);
+            if next < 0 { return -1; }
+            if first < 0 {
+                if store { return -1; }
+                first = operation;
+                recipe = next;
+            } else {
+                var old: Int = recipe;
+                if store {
+                    let path: DirectMirScalarProgramLogicalRecordMemberRebindTarget =
+                        DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(plan, operation, routine);
+                    if path.local_row != local_row { return -1; }
+                    old = DirectMirOwnedMemberReplacementFieldRecipe(release, recipe, path.member_ordinals);
+                }
+                if old < 0 || !DirectMirOwnedStorageReleaseEqual(release, old, next) { return -1; }
+                replaced = true;
+            }
+        }
+        operation = operation + 1;
+    }
+    if !replaced { return -1; }
+    var block: Int = plan.routines.block_starts[routine];
+    while block < plan.routines.block_starts[routine] + plan.routines.block_counts[routine] {
+        if !DirectMirOwnedReplacementRead(plan, preserving, routine, local_row, plan.program.block_condition_expression_rows[block], false) ||
+            !DirectMirOwnedReplacementRead(plan, preserving, routine, local_row, plan.program.block_return_expression_rows[block], returning) {
+            return -1;
+        }
+        block = block + 1;
+    }
+    return recipe;
+}
+
+// A returned local needs no exit release. Only its displaced generations
+// are retired here. Keep this independent of the caller's own exit plan.
+func DirectMirOwnedReturnedReplacement(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref results: Array<Int>, ref parameters: Array<Int>, routine: Int, graph: Int,
+    inout returned: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() { return -1; }
+    let local_row: Int = plan.program.expressions.node_local_rows[root];
+    if local_row < 0 || blocked[local_row] || definitions[local_row] != -2 ||
+        DirectMirOwnedSingleValueReturnGraph(plan, routine) != graph ||
+        DirectMirOwnedLocalStorageMode(plan, plan.local_types[local_row], 0) != 4 { return -1; }
+    let no_loans: HashMap<String, Int> = MapNew();
+    let recipe: Int = DirectMirOwnedReplacementRecipe(plan, definitions, results, parameters, no_loans,
+        routine, local_row, true, release);
+    if recipe >= 0 { ArraySet(returned, local_row, recipe); }
+    return recipe;
+}
+
+func DirectMirOwnedLocalReplacements(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref results: Array<Int>, ref parameters: Array<Int>, ref preserving: HashMap<String, Int>,
+    ref transferred: Array<Bool>, ref lent: Array<Bool>, inout modes: Array<Int>,
+    inout recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Array<Bool> {
+    var replaced: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(definitions) {
+        var recipe: Int = -1;
+        if definitions[row] == -2 && !transferred[row] && !lent[row] && modes[row] == 0 && recipes[row] < 0 {
+            let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, row);
+            if routine >= 0 {
+                recipe = DirectMirOwnedReplacementRecipe(plan, definitions, results, parameters,
+                    preserving, routine, row, false, release);
+                if recipe >= 0 {
+                    ArraySet(recipes, row, recipe);
+                    ArraySet(modes, row, release.modes[recipe]);
+                }
+            }
+        }
+        ArrayPush(replaced, recipe >= 0);
+        row = row + 1;
+    }
+    return replaced;
+}
+
+// Publish the displaced value only after the holder and alias vetoes.
+// The target-specific renderers never decide how deep the release goes.
+func DirectMirOwnedDisplacedRecipes(
+    ref plan: DirectMirScalarCfgGraphPlan, ref modes: Array<Int>, ref recipes: Array<Int>,
+    ref replaced: Array<Bool>, ref returned: Array<Int>, ref returning: Array<Bool>, ref overwrites: Array<Bool>,
+    ref release: DirectMirOwnedStorageReleasePlan
+) -> Array<Int> {
+    var displaced: Array<Int> = [];
+    var operation: Int = 0;
+    while operation < ArrayLength(plan.operation_kinds) {
+        let kind: Int = plan.operation_kinds[operation];
+        let value: Int = plan.operation_result_values[operation];
+        var recipe: Int = -1;
+        if value >= 0 && plan.value_local_rows[value] >= 0 && !returning[operation] &&
+            (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
+            let row: Int = plan.value_local_rows[value];
+            if modes[row] > 0 { recipe = recipes[row]; }
+            else { recipe = returned[row]; }
+            if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() {
+                if recipe >= 0 && (replaced[row] || returned[row] >= 0) {
+                    let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+                    let path: DirectMirScalarProgramLogicalRecordMemberRebindTarget =
+                        DirectMirScalarProgramLogicalRecordMemberRebindTargetAt(plan, operation, routine);
+                    if path.local_row != row { Die("owned record replacement lost its field path"); }
+                    recipe = DirectMirOwnedMemberReplacementFieldRecipe(release, recipe, path.member_ordinals);
+                } else { recipe = -1; }
+            }
+        }
+        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() && !overwrites[operation] {
+            let graph: Int = plan.program.operation_expression_rows[operation];
+            if graph < 0 { Die("record array set lacks its element"); }
+            recipe = DirectMirOwnedRecordArrayReplacement(plan, operation,
+                plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]], modes, recipes, release);
+        }
+        ArrayPush(displaced, recipe);
+        operation = operation + 1;
+    }
+    return displaced;
+}
+
+// Both emitters consume the *final* recipe, after the held-release veto.
+// Permission for a member or a formal never transfers to a local slot.
+func DirectMirOwnedRecordArrayReplacement(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, element_type: String,
+    ref modes: Array<Int>, ref recipes: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    let owner: Int = plan.operation_left_locals[operation];
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() ||
+        owner < 0 || plan.operation_right_locals[operation] >= 0 ||
+        DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) != 0 ||
+        modes[owner] != DirectMirOwnedStorageRecordArrayRecipe() { return -1; }
+    let recipe: Int = recipes[owner];
+    if recipe < 0 || recipe >= ArrayLength(release.modes) || release.modes[recipe] != modes[owner] ||
+        release.types[recipe] != plan.local_types[owner] || release.child_counts[recipe] != 1 {
+        Die("direct MIR record array replacement lacks its array recipe");
+    }
+    let child: Int = release.children[release.child_starts[recipe]];
+    if child < 0 || child >= ArrayLength(release.modes) ||
+        release.modes[child] != 4 || release.types[child] != element_type {
+        Die("direct MIR record array replacement lacks its element recipe");
+    }
+    return child;
+}

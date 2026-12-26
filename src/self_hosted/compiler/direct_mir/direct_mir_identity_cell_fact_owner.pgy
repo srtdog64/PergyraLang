@@ -4,6 +4,7 @@
 // A frame-owned Zone cell contains fresh Subject cells through typed slot
 // pointers and a private generation word, not a passive record or value copy.
 import "../../mir_lower/program_declaration_index_owner.pgy";
+import "../../mir_lower/program_declaration_role_slot_owner.pgy";
 import "../../mir_lower/abi_layout_fact_owner.pgy";
 import "../../semantic/callable_receiver_carriage_policy_owner.pgy";
 import "../../semantic/nominal_constructor_argument_policy_owner.pgy";
@@ -68,7 +69,7 @@ func DirectMirIdentityCellFactsEmpty() -> DirectMirIdentityCellFacts {
 
 func DirectMirIdentityCellNominalKindReady(nominal_kind: String) -> Bool {
     return CallableReceiverNominalKindUsesMutableLiteralIdentity(nominal_kind) ||
-        nominal_kind == "zone" || nominal_kind == "world";
+        nominal_kind == "zone" || nominal_kind == "world" || nominal_kind == "party";
 }
 
 func DirectMirIdentityCellProjectionSlot(field_kind: String) -> Bool {
@@ -147,13 +148,13 @@ func DirectMirIdentityCellConstructorOperandCount(
     return count;
 }
 
-// The arguments a constructor call has to name: a World may leave out its
+// A World or Party constructor may leave out its
 // last shared fields when each of them declares a default.
 func DirectMirIdentityCellConstructorRequiredCount(
     ref fact: DirectMirIdentityCellFacts, row: Int
 ) -> Int {
     var count: Int = DirectMirIdentityCellConstructorArgumentCount(fact, row);
-    while fact.nominal_kinds[row] == "world" && count > 0 {
+    while (fact.nominal_kinds[row] == "world" || fact.nominal_kinds[row] == "party") && count > 0 {
         let field: Int = fact.field_starts[row] + count - 1;
         if fact.field_kinds[field] != NominalFieldKindSharedField() || fact.field_defaults[field] == "" { return count; }
         count = count - 1;
@@ -166,6 +167,7 @@ func DirectMirIdentityCellFieldCarriageReady(
     target_kind: String
 ) -> Bool {
     let shared_state: Bool = field_kind == NominalFieldKindSharedField() && field_type != "" && target_kind == "";
+    if owner_kind == "party" { return shared_state; }
     if owner_kind == "zone" {
         return shared_state || (field_kind == NominalFieldKindSubjectSlot() && target_kind == "subject") ||
             (DirectMirIdentityCellProjectionSlot(field_kind) && target_kind == "" && field_type != "");
@@ -175,7 +177,7 @@ func DirectMirIdentityCellFieldCarriageReady(
     }
     return field_kind == "field" && field_type != "" &&
         target_kind != "subject" && target_kind != "zone" &&
-        target_kind != "world";
+        target_kind != "world" && target_kind != "party";
 }
 
 // Admit physical fields with the native zeroed layout. Reading a projection
@@ -291,6 +293,18 @@ func DirectMirIdentityCellEnvelopeSyntaxId(
     var ends: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
     if declarations.nominal_kinds[row] == "zone" {
         ArrayPush(keys, "zone_authorities"); ArrayPush(starts, -1); ArrayPush(ends, -1);
+    }
+    if declarations.nominal_kinds[row] == "party" && JsonObjectFactHasField(table, "role_slots") {
+        let slots: MirDeclarationRoleSlots = MirProgramDeclarationRoleSlots(declarations, row, table);
+        if !slots.valid { return 0; }
+        // Static requirements occupy no shared storage. A dynamic binding
+        // still requires a runtime dispatch representation.
+        var slot: Int = 0;
+        while slot < ArrayLength(slots.dynamic_flags) {
+            if slots.dynamic_flags[slot] { return 0; }
+            slot = slot + 1;
+        }
+        ArrayPush(keys, "role_slots"); ArrayPush(starts, -1); ArrayPush(ends, -1);
     }
     // The producer owns the nominal envelope, including Zone authority rows.
     // ABI/generic/authority obligations cannot disappear as an unused member.

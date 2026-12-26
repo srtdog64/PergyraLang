@@ -173,7 +173,7 @@ func DirectMirScalarProgramCArrayMutation(
     var output: String = Concat("    long long ", stem);
     output = Concat(output, "_index = (long long)(");
     output = Concat(output, Concat(index, ");\n    "));
-    let retire_source: Bool = DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(plan, operation);
+    let retire_source: Bool = DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(plan, operation, lifetime.fresh_returns);
     var source_value: String = value;
     if retire_source {
         // Evaluate the fresh operand exactly once, then retain the set's

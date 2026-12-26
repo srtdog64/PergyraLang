@@ -3,6 +3,8 @@
 // through a copy function of its own type, which gives each text of the
 // active variant new storage.
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_tagged_copy_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_tagged_copy_owner.pgy";
 import "../../../mir/runtime_call_abi_fact_owner.pgy";
@@ -27,7 +29,8 @@ func DirectMirScalarCfgReturnCopyRoots(
     while graph < ArrayLength(return_clones) {
         if return_clones[graph] {
             let type_name: String = plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]];
-            if type_name != CompilerAbiLayoutStringTypeName() {
+            if type_name != CompilerAbiLayoutStringTypeName() &&
+                DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name) < 0 {
                 ArrayPush(rows, DirectMirScalarCfgReturnCopyRow(plan, type_name));
             }
         }
@@ -36,13 +39,65 @@ func DirectMirScalarCfgReturnCopyRoots(
     return rows;
 }
 
+// A record copy takes its operand once. Both projections walk the
+// admitted layout in declaration order and replace the same text fields.
+func DirectMirScalarCfgRecordReturnCopies(
+    ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>,
+    concat: CompilerRuntimeCallAbiFact, llvm: Bool
+) -> String {
+    var seen: HashMap<String, Int> = MapNew();
+    var output: String = "";
+    var graph: Int = 0;
+    while graph < ArrayLength(return_clones) {
+        let selected: Int = graph;
+        graph = graph + 1;
+        if !return_clones[selected] { continue; }
+        let name: String = plan.program.expressions.node_types[plan.program.expressions.graph_roots[selected]];
+        let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, name);
+        if record < 0 || MapHas(seen, name) { continue; }
+        MapSet(seen, name, 1);
+        let key: String = ToString(record);
+        var value: String = "%input";
+        let t: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, name);
+        if llvm {
+            output = output + "define internal " + t + " @pgy.scalar.record.return.copy." + key + "(" +
+                t + " %input) {\nentry:\n";
+        } else {
+            let c_type: String = DirectMirScalarProgramCLogicalRecordTypeName(plan.program.logical_record, name);
+            output = output + "static inline " + c_type + " pgy_scalar_record_return_copy_" + key +
+                "(" + c_type + " input) {\n";
+        }
+        var ordinal: Int = 0;
+        while ordinal < plan.program.logical_record.field_counts[record] {
+            let field: Int = plan.program.logical_record.field_starts[record] + ordinal;
+            let index: String = ToString(ordinal);
+            ordinal = ordinal + 1;
+            if plan.program.logical_record.field_types[field] != "String" { continue; }
+            if llvm {
+                output = output + "  %leaf." + index + " = extractvalue " + t + " %input, " + index +
+                    "\n  %copy." + index + " = call ptr @" + concat.symbol +
+                    "(ptr @pgy.scalar.owned.return.empty, ptr %leaf." + index + ")\n  %value." + index +
+                    " = insertvalue " + t + " " + value + ", ptr %copy." + index + ", " + index + "\n";
+                value = "%value." + index;
+            } else {
+                output = output + "    input.field_" + index + " = " + concat.symbol +
+                    "(\"\", input.field_" + index + ");\n";
+            }
+        }
+        if llvm { output = output + "  ret " + t + " " + value + "\n}\n"; }
+        else { output = output + "    return input;\n}\n"; }
+    }
+    return output;
+}
+
 func DirectMirScalarCfgReturnCopyCPreamble(
     ref plan: DirectMirScalarCfgGraphPlan, ref return_clones: Array<Bool>, concat: CompilerRuntimeCallAbiFact
 ) -> String {
     let roots: Array<Int> = DirectMirScalarCfgReturnCopyRoots(plan, return_clones);
     let family: DirectMirScalarProgramTaggedCopyFamily = DirectMirScalarProgramTaggedCopyFamily(
         "pgy_scalar_return_copy_", "", "", concat.symbol + "(\"\", ", ")");
-    return DirectMirScalarProgramCTaggedCopies(plan.program.logical_record, plan.program.referenced_enum, roots, family);
+    return DirectMirScalarProgramCTaggedCopies(plan.program.logical_record, plan.program.referenced_enum, roots, family) +
+        DirectMirScalarCfgRecordReturnCopies(plan, return_clones, concat, false);
 }
 
 func DirectMirScalarCfgReturnCopyLlvmPreamble(
@@ -51,7 +106,8 @@ func DirectMirScalarCfgReturnCopyLlvmPreamble(
     let roots: Array<Int> = DirectMirScalarCfgReturnCopyRoots(plan, return_clones);
     let family: DirectMirScalarProgramTaggedCopyFamily = DirectMirScalarProgramTaggedCopyFamily(
         "@pgy.scalar.return.copy.", "", "", "@" + concat.symbol + "(ptr @pgy.scalar.owned.return.empty, ptr ", ")");
-    return DirectMirScalarProgramLlvmTaggedCopies(plan.program.logical_record, plan.program.referenced_enum, roots, family);
+    return DirectMirScalarProgramLlvmTaggedCopies(plan.program.logical_record, plan.program.referenced_enum, roots, family) +
+        DirectMirScalarCfgRecordReturnCopies(plan, return_clones, concat, true);
 }
 
 func DirectMirScalarCfgReturnCopyC(
@@ -59,6 +115,8 @@ func DirectMirScalarCfgReturnCopyC(
 ) -> String {
     if !CompilerRuntimeCallAbiStringConcatFactReady(concat) { Die("owned String return normalization has no C ABI"); }
     if type_name == CompilerAbiLayoutStringTypeName() { return concat.symbol + "(\"\", " + value + ")"; }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record >= 0 { return "pgy_scalar_record_return_copy_" + ToString(record) + "(" + value + ")"; }
     return "pgy_scalar_return_copy_" + ToString(DirectMirScalarCfgReturnCopyRow(plan, type_name)) + "(" + value + ")";
 }
 
@@ -71,6 +129,12 @@ func DirectMirScalarCfgReturnCopyLlvmAt(
     if type_name == CompilerAbiLayoutStringTypeName() {
         return DirectMirScalarCfgReturnCopyLlvm("  " + result + " = call ptr @" + concat.symbol +
             "(ptr @pgy.scalar.owned.return.empty, ptr " + value + ")\n", result);
+    }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
+    if record >= 0 {
+        let layout: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, type_name);
+        return DirectMirScalarCfgReturnCopyLlvm("  " + result + " = call " + layout +
+            " @pgy.scalar.record.return.copy." + ToString(record) + "(" + layout + " " + value + ")\n", result);
     }
     let row: Int = DirectMirScalarCfgReturnCopyRow(plan, type_name);
     let t: String = DirectMirScalarProgramLlvmPayloadEnumTypeNameAt(row);

@@ -1,10 +1,13 @@
 // One release recipe for each call result across all of its return edges.
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_storage_parameter_recipe_owner.pgy";
+import "owned_local_replacement_owner.pgy";
 import "owned_text_formal_retention_owner.pgy";
 
 struct DirectMirOwnedResultLifetimes {
     let fresh: Array<Bool>;
     let recipes: Array<Int>;
+    let returned_replacements: Array<Int>;
 }
 
 // Join two return recipes. An exit whose Array<String> has no elements, or
@@ -135,6 +138,61 @@ func DirectMirOwnedStringResultsFresh(ref plan: DirectMirScalarCfgGraphPlan, ino
     }
 }
 
+// Normalize a mutually recursive set only if *each* routine has a
+// grounded copying exit. All other exits must hand back an entire result
+// of that same set. Eliminate candidates until every such edge closes.
+func DirectMirOwnedCopiedTextCycles(
+    ref plan: DirectMirScalarCfgGraphPlan, ref copies: Array<Bool>,
+    ref parameters: Array<Int>, recipe: Int, inout fresh: Array<Bool>, inout recipes: Array<Int>
+) -> Void {
+    var pending: Array<Bool> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(fresh) {
+        var grounded: Bool = false;
+        if !fresh[routine] && parameters[routine] < 0 && plan.routines.return_types[routine] == "String" {
+            var block: Int = plan.routines.block_starts[routine];
+            let end: Int = block + plan.routines.block_counts[routine];
+            while block < end {
+                let graph: Int = plan.program.block_return_expression_rows[block];
+                if graph >= 0 && copies[graph] { grounded = true; }
+                block = block + 1;
+            }
+        }
+        ArrayPush(pending, grounded);
+        routine = routine + 1;
+    }
+    var changed: Bool = true;
+    while changed {
+        changed = false;
+        routine = 0;
+        while routine < ArrayLength(pending) {
+            let row: Int = routine;
+            routine = routine + 1;
+            if !pending[row] { continue; }
+            var block: Int = plan.routines.block_starts[row];
+            let end: Int = block + plan.routines.block_counts[row];
+            while block < end {
+                let graph: Int = plan.program.block_return_expression_rows[block];
+                block = block + 1;
+                if graph < 0 || copies[graph] { continue; }
+                let root: Int = plan.program.expressions.graph_roots[graph];
+                let callee: Int = plan.program.expressions.node_callable_rows[root];
+                if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprDirectCall() ||
+                    callee < 0 || callee >= ArrayLength(pending) || !pending[callee] {
+                    pending[row] = false;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    routine = 0;
+    while routine < ArrayLength(pending) {
+        if pending[routine] { fresh[routine] = true; recipes[routine] = recipe; }
+        routine = routine + 1;
+    }
+}
+
 func DirectMirOwnedResultLifetimesFromPlan(
     ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref blocked: Array<Bool>,
@@ -143,6 +201,8 @@ func DirectMirOwnedResultLifetimesFromPlan(
 ) -> DirectMirOwnedResultLifetimes {
     // Fresh-result summaries grow monotonically. Cycles without a grounded
     // allocation remain unknown; no recursion budget grants ownership.
+    var returned_replacements: Array<Int> = [];
+    while ArrayLength(returned_replacements) < ArrayLength(definitions) { ArrayPush(returned_replacements, -1); }
     var fresh_returns: Array<Bool> = [];
     var result_recipes: Array<Int> = [];
     var routine: Int = 0;
@@ -157,6 +217,8 @@ func DirectMirOwnedResultLifetimesFromPlan(
         let string_type: String = CompilerAbiLayoutStringTypeName();
         cloned_string_recipe = DirectMirOwnedStorageReleaseAppend(release,
             DirectMirOwnedLocalStorageMode(plan, string_type, 0), string_type, children);
+        DirectMirOwnedCopiedTextCycles(plan, return_clones, result_parameter_ordinals,
+            cloned_string_recipe, fresh_returns, result_recipes);
     }
     var changed: Bool = true;
     while changed {
@@ -177,6 +239,18 @@ func DirectMirOwnedResultLifetimesFromPlan(
                                 plan, definitions, blocked, result_recipes,
                                 result_parameter_ordinals, moved_formals, routine,
                                 plan.program.expressions.graph_roots[graph], true, 0, frames, return_origins, release);
+                        }
+                        if return_clones[graph] && plan.routines.return_types[routine] != "String" {
+                            let record: Int = DirectMirScalarProgramLogicalRecordRow(
+                                plan.program.logical_record, plan.routines.return_types[routine]);
+                            let copied: DirectMirOwnedParameterStorageRecipeFact =
+                                DirectMirOwnedParameterRecordRecipe(plan, record, plan.routines.return_types[routine], release);
+                            if !copied.valid || !copied.has_storage { Die("copied record result lacks its release recipe"); }
+                            candidate = copied.recipe;
+                        }
+                        if candidate < 0 && !return_clones[graph] {
+                            candidate = DirectMirOwnedReturnedReplacement(plan, definitions, blocked, result_recipes,
+                                result_parameter_ordinals, routine, graph, returned_replacements, release);
                         }
                         if candidate < 0 { fresh = false; }
                         else if !found { recipe = candidate; }
@@ -262,7 +336,7 @@ func DirectMirOwnedResultLifetimesFromPlan(
         }
         routine = routine + 1;
     }
-    return DirectMirOwnedResultLifetimes(fresh_returns, result_recipes);
+    return DirectMirOwnedResultLifetimes(fresh_returns, result_recipes, returned_replacements);
 }
 
 // A borrowed String return normalized to an owned copy calls the String

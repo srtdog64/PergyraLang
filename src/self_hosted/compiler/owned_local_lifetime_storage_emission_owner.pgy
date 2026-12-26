@@ -6,6 +6,7 @@ func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
     ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Void {
     if lifetime.refusal != "" { Die(lifetime.refusal); }
     if lifetime.plan_digest != plan.digest ||
+        ArrayLength(lifetime.displaced) != ArrayLength(plan.operation_kinds) ||
         ArrayLength(lifetime.local_modes) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.local_recipes) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.transferred) != ArrayLength(plan.local_types) ||
