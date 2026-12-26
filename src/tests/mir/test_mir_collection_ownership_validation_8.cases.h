@@ -642,6 +642,13 @@ test_mir_collection_ownership_validation_8(void)
         bool control = sem != NULL && sem->success && mir != NULL &&
             mir->collection_effect_snapshot == sem->collection_effect_snapshot &&
             mir_validate(mir, NULL);
+        TEST("MIR retains exact independent String lifetime site facts");
+        EXPECT(control && mir->string_lifetime != &sem->string_lifetime &&
+            mir->string_lifetime->count == sem->string_lifetime.count &&
+            mir->string_lifetime->count != 0 &&
+            mir->string_lifetime->sites != sem->string_lifetime.sites &&
+            memcmp(mir->string_lifetime->sites, sem->string_lifetime.sites,
+                mir->string_lifetime->count * sizeof(uint16_t)) == 0);
         TEST("MIR owns a reference to the semantic effect ledger");
         if (!control) printf("\n  semantic-first lifetime error=%s\n",
             error != NULL ? error : "none");

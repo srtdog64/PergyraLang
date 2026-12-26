@@ -51,6 +51,7 @@ struct MIRProgram
      * the semantic result outlives this program. Only MIR JSON reads it,
      * per routine; every row names one of this program's routines. */
     const struct PgyCallHandoffLedger *call_handoff_ledger;
+    /* MIR-owned immutable site snapshot, independent of SemanticResult. */
     const PgyStringLifetime *string_lifetime;
     /* HIR-projected semantic region rows retained as MIR-owned facts. */
     bool        has_region_escape_facts;

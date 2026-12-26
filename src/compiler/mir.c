@@ -179,7 +179,12 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         return NULL;
     }
     mir->call_handoff_ledger = &semantic->call_handoff_ledger;
-    mir->string_lifetime = &semantic->string_lifetime;
+    if (!mir_capture_string_lifetime(mir, &semantic->string_lifetime)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("MIR could not retain String lifetime facts");
+        mir_destroy(mir);
+        return NULL;
+    }
 
     if (!mir_lower_declaration_inventory(mir, hir, dir, error_message)) {
         mir_destroy(mir);
