@@ -3,6 +3,8 @@
 #include "mir_string_result.h"
 #include "mir_branch_source_facts.h"
 #include "mir_liveness_dce.h"
+#include "mir_program_fact_validate.h"
+#include "../../semantic/slot_summary.h"
 #include "../../common/match_variant_policy.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/builtin_kind.h"
@@ -92,6 +94,59 @@ static const char *transferred_field(const MIRRoutine *r, const MIRBasicBlock *b
     return field;
 }
 
+static bool plain_function(const MIRRoutine *r)
+{
+    return r->kind == MIR_SCOPE_FUNCTION && r->ast && r->ast->type == AST_FUNC_DECL &&
+        !r->ast->is_async_decl && r->has_signature && !r->generic_param_count &&
+        !r->is_action_like && !r->used_non_cfg_body_fallback && r->has_use_def_summary;
+}
+
+static const MIRRoutine *direct_callee(const MIRRoutine *r, const ASTNode *call)
+{
+    uint32_t id = ast_call_semantic_callee_decl_id(call);
+    if (!id || ast_call_semantic_callee_value_binding_id(call)) return NULL;
+    MIRRoutineInventory inventory;
+    mir_routine_inventory_from_program(r->program, &inventory);
+    MIRRoutineSourceLookup found =
+        mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
+    return found.status == MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE ? found.routine : NULL;
+}
+
+/* A Void call can still hand the String to an external sink. Every String
+ * actual needs its own admitted, non-escaping formal. No argument reordering,
+ * implicit receiver, callback or mutable output may bypass the proof. */
+static bool declared_reader(const MIRRoutine *r, const ASTNode *call)
+{
+    const ASTNode *target = ast_call_callee(call);
+    if (!r->program->has_function_param_flow_facts || !target ||
+        target->type != AST_IDENTIFIER) return false;
+    const MIRRoutine *fn = direct_callee(r, call);
+    if (!fn || !plain_function(fn) || !fn->hir_routine || fn->owner_name ||
+        !fn->return_type_name || strcmp(fn->return_type_name, "Void") != 0 ||
+        fn->param_count != ast_call_arg_count(call) || !fn->param_type_names ||
+        !fn->param_abi_facts || !mir_validate_function_param_flow_summaries(fn, NULL))
+        return false;
+    bool saw_string = false;
+    for (size_t i = 0; i < fn->param_count; i++) {
+        const MIRParamAbiFact *abi = &fn->param_abi_facts[i];
+        const ASTNode *arg = ast_call_argument(call, i);
+        if (ast_call_argument_name(call, i) || !reads_only(r, arg) ||
+            !fn->param_type_names[i] || abi->resource_kind != MIR_PARAM_RESOURCE_NONE ||
+            (abi->carriage != MIR_PARAM_CARRIAGE_VALUE &&
+             abi->carriage != MIR_PARAM_CARRIAGE_READONLY_REF)) return false;
+        if (site(r, arg) & PGY_STRING_SCALAR) continue;
+        if (strcmp(fn->param_type_names[i], "String") != 0) return false;
+        bool read = false;
+        for (size_t p = 0; p < fn->function_param_flow_summary_count; p++) {
+            const MIRFunctionParamFlowSummary *row = &fn->function_param_flow_summaries[p];
+            if (row->parameter_index == i) read = !(row->mask & ~SLOT_PARAM_SUMMARY_READ);
+        }
+        if (!read) return false;
+        saw_string = true;
+    }
+    return saw_string;
+}
+
 static bool is_read_statement(const MIRRoutine *r, const MIRInstruction *inst)
 {
     const ASTNode *call = inst->expr0;
@@ -102,6 +157,7 @@ static bool is_read_statement(const MIRRoutine *r, const MIRInstruction *inst)
         return ast_call_arg_count(call) == 2 &&
             ast_call_argument(call, 0)->type == AST_IDENTIFIER &&
             reads_only(r, ast_call_argument(call, 1));
+    if (ast_call_semantic_callee_decl_id(call)) return declared_reader(r, call);
     return ast_call_semantic_callee_builtin_kind(call, &kind) &&
         (kind == BUILTIN_LOG || kind == BUILTIN_PRINT || kind == BUILTIN_LOG_RAW) &&
         ast_call_arg_count(call) == 1 && reads_only(r, ast_call_argument(call, 0));
@@ -198,13 +254,6 @@ static MIRBasicBlock *last_match_read(MIRRoutine *r, const MIRInstruction *def,
     return failure && success != SIZE_MAX ? last_read(r, success, dispatch->id) : NULL;
 }
 
-static bool plain_function(const MIRRoutine *r)
-{
-    return r->kind == MIR_SCOPE_FUNCTION && r->ast && r->ast->type == AST_FUNC_DECL &&
-        !r->ast->is_async_decl && r->has_signature && !r->generic_param_count &&
-        !r->is_action_like && !r->used_non_cfg_body_fallback && r->has_use_def_summary;
-}
-
 static bool publish_returns(MIRRoutine *r)
 {
     if (r->produces_string_receipt) return true;
@@ -226,8 +275,6 @@ static bool publish_returns(MIRRoutine *r)
 
 void mir_plan_string_result_releases(MIRProgram *program)
 {
-    MIRRoutineInventory inventory;
-    mir_routine_inventory_from_program(program, &inventory);
     for (size_t k = 0; k < program->routine_count; k++) {
         MIRRoutine *r = &program->routines[k];
         if (!plain_function(r)) continue;
@@ -247,14 +294,11 @@ void mir_plan_string_result_releases(MIRProgram *program)
             if (option) {
                 def->string_receipt_option = true;
             } else {
-                uint32_t id = ast_call_semantic_callee_decl_id(def->expr0);
-                if (!id || ast_call_semantic_callee_value_binding_id(def->expr0)) continue;
-                MIRRoutineSourceLookup found =
-                    mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
-                if (found.status != MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE) continue;
-                MIRRoutine *callee = &program->routines[found.routine - program->routines];
+                const MIRRoutine *found = direct_callee(r, def->expr0);
+                if (!found) continue;
+                MIRRoutine *callee = &program->routines[found - program->routines];
                 if (!publish_returns(callee)) continue;
-                def->string_receipt_callee = id;
+                def->string_receipt_callee = callee->source_syntax_id;
             }
             r->uses_string_receipt = true;
             last->consumes_string_receipt = true;

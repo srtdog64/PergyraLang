@@ -7,8 +7,18 @@
 extern char *FORWARD(char *, int32_t);
 extern char *FORWARD_SCALAR(int32_t);
 
+static char *saved;
+
+void SaveScalar(char *value)
+{
+    saved = value;
+}
+
 void CheckForward(void)
 {
+    if (!saved || strcmp(saved, "B") != 0) abort();
+    free(saved);
+    saved = NULL;
     char source[] = "abc";
     char *fresh = FORWARD(source, 4);
     if (strcmp(fresh, "aXc") != 0) abort();

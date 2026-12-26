@@ -1,4 +1,7 @@
-extern "C" { func CheckForward() -> Void; }
+extern "C" {
+    func CheckForward() -> Void;
+    func SaveScalar(value: String) -> Void;
+}
 struct Row { count: Int; value: String; }
 enum Failure { Empty }
 func Select(source: String, mode: Int) -> Result<Row, Failure> {
@@ -26,6 +29,22 @@ export func ForwardScalar(code: Int) -> String {
     match CharFromCode(code) {
         case Some(text): return text;
         case None: return "";
+    }
+}
+func CheckWidth(ref text: String, width: Int) -> Void {
+    if StringLength(text) != width { Exit(9); }
+}
+func InspectScalar(text: String, width: Int) -> Void { CheckWidth(text, width); }
+func RetainScalar(text: String) -> Void { SaveScalar(text); }
+func PassScalars() -> Void {
+    match CharFromCode(128512) {
+        case Some(text): InspectScalar(text, 4);
+        case None: Exit(10);
+    }
+    // Same return type, but the external consumer still needs this value.
+    match CharFromCode(66) {
+        case None: Exit(11);
+        case Some(text): RetainScalar(text);
     }
 }
 func CheckScalars() -> Void {
@@ -72,6 +91,7 @@ func Main() -> Void {
         n = n + 1;
     }
     CheckScalars();
+    PassScalars();
     CheckForward();
     PrintThenReturn();
     Log(labels[0]);
