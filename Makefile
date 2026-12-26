@@ -804,6 +804,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/region_retention_summary_user.c \
                    $(SEMANTIC_DIR)/semantic_landing_fixed_point_owner.c \
                    $(SEMANTIC_DIR)/semantic.c \
+                   $(SEMANTIC_DIR)/nominal_layer_capacity_owner.c \
                    $(SEMANTIC_DIR)/semantic_result.c \
                    $(SEMANTIC_DIR)/semantic_diagnostic_json.c
 CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
@@ -1126,6 +1127,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/hir/hir_lower_intent_cfg.c \
                    $(COMPILER_DIR)/hir/hir_routine_cfg.c \
                    $(COMPILER_DIR)/hir/hir_callgraph.c \
+                   $(COMPILER_DIR)/hir/hir_nominal_layer_capacity.c \
                    $(COMPILER_DIR)/hir/hir_semantic_fact_projection.c \
                    $(COMPILER_DIR)/hir/hir_region_escape_facts.c \
                    $(COMPILER_DIR)/hir/hir_region_escape_validate.c \
@@ -1705,6 +1707,7 @@ HIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/hir/hir_analysis.o \
                    $(BUILD_DIR)/compiler/hir/hir_lower_intent_cfg.o \
                    $(BUILD_DIR)/compiler/hir/hir_routine_cfg.o \
                    $(BUILD_DIR)/compiler/hir/hir_callgraph.o \
+                   $(BUILD_DIR)/compiler/hir/hir_nominal_layer_capacity.o \
                    $(BUILD_DIR)/compiler/hir/hir_semantic_fact_projection.o \
                    $(BUILD_DIR)/compiler/collection_owned_local_transition_owner.o \
                    $(BUILD_DIR)/compiler/hir/hir_collection_owned_local_transition_adapter.o \

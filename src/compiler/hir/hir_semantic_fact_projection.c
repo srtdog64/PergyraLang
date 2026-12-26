@@ -1,5 +1,6 @@
 #include "../hir.h"
 #include "hir_collection_owned_local_transition_adapter.h"
+#include "hir_nominal_layer_capacity.h"
 
 #include "../../common/string_compat.h"
 #include "../../semantic/semantic.h"
@@ -664,6 +665,11 @@ hir_lower_with_semantic_facts(const SemanticResult *semantic,
             error_message)) {
         if (failure != NULL)
             *failure = HIR_SEMANTIC_PROJECTION_DOMAIN_RUNTIME_FACT;
+        hir_destroy(hir);
+        return NULL;
+    }
+    if (!hir_nominal_layer_capacity_attach(hir, semantic, error_message)) {
+        if (failure != NULL) *failure = HIR_SEMANTIC_PROJECTION_NOMINAL_LAYER_CAPACITY;
         hir_destroy(hir);
         return NULL;
     }

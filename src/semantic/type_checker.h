@@ -27,6 +27,7 @@
 #include "destructure_type_fact.h"
 #include "match_binding_type_fact.h"
 #include "domain_runtime_fact.h"
+#include "nominal_layer_capacity_owner.h"
 #include "collection_ownership_fact.h"
 #include "formal_string_store_landing_owner.h"
 
@@ -130,6 +131,7 @@ struct SemanticContext
 {
     Scope*       scope;          /* Current scope                  */
     ASTNode*     program_root;   /* Root AST for cross-decl lookup */
+    PgyNominalLayerSnapshot *nominal_layer_snapshot; /* mutable checked occurrence recorder */
     uint32_t     synthetic_stable_id_next; /* identities for checker-built nodes; 0 until first use */
     const uint32_t *string_store_landing_plan; /* store calls an earlier analysis selected */
     const PgyStringStoreLandingKind *string_store_landing_plan_kinds;

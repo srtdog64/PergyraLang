@@ -11,6 +11,7 @@
 #include "../runtime/pgy_abi_spec.h"
 #include "../parser/ast_api.h"
 #include "../semantic/semantic.h"
+#include "hir/hir_nominal_layer_capacity.h"
 #include "mir/mir_hir_block_projection.h"
 #include "mir/mir_lower_population.h"
 #include "mir/mir_loop_collection_cleanup.h"
@@ -123,6 +124,8 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
     /* HIR owns the CFG consumed below.  Revalidate that owner at the MIR
      * boundary so a detached block store fails closed before projection. */
     if (!hir_validate(hir, error_message))
+        return NULL;
+    if (!hir_nominal_layer_capacity_current(hir, semantic, error_message))
         return NULL;
     if (!hir_collection_effect_snapshot_current(semantic, hir, error_message))
         return NULL;

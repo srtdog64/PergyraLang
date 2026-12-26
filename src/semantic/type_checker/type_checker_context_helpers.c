@@ -206,6 +206,7 @@ semantic_context_destroy(SemanticContext *ctx)
 
     loop_flow_summary_end_function(ctx);
     resource_flow_universe_end(ctx);
+    pgy_nominal_layer_destroy(ctx->nominal_layer_snapshot);
     free(ctx->map_payload_view_changes);
     free(ctx->owned_string_pending);
     free(ctx->call_argument_sibling_pending);

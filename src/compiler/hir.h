@@ -36,6 +36,7 @@ typedef enum
     HIR_SEMANTIC_PROJECTION_COLLECTION_OWNERSHIP,
     HIR_SEMANTIC_PROJECTION_REGION_ESCAPE,
     HIR_SEMANTIC_PROJECTION_DOMAIN_RUNTIME_FACT,
+    HIR_SEMANTIC_PROJECTION_NOMINAL_LAYER_CAPACITY,
     HIR_SEMANTIC_PROJECTION_VALIDATE
 } HIRSemanticProjectionFailure;
 
@@ -340,6 +341,7 @@ typedef struct
 struct HIRProgram
 {
     HIRProgramExecutionWitness *execution_census;
+    const struct PgyNominalLayerSnapshot *nominal_layer_snapshot; /* borrowed semantic owner identity */
     HIRTopLevelItem  *items;
     size_t            item_count;
     size_t            item_capacity;

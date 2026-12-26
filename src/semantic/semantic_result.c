@@ -155,6 +155,15 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
         semantic_error(ctx, ast, "Collection hand-off application failed closed");
     free(handoffs);
 
+    if (!ctx->has_error && !ctx->loan_copy_landing_has_deferred_error) {
+        if (!pgy_nominal_layer_seal(&ctx->nominal_layer_snapshot, ast))
+            semantic_error(ctx, ast, "Cannot seal nominal layer capacity facts");
+        else {
+            result->nominal_layer_snapshot = ctx->nominal_layer_snapshot;
+            ctx->nominal_layer_snapshot = NULL;
+        }
+    }
+
     /* Transfer diagnostics to result */
     result->success          = !ctx->has_error &&
         !ctx->loan_copy_landing_has_deferred_error;
@@ -296,6 +305,7 @@ semantic_result_destroy(SemanticResult *result)
         free(result->diagnostics[i]);
     }
     free(result->diagnostics);
+    pgy_nominal_layer_destroy(result->nominal_layer_snapshot);
     free(result->string_store_landings);
     free(result->string_store_landing_kinds);
     free(result->loan_copy_landings);
