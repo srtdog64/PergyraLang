@@ -50,7 +50,7 @@ evidence.
 | `apply` | contextual | native+self_host | 1 | 1 | 0 | 10 | none | native+selfhost-typed |
 | `as` | reserved | native+self_host | 6 | 4 | 0 | 108 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `async` | reserved | native+self_host | 4 | 3 | 0 | 54 | completion, TextMate:storage.modifier.pergyra | native+selfhost-typed |
-| `authority` | contextual | native+self_host | 1 | 1 | 0 | 67 | completion, hover | native+selfhost-typed |
+| `authority` | contextual | native+self_host | 1 | 1 | 0 | 68 | completion, hover | native+selfhost-typed |
 | `authorized` | contextual | native+self_host | 3 | 2 | 0 | 34 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `await` | reserved | native+self_host | 1 | 1 | 0 | 51 | completion, TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `backoff` | contextual | 0 | 1 | 1 | 0 | 0 | none | native+selfhost-typed |
@@ -141,7 +141,7 @@ evidence.
 | `priority` | contextual | native | 1 | 1 | 0 | 8 | none | native+selfhost-typed |
 | `private` | reserved | native+self_host | 6 | 2 | 0 | 7 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `product` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
-| `projection` | contextual | native | 1 | 1 | 0 | 23 | TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
+| `projection` | contextual | native | 1 | 1 | 0 | 24 | TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `public` | reserved | native+self_host | 5 | 2 | 0 | 5 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `publish` | contextual | native+self_host | 4 | 3 | 0 | 15 | none | native+selfhost-typed |
 | `ref` | reserved | native+self_host | 2 | 1 | 0 | 640 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
@@ -152,7 +152,7 @@ evidence.
 | `remote` | reserved | native+self_host | 1 | 1 | 0 | 4 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `requires` | contextual | native+self_host | 4 | 3 | 0 | 31 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `retry` | contextual | 0 | 1 | 1 | 0 | 3 | none | native+selfhost-typed |
-| `return` | reserved | native+self_host | 2 | 1 | 0 | 2985 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `return` | reserved | native+self_host | 2 | 1 | 0 | 2986 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `role` | reserved | native+self_host | 6 | 4 | 0 | 41 | completion, TextMate:storage.type.pergyra | native+selfhost-typed |
 | `rollback` | contextual | native | 1 | 1 | 0 | 2 | none | native+selfhost-typed |
 | `roster` | reserved | native+self_host | 7 | 5 | 0 | 3 | completion, hover, TextMate:storage.type.pergyra | native+selfhost-typed |
