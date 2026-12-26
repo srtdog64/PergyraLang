@@ -16,6 +16,32 @@ func ParserIntentDefaultClauseNone(start: Int) -> ParserIntentDefaultClause {
     return ParserIntentDefaultClause(false, start, "", "");
 }
 
+// Both step-local and intent-level who clauses carry ordered aliases.
+func ParserIntentWhoListFromSource(
+    context: ParserSourceLocationContext, content: String, content_extent: Int, after_who: Int
+) -> ParserIntentDefaultClause {
+    var cursor: Array<Int> = [after_who];
+    var i: Int = ParseExpectInWithin(context, content, content_extent, after_who, ":", "intent_who");
+    var names: String = "";
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= content_extent || !SourceByteIsAlpha(SourceByteAt(content, content_extent, content_extent, i)) {
+            ParseRefuse(context, i, "expected_token", "expected",
+                "participant name", "construct", "intent_who");
+        }
+        ArraySet(cursor, 0, i);
+        let name: String = ReadIdentWithin(content, content_extent, i, cursor);
+        i = cursor[0];
+        if names != "" { names = Concat(names, ", "); }
+        names = Concat(names, name);
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+        i = i + 1;
+    }
+    i = ParseExpectInWithin(context, content, content_extent, i, ";", "intent_who");
+    return ParserIntentDefaultClause(true, i, names, "");
+}
+
 func ParserIntentDefaultClauseFromSource(
     context: ParserSourceLocationContext, content: String, content_extent: Int, start: Int
 ) -> ParserIntentDefaultClause {
@@ -27,25 +53,7 @@ func ParserIntentDefaultClauseFromSource(
             ParseRefuse(context, start, "surface_not_covered", "surface",
                 "intent who participant declaration", "construct", "intent");
         }
-        i = ParseExpectInWithin(context, content, content_extent, i, ":", "intent_who");
-        var names: String = "";
-        while true {
-            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            ArraySet(cursor, 0, i);
-            let name: String = ReadIdentWithin(content, content_extent, i, cursor);
-            i = cursor[0];
-            if name == "" {
-                ParseRefuse(context, i, "expected_token", "expected",
-                    "participant name", "construct", "intent_who");
-            }
-            if names != "" { names = Concat(names, ", "); }
-            names = Concat(names, name);
-            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
-            i = i + 1;
-        }
-        i = ParseExpectInWithin(context, content, content_extent, i, ";", "intent_who");
-        return ParserIntentDefaultClause(true, i, names, "");
+        return ParserIntentWhoListFromSource(context, content, content_extent, i);
     }
     if MatchLanguageWordWithin(content, content_extent, start, LanguageWordId.WordWhere) {
         var i: Int = ParseExpectIn(context, content,

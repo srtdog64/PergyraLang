@@ -351,6 +351,15 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 if repeated {
                     ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
                 }
+                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho) {
+                    if s_who != "" {
+                        ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
+                    }
+                    let participants: ParserIntentDefaultClause = ParserIntentWhoListFromSource(location_context, content, n, i);
+                    s_who = participants.who_names;
+                    i = participants.next;
+                    continue;
+                }
                 if on_clause {
                     let on_head: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                     let binds_outcome: Bool = !ParserByteIsWithin(content, n, on_head, ":");
@@ -404,8 +413,6 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     s_where = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordUsing) {
                     s_using = val;
-                } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho) {
-                    s_who = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) {
                     s_on = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordGuard) {

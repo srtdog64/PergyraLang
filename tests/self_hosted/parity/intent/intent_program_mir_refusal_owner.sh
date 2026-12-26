@@ -26,6 +26,7 @@ echo "[$LABEL] evidence: $WORK_DIR"
 suffix=""
 [[ "$PGY" != *.exe ]] || suffix=".exe"
 
+(cd "$ROOT_DIR" && "$PYTHON_BIN" tests/self_hosted/parity/intent/intent_step_participants.py "$PGY" "$DRIVER" "$WORK_REL")
 LEGACY_SOURCE="tests/self_hosted/parity/fixture/direct_mir_legacy_intent_program_llvm.pgy"
 for family in legacy composite nested; do
     case "$family" in
