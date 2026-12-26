@@ -277,6 +277,10 @@ jobs:
           CC: clang
         run: bash tests/ownership/string_clone_release_smoke.sh
 
+      - name: Check temporary String and matched Result lifetimes on native C and LLVM
+        timeout-minutes: 5
+        run: bash tests/ownership/temporary_string_smoke.sh
+
       - name: Run EMITTED programs under ASan+UBSan
         # The step above sanitizes the compiler; this sanitizes what it emits.
         # backend_compare cannot see this surface -- it checks the C lowering

@@ -8,20 +8,31 @@ work="$(mktemp -d .tmp/temporary-string.XXXXXX)"
 flags=(-O0 -g -pthread -fwrapv -fno-strict-aliasing -fno-omit-frame-pointer
        -fsanitize=address,undefined -fno-sanitize-recover=undefined -Isrc -Isrc/runtime)
 clang "${flags[@]}" -DPGY_LLVM_ENABLED -c src/runtime/pgy_runtime_lib.c -o "$work/runtime.o"
-printf '42\n320\nrev 320\n' >"$work/expected"
+printf '42\n320\nrev 320\n' >"$work/operands.expected"
+printf 'bc\nabc\n' >"$work/match.expected"
+export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
 for backend in c llvm; do
-    input="$work/program.c"
+    suffix=c
     runtime=()
+    forward=pgy_u_Forward
     if [[ "$backend" = llvm ]]; then
-        input="$work/program.ll"
+        suffix=ll
         runtime=("$work/runtime.o")
+        forward=Forward
     fi
-    "$pgy" tests/ownership/temporary_string.pgy --native-pipeline "--backend=$backend" \
-        "--emit-$backend" -o "$input"
-    clang "${flags[@]}" "$input" "${runtime[@]}" -lm -o "$work/program-$backend"
-    ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
-    LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86 \
-        timeout 15 "$work/program-$backend" >"$work/$backend.out"
-    cmp "$work/expected" "$work/$backend.out"
+    for case in operands match; do
+        input="$work/$case.$suffix"
+        fixture=tests/ownership/temporary_string.pgy
+        host=()
+        if [[ "$case" = match ]]; then
+            fixture=tests/ownership/temporary_string_result.pgy
+            host=(-DFORWARD="$forward" tests/ownership/temporary_string_forward.c)
+        fi
+        "$pgy" "$fixture" --native-pipeline "--backend=$backend" "--emit-$backend" -o "$input"
+        clang "${flags[@]}" "$input" "${host[@]}" "${runtime[@]}" -lm -o "$work/$case-$backend"
+        timeout 15 "$work/$case-$backend" >"$work/$case-$backend.out"
+        cmp "$work/$case.expected" "$work/$case-$backend.out"
+    done
 done
 echo "[temporary-string] native C and LLVM output + ASan/UBSan/LSan PASS ($work)"
