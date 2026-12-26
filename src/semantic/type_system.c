@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include "../common/string_compat.h"
 #include "type_system.h"
 
@@ -34,12 +35,24 @@
  * process-scoped and type_system_shutdown owns them.
  * ----------------------------------------------------------------- */
 
-typedef struct TypeRegistry
+#include "type_system_registry_internal.h"
+
+static _Atomic uint32_t type_registry_generation_clock;
+
+static bool type_registry_next_generation(uint32_t *out)
 {
-    Type  **types;
-    size_t  count;
-    size_t  capacity;
-} TypeRegistry;
+    uint32_t prior = atomic_load_explicit(&type_registry_generation_clock,
+                                          memory_order_relaxed);
+    do {
+        if (prior == UINT32_MAX)
+            return false; /* saturate, never reuse a generation */
+    } while (!atomic_compare_exchange_weak_explicit(
+        &type_registry_generation_clock, &prior, prior + 1,
+        memory_order_relaxed, memory_order_relaxed));
+    *out = prior + 1;
+    return true;
+}
+
 
 static TypeRegistry **
 type_registry_active_slot(void)
@@ -57,7 +70,11 @@ type_alloc(void)
     if (type == NULL)
         return NULL;
     if (active_registry == NULL)
-        return type;  /* singleton init, or an allocation outside an analysis */
+        return type;  /* unbound until explicit singleton assignment */
+    if (active_registry->count >= TYPE_ID_ORDINAL_MAX) {
+        free(type);
+        return NULL;
+    }
 
     if (active_registry->count == active_registry->capacity) {
         size_t next = active_registry->capacity == 0
@@ -79,6 +96,8 @@ type_alloc(void)
         active_registry->types = grown;
         active_registry->capacity = next;
     }
+    type->identity = type_identity_pack(active_registry->generation,
+        (uint32_t)active_registry->count + 1);
     active_registry->types[active_registry->count++] = type;
     return type;
 }
@@ -90,6 +109,10 @@ type_registry_begin(void)
 
     if (registry == NULL)
         return NULL;
+    if (!type_registry_next_generation(&registry->generation)) {
+        free(registry);
+        return NULL;
+    }
     *type_registry_active_slot() = registry;
     return registry;
 }
@@ -251,6 +274,7 @@ type_system_init(void)
     TYPE_RESULT = type_create_primitive("Result", 0, false);
     TYPE_OPTION = type_create_primitive("Option", 0, false);
 
+    type_identity_assign_builtins();
     *type_registry_active_slot() = suspended;
 }
 
