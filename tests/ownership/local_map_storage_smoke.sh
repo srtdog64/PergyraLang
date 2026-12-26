@@ -2,6 +2,7 @@
 # Leaks are test failures, including unreachable storage at process exit.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source tests/ownership/string_release_controls.bash
 pgy="${PGY_BIN:-$PWD/bin/pgy}"
 mkdir -p .tmp
 work=$(mktemp -d .tmp/local-map.XXXXXX)
@@ -21,6 +22,12 @@ check() {
     for backend in c llvm; do
         timeout 15 "$prefix-$backend" >"$prefix-$backend.out"
         cmp "$prefix.expected" "$prefix-$backend.out"
+        local input="$prefix.c"
+        if [[ "$backend" == llvm ]]; then input="$prefix.asan.ll"; fi
+        case "$source" in
+            */aggregate_map_storage.pgy) check_string_release_controls "$input" "$backend" "$prefix" leaves ;;
+            */owned_map_return.pgy) check_string_release_controls "$input" "$backend" "$prefix" table ;;
+        esac
     done
 }
 check tests/ownership/local_map_storage.pgy $'LOCAL MAP PASS iterations=1000\n'
