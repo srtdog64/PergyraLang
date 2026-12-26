@@ -53,17 +53,24 @@ def check(directory):
     assert zone["zone_authorities"] == [
         {"subject_slot": "pen", "requires": [{"base": "Paint", "actuals": []}]}
     ]
-    for change, reason, line, column in (
-        (None, "PGY_SEM_ABILITY_CONTRACT_INVALID", 5, 5),
-        ("authority pen requires Missing", "PGY_SEM_ABILITY_CONTRACT_INVALID", 8, 28),
-        ("authority lost requires Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 5),
-        ("authority pen requires Paint, Paint", "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 28),
-        ("authority pen requires Paint\n    authority pen", "PGY_SEM_ZONE_CONTRACT_INVALID", 9, 5),
+    missing_role = MODULE[:MODULE.index("role Ink")] + MODULE[MODULE.index("export zone"):]
+    missing_action_role = MODULE + """subject Visitor {
+    action Observe(self) -> Void { Log("seen"); }
+    action PaintOnce(self) -> Void requires Paint within Canvas authorized by self { Log("bad"); }
+}
+"""
+    def requirement(text):
+        return MODULE.replace("authority pen requires Paint", text)
+
+    for invalid, reason, line, column in (
+        (missing_role, "PGY_SEM_ABILITY_CONTRACT_INVALID", 5, 5),
+        (missing_action_role, "PGY_SEM_ABILITY_CONTRACT_INVALID", 12, 5),
+        (requirement("authority pen requires Missing"), "PGY_SEM_ABILITY_CONTRACT_INVALID", 8, 28),
+        (requirement("authority lost requires Paint"), "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 5),
+        (requirement("authority pen requires Paint, Paint"), "PGY_SEM_ZONE_CONTRACT_INVALID", 8, 28),
+        (requirement("authority pen requires Paint\n    authority pen"), "PGY_SEM_ZONE_CONTRACT_INVALID", 9, 5),
     ):
-        if change is None:
-            module.write_text(MODULE[:MODULE.index("role Ink")] + MODULE[MODULE.index("export zone"):])
-        else:
-            module.write_text(MODULE.replace("authority pen requires Paint", change))
+        module.write_text(invalid)
         for backend, args in (
             ("c", ("--emit-c-artifact-verified", "main.pgy", "bad.c")),
             ("ll", ("--emit-source-llvm-ir-json-diagnostic-verified", "main.pgy", "-o", "bad.ll")),

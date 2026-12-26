@@ -174,9 +174,9 @@ func ParserObservedStatementFinish(
     return tree_text;
 }
 
-// A top-level declaration other than a function records its start after its
-// block is parsed; its members record no rows, so the row still precedes
-// every later one in preorder. The block's first line names the kind and
+// Declarations without observed children can record their start after
+// parsing. Parents with observed children reserve their own row first
+// to preserve preorder. The block's first line names the kind and
 // the declared name, the same classification and atom the arena uses; an
 // unclassified block records none.
 func ParserObservedDeclarationRow(

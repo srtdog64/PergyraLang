@@ -423,10 +423,10 @@ func ParseDeclsInto(
             let nominal_block: String = ParseNominalDecl(
                 content, i, cursor_out, decl_prefix, effective_export,
                 active_within_zone,
-                involve_types, expression_graphs, location_context
+                involve_types, expression_graphs, location_context, decl_start, source_locations
             );
             i = cursor_out[0];
-            ArrayPush(out_blocks, ParserObservedDeclarationRow(location_context, decl_start, nominal_block, source_locations));
+            ArrayPush(out_blocks, nominal_block);
             ArrayPush(out_module_paths, source_path);
             continue;
         }

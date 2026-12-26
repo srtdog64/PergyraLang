@@ -18,7 +18,8 @@ func ParseNominalDecl(
     within_zone: String,
     inout involve_types: Array<String>,
     inout expression_graphs: AstExpressionGraphRows,
-    location_context: ParserSourceLocationContext
+    location_context: ParserSourceLocationContext, decl_start: Int,
+    inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
     var i: Int = start;
     let n: Int = StringLength(content);
@@ -26,8 +27,9 @@ func ParseNominalDecl(
     var decl_label: String = "";
     var decl_kw_len: Int = 0;
     if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWorld) {
-        return ParseWorldDecl(content, i, cursor_out, decl_prefix, exported,
+        let world_block: String = ParseWorldDecl(content, i, cursor_out, decl_prefix, exported,
             expression_graphs, location_context);
+        return ParserObservedDeclarationRow(location_context, decl_start, world_block, source_locations);
     }
     if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordSubject) {
         decl_label = "Subject";
@@ -69,6 +71,10 @@ func ParseNominalDecl(
                 "name", decl_name, "construct", decl_label);
         }
         if decl_label == "Subject" {
+            // The subject precedes its action and statement rows in arena order.
+            let declaration: Int = ParserSourceLocationReserve(location_context, decl_start, source_locations);
+            ParserSourceLocationCommit(declaration, TypedAstKindNominalDeclTag(),
+                Concat(decl_prefix, decl_name), source_locations);
             ArrayPushOwnedString(involve_types, Concat(decl_prefix, decl_name));
         }
         // Optional generic parameter list `<T, U>` after the type
@@ -147,10 +153,10 @@ func ParseNominalDecl(
                     ParseRefuse(location_context, i, "expected_token", "expected", Concat(decl_label, " member"), "construct", decl_label);
                 }
                 ArraySet(cursor_out, 0, i);
-                let a_block: String = ParseFunction(
-                    content, n, i, cursor_out, "", false, host_method_indent,
+                let a_block: String = ParseFunctionObserved(
+                    content, n, i, cursor_out, "", false, false, host_method_indent,
                     LanguageWordId.WordAction, "Action: ", false, within_zone,
-                    expression_graphs, location_context
+                    expression_graphs, location_context, source_locations, location_context.projection
                 );
                 i = cursor_out[0];
                 method_blocks = AppendLine(method_blocks, a_block);
@@ -366,7 +372,9 @@ func ParseNominalDecl(
                 out = AppendLine(out, method_blocks);
             }
         }
-        ArraySet(cursor_out, 0, i); return out;
+        ArraySet(cursor_out, 0, i);
+        if decl_label == "Subject" { return out; }
+        return ParserObservedDeclarationRow(location_context, decl_start, out, source_locations);
     }
     Exit(1);
 }
