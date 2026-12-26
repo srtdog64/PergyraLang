@@ -88,7 +88,9 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
             semantic_error(ctx, ast, "Final parameter facts are not published");
     } else {
         semantic_run_legacy_slot_resource_analysis(ast, ctx);
-        if (!function_param_flow_summary_snapshot(ctx)) {
+        /* A failed flow store already reported the responsible declaration.
+         * Keep that refusal instead of attributing it to allocation at 0:0. */
+        if (!function_param_flow_summary_snapshot(ctx) && !ctx->has_error) {
             semantic_error(ctx, ast,
                 "Function parameter flow summary snapshot allocation failed");
         }
