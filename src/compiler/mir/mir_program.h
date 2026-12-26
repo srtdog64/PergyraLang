@@ -17,6 +17,7 @@
 #include "mir_domain_topology.h"
 #include "mir_generic_method_specialization.h"
 #include "mir_types.h"
+#include "../../semantic/string_lifetime.h"
 
 typedef struct MIRProgram MIRProgram;
 
@@ -50,6 +51,8 @@ struct MIRProgram
      * the semantic result outlives this program. Only MIR JSON reads it,
      * per routine; every row names one of this program's routines. */
     const struct PgyCallHandoffLedger *call_handoff_ledger;
+    /* MIR-owned immutable site snapshot, independent of SemanticResult. */
+    const PgyStringLifetime *string_lifetime;
     /* HIR-projected semantic region rows retained as MIR-owned facts. */
     bool        has_region_escape_facts;
     PgyRegionEscapeFact *region_escape_facts;

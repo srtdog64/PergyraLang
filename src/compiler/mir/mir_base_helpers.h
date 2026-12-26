@@ -3,6 +3,7 @@
 
 #include "../mir.h"
 
+bool mir_capture_string_lifetime(MIRProgram *mir, const PgyStringLifetime *facts);
 bool append_instruction(MIRBasicBlock *block, MIRInstruction inst);
 bool mir_commit_instruction(MIRRoutine *routine,
                             MIRBasicBlock *block,

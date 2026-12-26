@@ -7,10 +7,35 @@
 #include "../../common/string_compat.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/lifecycle_state.h"
+#include "../../semantic/builtin_kind.h"
 #include "mir_type_helpers.h"
 #include "mir_abi_layout.h"
 #include "mir_nominal_abi_layout.h"
 #include "mir_base_helpers.h"
+
+const MIRRoutine *mir_direct_callee(const MIRRoutine *r, const ASTNode *call)
+{
+    if (!r || !r->program || !call || call->type != AST_CALL) return NULL;
+    uint32_t id = ast_call_semantic_callee_decl_id(call);
+    if (!id || ast_call_semantic_callee_value_binding_id(call)) return NULL;
+    MIRRoutineInventory inventory;
+    mir_routine_inventory_from_program(r->program, &inventory);
+    MIRRoutineSourceLookup found =
+        mir_routine_inventory_find_unique_by_source_syntax_id(&inventory, id);
+    return found.status == MIR_ROUTINE_SOURCE_LOOKUP_UNIQUE ? found.routine : NULL;
+}
+
+bool mir_checked_stdlib_call(const ASTNode *call)
+{
+    uint32_t kind;
+    if (call == NULL || call->type != AST_CALL || !ast_call_semantic_callee_is_stdlib(call))
+        return false;
+    const ASTNode *callee = ast_call_callee(call);
+    return callee && callee->type == AST_IDENTIFIER && !ast_identifier_binding_syntax_id(callee) &&
+        !ast_call_semantic_callee_decl_id(call) && !ast_call_semantic_callee_declared_callable(call) &&
+        !ast_call_semantic_callee_value_binding_id(call) &&
+        ast_call_semantic_callee_builtin_kind(call, &kind) && kind == BUILTIN_NOT_BUILTIN;
+}
 
 static void
 mir_attach_text_builder_runtime_row(MIRInstruction *inst,

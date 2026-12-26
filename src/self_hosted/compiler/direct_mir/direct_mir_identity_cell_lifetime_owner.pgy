@@ -1,10 +1,11 @@
 // A closed, synchronous GraphPlan may borrow a cell through internal calls and
-// read its fields. Fresh construction owns storage; no copied binding, return,
+// read its fields. Fresh construction owns storage; no copied binding, borrowed return,
 // aggregate capture, external call or opaque callable can extend its lifetime.
 // Zone slots uniquely contain fresh Subject storage in the same frame. Reading
 // a slot borrows that contained cell; it does not publish a copyable identity.
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir_identity_cell_call_owner.pgy";
+import "direct_mir_zone_result_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "direct_mir_expression_graph_routine_owner.pgy";
@@ -32,8 +33,9 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
     if ArrayLength(plan.program.logical_record.identity_cells.names) == 0 { return true; }
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.return_types) {
-        if DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
-                plan.routines.return_types[routine]) >= 0 { return false; }
+        let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
+            plan.routines.return_types[routine]);
+        if cell >= 0 && !DirectMirZoneResultRoutineReady(plan, routine, cell) { return false; }
         routine = routine + 1;
     }
     var parameter: Int = 0;
@@ -89,7 +91,7 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 plan.program.expressions.node_types[node]) >= 0 &&
             kind != DirectMirScalarProgramExprLocal() && kind != DirectMirScalarProgramExprParameter() &&
             kind != DirectMirScalarProgramExprIdentityCellConstructor() &&
-            !nested_identity_borrow { return false; }
+            !nested_identity_borrow && !DirectMirZoneResultCall(plan, node) { return false; }
         let operands: Array<Int> = DirectMirScalarProgramLogicalRecordArgumentRows(plan.program.expressions, node);
         var operand: Int = 0;
         while operand < ArrayLength(operands) {
@@ -148,7 +150,8 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
             let expression: Int = plan.program.operation_expression_rows[operation];
             if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
             let root: Int = plan.program.expressions.graph_roots[expression];
-            if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprIdentityCellConstructor() { return false; }
+            if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprIdentityCellConstructor() &&
+                !DirectMirZoneResultCall(plan, root) { return false; }
         }
         operation = operation + 1;
     }

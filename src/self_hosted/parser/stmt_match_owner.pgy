@@ -26,7 +26,7 @@ func ParseMatchStmt(
     //       Block:                   (+4)
     //         <body stmt at +6>
     ArraySet(cursor_out, 0, i);
-    let scrutinee: ParserExpressionFact = ParseExprFact(
+    let scrutinee: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
         content, content_extent, i, cursor_out
     );
     if !scrutinee.ok { ParseExpressionRefuse(location_context, scrutinee, i, "statement"); }
@@ -54,7 +54,7 @@ func ParseMatchStmt(
             i = LanguageWordEnd(i, LanguageWordId.WordCase);
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             ArraySet(cursor_out, 0, i);
-            let case_pattern: ParserExpressionFact = ParseExprFact(
+            let case_pattern: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
                 content, content_extent, i, cursor_out
             );
             if !case_pattern.ok { ParseExpressionRefuse(location_context, case_pattern, i, "statement"); }
@@ -80,7 +80,7 @@ func ParseMatchStmt(
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_pattern + 1);
                 pattern_at = i;
                 ArraySet(cursor_out, 0, i);
-                let alternative: ParserExpressionFact = ParseExprFact(
+                let alternative: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
                     content, content_extent, i, cursor_out
                 );
                 if !alternative.ok { ParseExpressionRefuse(location_context, alternative, i, "statement"); }
@@ -101,7 +101,7 @@ func ParseMatchStmt(
             if MatchLanguageWordWithin(content, content_extent, after_pattern, LanguageWordId.WordIf) {
                 let guard_at: Int = LanguageWordEnd(after_pattern, LanguageWordId.WordIf);
                 ArraySet(cursor_out, 0, guard_at);
-                let guard: ParserExpressionFact = ParseExprFact(
+                let guard: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
                     content, content_extent, guard_at, cursor_out
                 );
                 if !guard.ok { ParseExpressionRefuse(location_context, guard, guard_at, "statement"); }

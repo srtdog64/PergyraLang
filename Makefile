@@ -773,6 +773,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_owner.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_values.c \
+                   $(SEMANTIC_DIR)/function_param_flow/function_param_string_lifetime.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_routines.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_body_calls.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_publication_checked_calls.c \
@@ -803,6 +804,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/region_retention_summary_user.c \
                    $(SEMANTIC_DIR)/semantic_landing_fixed_point_owner.c \
                    $(SEMANTIC_DIR)/semantic.c \
+                   $(SEMANTIC_DIR)/nominal_layer_capacity_owner.c \
                    $(SEMANTIC_DIR)/semantic_result.c \
                    $(SEMANTIC_DIR)/semantic_diagnostic_json.c
 CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
@@ -963,6 +965,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emission_contract.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_emit_state.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_emit.c \
+                   $(CODEGEN_DIR)/c/transpiler_string_result.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_param_bindings.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_func_ssa_locals_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_mir_local_binding.c \
@@ -1124,10 +1127,13 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/hir/hir_lower_intent_cfg.c \
                    $(COMPILER_DIR)/hir/hir_routine_cfg.c \
                    $(COMPILER_DIR)/hir/hir_callgraph.c \
+                   $(COMPILER_DIR)/hir/hir_nominal_layer_capacity.c \
                    $(COMPILER_DIR)/hir/hir_semantic_fact_projection.c \
+                   $(COMPILER_DIR)/hir/hir_domain_runtime_fact_projection.c \
                    $(COMPILER_DIR)/hir/hir_region_escape_facts.c \
                    $(COMPILER_DIR)/hir/hir_region_escape_validate.c \
                    $(COMPILER_DIR)/mir.c \
+                   $(COMPILER_DIR)/mir/mir_lower_declaration_inventory.c \
                    $(COMPILER_DIR)/mir/mir_lower_request.c \
                    $(COMPILER_DIR)/mir/mir_region_escape_facts.c \
                    $(COMPILER_DIR)/mir/mir_hir_block_projection.c \
@@ -1251,6 +1257,9 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_liveness_summary.c \
                    $(COMPILER_DIR)/mir/mir_dce.c \
                    $(COMPILER_DIR)/mir/mir_cleanup.c \
+                   $(COMPILER_DIR)/mir/mir_string_result.c \
+                   $(COMPILER_DIR)/mir/mir_string_result_local.c \
+                   $(COMPILER_DIR)/mir/mir_string_leaves.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
                    $(COMPILER_DIR)/mir/mir_intent.c \
                    $(COMPILER_DIR)/mir/mir_intent_execution_graph.c \
@@ -1352,6 +1361,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_mir_contract.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_signature.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_emit.c \
+                        $(CODEGEN_DIR)/llvm/llvm_string_result.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_region_scope.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_await_emit.c \
                         $(CODEGEN_DIR)/llvm/llvm_mir_bind_emit.c \
@@ -1699,7 +1709,9 @@ HIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/hir/hir_analysis.o \
                    $(BUILD_DIR)/compiler/hir/hir_lower_intent_cfg.o \
                    $(BUILD_DIR)/compiler/hir/hir_routine_cfg.o \
                    $(BUILD_DIR)/compiler/hir/hir_callgraph.o \
+                   $(BUILD_DIR)/compiler/hir/hir_nominal_layer_capacity.o \
                    $(BUILD_DIR)/compiler/hir/hir_semantic_fact_projection.o \
+                   $(BUILD_DIR)/compiler/hir/hir_domain_runtime_fact_projection.o \
                    $(BUILD_DIR)/compiler/collection_owned_local_transition_owner.o \
                    $(BUILD_DIR)/compiler/hir/hir_collection_owned_local_transition_adapter.o \
                    $(BUILD_DIR)/compiler/hir/hir_collection_source_execution.o \
@@ -1771,6 +1783,7 @@ AIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/air/air_names.o \
                    $(BUILD_DIR)/compiler/air/air_verify_provenance.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_certificate.o
 MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
+                   $(BUILD_DIR)/compiler/mir/mir_lower_declaration_inventory.o \
                    $(BUILD_DIR)/compiler/mir/mir_lower_request.o \
                    $(BUILD_DIR)/compiler/mir/mir_region_escape_facts.o \
                    $(BUILD_DIR)/compiler/mir/mir_hir_block_projection.o \
@@ -1887,6 +1900,9 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_liveness_summary.o \
                    $(BUILD_DIR)/compiler/mir/mir_dce.o \
                    $(BUILD_DIR)/compiler/mir/mir_cleanup.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_result.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_result_local.o \
+                   $(BUILD_DIR)/compiler/mir/mir_string_leaves.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_execution_graph.o \

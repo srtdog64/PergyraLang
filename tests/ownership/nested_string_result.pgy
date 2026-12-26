@@ -1,0 +1,123 @@
+struct Item { text: String; }
+enum Settle { Made(Item), Empty }
+struct Pair { left: Settle; right: Option<Item>; other: String; }
+
+func Build(i: Int) -> Result<Pair, Item> {
+    if i == 0 { return Err(Item("e" + ToString(i))); }
+    if i == 1 { return Ok(Pair(Settle.Empty, None, "literal")); }
+    return Ok(Pair(Settle.Made(Item("a" + ToString(i))),
+        Some(Item(Substring("hello", 1, 2))), "o" + "k"));
+}
+
+func Relay(i: Int) -> Result<Pair, Item> { return Build(i); }
+func Check(flag: Bool) -> Void { if !flag { Exit(5); } }
+
+func Inspect(i: Int) -> Void {
+    match Relay(i) {
+        case Ok(p):
+            if i == 1 { Check(p.other == "literal"); return; }
+            Check(p.other == "ok");
+            match p.right {
+                case Some(item): Check(item.text == "el");
+                case None: Exit(8);
+            }
+            match p.left {
+                case Made(row): Check(row.text == "a2");
+                default: Exit(4);
+            }
+        case Err(error): Check(i == 0 && error.text == "e0");
+    }
+}
+
+func MakeItem() -> Item { return Item("a" + "b"); }
+func NamedItem() -> Settle {
+    let item: Item = Item("n" + "m");
+    return Settle.Made(item);
+}
+func NestedCall() -> Settle { return Settle.Made(MakeItem()); }
+func StoredItem() -> HashMap<Int, Item> {
+    var m: HashMap<Int, Item> = MapNew();
+    MapSet(m, 1, Item("old" + "1"));
+    MapSet(m, 2, Item("old" + "2"));
+    MapRemove(m, 2);
+    MapSet(m, 3, Item("c" + "d"));
+    MapSet(m, 1, Item("a" + "b"));
+    return m;
+}
+struct Siblings { a: Item; b: Item; label: String; }
+enum Packed { Ready(Siblings), Missing }
+func Entry(i: Int) -> Item { return Item("k" + ToString(i)); }
+func Bundle() -> Packed { return Packed.Ready(Siblings(Entry(1), Entry(2), "a" + "b")); }
+
+func Even(n: Int) -> Settle {
+    if n == 0 { return Settle.Made(Entry(4)); }
+    return Odd(n - 1);
+}
+func Odd(n: Int) -> Settle {
+    if n == 0 { return Settle.Empty; }
+    return Even(n - 1);
+}
+func ReadNested() -> Void {
+    match Even(6) { case Made(it): Check(it.text == "k4"); default: Exit(16); }
+    let group: Settle = Settle.Made(Entry(3));
+    match group { case Made(it): Check(it.text == "k3"); default: Exit(14); }
+    match Bundle() {
+        case Ready(p): Check(p.a.text == "k1" && p.b.text == "k2" && p.label == "ab");
+        default: Exit(15);
+    }
+    let rows: HashMap<Int, Item> = StoredItem();
+    let item: Item = MapGet(rows, 1);
+    let other: Item = MapGet(rows, 3);
+    Check(item.text == "ab" && other.text == "cd");
+    match NamedItem() { case Made(a): Check(a.text == "nm"); default: Exit(2); }
+    match NestedCall() { case Made(b): Check(b.text == "ab"); default: Exit(3); }
+}
+
+func Repeat() -> Void {
+    var n: Int = 0;
+    while n < 1100 {
+        let a: Settle = Settle.Made(Item("p" + ToString(n)));
+        n = n + 1;
+        match a {
+            case Made(item): if StringLength(item.text) < 2 { Exit(8); }
+            default: Exit(9);
+        }
+        match Build(2) {
+            case Ok(p): if p.other != "ok" { Exit(10); }
+            case Err(_): Exit(11);
+        }
+        if n < 700 { continue; }
+        if n == 1000 { break; }
+    }
+    if n != 1000 { Exit(12); }
+}
+
+func KeepPrevious() -> Void {
+    var previous: Item = Item("seed");
+    var i: Int = 0;
+    while i < 1000 {
+        let next: Settle = Settle.Made(Item("a" + ToString(i)));
+        match next {
+            case Made(row):
+                let saved: Item = Clone(row);
+                if i == 5 { previous = saved; }
+            default: Exit(1);
+        }
+        i = i + 1;
+    }
+    if previous.text != "a5" { Exit(13); }
+}
+
+func Main() -> Void {
+    KeepPrevious();
+    Repeat();
+    var i: Int = 0;
+    while i < 1000 {
+        Inspect(0);
+        Inspect(1);
+        Inspect(2);
+        ReadNested();
+        i = i + 1;
+    }
+    Log("NESTED PASS iterations=1000");
+}

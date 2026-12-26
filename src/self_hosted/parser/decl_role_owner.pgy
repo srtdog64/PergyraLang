@@ -34,7 +34,8 @@ func ParseRoleDecl(
     i = LanguageWordEnd(i, LanguageWordId.WordFor);
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     ArraySet(cursor_out, 0, i);
-    let role_subj: String = ReadIdentWithin(content, n, i, cursor_out);
+    let role_subj: String = ParserBoundType(location_context.bindings,
+        ReadIdentWithin(content, n, i, cursor_out));
     i = cursor_out[0];
     if StringLength(role_subj) == 0 {
         ParseRefuse(location_context, i, "type_name_invalid", "construct", "role", "", "");

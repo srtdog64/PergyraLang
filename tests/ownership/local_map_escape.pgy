@@ -1,0 +1,17 @@
+func Forward(value: HashMap<Int, Int>) -> HashMap<Int, Int> { return value; }
+
+func Publish(flag: Bool) -> HashMap<Int, Int>
+{
+    let mut m: HashMap<Int, Int> = MapNew();
+    MapSet(m, 7, 81);
+    if flag { return m; }
+    return Forward(m);
+}
+
+func Main() -> Void
+{
+    let a: HashMap<Int, Int> = Publish(true);
+    let b: HashMap<Int, Int> = Publish(false);
+    if MapGet(a, 7) != 81 || MapGet(b, 7) != 81 { Exit(2); }
+    Log("MAP ESCAPE PASS");
+}

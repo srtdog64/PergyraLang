@@ -1,6 +1,7 @@
 // Self-host parser expression string/interpolation graph owner.
 
 import "cursor_owner.pgy";
+import "module_binding_owner.pgy";
 import "expression_graph_owner.pgy";
 
 // A rejected literal that ran to the end of the file never closed; any other
@@ -56,7 +57,7 @@ func ParserInterpolationOpenerEscaped(
     return slashes % 2 == 1;
 }
 
-func ParseStringInterpolationFact(s: String) -> ParserExpressionFact {
+func ParseStringInterpolationFact(ref bindings: ParserModuleBindings, s: String) -> ParserExpressionFact {
     let n: Int = StringLength(s);
     if StringIndexOf(s, "${") < 0 {
         return ParserExpressionStringLiteral(s);
@@ -96,7 +97,7 @@ func ParseStringInterpolationFact(s: String) -> ParserExpressionFact {
             let value_source_extent: Int = StringLength(value_source);
             let value_cursor: Array<Int> = [0];
             let value: ParserExpressionFact =
-                ParseExprFact(value_source, value_source_extent, 0, value_cursor);
+                ParseBoundExprFact(bindings, value_source, value_source_extent, 0, value_cursor);
             // A refused placeholder stops the literal; it is not text.
             if !value.ok && value.failure_offset >= 0 {
                 return ParserExpressionInvalid();
@@ -130,7 +131,7 @@ func ParseStringInterpolationFact(s: String) -> ParserExpressionFact {
     return expression;
 }
 
-func ParseDollarStringInterpolationFact(s: String) -> ParserExpressionFact {
+func ParseDollarStringInterpolationFact(ref bindings: ParserModuleBindings, s: String) -> ParserExpressionFact {
     let n: Int = StringLength(s);
     if StringIndexOf(s, "{") < 0 {
         return ParserExpressionStringLiteral(s);
@@ -169,7 +170,7 @@ func ParseDollarStringInterpolationFact(s: String) -> ParserExpressionFact {
             );
             let value_source_extent: Int = StringLength(value_source);
             let value_cursor: Array<Int> = [0];
-            let value: ParserExpressionFact = ParseExprFact(
+            let value: ParserExpressionFact = ParseBoundExprFact(bindings,
                 value_source, value_source_extent, 0, value_cursor
             );
             if !value.ok && value.failure_offset >= 0 {
@@ -204,7 +205,8 @@ func ParseDollarStringInterpolationFact(s: String) -> ParserExpressionFact {
 }
 
 func ParserExpressionInterpolationGraphContractReady() -> Bool {
-    let fact: ParserExpressionFact = ParseStringInterpolationFact(
+    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
+    let fact: ParserExpressionFact = ParseStringInterpolationFact(bindings,
         Concat("\"hello ", Concat("$", "{lang}!\""))
     );
     if !fact.ok ||
@@ -219,7 +221,7 @@ func ParserExpressionInterpolationGraphContractReady() -> Bool {
             AstExpressionNodeCallArgument() {
         return false;
     }
-    let call_fact: ParserExpressionFact = ParseStringInterpolationFact(
+    let call_fact: ParserExpressionFact = ParseStringInterpolationFact(bindings,
         Concat("\"", Concat("$", "{Fact1(k1, v1)}\""))
     );
     let value: ParserExpressionFact =

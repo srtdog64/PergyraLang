@@ -7,6 +7,7 @@
 import "../hir/ast_text_arena_projection_owner.pgy";
 import "ast_nominal_constructor_fact_owner.pgy";
 import "ast_role_fact_owner.pgy";
+import "diagnostic_owner.pgy";
 import "ast_type_name_canonical_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
@@ -22,17 +23,22 @@ struct SemanticAstZoneAuthorityFacts {
     required_ability_counts: Array<Int>;
     required_ability_node_ids: Array<Int>;
     required_ability_names: Array<String>;
+    diagnostic_fact: SemanticDiagnosticMessageFact;
 }
 
-func SemanticAstZoneAuthorityFactsError(
-    artifact_node_count: Int
+func SemanticAstZoneAuthorityFactsRejected(
+    artifact_node_count: Int, issue: SemanticDiagnosticMessageFact
 ) -> SemanticAstZoneAuthorityFacts {
     let ints: Array<Int> = [];
     let strings: Array<String> = [];
     return SemanticAstZoneAuthorityFacts(
         false, artifact_node_count, ints, ints, strings, ints, strings,
-        ints, ints, ints, strings
+        ints, ints, ints, strings, issue
     );
+}
+
+func SemanticAstZoneAuthorityFactsError(artifact_node_count: Int) -> SemanticAstZoneAuthorityFacts {
+    return SemanticAstZoneAuthorityFactsRejected(artifact_node_count, SemanticDiagnosticMessageFactEmpty());
 }
 
 func SemanticAstZoneAuthorityFactsFromArtifact(
@@ -102,14 +108,21 @@ func SemanticAstZoneAuthorityFactsFromArtifact(
             }
             field_index = field_index + 1;
         }
-        if field_matches != 1 || slot_node_id <= 0 {
+        if field_matches != 1 {
+            return SemanticAstZoneAuthorityFactsRejected(artifact.count,
+                SemanticDiagnosticMessageFact2("zone_contract_invalid",
+                    "node_id", ToString(node_id), "subject_slot", UnwrapOption(slot)));
+        }
+        if slot_node_id <= 0 {
             return SemanticAstZoneAuthorityFactsError(artifact.count);
         }
         var prior: Int = 0;
         while prior < ArrayLength(owners) {
             if owners[prior] == owner &&
                 slots[prior] == UnwrapOption(slot) {
-                return SemanticAstZoneAuthorityFactsError(artifact.count);
+                return SemanticAstZoneAuthorityFactsRejected(artifact.count,
+                    SemanticDiagnosticMessageFact2("zone_contract_invalid",
+                        "node_id", ToString(node_id), "duplicate_authority", UnwrapOption(slot)));
             }
             prior = prior + 1;
         }
@@ -154,8 +167,12 @@ func SemanticAstZoneAuthorityFactsFromArtifact(
                     }
                     ability_row = ability_row + 1;
                 }
-                if ability_name == "" || ability_matches != 1 ||
-                    ability_index < 0 ||
+                if ability_matches != 1 {
+                    return SemanticAstZoneAuthorityFactsRejected(artifact.count,
+                        SemanticDiagnosticMessageFact2("zone_authority_ability_unsatisfied",
+                            "node_id", ToString(UnwrapOption(requires_node)), "requires", ability_name));
+                }
+                if ability_name == "" || ability_index < 0 ||
                     roles.ability_node_ids[ability_index] <= 0 {
                     return SemanticAstZoneAuthorityFactsError(artifact.count);
                 }
@@ -163,9 +180,9 @@ func SemanticAstZoneAuthorityFactsFromArtifact(
                 while prior_ability < ArrayLength(required_node_ids) {
                     if required_node_ids[prior_ability] ==
                         roles.ability_node_ids[ability_index] {
-                        return SemanticAstZoneAuthorityFactsError(
-                            artifact.count
-                        );
+                        return SemanticAstZoneAuthorityFactsRejected(artifact.count,
+                            SemanticDiagnosticMessageFact2("zone_contract_invalid",
+                                "node_id", ToString(UnwrapOption(requires_node)), "duplicate_ability", ability_name));
                     }
                     prior_ability = prior_ability + 1;
                 }
@@ -190,23 +207,6 @@ func SemanticAstZoneAuthorityFactsFromArtifact(
     return SemanticAstZoneAuthorityFacts(
         true, artifact.count, authority_node_ids, owner_node_ids, owners,
         slot_node_ids, slots, required_starts, required_counts,
-        required_node_ids, required_names
+        required_node_ids, required_names, SemanticDiagnosticMessageFactEmpty()
     );
-}
-
-func SemanticAstZoneAuthoritySlotPresent(
-    ref facts: SemanticAstZoneAuthorityFacts,
-    zone_name: String,
-    slot_name: String
-) -> Bool {
-    if !facts.ok || zone_name == "" || slot_name == "" { return false; }
-    var row: Int = 0;
-    while row < ArrayLength(facts.owner_zone_names) {
-        if facts.owner_zone_names[row] == zone_name &&
-            facts.subject_slot_names[row] == slot_name {
-            return true;
-        }
-        row = row + 1;
-    }
-    return false;
 }

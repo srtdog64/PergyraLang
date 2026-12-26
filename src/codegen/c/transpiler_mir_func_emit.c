@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../../common/string_compat.h"
+#include "transpiler_string_result.h"
 #include "../../compiler/mir/mir_decl_headers.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/diag_codes.h"
@@ -382,8 +383,8 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
         free(owned_type_name);
     }
 
+    char return_c_type[256];
     if (return_type_name != NULL) {
-        char return_c_type[256];
         if (!transpiler_require_type_name_c_type_copy(ctx,
                 return_type_name,
                 "MIR function return",
@@ -413,6 +414,15 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
         return;
     }
     codebuf_write(ctx->out, "\n%s\n{\n", header_decl);
+    if (mir_routine->produces_string_receipt)
+        transpiler_string_result_signature(ctx->out, mir_routine,
+            return_c_type, params_sig->data, true);
+    if (!transpiler_local_release_storage(ctx, mir_routine)) {
+        free(header_decl);
+        codebuf_destroy(params_sig);
+        transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
+        return;
+    }
     free(header_decl);
     header_decl = NULL;
     codebuf_destroy(params_sig);

@@ -1,0 +1,41 @@
+func Grow(count: Int) -> Int
+{
+    let mut m: HashMap<Int, Int> = MapNew();
+    let mut i: Int = 0;
+    while i < count {
+        MapSet(m, i, i + 3);
+        i = i + 1;
+    }
+    if count == 0 { return MapSize(m); }
+    MapRemove(m, 0);
+    if MapHas(m, 0) || MapSize(m) != count - 1 { return -1; }
+    return MapGet(m, count - 1);
+}
+
+func Probe(flag: Bool) -> Bool
+{
+    let mut values: HashMap<String, Int> = MapNew();
+    MapSet(values, "same", 3);
+    MapSet(values, "same", 8);
+    if flag { return MapGet(values, "same") == 8; }
+    MapRemove(values, "same");
+    return !MapHas(values, "same");
+}
+
+func Main() -> Void
+{
+    if Grow(0) != 0 || Grow(2048) != 2050 { Exit(2); }
+    if !Probe(true) || !Probe(false) { Exit(3); }
+    let mut i: Int = 0;
+    while i < 1001 {
+        let mut m: HashMap<Long, Int> = MapNew();
+        MapSet(m, 4294967303L, i);
+        if MapGet(m, 4294967303L) != i { Exit(4); }
+        i = i + 1;
+        if i == 1000 { break; }
+        if i < 500 { continue; }
+        if !MapHas(m, 4294967303L) { Exit(5); }
+    }
+    if i != 1000 { Exit(6); }
+    Log("LOCAL MAP PASS iterations=1000");
+}

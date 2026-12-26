@@ -287,18 +287,31 @@ for backend in c llvm; do
         fi
     fi
 
-    # Escaping copies must remain valid after their producer returns. They are
-    # deliberately outside the leak-free claim, so run this control separately.
+    # The public entry forwards to the implementation whose output the
+    # terminal reader retires. Inspect exactly that callee, then execute it
+    # with the same heap and use-after-free checks on both backends.
     "$PGY_BIN" "$escape" --native-pipeline "--emit-$backend" -o "$WORK/escape.$ext"
-    "$CC" "${flags[@]}" "$WORK/escape.$ext" "${runtime[@]}" \
-        -pthread -lm -o "$WORK/escape-$backend"
-    "$WORK/escape-$backend" >"$WORK/escape-$backend.out"
-    cmp "$WORK/escape.expected" "$WORK/escape-$backend.out"
+    input="$WORK/escape.$ext"
     if [[ "$backend" == c ]]; then
-        body="$(awk '/^char\* pgy_u_RetainedCopy\(/,/^}/' "$WORK/escape.c")"
+        wrapper="$(awk '/^char\* pgy_u_RetainedCopy\(/,/^}/' "$input")"
     else
-        body="$(awk '/^define .*@RetainedCopy\(/,/^}/' "$WORK/escape.ll")"
+        wrapper="$(awk '/^define .*@RetainedCopy\(/,/^}/' "$input")"
+        opt -passes=forceattrs,verify -force-attribute=sanitize_address \
+            -S "$input" -o "$WORK/escape.asan.ll"
+        input="$WORK/escape.asan.ll"
     fi
+    "$CC" "${flags[@]}" -fsanitize=address,undefined -fno-sanitize-recover=all \
+        "$input" "${runtime[@]}" -pthread -lm -o "$WORK/escape-$backend"
+    LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=23 \
+        "$WORK/escape-$backend" >"$WORK/escape-$backend.out"
+    cmp "$WORK/escape.expected" "$WORK/escape-$backend.out"
+    target="$(grep -oE '__pgy_string_result_[0-9]+' <<<"$wrapper")"
+    [[ "$target" =~ ^__pgy_string_result_[0-9]+$ ]]
+    body="$(awk -v target="$target" '
+        /^(static char\* |define internal ptr @)/ && index($0, target "(") && !/;$/ { active=1 }
+        active { print }
+        /^}/ { active=0 }
+    ' "$WORK/escape.$ext")"
     if [[ -z "$body" ]] || ! grep -Fq 'StringConcat' <<<"$body" ||
         grep -Eq '(pgy_region_string_concat|pgy_region_destroy)' <<<"$body"; then
         echo "[string-copy-release] $backend: escaping result lost its heap lifetime" >&2

@@ -121,6 +121,19 @@ typedef struct
     size_t    count;
 } MIRStatementInventory;
 
+/* Only an admitted call with a nonzero width has a private output.
+ * The ordinary result ABI is unchanged. */
+typedef enum {
+    MIR_STRING_LOCAL, MIR_STRING_RETURN, MIR_STRING_MATCH, MIR_STRING_PROJECT
+} MIRStringDestination;
+typedef struct {
+    const ASTNode *node;
+    size_t routine_index, first, width;
+    uint32_t callee;
+    MIRStringDestination destination;
+    bool carries_strings;
+} MIRStringCall;
+
 typedef struct
 {
     size_t           id;
@@ -250,6 +263,17 @@ typedef struct
     bool                 machine_layer_hardware_adequate;
     bool                 machine_layer_authority_required;
     bool                 machine_layer_live_lease_required;
+    MIRStringCall       *string_calls;
+    size_t               string_call_count;
+    bool                 string_receipt_option;
+    bool                 string_receipt_forward;
+    bool                 string_detach_map_value;
+    size_t               string_clone_first, string_clone_count;
+    const ASTNode      **string_leaves;
+    size_t               string_leaf_count, string_leaf_first;
+    size_t               string_reuse_first, string_reuse_count;
+    const ASTNode       *stored_array_site;
+    size_t               stored_array_slot;
 } MIRInstruction;
 
 typedef struct
@@ -317,6 +341,13 @@ typedef struct
     MIRInstruction  *instructions;
     size_t           instruction_count;
     size_t           instruction_capacity;
+    /* Borrowed declaration field on an allocating Ok exit, or a last read
+     * of the current synchronous match result on the consumer side. */
+    const char      *string_receipt_field;
+    bool             consumes_string_receipt;
+    bool             retires_stored_arrays;
+    const char      *string_receipt_local;
+    size_t           string_release_count;
 } MIRBasicBlock;
 
 typedef struct
@@ -580,6 +611,16 @@ typedef struct
     MIRIntentTerminalTransitionFact *intent_terminal_transitions;
     size_t             intent_terminal_transition_count;
     size_t             intent_terminal_transition_capacity;
+    bool               produces_string_receipt;
+    size_t             string_receipt_width;
+    bool               string_receipt_general;
+    bool               uses_string_receipt;
+    size_t             local_string_count;
+    bool               retains_loop_strings;
+    bool               forwards_carried_strings;
+    uint32_t           returned_map_binding;
+    MIRResourceRuntimeRow *stored_array_rows;
+    size_t             stored_array_count;
     /* Pass-local scratch arena: reused across MIR passes (SSA rename,
      * future liveness/DCE transforms).  Lifetime binds to the enclosing
      * MIRRoutine: initialised at construction, destroyed in mir_destroy().

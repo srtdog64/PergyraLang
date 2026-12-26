@@ -1,0 +1,43 @@
+// A zone result is a caller-owned root and one cell per subject slot.
+// The existing return value is the address of that root. No callee frame
+// pointer, released snapshot or independently bound subject may cross it.
+import "direct_mir_identity_cell_type_join_owner.pgy";
+
+func DirectMirZoneResultRow(ref cells: DirectMirIdentityCellFacts, type_name: String) -> Int {
+    let row: Int = DirectMirIdentityCellRow(cells, type_name);
+    if row >= 0 && cells.nominal_kinds[row] == "zone" { return row; }
+    return -1;
+}
+
+// Slot zero is the zone. Positive slots correspond to physical fields,
+// with no hidden parameter for a field already stored in the zone by value.
+func DirectMirZoneResultCell(ref cells: DirectMirIdentityCellFacts, zone: Int, slot: Int) -> Int {
+    if slot == 0 { return zone; }
+    return DirectMirIdentityCellRow(cells, cells.field_types[cells.field_starts[zone] + slot - 1]);
+}
+
+func DirectMirZoneResultLayoutReady(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, zone: Int
+) -> Bool {
+    if zone < 0 || records.identity_cells.nominal_kinds[zone] != "zone" { return false; }
+    var slot: Int = 1;
+    while slot <= records.identity_cells.field_counts[zone] {
+        let field: Int = records.identity_cells.field_starts[zone] + slot - 1;
+        let cell: Int = DirectMirZoneResultCell(records.identity_cells, zone, slot);
+        if cell >= 0 {
+            if records.identity_cells.nominal_kinds[cell] != "subject" { return false; }
+            var member: Int = records.identity_cells.field_starts[cell];
+            let end: Int = member + records.identity_cells.field_counts[cell];
+            while member < end {
+                if !DirectMirIdentityCellStoredValueReady(records, enums,
+                    records.identity_cells.field_types[member], false, 0) { return false; }
+                member = member + 1;
+            }
+        } else if !DirectMirIdentityCellConstructorFieldIsOperand(records.identity_cells, zone, slot - 1) ||
+            !DirectMirIdentityCellStoredValueReady(records, enums,
+                records.identity_cells.field_types[field], false, 0) { return false; }
+        slot = slot + 1;
+    }
+    return true;
+}

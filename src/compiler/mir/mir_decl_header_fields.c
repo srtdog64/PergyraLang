@@ -6,6 +6,7 @@
 #include "mir_type_helpers.h"
 #include "../decl_field_model.h"
 #include "../../parser/ast_api.h"
+#include "../../semantic/nominal_layer_capacity_owner.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -220,20 +221,33 @@ mir_decl_field_metadata_init_domain_slot(MIRDeclField *meta,
     meta->is_binding_like = ast_domain_slot_is_binding(slot);
 }
 
-static void
+static bool
 mir_decl_field_metadata_init_zone_layer(MIRDeclField *meta,
                                         const MIRDeclHeader *header,
-                                        ASTNode *slot)
+                                        ASTNode *zone, ASTNode *slot,
+                                        const PgyNominalLayerSnapshot *snapshot)
 {
-    if (meta == NULL || slot == NULL)
-        return;
-    mir_decl_field_metadata_init(
-        meta, header, ast_zone_layer_slot_name(slot), ast_node_stable_id(slot),
-        NULL,
-        ast_zone_layer_slot_layer_type(slot), MIR_DECL_FIELD_ZONE_LAYER_SLOT);
+    if (meta == NULL || slot == NULL) return false;
+    if (snapshot != NULL) {
+        PgyNominalLayerValue checked;
+        if (!pgy_nominal_layer_value(snapshot, zone, slot, &checked)
+            || !checked.field_id || !checked.target_id) return false;
+        mir_decl_field_metadata_init(meta, header, checked.name,
+            checked.field_id, NULL, checked.type_name,
+            MIR_DECL_FIELD_ZONE_LAYER_SLOT);
+        meta->is_relation_layer = checked.relation;
+        meta->is_pool_layer = checked.pool;
+        meta->pool_capacity = checked.capacity;
+        return true;
+    }
+    /* Legacy hand-built nonpool tests may retain declaration shape only.
+       A pool capacity is never inferred from this untyped path. */
+    if (ast_zone_layer_slot_is_pool(slot)) return false;
+    mir_decl_field_metadata_init(meta, header, ast_zone_layer_slot_name(slot),
+        ast_node_stable_id(slot), NULL, ast_zone_layer_slot_layer_type(slot),
+        MIR_DECL_FIELD_ZONE_LAYER_SLOT);
     meta->is_relation_layer = ast_zone_layer_slot_is_relation(slot);
-    meta->is_pool_layer = ast_zone_layer_slot_is_pool(slot);
-    meta->pool_capacity = ast_zone_layer_slot_pool_capacity(slot);
+    return true;
 }
 
 static bool
@@ -371,7 +385,8 @@ mir_decl_header_append_shared_fields(MIRDeclHeader *header,
 }
 
 bool
-mir_decl_header_set_fields(MIRDeclHeader *header, ASTNode *decl)
+mir_decl_header_set_fields(MIRDeclHeader *header, ASTNode *decl,
+                           const PgyNominalLayerSnapshot *snapshot)
 {
     size_t field_count;
     size_t out = 0;
@@ -459,8 +474,13 @@ mir_decl_header_set_fields(MIRDeclHeader *header, ASTNode *decl)
         }
         nodes = ast_zone_layer_slots(decl, &count);
         for (size_t i = 0; nodes != NULL && i < count; i++) {
-            mir_decl_field_metadata_init_zone_layer(
-                &header->field_metadata[out++], header, nodes[i]);
+            if (!mir_decl_field_metadata_init_zone_layer(
+                    &header->field_metadata[out], header, decl, nodes[i], snapshot)) {
+                header->field_metadata_count = out;
+                mir_decl_header_free_fields(header);
+                return false;
+            }
+            out++;
         }
         shared = ast_zone_shared_fields(decl, &shared_count);
         mir_decl_header_append_shared_fields(header, shared, shared_count, &out);

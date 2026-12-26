@@ -15,7 +15,7 @@ func ParseWhileStmt(
 ) -> String {
     var i: Int = after_head;
     ArraySet(cursor_out, 0, i);
-    let condition: ParserExpressionFact = ParseExprFact(content, content_extent, i, cursor_out);
+    let condition: ParserExpressionFact = ParseBoundExprFact(location_context.bindings, content, content_extent, i, cursor_out);
     if !condition.ok { ParseExpressionRefuse(location_context, condition, i, "statement"); }
     ParserExpressionGraphsAppendInto(
         expression_graphs, TypedAstKindWhileStmtTag(),
@@ -96,7 +96,7 @@ func ParseForStmt(
     }
     i = LanguageWordEnd(i, LanguageWordId.WordIn);
     ArraySet(cursor_out, 0, i);
-    let lower_fact: ParserExpressionFact = ParseExprFact(
+    let lower_fact: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
         content, content_extent, i, cursor_out
     );
     if !lower_fact.ok { ParseExpressionRefuse(location_context, lower_fact, i, "statement"); }
@@ -111,7 +111,7 @@ func ParseForStmt(
     if ParserByteIsWithin(content, content_extent, after_lower, ".") && ParserByteIsWithin(content, content_extent, after_lower + 1, ".") {
         i = after_lower + 2;
         ArraySet(cursor_out, 0, i);
-        let upper_fact: ParserExpressionFact = ParseExprFact(
+        let upper_fact: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
             content, content_extent, i, cursor_out
         );
         if !upper_fact.ok { ParseExpressionRefuse(location_context, upper_fact, i, "statement"); }

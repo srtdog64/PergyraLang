@@ -1,4 +1,5 @@
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_string_result.h"
 
 #include "llvm_mir_block_emit_shared.h"
 
@@ -73,6 +74,25 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         }
         const MIRInstruction *inst = &mir_block->instructions[i];
         ctx->current_mir_instruction = inst;
+        if (inst->string_reuse_count) {
+            LLVMFuncEntry *release = llvm_lookup_function(ctx,
+                routine->retains_loop_strings ? "pgy_array_push_String" : "free");
+            if (!release || !ctx->local_strings || (routine->retains_loop_strings && !ctx->carried_strings) ||
+                inst->string_reuse_first >= routine->local_string_count ||
+                inst->string_reuse_count > routine->local_string_count - inst->string_reuse_first) {
+                llvm_set_mir_inventory_missing(ctx, "Invalid repeated String lifetime");
+                return;
+            }
+            for (size_t j = 0; j < inst->string_reuse_count; ++j) {
+                LLVMValueRef slot = ctx->local_strings[inst->string_reuse_first + j];
+                LLVMValueRef ptr = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, slot, "previous.string");
+                if (routine->retains_loop_strings) {
+                    LLVMValueRef args[] = {ctx->carried_strings, ptr};
+                    LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, args, 2, "");
+                } else LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ptr, 1, "");
+                LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), slot);
+            }
+        }
         llvm_mir_seed_instruction_use_scope(inst, ctx, vars, var_count);
         if (ctx->has_error)
             return;
@@ -429,6 +449,17 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     return;
                 }
                 val = llvm_emit_expression(return_expr, ctx);
+                if (inst->string_detach_map_value) {
+                    LLVMFuncEntry *concat = llvm_lookup_function(ctx, "StringConcat");
+                    if (!val || !concat || LLVMTypeOf(val) != ctx->type_i8ptr) {
+                        llvm_set_mir_inventory_missing(ctx, "Missing detached String result");
+                        return;
+                    }
+                    LLVMValueRef args[] = {val, LLVMBuildGlobalStringPtr(ctx->builder, "", "empty")};
+                    val = LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, "detached");
+                    LLVMBuildStore(ctx->builder, val, LLVMGetParam(ctx->current_function,
+                        LLVMCountParams(ctx->current_function) - 1));
+                }
                 ctx->expected_callable_type = saved_expected_callable_type;
                 ctx->expected_type_name = saved_expected_type_name;
                 if (val != NULL) {
@@ -453,6 +484,18 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                             vars, var_count, ctx))
                         return;
                     llvm_mir_region_scope_destroy(ctx);
+                    if (mir_block->string_receipt_local) {
+                        LLVMMirVar *source = llvm_mir_get_var_entry(vars, var_count,
+                            mir_block->string_receipt_local);
+                        if (!source || source->type != ctx->type_i8ptr || !source->alloca) {
+                            llvm_set_mir_inventory_missing(ctx, "Missing transferred String value");
+                            return;
+                        }
+                        LLVMValueRef text = LLVMBuildLoad2(ctx->builder, source->type, source->alloca, "receipt.buffer");
+                        LLVMBuildStore(ctx->builder, text, LLVMGetParam(ctx->current_function,
+                            LLVMCountParams(ctx->current_function) - 1));
+                    }
+                    if (!llvm_string_result_exit(ctx, mir_block, val)) return;
                     LLVMBuildRet(ctx->builder, val);
                     emitted_terminator = true;
                 } else {
@@ -484,6 +527,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     return;
                 if (function_ret_type == ctx->type_void) {
                     llvm_mir_region_scope_destroy(ctx);
+                    if (!llvm_string_result_exit(ctx, mir_block, NULL)) return;
                     LLVMBuildRetVoid(ctx->builder);
                 } else {
                     llvm_set_mir_topology_invalid(ctx,
@@ -584,6 +628,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                 LLVMBuildUnreachable(ctx->builder);
             return;
         } else if (mir_block->has_succ_true) {
+            if (!llvm_string_result_exit(ctx, mir_block, NULL)) return;
             if (!llvm_mir_collection_retirements(ctx, mir_block, vars, var_count,
                     mir_block->succ_true, NULL, false)) return;
             if (!llvm_mir_emit_loop_backedge_increment(routine, mir_block, ctx))

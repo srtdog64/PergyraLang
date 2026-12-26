@@ -148,9 +148,10 @@ static void backing_consumers_impl(ReturnedBacking *state, ASTNode *node)
             break;
         }
         if (direct == NULL && function_param_flow_backing_unsupported_call(state->store, fact, node)) break;
-        if (ast_call_semantic_callee_value_binding_id(node) != 0 || ast_call_callee(node) == NULL ||
-            (ast_call_callee(node)->type != AST_IDENTIFIER &&
-             direct == NULL)) {
+        /* The typed publication owns call admission, including qualified
+         * enum payload constructors. Argument traversal below still applies
+         * their checked backing relations and nested call effects. */
+        if (!semantic_param_publication_checked_call(state->store->ctx, node)) {
             fact->complete = false; break;
         }
         if (direct != NULL) {

@@ -35,7 +35,7 @@ const MIRResourceRuntimeRow *mir_abi_resource_runtime_row_at(size_t index);
 const MIRResourceRuntimeRow *mir_abi_resource_runtime_row_by_type_name(
     const char *abi_type_name,
     const char *resource_op_name);
-/* Resolve a canonical Slot/SecureSlot/DeviceSlot ABI type name.  Static rows
+/* Resolve a canonical resource type, including typed HashMap storage. Static rows
  * are returned directly; an unknown nominal payload may receive a temporary
  * constructed row owned by this ABI module.  MIR lowering must copy that row
  * into its arena before the pointer is allowed to escape the call. */

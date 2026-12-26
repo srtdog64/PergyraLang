@@ -546,4 +546,128 @@ test_mir_collection_ownership_validation(void)
         rir_destroy(field_rir);
         hir_destroy(field_hir);
     }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Seen(k:Int)->Bool{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);if MapHas(m,k){return true;}return false;}"
+            "func Publish()->HashMap<Int,Int>{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);return m;}"
+            "func Main()->Int{if Seen(1){return 1;}return 0;}", &hir, &rir, &mir);
+        MIRRoutine *reader = lowered ? find_mir_routine_mut(mir, "Seen", MIR_SCOPE_FUNCTION) : NULL;
+        MIRRoutine *publisher = lowered ? find_mir_routine_mut(mir, "Publish", MIR_SCOPE_FUNCTION) : NULL;
+        MIRInstruction *edge = NULL;
+        ASTNode *birth = NULL, *store = NULL;
+        size_t returns = 0, transferred = 0;
+        for (size_t b = 0; reader && b < reader->block_count; b++)
+            for (size_t i = 0; i < reader->blocks[b].instruction_count; i++) {
+                MIRInstruction *inst = &reader->blocks[b].instructions[i];
+                if (inst->kind == MIR_INST_DEF && inst->expr0 && inst->expr0->type == AST_CALL)
+                    birth = inst->expr0;
+                if (inst->kind == MIR_INST_STMT && inst->expr0 && inst->expr0->type == AST_CALL)
+                    store = inst->expr0;
+                if (inst->collection_cleanup_kind == 3 && inst->collection_cleanup_target == SIZE_MAX) {
+                    returns++;
+                    edge = inst;
+                }
+            }
+        for (size_t b = 0; publisher && b < publisher->block_count; b++)
+            for (size_t i = 0; i < publisher->blocks[b].instruction_count; i++)
+                transferred += publisher->blocks[b].instructions[i].collection_cleanup_kind != 0;
+        bool control = reader && publisher && birth && store && returns == 2 && transferred == 0 &&
+            edge && edge->resource_runtime_fact_present && mir_validate(mir, NULL);
+        TEST("MIR retires private map storage on both exits and preserves a returned map");
+        EXPECT(control);
+        for (unsigned fault = 0; control && fault < 8; fault++) {
+            MIRInstruction saved = *edge;
+            if (fault == 0) edge->resource_runtime_fact_present = false;
+            if (fault == 1) edge->resource_runtime_fact.runtime_call_abi_id++;
+            if (fault == 2) edge->resource_runtime_fact.runtime_fn = "pgy_array_drop_Int";
+            if (fault == 3) edge->resource_runtime_fact.abi_type_name = "HashMap<Int,String>";
+            if (fault == 4) edge->resource_runtime_fact.call_shape = "container_ptr_to_void";
+            if (fault == 5) edge->collection_cleanup_target = reader->entry_block;
+            if (fault == 6) ast_call_set_semantic_callee_is_stdlib(birth, false);
+            if (fault == 7) ast_call_set_semantic_callee_is_stdlib(store, false);
+            bool rejected = !mir_validate_loop_collection_cleanup(reader, NULL) && !mir_validate(mir, NULL);
+            *edge = saved;
+            if (fault == 6) ast_call_set_semantic_callee_is_stdlib(birth, true);
+            if (fault == 7) ast_call_set_semantic_callee_is_stdlib(store, true);
+            TEST("MIR map cleanup refuses tampered birth, receiver, exit and ABI facts");
+            EXPECT(rejected && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Pass(x:HashMap<Int,Int>)->HashMap<Int,Int>{return x;}"
+            "func Make(f:Bool)->HashMap<Int,Int>{var m:HashMap<Int,Int> = MapNew();"
+            "MapSet(m,1,2);if f{return m;}return Pass(m);}"
+            "func GetPassed(x:HashMap<Int,Int>)->Int{let alias:HashMap<Int,Int> = Pass(x);"
+            "return MapGet(alias,1);}"
+            "func Main()->Int{let fresh:HashMap<Int,Int> = Make(false);return MapGet(fresh,1);}",
+            &hir, &rir, &mir);
+        MIRRoutine *main_fn = lowered ? find_mir_routine_mut(mir, "Main", MIR_SCOPE_FUNCTION) : NULL;
+        MIRRoutine *pass = lowered ? find_mir_routine_mut(mir, "Pass", MIR_SCOPE_FUNCTION) : NULL;
+        size_t caller = 0, other = 0;
+        for (size_t r = 0; lowered && r < mir->routine_count; r++) {
+            MIRRoutine *fn = &mir->routines[r];
+            for (size_t b = 0; b < fn->block_count; b++)
+                for (size_t i = 0; i < fn->blocks[b].instruction_count; i++)
+                    if (fn->blocks[b].instructions[i].collection_cleanup_kind == 3) {
+                        if (fn == main_fn) caller++;
+                        else other++;
+                    }
+        }
+        bool valid = pass && caller == 1 && !other && mir_validate(mir, NULL) &&
+            pass->function_param_flow_summary_count == 1;
+        TEST("MIR transfers fresh map retirement to one caller and never retires a returned formal");
+        EXPECT(valid);
+        if (valid) {
+            unsigned mask = pass->function_param_flow_summaries[0].mask;
+            pass->function_param_flow_summaries[0].mask = 0;
+            bool rejected = !mir_validate_loop_collection_cleanup(main_fn, NULL);
+            pass->function_param_flow_summaries[0].mask = mask;
+            TEST("Caller retirement rechecks the forwarding return proof");
+            EXPECT(rejected && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = NULL;
+        bool lowered = lower_mir_from_source(
+            "func Make()->HashMap<Int,String>{var m:HashMap<Int,String> = MapNew();"
+            "MapSet(m,1,\"old\");return m;}"
+            "func Main()->Int{let m:HashMap<Int,String> = Make();"
+            "let s:String = MapGet(m,1);return StringLength(s);}", &hir, &rir, &mir);
+        MIRRoutine *fn = lowered ? find_mir_routine_mut(mir, "Main", MIR_SCOPE_FUNCTION) : NULL;
+        MIRInstruction *edge = NULL;
+        size_t count = 0;
+        for (size_t b = 0; fn && b < fn->block_count; b++)
+            for (size_t i = 0; i < fn->blocks[b].instruction_count; i++) {
+                MIRInstruction *inst = &fn->blocks[b].instructions[i];
+                if (inst->collection_cleanup_kind == 3) { edge = inst; count++; }
+            }
+        bool valid = count == 1 && edge->resource_runtime_fact_present && mir_validate(mir, NULL);
+        TEST("String map loan ends before the single deep retirement of its returned owner");
+        EXPECT(valid);
+        if (valid) {
+            MIRResourceRuntimeRow saved = edge->resource_runtime_fact;
+            edge->resource_runtime_fact.runtime_fn = "pgy_map_drop_int";
+            bool bad_drop = !mir_validate_loop_collection_cleanup(fn, NULL);
+            edge->resource_runtime_fact = saved;
+            edge->resource_runtime_fact.call_shape = "map_ptr_to_void";
+            bool shallow = !mir_validate_loop_collection_cleanup(fn, NULL);
+            edge->resource_runtime_fact = saved;
+            TEST("String maps reject a scalar destructor or a shallow LLVM ABI");
+            EXPECT(bad_drop && shallow && mir_validate(mir, NULL));
+        }
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
 }

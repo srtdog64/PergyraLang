@@ -206,10 +206,12 @@ transpiler_scalar_emit_string(TranspilerScalarOp op,
         char *code = transpiler_scalar_emit_arg(ctx, a0, fn, "code point");
         if (code == NULL)
             return NULL;
+        const MIRInstruction *inst = ctx->active_mir_instruction;
         char *result = strdup_fmt(
-            "({ char *pgy_cfc_ = pgy_char_from_code(%s); "
+            "({ char *pgy_cfc_ = pgy_char_from_code(%s); %s"
             "pgy_cfc_ != NULL ? Some_String(pgy_cfc_) : None_String(); })",
-            code);
+            code, inst && inst->expr0 == call && inst->string_receipt_option
+                ? "__pgy_read_string = pgy_cfc_; " : "");
         free(code);
         return result;
     }

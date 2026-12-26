@@ -1988,6 +1988,7 @@ paired = (
     ("function_value_lambda_returns_field_invalid", False),
     ("function_value_block_lambda_keeps_argument_invalid", False),
     ("intent_step_action_route_valid", True),
+    ("intent_scalar_predicate_owned_result_valid", True),
     ("intent_action_stores_by_value_moves_landed_valid", True),
     ("intent_aggregate_readonly_boundary_valid", True),
     ("intent_aggregate_owned_field_requirement_invalid", False),
@@ -2680,6 +2681,7 @@ def required_backing_refusal(row, source, reason=required_backing_reason):
              match.group(3).startswith(reason + "; first incomplete backing frame: ")))
 for name, reason in (
     ("opaque_builder_birth_invalid", required_backing_reason),
+    ("intent_predicate_unproved_call_invalid", required_backing_reason),
     ("receiver_in_recursive_pair_invalid", "recursive backing relations are incomplete or stale"),
 ):
     source = root / "tests/cases/function_param_flow_summary" / (name + ".pgy")

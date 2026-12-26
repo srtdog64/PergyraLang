@@ -27,7 +27,9 @@
 #include "collection_ownership_fact.h"
 #include "call_handoff_ledger.h"
 #include "region_escape_fact.h"
+#include "string_lifetime.h"
 #include "domain_runtime_fact.h"
+#include "nominal_layer_capacity_owner.h"
 #include "type_system.h"
 #include "formal_string_store_landing_owner.h"
 
@@ -38,6 +40,7 @@ typedef struct SemanticResult
 {
     bool         success;
     ASTNode*     annotated_ast;     /* Same AST, with Type* attached */
+    PgyNominalLayerSnapshot *nominal_layer_snapshot; /* immutable checked layer occurrences */
     Diagnostic** diagnostics;
     size_t       diagnostic_count;
     size_t       error_count;
@@ -95,6 +98,7 @@ typedef struct SemanticResult
     PgyCollectionEffectSnapshot *collection_effect_snapshot;
     /* The call hand-off owner's class, action and copy rows (slice S2).
      * MIR borrows them for its JSON; nothing reads them for a verdict. */
+    PgyStringLifetime string_lifetime;
     PgyCallHandoffLedger call_handoff_ledger;
     /* Semantic-owned bounded region escape facts. The driver converts these
      * stable rows into the verified plan; it must not rescan the AST. */

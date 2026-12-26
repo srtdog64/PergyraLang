@@ -1,4 +1,5 @@
 #include "mir_source_local_types_shared.h"
+#include "mir_call_fact.h"
 
 static ASTNode *
 mir_source_local_callable_type_from_initializer(const MIRProgram *program,
@@ -34,10 +35,7 @@ mir_source_local_initializer_call_capture(MIRRoutine *routine, ASTNode *declarat
         && ast_call_semantic_callee_declared_callable(call)
         && !ast_call_semantic_callee_is_stdlib(call))
         producer = 3;
-    else if (ast_identifier_binding_syntax_id(callee) == 0
-        && ast_call_semantic_callee_decl_id(call) == 0
-        && !ast_call_semantic_callee_declared_callable(call)
-        && ast_call_semantic_callee_is_stdlib(call)
+    else if (mir_checked_stdlib_call(call)
         && strcmp(ast_identifier_name(callee), "MapKeys") == 0)
         producer = 1;
     else if (ast_identifier_binding_syntax_id(callee) == 0

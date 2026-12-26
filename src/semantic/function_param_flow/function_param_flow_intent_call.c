@@ -6,8 +6,8 @@
  * bind, read from the actions' parameter summaries; an argument given to an
  * action on a subject is also kept by that subject.
  *
- * This owner enumerates one intent shape: exclusive, no typed result, Bool
- * literal success and failure, no rollback, and steps that each name their
+ * This owner enumerates one intent shape: exclusive, no typed result, read-only
+ * scalar success and failure, no rollback, and steps that each name their
  * zone, make one action call whose receiver and arguments are intent
  * bindings or literals, and expect its outcome. Any other clause leaves the
  * frame incomplete; a clause added to intents must be added here before an
@@ -18,39 +18,6 @@
 #include "../type_checker/type_checker_internal.h"
 #include <stdint.h>
 #include <string.h>
-
-static bool bool_literal_or_absent(const ASTNode *node)
-{
-    return node == NULL || node->type == AST_BOOLEAN;
-}
-
-static bool identifier_or_absent(const ASTNode *node)
-{
-    return node == NULL || node->type == AST_IDENTIFIER;
-}
-
-static bool intent_shape_enumerated(const ASTNode *intent)
-{
-    if (ast_intent_decl_is_concurrent(intent) || ast_intent_decl_has_typed_result(intent) ||
-        ast_intent_decl_return_type(intent) != NULL || ast_intent_decl_priority_expr(intent) != NULL ||
-        ast_intent_decl_rollback_declared(intent) || ast_intent_decl_success_terminal_expr(intent) != NULL ||
-        ast_intent_decl_failure_terminal_count(intent) != 0 ||
-        !bool_literal_or_absent(ast_intent_decl_success_expr(intent)) ||
-        !bool_literal_or_absent(ast_intent_decl_failure_expr(intent))) return false;
-    size_t count = 0;
-    ASTNode **steps = ast_intent_decl_steps(intent, &count);
-    for (size_t s = 0; s < count; s++) {
-        const ASTNode *step = steps[s];
-        if (step == NULL || step->type != AST_INTENT_STEP || ast_intent_step_intent_expr(step) != NULL ||
-            ast_intent_step_on_expr_count(step) != 1 || ast_intent_step_compensate_expr_count(step) != 0 ||
-            ast_intent_step_pre_expr(step) != NULL || ast_intent_step_guard_expr(step) != NULL ||
-            ast_intent_step_post_expr(step) != NULL || ast_intent_step_invariant_expr(step) != NULL ||
-            ast_intent_step_transfer_from_alias(step) != NULL || ast_intent_step_transfer_to_alias(step) != NULL ||
-            !identifier_or_absent(ast_intent_step_using_expr(step)) ||
-            !identifier_or_absent(ast_intent_step_expect_expr(step))) return false;
-    }
-    return true;
-}
 
 /* The ordinal of the intent binding an identifier names, which is the
  * ordinal of the call argument bound to it. */
@@ -63,6 +30,65 @@ static size_t intent_binding_ordinal(const ASTNode *intent, const ASTNode *ident
     for (size_t k = 0; id != 0 && k < count; k++)
         if (bindings[k] != NULL && ast_node_stable_id(bindings[k]) == id) return k;
     return SIZE_MAX;
+}
+
+/* A scalar result alone is insufficient: a call returning Bool can still
+ * publish an argument. Accept only checked builtin scalar operations whose
+ * leaves are literals or reads rooted at this intent's bindings. */
+static bool intent_predicate_read(SemanticContext *ctx, const ASTNode *intent, const ASTNode *value)
+{
+    if (value == NULL || !semantic_param_publication_value_is_physical_scalar(ctx, value)) return false;
+    switch (value->type) {
+    case AST_BOOLEAN: case AST_NUMBER: return true;
+    case AST_IDENTIFIER: case AST_MEMBER_ACCESS: {
+        const ASTNode *root = value;
+        while (root != NULL && root->type == AST_MEMBER_ACCESS) root = ast_member_object(root);
+        return intent_binding_ordinal(intent, root) != SIZE_MAX;
+    }
+    case AST_BINARY:
+        switch (ast_binary_operator(value).type) {
+        case TOKEN_AND: case TOKEN_OR: case TOKEN_EQUAL: case TOKEN_NOT_EQUAL:
+        case TOKEN_LESS: case TOKEN_LESS_EQUAL: case TOKEN_GREATER: case TOKEN_GREATER_EQUAL:
+            return intent_predicate_read(ctx, intent, ast_binary_left(value)) &&
+                   intent_predicate_read(ctx, intent, ast_binary_right(value));
+        default: return false;
+        }
+    default: return false;
+    }
+}
+
+static bool intent_verdict_enumerated(SemanticContext *ctx, const ASTNode *intent, const ASTNode *value)
+{
+    return value == NULL || value->type == AST_BOOLEAN || intent_predicate_read(ctx, intent, value);
+}
+
+static bool identifier_or_absent(const ASTNode *node)
+{
+    return node == NULL || node->type == AST_IDENTIFIER;
+}
+
+static bool intent_shape_enumerated(SemanticContext *ctx, const ASTNode *intent)
+{
+    if (ast_intent_decl_is_concurrent(intent) || ast_intent_decl_has_typed_result(intent) ||
+        ast_intent_decl_return_type(intent) != NULL || ast_intent_decl_priority_expr(intent) != NULL ||
+        ast_intent_decl_rollback_declared(intent) || ast_intent_decl_success_terminal_expr(intent) != NULL ||
+        ast_intent_decl_failure_terminal_count(intent) != 0 ||
+        !intent_verdict_enumerated(ctx, intent, ast_intent_decl_success_expr(intent)) ||
+        !intent_verdict_enumerated(ctx, intent, ast_intent_decl_failure_expr(intent))) return false;
+    size_t count = 0;
+    ASTNode **steps = ast_intent_decl_steps(intent, &count);
+    for (size_t s = 0; s < count; s++) {
+        const ASTNode *step = steps[s];
+        if (step == NULL || step->type != AST_INTENT_STEP || ast_intent_step_intent_expr(step) != NULL ||
+            ast_intent_step_on_expr_count(step) != 1 || ast_intent_step_compensate_expr_count(step) != 0 ||
+            ast_intent_step_pre_expr(step) != NULL || ast_intent_step_guard_expr(step) != NULL ||
+            ast_intent_step_post_expr(step) != NULL || ast_intent_step_invariant_expr(step) != NULL ||
+            ast_intent_step_transfer_from_alias(step) != NULL || ast_intent_step_transfer_to_alias(step) != NULL ||
+            !identifier_or_absent(ast_intent_step_using_expr(step)) ||
+            (!identifier_or_absent(ast_intent_step_expect_expr(step)) &&
+             !intent_predicate_read(ctx, intent, ast_intent_step_expect_expr(step)))) return false;
+    }
+    return true;
 }
 
 /* One step's action call. Each call argument it passes on escapes, stays or
@@ -216,7 +242,7 @@ bool function_param_flow_intent_call(ReturnedBacking *state, ASTNode *call)
         }
         backing_consumers(state, ast_call_argument(call, i));
     }
-    if (!intent_shape_enumerated(intent) || ast_intent_decl_binding_count(intent) != count) {
+    if (!intent_shape_enumerated(state->store->ctx, intent) || ast_intent_decl_binding_count(intent) != count) {
         state->fact->complete = false; return true;
     }
     size_t steps = 0;

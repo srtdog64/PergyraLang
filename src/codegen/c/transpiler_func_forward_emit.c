@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../../common/string_compat.h"
+#include "transpiler_string_result.h"
 #include "../../semantic/diag_codes.h"
 #include "transpiler_context.h"
 #include "transpiler_decl_lookup.h"
@@ -262,6 +263,9 @@ emit_func_forward_decl_named(ASTNode *node, const char *emitted_name,
                 codebuf_destroy(params_sig);
             return;
         }
+        if (mir_routine && mir_routine->produces_string_receipt)
+            transpiler_string_result_signature(buf, mir_routine,
+                return_c_type, params_text, false);
         header_decl = pergyra_strdup_printf("%s %s(%s)",
             return_c_type,
             name != NULL ? name : "value",

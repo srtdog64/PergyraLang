@@ -19,6 +19,7 @@ const char *mir_source_local_type_scratch_format(
     const char *outer,
     const char *inner);
 
+bool mir_source_local_unwrap_option_type(const char *type_name, char *out, size_t out_size);
 bool mir_source_local_unwrap_slot_like_type(const char *type_name,
                                             char *out,
                                             size_t out_size);

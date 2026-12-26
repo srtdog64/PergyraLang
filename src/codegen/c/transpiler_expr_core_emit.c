@@ -8,6 +8,7 @@
 #include "../codegen_scalar_arithmetic_policy.h"
 #include "parser/ast_api.h"
 #include "transpiler_context.h"
+#include "transpiler_inventory_view.h"
 #include "transpiler_decl_lookup.h"
 #include "transpiler_expr_type_infer.h"
 #include "transpiler_format.h"
@@ -256,6 +257,38 @@ transpiler_sequence_scalar_operation(TranspilerCtx *ctx, PgyTokenType op,
     return result;
 }
 
+unsigned
+transpiler_string_releases(TranspilerCtx *ctx, const ASTNode *expr)
+{
+    const MIRProgram *mir = transpiler_active_mir_identity(ctx);
+    return mir ? pgy_string_site(mir->string_lifetime, ast_node_stable_id(expr)) : 0;
+}
+
+/* Operands are already sequenced. Save the consumer's result before retiring
+ * its inputs, including when the result is itself the next temporary. */
+char *
+transpiler_consume_string_operands(const ASTNode *expr, unsigned plan,
+    const char *operation, const char *const operands[])
+{
+    CodeBuf *buf = codebuf_create();
+    if (!buf) return NULL;
+    unsigned id = ast_node_stable_id(expr);
+    if (plan & PGY_STRING_VOID)
+        codebuf_write(buf, "({ %s; ", operation);
+    else
+        codebuf_write(buf, "({ __auto_type __pgy_result_%u = (%s); ", id, operation);
+    for (unsigned i = 0; i < PGY_STRING_OPERANDS; i++) {
+        if (!(plan & (1u << i))) continue;
+        if (!operands[i]) { codebuf_destroy(buf); return NULL; }
+        codebuf_write(buf, "free((void *)%s); ", operands[i]);
+    }
+    if (!(plan & PGY_STRING_VOID)) codebuf_write(buf, "__pgy_result_%u; ", id);
+    codebuf_write(buf, "})");
+    char *result = strdup_fmt("%s", buf->data);
+    codebuf_destroy(buf);
+    return result;
+}
+
 char *
 emit_binary(ASTNode *expr, TranspilerCtx *ctx)
 {
@@ -295,10 +328,20 @@ emit_binary(ASTNode *expr, TranspilerCtx *ctx)
             char *operation = transpiler_binary_operation(
                 expr, ctx, names[0], names[1], &overload);
             if (operation != NULL && transpiler_operator_prepare_arguments(
-                    ctx, expr, overload, &left, &right))
-                result = strdup_fmt(
-                    "({ __auto_type %s = (%s); __auto_type %s = (%s); %s; })",
-                    names[0], left, names[1], right, operation);
+                    ctx, expr, overload, &left, &right)) {
+                unsigned plan = transpiler_string_releases(ctx, expr);
+                if (plan & PGY_STRING_RELEASE_MASK) {
+                    const char *operands[PGY_STRING_OPERANDS] = {names[0], names[1]};
+                    char *consumed = transpiler_consume_string_operands(
+                        expr, plan, operation, operands);
+                    free(operation);
+                    operation = consumed;
+                }
+                if (operation)
+                    result = strdup_fmt(
+                        "({ __auto_type %s = (%s); __auto_type %s = (%s); %s; })",
+                        names[0], left, names[1], right, operation);
+            }
             free(operation);
         }
         free(names[0]);

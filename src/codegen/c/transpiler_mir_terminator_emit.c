@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "transpiler_context.h"
+#include "transpiler_format.h"
+#include "../codegen_match_variant_policy.h"
 #include "transpiler_control_flow_emit.h"
 #include "transpiler_defer_emit.h"
 #include "transpiler_func_flow_policy.h"
@@ -161,7 +163,10 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
             && strcmp(ctx->current_return_type, "void") != 0) {
             ctx->expected_type = ctx->current_return_type;
         }
+        const MIRInstruction *saved_inst = ctx->active_mir_instruction;
+        ctx->active_mir_instruction = inst;
         ret_expr = emit_expression_with_ssa_map(inst->expr0, ctx, block_ssa_map);
+        ctx->active_mir_instruction = saved_inst;
         ctx->expected_callable_type = saved_expected_callable_type;
         ctx->expected_type = saved_expected_type;
         if (ret_expr == NULL) {
@@ -174,6 +179,15 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
                     name != NULL ? name : "<function>");
             }
             return false;
+        }
+        if (inst->string_detach_map_value) {
+            char *copy = strdup_fmt("(*__pgy_out_string = StringConcat(%s, \"\"))", ret_expr);
+            free(ret_expr);
+            if (!copy) {
+                transpiler_set_mir_topology_invalid(ctx, "Missing detached String result");
+                return false;
+            }
+            ret_expr = copy;
         }
         return_expr = transpiler_emit_return_capture(
             ctx, ret_expr, return_temp, sizeof(return_temp), block);
@@ -218,6 +232,39 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         return false;
     }
     transpiler_region_scope_destroy(ctx);
+    if (block->string_receipt_local) {
+        char *value = transpiler_render_ssa_name(ctx, block->string_receipt_local);
+        if (!value) { free(ret_expr); return false; }
+        write_indent(ctx);
+        codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s;\n", value);
+        free(value);
+    }
+    for (size_t i = 0; i < mir_routine->stored_array_count; ++i) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "%s(&__pgy_stored_array_%zu);\n",
+            mir_routine->stored_array_rows[i].runtime_fn, i);
+    }
+    if (block->string_release_count) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "for (size_t i = 0; i < %zu; ++i) %s\n",
+            block->string_release_count, mir_routine->returned_map_binding ?
+                "if (__pgy_local_strings[i]) pgy_array_push_String(__pgy_carried, __pgy_local_strings[i]);" :
+                "free(__pgy_local_strings[i]);");
+    }
+    if (mir_routine->retains_loop_strings && !mir_routine->forwards_carried_strings) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "pgy_array_drop_owned_String(__pgy_carried);\n");
+    }
+    if (block->string_receipt_field) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "*__pgy_out_string = (char *)%s.%s.%s;\n", return_expr,
+            pgy_codegen_match_variant_c_payload_field(PGY_MATCH_VARIANT_OK),
+            block->string_receipt_field);
+    }
+    if (block->consumes_string_receipt) {
+        write_indent(ctx);
+        codebuf_write(ctx->out, "free(__pgy_read_string);\n");
+    }
     write_indent(ctx);
     if (inst->expr0 != NULL) {
         codebuf_write(ctx->out, "return %s;\n", return_expr);
@@ -279,6 +326,10 @@ transpiler_emit_mir_fallthrough_terminator(const MIRRoutine *mir_routine,
                                            size_t block_reason_cap)
 {
     if (block->has_succ_true) {
+        if (block->consumes_string_receipt) {
+            write_indent(ctx);
+            codebuf_write(ctx->out, "free(__pgy_read_string);\n");
+        }
         if (!transpiler_emit_collection_retirements(ctx, block, block->succ_true, ctx->indent))
             return false;
         transpiler_emit_mir_phi_copies(ctx->out, ctx, ctx->indent,

@@ -279,6 +279,13 @@ llvm_emit_char_from_code_option(ASTNode *node, LLVMGenCtx *ctx,
             "requires an Int code point argument");
     text = LLVMBuildCall2(ctx->builder, fn->fn_type, fn->fn, &code, 1,
         llvm_tmp_name(ctx));
+    const MIRInstruction *inst = ctx->current_mir_instruction;
+    if (inst && inst->expr0 == node && inst->string_receipt_option) {
+        if (!ctx->string_receipt)
+            return llvm_stdlib_error_value(node, ctx, callee_name,
+                "requires a String release receipt");
+        LLVMBuildStore(ctx->builder, text, ctx->string_receipt);
+    }
     is_none = LLVMBuildICmp(ctx->builder, LLVMIntEQ, text,
         LLVMConstNull(LLVMTypeOf(text)), llvm_tmp_name(ctx));
     option = LLVMGetUndef(option_ty);

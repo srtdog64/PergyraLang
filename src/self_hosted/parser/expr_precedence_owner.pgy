@@ -6,6 +6,7 @@ import "type_name_owner.pgy";
 import "source_refusal_owner.pgy";
 
 func ParseUnaryFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
@@ -15,7 +16,7 @@ func ParseUnaryFact(
     if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordReflect) { return ParserExpressionInvalidAt(i, "surface_not_covered"); }
     if ParserByteIsWithin(content, content_extent, i, "!") && !ParserByteIsWithin(content, content_extent, i + 1, "=") {
         i = i + 1;
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         return ParserExpressionUnary(
             AstExpressionNodeLogicalNot(),
             Concat("(!", Concat(operand.text, ")")), operand
@@ -43,7 +44,7 @@ func ParseUnaryFact(
                 return ParserExpressionLongLiteral("-9223372036854775808");
             }
         }
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         return ParserExpressionUnary(
             AstExpressionNodeNegate(),
             Concat("(-", Concat(operand.text, ")")), operand
@@ -51,13 +52,13 @@ func ParseUnaryFact(
     }
     if ParserByteIsWithin(content, content_extent, i, "&") && !ParserByteIsWithin(content, content_extent, i + 1, "&") {
         i = i + 1;
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         if !operand.ok { return operand; }
         return ParserExpressionLeaf(Concat("(&", Concat(operand.text, ")")));
     }
     if ParserByteIsWithin(content, content_extent, i, "<") && ParserByteIsWithin(content, content_extent, i + 1, "-") {
         i = i + 2;
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         if !operand.ok { return operand; }
         return ParserExpressionUnary(
             AstExpressionNodeReceive(), Concat("<-", operand.text), operand
@@ -67,28 +68,29 @@ func ParseUnaryFact(
         i = LanguageWordEnd(i, LanguageWordId.WordSpawn);
         let after_spawn: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         if MatchLanguageWordWithin(content, content_extent, after_spawn, LanguageWordId.WordBlocking) { i = LanguageWordEnd(after_spawn, LanguageWordId.WordBlocking); }
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         return ParserExpressionUnary(
             AstExpressionNodeSpawn(), Concat("spawn ", operand.text), operand
         );
     }
     if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordAwait) {
         i = LanguageWordEnd(i, LanguageWordId.WordAwait);
-        let operand: ParserExpressionFact = ParseUnaryFact(content, content_extent, i, cursor_out);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
         return ParserExpressionUnary(
             AstExpressionNodeAwait(),
             Concat("await ", operand.text), operand
         );
     }
-    return ParsePrimaryFact(content, content_extent, i, cursor_out);
+    return ParsePrimaryFact(bindings, content, content_extent, i, cursor_out);
 }
 
 func ParseCastFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseUnaryFact(
+    var left: ParserExpressionFact = ParseUnaryFact(bindings,
         content, content_extent, start, cursor_out
     );
     if !left.ok { return left; }
@@ -102,7 +104,7 @@ func ParseCastFact(
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordIs) {
             i = LanguageWordEnd(i, LanguageWordId.WordIs);
             ArraySet(cursor_out, 0, i);
-            let tested_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+            let tested_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
             i = cursor_out[0];
             if tested_type == "" {
                 return ParserExpressionInvalidAt(i, "type_name_invalid");
@@ -116,7 +118,7 @@ func ParseCastFact(
         }
         i = LanguageWordEnd(i, LanguageWordId.WordAs);
         ArraySet(cursor_out, 0, i);
-        let target_type: String = ReadTypeFact(content, content_extent, i, cursor_out);
+        let target_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
         i = cursor_out[0];
         if target_type == "" {
             return ParserExpressionInvalidAt(i, "type_name_invalid");
@@ -140,11 +142,12 @@ func ParseCastFact(
 }
 
 func ParseMulFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseCastFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParseCastFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -160,7 +163,7 @@ func ParseMulFact(
             return left;
         }
         i = i + 1;
-        let right: ParserExpressionFact = ParseCastFact(content, content_extent, i, cursor_out);
+        let right: ParserExpressionFact = ParseCastFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
         var kind: Int = AstExpressionNodeMultiply();
@@ -177,11 +180,12 @@ func ParseMulFact(
 }
 
 func ParseAdditiveFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseMulFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParseMulFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -196,7 +200,7 @@ func ParseAdditiveFact(
             return left;
         }
         i = i + 1;
-        let right: ParserExpressionFact = ParseMulFact(content, content_extent, i, cursor_out);
+        let right: ParserExpressionFact = ParseMulFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
         var kind: Int = AstExpressionNodeAdd();
@@ -212,11 +216,12 @@ func ParseAdditiveFact(
 }
 
 func ParsePipeFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseAdditiveFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParseAdditiveFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -228,7 +233,8 @@ func ParsePipeFact(
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 2);
         ArraySet(cursor_out, 0, i);
-        let fn_name: String = ReadIdentWithin(content, content_extent, i, cursor_out);
+        let fn_name: String = ParserBoundCall(bindings,
+            ReadIdentWithin(content, content_extent, i, cursor_out));
         i = cursor_out[0];
         if fn_name == "" { return ParserExpressionInvalidAt(i, "expected_token"); }
         let after_fn: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
@@ -247,7 +253,7 @@ func ParsePipeFact(
             if !ParserByteIsWithin(content, content_extent, i, ")") {
                 while true {
                     ArraySet(cursor_out, 0, i);
-                    let argument: ParserExpressionFact = ParseExprFact(
+                    let argument: ParserExpressionFact = ParseBoundExprFact(bindings,
                         content, content_extent, i, cursor_out
                     );
                     if !argument.ok { return argument; }
@@ -280,11 +286,12 @@ func ParsePipeFact(
 }
 
 func ParseComparisonFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParsePipeFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParsePipeFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -306,7 +313,7 @@ func ParseComparisonFact(
             return left;
         }
         i = i + StringLength(op);
-        let right: ParserExpressionFact = ParseAdditiveFact(content, content_extent, i, cursor_out);
+        let right: ParserExpressionFact = ParseAdditiveFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
         let text: String = Concat("(", Concat(left.text, Concat(
@@ -318,11 +325,12 @@ func ParseComparisonFact(
 }
 
 func ParseLogicalAndFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseComparisonFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParseComparisonFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -333,7 +341,7 @@ func ParseLogicalAndFact(
             return left;
         }
         i = i + 2;
-        let right: ParserExpressionFact = ParseComparisonFact(content, content_extent, i, cursor_out);
+        let right: ParserExpressionFact = ParseComparisonFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
         let text: String = Concat(
@@ -347,11 +355,12 @@ func ParseLogicalAndFact(
 }
 
 func ParseLogicalOrFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseLogicalAndFact(content, content_extent, start, cursor_out);
+    var left: ParserExpressionFact = ParseLogicalAndFact(bindings, content, content_extent, start, cursor_out);
     if !left.ok { return left; }
     var i: Int = cursor_out[0];
     while true {
@@ -362,7 +371,7 @@ func ParseLogicalOrFact(
             return left;
         }
         i = i + 2;
-        let right: ParserExpressionFact = ParseLogicalAndFact(content, content_extent, i, cursor_out);
+        let right: ParserExpressionFact = ParseLogicalAndFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
         let text: String = Concat(
@@ -376,11 +385,12 @@ func ParseLogicalOrFact(
 }
 
 func ParseCoalesceFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParseLogicalOrFact(
+    var left: ParserExpressionFact = ParseLogicalOrFact(bindings,
         content, content_extent, start, cursor_out
     );
     if !left.ok { return left; }
@@ -394,7 +404,7 @@ func ParseCoalesceFact(
             return left;
         }
         i = i + 2;
-        let right: ParserExpressionFact = ParseLogicalOrFact(
+        let right: ParserExpressionFact = ParseLogicalOrFact(bindings,
             content, content_extent, i, cursor_out
         );
         if !right.ok { return right; }
@@ -409,12 +419,19 @@ func ParseCoalesceFact(
     return left;
 }
 
-func ParseExprFact(
+func ParseBoundExprFact(
+    ref bindings: ParserModuleBindings,
     content: String, content_extent: Int,
     start: Int,
     cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    return ParseCoalesceFact(content, content_extent, start, cursor_out);
+    return ParseCoalesceFact(bindings, content, content_extent, start, cursor_out);
+}
+
+func ParseExprFact(content: String, content_extent: Int, start: Int,
+    cursor_out: Array<Int>) -> ParserExpressionFact {
+    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
+    return ParseBoundExprFact(bindings, content, content_extent, start, cursor_out);
 }
 
 func ParserExpressionPrecedenceGraphContractReady() -> Bool {
@@ -578,7 +595,7 @@ func ParseExprFactIn(
     start: Int,
     cursor_out: Array<Int>
 ) -> ParserExpressionFact {
-    let fact: ParserExpressionFact = ParseExprFact(content, content_extent, start, cursor_out);
+    let fact: ParserExpressionFact = ParseBoundExprFact(context.bindings, content, content_extent, start, cursor_out);
     if !fact.ok {
         ParseExpressionRefuse(
             context, fact, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start),

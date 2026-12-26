@@ -6,6 +6,7 @@ import "direct_mir_scalar_program_c_array_int_empty_literal_expression_owner.pgy
 import "direct_mir_scalar_program_c_populated_scalar_array_expression_owner.pgy";
 func DirectMirScalarProgramCExtendedExpression(
     kind: Int, left: String, right: String, arguments: Array<String>,
+    result_type: String, ref cells: DirectMirIdentityCellFacts,
     owns_array_string_elements: Bool, expression_row: Int,
     callable_ordinal: Int, callable_parameter_ordinal: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
@@ -13,8 +14,7 @@ func DirectMirScalarProgramCExtendedExpression(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>
 ) -> Option<String> {
     let populated_literal: Option<String> =
-        DirectMirScalarProgramCPopulatedScalarArrayExpression(
-            kind, expression_row, arguments);
+        DirectMirScalarProgramCPopulatedScalarArrayExpression(kind, expression_row, arguments);
     if IsSome(populated_literal) { return populated_literal; }
     let literal: Option<String> = DirectMirScalarProgramCArrayStringLiteralExpression(
         kind, left, right, arguments, owns_array_string_elements,
@@ -22,9 +22,9 @@ func DirectMirScalarProgramCExtendedExpression(
     if IsSome(literal) { return literal; }
     let int_literal: Option<String> = DirectMirScalarProgramCArrayIntEmptyLiteralExpression(kind);
     if IsSome(int_literal) { return int_literal; }
-    let direct: Option<String> =
-        DirectMirScalarProgramCDirectCallExpression(
-            kind, left, right, arguments, callable_ordinal, callable_parameter_ordinal);
+    let direct: Option<String> = DirectMirScalarProgramCDirectCallExpression(
+        kind, left, right, arguments, callable_ordinal, callable_parameter_ordinal,
+        cells, result_type, expression_row);
     if IsSome(direct) { return direct; }
     return DirectMirScalarProgramCCaseMathExpression(
         kind, left, right, arguments, runtime);

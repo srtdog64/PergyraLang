@@ -25,25 +25,34 @@ export PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver"
 
 PGY_CI_PUSH_LINUX_SHARD="${PGY_CI_PUSH_LINUX_SHARD:-all}"
 PGY_CI_PUSH_LINUX_RUN_CORE=0
-PGY_CI_PUSH_LINUX_RUN_SELF_HOST=0
+PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=0
+PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=0
 PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=0
 case "$PGY_CI_PUSH_LINUX_SHARD" in
     all)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
         ;;
     core)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
         ;;
     self-host)
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
+        ;;
+    self-host-contracts-a)
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
+        ;;
+    self-host-contracts-b)
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
         ;;
     self-host-gates)
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
         ;;
     *)
-        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, or self-host-gates" >&2
+        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, self-host-contracts-a, self-host-contracts-b, or self-host-gates" >&2
         exit 2
         ;;
 esac
@@ -197,7 +206,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'make CC="$CI_LINUX_CC" BUILD_DIR="$CI_LINUX_BUILD_DIR" BIN_DIR="$CI_LINUX_BIN_DIR" dir-resource-flow-identity-test-smoke rir-resource-flow-identity-test-smoke air-mir-binding-test-smoke'
 fi
 
-if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST" == "1" ]]; then
+if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A" == "1" ]]; then
     run 'make self-host-identity-cell-receiver-test-smoke'
     # Forged native MIR against the owned-collection flow of the same identity program.
     run 'make self-host-direct-mir-owned-collection-execution-test-smoke'
@@ -207,6 +216,9 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST" == "1" ]]; then
     run 'make self-host-direct-mir-array-string-cleanup-test-smoke'
     run 'make self-host-shared-storage-copy-landing-test-smoke'
     run 'make self-host-mir-round-trip-semantic-test-smoke'
+fi
+
+if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B" == "1" ]]; then
     run 'make self-host-task-is-cancelled-builtin-test-smoke'
     run 'make self-host-slice-copy-semantic-bridge-test-smoke'
     run 'make self-host-future-aggregate-storage-admission-test-smoke'

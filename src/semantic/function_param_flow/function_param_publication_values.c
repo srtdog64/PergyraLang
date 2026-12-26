@@ -94,7 +94,7 @@ bool semantic_param_publication_checked_local_owner_constructor(
             semantic_param_publication_argument_borrowed_for_call(ctx, value, 1);
     /* The current typed publication owns the result type; a present AST type
        projection must agree, but stdlib calls need not carry that projection.
-       ToString(String) is identity; Bool may be static text. This proves input-
+       ToString(String) is identity. This query only proves input-
        backing independence, never fresh allocation or cleanup authority. */
     if (row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN && row->value_type == TYPE_STRING &&
         (ast_call_semantic_value_type_name(value) == NULL ||

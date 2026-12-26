@@ -101,6 +101,7 @@ struct ASTNode
             ASTNode* initializer;
             bool     is_mutable;
             bool     is_alias;
+            bool     is_match_subject;     /* match desugar, single evaluation */
             bool     is_iteration_source;  /* for-in desugar: names the iterable's storage */
         } let_decl;
 

@@ -189,8 +189,11 @@ func ParseFunctionObserved(
         ParseRefuse(location_context, cursor_out[0] - StringLength(fn_name),
             "declaration_name_reserved", "name", fn_name, "construct", "function");
     }
+    let is_action: Bool = fn_word == LanguageWordId.WordAction;
+    var declaration_kind: Int = TypedAstKindFuncDeclTag();
+    if is_action { declaration_kind = TypedAstKindActionDeclTag(); }
     ParserSourceLocationCommit(
-        function_slot, TypedAstKindFuncDeclTag(),
+        function_slot, declaration_kind,
         Concat(name_prefix, fn_name), source_locations
     );
     // Optional generic parameter list: `func IDENT<T, U>(...)`. AST adds
@@ -286,7 +289,6 @@ func ParseFunctionObserved(
     var saw_authorized_by: Bool = false;
     var saw_caps: Bool = false;
     var saw_effects: Bool = false;
-    let is_action: Bool = fn_word == LanguageWordId.WordAction;
     if !signature_done {
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if ParserByteIsWithin(content, content_extent, i, "-") && ParserByteIsWithin(content, content_extent, i + 1, ">") {
@@ -555,7 +557,7 @@ func ParseFunction(
     inout expression_graphs: AstExpressionGraphRows,
     location_context: ParserSourceLocationContext
 ) -> String {
-    // Member observations stay local and are discarded, so they cannot shift
+    // Unobserved member rows stay local, so they cannot shift
     // the top-level preorder join. The location context itself remains one
     // read-only owner instead of being copied into a second storage-bearing
     // context.

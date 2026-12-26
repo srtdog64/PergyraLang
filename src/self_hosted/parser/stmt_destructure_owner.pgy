@@ -39,7 +39,7 @@ func ParseDestructureLetStmt(
     i = Expect(content, i, "=");
     if i < 0 { Exit(1); }
     ArraySet(cursor_out, 0, i);
-    let initializer: ParserExpressionFact = ParseExprFact(
+    let initializer: ParserExpressionFact = ParseBoundExprFact(location_context.bindings,
         content, content_extent, i, cursor_out
     );
     if !initializer.ok { Exit(1); }

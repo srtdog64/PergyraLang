@@ -91,6 +91,53 @@ abi_runtime_suffix_copy(const char *type_name, char *buf, size_t buf_size)
     return true;
 }
 
+/* The ordinary generic runtime stores aggregates by value. Its drop
+ * owns keys and table storage only. Never select it for String, whose
+ * specialization instead owns every live entry. The caller copies this
+ * temporary spelling before another constructed lookup. */
+const MIRResourceRuntimeRow *mir_abi_map_storage_row(const char *type)
+{
+    static _Thread_local MIRResourceRuntimeRow row;
+    static _Thread_local char symbol[160];
+    if (!type || strncmp(type, "HashMap<", 8)) return NULL;
+    const char *key = type + 8;
+    const char *value = strchr(key, ',');
+    if (!value || (strncmp(key, "Int,", 4) && strncmp(key, "Long,", 5) &&
+        strncmp(key, "Bool,", 5) && strncmp(key, "String,", 7))) return NULL;
+    value++;
+    size_t n = strlen(value);
+    char inner[96], suffix[96];
+    if (n < 2 || n > sizeof(inner) || value[n - 1] != '>') return NULL;
+    unsigned depth = 0;
+    bool need_name = true;
+    for (size_t i = 0; i + 1 < n; ++i) {
+        unsigned char c = value[i];
+        if (c == '<' || c == ',') {
+            if (need_name || (c == ',' && !depth)) return NULL;
+            if (c == '<') ++depth;
+            need_name = true;
+        } else if (c == '>') {
+            if (!depth || need_name) return NULL;
+            --depth;
+        } else {
+            if (i && value[i-1] == '>') return NULL;
+            if (!(c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                  (!need_name && c >= '0' && c <= '9'))) return NULL;
+            need_name = false;
+        }
+    }
+    if (depth || need_name) return NULL;
+    memcpy(inner, value, n - 1);
+    inner[n - 1] = '\0';
+    if (!strcmp(inner, "String") || !abi_runtime_suffix_copy(inner, suffix, sizeof(suffix)))
+        return NULL;
+    int written = snprintf(symbol, sizeof(symbol), "pgy_map_drop_%s", suffix);
+    if (written <= 0 || (size_t)written >= sizeof(symbol)) return NULL;
+    row = (MIRResourceRuntimeRow){"native-resource", type, "ReleaseStorage", symbol,
+        "function", "mir_abi_resource_row", "map_ptr_to_void", 0};
+    return &row;
+}
+
 static const char *
 abi_constructed_resource_runtime_prefix(MIRResourceAbiKind kind,
                                         const char *resource_op_name)

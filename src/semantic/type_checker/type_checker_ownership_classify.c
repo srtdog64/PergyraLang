@@ -9,6 +9,7 @@
 #include "type_checker_resolution_internal.h"
 #include "type_checker_call_constructor_internal.h"
 #include "type_checker_internal.h"
+#include "../array_storage_element_lifetime_owner.h"
 #include "../../parser/ast_api.h"
 
 enum { OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT = 8 };
@@ -77,6 +78,7 @@ semantic_ownership_type_holds_no_container(const Type *type, SemanticContext *ct
 {
     for (int depth = 0; type != NULL && depth <= OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT; depth++) {
         if (type_equals(type, TYPE_STRING) ||
+            (type->kind == TYPE_KIND_ENUM && semantic_array_storage_plain_element(type, ctx)) ||
             semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_COPY_ONLY) return true;
         if (!type_is_constructed_named(type, "Option")) break;
         type = type_get_constructed_arg(type, 0);

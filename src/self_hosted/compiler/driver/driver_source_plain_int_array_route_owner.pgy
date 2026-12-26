@@ -123,11 +123,3 @@ func DriverSourcePlainIntArrayScopeFromAnalysis(ref artifact: AstTreeArtifact,
             ArrayLength(static_strings)>0 || literal_text,literal_text) { return DriverSourcePlainIntArrayScopeEmpty(); }
     return DriverSourcePlainIntArrayScope(artifact.identity_digest,artifact.count,births,static_strings,literal_text);
 }
-func DriverSourcePlainIntArrayEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
-    target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
-    // A claimed failure is terminal. Never reinterpret it through legacy AST.
-    let produced: Option<CompilerEmissionArtifact> =
-        DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);
-    if !IsSome(produced) { Die("claimed ordinary array C emission missing"); }
-    return UnwrapOption(produced);
-}

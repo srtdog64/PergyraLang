@@ -1,0 +1,32 @@
+struct Point { x: Int; y: Int; }
+struct Entry { position: Point; active: Bool; }
+enum Selection { Selected(Point), Absent }
+struct Model { current: Selection; last: Selection; }
+
+func At(ref rows: Array<Entry>, index: Int) -> Selection {
+    if index < 0 || index >= ArrayLength(rows) || !rows[index].active {
+        return Selection.Absent;
+    }
+    return Selection.Selected(Point(rows[index].position.x, rows[index].position.y));
+}
+
+func Change(model: Model, next: Selection) -> Model {
+    return Model(next, model.current);
+}
+
+func Coordinate(selection: Selection) -> Int {
+    match selection {
+        case Selected(point): return point.x + point.y;
+        case Absent: return -1;
+    }
+}
+
+func Main() -> Void {
+    let rows: Array<Entry> = [Entry(Point(4, 7), true), Entry(Point(6, 2), false)];
+    let before: Model = Model(At(rows, 0), At(rows, 1));
+    let after: Model = Change(before, before.current);
+    ArrayDrop(rows);
+    if Coordinate(after.last) != 11 || Coordinate(before.last) != -1 ||
+        Coordinate(before.current) != 11 { Exit(31); }
+    Log("VALUE ENUM PASS");
+}

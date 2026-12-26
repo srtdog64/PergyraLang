@@ -16,7 +16,9 @@ func ParseZoneDecl(
     decl_prefix: String,
     inout involve_types: Array<String>,
     inout expression_graphs: AstExpressionGraphRows,
-    location_context: ParserSourceLocationContext
+    location_context: ParserSourceLocationContext,
+    decl_start: Int,
+    inout source_locations: Array<ParserSourceLocationObservation>
 ) -> String {
     var i: Int = start;
     let n: Int = StringLength(content);
@@ -29,7 +31,10 @@ func ParseZoneDecl(
     if StringLength(zone_name) == 0 {
         ParseRefuse(location_context, i, "declaration_name_missing", "construct", "zone", "", "");
     }
-    ArrayPush(involve_types, zone_name);
+    let declaration: Int = ParserSourceLocationReserve(location_context, decl_start, source_locations);
+    ParserSourceLocationCommit(declaration, TypedAstKindNominalDeclTag(),
+        Concat(decl_prefix, zone_name), source_locations);
+    ArrayPushOwnedString(involve_types, Concat(decl_prefix, zone_name));
     let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     i = ParseExpectInWithin(location_context, content, n, i, "{", "zone");
     var slot_accum: String = "";
@@ -57,6 +62,7 @@ func ParseZoneDecl(
         // `tobject slot NAME: TYPE`. Each emits the corresponding typed slot
         // with the same `NAME: TYPE` payload.
         var slot_label: String = "";
+        let member_start: Int = i;
         var is_auth: Bool = false;
         // `forbids unsafe` sets a zone flag the native tree does not print.
         if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordForbids) {
@@ -384,11 +390,14 @@ func ParseZoneDecl(
             let auth_name: String = ParseNameIn(location_context, content, i,
                 "subject slot name", "zone_authority", cursor_out);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
+            let authority_location: Int = ParserSourceLocationReserve(location_context, member_start, source_locations);
+            ParserSourceLocationCommit(authority_location, TypedAstKindZoneAuthorityTag(), auth_name, source_locations);
             var auth_req: String = "";
             if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordRequires) {
                 i = LanguageWordEnd(i, LanguageWordId.WordRequires);
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                 ArraySet(cursor_out, 0, i);
+                let requires_location: Int = ParserSourceLocationReserve(location_context, i, source_locations);
                 auth_req = ReadTypeIn(location_context, content, n, i, cursor_out);
                 i = cursor_out[0];
                 while true {
@@ -404,6 +413,7 @@ func ParseZoneDecl(
                     }
                     break;
                 }
+                ParserSourceLocationCommit(requires_location, TypedAstKindActionRequiresTag(), auth_req, source_locations);
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             if ParserByteIsWithin(content, n, i, ";") {

@@ -299,5 +299,19 @@ type_check_zone_layer_slots(ASTNode *zone, SemanticContext *ctx)
                     ? ast_zone_layer_slot_name(layer_slot)
                     : "<unknown>");
         }
+        if (!ctx->has_error) {
+            /* Use the already selected checked target. A same-name lookup
+             * is not enough when the active scope symbol owns the binding. */
+            bool exact_target = decl != NULL && decl->type == decl_type;
+            if (sym != NULL && sym->kind == expected)
+                exact_target = exact_target && sym->decl_syntax_id != 0
+                    && sym->decl_syntax_id == ast_node_stable_id(decl);
+            else
+                exact_target = exact_target && explicit_type_reference_allowed(decl, zone, ctx);
+            if (!exact_target || !pgy_nominal_layer_record(
+                    &ctx->nominal_layer_snapshot, ctx->program_root,
+                    zone, layer_slot, decl))
+                semantic_error(ctx, layer_slot, "Cannot seal exact nominal layer capacity identity");
+        }
     }
 }

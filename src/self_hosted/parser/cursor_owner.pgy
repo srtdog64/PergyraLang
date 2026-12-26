@@ -1,6 +1,7 @@
 // Self-host parser source cursor and token-read owner.
 
 import "error_owner.pgy";
+import "../lib/import_identity_owner.pgy";
 import "../lib/source_scan_owner.pgy";
 import "../lexer/language_keyword_registry_projection_owner.pgy";
 

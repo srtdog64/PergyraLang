@@ -1,0 +1,23 @@
+subject Meter {
+    var ticks: Int;
+    action Add(self) -> Void { self.ticks = self.ticks + 1; }
+}
+zone Circuit {
+    subject slot left: Meter
+    subject slot right: Meter
+    authority left
+    authority right
+}
+func Make(v: Int) -> Circuit {
+    if v == 2 { return Circuit(Meter(20), Meter(v)); }
+    return Circuit(Meter(v), Meter(10));
+}
+func Main() -> Void {
+    let a: Circuit = Make(1);
+    let b: Circuit = Make(2);
+    a.left.Add();
+    Log(a.left.ticks);
+    Log(a.right.ticks);
+    Log(b.left.ticks);
+    Log(b.right.ticks);
+}

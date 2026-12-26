@@ -60,6 +60,7 @@ match_subject_desugar_slot(ASTNode *match, unsigned *counter)
     if (let == NULL || ident == NULL || block == NULL)
         return match;
 
+    let->data.let_decl.is_match_subject = true;
     let->line = match->line;
     let->column = match->column;
     ident->line = match->line;

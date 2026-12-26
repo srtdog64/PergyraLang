@@ -25,7 +25,7 @@ func DirectMirScalarProgramCBuiltinExpression(
         return Some(DirectMirScalarProgramCTaggedRegionCopyCall(referenced_enum, result_type, left, "&__pgy_region"));
     }
     let extended: Option<String> = DirectMirScalarProgramCExtendedExpression(
-        kind, left, right, arguments, owns_array_string_elements,
+        kind, left, right, arguments, result_type, logical_record.identity_cells, owns_array_string_elements,
         expression_row, callable_ordinal, callable_parameter_ordinal, runtime,
         array_string_abi, array_string_projection);
     if IsSome(extended) { return extended; }

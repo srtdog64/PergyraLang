@@ -1,6 +1,7 @@
 // Canonical callable-name resolution over flattened namespace declarations.
 
 import "text_scan_owner.pgy";
+import "../lib/import_identity_owner.pgy";
 
 func SemanticCallableNameRangeValid(
     source_name: String,
@@ -35,7 +36,7 @@ func SemanticCallableSourceNameValid(source_name: String) -> Bool {
         return SemanticCallableNameSegmentValid(source_name);
     }
     let first: Int = SourceByteAt(source_name, n, n, 0);
-    if dot == 0 || first < 65 || first > 90 {
+    if dot == 0 || ((first < 65 || first > 90) && !ImportPrivateIdentity(source_name)) {
         return false;
     }
     var start: Int = 0;
@@ -126,7 +127,8 @@ func SemanticCallableIndex(
         let declared_row: Int = i;
         let declared_len: Int = StringLength(declared_names[declared_row]);
         let local_len: Int = StringLength(source_name);
-        var matches: Bool = local_len > 0 && declared_len > local_len;
+        var matches: Bool = local_len > 0 && declared_len > local_len &&
+            !ImportPrivateIdentity(declared_names[declared_row]);
         let start: Int = declared_len - local_len;
         if matches && CharCode(
                 declared_names[declared_row], declared_len, start - 1) !=
@@ -200,6 +202,7 @@ func SemanticCallableNameTableFill(
         let declared_len: Int = StringLength(names[declared_row]);
         var separators: Array<Int> = [];
         var at: Int = 0;
+        if ImportPrivateIdentity(names[declared_row]) { at = declared_len; }
         while at < declared_len - 1 {
             if CharCode(names[declared_row], declared_len, at) == separator {
                 ArrayPush(separators, at);

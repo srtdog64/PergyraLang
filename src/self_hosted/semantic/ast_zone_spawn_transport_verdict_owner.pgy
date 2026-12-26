@@ -98,7 +98,7 @@ func SemanticAstZoneSpawnBoundaryVerdictFromAdmittedFacts(
         }
         node = node + 1;
     }
-    return SemanticAstZoneParameterBoundaryVerdictOk(empty_parameter_ids);
+    return SemanticAstZoneParameterBoundaryVerdictOk(empty_parameter_ids, false);
 }
 
 func SemanticAstBodyZoneSpawnBoundaryVerdictFromAdmittedFacts(
