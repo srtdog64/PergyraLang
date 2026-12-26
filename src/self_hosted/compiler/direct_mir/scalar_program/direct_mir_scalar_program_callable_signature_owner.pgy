@@ -1,5 +1,6 @@
 // Which routine signatures the scalar program supports.
 import "../direct_mir_routine_signature_fact_owner.pgy";
+import "../direct_mir_zone_result_layout_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_role_plan_owner.pgy";
@@ -18,6 +19,8 @@ func DirectMirScalarProgramCallableReturnTypeReady(
         DirectMirScalarProgramCollectionHandleTypeReady(type_name) {
         return true;
     }
+    let zone: Int = DirectMirZoneResultRow(logical_record.identity_cells, type_name);
+    if zone >= 0 { return DirectMirZoneResultLayoutReady(logical_record, referenced_enum, zone); }
     return DirectMirScalarProgramLogicalRecordTypeReady(
             logical_record, type_name) ||
         DirectMirScalarProgramLogicalRecordArrayTypeReady(

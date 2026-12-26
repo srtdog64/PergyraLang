@@ -2,6 +2,7 @@
 // Each constructor has one routine-frame cell. Field initialization is ordered;
 // the cell address, never a record copy, flows through local and call values.
 import "direct_mir_identity_cell_fact_owner.pgy";
+import "direct_mir_zone_result_projection_owner.pgy";
 import "direct_mir_projection_execution_schema_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
@@ -158,20 +159,25 @@ func DirectMirIdentityCellPreamble(
 
 func DirectMirIdentityCellGraphConstructors(
     ref expressions: DirectMirScalarProgramExpressionSet, graph: Int,
-    inout nodes: Array<Int>
+    ref cells: DirectMirIdentityCellFacts, is_return: Bool,
+    inout nodes: Array<Int>, inout graphs: Array<Int>, inout slots: Array<Int>
 ) -> Void {
     if graph < 0 { return; }
     if graph >= ArrayLength(expressions.graph_starts) { Die("identity cell expression graph is missing"); }
     let start: Int = expressions.graph_starts[graph];
     var node: Int = start;
     while node < start + expressions.graph_counts[graph] {
-        if expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellConstructor() {
+        let constructor: Bool = expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellConstructor();
+        if constructor || (expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() &&
+            DirectMirZoneResultRow(cells, expressions.node_types[node]) >= 0) {
             var prior: Int = 0;
             while prior < ArrayLength(nodes) {
                 if nodes[prior] == node { Die("identity cell constructor has repeated graph ownership"); }
                 prior = prior + 1;
             }
-            ArrayPush(nodes, node);
+            var slot: Int = -1;
+            if constructor && is_return { slot = DirectMirZoneResultSlot(expressions, graph, node); }
+            ArrayPush(nodes, node); ArrayPush(graphs, graph); ArrayPush(slots, slot);
         }
         node = node + 1;
     }
@@ -183,22 +189,25 @@ func DirectMirIdentityCellRoutineStorage(
 ) -> String {
     if ArrayLength(plan.program.logical_record.identity_cells.names) == 0 { return ""; }
     var nodes: Array<Int> = [];
+    var graphs: Array<Int> = [];
+    var slots: Array<Int> = [];
+    let result_zone: Int = DirectMirZoneResultRow(plan.program.logical_record.identity_cells, plan.routines.return_types[routine]);
     var operation: Int = plan.routines.operation_starts[routine];
     let operation_end: Int = operation + plan.routines.operation_counts[routine];
     while operation < operation_end {
         DirectMirIdentityCellGraphConstructors(plan.program.expressions,
-            plan.program.operation_expression_rows[operation], nodes);
+            plan.program.operation_expression_rows[operation], plan.program.logical_record.identity_cells, false, nodes, graphs, slots);
         DirectMirIdentityCellGraphConstructors(plan.program.expressions,
-            plan.program.operation_secondary_expression_rows[operation], nodes);
+            plan.program.operation_secondary_expression_rows[operation], plan.program.logical_record.identity_cells, false, nodes, graphs, slots);
         operation = operation + 1;
     }
     var block: Int = plan.routines.block_starts[routine];
     let block_end: Int = block + plan.routines.block_counts[routine];
     while block < block_end {
         DirectMirIdentityCellGraphConstructors(plan.program.expressions,
-            plan.program.block_condition_expression_rows[block], nodes);
+            plan.program.block_condition_expression_rows[block], plan.program.logical_record.identity_cells, false, nodes, graphs, slots);
         DirectMirIdentityCellGraphConstructors(plan.program.expressions,
-            plan.program.block_return_expression_rows[block], nodes);
+            plan.program.block_return_expression_rows[block], plan.program.logical_record.identity_cells, result_zone >= 0, nodes, graphs, slots);
         block = block + 1;
     }
     var output: String = ""; var index: Int = 0;
@@ -208,7 +217,23 @@ func DirectMirIdentityCellRoutineStorage(
         let cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
         let owned: Bool = DirectMirIdentityCellSnapshotsRequired(
             plan.program.logical_record, plan.program.referenced_enum, cell);
-        if release {
+        let slot: Int = slots[index];
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() {
+            if !release {
+                output = Concat(output, DirectMirZoneResultStorage(plan.program.logical_record.identity_cells,
+                    cell, graphs[index], node, llvm));
+            }
+        } else if slot >= 0 {
+            if owned { Die("zone result contains frame-owned backing"); }
+            if !release {
+                if llvm {
+                    output = output + "  %pgy.identity.storage.${node} = getelementptr i8, ptr %pgy.out.${slot}, i64 0\n";
+                } else {
+                    let t: String = DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, type_name);
+                    output = output + "    ${t} *pgy_identity_addr_${node} = pgy_out_${slot};\n";
+                }
+            }
+        } else if release {
             if owned {
                 let symbol: String = DirectMirIdentityCellReleaseSymbol(cell);
                 if llvm { output = output + "  call void @${symbol}(ptr %pgy.identity.storage.${node})\n"; }
@@ -224,7 +249,7 @@ func DirectMirIdentityCellRoutineStorage(
             let t: String = DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, type_name);
             output = output + "    ${t} pgy_identity_storage_${node}";
             if owned { output = output + " = {0}"; }
-            output = output + ";\n";
+            output = output + ";\n    ${t} *pgy_identity_addr_${node} = &pgy_identity_storage_${node};\n";
         }
         index = index + 1;
     }
@@ -253,7 +278,7 @@ func DirectMirIdentityCellCExpression(
     }
     if kind != DirectMirScalarProgramExprIdentityCellConstructor() ||
         ArrayLength(arguments) != DirectMirIdentityCellConstructorOperandCount(records.identity_cells, row) || member != -1 { return None; }
-    let storage: String = Concat("pgy_identity_storage_", ToString(node));
+    let storage: String = Concat("(*pgy_identity_addr_", Concat(ToString(node), ")"));
     let start: Int = records.identity_cells.field_starts[row];
     var output: String = "("; var field: Int = 0; var argument: Int = 0;
     while field < count {
