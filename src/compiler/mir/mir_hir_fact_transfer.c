@@ -1,4 +1,70 @@
 #include "mir_hir_fact_transfer_shared.h"
+#include "mir_stmt_population.h"
+
+/* Rejoin the actual routed STMT sequence as well as source inventory and CFG.
+ * This is an independent native emission-time check: a missing/reordered
+ * compensation or a reintroduced fail STMT cannot be a certified transaction. */
+static bool
+mir_transaction_call_rows_current(const MIRBasicBlock *block,
+                                  const HIRBasicBlock *source,
+                                  size_t first, size_t count)
+{
+    if (block == NULL || source == NULL || first > source->statement_count
+        || count > source->statement_count - first
+        || (count != 0 && source->statements == NULL)
+        || block->instruction_count > block->instruction_capacity
+        || block->instruction_count != count
+        || (count != 0 && block->instructions == NULL))
+        return false;
+    for (size_t i = 0; i < count; i++) {
+        const MIRInstruction *inst = &block->instructions[i];
+        ASTNode *call = source->statements[first + i];
+        if (inst->kind != MIR_INST_STMT || inst->ast != call || inst->expr0 != call
+            || !inst->has_source_statement_index || inst->source_statement_index != first + i
+            || !inst->has_source_statement_stable_id
+            || inst->source_statement_stable_id != ast_node_stable_id(call))
+            return false;
+    }
+    return true;
+}
+
+static bool
+mir_validate_owned_transaction_failures(const MIRRoutine *routine)
+{
+    if (routine == NULL || routine->hir_routine == NULL)
+        return false;
+    const HIRRoutine *hir = routine->hir_routine;
+    if (hir->cfg.block_count > hir->cfg.block_capacity
+        || (hir->cfg.block_count != 0 && hir->cfg.blocks == NULL))
+        return false;
+    bool required = hir_cfg_execution_has_transaction_failure(hir);
+    for (size_t b = 0; b < hir->cfg.block_count; b++)
+        if (hir->cfg.blocks[b].source_transaction_fail != NULL)
+            required = true;
+    if (!required)
+        return true;
+    if (!hir_cfg_execution_current(hir)
+        || routine->blocks == NULL || routine->block_count > routine->block_capacity
+        || routine->block_count < hir->cfg.block_count)
+        return false;
+    for (size_t b = 0; b < hir->cfg.block_count; b++) {
+        const HIRBasicBlock *source = &hir->cfg.blocks[b];
+        if (source->source_transaction_fail == NULL)
+            continue;
+        const MIRBasicBlock *body = &routine->blocks[b];
+        if (!mir_stmt_is_owned_transaction_failure(routine, body, source->source_transaction_fail)
+            || source->statement_count < 2
+            || !mir_transaction_call_rows_current(body, source, 1, source->statement_count - 2))
+            return false;
+        size_t rb = source->source_transaction_rollback_block;
+        const HIRBasicBlock *handlers = &hir->cfg.blocks[rb];
+        if (!mir_transaction_call_rows_current(&routine->blocks[rb], handlers,
+                                               0, handlers->statement_count))
+            return false;
+    }
+    return true;
+}
+
 
 bool mir_collection_evidence_error(char **error)
 {
@@ -327,6 +393,7 @@ bool mir_validate_collection_effect_evidence(const MIRProgram *mir,
         size_t caller = SIZE_MAX;
         for (size_t c = 0; c < view.caller_count; c++)
             if (view.callers[c].decl_id == routine->source_syntax_id) caller = c;
+        if (!mir_validate_owned_transaction_failures(routine)) { valid = false; break; }
         bool independent = caller != SIZE_MAX && view.callers[caller].independent_string_result_count != 0;
         if (independent && (!hir_cfg_execution_current(routine->hir_routine) ||
                 !hir_cfg_reachability_current(routine->hir_routine) ||

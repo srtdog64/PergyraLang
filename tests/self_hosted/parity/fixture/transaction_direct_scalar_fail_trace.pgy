@@ -1,0 +1,27 @@
+// Direct scalar transaction failure: the full checked compensation list is
+// executed backwards, including declarations after fail and duplicate entries.
+// A normal transaction skips compensation; a failure with no handlers continues.
+func Main() -> Void {
+    transaction {
+        Log("begin");
+        compensate Log("first");
+        Log("before");
+        compensate Log("duplicate");
+        fail;
+        Log("unreachable");
+        compensate Log("duplicate");
+        compensate Log("after");
+    }
+    Log("continued");
+    transaction {
+        Log("normal");
+        compensate Log("must-not-run");
+        Log("normal-tail");
+    }
+    Log("normal-continued");
+    transaction {
+        Log("zero");
+        fail;
+    }
+    Log("zero-continued");
+}
