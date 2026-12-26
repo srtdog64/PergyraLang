@@ -37,13 +37,18 @@ func NamedItem() -> Settle {
 func NestedCall() -> Settle { return Settle.Made(MakeItem()); }
 func StoredItem() -> HashMap<Int, Item> {
     var m: HashMap<Int, Item> = MapNew();
+    MapSet(m, 1, Item("old" + "1"));
+    MapSet(m, 2, Item("old" + "2"));
+    MapRemove(m, 2);
+    MapSet(m, 3, Item("c" + "d"));
     MapSet(m, 1, Item("a" + "b"));
     return m;
 }
 func ReadNested() -> Void {
     let rows: HashMap<Int, Item> = StoredItem();
     let item: Item = MapGet(rows, 1);
-    Check(item.text == "ab");
+    let other: Item = MapGet(rows, 3);
+    Check(item.text == "ab" && other.text == "cd");
     match NamedItem() { case Made(a): Check(a.text == "nm"); default: Exit(2); }
     match NestedCall() { case Made(b): Check(b.text == "ab"); default: Exit(3); }
 }

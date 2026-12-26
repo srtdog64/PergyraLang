@@ -146,10 +146,10 @@ const ASTNode *mir_nested_receipt_call(const MIRRoutine *r, const MIRInstruction
     return forwarded_value(r, ret->expr0, &value) && value && value->type == AST_CALL ? value : NULL;
 }
 
-/* A single immutable definition followed by its transfer can publish
- * straight into the caller slots. Never mine arbitrary preceding statements
- * for apparent allocations. MapSet transfers only when the exact private
- * descriptor, with no alias or other store, is returned from this block. */
+/* An exit transfers the immutable binding, or the complete private
+ * MapNew-to-return interval. All stores must be effects on that same
+ * descriptor. Replaced and removed values also need one release, since
+ * an aggregate table only stores their shallow representations. */
 size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos)
 {
     if (!pos || r->loop_flow_summary_count) return 0;
@@ -159,21 +159,38 @@ size_t mir_forward_stored_leaves(MIRRoutine *r, MIRBasicBlock *block, size_t pos
     if (!forwarded_value(r, ret->expr0, &value) || !value || value->type != AST_IDENTIFIER ||
         !ast_identifier_binding_syntax_id(value) || source->defer_part_count) return 0;
     uint32_t binding = ast_identifier_binding_syntax_id(value);
-    const ASTNode *root = NULL;
     if (source->kind == MIR_INST_DEF && source->binding_syntax_id == binding &&
         source->ast && source->ast->type == AST_LET_DECL && !ast_let_is_alias(source->ast) &&
-        !ast_let_is_mutable(source->ast)) root = source->expr0;
-    if (source->kind == MIR_INST_STMT && ret->expr0 == value && pos > 1 &&
-        mir_private_map_birth(&block->instructions[pos-2]) &&
-        block->instructions[pos-2].binding_syntax_id == binding &&
-        mir_private_map_effect(r, source) && ast_call_arg_count(source->expr0) == 3 &&
-        ast_identifier_binding_syntax_id(ast_call_argument(source->expr0, 0)) == binding &&
-        !(pgy_string_site(r->program->string_lifetime, ast_node_stable_id(source->expr0)) &
-          PGY_STRING_MAP_COPY)) root = ast_call_argument(source->expr0, 2);
-    if (!root) return 0;
-    size_t width = mir_string_plan_leaves(r, source, root);
-    if (width) source->string_receipt_forward = true;
-    return width;
+        !ast_let_is_mutable(source->ast)) {
+        size_t width = mir_string_plan_leaves(r, source, source->expr0);
+        if (width) source->string_receipt_forward = true;
+        return width;
+    }
+    if (ret->expr0 != value) return 0;
+    size_t first = pos;
+    while (first) {
+        const MIRInstruction *effect = &block->instructions[first - 1];
+        if (!mir_private_map_effect(r, effect)) break;
+        const ASTNode *call = effect->expr0;
+        if (ast_identifier_binding_syntax_id(ast_call_argument(call, 0)) != binding ||
+            (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(call)) &
+             PGY_STRING_MAP_COPY)) return 0;
+        --first;
+    }
+    if (!first || first == pos || !mir_private_map_birth(&block->instructions[first - 1]) ||
+        block->instructions[first - 1].binding_syntax_id != binding) return 0;
+    size_t total = 0;
+    for (size_t i = first; i < pos; ++i) {
+        MIRInstruction *effect = &block->instructions[i];
+        if (ast_call_arg_count(effect->expr0) != 3) continue;
+        size_t width = mir_string_plan_leaves(r, effect, ast_call_argument(effect->expr0, 2));
+        if (width >= SIZE_MAX - total) return SIZE_MAX;
+        if (!width) continue;
+        effect->string_receipt_forward = true;
+        effect->string_leaf_first = total;
+        total += width;
+    }
+    return total;
 }
 
 /* Only local value bindings may cross a join. Prove the declaration,
