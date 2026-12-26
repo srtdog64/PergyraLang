@@ -1174,6 +1174,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_lifecycle.c \
                    $(COMPILER_DIR)/mir/mir_json_dump.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_collection_facts.c \
+                   $(COMPILER_DIR)/mir/map-storage-birth-proof.c \
                    $(COMPILER_DIR)/mir/mir_json_local_ref.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_intent_execution.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_decl.c \
@@ -1823,6 +1824,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_lifecycle.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_collection_facts.o \
+                   $(BUILD_DIR)/compiler/mir/map-storage-birth-proof.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_local_ref.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_intent_execution.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_decl.o \

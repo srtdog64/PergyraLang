@@ -1,4 +1,8 @@
 #include "mir_json_dump_shared.h"
+#include "map-storage-birth-proof.h"
+#include "mir_loop_collection_cleanup.h"
+#include <stdlib.h>
+#include <string.h>
 
 static void
 mir_json_emit_block(FILE *out, const MIRRoutine *routine,
@@ -367,12 +371,15 @@ mir_json_emit_parallel_capture_boundaries(FILE *out, const MIRProgram *mir)
     }
 }
 
-void
-mir_dump_json(const MIRProgram *mir, FILE *out)
+static void
+mir_dump_json_mode(const MIRProgram *mir, FILE *out,
+                   const MirMapStorageBirthProof *receipts, size_t receipt_count)
 {
     if (out == NULL)
         out = stdout;
-    fputs("{\"schema\":\"pgy.mir.v1\",\"decls\":[", out);
+    fputs(receipt_count
+        ? "{\"schema\":\"pgy.mir.v1+map-storage-birth.1\",\"decls\":["
+        : "{\"schema\":\"pgy.mir.v1\",\"decls\":[", out);
     mir_json_emit_decls(out, mir);
     fputc(']', out);
     mir_json_emit_domain_topology(out, mir);
@@ -383,7 +390,87 @@ mir_dump_json(const MIRProgram *mir, FILE *out)
     mir_json_emit_intent_execution(out, mir);
     fputs(",\"generic_method_specializations\":[", out);
     mir_json_emit_generic_method_specializations(out, mir);
-    fputs("],\"routines\":[", out);
+    fputc(']', out);
+    if (receipt_count) {
+        fputs(",\"map_storage_birth_receipts\":[", out);
+        for (size_t i = 0; i < receipt_count; ++i) {
+            if (i) fputc(',', out);
+            pgy_map_storage_birth_json(out, &receipts[i]);
+        }
+        fputc(']', out);
+    }
+    fputs(",\"routines\":[", out);
     mir_json_emit_routines(out, mir);
     fputs("]}\n", out);
+}
+
+
+void
+mir_dump_json(const MIRProgram *mir, FILE *out)
+{
+    mir_dump_json_mode(mir, out, NULL, 0);
+}
+
+/* Only this explicit API can select the negotiated text extension. If one
+ * map retirement cannot obtain its typed birth proof, no bytes are emitted.
+ * Non-map programs preserve the original V1 bytes; no binary transport. */
+static bool
+map_storage_receipt_required(const MIRRoutine *routine, const MIRInstruction *inst)
+{
+    if (inst->kind != MIR_INST_CLEANUP_EDGE) return false;
+    if (inst->collection_cleanup_kind == 3) {
+        const MIRResourceRuntimeRow *runtime = mir_collection_retirement_runtime_row(inst);
+        if (runtime && runtime->abi_type_name &&
+            strncmp(runtime->abi_type_name, "HashMap<", 8) == 0) return true;
+        for (size_t j = 0; j < routine->source_local_type_count; j++) {
+            const MIRSourceLocalType *l = &routine->source_local_types[j];
+            if (l->binding_syntax_id == inst->binding_syntax_id && l->type_name &&
+                strncmp(l->type_name, "HashMap<", 8) == 0) return true;
+        }
+    }
+    if (inst->collection_cleanup_kind == 2)
+        for (size_t j = 0; j < routine->collection_ownership_fact_count; j++) {
+            const MIRCollectionOwnershipFact *f = &routine->collection_ownership_facts[j];
+            if (f->binding_syntax_id == inst->binding_syntax_id &&
+                f->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS) return true;
+        }
+    return false;
+}
+
+bool
+pgy_mir_dump_json_map_storage_birth_v1(const MIRProgram *mir, FILE *out)
+{
+    if (!mir) return false;
+    size_t count = 0;
+    for (size_t r = 0; r < mir->routine_count; ++r)
+        for (size_t b = 0; b < mir->routines[r].block_count; ++b) {
+            const MIRBasicBlock *block = &mir->routines[r].blocks[b];
+            for (size_t i = 0; i < block->instruction_count; ++i)
+                if (map_storage_receipt_required(&mir->routines[r], &block->instructions[i])) {
+                    if (count == SIZE_MAX / sizeof(MirMapStorageBirthProof)) return false;
+                    ++count;
+                }
+        }
+    if (!count) { mir_dump_json(mir, out); return true; }
+    MirMapStorageBirthProof *rows = calloc(count, sizeof(*rows));
+    if (!rows) return false;
+    size_t at = 0;
+    bool ok = true;
+    for (size_t r = 0; ok && r < mir->routine_count; ++r)
+        for (size_t b = 0; ok && b < mir->routines[r].block_count; ++b) {
+            const MIRBasicBlock *block = &mir->routines[r].blocks[b];
+            for (size_t i = 0; ok && i < block->instruction_count; ++i) {
+                const MIRInstruction *inst = &block->instructions[i];
+                if (!map_storage_receipt_required(&mir->routines[r], inst)) continue;
+                ok = at < count && block->id == b &&
+                    pgy_map_storage_birth_prove(&mir->routines[r], block, inst, &rows[at]);
+                if (ok) ++at;
+            }
+        }
+    if (ok && at == count) {
+        mir_dump_json_mode(mir, out, rows, count);
+        ok = !ferror(out ? out : stdout);
+    } else ok = false;
+    free(rows);
+    return ok;
 }
