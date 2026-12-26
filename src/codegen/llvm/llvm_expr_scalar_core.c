@@ -120,7 +120,7 @@ llvm_function_signature_from_callable_entry(LLVMGenCtx *ctx,
     if (ctx == NULL || entry == NULL)
         return NULL;
     if (entry->value_callable_sig != NULL)
-        return llvm_mir_callable_sig_to_llvm(ctx,
+        return llvm_mir_callable_function_type(ctx,
             entry->value_callable_sig);
     if (entry->type_node != NULL)
         return llvm_function_signature_from_event_type(ctx, entry->type_node);
@@ -129,7 +129,7 @@ llvm_function_signature_from_callable_entry(LLVMGenCtx *ctx,
         ret_type = llvm_mir_callable_sig_to_llvm(ctx,
             entry->return_callable_sig);
     } else if (entry->return_type_name != NULL) {
-        ret_type = pergyra_type_to_llvm(ctx, entry->return_type_name);
+        ret_type = llvm_mir_callable_component_type(ctx, entry->return_type_name);
     } else {
         ret_type = entry->return_type != NULL
             ? ast_type_to_llvm(ctx, entry->return_type)
@@ -154,7 +154,7 @@ llvm_function_signature_from_callable_entry(LLVMGenCtx *ctx,
                 ? llvm_mir_callable_sig_to_llvm(ctx,
                     entry->param_callable_sigs[i])
                 : entry->param_type_names != NULL
-                ? pergyra_type_to_llvm(ctx, entry->param_type_names[i])
+                ? llvm_mir_callable_component_type(ctx, entry->param_type_names[i])
                 : ast_type_to_llvm(ctx, entry->param_types[i]);
             if (ctx->has_error || param_types[i] == NULL)
                 return NULL;

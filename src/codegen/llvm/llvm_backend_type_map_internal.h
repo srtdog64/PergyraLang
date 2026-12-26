@@ -20,6 +20,10 @@ LLVMTypeRef llvm_resolve_generic_formal_default(LLVMGenCtx *ctx,
  * AST event-handler node. */
 LLVMTypeRef llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx,
                                           const MIRCallableSig *sig);
+LLVMTypeRef llvm_mir_callable_function_type(LLVMGenCtx *ctx,
+                                             const MIRCallableSig *sig);
+LLVMTypeRef llvm_mir_callable_component_type(LLVMGenCtx *ctx,
+                                              const char *type_name);
 
 char *llvm_render_type_name(ASTNode *type_node);
 char *llvm_render_type_name_scratch(ASTNode *type_node, PgyArena *arena);

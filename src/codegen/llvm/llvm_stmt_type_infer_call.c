@@ -115,7 +115,7 @@ llvm_stmt_callable_entry_return_type(LLVMGenCtx *ctx,
         const char *return_name =
             entry->value_callable_sig->return_type_name;
         return return_name != NULL
-            ? pergyra_type_to_llvm(ctx, return_name)
+            ? llvm_mir_callable_component_type(ctx, return_name)
             : ctx->type_void;
     }
     if (entry->return_callable_sig != NULL)
@@ -126,7 +126,7 @@ llvm_stmt_callable_entry_return_type(LLVMGenCtx *ctx,
         return_type = ast_event_handler_return_type(entry->type_node);
     } else {
         if (entry->return_type_name != NULL)
-            return pergyra_type_to_llvm(ctx, entry->return_type_name);
+            return llvm_mir_callable_component_type(ctx, entry->return_type_name);
         return_type = entry->return_type;
     }
     if (return_type == NULL)
