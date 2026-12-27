@@ -90,6 +90,34 @@ stdlib_variant_result_side(ASTNode *expr, Type *side, SemanticContext *ctx)
     return value;
 }
 
+/* The Result this call reads. An operand of another known type is refused
+ * here; without this the program reached the backends, which report the
+ * failure without its source line. */
+static Type *
+stdlib_variant_result_operand(ASTNode *expr, const char *name,
+                              const char *option_form, SemanticContext *ctx)
+{
+    ASTNode *operand = ast_call_argument(expr, 0);
+    Type *type = stdlib_variant_normalize_type(
+        type_check_expression(operand, ctx));
+
+    if (type == TYPE_UNKNOWN || type_is_constructed_named(type, "Result"))
+        return type;
+    if (type_is_constructed_named(type, "Option"))
+        semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
+            PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
+            PGY_FIX_MATCH_BUILTIN_SIGNATURE, operand,
+            "%s requires a Result, got '%s'; for an Option use %s", name,
+            type_name_or_unknown(type), option_form);
+    else
+        semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
+            PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
+            PGY_FIX_MATCH_BUILTIN_SIGNATURE, operand,
+            "%s requires a Result, got '%s'", name,
+            type_name_or_unknown(type));
+    return TYPE_UNKNOWN;
+}
+
 static StdlibVariantBuiltinKind
 stdlib_variant_builtin_kind(const char *name)
 {
@@ -139,7 +167,8 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
     case STDLIB_VARIANT_IS_ERR:
         if (!check_call_arity(expr, 1, name, ctx))
             return TYPE_UNKNOWN;
-        type_check_expression(ast_call_argument(expr, 0), ctx);
+        stdlib_variant_result_operand(expr, name,
+            kind == STDLIB_VARIANT_IS_OK ? "IsSome" : "IsNone", ctx);
         return TYPE_BOOL;
     case STDLIB_VARIANT_SOME:
         if (!check_call_arity(expr, 1, name, ctx))
@@ -223,8 +252,7 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
         Type *rt;
         if (!check_call_arity(expr, 1, name, ctx))
             return TYPE_UNKNOWN;
-        rt = stdlib_variant_normalize_type(
-            type_check_expression(ast_call_argument(expr, 0), ctx));
+        rt = stdlib_variant_result_operand(expr, name, "UnwrapOption", ctx);
         if (type_is_constructed_named(rt, "Result"))
             return stdlib_variant_result_side(expr,
                 type_get_constructed_arg(rt, 0), ctx);
@@ -255,8 +283,7 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
         Type *rt;
         if (!check_call_arity(expr, 2, name, ctx))
             return TYPE_UNKNOWN;
-        rt = stdlib_variant_normalize_type(
-            type_check_expression(ast_call_argument(expr, 0), ctx));
+        rt = stdlib_variant_result_operand(expr, name, "??", ctx);
         type_check_expression(ast_call_argument(expr, 1), ctx);
         if (type_is_constructed_named(rt, "Result"))
             return stdlib_variant_result_side(expr,

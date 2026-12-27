@@ -164,6 +164,38 @@
         ast_destroy(call);
     }
 
+    TEST("Result builtins refuse an operand of another type");
+    {
+        static const struct { const char *call, *message; } rows[] = {
+            { "UnwrapOr(v, 1)",
+              "UnwrapOr requires a Result, got 'Option<Int>'; for an Option use ??" },
+            { "Unwrap(v)", "for an Option use UnwrapOption" },
+            { "IsOk(v)", "for an Option use IsSome" },
+            { "IsErr(v)", "for an Option use IsNone" },
+            { "Unwrap(n)", "Unwrap requires a Result, got 'Int'" },
+        };
+        for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+            char source[256];
+            snprintf(source, sizeof(source),
+                "func Take(v: Option<Int>, n: Int) -> Void { let r = %s; }\n"
+                "func Main() -> Void { Take(Some(1), 2); }\n", rows[i].call);
+            Lexer *lexer = lexer_create(source);
+            Parser *parser = parser_create(lexer);
+            ASTNode *program = parser_parse_program(parser);
+            SemanticResult *result = semantic_analyze(program);
+
+            EXPECT(!parser_has_error(parser) && result != NULL
+                && result->error_count > 0
+                && ctx_has_diagnostic_substring_from_result(result,
+                    rows[i].message));
+
+            semantic_result_destroy(result);
+            ast_destroy(program);
+            parser_destroy(parser);
+            lexer_destroy(lexer);
+        }
+    }
+
     TEST("Option coalescing returns inner type");
     {
         const char *source =
