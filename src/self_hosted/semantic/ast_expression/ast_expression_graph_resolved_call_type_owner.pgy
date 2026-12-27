@@ -330,69 +330,45 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
             return Some(set_call.return_type_name);
         }
     }
-    if target.name == "Clone" {
-        let clone_call: SemanticCallSpineView =
+    let dependent_builtin: Bool =
+        SemanticCallTargetUsesArgumentDependentBuiltin(function_names, target.name);
+    if dependent_builtin && (target.name == "Clone" || target.name == "SliceCopy") {
+        let source_call: SemanticCallSpineView =
             SemanticCallSpineViewFromGraph(graph, root_id);
-        if !clone_call.ok || ArrayLength(clone_call.argument_nodes) != 1 {
+        if !source_call.ok || ArrayLength(source_call.argument_nodes) != 1 {
             return None;
         }
-        let clone_argument_node: Int = clone_call.argument_nodes[0];
-        var clone_argument_type: String =
+        let source_argument_node: Int = source_call.argument_nodes[0];
+        var source_argument_type: String =
             SemanticExpressionGraphCallArgumentScalarTypeName(
-                graph, clone_argument_node, names, types, enum_values
+                graph, source_argument_node, names, types, enum_values
             );
-        let clone_receiver_type: Option<String> =
+        let source_receiver_type: Option<String> =
             SemanticExpressionGraphValueReceiverTypeName(
-                graph, clone_argument_node, constructors, names, types,
+                graph, source_argument_node, constructors, names, types,
                 function_names, function_returns, enum_values
             );
-        if IsSome(clone_receiver_type) {
-            clone_argument_type = UnwrapOption(clone_receiver_type);
+        if IsSome(source_receiver_type) {
+            source_argument_type = UnwrapOption(source_receiver_type);
         }
         // A call argument, as in Clone(ArraySort(xs)), types through its own
         // resolved return instead of reading as Unknown.
-        if clone_argument_type == "Unknown" {
+        if target.name == "Clone" && source_argument_type == "Unknown" {
             let nested: Option<String> =
                 SemanticExpressionGraphResolvedCallReturnTypeName(
-                    graph, clone_argument_node, constructors, names, types,
+                    graph, source_argument_node, constructors, names, types,
                     function_names, function_returns, enum_values
                 );
-            if IsSome(nested) { clone_argument_type = UnwrapOption(nested); }
+            if IsSome(nested) { source_argument_type = UnwrapOption(nested); }
         }
-        let clone_argument_types: Array<String> = [clone_argument_type];
+        let source_argument_types: Array<String> = [source_argument_type];
         return SemanticPolymorphicBuiltinReturnTypeOpt(
-            target.name, clone_argument_types
-        );
-    }
-    // SliceCopy owns a borrowed view; its result element type is the view's,
-    // so the single argument decides it.
-    if target.name == "SliceCopy" {
-        let copy_call: SemanticCallSpineView =
-            SemanticCallSpineViewFromGraph(graph, root_id);
-        if !copy_call.ok || ArrayLength(copy_call.argument_nodes) != 1 {
-            return None;
-        }
-        let copied_node: Int = copy_call.argument_nodes[0];
-        var copied_type: String =
-            SemanticExpressionGraphCallArgumentScalarTypeName(
-                graph, copied_node, names, types, enum_values
-            );
-        let copied_receiver: Option<String> =
-            SemanticExpressionGraphValueReceiverTypeName(
-                graph, copied_node, constructors, names, types,
-                function_names, function_returns, enum_values
-            );
-        if IsSome(copied_receiver) {
-            copied_type = UnwrapOption(copied_receiver);
-        }
-        let copied_types: Array<String> = [copied_type];
-        return SemanticPolymorphicBuiltinReturnTypeOpt(
-            target.name, copied_types
+            target.name, source_argument_types
         );
     }
     // Slicing is a member call, so the sliced sequence is the receiver rather
     // than an argument; the bounds do not take part in the result type.
-    if target.name == "Array_Slice" {
+    if target.name == "Array_Slice" && target.kind == SemanticCallTargetMember() {
         let slice_call: SemanticCallSpineHead =
             SemanticCallSpineHeadFromGraph(graph, root_id);
         if !slice_call.ok { return None; }
@@ -411,7 +387,7 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
             target.name, sliced_types
         );
     }
-    if SemanticBuiltinReturnDependsOnArguments(target.name) {
+    if dependent_builtin {
         let polymorphic_call: SemanticCallSpineView =
             SemanticCallSpineViewFromGraph(graph, root_id);
         if !polymorphic_call.ok { return None; }

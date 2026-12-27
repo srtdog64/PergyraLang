@@ -23,6 +23,15 @@ struct SemanticExpressionCallTargetFact {
     parameter_offset: Int;
 }
 
+// Before identity sealing, a constructor already has a result row. Its
+// argument types cannot select the polymorphic builtin of the same name.
+func SemanticCallTargetUsesArgumentDependentBuiltin(
+    ref table: SemanticCallableNameTable, name: String
+) -> Bool {
+    return SemanticBuiltinReturnDependsOnArguments(name) &&
+        SemanticConstructorTargetSyntaxId(table.constructor_targets, name) == 0;
+}
+
 func SemanticExpressionGraphCallTargetKind(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int

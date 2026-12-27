@@ -63,7 +63,7 @@ func SemanticExpressionGraphArgumentDependentCallTypeName(
             function_names, function_returns, enum_values
         );
     if !target.ok || target.kind != SemanticCallTargetDirect() ||
-        !SemanticBuiltinReturnDependsOnArguments(target.name) {
+        !SemanticCallTargetUsesArgumentDependentBuiltin(function_names, target.name) {
         return None;
     }
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, node_id);

@@ -558,7 +558,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
         );
     } else if call_view.ok && core_target.ok &&
         core_target.kind == SemanticCallTargetDirect() &&
-        SemanticBuiltinReturnDependsOnArguments(core_target.name) {
+        SemanticCallTargetUsesArgumentDependentBuiltin(function_names, core_target.name) {
         // Min, Max, Clamp, Clone and the like return a type that follows
         // their arguments, so it comes from the value type owner that types
         // a member, call argument or array literal argument, as in

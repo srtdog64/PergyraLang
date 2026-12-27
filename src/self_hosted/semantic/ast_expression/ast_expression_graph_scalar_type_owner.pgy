@@ -99,10 +99,11 @@ func SemanticExpressionGraphScalarTypeName(
         if callee == "IsSome" || callee == "IsOk" || callee == "IsErr" {
             return "Bool";
         }
+        let dependent_builtin: Bool = SemanticCallTargetUsesArgumentDependentBuiltin(function_names, callee);
         if callee == "Some" || callee == "Ok" || callee == "Err" ||
             callee == "UnwrapOption" || callee == "Unwrap" ||
             callee == "UnwrapErr" || callee == "UnwrapOr" ||
-            SemanticBuiltinReturnDependsOnArguments(callee) {
+            dependent_builtin {
             let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
                 graph, root_id
             );
@@ -173,7 +174,7 @@ func SemanticExpressionGraphScalarTypeName(
                     function_names, function_returns, enum_values
                 );
             }
-            if SemanticBuiltinReturnDependsOnArguments(callee) {
+            if dependent_builtin {
                 var builtin_argument_types: Array<String> = [];
                 var builtin_argument_index: Int = 0;
                 while builtin_argument_index < ArrayLength(call.argument_nodes) {
