@@ -60,7 +60,7 @@ static void forget_flow_reuse(void)
         store->admitted_no_store_replayed_count = 0;
         for (size_t i = 0; i < store->program_point_index_count; i++) {
             FunctionParamFlowProgramPointIndex *index =
-                &store->program_point_indexes[i];
+                store->program_point_indexes[i];
             index->rows_memo.passed = false;
             index->failed_no_store_epoch = 0;
             index->current_no_store_epoch = 0;
@@ -3685,8 +3685,8 @@ static void checked_named_string_result_source_currency(void)
     size_t identity_entry = function_param_flow_find(store, ast_node_stable_id(identity), 0);
     FunctionParamFlowBackingFact *identity_result = NULL;
     for (size_t i = 0; store != NULL && i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == identity)
-            identity_result = store->program_point_indexes[i].declared_result;
+        if (store->program_point_indexes[i]->function_decl == identity)
+            identity_result = store->program_point_indexes[i]->declared_result;
     CHECK(identity_entry != SIZE_MAX && store->entries[identity_entry].function_decl == identity &&
         store->entries[identity_entry].state == FUNCTION_PARAM_FLOW_COMPLETE &&
         identity_result != NULL && identity_result->epoch != 0 && store->hash != NULL);
@@ -3695,7 +3695,7 @@ static void checked_named_string_result_source_currency(void)
     size_t ready_demand = store->demand_epoch, ready_evaluations = store->body_evaluations;
     size_t ready_result_epoch = identity_result->epoch;
     FunctionParamFlowSummaryEntry *ready_entries = store->entries;
-    FunctionParamFlowProgramPointIndex *ready_indexes = store->program_point_indexes;
+    FunctionParamFlowProgramPointIndex **ready_indexes = store->program_point_indexes;
     size_t *ready_hash = store->hash;
     size_t ready_hash_capacity = store->hash_capacity;
     bool ready_validating = store->validating_current;
@@ -4438,7 +4438,7 @@ static void checked_witnessed_physical_call_alias_currency(void)
     CHECK(source_index_ready);
     if (!source_index_ready || select_index == NULL || select_index->backing_frames == NULL ||
         select_index->backing_frames[0] != source_frame) goto cleanup;
-    size_t source_index_position = (size_t)(select_index - store->program_point_indexes);
+    size_t source_index_position = select_index->ordinal;
     FunctionParamFlowBackingFact **source_frames = select_index->backing_frames;
     size_t source_frame_count = select_index->backing_frame_count;
     source_frames[0] = NULL;
@@ -4448,7 +4448,7 @@ static void checked_witnessed_physical_call_alias_currency(void)
     source_frames[0] = source_frame;
     CHECK(function_param_flow_backing_rows_current(store, probe));
     CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == baseline);
-    select_index = &store->program_point_indexes[source_index_position];
+    select_index = store->program_point_indexes[source_index_position];
     CHECK(select_index->function_decl == select && select_index->backing_frames == source_frames &&
         select_index->backing_frame_count == source_frame_count);
     select_index->backing_frames = NULL;
@@ -4456,7 +4456,7 @@ static void checked_witnessed_physical_call_alias_currency(void)
     CHECK(!function_param_flow_output_dependency_for_call(&lookup, call, 0, 2, &output_depends));
     CHECK(!function_param_flow_backing_rows_current(store, probe));
     CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == SLOT_PARAM_SUMMARY_ALL);
-    select_index = &store->program_point_indexes[source_index_position];
+    select_index = store->program_point_indexes[source_index_position];
     select_index->backing_frames = source_frames;
     select_index->backing_frame_count = source_frame_count;
     CHECK(function_param_flow_backing_rows_current(store, probe));
@@ -4724,7 +4724,7 @@ static void checked_physical_array_element_destination(void)
     CHECK(indexed);
     if (!indexed || point == NULL || point->backing_frames == NULL ||
         point->backing_frame_count == 0 || point->backing_frames[0] == NULL) goto cleanup;
-    size_t point_position = (size_t)(point - store->program_point_indexes);
+    size_t point_position = point->ordinal;
     FunctionParamFlowBackingFact *frame = point->backing_frames[0];
     CHECK(frame->complete && !frame->pending && frame->epoch != 0);
     for (unsigned which = 0; which < 2; which++) {
@@ -4758,7 +4758,7 @@ static void checked_physical_array_element_destination(void)
         if (fault == 7) index_value->physical_scalar = false;
         if (fault == 8) named->stable_id++;
         CHECK(!function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[point_position]));
+            store->program_point_indexes[point_position]));
         CHECK(!function_param_flow_backing_rows_current(store, probe));
         CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == SLOT_PARAM_SUMMARY_ALL);
         *element_value = saved_element; *receiver_value = saved_receiver;
@@ -4766,18 +4766,18 @@ static void checked_physical_array_element_destination(void)
         named->stable_id = named_id; receiver->stable_id = receiver_id;
         named_index->stable_id = index_id;
         CHECK(function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[point_position]));
+            store->program_point_indexes[point_position]));
         CHECK(function_param_flow_backing_rows_current(store, probe));
         CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == baseline);
     }
     literal_index->stable_id++;
     CHECK(!function_param_flow_index_claims_current(ctx,
-        &store->program_point_indexes[point_position]));
+        store->program_point_indexes[point_position]));
     CHECK(!function_param_flow_backing_rows_current(store, probe));
     CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == SLOT_PARAM_SUMMARY_ALL);
     literal_index->stable_id = literal_index_id;
     CHECK(function_param_flow_index_claims_current(ctx,
-        &store->program_point_indexes[point_position]));
+        store->program_point_indexes[point_position]));
     CHECK(function_param_flow_backing_rows_current(store, probe));
     CHECK(function_param_flow_summary_for_param(ctx, probe, 0) == baseline);
 cleanup:
@@ -4843,7 +4843,7 @@ static void checked_array_element_call_children_eager(void)
         CHECK(indexed);
         if (!indexed || point == NULL || point->backing_frames == NULL ||
             point->backing_frame_count == 0 || point->backing_frames[0] == NULL) continue;
-        size_t point_position = (size_t)(point - store->program_point_indexes);
+        size_t point_position = point->ordinal;
         FunctionParamFlowBackingFact *frame = point->backing_frames[0];
         CHECK(frame->complete && !frame->pending && frame->epoch != 0 &&
             function_param_flow_backing_rows_current(store, decl));
@@ -4858,11 +4858,11 @@ static void checked_array_element_call_children_eager(void)
         uint32_t target_id = ast_node_stable_id(target);
         target->stable_id++;
         CHECK(!function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[point_position]));
+            store->program_point_indexes[point_position]));
         CHECK(!function_param_flow_backing_rows_current(store, decl));
         target->stable_id = target_id;
         CHECK(function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[point_position]));
+            store->program_point_indexes[point_position]));
         CHECK(function_param_flow_backing_rows_current(store, decl));
         CHECK(function_param_flow_summary_for_param(ctx, decl, 0) == summary);
     }
@@ -6406,10 +6406,10 @@ static void checked_indexed_string_field_recipe_currency(void)
     if (flow == NULL) goto cleanup;
     size_t index_slot = SIZE_MAX;
     for (size_t i = 0; i < flow->program_point_index_count; i++)
-        if (flow->program_point_indexes[i].function_decl ==
+        if (flow->program_point_indexes[i]->function_decl ==
             recipe->dependencies[0].decl) index_slot = i;
     CHECK(index_slot != SIZE_MAX &&
-        flow->program_point_indexes[index_slot].claims ==
+        flow->program_point_indexes[index_slot]->claims ==
             recipe->dependencies[0].claims);
     if (index_slot == SIZE_MAX) goto cleanup;
     foreign_lexer = lexer_create(
@@ -6433,7 +6433,7 @@ static void checked_indexed_string_field_recipe_currency(void)
     size_t ready_demand = flow->demand_epoch, ready_work = flow->work_units;
     size_t ready_evaluations = flow->body_evaluations;
     FunctionParamFlowSummaryEntry *ready_entries = flow->entries;
-    FunctionParamFlowProgramPointIndex *ready_points = flow->program_point_indexes;
+    FunctionParamFlowProgramPointIndex **ready_points = flow->program_point_indexes;
     uint32_t source = UINT32_MAX;
     CHECK(semantic_indexed_string_field_current(ctx, recipe) &&
         semantic_indexed_string_borrow_source_current(member, ctx, &source) &&
@@ -6452,7 +6452,7 @@ static void checked_indexed_string_field_recipe_currency(void)
     FunctionParamFlowIndexClaims *dependency_claims = recipe->dependencies[0].claims;
     for (unsigned fault = 0; fault < 8; fault++) {
         FunctionParamFlowProgramPointIndex *index =
-            &flow->program_point_indexes[index_slot];
+            flow->program_point_indexes[index_slot];
         if (fault == 0) member_row->indexed_string_field = NULL;
         if (fault == 1) member_row->projection.present = false;
         if (fault == 2) member_row->projection.field_id++;
@@ -6473,7 +6473,7 @@ static void checked_indexed_string_field_recipe_currency(void)
         definition->data.let_decl.initializer = initializer;
         recipe->producer->data.call.arguments[0] = actual;
         recipe->dependencies[0].claims = dependency_claims;
-        index = &flow->program_point_indexes[index_slot];
+        index = flow->program_point_indexes[index_slot];
         index->claims = dependency_claims;
         source = UINT32_MAX;
         CHECK(semantic_indexed_string_field_current(ctx, recipe) &&
@@ -10658,7 +10658,7 @@ static void checked_private_physical_array_nested_result_currency(void)
         index->declared_result->epoch != 0 && index->declared_result->complete &&
         !index->declared_result->pending);
     if (index == NULL || index->function_decl != nested) goto cleanup;
-    size_t nested_index_position = (size_t)(index - store->program_point_indexes);
+    size_t nested_index_position = index->ordinal;
 
     PublishedNode *row = published_node_for(ctx, push);
     PublishedNode *initial_value = published_node_for(ctx, initial);
@@ -10693,7 +10693,7 @@ static void checked_private_physical_array_nested_result_currency(void)
         if (fault == 16) row->deferred_syntax = NULL;
         CHECK(!semantic_param_publication_private_array_push(ctx, push, nested));
         CHECK(!function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[nested_index_position]));
+            store->program_point_indexes[nested_index_position]));
         CHECK(!function_param_flow_backing_rows_current(store, probe));
         *row = saved_row; *initial_value = saved_initial;
         *receiver_value = saved_receiver; *payload_value = saved_payload;
@@ -10718,7 +10718,7 @@ static void checked_private_physical_array_nested_result_currency(void)
         ctx->type_resolution_metadata.values[annotation_entry] = TYPE_STRING;
         CHECK(!semantic_param_publication_private_array_push(ctx, push, nested));
         CHECK(!function_param_flow_index_claims_current(ctx,
-            &store->program_point_indexes[nested_index_position]));
+            store->program_point_indexes[nested_index_position]));
         CHECK(!function_param_flow_backing_rows_current(store, probe));
         ctx->type_resolution_metadata.values[annotation_entry] = saved_type;
         CHECK(semantic_param_publication_private_array_push(ctx, push, nested));
@@ -10737,7 +10737,7 @@ static void checked_private_physical_array_nested_result_currency(void)
             row->arguments[0].type = &forged_array;
             CHECK(!semantic_param_publication_private_array_push(ctx, push, nested));
             CHECK(!function_param_flow_index_claims_current(ctx,
-                &store->program_point_indexes[nested_index_position]));
+                store->program_point_indexes[nested_index_position]));
             CHECK(!function_param_flow_backing_rows_current(store, probe));
             row->arguments[0].type = array_int;
             CHECK(semantic_param_publication_private_array_push(ctx, push, nested));
@@ -13426,8 +13426,8 @@ static void checked_string_field_return_nonlocal_currency(void)
         if (store->entries[e].function_decl == atom_for && store->entries[e].param_index == 0)
             entry = &store->entries[e];
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == atom_for)
-            index = &store->program_point_indexes[i];
+        if (store->program_point_indexes[i]->function_decl == atom_for)
+            index = store->program_point_indexes[i];
     CHECK(entry != NULL && index != NULL && index->declared_result == result &&
         index->backing_frames != NULL && index->backing_frame_count != 0 &&
         index->backing_frames[0] != NULL);

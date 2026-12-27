@@ -1,0 +1,14 @@
+// The checker asks about two fields of `Two` with a name it built in the same
+// local buffer; each field keeps its own verdict.
+struct Two { xs: Array<Int>; ys: Array<Int>; }
+struct Keep { rows: Array<Int>; }
+func Hold(rows: Array<Int>) -> Keep { return Keep(rows); }
+func Touch(inout two: Two, v: Int) -> Void { two.ys[0] = v; }
+func Main() -> Void {
+    var two: Two = Two([1], [2]);
+    let kx: Keep = Hold(two.xs);
+    let ky: Keep = Hold(two.ys);
+    Touch(two, 8);
+    Log(ky.rows[0]);
+    Log(two.ys[0]);
+}

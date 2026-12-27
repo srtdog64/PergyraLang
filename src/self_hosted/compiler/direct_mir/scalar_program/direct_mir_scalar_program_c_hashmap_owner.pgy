@@ -166,6 +166,7 @@ func DirectMirScalarProgramCHashMapPreamble(
                         plan.program.expressions, runtime.type_name) {
                     if runtime.key_type == "Long" && !long_keys_declared {
                         output = output + CollectionRuntimeCArrayLongTypeBlock();
+                        output = output + CollectionRuntimeCArrayLongGetBlock();
                         long_keys_declared = true;
                     }
                     output = output + CollectionHashMapRuntimeKeysBridgeBlock(

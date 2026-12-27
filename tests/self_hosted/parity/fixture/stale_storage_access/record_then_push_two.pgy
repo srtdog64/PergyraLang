@@ -1,0 +1,10 @@
+// prints 7|3
+struct Bag { count: Int; held: Array<Int>; }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    var first: Bag = Bag(3, rows);
+    var second: Bag = Bag(4, rows);
+    Log(first.count + second.count);
+    ArrayPush(rows, 5);
+    Log(ArrayLength(rows));
+}

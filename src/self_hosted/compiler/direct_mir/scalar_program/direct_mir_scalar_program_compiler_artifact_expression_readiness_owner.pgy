@@ -3,7 +3,7 @@ import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 
 func DirectMirScalarProgramCompilerArtifactExpressionNodeReady(
-    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, discard_result: Bool
 ) -> Option<Bool> {
     let kind: Int = facts.node_kinds[node];
     if kind != DirectMirScalarProgramExprCompilerArtifactWrite() &&
@@ -12,6 +12,8 @@ func DirectMirScalarProgramCompilerArtifactExpressionNodeReady(
         kind != DirectMirScalarProgramExprCompilerArtifactAbort() {
         return None;
     }
+    // A discarded Begin loses the transaction handle; a discarded scalar result does not.
+    if discard_result && kind == DirectMirScalarProgramExprCompilerArtifactBegin() { return Some(false); }
     let left: Int = facts.node_lefts[node];
     let right: Int = facts.node_rights[node];
     let nary: Array<Int> = DirectMirScalarProgramNaryOperandRows(

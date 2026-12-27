@@ -1,0 +1,11 @@
+// prints 1|4
+struct Bag { count: Int; held: Array<Int>; }
+func Put(bag: Bag, value: Int) -> Bag { ArrayPush(bag.held, value); return bag; }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    let bag: Bag = Bag(3, rows);
+    let fuller: Bag = Put(bag, 5);
+    let fullest: Bag = Put(fuller, 6);
+    Log(fullest.held[0]);
+    Log(ArrayLength(fullest.held));
+}

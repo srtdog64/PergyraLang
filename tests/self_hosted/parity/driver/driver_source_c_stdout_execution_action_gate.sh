@@ -2,9 +2,12 @@
 # Sourced by driver_source_c_execution_action_gate.sh after its installed
 # driver and artifact evidence are ready.
 
+stage=stdout-default
 (cd "$ROOT_DIR" && "$SELF_DRIVER" "$SOURCE") >"$WORK_DIR/stdout-default.c"
+stage=stdout-explicit
 (cd "$ROOT_DIR" && "$SELF_DRIVER" "$SOURCE" --emit-c-verified) \
     >"$WORK_DIR/stdout-explicit.c"
+stage=stdout-normalize
 tr -d '\r' <"$WORK_DIR/stdout-default.c" >"$WORK_DIR/stdout-default.normalized.c"
 tr -d '\r' <"$WORK_DIR/direct.c" >"$WORK_DIR/direct.normalized.c"
 cmp -s "$WORK_DIR/stdout-default.c" "$WORK_DIR/stdout-explicit.c" ||
@@ -12,14 +15,17 @@ cmp -s "$WORK_DIR/stdout-default.c" "$WORK_DIR/stdout-explicit.c" ||
 cmp -s "$WORK_DIR/stdout-default.normalized.c" "$WORK_DIR/direct.normalized.c" ||
     fail "source-C stdout and artifact actions produced different payloads"
 
+stage=stdout-manifest-setup
 MANIFEST="$(pgy_self_driver_machine_manifest_path "$SELF_DRIVER")"
 [[ -f "$MANIFEST" ]] || fail "missing installed machine declaration: $MANIFEST"
 MANIFEST_REL="${MANIFEST#"$ROOT_DIR"/}"
 [[ "$MANIFEST_REL" != "$MANIFEST" ]] || fail "machine declaration escaped repository"
+stage=stdout-non-machine-manifest
 (cd "$ROOT_DIR" && "$SELF_DRIVER" "$SOURCE" --machine-manifest-json "$MANIFEST_REL") \
     >"$WORK_DIR/stdout-non-machine-manifest.c"
 ! grep -Fq 'pgy_machine_layer_require_mapping();' "$WORK_DIR/stdout-non-machine-manifest.c" ||
     fail "non-machine source emitted a machine startup call"
+stage=stdout-device-manifest
 (cd "$ROOT_DIR" && "$SELF_DRIVER" tests/cases/backend_compare/device_slot_machine_layer/main.pgy \
     --machine-manifest-json "$MANIFEST_REL") \
     >"$WORK_DIR/stdout-manifest.c"
@@ -28,6 +34,7 @@ grep -Fq '#include' "$WORK_DIR/stdout-manifest.c" ||
 grep -Fq 'pgy_machine_layer_require_mapping();' "$WORK_DIR/stdout-manifest.c" ||
     fail "DeviceSlot source-C stdout lost its admitted machine declaration"
 
+stage=stdout-invalid-manifest
 printf '%s\n' '{"schema":"invalid"}' >"$WORK_DIR/invalid-manifest.json"
 set +e
 (cd "$ROOT_DIR" && "$SELF_DRIVER" "$SOURCE" --machine-manifest-json \

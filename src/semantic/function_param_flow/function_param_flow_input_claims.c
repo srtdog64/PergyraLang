@@ -17,7 +17,7 @@ static FunctionParamFlowProgramPointIndex *function_param_flow_current_claim_ind
     FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
     if (!semantic_param_publication_routine_inputs_current(ctx, routine, true)) return NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++) {
-        FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[i];
+        FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[i];
         if (index->function_decl == routine && index->function_id == ast_node_stable_id(routine))
             return function_param_flow_index_roots_current(index) &&
                 function_param_flow_index_claims_current(ctx, index) ? index : NULL;

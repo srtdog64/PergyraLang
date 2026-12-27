@@ -17,7 +17,7 @@ bool function_param_flow_collection_effect_projection_publish(
         return true;
     for (size_t p = 0; p < store->program_point_index_count; p++) {
         FunctionParamFlowIndexClaims *claims =
-            store->program_point_indexes[p].claims;
+            store->program_point_indexes[p]->claims;
         if (claims == NULL || claims->failed)
             continue;
         for (size_t c = 0; c < claims->count; c++) {

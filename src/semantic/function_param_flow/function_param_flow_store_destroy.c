@@ -115,7 +115,7 @@ bool function_param_flow_no_store_member_admitted(
     const FunctionParamFlowSummaryStore *store, size_t ordinal)
 {
     if (ordinal >= store->program_point_index_count) return false;
-    const FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+    const FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[ordinal];
     size_t position = index->admitted_no_store_position;
     return store->solving && store->demand_epoch != 0 &&
         index->admitted_no_store_epoch == store->demand_epoch &&
@@ -140,7 +140,7 @@ bool function_param_flow_no_store_admitted_current(FunctionParamFlowSummaryStore
     for (size_t m = first; m < store->admitted_no_store_count; m++) {
         size_t ordinal = store->admitted_no_store_indexes[m];
         if (!function_param_flow_no_store_member_admitted(store, ordinal)) return false;
-        FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+        FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[ordinal];
         ASTNode *decl = index->function_decl;
         if (index->function_id != ast_node_stable_id(decl) ||
             index->failed_no_store_epoch == store->demand_epoch ||
@@ -160,7 +160,7 @@ bool function_param_flow_no_store_admitted_current(FunctionParamFlowSummaryStore
                     !semantic_param_publication_value(store->ctx, ast_call_argument(call, p)).ok) return false;
             size_t target = function_param_flow_program_point_index_find(store, ast_node_stable_id(callee));
             if (!function_param_flow_no_store_member_admitted(store, target) ||
-                store->program_point_indexes[target].function_decl != callee) return false;
+                store->program_point_indexes[target]->function_decl != callee) return false;
             if (capture != NULL && !capture(store->ctx, decl, NULL, call, user)) return false;
         }
     }

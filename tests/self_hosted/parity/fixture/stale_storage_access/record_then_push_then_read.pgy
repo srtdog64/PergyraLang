@@ -1,0 +1,8 @@
+// unproduced borrow_boundary_escape
+struct Bag { count: Int; held: Array<Int>; }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    var bag: Bag = Bag(3, rows);
+    ArrayPush(rows, 5);
+    Log(ArrayLength(rows)); Log(bag.held[0]);
+}

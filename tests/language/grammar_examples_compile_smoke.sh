@@ -80,7 +80,16 @@ while IFS= read -r src; do
     out_name="$(printf '%s' "$src" | sed 's#[/\\:]#_#g').c"
     out_path="$OUT_DIR/$out_name"
     run_pgy --native-pipeline --ast "$src_abs" >/dev/null
-    run_pgy "$src_abs" --emit-c -o "$out_path" >/dev/null
+    if run_pgy "$src_abs" --emit-c -o "$out_path" >"$out_path.log"; then
+        :
+    else
+        rc=$?
+        printf '[grammar-examples] %s emit C exited %s (%s log bytes)\n' \
+            "$src" "$rc" "$(wc -c <"$out_path.log")" >&2
+        head -c 16384 "$out_path.log" >&2
+        printf '\n' >&2
+        exit "$rc"
+    fi
     if [[ ! -s "$out_path" ]]; then
         fail "empty emitted C for $src"
     fi

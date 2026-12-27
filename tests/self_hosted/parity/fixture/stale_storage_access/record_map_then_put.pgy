@@ -1,0 +1,10 @@
+// prints 41|9
+struct Index { count: Int; rows: HashMap<String, Int>; }
+func Main() -> Void {
+    var rows: HashMap<String, Int> = MapNew();
+    MapSet(rows, "a", 1);
+    var index: Index = Index(1, rows);
+    var row: Int = 0;
+    while row < 40 { MapSet(rows, Concat("k", ToString(row)), row); row = row + 1; }
+    Log(MapSize(rows)); Log(MapGet(rows, "k9"));
+}

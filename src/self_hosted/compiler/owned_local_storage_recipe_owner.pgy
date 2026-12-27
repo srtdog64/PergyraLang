@@ -130,7 +130,7 @@ func DirectMirOwnedTextLoanConfined(
 func DirectMirOwnedLocalAggregateHandoffs(
     ref plan: DirectMirScalarCfgGraphPlan, ref graph_definitions: Array<Int>,
     ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
-    ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>,
+    ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>, ref stale: Array<Bool>,
     inout owned_rebinds: Array<Int>, inout shared_parts: Array<Bool>,
     inout transferred: Array<Bool>, inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Void {
@@ -167,14 +167,15 @@ func DirectMirOwnedLocalAggregateHandoffs(
             if aggregate_recipe >= 0 {
                 // The aggregate becomes the only owner of what it takes. When
                 // a part has an owner already, the parts keep the owners they
-                // have and the aggregate releases nothing.
+                // have and the aggregate releases nothing. A stale aggregate
+                // must also not take a local that names the new backing.
                 let taken: Int = DirectMirOwnedLocalStorageTakenTwice(
                     plan, definitions, result_parameter_ordinals, local_recipes,
-                    transferred, root, definitions[target], 0);
-                if taken == 2 {
+                    transferred, stale, stale[target], root, definitions[target], 0);
+                if taken == DirectMirOwnedStorageTakeRepeated() {
                     Die("owned local taken by a record or call result is taken again on each pass of a loop");
                 }
-                if taken == 1 {
+                if taken != DirectMirOwnedStorageTakeClear() {
                     ArraySet(transferred, target, true);
                     DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals, root, shared_parts, 0);
                 } else {

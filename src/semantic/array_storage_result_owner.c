@@ -151,7 +151,7 @@ owned_function_result_replay(SemanticContext *ctx, ASTNode *decl,
     } else {
         size_t at = function_param_flow_program_point_index_find(flow, ast_node_stable_id(decl));
         if (at == SIZE_MAX) return false;
-        index = &flow->program_point_indexes[at];
+        index = flow->program_point_indexes[at];
     }
     if (index == NULL || (observer != NULL && (index->function_decl != decl
             || !function_param_flow_index_roots_current(index)))
@@ -350,9 +350,9 @@ owned_string_result_plan_current(SemanticContext *ctx, ASTNode *decl,
     if (index_at == SIZE_MAX)
         return false;
     FunctionParamFlowIndexClaims *claims =
-        flow->program_point_indexes[index_at].claims;
+        flow->program_point_indexes[index_at]->claims;
     if (!function_param_flow_index_claims_current(ctx,
-            &flow->program_point_indexes[index_at]) || claims == NULL)
+            flow->program_point_indexes[index_at]) || claims == NULL)
         return false;
 
     const ArrayStorageResultVisit visit = {decl, parent};

@@ -279,9 +279,8 @@ pgy_selfhost_run_driver_rung2_mir_producer_parity() {
         fi
         tr -d '\r' <"$source_actual.raw" >"$source_actual"
         rm -f "$source_actual.raw"
-        pgy_selfhost_compare_expected_text_artifact_file_with_owner \
-            "driver-rung2:$backend:$base:source-mir-c" "$BUILD_DIR" \
-            "$self_actual" "$source_actual" "emitted_c"
+        pgy_selfhost_driver_rung2_verify_source_c "$machine_fixture" "$backend" \
+            "$base" "$driver_bin" "$self_mir_json_arg" "$self_actual" "$source_actual"
         if ! pgy_selfhost_driver_rung2_compile_emitted "$machine_fixture" \
             "$actual" "$BUILD_DIR/${base}_${backend}.mir.exe" \
             "$BUILD_DIR/${base}_${backend}.mir.cc.log"; then

@@ -64,10 +64,10 @@ CASES=(
     "exclusive_nested_copy_prefix_read_original_index_panic|134||-|-"
 )
 
-# run_sanitized LEG EXE LEAK: run under ASan and UBSan with leak detection
+# run_sanitized LEG EXE LEAK STATUS SOURCE: run under ASan and UBSan with leak detection
 # (exit status kept); compare LeakSanitizer's summary with LEAK.
 run_sanitized() {
-    local leg="$1" exe="$2" expected_leak="$3" status=0 leak
+    local leg="$1" exe="$2" expected_leak="$3" expected_status="$4" source_path="$5" status=0 leak
     ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
         timeout 30 "$exe" </dev/null >"$WORK_DIR/$leg.raw" 2>"$WORK_DIR/$leg.err" || status=$?
     tr -d '\r' <"$WORK_DIR/$leg.raw" >"$WORK_DIR/$leg.out"
@@ -77,7 +77,96 @@ run_sanitized() {
     leak="$(pgy_lsan_exact_summary "$WORK_DIR/$leg.err")" ||
         { cat "$WORK_DIR/$leg.err" >&2; fail "invalid sanitizer report"; }
     [[ -n "$leak" ]] || leak=-
-    [[ "$leak" == "$expected_leak" ]] || fail "$leg leak '$leak' differs from the listed '$expected_leak'"
+    if [[ "$leak" != "$expected_leak" ]]; then
+        # Keep the exact leak oracle. This branch runs only on an existing failure.
+        local name="${leg%-default-*}" artifact="$WORK_DIR/$leg.exe"
+        case "$leg" in
+            *-default-c) artifact="$WORK_DIR/$name-default.c" ;;
+            *-default-llvm) artifact="$WORK_DIR/$name-default.asan.ll" ;;
+        esac
+        python3 - "$WORK_DIR" "$leg" "$exe" "$artifact" "$expected_status" <<'PYRETENTION' >&2 || true
+import filecmp
+import hashlib
+import pathlib
+import re
+import sys
+work, leg, exe, artifact, expected_status = sys.argv[1:]
+work, exe, artifact = pathlib.Path(work), pathlib.Path(exe), pathlib.Path(artifact)
+for path in (exe, artifact, work / (leg + ".out"), work / (leg + ".err"),
+             work / (leg + ".status"), work / "expected.out"):
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(65536), b""): digest.update(chunk)
+    print(f"copy-landing diagnostic {path.name}: bytes={path.stat().st_size} sha256={digest.hexdigest()}")
+print("copy-landing diagnostic stdout_matches=" +
+      str(filecmp.cmp(work / (leg + ".out"), work / "expected.out", shallow=False)))
+print("copy-landing diagnostic expected_status=" + expected_status +
+      " actual_status=" + (work / (leg + ".status")).read_text().strip())
+report = work / (leg + ".err")
+with report.open("rb") as stream:
+    prefix = stream.read(8192)
+    stream.seek(max(0, report.stat().st_size - 8192))
+    suffix = stream.read(8192)
+print("copy-landing diagnostic sanitizer prefix=" + repr(prefix))
+if report.stat().st_size > len(prefix):
+    print("copy-landing diagnostic sanitizer suffix=" + repr(suffix))
+if artifact.suffix == ".c":
+    pattern = re.escape(artifact.name.encode()) + rb":(\d+)"
+    rows = sorted({int(row) for row in re.findall(pattern, prefix + suffix) if int(row) > 0})[:8]
+    selected = {line for row in rows for line in range(max(1, row - 2), row + 3)}
+    with artifact.open("r", encoding="utf-8", errors="replace") as text:
+        for line, value in enumerate(text, 1):
+            if line in selected:
+                print(f"copy-landing diagnostic generated C:{line}: {value[:512].rstrip()}")
+            if selected and line >= max(selected): break
+PYRETENTION
+        # Export the separately verified source MIR only for this failing fixture.
+        # It is a diagnostic oracle, not proof of the emitted packed carrier.
+        if (cd "$ROOT_DIR" && timeout 20 "$DRIVER" --emit-mir-json-verified "$source_path" \
+                -o "$WORK_REL/$name.failure.mir.json") >"$WORK_DIR/$name.failure.mir.log" 2>&1; then
+            python3 - "$WORK_DIR/$name.failure.mir.json" <<'PYOWNER' >&2 || true
+import hashlib
+import json
+import pathlib
+import sys
+path = pathlib.Path(sys.argv[1])
+if path.stat().st_size > 2 * 1024 * 1024:
+    print(f"copy-landing diagnostic MIR too large for bounded detail: {path.stat().st_size}")
+    raise SystemExit(0)
+data = path.read_bytes()
+print(f"copy-landing diagnostic MIR bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()}")
+document = json.loads(data)
+def capture_graphs(row):
+    result = {}
+    for key, graph in row.items():
+        if key.endswith("_graph") and isinstance(graph, dict):
+            nodes = graph.get("nodes", [])
+            result[key] = {"root": graph.get("root"), "node_count": len(nodes), "nodes": nodes[:24]}
+    return result
+details = []
+for routine in document.get("routines", []):
+    record = {key: routine.get(key) for key in ("name", "source_syntax_id", "return_type", "params", "parameters",
+              "collection_ownership_facts", "call_handoff")}
+    record["blocks"] = []
+    for block in routine.get("blocks", []):
+        item = {key: value for key, value in block.items() if key != "instructions" and not key.endswith("_graph")}
+        item.update(capture_graphs(block))
+        item["instructions"] = []
+        for row in block.get("instructions", []):
+            instruction = {key: row.get(key) for key in ("kind", "arg0", "result", "expr0", "uses",
+                           "collection_ownership_receipt", "collection_cleanup", "runtime_call_abi")}
+            instruction.update(capture_graphs(row))
+            item["instructions"].append(instruction)
+        record["blocks"].append(item)
+    details.append(record)
+print("copy-landing diagnostic MIR ownership and exits=" + json.dumps(details, ensure_ascii=True)[:16384])
+PYOWNER
+        else
+            printf 'copy-landing diagnostic MIR export unavailable\n' >&2
+            head -c 4096 "$WORK_DIR/$name.failure.mir.log" >&2
+        fi
+        fail "$leg leak '$leak' differs from the listed '$expected_leak'"
+    fi
 }
 
 check_leg() {
@@ -112,7 +201,7 @@ for row in "${CASES[@]}"; do
         -D_POSIX_C_SOURCE=200809L -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread \
         "$WORK_DIR/$name-default.c" -o "$WORK_DIR/$name-default-c.exe" -lm >"$WORK_DIR/$name-default-c.cc" 2>&1 ||
         { cat "$WORK_DIR/$name-default-c.cc" >&2; fail "default C artifact for $name did not compile"; }
-    run_sanitized "$name-default-c" "$WORK_DIR/$name-default-c.exe" "$c_leak"
+    run_sanitized "$name-default-c" "$WORK_DIR/$name-default-c.exe" "$c_leak" "$status" "$source"
     check_leg "$name-default-c" "$status"
     llvm_status=0
     (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" \
@@ -124,7 +213,7 @@ for row in "${CASES[@]}"; do
     "$CLANG" -g -O0 -fsanitize=address -x ir "$WORK_DIR/$name-default.asan.ll" -x none "$runtime_object" \
         -pthread -lm -o "$WORK_DIR/$name-default-llvm.exe" >"$WORK_DIR/$name-default-llvm.cc" 2>&1 ||
         { cat "$WORK_DIR/$name-default-llvm.cc" >&2; fail "default LLVM artifact for $name did not compile"; }
-    run_sanitized "$name-default-llvm" "$WORK_DIR/$name-default-llvm.exe" "$llvm_leak"
+    run_sanitized "$name-default-llvm" "$WORK_DIR/$name-default-llvm.exe" "$llvm_leak" "$status" "$source"
     check_leg "$name-default-llvm" "$status"
     llvm_runs=$((llvm_runs + 1))
 done

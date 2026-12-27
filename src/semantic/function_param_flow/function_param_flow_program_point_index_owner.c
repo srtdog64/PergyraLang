@@ -212,7 +212,7 @@ bool function_param_flow_program_point_index_read_sealed(
         at >= store->program_point_index_count)
         return false;
     FunctionParamFlowProgramPointIndex *index =
-        &store->program_point_indexes[at];
+        store->program_point_indexes[at];
     FunctionParamFlowIndexClaims *claims = index->claims;
     bool header_current = index->function_decl == function_decl &&
         index->function_id == function_id &&
@@ -314,7 +314,7 @@ static bool function_param_flow_program_point_hash_rebuild(
     size_t *slots = calloc(capacity, sizeof(*slots));
     if (slots == NULL) return false;
     for (size_t i = 0; i < store->program_point_index_count; i++) {
-        uint32_t id = store->program_point_indexes[i].function_id;
+        uint32_t id = store->program_point_indexes[i]->function_id;
         if (id == 0) {
             free(slots);
             return false;
@@ -324,7 +324,7 @@ static bool function_param_flow_program_point_hash_rebuild(
         while (slots[slot] != 0) {
             size_t existing = slots[slot] - 1;
             if (existing >= store->program_point_index_count ||
-                store->program_point_indexes[existing].function_id == id) {
+                store->program_point_indexes[existing]->function_id == id) {
                 free(slots);
                 return false;
             }
@@ -343,7 +343,7 @@ void function_param_flow_program_point_hash_append(
     FunctionParamFlowSummaryStore *store, size_t ordinal)
 {
     if (store == NULL || ordinal >= store->program_point_index_count ||
-        store->program_point_indexes[ordinal].function_id == 0) {
+        store->program_point_indexes[ordinal]->function_id == 0) {
         function_param_flow_program_point_hash_disable(store);
         return;
     }
@@ -356,7 +356,7 @@ void function_param_flow_program_point_hash_append(
             function_param_flow_program_point_hash_disable(store);
         return;
     }
-    uint32_t id = store->program_point_indexes[ordinal].function_id;
+    uint32_t id = store->program_point_indexes[ordinal]->function_id;
     size_t slot = function_param_flow_program_point_hash_slot(id,
         store->program_point_index_hash_capacity);
     while (store->program_point_index_hash[slot] != 0)
@@ -382,7 +382,7 @@ function_param_flow_program_point_index_find(
         while (store->program_point_index_hash[slot] != 0) {
             size_t ordinal = store->program_point_index_hash[slot] - 1;
             if (ordinal >= store->program_point_index_count) break;
-            if (store->program_point_indexes[ordinal].function_id == function_id)
+            if (store->program_point_indexes[ordinal]->function_id == function_id)
                 return ordinal;
             slot = (slot + 1) &
                 (store->program_point_index_hash_capacity - 1);
@@ -390,7 +390,7 @@ function_param_flow_program_point_index_find(
         if (store->program_point_index_hash[slot] == 0) return SIZE_MAX;
     }
     for (size_t i = 0; i < store->program_point_index_count; i++) {
-        if (store->program_point_indexes[i].function_id == function_id)
+        if (store->program_point_indexes[i]->function_id == function_id)
             return i;
     }
     return SIZE_MAX;

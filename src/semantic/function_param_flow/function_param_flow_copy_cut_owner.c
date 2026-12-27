@@ -42,7 +42,7 @@ static bool cut_frame(CopyCut *cut, ASTNode *routine, size_t input,
         ast_node_stable_id(routine));
     if (at == SIZE_MAX) return false;
     FunctionParamFlowProgramPointIndex *index =
-        &cut->store->program_point_indexes[at];
+        cut->store->program_point_indexes[at];
     FunctionParamFlowBackingFact *fact = index->backing_frames != NULL &&
         input < index->backing_frame_count ? index->backing_frames[input] : NULL;
     FuncParam *formal = ast_func_param(routine, input);

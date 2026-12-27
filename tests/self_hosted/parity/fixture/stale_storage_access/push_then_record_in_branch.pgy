@@ -1,0 +1,9 @@
+// prints 3|3
+struct Bag { count: Int; held: Array<Int>; }
+func Add(inout rows: Array<Int>, value: Int) -> Void { ArrayPush(rows, value); }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    Add(rows, 5);
+    if ArrayLength(rows) == 3 { var bag: Bag = Bag(3, rows); Log(ArrayLength(bag.held)); }
+    Log(ArrayLength(rows));
+}

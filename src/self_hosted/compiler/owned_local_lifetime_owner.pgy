@@ -356,8 +356,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     // `shared_parts`: locals more than one record or call result holds.
     var owned_rebinds: Array<Int> = []; var shared_parts: Array<Bool> = [];
     while ArrayLength(shared_parts) < ArrayLength(definitions) { ArrayPush(shared_parts, false); }
+    let fresh_cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
+    let stale: Array<Bool> = DirectMirOwnedGrownStale(plan, holders, fresh_cuts, result_parameter_ordinals, preserving);
     DirectMirOwnedLocalAggregateHandoffs(plan, graph_definitions, definitions, blocked, result_recipes,
-        result_parameter_ordinals, moved_formals, owned_rebinds, shared_parts, transferred, local_recipes, release);
+        result_parameter_ordinals, moved_formals, stale, owned_rebinds, shared_parts, transferred, local_recipes, release);
     DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
     let lent_beside_inout: Array<Bool> = DirectMirOwnedLocalsLentBesideInout(plan, preserving);
     local_row = 0;
@@ -423,7 +425,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
         plan, transferred, definitions, blocked, text_storage, members.operations, modes, result_modes, release);
     let held_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
-        plan, holders, fresh_returns, members.operations, result_parameter_ordinals, preserving, contextual_exits,
+        plan, holders, fresh_cuts, members.operations, stale, contextual_exits,
         modes, local_recipes, transferred);
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedMovedFieldExitsAdd(plan, moved_fields, moved_exits, modes, held_exits);
     let displaced: Array<Int> = DirectMirOwnedDisplacedRecipes(plan, modes, local_recipes,

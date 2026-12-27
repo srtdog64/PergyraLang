@@ -89,9 +89,9 @@ static FunctionParamFlowIndexClaims *permanent_claims(SemanticContext *ctx, cons
     FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
     FunctionParamFlowProgramPointIndex *found = NULL;
     if (store == NULL || store->failed || !publication_routine_header_current(ctx, decl)) return NULL;
-    for (size_t i = 0; i < store->program_point_index_count; i++) if (store->program_point_indexes[i].function_decl == decl) {
+    for (size_t i = 0; i < store->program_point_index_count; i++) if (store->program_point_indexes[i]->function_decl == decl) {
         if (found != NULL) return NULL;
-        found = &store->program_point_indexes[i];
+        found = store->program_point_indexes[i];
     }
     return found != NULL && function_param_flow_index_claims_current(ctx, found) ? found->claims : NULL;
 }

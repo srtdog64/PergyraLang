@@ -458,8 +458,10 @@ void semantic_param_publication_destroy(SemanticContext *ctx)
 void function_param_flow_program_point_indexes_destroy(FunctionParamFlowSummaryStore *store)
 {
     if (store == NULL) return;
-    for (size_t i = 0; i < store->program_point_index_count; i++)
-        function_param_flow_program_point_index_destroy(&store->program_point_indexes[i]);
+    for (size_t i = 0; i < store->program_point_index_count; i++) {
+        function_param_flow_program_point_index_destroy(store->program_point_indexes[i]);
+        free(store->program_point_indexes[i]);
+    }
     free(store->program_point_indexes);
     free(store->program_point_index_hash);
     store->program_point_indexes = NULL;
@@ -603,7 +605,7 @@ function_param_flow_summary_store_destroy(SemanticContext *ctx)
     free(store->hash);
     free(store->admitted_no_store_indexes);
     free(store->closure_reads);
-    free(store->field_verdicts);
+    function_param_flow_field_verdicts_destroy(store);
     free(store);
     ctx->function_param_flow_summaries = NULL;
 }

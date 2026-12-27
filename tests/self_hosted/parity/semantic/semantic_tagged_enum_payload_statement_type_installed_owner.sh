@@ -88,9 +88,20 @@ set -e
 [[ ! -e "$WORK_DIR/rejected-public$suffix" &&
     ! -e "$WORK_DIR/rejected-native$suffix" ]] ||
     fail "invalid payload ordinal published an artifact"
-grep -Fq 'missing semantic statement result type' \
-    "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err" ||
+if ! grep -Fq 'missing semantic statement result type' \
+    "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err"; then
+    printf '[%s] rejection diagnostic mismatch: public_rc=%s native_rc=%s\n' \
+        "$LABEL" "$public_rc" "$native_rc" >&2
+    for stream in rejected-public.out rejected-public.err \
+        rejected-native.out rejected-native.err; do
+        printf '[%s] %s: %s bytes (first 16384 follow)\n' \
+            "$LABEL" "$stream" \
+            "$(wc -c <"$WORK_DIR/$stream")" >&2
+        head -c 16384 "$WORK_DIR/$stream" >&2
+        printf '\n[%s] end %s\n' "$LABEL" "$stream" >&2
+    done
     fail "installed rejection escaped the statement type consumer"
+fi
 grep -Fq 'Unknown enum payload field' \
     "$WORK_DIR/rejected-native.out" "$WORK_DIR/rejected-native.err" ||
     fail "native oracle no longer rejects the invalid ordinal"

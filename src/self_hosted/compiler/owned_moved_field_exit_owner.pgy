@@ -26,9 +26,9 @@ func DirectMirOwnedMovedFieldGraphs(ref plan: DirectMirScalarCfgGraphPlan, ref d
             while ArrayLength(recipes) < ArrayLength(definitions) { ArrayPush(recipes, -1); ArrayPush(transferred, false); }
         }
         if local_row >= 0 && (return_clones[graph] || definitions[local_row] < 0 || DirectMirOwnedLocalStorageTakenTwice(
-                plan, definitions, result_parameter_ordinals, recipes, transferred,
+                plan, definitions, result_parameter_ordinals, recipes, transferred, transferred, false,
                 plan.program.expressions.graph_roots[plan.program.operation_expression_rows[definitions[local_row]]],
-                definitions[local_row], 0) != 0) { local_row = -1; }
+                definitions[local_row], 0) != DirectMirOwnedStorageTakeClear()) { local_row = -1; }
         if local_row >= 0 { returned[graph] = local_row; }
         ArrayPush(moved, local_row);
         graph = graph + 1;
@@ -79,7 +79,7 @@ func DirectMirOwnedMovedFieldExitsSettle(ref plan: DirectMirScalarCfgGraphPlan, 
             DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals,
                 plan.program.expressions.graph_roots[graph], unproved, 0);
             // Another holder of this storage must not release it either.
-            DirectMirOwnedHolderLink(holders, moved[graph], DirectMirOwnedHolderReturn(plan), -1, false, block);
+            DirectMirOwnedHolderLink(holders, moved[graph], DirectMirOwnedHolderReturn(plan), -1, false, block, -1);
         }
         block = block + 1;
     }

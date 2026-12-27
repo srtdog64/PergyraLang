@@ -142,13 +142,13 @@ for row in "${ROWS[@]}"; do
             "$WORK_DIR/$name-native-$be.out" "$native_status")"
         case "$expect" in
             run) [[ "$outcome" == equal ]] ||
-                fail "$name default-$be: $outcome, expected to run equal to native" ;;
+                { head -c 16384 "$ROOT_DIR/$WORK_REL/$name-default-$be.exe.log" >&2; printf '\n' >&2; fail "$name default-$be: $outcome, expected to run equal to native"; } ;;
             run-c) [[ "$be" != c || "$outcome" == equal ]] ||
-                fail "$name default-c: $outcome, expected to run equal to native" ;;
+                { head -c 16384 "$ROOT_DIR/$WORK_REL/$name-default-$be.exe.log" >&2; printf '\n' >&2; fail "$name default-c: $outcome, expected to run equal to native"; } ;;
             run-llvm) [[ "$be" != llvm || "$outcome" == equal ]] ||
-                fail "$name default-llvm: $outcome, expected to run equal to native" ;;
+                { head -c 16384 "$ROOT_DIR/$WORK_REL/$name-default-$be.exe.log" >&2; printf '\n' >&2; fail "$name default-llvm: $outcome, expected to run equal to native"; } ;;
             refuse:*) [[ "$outcome" == "refused:${expect#refuse:}" ]] ||
-                fail "$name default-$be: $outcome, expected refused:${expect#refuse:}" ;;
+                { head -c 16384 "$ROOT_DIR/$WORK_REL/$name-default-$be.exe.log" >&2; printf '\n' >&2; fail "$name default-$be: $outcome, expected refused:${expect#refuse:}"; } ;;
             later) ;;
             *) fail "unknown expectation $expect" ;;
         esac

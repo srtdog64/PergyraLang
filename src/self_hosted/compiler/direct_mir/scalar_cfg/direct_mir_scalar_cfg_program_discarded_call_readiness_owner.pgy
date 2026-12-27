@@ -1,10 +1,10 @@
 // Admits discarded calls whose side effect is the statement's observable result.
 import "../scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_transform_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_checked_int_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_task_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_channel_expression_kind_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_compiler_artifact_expression_readiness_owner.pgy";
 
 func DirectMirScalarCfgProgramDiscardedCallExpressionReady(
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -31,9 +31,9 @@ func DirectMirScalarCfgProgramDiscardedCallExpressionReady(
     if expressions.node_kinds[root] == DirectMirScalarProgramExprTaskCancel() {
         return DirectMirScalarProgramTaskCallNodeReady(expressions, root);
     }
+    let artifact_ready: Option<Bool> = DirectMirScalarProgramCompilerArtifactExpressionNodeReady(expressions, root, true);
+    if IsSome(artifact_ready) { return UnwrapOption(artifact_ready); }
     return expressions.node_types[root] == "Void" ||
         DirectMirScalarProgramChannelEffectKind(expressions.node_kinds[root]) ||
-        expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall() ||
-        expressions.node_kinds[root] ==
-            DirectMirScalarProgramExprCompilerArtifactWrite();
+        expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall();
 }

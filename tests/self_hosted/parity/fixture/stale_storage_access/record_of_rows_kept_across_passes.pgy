@@ -1,0 +1,14 @@
+// prints 5
+struct Bag { count: Int; held: Array<Int>; }
+func Count(rows: Array<Int>) -> Int { return ArrayLength(rows); }
+func Main() -> Void {
+    var rows: Array<Int> = [];
+    var pass: Int = 0;
+    var last: Bag = Bag(0, []);
+    while pass < 5 {
+        ArrayPush(rows, pass);
+        if pass == 1 { last = Bag(pass, rows); }
+        pass = pass + 1;
+    }
+    Log(Count(rows));
+}

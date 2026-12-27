@@ -30,7 +30,7 @@ static bool rows_frame_settled(const FunctionParamFlowBackingFact *frame)
 static bool rows_shape_refresh(FunctionParamFlowSummaryStore *store, size_t ordinal,
     size_t *version, bool *settled)
 {
-    FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+    FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[ordinal];
     FunctionParamFlowRowsShape *shape = &index->rows_shape;
     size_t formals = index->param_count;
     if (!shape->known) {
@@ -94,7 +94,7 @@ static bool rows_memo_same_nodes(ASTNode *const *a, size_t a_count, ASTNode *con
 bool function_param_flow_rows_memo_matches(const FunctionParamFlowSummaryStore *store, size_t ordinal,
     const FunctionParamFlowRowsMemo *reached)
 {
-    const FunctionParamFlowRowsMemo *memo = &store->program_point_indexes[ordinal].rows_memo;
+    const FunctionParamFlowRowsMemo *memo = &store->program_point_indexes[ordinal]->rows_memo;
     return memo->passed &&
         rows_memo_same_nodes(memo->callees, memo->callee_count, reached->callees, reached->callee_count) &&
         rows_memo_same_nodes(memo->no_store_routines, memo->no_store_count,
@@ -121,23 +121,23 @@ bool function_param_flow_rows_memo_current(FunctionParamFlowSummaryStore *store,
     /* A memo is kept only for a settled shape, and any change of the shape,
      * its settledness included, changes its version. */
     if (store->failed || ordinal >= store->program_point_index_count ||
-        !store->program_point_indexes[ordinal].rows_memo.passed ||
+        !store->program_point_indexes[ordinal]->rows_memo.passed ||
         !rows_shape_refresh(store, ordinal, &version, &settled) ||
-        version != store->program_point_indexes[ordinal].rows_memo.version) return false;
+        version != store->program_point_indexes[ordinal]->rows_memo.version) return false;
     /* Indexes may move while the repeated checks run; reacquire by ordinal. */
-    for (size_t n = 0; n < store->program_point_indexes[ordinal].rows_memo.no_store_count; n++)
+    for (size_t n = 0; n < store->program_point_indexes[ordinal]->rows_memo.no_store_count; n++)
         if (!function_param_flow_no_store_graph(store,
-                store->program_point_indexes[ordinal].rows_memo.no_store_routines[n])) return false;
-    for (size_t c = 0; c < store->program_point_indexes[ordinal].rows_memo.receiver_count; c++)
+                store->program_point_indexes[ordinal]->rows_memo.no_store_routines[n])) return false;
+    for (size_t c = 0; c < store->program_point_indexes[ordinal]->rows_memo.receiver_count; c++)
         if (function_param_flow_receiver_readonly_current(store,
-                store->program_point_indexes[ordinal].rows_memo.receiver_calls[c], false) == NULL) return false;
+                store->program_point_indexes[ordinal]->rows_memo.receiver_calls[c], false) == NULL) return false;
     return !store->failed;
 }
 
 void function_param_flow_rows_memo_record(FunctionParamFlowSummaryStore *store, size_t ordinal,
     FunctionParamFlowRowsMemo *reached, bool passed)
 {
-    FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+    FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[ordinal];
     FunctionParamFlowRowsMemo *memo = &index->rows_memo;
     rows_memo_clear(memo);
     size_t version = 0;

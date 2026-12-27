@@ -157,3 +157,9 @@ needs a private carrier, canonical join and verified consumption without
 broadening raw external MIR authority. The original frozen DRV-2,
 current-source ownership, the general corpus and fixed-point CI must
 ultimately be satisfied on the same published revision.
+
+## Future performance work
+
+See [single-authority caching and measured hot paths](single_authority_cache_and_hot_path_roadmap.md)
+for the proposed owner-scoped reuse, invalidation, correctness gates, and benchmark plan.
+This does not change the V1 closure criteria.

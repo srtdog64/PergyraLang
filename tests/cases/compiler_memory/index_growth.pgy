@@ -1,0 +1,25 @@
+// The checker holds one routine's program point index while it builds the
+// index of a ninth routine; `Main` only gives the program an entry.
+struct Bag { n: Int; xs: Array<Int>; name: String; }
+func MakeRows(n: Int) -> Array<Int> { var xs: Array<Int> = []; return xs; }
+func MakeBag(n: Int) -> Bag { return Bag(n, MakeRows(n), "b"); }
+func Weigh(bag: Bag) -> Int { return 1; }
+func Grow(xs: Array<Int>, v: Int) -> Array<Int> { var ys: Array<Int> = [1]; return ys; }
+func NameOf(bag: Bag) -> String { return bag.name; }
+func RowsOf(bag: Bag) -> Array<Int> { return Clone(bag.xs); }
+func With(bag: Bag, xs: Array<Int>) -> Bag { return Bag(bag.n + 1, xs, bag.name); }
+func Work(a: String, b: String) -> Array<Bag> {
+    var text: String = b;
+    return [Bag(9, [1], "lit"), MakeBag(7)];
+}
+func Run(n: Int) -> Int {
+    var total: Int = n;
+    var bag: Bag = With(Bag(n, [1], "q"), [1]);
+    var first: String = "t";
+    var name: String = NameOf(bag);
+    var back: Array<Bag> = Work(first, name);
+    total = total + Weigh(bag);
+    total = total + StringLength(name);
+    return total;
+}
+func Main() -> Void { Log(Run(1)); }

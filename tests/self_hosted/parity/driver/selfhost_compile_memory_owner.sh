@@ -56,5 +56,13 @@ case "$source_peak" in ''|*[!0-9]*) fail "source-to-C peak RSS was not measured"
     }
 "$PYTHON" "$BOUNDARY" --validate-receipt "$WORK/source-mir.receipt.json"
 "$PYTHON" "$BOUNDARY" --validate-receipt "$WORK/source-mir-c.receipt.json"
-cmp "$WORK/source-c.c" "$WORK/source-mir.c" || fail "source-to-C and MIR-to-C bytes differ"
+if ! cmp "$WORK/source-c.c" "$WORK/source-mir.c"; then
+    for output in "$WORK/source-c.c" "$WORK/source-mir.c"; do
+        echo "[selfhost-compile-memory] output bytes=$(wc -c <"$output")"
+        sha256sum "$output"
+        echo "[selfhost-compile-memory] first 256 bytes ($output):"
+        od -An -tx1 -v -N256 "$output"
+    done >&2
+    fail "source-to-C and MIR-to-C bytes differ"
+fi
 echo "[selfhost-compile-memory] PASS: semantic MIR consumer ${peak}KiB <=800MiB; complete MIR-lower source-to-C ${source_peak}KiB <=8GiB; source/MIR C bytes equal; evidence=$REL"

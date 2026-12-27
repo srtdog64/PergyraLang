@@ -287,8 +287,16 @@ done
     2>"$WORK/native-source.c.err"
 cmp -s "$WORK/direct-source.c" "$WORK/public-source.c" ||
     fail "public source C differs from the installed driver"
-grep -Fq 'OverrideTarget_Name(OverrideTarget *self)' "$WORK/direct-source.c" ||
+if ! grep -Fq 'OverrideTarget_Name(OverrideTarget *self)' "$WORK/direct-source.c"; then
+    for artifact in direct-source.c direct-mir.c native-source.c; do
+        printf '[%s] %s (%s bytes) receiver signature candidates:\n' \
+            "$LABEL" "$artifact" "$(wc -c <"$WORK/$artifact")" >&2
+        grep -E '^(static )?.*(pgy_scalar_routine_[0-9]+\(|OverrideTarget_Name\(|OverrideSurface_Name\()' \
+            "$WORK/$artifact" | head -c 8192 >&2 || true
+        printf '\n[%s] end %s\n' "$LABEL" "$artifact" >&2
+    done
     fail "source C lost the implicit subject receiver"
+fi
 grep -Fq 'OverrideSurface_Name(void *_pgy_raw_self)' \
     "$WORK/direct-source.c" || fail "source C lost the erased role receiver"
 

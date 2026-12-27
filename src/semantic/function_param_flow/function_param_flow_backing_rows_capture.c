@@ -169,8 +169,8 @@ bool rows_capture_index(FunctionParamFlowSummaryStore *store, RowsCaptureIndexes
         if (entry != 0) reused = seen->positions[entry - 1];
     }
     if (reused != SIZE_MAX && reused < store->program_point_index_count &&
-        store->program_point_indexes[reused].function_decl == decl) {
-        *index = &store->program_point_indexes[reused];
+        store->program_point_indexes[reused]->function_decl == decl) {
+        *index = store->program_point_indexes[reused];
         return true;
     }
     if (!function_param_flow_program_point_index_read_sealed(
@@ -191,7 +191,7 @@ bool rows_capture_index(FunctionParamFlowSummaryStore *store, RowsCaptureIndexes
         seen->capacity = next;
     }
     seen->decls[seen->count] = decl;
-    seen->positions[seen->count++] = (size_t)(*index - store->program_point_indexes);
+    seen->positions[seen->count++] = (*index)->ordinal;
     /* A later entry for the same declaration replaces a stale earlier one. */
     if (rows_capture_seen_reserve(seen))
         seen->slots[rows_capture_seen_slot(seen, decl)] = seen->count;

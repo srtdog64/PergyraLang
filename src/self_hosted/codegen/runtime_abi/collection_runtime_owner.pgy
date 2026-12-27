@@ -375,6 +375,10 @@ func CollectionRuntimeCArrayLongTypeBlock() -> String {
     return Concat("typedef struct { int64_t *data; long long len; long long cap; } ", Concat(CompilerAbiLayoutArrayLongCValueType(), ";\n"));
 }
 
+func CollectionRuntimeCArrayLongGetBlock() -> String {
+    return CollectionRuntimeCGuardedGet("int64_t", CollectionRuntimeCGetFn(7), CompilerAbiLayoutArrayLongCValueType());
+}
+
 func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Bool,
                                   uses_array_map: Bool, uses_array_filter: Bool) -> String {
     let int_array_type: String = CompilerAbiLayoutArrayIntCValueType();
@@ -415,7 +419,7 @@ func CollectionRuntimeCArrayBlock(uses_array_sort: Bool, uses_array_reverse: Boo
     }
     block = Concat(block, Concat("static ", Concat(long_array_type, Concat(" ", Concat(CollectionRuntimeCNewFn(7), Concat("(void) { ", Concat(long_array_type, " a; a.data = NULL; a.len = 0; a.cap = 0; return a; }\n")))))));
     block = Concat(block, CollectionRuntimeCArrayPushBlock(long_array_type, "int64_t", CollectionRuntimeCPushFn(7), "v"));
-    block = Concat(block, CollectionRuntimeCGuardedGet("int64_t", CollectionRuntimeCGetFn(7), long_array_type));
+    block = Concat(block, CollectionRuntimeCArrayLongGetBlock());
     block = Concat(block, CollectionRuntimeCGuardedSet(CollectionRuntimeCSetFn(7), long_array_type, "int64_t"));
     block = Concat(block, Concat("static int32_t ", Concat(CollectionRuntimeCLenFn(7), Concat("(", Concat(long_array_type, " a) { return (int32_t)a.len; }\n")))));
     block = Concat(block, Concat("static int64_t ", Concat(CollectionRuntimeCPopFn(7), Concat("(", Concat(long_array_type, " *a) { return a->len > 0 ? a->data[--a->len] : 0; }\n\n")))));

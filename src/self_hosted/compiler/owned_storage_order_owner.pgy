@@ -1,0 +1,103 @@
+// When one place of a routine runs against another. A position is an
+// operation row, or a row after every operation for what a block evaluates
+// at its end; -1 names no position.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+
+struct DirectMirOwnedOrder {
+    // Per operation: its block.
+    var blocks: Array<Int>;
+    // Per expression graph: the position that evaluates it, or -1.
+    var graphs: Array<Int>;
+    var seen: Array<Int>;
+    var walk: Int;
+}
+
+func DirectMirOwnedOrderFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedOrder {
+    var order: DirectMirOwnedOrder = DirectMirOwnedOrder([], [], [], 0);
+    var row: Int = 0;
+    while row < ArrayLength(plan.operation_kinds) { ArrayPush(order.blocks, -1); row = row + 1; }
+    row = 0;
+    while row < ArrayLength(plan.program.expressions.graph_roots) { ArrayPush(order.graphs, -1); row = row + 1; }
+    var block: Int = 0;
+    while block < ArrayLength(plan.block_operation_starts) {
+        ArrayPush(order.seen, 0);
+        row = plan.block_operation_starts[block];
+        let end: Int = row + plan.block_operation_counts[block];
+        while row < end {
+            ArraySet(order.blocks, row, block);
+            DirectMirOwnedOrderGraph(order, plan.program.operation_expression_rows[row], row);
+            DirectMirOwnedOrderGraph(order, plan.program.operation_secondary_expression_rows[row], row);
+            row = row + 1;
+        }
+        let last: Int = ArrayLength(plan.operation_kinds) + block;
+        DirectMirOwnedOrderGraph(order, plan.program.block_condition_expression_rows[block], last);
+        DirectMirOwnedOrderGraph(order, plan.program.block_return_expression_rows[block], last);
+        block = block + 1;
+    }
+    return order;
+}
+
+func DirectMirOwnedOrderGraph(inout order: DirectMirOwnedOrder, graph: Int, position: Int) -> Void {
+    if graph >= 0 && graph < ArrayLength(order.graphs) { ArraySet(order.graphs, graph, position); }
+}
+
+func DirectMirOwnedOrderBlock(ref order: DirectMirOwnedOrder, position: Int) -> Int {
+    if position >= ArrayLength(order.blocks) { return position - ArrayLength(order.blocks); }
+    return order.blocks[position];
+}
+
+// Whether one of `stops` runs in `block` after `from` and before `to`.
+func DirectMirOwnedOrderStops(ref order: DirectMirOwnedOrder, ref stops: Array<Int>, block: Int, from: Int, to: Int) -> Bool {
+    for stop in stops {
+        if stop > from && stop < to && DirectMirOwnedOrderBlock(order, stop) == block { return true; }
+    }
+    return false;
+}
+
+// Whether some path runs `to` after `from` and none of `stops` in between.
+func DirectMirOwnedOrderReaches(ref plan: DirectMirScalarCfgGraphPlan, inout order: DirectMirOwnedOrder,
+    from: Int, to: Int, ref stops: Array<Int>) -> Bool {
+    let past: Int = ArrayLength(order.blocks) + ArrayLength(order.seen);
+    let home: Int = DirectMirOwnedOrderBlock(order, from);
+    let sought: Int = DirectMirOwnedOrderBlock(order, to);
+    if home == sought && to > from && !DirectMirOwnedOrderStops(order, stops, home, from, to) { return true; }
+    if DirectMirOwnedOrderStops(order, stops, home, from, past) { return false; }
+    order.walk = order.walk + 1;
+    var pending: Array<Int> = [plan.block_succ_true[home], plan.block_succ_false[home]];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        let block: Int = pending[row];
+        row = row + 1;
+        if block < 0 || order.seen[block] == order.walk { continue; }
+        ArraySet(order.seen, block, order.walk);
+        if block == sought && !DirectMirOwnedOrderStops(order, stops, block, -1, to) { return true; }
+        if DirectMirOwnedOrderStops(order, stops, block, -1, past) { continue; }
+        ArrayPush(pending, plan.block_succ_true[block]); ArrayPush(pending, plan.block_succ_false[block]);
+    }
+    return false;
+}
+
+// Whether every path from `start` to the end of the routine runs one of
+// `stops` first.
+func DirectMirOwnedOrderAlwaysMeets(ref plan: DirectMirScalarCfgGraphPlan, inout order: DirectMirOwnedOrder,
+    start: Int, ref stops: Array<Int>) -> Bool {
+    let home: Int = DirectMirOwnedOrderBlock(order, start);
+    order.walk = order.walk + 1;
+    for stop in stops {
+        let met: Int = DirectMirOwnedOrderBlock(order, stop);
+        if met == home && stop > start { return true; }
+        ArraySet(order.seen, met, order.walk);
+    }
+    var pending: Array<Int> = [home];
+    var row: Int = 0;
+    while row < ArrayLength(pending) {
+        let block: Int = pending[row];
+        row = row + 1;
+        let on_true: Int = plan.block_succ_true[block];
+        let on_false: Int = plan.block_succ_false[block];
+        if on_true < 0 && on_false < 0 { return false; }
+        if on_true >= 0 && order.seen[on_true] != order.walk { ArraySet(order.seen, on_true, order.walk); ArrayPush(pending, on_true); }
+        if on_false >= 0 && order.seen[on_false] != order.walk { ArraySet(order.seen, on_false, order.walk); ArrayPush(pending, on_false); }
+    }
+    return true;
+}
