@@ -13,16 +13,20 @@ bool semantic_indexed_string_prepare_private_push(SemanticContext *ctx, const AS
             (r->dependency->type != AST_CALL ||
              !semantic_param_publication_checked_call(ctx, r->dependency)))))
         return false;
+    /* A program whose routines take no Array reaches this proof first. */
+    FunctionParamFlowSummaryStore *flow = function_param_flow_store_get(
+        &(SlotFunctionLookup){ctx, ctx->program_root});
+    if (flow == NULL) return false;
     uint32_t prepared_source = UINT32_MAX;
     /* Only this unprepared receipt may materialize; its answer grants nothing here. */
     if (r->named && !r->landed_value_copy &&
         !function_param_flow_string_result_source_prepare(
-            ctx, r->dependency, &prepared_source) && ctx->function_param_flow_summaries->failed) return false;
+            ctx, r->dependency, &prepared_source) && flow->failed) return false;
     if (r->named && !r->landed_value_copy &&
         function_param_flow_declared_result_frame_current(
-            ctx->function_param_flow_summaries, (ASTNode *)r->dependency, NULL) == NULL) return false;
+            flow, (ASTNode *)r->dependency, NULL) == NULL) return false;
     FunctionParamFlowProgramPointIndex *caller_index = NULL;
-    if (!function_param_flow_program_point_index_build(ctx->function_param_flow_summaries,
+    if (!function_param_flow_program_point_index_build(flow,
             (ASTNode *)r->caller, &caller_index) || caller_index == NULL) return false;
     uint32_t kind = 0, receiver = 0, source = 0;
     if (!ast_call_semantic_collection_effect(call, &kind, &receiver, &source) ||
