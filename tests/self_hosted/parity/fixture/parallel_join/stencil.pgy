@@ -1,0 +1,7 @@
+// prints 0|10|7|9|0
+func Main() -> Void {
+    let a: Array<Int> = [5, 1, 4, 2, 3];
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 1..4) { out[i] = a[i - 1] + a[i] + a[i + 1]; }
+    for v in out { Log(v); }
+}

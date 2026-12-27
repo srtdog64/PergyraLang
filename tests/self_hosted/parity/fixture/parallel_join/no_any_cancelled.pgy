@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func IsCancelled() -> Int { return 3; }
+func Main() -> Void {
+    var xs: Array<Int> = [6];
+    let w: Int = parallel (x in xs) join with any { give x; };
+    Log(w); Log(IsCancelled());
+}

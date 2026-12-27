@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Work(a: Int) -> Void { }
+func Main() -> Void {
+    parallel (i in 0..3) { Work(i); }
+    Parallel_Each(0, 1, 2L);
+}

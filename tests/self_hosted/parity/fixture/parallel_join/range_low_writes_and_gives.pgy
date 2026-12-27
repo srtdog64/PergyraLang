@@ -1,0 +1,12 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let r: Int = parallel (i in 1..5) join with sum {
+        out[i] = i * 2;
+        give out[i];
+    };
+    Log(r);
+    for v in out {
+        Log(v);
+    }
+}

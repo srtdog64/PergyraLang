@@ -1,0 +1,5 @@
+// prints 18
+func Main() -> Void {
+    let r: Int = parallel (i in 3..7) join with sum { give i; };
+    Log(r);
+}

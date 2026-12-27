@@ -1,0 +1,8 @@
+// prints start
+// stops class=out-of-bounds
+func Main() -> Void {
+    Log("start");
+    var out: Array<Int> = [0, 0];
+    parallel (i in 0..5) { out[i] = i; }
+    Log(out[0]);
+}

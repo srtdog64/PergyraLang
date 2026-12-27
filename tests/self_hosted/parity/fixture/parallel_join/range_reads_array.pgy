@@ -1,0 +1,8 @@
+// prints 3
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let r: Int = parallel (i in 1..4) join with sum {
+        give xs[i] - xs[i - 1];
+    };
+    Log(r);
+}

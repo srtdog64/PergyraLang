@@ -9,6 +9,7 @@
 import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_signature_owner.pgy";
 import "direct_mir_scalar_cfg_program_parallel_run_identity_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_each_block_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
 import "../../../codegen/runtime_abi/task_call_runtime_owner.pgy";
 
@@ -16,7 +17,7 @@ func DirectMirScalarCfgProgramParallelArms(ref plan: DirectMirScalarCfgGraphPlan
     var arms: Array<Int> = [];
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
-        if DirectMirScalarCfgParallelArmRoutine(plan, routine) { ArrayPush(arms, routine); }
+        if DirectMirScalarCfgParallelArmRoutine(plan, routine) && !DirectMirScalarCfgParallelItemRoutine(plan, routine) { ArrayPush(arms, routine); }
         routine = routine + 1;
     }
     return arms;
@@ -56,7 +57,8 @@ func DirectMirScalarCfgProgramCParallelBlock(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>
 ) -> String {
     let arms: Array<Int> = DirectMirScalarCfgProgramParallelArms(plan);
-    if ArrayLength(arms) == 0 { return ""; }
+    let joins: String = DirectMirScalarCfgProgramCParallelEachBlock(plan, int_c_type, array_string_projection);
+    if ArrayLength(arms) == 0 { return joins; }
     var output: String = "static void pgy_parallel_blocks(size_t count, const " + CompilerAbiLayoutLongCValueType() + " *blocks) {\n";
     output = output + "    PgyTaskHandle *handles = (PgyTaskHandle *)pgy_task_storage(count * sizeof(PgyTaskHandle));\n";
     output = output + "    for (size_t i = 0; i < count; i++) {\n        void *block = (void *)(intptr_t)blocks[i];\n";
@@ -64,7 +66,7 @@ func DirectMirScalarCfgProgramCParallelBlock(
     output = output + "        if (handles[i].task == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"parallel task spawn failed\"); }\n    }\n";
     output = output + "    for (size_t i = 0; i < count; i++) { (void)" + TaskRuntimeCJoinFunction() + "(handles[i]); }\n    free(handles);\n}\n";
     for arm in arms { output = output + DirectMirScalarCfgProgramCParallelArm(plan, arm, int_c_type, array_string_projection); }
-    return output;
+    return output + joins;
 }
 
 func DirectMirScalarCfgProgramLlvmParallelArm(ref plan: DirectMirScalarCfgGraphPlan, arm: Int) -> String {
@@ -116,7 +118,8 @@ func DirectMirScalarCfgProgramLlvmParallelRun(count: Int, result: String) -> Str
 
 func DirectMirScalarCfgProgramLlvmParallelBlock(ref plan: DirectMirScalarCfgGraphPlan) -> String {
     let arms: Array<Int> = DirectMirScalarCfgProgramParallelArms(plan);
-    if ArrayLength(arms) == 0 { return ""; }
+    let joins: String = DirectMirScalarCfgProgramLlvmParallelEachBlock(plan);
+    if ArrayLength(arms) == 0 { return joins; }
     let result: String = DirectMirScalarProgramLlvmType(CompilerAbiLayoutLongTypeName());
     var output: String = "@.pgy.parallel.spawn.reason = private unnamed_addr constant [27 x i8] c\"parallel task spawn failed\\00\", align 1\n";
     for arm in arms { output = output + DirectMirScalarCfgProgramLlvmParallelArm(plan, arm); }
@@ -134,5 +137,5 @@ func DirectMirScalarCfgProgramLlvmParallelBlock(ref plan: DirectMirScalarCfgGrap
         }
         node = node + 1;
     }
-    return output;
+    return output + joins;
 }

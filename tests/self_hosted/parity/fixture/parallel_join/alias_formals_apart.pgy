@@ -1,0 +1,13 @@
+// prints 5|8
+func Mix(inout w: Array<Int>, ref r: Array<Int>) -> Void {
+    parallel (i in 0..4) {
+        w[i] = r[0] + i;
+    }
+}
+func Main() -> Void {
+    var a: Array<Int> = [1, 2, 3, 4];
+    let b: Array<Int> = [5, 6, 7, 8];
+    Mix(a, b);
+    Log(a[0]);
+    Log(a[3]);
+}

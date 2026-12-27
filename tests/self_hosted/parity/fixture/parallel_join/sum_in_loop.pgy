@@ -1,0 +1,12 @@
+// prints 2850
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var t: Int = 0;
+    for k in 0..20 {
+        let r: Int = parallel (x in xs) join with sum {
+            give x * k;
+        };
+        t = t + r;
+    }
+    Log(t);
+}

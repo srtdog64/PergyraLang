@@ -1,0 +1,10 @@
+// prints 10|20|30|40|50
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let ys: Array<Int> = parallel (x in xs) join with all {
+        give x * 10;
+    };
+    for v in ys {
+        Log(v);
+    }
+}

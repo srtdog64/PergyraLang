@@ -1,0 +1,17 @@
+// prints 0|1|2|3|4
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) {
+        var j: Int = 0;
+        while true {
+            if j == i {
+                break;
+            }
+            j = j + 1;
+        }
+        out[i] = j;
+    }
+    for v in out {
+        Log(v);
+    }
+}

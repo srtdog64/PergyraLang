@@ -1,0 +1,7 @@
+// prints 0|11|22|33|44
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) { out[i] = i; }
+    parallel (i in 0..5) { out[i] = out[i] * 10 + out[i]; }
+    for v in out { Log(v); }
+}

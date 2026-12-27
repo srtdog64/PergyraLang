@@ -1,0 +1,12 @@
+// prints 3|6|9|12|15
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 0..5) {
+        for j in 0..3 {
+            out[i] = out[i] + j + i;
+        }
+    }
+    for v in out {
+        Log(v);
+    }
+}

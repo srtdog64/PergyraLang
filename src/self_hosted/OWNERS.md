@@ -270,6 +270,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/parser/parallel_join_header_owner.pgy` -- the parallel
   join header (`(x in xs)`, `(i in lo..hi)`, `join with MODE`) for the
   statement and expression forms.
+- `src/self_hosted/parser/parallel_join_rows_owner.pgy` -- the tree rows of a
+  parallel join: its header, its body and its `give`, for both of its forms.
 - `src/self_hosted/parser/stmt_uncovered_surface_owner.pgy` -- statement
   forms native parses and this parser refuses at their word: `select`,
   `pin` blocks and `give`.
@@ -967,6 +969,19 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   definitions (push, statement call, match), shares its source instead.
   A local declared at or after the use holds only copies made there or
   later, so it is no reader of the old storage.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_caller_storage_owner.pgy`
+  -- storage more than one binding names: a `ref` or `inout` formal, whose
+  storage the caller reads again, and each holder of a copy. A move of such
+  a holder stays a copy site, so a later write is followed to the source.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_handed_storage_owner.pgy`
+  -- copy sites of values the classification does not follow: member and
+  element stores, Some and Array literals, element reads, and calls whose
+  result shares an argument's storage. An `inout` output that takes such
+  storage gets its Clone at the store.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_before_write_owner.pgy`
+  -- the Clones a write needs: copies of the written storage that a later
+  read still sees, selected before a statement or an in-place call changes
+  it. A copy whose holder nothing follows refuses the write.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_consumption_owner.pgy`
   -- last-use proof for a consumed place: no later statement that runs after
   the use reads overlapping storage. The destination family and the fields
@@ -1603,6 +1618,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/hir/parallel_surface_lowering_owner.pgy` -- each arm of a
   `parallel` block as a function of its own, and the block as the one call
   that runs them.
+- `src/self_hosted/hir/parallel_join_text_owner.pgy` -- the words of a parallel
+  join in the tree text: its modes, its header and the `Give:` row.
+- `src/self_hosted/hir/parallel_join_capture_owner.pgy` -- which joins the front
+  end can write as calls, and what the body of one takes from around it.
+- `src/self_hosted/hir/parallel_join_lowering_owner.pgy` -- the body of a join
+  as a function run for each index, and the fold of what its runs give.
 - `src/self_hosted/parser/stmt_channel_owner.pgy` -- the tree rows of `ch <- v;`
   and `<-ch;`.
 - `src/self_hosted/hir/ast_text_inventory_owner.pgy` -- compact AST text line
@@ -2572,6 +2593,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   type spelling facts, including nominal struct type, empty parameter-list
   spelling, and the canonical borrowed-String-view direct-pass query.
 - `src/self_hosted/codegen/runtime_abi/collection_runtime_owner.pgy` -- self-host C collection runtime symbol facts.
+- `src/self_hosted/codegen/runtime_abi/parallel_chunk_runtime_owner.pgy` -- the
+  runtime functions that split a range into chunks and start them.
 - `src/self_hosted/codegen/runtime_abi/slice_runtime_owner.pgy` -- canonical
   self-host C `Slice<T>` view and `SliceCopy` runtime ABI projection. It owns
   borrowed range shape and copy symbols, not semantic builtin admission.
@@ -3855,6 +3878,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_block_owner.pgy`
   -- the start and run function of each arm, and the function that starts the
   arms and waits for them.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_operand_owner.pgy`
+  -- the routines the parallel calls start, and the operands of a call.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_each_identity_owner.pgy`
+  -- the proof that the runs of a join write places of their own.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_parallel_each_block_owner.pgy`
+  -- the emitted text that runs an item for each index of a range and waits.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_formals_owner.pgy`
   -- the declaration and name of each formal of an emitted routine.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_c_routine_formals_owner.pgy`

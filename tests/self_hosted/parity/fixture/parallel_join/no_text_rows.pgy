@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    let xs: Array<String> = ["a", "b"];
+    let ch: Channel<Int> = Channel(4);
+    parallel (x in xs) { ch <- StringLength(x); }
+    Log(ChannelLength(ch));
+}

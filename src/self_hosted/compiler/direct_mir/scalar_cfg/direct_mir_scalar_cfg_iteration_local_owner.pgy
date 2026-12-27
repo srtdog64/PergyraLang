@@ -118,10 +118,10 @@ func DirectMirScalarCfgIterationLocalsReady(
     while row < ArrayLength(local_names) {
         if local_ref_kinds[row] == DirectMirScalarCfgLocalRefIteration() {
             let fact: DirectMirScalarCfgRangeIterationFact =
-                DirectMirScalarCfgRangeFactAtLoopSyntaxId(
-                    facts, local_ref_syntax_ids[row]
+                DirectMirScalarCfgRangeFactAtLocalRow(
+                    facts, row, local_ref_syntax_ids[row], false
                 );
-            if !fact.valid || fact.local_row != row ||
+            if !fact.valid ||
                 (local_ref_value_ids[row] != "" &&
                  local_ref_value_ids[row] !=
                     DirectMirScalarCfgRangeExpectedLocalRef(fact)) {
@@ -137,12 +137,10 @@ func DirectMirScalarCfgIterationLocalsReady(
     if count != DirectMirScalarCfgRangeFactCount(facts) { return false; }
     row = 0;
     while row < DirectMirScalarCfgRangeFactCount(facts) {
-        let fact: DirectMirScalarCfgRangeIterationFact =
-            DirectMirScalarCfgRangeFactAt(facts, row);
-        let local_binding: Int = DirectMirScalarCfgIterationLocalRow(
-            local_ref_kinds, local_ref_syntax_ids, fact.loop_syntax_id
-        );
-        if local_binding < 0 || fact.local_row != local_binding { return false; }
+        let local_binding: Int = facts.local_rows[row];
+        if local_binding < 0 || local_binding >= ArrayLength(local_ref_kinds) ||
+            local_ref_kinds[local_binding] != DirectMirScalarCfgLocalRefIteration() ||
+            local_ref_syntax_ids[local_binding] != facts.loop_syntax_ids[row] { return false; }
         row = row + 1;
     }
     return true;

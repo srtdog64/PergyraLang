@@ -1,0 +1,12 @@
+// prints 2|4|6
+func Twice(ref rows: Array<Int>) -> Array<Int> {
+    var out: Array<Int> = [];
+    for v in rows { ArrayPush(out, 0); }
+    parallel (i in 0..ArrayLength(rows)) { out[i] = rows[i] * 2; }
+    return out;
+}
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3];
+    let ys: Array<Int> = Twice(xs);
+    for v in ys { Log(v); }
+}

@@ -301,7 +301,7 @@ done
 # a `case:NAME` row reads tests/cases/backend_compare/NAME/main.pgy.
 NATIVE_ONLY_STATEMENT_CODE="statement_native_pipeline_only"
 NATIVE_ONLY_STATEMENT_CASES=(
-    "parallel_join_stmt|3|- surface: parallel block"
+    "parallel_join_stmt|8|- surface: parallel block"
     "parallel_enum_write|6|- surface: parallel block"
     "parallel_inferred_let|3|- surface: parallel block"
 )

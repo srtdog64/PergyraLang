@@ -1,0 +1,8 @@
+// prints 0
+func Main() -> Void {
+    var a: Array<Int> = [];
+    for k in 0..4 { ArrayPush(a, k); }
+    let b = a;
+    parallel (i in 0..4) { a[i] = b[0] + i; }
+    Log(a[0]);
+}

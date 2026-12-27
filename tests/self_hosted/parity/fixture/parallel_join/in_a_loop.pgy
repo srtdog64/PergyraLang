@@ -1,0 +1,12 @@
+// prints 1225|1225|1225|1225|1225
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    for round in 0..50 {
+        parallel (i in 0..5) {
+            out[i] = out[i] + round;
+        }
+    }
+    for v in out {
+        Log(v);
+    }
+}

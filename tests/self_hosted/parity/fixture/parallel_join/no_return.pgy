@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var out: Array<Int> = [0, 0];
+    parallel (i in 0..2) { if i == 1 { return; } out[i] = 1; }
+    Log(out[0]);
+}

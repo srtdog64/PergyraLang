@@ -18,8 +18,9 @@
 # - Neighbours that share nothing still compile and run on both legs.
 # - A member store of a scalar names no storage, so the scalar local is not
 #   another holder of the grown record (direct LLVM used to refuse it). A
-#   member store of an Array local is, and direct LLVM still refuses growing
-#   it, as it refuses two function_param_flow_summary invalid programs.
+#   member store of an Array local is one, and copies the Array where the
+#   local is read after the growth.
+# - Direct LLVM refuses two function_param_flow_summary invalid programs.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -231,6 +232,7 @@ func Main() -> Int {
     return 0;
 }
 EOF
+printf '9' >"$WORK_DIR/array_member_store_grown.expected"
 CASES="$ROOT_DIR/tests/cases/function_param_flow_summary"
 cp "$CASES/owned_param_field_store_ref_return_invalid.pgy" "$WORK_DIR/field_store_ref_return.pgy"
 cp "$CASES/local_copy_other_side_passed_to_reader_of_changed_rows_invalid.pgy" "$WORK_DIR/copy_other_side_changed.pgy"
@@ -400,8 +402,9 @@ run neighbours llvm
 run map_read_first c
 run scalar_member_store c
 run scalar_member_store llvm
-refuse array_member_store_grown --emit-llvm ll "$DIRECT"
+run array_member_store_grown c
+run array_member_store_grown llvm
 refuse field_store_ref_return --emit-llvm ll "$DIRECT"
 refuse copy_other_side_changed --emit-llvm ll "$DIRECT"
 
-echo "[$LABEL] PASS landed=3+3+2 refused=13+2 admitted=2x2+1 evidence=$WORK_REL"
+echo "[$LABEL] PASS landed=3+3+2 refused=12+2 admitted=3x2+1 evidence=$WORK_REL"

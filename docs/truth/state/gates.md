@@ -1,12 +1,13 @@
 # Gates
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-26 KST. Exact published revision, workflow and main push status are in [main](main.md).
+Checked 2026-12-27 KST. Exact published revision, workflow and main push status are in [main](main.md).
 
 | Gate | Observed result |
 |---|---|
 | Latest integration | See [published jobs](main.md) and the [local receipts](../evidence/2026-12-26_ownership_review.md#reproduction). On `fe1169f82` the four calibrated scopes passed 315 exact self-host runs. The three algorithm negatives produced all 21 required compile-only refusals. |
 | Installed root on `fe1169f82` | [C and LLVM test builds](../evidence/2026-12-26_compiler_scale.md#executable-drivers) matched the reference outputs and passed the focused cases. Default `llc` timed out. The [projection probe](../evidence/2026-12-26_compiler_scale.md#node-projection) passed its original limit locally. |
+| `parallel … join` on the general routes, and records that keep a caller's Array | On `41de78aa5`: codegen bootstrap (146,223 lines) and the full driver bootstrap (599,234 lines) at `gen2 == gen3`, zone sync, the preparation contract, the seed-step targets and the core shard passed. The self-host shard passed on `47007573c` after one expected refusal reason changed, and one gates step that ran out of time passed alone. Sweep of 2,746 programs against the join commits alone: 3 on C and 1 on LLVM changed, all towards native. The Platform driver shard fails on `nested_if_in_loop`, as it does on `9b218b26d`. [Run](../evidence/2026-12-26_parallel_join_and_caller_storage.md#integration) |
 | Channels and `parallel` blocks on the general routes | On `dd8683aeb`: codegen bootstrap (138,654 lines) and the full driver bootstrap (563,930 lines) at `gen2 == gen3`, zone sync, the preparation contract, the seed-step targets, the core, self-host and gates shards and the Platform driver shard passed. Sweep of 2,746 programs: 41 of the natively admitted ones went from refused to equal on C and on LLVM, none was lost. [Run](../evidence/2026-12-24_channels_and_parallel.md#integration) |
 | Static text, map loans and changes in a routine with a `defer` on the general routes | On `57598a885`: codegen bootstrap (136,567 lines) and the full driver bootstrap (555,549 lines) at `gen2 == gen3`, zone sync, the preparation contract, the seed-step targets, the core, self-host and gates shards and the Platform driver shard passed. Sweep of 2,746 programs: 8 on C and 6 on LLVM went from refused to equal, none was lost. [Run](../evidence/2026-12-24_static_text_and_loans.md#integration) |
 | Tagged fields, array bounds, `match` guards, slot shorthand and `pin` on the general routes | On `2d296c23c`: codegen bootstrap (136,102 lines) and the full driver bootstrap (488,635 lines) at `gen2 == gen3`, zone sync, the preparation contract, the seed-step targets, the core, self-host and gates shards and the Platform driver shard passed. Sweep of 2,746 programs: 36 on C and 55 on LLVM went from refused to equal, none was lost. [Run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration) |
@@ -41,12 +42,11 @@ Checked 2026-12-26 KST. Exact published revision, workflow and main push status 
 | Revised Rocq cost audit | Local 9.3.0 kernel gate passed the 92-proof corpus. The clone, unpack and flag cost statements introduce zero assumptions ([run](../evidence/2026-12-02_record_member_binding_and_lifetime.md)) |
 | SoT registry | The edge gate passed on `fe1169f82`. 80 authorities, 147 derived carriers, 67 CLOSED, 11 BRIDGE, 2 ACTIVE. [Registry](../../semantics/sot_owner_spine_registry.md) |
 | Scalar Array retirement and carried copies | Installed C and LLVM gates and ASan/LSan passed. A private call outside the registered module was refused. [Run](../evidence/2026-12-03_registered_scalar_array_retirement.md) |
-| Assignment-time field retirement | Installed C and LLVM execute both equal-result branches and nested forwarding under ASan/LSan. Omitting the state update leaks. [Run](../evidence/2026-12-03_inout_field_retirement.md) |
-| Bool Array pop and guarded field retirement | Candidate C and LLVM runtime parity, ASan/LSan on the focused controls, and refusal of malformed receiver evidence. [Run](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
+| Assignment-time and guarded field retirement, Bool Array pop | C and LLVM run both equal-result branches, nested forwarding and the Bool pop under ASan/LSan; omitting the state update leaks, and malformed receiver evidence is refused. [Fields](../evidence/2026-12-03_inout_field_retirement.md), [pop](../evidence/2026-12-03_scalar_array_pop_guarded_retirement.md) |
 | Full fixed DRV-2 MIR | On `fe1169f82` both targets emitted and passed GCC syntax or LLVM verification. [Replay measurements](measurements.md) and [separate source requests](../evidence/2026-12-26_compiler_scale.md#direct-source-requests). |
 | Owned String writeback | Re-entered array definitions ran on installed C and LLVM. Each target freed all 59 allocations under ASan/LSan and refused absent append and pop receipts. [Run](../evidence/2026-12-03_inout_loop_reentry_gates.md) |
 | Gates outside push CI | Seven gates that no push job runs fail with the same message on a clean `535f7d1c8` and on `101942109`, among them `mir_json_parity.sh` (`missing_return`) and four match owners. [List](../evidence/2026-12-09_general_route_record_walks_and_binding_local_refs.md#gates-outside-push-ci) |
-| Generality | The [default-route sweep](measurements.md#default-route-parity) is historical. There is no refreshed full corpus for the reviewed code. |
+| Generality | The [default-route sweep](measurements.md#default-route-parity) covers 2,746 programs at `41de78aa5`. |
 
 Optional record-value-result fixture `ValidationSession` still fails
 `immutable_field_write` on both baseline and rebind candidates before

@@ -1,4 +1,4 @@
-// C and LLVM text of one spawn, await, Cancel or parallel run inside an
+// C and LLVM text of one spawn, await, Cancel, parallel run or join inside an
 // expression. The functions these calls name are emitted once per program (../scalar_cfg/direct_mir_scalar_cfg_program_task_block_owner.pgy).
 import "direct_mir_scalar_program_task_call_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
@@ -11,7 +11,7 @@ func DirectMirScalarProgramCTaskCallValue(
     if !DirectMirScalarProgramTaskCallKind(kind) { return None; }
     let function: String = TaskRuntimeCFunction(DirectMirScalarProgramTaskCallOperation(kind));
     if kind == DirectMirScalarProgramExprTaskCancel() { return Some(function + "(" + left + ")"); }
-    if kind != DirectMirScalarProgramExprTaskSpawn() && kind != DirectMirScalarProgramExprParallelRun() {
+    if kind != DirectMirScalarProgramExprTaskSpawn() && !DirectMirScalarProgramParallelStartKind(kind) {
         var c_type: String = CompilerAbiLayoutStringCValueType();
         let type_name: String = expressions.node_types[node];
         if type_name == CompilerAbiLayoutIntTypeName() { c_type = CompilerAbiLayoutIntCValueType(); }
@@ -24,6 +24,8 @@ func DirectMirScalarProgramCTaskCallValue(
     var output: String = "pgy_task_start_${ToString(expressions.node_callable_rows[node])}(";
     if kind == DirectMirScalarProgramExprParallelRun() {
         output = "pgy_parallel_blocks(${ToString(ArrayLength(arguments))}, (const " + CompilerAbiLayoutLongCValueType() + "[]){"; }
+    if kind == DirectMirScalarProgramExprParallelEach() { output = "pgy_parallel_each("; }
+    if kind == DirectMirScalarProgramExprParallelFirst() { output = "pgy_parallel_first("; }
     var ordinal: Int = 0;
     while ordinal < ArrayLength(arguments) {
         if ordinal > 0 { output = output + ", "; }
@@ -42,7 +44,7 @@ func DirectMirScalarProgramLlvmTaskCallAt(
     if kind == DirectMirScalarProgramExprTaskCancel() {
         return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call zeroext i1 @" + TaskRuntimeCallSymbolAt(2) + "({ ptr } " + left + ")\n", result);
     }
-    if kind != DirectMirScalarProgramExprTaskSpawn() && kind != DirectMirScalarProgramExprParallelRun() {
+    if kind != DirectMirScalarProgramExprTaskSpawn() && !DirectMirScalarProgramParallelStartKind(kind) {
         let taken: String = DirectMirScalarProgramLlvmType(expressions.node_types[node]) + " @pgy.task.take." + expressions.node_types[node];
         return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call " + taken + "({ ptr } " + left + ")\n", result);
     }
@@ -50,12 +52,14 @@ func DirectMirScalarProgramLlvmTaskCallAt(
     if !view.valid || view.count != ArrayLength(arguments) { return DirectMirScalarProgramLlvmStringExpression(true, false, "", ""); }
     var output: String = "  " + result + " = call { ptr } @pgy.task.start.${ToString(expressions.node_callable_rows[node])}(";
     if kind == DirectMirScalarProgramExprParallelRun() { output = "  call void @pgy.parallel.run.${ToString(view.count)}("; }
+    if kind == DirectMirScalarProgramExprParallelEach() { output = "  call void @pgy.parallel.each("; }
+    if kind == DirectMirScalarProgramExprParallelFirst() { output = "  call void @pgy.parallel.first("; }
     var ordinal: Int = 0;
     while ordinal < view.count {
         if ordinal > 0 { output = output + ", "; }
         output = output + DirectMirScalarProgramLlvmType(expressions.node_types[DirectMirScalarProgramArgumentViewAt(expressions, view, ordinal)]) + " " + arguments[ordinal];
         ordinal = ordinal + 1;
     }
-    if kind == DirectMirScalarProgramExprParallelRun() { return DirectMirScalarProgramLlvmStringExpression(true, true, output + ")\n", ""); }
+    if DirectMirScalarProgramParallelStartKind(kind) { return DirectMirScalarProgramLlvmStringExpression(true, true, output + ")\n", ""); }
     return DirectMirScalarProgramLlvmStringExpression(true, true, output + ")\n", result);
 }

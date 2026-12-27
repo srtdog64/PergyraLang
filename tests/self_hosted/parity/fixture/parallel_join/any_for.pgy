@@ -1,0 +1,10 @@
+// prints 4
+func Main() -> Void {
+    var xs: Array<Int> = [3, 3, 3];
+    let w: Int = parallel (x in xs) join with any {
+        var t: Int = 0;
+        for k in 0..10 { t = t + k; }
+        give x + 1;
+    };
+    Log(w);
+}

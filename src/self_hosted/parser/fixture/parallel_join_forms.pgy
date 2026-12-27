@@ -1,6 +1,6 @@
 // The parallel join header: the element and index forms and every join
-// mode. A statement prints its body as one Block under `Parallel:` and an
-// expression stays one leaf; native's tree prints no header.
+// mode. A statement prints its header and its body under it. An expression
+// prints one leaf on its `Let:` row and the join in the rows below.
 
 func Main() -> Void {
     let xs: Array<Int> = [2];

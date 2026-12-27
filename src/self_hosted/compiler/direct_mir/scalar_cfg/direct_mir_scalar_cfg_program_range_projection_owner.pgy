@@ -79,10 +79,7 @@ func DirectMirScalarCfgProgramRangeFactsMergeRoutine(
             shifted_row < DirectMirScalarCfgRangeFactCount(shifted) {
             let prior_id: Int = prior.loop_syntax_ids[prior_row];
             let shifted_id: Int = shifted.loop_syntax_ids[shifted_row];
-            if prior_id == shifted_id {
-                return DirectMirScalarCfgRangeFactSetInvalid();
-            }
-            take_prior = prior_id < shifted_id;
+            take_prior = prior_id <= shifted_id;
         }
         if take_prior {
             merged = DirectMirScalarCfgRangeFactSetAppend(

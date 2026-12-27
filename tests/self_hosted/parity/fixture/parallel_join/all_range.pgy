@@ -1,0 +1,10 @@
+// prints 4|6|8|10
+func Main() -> Void {
+    let k: Int = 2;
+    let ys: Array<Int> = parallel (i in 2..6) join with all {
+        give i * k;
+    };
+    for v in ys {
+        Log(v);
+    }
+}

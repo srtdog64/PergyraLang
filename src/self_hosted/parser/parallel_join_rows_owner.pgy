@@ -1,0 +1,100 @@
+// Self-host parser rows of a parallel join.
+//
+// The statement form `parallel (x in xs) { body }` is one `Parallel:` row with
+// its header and one Block below it. The value form
+// `let r = parallel (x in xs) join with MODE { body give e; };` keeps the leaf
+// `parallel {...}` in its Let row, and the same rows follow one level below
+// that row, with `Give: e` as the last statement of the Block. Native prints
+// both the same way (src/parser/ast_print.c).
+
+import "cursor_owner.pgy";
+import "parallel_join_header_owner.pgy";
+import "source_location_observation_owner.pgy";
+
+// The rows of the join whose header opens at `open`. `gives` admits a `give`
+// as the last statement of the body.
+func ParseParallelJoinRows(
+    content: String, content_extent: Int, open: Int, inout cursor_out: Array<Int>, stmt_indent: Int, gives: Bool,
+    inout expression_graphs: AstExpressionGraphRows, location_context: ParserSourceLocationContext,
+    inout source_locations: Array<ParserSourceLocationObservation>
+) -> String {
+    let header: ParserParallelJoinHeader = ParserParallelJoinHeaderAt(content, content_extent, open);
+    if !header.ok && header.expected == "" {
+        ParseExpressionRefuse(location_context, header.failure, header.at, "parallel_join");
+    }
+    if !header.ok {
+        ParseRefuse(location_context, header.at, "expected_token",
+            "expected", header.expected, "construct", "parallel_join");
+    }
+    ParserExpressionGraphsAppendInto(expression_graphs, TypedAstKindParallelBlockTag(),
+        AstExpressionLaneValue(), header.collection);
+    if header.ranged {
+        ParserExpressionGraphsAppendInto(expression_graphs, TypedAstKindParallelBlockTag(),
+            AstExpressionLaneAuxiliary(), header.range_end);
+    }
+    var rows: Array<String> = [
+        Concat(IndentStr(stmt_indent), Concat("Parallel: ", header.text)),
+        Concat(IndentStr(stmt_indent + 2), "Block:")
+    ];
+    let block_slot: Int = ParserSourceLocationReserve(location_context, header.at, source_locations);
+    ParserSourceLocationCommit(block_slot, TypedAstKindBlockTag(), "", source_locations);
+    var i: Int = header.at + 1;
+    var given: Bool = false;
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        if i >= content_extent {
+            ParseRefuse(location_context, header.at, "block_unclosed",
+                "construct", "block", "source_offset", ToString(header.at));
+        }
+        if ParserByteIsWithin(content, content_extent, i, "}") { break; }
+        // `give` ends the body: a statement behind it is refused at the `give`
+        // it follows, as native refuses it.
+        if gives && !given && MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordGive) {
+            let value_start: Int = LanguageWordEnd(i, LanguageWordId.WordGive);
+            let give_slot: Int = ParserSourceLocationReserve(location_context, i, source_locations);
+            ParserSourceLocationCommit(give_slot, TypedAstKindGiveStmtTag(), "", source_locations);
+            ArraySet(cursor_out, 0, value_start);
+            let value: ParserExpressionFact = ParseExprFactIn(
+                location_context, content, content_extent, value_start, cursor_out);
+            ParserExpressionGraphsAppendInto(
+                expression_graphs, TypedAstKindGiveStmtTag(), AstExpressionLaneAtom(), value);
+            ArrayPush(rows, Concat(IndentStr(stmt_indent + 4), Concat("Give: ", value.text)));
+            let after: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+                ParseStatementTerminatorInWithin(location_context, content, content_extent, cursor_out[0], "statement"));
+            if !ParserByteIsWithin(content, content_extent, after, "}") {
+                ParseRefuse(location_context, i, "give_outside_parallel_join",
+                    "construct", "statement", "source_offset", ToString(i));
+            }
+            given = true;
+            i = after;
+            continue;
+        }
+        ArraySet(cursor_out, 0, i);
+        let statement: String = ParseOneStmtObserved(content, content_extent, i, cursor_out, stmt_indent + 4,
+            expression_graphs, location_context, source_locations);
+        if StringLength(statement) > 0 { ArrayPush(rows, statement); }
+        i = cursor_out[0];
+    }
+    ArraySet(cursor_out, 0, i + 1);
+    return StringJoin(rows, "\n");
+}
+
+// The rows below `let r = parallel (…) …;`, "" for any other value. `value`
+// is the text of the Let's value, which starts at `start`.
+func ParseLetJoinRows(
+    content: String, content_extent: Int, start: Int, value: String, stmt_indent: Int,
+    inout expression_graphs: AstExpressionGraphRows, location_context: ParserSourceLocationContext,
+    inout source_locations: Array<ParserSourceLocationObservation>
+) -> String {
+    if value != "parallel {...}" { return ""; }
+    let head: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
+    if !MatchLanguageWordWithin(content, content_extent, head, LanguageWordId.WordParallel) { return ""; }
+    let open: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent,
+        LanguageWordEnd(head, LanguageWordId.WordParallel));
+    if !ParserByteIsWithin(content, content_extent, open, "(") { return ""; }
+    let slot: Int = ParserSourceLocationReserve(location_context, head, source_locations);
+    ParserSourceLocationCommit(slot, TypedAstKindParallelBlockTag(), "", source_locations);
+    var cursor: Array<Int> = [open];
+    return ParseParallelJoinRows(content, content_extent, open, cursor, stmt_indent + 2, true,
+        expression_graphs, location_context, source_locations);
+}

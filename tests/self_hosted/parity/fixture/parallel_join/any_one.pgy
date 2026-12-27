@@ -1,0 +1,6 @@
+// prints 30
+func Main() -> Void {
+    var xs: Array<Int> = [5];
+    let r: Int = parallel (x in xs) join with any { give x * 6; };
+    Log(r);
+}

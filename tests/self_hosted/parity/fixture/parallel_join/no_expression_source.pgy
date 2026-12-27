@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Make() -> Array<Int> { return [1, 2]; }
+func Main() -> Void {
+    let r: Int = parallel (x in Make()) join with sum { give x; };
+    Log(r);
+}

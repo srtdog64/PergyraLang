@@ -127,6 +127,7 @@ func TypedAstKindPinBlockTag() -> Int { return 107; }
 // a binding holds.
 func TypedAstKindSelectStmtTag() -> Int { return 108; }
 func TypedAstKindChannelRecvStmtTag() -> Int { return 109; }
+func TypedAstKindGiveStmtTag() -> Int { return 110; }
 
 func TypedAstModeCallableAsync() -> Int { return 4; }
 
@@ -152,7 +153,7 @@ func TypedAstKindIsCallableDecl(kind: Int) -> Bool {
 
 func TypedAstKindKnown(kind: Int) -> Bool {
     return kind >= TypedAstKindUnknownTag() &&
-        kind <= TypedAstKindChannelRecvStmtTag();
+        kind <= TypedAstKindGiveStmtTag();
 }
 
 func TypedAstCallStatementKindForCallee(callee: String) -> Int {
@@ -254,14 +255,15 @@ func TypedAstKindTags() -> Array<Int> {
         TypedAstKindUnsafeBlockTag(), TypedAstKindIntentStepPreTag(),
         TypedAstKindIntentStepInvariantTag(), TypedAstKindAsyncBlockTag(),
         TypedAstKindTransactionCompensationTag(), TypedAstKindPinBlockTag(),
-        TypedAstKindSelectStmtTag(), TypedAstKindChannelRecvStmtTag()
+        TypedAstKindSelectStmtTag(), TypedAstKindChannelRecvStmtTag(),
+        TypedAstKindGiveStmtTag()
     ];
     return tags;
 }
 
 func TypedAstKindOwnerReady() -> Bool {
     let tags: Array<Int> = TypedAstKindTags();
-    if ArrayLength(tags) != 109 {
+    if ArrayLength(tags) != 110 {
         return false;
     }
     var i: Int = 0;
@@ -324,6 +326,7 @@ func TypedAstKindOwnerReady() -> Bool {
         TypedAstKindKnown(TypedAstKindPinBlockTag()) &&
         TypedAstKindKnown(TypedAstKindSelectStmtTag()) &&
         TypedAstKindKnown(TypedAstKindChannelRecvStmtTag()) &&
+        TypedAstKindKnown(TypedAstKindGiveStmtTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentModeTag()) &&
         TypedAstKindIsIntentRow(TypedAstKindIntentTerminalFailureTag()) &&
         TypedAstKindIsIntentRow(
@@ -345,7 +348,7 @@ func TypedAstKindOwnerReady() -> Bool {
         !TypedAstKindIsCallableDecl(TypedAstKindActionRequiresTag()) &&
         !TypedAstKindKnown(TypedAstKindUnknownTag() - 1) &&
         !TypedAstKindKnown(
-            TypedAstKindChannelRecvStmtTag() + 1
+            TypedAstKindGiveStmtTag() + 1
         ) &&
         TypedAstKindKnown(TypedAstKindExternBlockTag()) &&
         !TypedAstKindIsCallableDecl(TypedAstKindExternBlockTag()) &&

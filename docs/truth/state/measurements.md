@@ -1,7 +1,7 @@
 # Measurements
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
-Checked 2026-12-26 KST. Each run records its own source and executable.
+Checked 2026-12-27 KST. Each run records its own source and executable.
 [Current source and fixed replay](../evidence/2026-12-26_compiler_scale.md) · [Ownership stress](../evidence/2026-12-26_ownership_review.md#stress-measurements) · [CI](main.md)
 
 ## Fixed DRV-2 (historical source anchors)
@@ -25,15 +25,15 @@ The input before it, `c5cfa16b…`, has separate records for
 
 ## Default-route parity
 
-2,746-program sweep on `dd8683aeb` ([run](../evidence/2026-12-24_channels_and_parallel.md#integration)). The rows on `57598a885` were C 1,615 / 410 / 3 / 83 and LLVM 1,562 / 465 / 1 / 62 ([run](../evidence/2026-12-24_static_text_and_loans.md#integration)). The rows on `2d296c23c` were C 1,607 / 418 / 3 / 81 and LLVM 1,556 / 471 / 1 / 62 ([run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration)).
+2,746-program sweep on `41de78aa5` ([run](../evidence/2026-12-26_parallel_join_and_caller_storage.md#integration)). The rows on `dd8683aeb` were C 1,655 / 370 / 3 / 87 and LLVM 1,602 / 425 / 1 / 66 ([run](../evidence/2026-12-24_channels_and_parallel.md#integration)). The rows on `57598a885` were C 1,615 / 410 / 3 / 83 and LLVM 1,562 / 465 / 1 / 62 ([run](../evidence/2026-12-24_static_text_and_loans.md#integration)). The rows on `2d296c23c` were C 1,607 / 418 / 3 / 81 and LLVM 1,556 / 471 / 1 / 62 ([run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,655 | 370 | 3 | 87 |
-| Default LLVM | 1,602 | 425 | 1 | 66 |
+| Default C | 1,672 | 353 | 3 | 63 |
+| Default LLVM | 1,622 | 403 | 3 | 48 |
 
-In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 755 files, 70,422 lines at `dd8683aeb` (745, 69,536 at `57598a885`; 808, 73,956 at `1c7d88cfc`).
+The other output of `panic_stencil_alias.pgy` is a copy the self-host lands. In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 782 files, 73,083 lines at `47007573c` (755, 70,422 at `dd8683aeb`; 745, 69,536 at `57598a885`; 808, 73,956 at `1c7d88cfc`).
 
 ## Self-host compile
 

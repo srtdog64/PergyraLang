@@ -1,0 +1,10 @@
+// prints n6|3
+func Main() -> Void {
+    var xs: Array<Int> = [6];
+    let w: Int = parallel (x in xs) join with any {
+        let t: String = "n" + ToString(x);
+        Log(t);
+        give 3;
+    };
+    Log(w);
+}

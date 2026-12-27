@@ -1,0 +1,17 @@
+// prints 0|1|4|6
+func Main() -> Void {
+    let ch: Channel<String> = Channel(8);
+    let w: Array<Int> = parallel (i in 0..3) join with all {
+        ch <- "ab";
+        give i * i;
+    };
+    var t: Int = 0;
+    for k in 0..3 {
+        let v: String = <- ch;
+        t = t + StringLength(v);
+    }
+    for v in w {
+        Log(v);
+    }
+    Log(t);
+}

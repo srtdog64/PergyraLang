@@ -1,0 +1,8 @@
+// prints start
+// stops class=arithmetic-overflow
+func Main() -> Void {
+    Log("start");
+    let xs: Array<Int> = [65536, 65536];
+    let total: Int = parallel (x in xs) join with product { give x; };
+    Log(total);
+}

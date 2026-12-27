@@ -1,0 +1,8 @@
+// unproduced statement_native_pipeline_only
+func First(ref r: Array<Int>) -> Int { return r[0]; }
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let n: Array<Int> = [1];
+    parallel (i in 0..5) { out[i] = First(n); }
+    for v in out { Log(v); }
+}

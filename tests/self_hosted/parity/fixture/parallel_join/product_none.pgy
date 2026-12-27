@@ -1,0 +1,5 @@
+// prints 1
+func Main() -> Void {
+    let r: Int = parallel (i in 5..5) join with product { give i; };
+    Log(r);
+}

@@ -1,0 +1,8 @@
+// prints 3|6|9|12|15
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let k: Int = 3;
+    parallel (i in 0..5) join with all { out[i] = xs[i] * k; }
+    for v in out { Log(v); }
+}

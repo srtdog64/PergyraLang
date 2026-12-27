@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    parallel (i in 1..5) { out[i] = out[i - 1]; }
+    for v in out { Log(v); }
+}

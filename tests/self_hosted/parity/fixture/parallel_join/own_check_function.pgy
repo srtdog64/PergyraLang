@@ -1,0 +1,6 @@
+// unproduced statement_native_pipeline_only
+func CheckedAdd(a: Int, b: Int) -> Int { return a - b; }
+func Main() -> Void {
+    let r: Int = parallel (i in 0..3) join with sum { give i; };
+    Log(r);
+}

@@ -1,0 +1,6 @@
+// prints true|false|true
+func Main() -> Void {
+    var seen: Array<Bool> = [false, false, false];
+    parallel (i in 0..3) { seen[i] = i % 2 == 0; }
+    for v in seen { Log(v); }
+}

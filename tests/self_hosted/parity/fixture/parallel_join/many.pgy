@@ -1,0 +1,8 @@
+// prints 29994
+func Main() -> Void {
+    var out: Array<Int> = [];
+    for k in 0..10000 { ArrayPush(out, 0); }
+    parallel (i in 0..10000) { out[i] = i % 7; }
+    var t: Int = 0; for v in out { t = t + v; }
+    Log(t);
+}

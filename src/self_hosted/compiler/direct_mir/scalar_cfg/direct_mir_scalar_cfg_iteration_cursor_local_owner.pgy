@@ -3,6 +3,7 @@
 // source spelling and no LocalRef, keyed by loop id.
 import "direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "direct_mir_scalar_cfg_range_set_owner.pgy";
+import "direct_mir_scalar_cfg_iteration_element_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 
 // The MIR iteration type fact's binding type of loop `loop_id` ("Int" for a
@@ -61,7 +62,7 @@ func DirectMirScalarCfgIterationCursorLocalReady(
     ref local_ref_value_ids: Array<String>, ref local_ref_syntax_ids: Array<Int>
 ) -> Bool {
     let fact: DirectMirScalarCfgRangeIterationFact =
-        DirectMirScalarCfgRangeFactAtLoopSyntaxId(facts, local_ref_syntax_ids[row]);
+        DirectMirScalarCfgRangeFactAtLocalRow(facts, row, local_ref_syntax_ids[row], true);
     return fact.valid && DirectMirScalarCfgRangeWalksCollection(fact) && fact.cursor_local_row == row &&
         local_ref_value_ids[row] == "";
 }

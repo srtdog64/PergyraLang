@@ -276,24 +276,49 @@ native_run "$name"
 for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 
 fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
-sed 's/return answer;/return answer + FirstDistance(distances);/' \
+sed 's/return answer;/return answer + FirstDistance(distances) - position;/' \
     "$fixture" > "$WORK_DIR/$name.retained.pgy"
 sed 's/let distances: Array<Int> = Distances(position, scratch);/let distances: Array<Int> = scratch;/' \
     "$fixture" > "$WORK_DIR/$name.borrowed.pgy"
-for invalid in "$name.retained" "$name.borrowed"; do
-    produce_mir "$invalid" "$WORK_REL/$invalid.pgy"
+# A local read after the append, and one that shares the caller's Array, each
+# give the element a copy of its own. Without that copy the append is refused.
+for shared in "$name.retained" "$name.borrowed"; do
+    produce_mir "$shared" "$WORK_REL/$shared.pgy"
+    "$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$shared.mir.json" \
+        "$WORK_DIR/$shared.uncopied.mir.json" <<'PY'
+import json
+import sys
+
+
+def append(document):
+    routine = next(row for row in document["routines"] if row["name"] == "Lookup")
+    return next(row for block in routine["blocks"] for row in block["instructions"]
+                if (row["expr0"] or "").startswith("ArrayPush(query.proofs, "))
+
+
+with open(sys.argv[1], encoding="utf-8") as moved, open(sys.argv[2], encoding="utf-8") as copied:
+    plain, document = json.load(moved), json.load(copied)
+if "Clone(distances)" not in append(document)["expr0"] or "Clone" in append(plain)["expr0"]:
+    raise SystemExit("the appended element does not hold the one copy")
+for key in ("expr0", "expr0_graph"):
+    append(document)[key] = append(plain)[key]
+with open(sys.argv[3], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
     for backend in c llvm; do
-        output="$WORK_REL/$invalid.$backend"
-        diagnostic="$WORK_DIR/$invalid.$backend.refusal"
+        output="$WORK_REL/$shared.uncopied.$backend"
+        diagnostic="$WORK_DIR/$shared.uncopied.$backend.refusal"
         if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
-            "$WORK_REL/$invalid.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+            "$WORK_REL/$shared.uncopied.mir.json" -o "$output") > "$diagnostic" 2>&1; then
             fail "$backend admitted an append with no independent element"
         fi
-        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $invalid"
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $shared"
         grep -Fq 'record Array append needs an independent element' "$diagnostic" ||
             { cat "$diagnostic" >&2; fail "$backend did not reach the append proof"; }
     done
 done
+native_run "$name.retained" "$WORK_REL/$name.retained.pgy"
+for backend in c llvm; do project_and_run "$name.retained" "$backend" 1; done
 
 name=direct_mir_mixed_array_string_return
 produce_mir "$name"

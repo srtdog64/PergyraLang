@@ -1,0 +1,32 @@
+// Names of the runtime calls that split the indexes of a parallel join over
+// the worker pool. How many chunks there are is the runtime's to decide
+// (src/runtime/pgy_parallel_chunk.h, src/self_hosted/parallel/chunk_policy_owner.pgy).
+// A symbol is the runtime library's export; C reaches the inline function it
+// wraps, whose pool state belongs to the including translation unit.
+
+func ParallelChunkRuntimeSymbolAt(index: Int) -> String {
+    if index == 0 { return "pgy_parallel_chunk_count_export"; }
+    if index == 1 { return "pgy_parallel_chunk_ctxs_alloc_export"; }
+    if index == 2 { return "pgy_parallel_spawn_chunk_at_export"; }
+    return "";
+}
+
+func ParallelChunkRuntimeCFunctionAt(index: Int) -> String {
+    if index == 0 { return "pgy_parallel_chunk_count"; }
+    if index == 1 { return "pgy_parallel_chunk_ctxs_alloc"; }
+    if index == 2 { return "pgy_parallel_spawn_chunk_at"; }
+    return "";
+}
+
+// What a chunk's body receives: the items' address and the indexes
+// [lo, hi) it runs.
+func ParallelChunkRuntimeCContext() -> String { return "PgyParallelChunkCtx"; }
+
+// The failure of a join whose read array shares its elements with a written
+// one.
+func ParallelChunkRuntimeAliasReason() -> String {
+    return "parallel join read-only capture aliases an index-written array";
+}
+// The failure of a join that keeps the first value of no runs.
+func ParallelChunkRuntimeEmptyReason() -> String { return "any-join over an empty parallel fan-out"; }
+func ParallelChunkRuntimeAliasPanicSymbol() -> String { return "pgy_runtime_panic_authority_mismatch_export"; }

@@ -38,6 +38,9 @@ func ParallelSurfaceCarriesChannel() -> Int { return 5; }
 func ParallelSurfaceCarriesSlot() -> Int { return 6; }
 func ParallelSurfaceCarriesSubject() -> Int { return 7; }
 func ParallelSurfaceCarriesZone() -> Int { return 8; }
+// An array of numbers. Only a join takes one: its runs share the elements, and
+// a run writes no element another run touches.
+func ParallelSurfaceCarriesElements() -> Int { return 9; }
 
 // The program's functions and methods, by name: which have an `inout`
 // parameter, which only read what they are given, and which of those take
@@ -110,6 +113,16 @@ func ParallelSurfaceValueType(ref artifact: AstTreeArtifact, ref arena: AstExpre
     return "";
 }
 
+// The type of the binding a value names, or `other` for any other value.
+func ParallelSurfaceNamedType(
+    ref arena: AstExpressionArena, ref scope: ParallelSurfaceScope, root: Int, other: String
+) -> String {
+    if root < 0 || arena.node_kinds[root] != AstExpressionNodeLeaf() { return Concat("", other); }
+    let row: Int = ParallelSurfaceBindingRow(scope, arena.node_texts[root]);
+    if row < 0 { return Concat("", other); }
+    return Concat("", scope.types[row]);
+}
+
 // Adds what the row at `node` binds. A name whose type is not known here is
 // bound without one, so an arm that uses it is not lifted.
 func ParallelSurfaceRowBinds(
@@ -127,6 +140,8 @@ func ParallelSurfaceRowBinds(
         if type_name == "" {
             type_name = ParallelSurfaceValueType(
                 artifact, artifact.expression_graphs.arena, statement.roots[AstExpressionLaneValue()]);
+            type_name = ParallelSurfaceNamedType(artifact.expression_graphs.arena, scope,
+                statement.roots[AstExpressionLaneValue()], type_name);
         }
         ParallelSurfaceBind(scope, name, type_name, artifact.arena.modes[node] != 0, false, column);
     } else if kind == TypedAstKindForStmtTag() {
@@ -256,6 +271,21 @@ func ParallelSurfaceMemberType(ref artifact: AstTreeArtifact, type_name: String,
     return "";
 }
 
+// The type of the elements an array type names, "" for a type that is no array
+// of numbers. The tree labels a type argument: `Array<Int: Int>`.
+func ParallelSurfaceElementType(type_name: String) -> String {
+    if !StartsWith(type_name, "Array<") { return ""; }
+    let colon: Int = StringIndexOf(type_name, ":");
+    if colon < 7 { return ""; }
+    let element: String = Substring(type_name, 6, colon - 6);
+    if !ParallelSurfaceNumberType(element) || type_name != ParallelSurfaceArrayType(element) { return ""; }
+    return element;
+}
+
+func ParallelSurfaceArrayType(element: String) -> String {
+    return Concat("Array<", Concat(element, Concat(": ", Concat(element, ">"))));
+}
+
 // What a parameter of a value type carries to an arm.
 func ParallelSurfaceValueClass(ref artifact: AstTreeArtifact, type_name: String) -> Int {
     if ParallelSurfaceNumberType(type_name) { return ParallelSurfaceCarriesNumber(); }
@@ -279,6 +309,7 @@ func ParallelSurfaceTypeClass(ref artifact: AstTreeArtifact, type_name: String) 
     if value != ParallelSurfaceCarriesNothing() { return value; }
     if StartsWith(type_name, "Channel<") { return ParallelSurfaceCarriesChannel(); }
     if StartsWith(type_name, "Slot<") { return ParallelSurfaceCarriesSlot(); }
+    if ParallelSurfaceElementType(type_name) != "" { return ParallelSurfaceCarriesElements(); }
     let subject_row: Int = ParallelSurfaceTypeRow(artifact, "Subject: ", type_name);
     if subject_row >= 0 && ParallelSurfaceReachBounded(artifact, subject_row, 0) { return ParallelSurfaceCarriesSubject(); }
     let zone_row: Int = ParallelSurfaceTypeRow(artifact, "Zone: ", type_name);
@@ -535,7 +566,8 @@ func ParallelSurfaceLaneCaptures(
             if row >= 0 {
                 if node < root && artifact.expression_graphs.arena.node_kinds[node + 1] == AstExpressionNodeCall() &&
                     artifact.expression_graphs.arena.left_children[node + 1] == node { return false; }
-                let writes: Bool = ParallelSurfaceTypeClass(artifact, scope.types[row]) >= ParallelSurfaceCarriesSubject() &&
+                let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[row]);
+                let writes: Bool = (carried == ParallelSurfaceCarriesSubject() || carried == ParallelSurfaceCarriesZone()) &&
                     ParallelSurfaceSubjectUseWrites(artifact, node, root, scope.types[row], callables);
                 ParallelSurfaceCapture(captures, row, writes);
             }
@@ -582,7 +614,7 @@ func ParallelSurfaceArmCaptures(
             let row: Int = ParallelSurfaceBindingRow(scope, artifact.expression_graphs.arena.node_texts[base]);
             if row >= 0 {
                 let carried: Int = ParallelSurfaceTypeClass(artifact, scope.types[row]);
-                if base != target && carried != ParallelSurfaceCarriesRecord() &&
+                if base != target && carried != ParallelSurfaceCarriesRecord() && carried != ParallelSurfaceCarriesElements() &&
                     carried != ParallelSurfaceCarriesSubject() { return captures; }
                 // A slot is written through its handle, as it is by a call.
                 ParallelSurfaceCapture(captures, row, carried != ParallelSurfaceCarriesSlot());
@@ -613,7 +645,7 @@ func ParallelSurfaceParameterText(
     if carried == ParallelSurfaceCarriesSubject() && written { return declared; }
     if written {
         if !scope.writable[row] || carried == ParallelSurfaceCarriesVariant() ||
-            carried > ParallelSurfaceCarriesRecord() { return ""; }
+            (carried > ParallelSurfaceCarriesRecord() && carried != ParallelSurfaceCarriesElements()) { return ""; }
         return Concat("inout ", declared);
     }
     if carried >= ParallelSurfaceCarriesRecord() { return Concat("ref ", declared); }

@@ -1,0 +1,297 @@
+// C and LLVM text that runs the item of a `Parallel_Each` or `Parallel_First`
+// call for every index of its range and waits.
+//
+// As with an arm, the function under the item's own name only puts the
+// arguments in a block on the heap and returns its address. The join gives the
+// indexes to the worker pool in runs of neighbours; the runtime decides how
+// many runs there are. A run reads the block and calls the item once for each
+// of its indexes, with the index in place of the item's first argument.
+//
+// The item stores back every array it writes when it returns. So each call
+// gets a descriptor of its own for such an array: the elements are shared, the
+// store is not.
+//
+// A `Parallel_First` waits until one run has ended, asks the others to stop
+// and waits for them too. Its block holds a mark that the first run to end
+// sets. Each run writes an array of one zero on its own stack, and only
+// the run that set the mark copies the element out.
+import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
+import "direct_mir_scalar_cfg_program_llvm_signature_owner.pgy";
+import "direct_mir_scalar_cfg_program_parallel_each_identity_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_unwrap_panic_owner.pgy";
+import "../../../codegen/runtime_abi/task_call_runtime_owner.pgy";
+import "../../../codegen/runtime_abi/parallel_chunk_runtime_owner.pgy";
+
+func DirectMirScalarCfgProgramParallelItems(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Int> {
+    var items: Array<Int> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.roles) {
+        if DirectMirScalarCfgParallelItemRoutine(plan, routine) { ArrayPush(items, routine); }
+        routine = routine + 1;
+    }
+    return items;
+}
+
+// Whether the program has a join that keeps the first value.
+func DirectMirScalarCfgProgramParallelFirstReached(ref plan: DirectMirScalarCfgGraphPlan, ref items: Array<Int>) -> Bool {
+    for item in items { if DirectMirScalarCfgParallelFirstRoutine(plan, item) { return true; } }
+    return false;
+}
+
+// An item has one emitted formal for each of its own.
+func DirectMirScalarCfgProgramParallelItemFormalsCheck(ref plan: DirectMirScalarCfgGraphPlan, item: Int, count: Int) -> Void {
+    if count != plan.routines.parameter_counts[item] || count < 1 { Die("parallel item formals do not match its parameters"); }
+}
+
+func DirectMirScalarCfgProgramCParallelItem(
+    ref plan: DirectMirScalarCfgGraphPlan, item: Int, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>
+) -> String {
+    let formals: DirectMirScalarCfgProgramRoutineFormals =
+        DirectMirScalarCfgProgramCFormals(plan, item, int_c_type, array_string_projection);
+    DirectMirScalarCfgProgramParallelItemFormalsCheck(plan, item, ArrayLength(formals.names));
+    let block_type: String = "pgy_parallel_block_${item}";
+    let first: Bool = DirectMirScalarCfgParallelFirstRoutine(plan, item);
+    var head: String = " pgy_parallel_item item;";
+    var set: String = "pgy_parallel_body_${item}";
+    if first { head = " pgy_parallel_choice start;"; set = "{ pgy_parallel_body_${item}, 0 }"; }
+    var publish: String = "";
+    var guard: String = "";
+    let written: Array<Int> = DirectMirScalarCfgParallelItemArrays(plan, item, "value-result");
+    let read: Array<Int> = DirectMirScalarCfgParallelItemArrays(plan, item, "readonly-ref");
+    var fields: String = "";
+    var taken: String = "";
+    var held: String = "";
+    var passed: String = "";
+    var copies: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(formals.names) {
+        fields = fields + " " + formals.declarations[row] + ";";
+        if row > 0 { taken = taken + ", "; passed = passed + ", "; }
+        taken = taken + formals.declarations[row];
+        held = held + ", " + formals.names[row];
+        var value: String = "block->" + formals.names[row];
+        if row == 0 { value = "index"; }
+        for array in written {
+            if array == row {
+                // The declaration is the array's type, " *" and the name.
+                let type_name: String = Substring(formals.declarations[row], 0,
+                    StringLength(formals.declarations[row]) - StringLength(formals.names[row]) - 2);
+                copies = copies + "    " + type_name + " own_${row} = *" + value + ";\n";
+                if first {
+                    copies = copies + "    __typeof__(*own_${row}.data) *shared = own_${row}.data;\n    __typeof__(*own_${row}.data) given = 0;\n    own_${row}.data = &given;\n    own_${row}.length = 1;\n    own_${row}.capacity = 1;\n";
+                    publish = "    int32_t undecided = 0;\n    if (__atomic_compare_exchange_n(&block->start.decided, &undecided, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) { shared[0] = given; }\n";
+                    guard = "    if (" + formals.names[row] + "->length < 1) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OUT_OF_BOUNDS, \"parallel join has no place for its value\"); }\n";
+                }
+                value = "&own_${row}";
+            }
+        }
+        passed = passed + value;
+        row = row + 1;
+    }
+    var output: String = "typedef struct {" + head + fields + " } " + block_type + ";\n";
+    output = output + "static void pgy_parallel_body_${item}(void *raw, " + int_c_type + " index) {\n    " + block_type + " *block = (" + block_type + " *)raw;\n" + copies;
+    output = output + "    (void)" + DirectMirScalarCfgProgramCParallelArmName(item) + "(" + passed + ");\n" + publish + "}\n";
+    output = output + "static " + CompilerAbiLayoutLongCValueType() + " " + DirectMirScalarCfgProgramCRoutineName(item) + "(" + taken + ") {\n" + guard;
+    for target in written {
+        for source in read {
+            output = output + "    if (" + formals.names[target] + "->data != NULL && (const void *)" + formals.names[target] + "->data == (const void *)" + formals.names[source] + "->data) {\n";
+            output = output + "        PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_AUTHORITY_MISMATCH, \"" + ParallelChunkRuntimeAliasReason() + "\");\n    }\n";
+        }
+    }
+    output = output + "    const " + block_type + " block = { " + set + held + " };\n";
+    return output + "    return (" + CompilerAbiLayoutLongCValueType() + ")(intptr_t)memcpy(pgy_task_storage(sizeof(block)), &block, sizeof(block));\n}\n";
+}
+
+// Starts `body` for the runs of indexes the range splits into.
+func DirectMirScalarCfgProgramCParallelStart(int_c_type: String, body: String) -> String {
+    let wide: String = CompilerAbiLayoutLongCValueType();
+    var output: String = "        pgy_parallel_range range = { block, low };\n        size_t indexes = (size_t)((" + wide + ")high - (" + wide + ")low);\n";
+    output = output + "        size_t count = " + ParallelChunkRuntimeCFunctionAt(0) + "(indexes);\n        void *chunks = " + ParallelChunkRuntimeCFunctionAt(1) + "(count);\n";
+    output = output + "        PgyTaskHandle *handles = (PgyTaskHandle *)pgy_task_storage(count * sizeof(PgyTaskHandle));\n        for (size_t at = 0; at < count; at++) {\n";
+    output = output + "            handles[at] = " + ParallelChunkRuntimeCFunctionAt(2) + "(chunks, at, count, " + body + ", &range, sizeof(range), indexes);\n";
+    return output + "            if (handles[at].task == NULL) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \"parallel task spawn failed\"); }\n        }\n";
+}
+
+func DirectMirScalarCfgProgramCParallelFirst(int_c_type: String) -> String {
+    let wide: String = CompilerAbiLayoutLongCValueType();
+    let context: String = ParallelChunkRuntimeCContext();
+    var output: String = "typedef struct { pgy_parallel_item item; int32_t decided; } pgy_parallel_choice;\n";
+    output = output + "static void *pgy_parallel_choices(void *raw) {\n    const " + context + " *chunk = (const " + context + " *)raw;\n";
+    output = output + "    const pgy_parallel_range *range = (const pgy_parallel_range *)(const void *)chunk->ctxs;\n    pgy_parallel_choice *choice = (pgy_parallel_choice *)range->block;\n";
+    output = output + "    for (size_t at = chunk->lo; at < chunk->hi && __atomic_load_n(&choice->decided, __ATOMIC_ACQUIRE) == 0; at++) { choice->item(choice, (" + int_c_type + ")((" + wide + ")range->low + (" + wide + ")at)); }\n    return NULL;\n}\n";
+    output = output + "static void pgy_parallel_first(" + int_c_type + " low, " + int_c_type + " high, " + wide + " made) {\n    void *block = (void *)(intptr_t)made;\n";
+    output = output + "    if (high <= low) { PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_OUT_OF_BOUNDS, \"" + ParallelChunkRuntimeEmptyReason() + "\"); }\n    {\n";
+    output = output + DirectMirScalarCfgProgramCParallelStart(int_c_type, "pgy_parallel_choices");
+    output = output + "        while (__atomic_load_n(&((pgy_parallel_choice *)block)->decided, __ATOMIC_ACQUIRE) == 0) { sched_yield(); }\n";
+    output = output + "        for (size_t at = 0; at < count; at++) { (void)" + TaskRuntimeCFunction(TaskRuntimeCancelOperation()) + "(handles[at]); }\n";
+    return output + "        for (size_t at = 0; at < count; at++) { (void)" + TaskRuntimeCJoinFunction() + "(handles[at]); }\n        free(handles);\n        free(chunks);\n    }\n    free(block);\n}\n";
+}
+
+func DirectMirScalarCfgProgramCParallelEachBlock(
+    ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>
+) -> String {
+    let items: Array<Int> = DirectMirScalarCfgProgramParallelItems(plan);
+    if ArrayLength(items) == 0 { return ""; }
+    let wide: String = CompilerAbiLayoutLongCValueType();
+    var output: String = "typedef void (*pgy_parallel_item)(void *, " + int_c_type + ");\n";
+    output = output + "typedef struct { void *block; " + int_c_type + " low; } pgy_parallel_range;\n";
+    output = output + "static void *pgy_parallel_indexes(void *raw) {\n    const " + ParallelChunkRuntimeCContext() + " *chunk = (const " + ParallelChunkRuntimeCContext() + " *)raw;\n";
+    output = output + "    const pgy_parallel_range *range = (const pgy_parallel_range *)(const void *)chunk->ctxs;\n    pgy_parallel_item item = *(const pgy_parallel_item *)range->block;\n";
+    output = output + "    for (size_t at = chunk->lo; at < chunk->hi; at++) { item(range->block, (" + int_c_type + ")((" + wide + ")range->low + (" + wide + ")at)); }\n    return NULL;\n}\n";
+    output = output + "static void pgy_parallel_each(" + int_c_type + " low, " + int_c_type + " high, " + wide + " made) {\n    void *block = (void *)(intptr_t)made;\n    if (high > low) {\n";
+    output = output + DirectMirScalarCfgProgramCParallelStart(int_c_type, "pgy_parallel_indexes");
+    output = output + "        for (size_t at = 0; at < count; at++) { (void)" + TaskRuntimeCJoinFunction() + "(handles[at]); }\n        free(handles);\n        free(chunks);\n    }\n    free(block);\n}\n";
+    if DirectMirScalarCfgProgramParallelFirstReached(plan, items) { output = output + DirectMirScalarCfgProgramCParallelFirst(int_c_type); }
+    for item in items { output = output + DirectMirScalarCfgProgramCParallelItem(plan, item, int_c_type, array_string_projection); }
+    return output;
+}
+
+// How an array of numbers stores its elements.
+func DirectMirScalarCfgProgramLlvmParallelStored(array_type: String) -> String {
+    if array_type == CompilerAbiLayoutArrayIntTypeName() { return "i32"; }
+    if array_type == CompilerAbiLayoutArrayBoolTypeName() { return "i8"; }
+    if array_type == "Array<Long>" { return "i64"; }
+    if array_type == "Array<Float>" { return "float"; }
+    if array_type == "Array<Double>" { return "double"; }
+    Die("parallel item array has no stored element");
+    return "";
+}
+
+func DirectMirScalarCfgProgramLlvmParallelItem(ref plan: DirectMirScalarCfgGraphPlan, item: Int) -> String {
+    let formals: DirectMirScalarCfgProgramRoutineFormals = DirectMirScalarCfgProgramLlvmFormals(plan, item);
+    DirectMirScalarCfgProgramParallelItemFormalsCheck(plan, item, ArrayLength(formals.names));
+    let block_type: String = "%pgy.parallel.block.${item}";
+    let result: String = DirectMirScalarProgramLlvmType(plan.routines.return_types[item]);
+    let written: Array<Int> = DirectMirScalarCfgParallelItemArrays(plan, item, "value-result");
+    let read: Array<Int> = DirectMirScalarCfgParallelItemArrays(plan, item, "readonly-ref");
+    let first: Bool = DirectMirScalarCfgParallelFirstRoutine(plan, item);
+    var fields: String = "";
+    var head: Int = 1;
+    var publish: String = "";
+    var guard: String = "";
+    if first { fields = ", i32"; head = 2; }
+    var taken: String = "";
+    var passed: String = "";
+    var loads: String = "";
+    var stores: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(formals.names) {
+        let declared: String = Concat("", formals.declarations[row]);
+        let place: String = "  %place${row} = getelementptr inbounds " + block_type + ", ptr %block, i32 0, i32 ${ToString(row + head)}\n";
+        fields = fields + ", " + declared;
+        if row > 0 { taken = taken + ", "; passed = passed + ", "; }
+        taken = taken + declared + " %a${row}";
+        stores = stores + place + "  store " + declared + " %a${row}, ptr %place${row}\n";
+        var value: String = "%a${row}";
+        if row == 0 { value = "%index"; }
+        else { loads = loads + place + "  %a${row} = load " + declared + ", ptr %place${row}\n"; }
+        for array in written {
+            if array == row {
+                let type_name: String = DirectMirScalarProgramLlvmType(
+                    plan.routines.parameter_types[plan.routines.parameter_starts[item] + row]);
+                loads = loads + "  %own${row} = alloca " + type_name + "\n  %array${row} = load " + type_name + ", ptr %a${row}\n  store " + type_name + " %array${row}, ptr %own${row}\n";
+                if first {
+                    let element: String = DirectMirScalarCfgProgramLlvmParallelStored(
+                        plan.routines.parameter_types[plan.routines.parameter_starts[item] + row]);
+                    loads = loads + "  %given = alloca " + element + "\n  %shared = extractvalue " + type_name + " %array${row}, 0\n  store " + element + " zeroinitializer, ptr %given\n";
+                    loads = loads + "  store ptr %given, ptr %own${row}\n  %length.place = getelementptr inbounds " + type_name + ", ptr %own${row}, i32 0, i32 1\n  store i64 1, ptr %length.place\n";
+                    loads = loads + "  %capacity.place = getelementptr inbounds " + type_name + ", ptr %own${row}, i32 0, i32 2\n  store i64 1, ptr %capacity.place\n";
+                    publish = "  %mark = getelementptr inbounds " + block_type + ", ptr %block, i32 0, i32 1\n  %swapped = cmpxchg ptr %mark, i32 0, i32 1 acq_rel acquire\n  %won = extractvalue { i32, i1 } %swapped, 1\n";
+                    publish = publish + "  br i1 %won, label %publish, label %over\npublish:\n  %value = load " + element + ", ptr %given\n  store " + element + " %value, ptr %shared\n  br label %over\nover:\n";
+                    guard = "  %places.place = getelementptr inbounds " + type_name + ", ptr %a${row}, i32 0, i32 1\n  %places = load i64, ptr %places.place\n  %placed = icmp sgt i64 %places, 0\n  br i1 %placed, label %taken, label %nowhere\n";
+                    guard = guard + "nowhere:\n  call void @" + CollectionRuntimeLlvmBoundsPanicFn() + "(ptr @.pgy.parallel.place.reason)\n  unreachable\ntaken:\n";
+                    stores = stores + "  %mark = getelementptr inbounds " + block_type + ", ptr %block, i32 0, i32 1\n  store i32 0, ptr %mark\n";
+                }
+                value = "%own${row}";
+            }
+        }
+        passed = passed + declared + " " + value;
+        row = row + 1;
+    }
+    var output: String = block_type + " = type { ptr" + fields + " }\ndefine internal void @pgy.parallel.body.${item}(ptr %block, " + formals.declarations[0] + " %index) {\nentry:\n" + loads;
+    output = output + "  %done = call " + result + " " + DirectMirScalarCfgProgramLlvmParallelArmName(item) + "(" + passed + ")\n" + publish + "  ret void\n}\n";
+    output = output + "define internal " + result + " @pgy.scalar.routine.${item}(" + taken + ") {\nentry:\n" + guard;
+    var pair: Int = 0;
+    for target in written {
+        for source in read {
+            output = output + "  %written${pair} = load ptr, ptr %a${target}\n  %read${pair} = load ptr, ptr %a${source}\n  %held${pair} = icmp ne ptr %written${pair}, null\n";
+            output = output + "  %same${pair} = icmp eq ptr %written${pair}, %read${pair}\n  %shared${pair} = and i1 %held${pair}, %same${pair}\n";
+            output = output + "  br i1 %shared${pair}, label %aliased, label %apart${pair}\napart${pair}:\n";
+            pair = pair + 1;
+        }
+    }
+    output = output + "  %block = call ptr @pgy.task.storage(i64 ptrtoint (ptr getelementptr (" + block_type + ", ptr null, i64 1) to i64))\n";
+    output = output + "  store ptr @pgy.parallel.body.${item}, ptr %block\n" + stores;
+    output = output + "  %made = ptrtoint ptr %block to " + result + "\n  ret " + result + " %made\n";
+    if pair > 0 {
+        output = output + "aliased:\n  call void @" + ParallelChunkRuntimeAliasPanicSymbol() + "(ptr @.pgy.parallel.alias.reason)\n  unreachable\n";
+    }
+    return output + "}\n";
+}
+
+// The function a join calls, and the one that runs a chunk of its indexes. It
+// keeps its loops' state in registers and one range on its stack. With `first`
+// it waits for the mark of the block before it waits for the runs.
+func DirectMirScalarCfgProgramLlvmParallelEach(index: String, made: String, first: Bool) -> String {
+    let panic: String = DirectMirScalarProgramLlvmInternalInvariantPanicFn();
+    var name: String = "each";
+    var body: String = "indexes";
+    if first { name = "first"; body = "choices"; }
+    var output: String = "define internal ptr @pgy.parallel." + body + "(ptr %chunk) {\nentry:\n  %range = load ptr, ptr %chunk\n";
+    output = output + "  %first.place = getelementptr inbounds %pgy.parallel.chunk, ptr %chunk, i32 0, i32 2\n  %first = load i64, ptr %first.place\n";
+    output = output + "  %last.place = getelementptr inbounds %pgy.parallel.chunk, ptr %chunk, i32 0, i32 3\n  %last = load i64, ptr %last.place\n";
+    output = output + "  %block = load ptr, ptr %range\n  %low.place = getelementptr inbounds %pgy.parallel.range, ptr %range, i32 0, i32 1\n  %low = load " + index + ", ptr %low.place\n";
+    output = output + "  %item = load ptr, ptr %block\n";
+    if first { output = output + "  %mark = getelementptr inbounds { ptr, i32 }, ptr %block, i32 0, i32 1\n"; }
+    output = output + "  br label %next\nnext:\n  %at = phi i64 [ %first, %entry ], [ %after, %run ]\n  %some = icmp ult i64 %at, %last\n";
+    if first { output = output + "  %decided = load atomic i32, ptr %mark acquire, align 4\n  %open = icmp eq i32 %decided, 0\n  %more = and i1 %some, %open\n"; }
+    else { output = output + "  %more = and i1 %some, true\n"; }
+    output = output + "  br i1 %more, label %run, label %done\nrun:\n  %index = add " + index + " %low, %at\n";
+    output = output + "  call void %item(ptr %block, " + index + " %index)\n  %after = add i64 %at, 1\n  br label %next\ndone:\n  ret ptr null\n}\n";
+    output = output + "define internal void @pgy.parallel." + name + "(" + index + " %low, " + index + " %high, " + made + " %made) {\nentry:\n  %range = alloca %pgy.parallel.range\n";
+    output = output + "  %block = inttoptr " + made + " %made to ptr\n  %some = icmp sgt " + index + " %high, %low\n  br i1 %some, label %split, label %none.at.all\nnone.at.all:\n";
+    if first { output = output + "  call void @" + CollectionRuntimeLlvmBoundsPanicFn() + "(ptr @.pgy.parallel.empty.reason)\n  unreachable\n"; }
+    else { output = output + "  br label %done\n"; }
+    output = output + "split:\n";
+    output = output + "  store ptr %block, ptr %range\n  %low.place = getelementptr inbounds %pgy.parallel.range, ptr %range, i32 0, i32 1\n  store " + index + " %low, ptr %low.place\n";
+    output = output + "  %indexes = sub " + index + " %high, %low\n  %count = call i64 @" + ParallelChunkRuntimeSymbolAt(0) + "(i64 %indexes)\n  %chunks = call ptr @" + ParallelChunkRuntimeSymbolAt(1) + "(i64 %count)\n";
+    output = output + "  %bytes = mul i64 %count, ptrtoint (ptr getelementptr ({ ptr }, ptr null, i64 1) to i64)\n  %handles = call ptr @pgy.task.storage(i64 %bytes)\n  br label %start\n";
+    output = output + "start:\n  %at = phi i64 [ 0, %split ], [ %after, %started ]\n  %handle = call { ptr } @" + ParallelChunkRuntimeSymbolAt(2);
+    output = output + "(ptr %chunks, i64 %at, i64 %count, ptr @pgy.parallel." + body + ", ptr %range, i64 ptrtoint (ptr getelementptr (%pgy.parallel.range, ptr null, i64 1) to i64), i64 %indexes)\n";
+    output = output + "  %task = extractvalue { ptr } %handle, 0\n  %missing = icmp eq ptr %task, null\n  br i1 %missing, label %failed, label %started\nstarted:\n";
+    output = output + "  %place = getelementptr inbounds { ptr }, ptr %handles, i64 %at\n  store { ptr } %handle, ptr %place\n  %after = add i64 %at, 1\n";
+    output = output + "  %more = icmp ult i64 %after, %count\n  br i1 %more, label %start, label %all\nall:\n";
+    if first {
+        output = output + "  %mark = getelementptr inbounds { ptr, i32 }, ptr %block, i32 0, i32 1\n  br label %look\nlook:\n  %decided = load atomic i32, ptr %mark acquire, align 4\n  %open = icmp eq i32 %decided, 0\n";
+        output = output + "  br i1 %open, label %later, label %stop\nlater:\n  %yielded = call i32 @sched_yield()\n  br label %look\nstop:\n  %told = phi i64 [ 0, %look ], [ %following, %stop ]\n";
+        output = output + "  %told.place = getelementptr inbounds { ptr }, ptr %handles, i64 %told\n  %asked = load { ptr }, ptr %told.place\n  %stopping = call zeroext i1 @" + TaskRuntimeCallSymbolAt(2) + "({ ptr } %asked)\n";
+        output = output + "  %following = add i64 %told, 1\n  %others = icmp ult i64 %following, %count\n  br i1 %others, label %stop, label %settled\nsettled:\n";
+        output = output + "  br label %wait\nwait:\n  %seen = phi i64 [ 0, %settled ], [ %next, %wait ]\n";
+    } else { output = output + "  br label %wait\nwait:\n  %seen = phi i64 [ 0, %all ], [ %next, %wait ]\n"; }
+    output = output + "  %awaited.place = getelementptr inbounds { ptr }, ptr %handles, i64 %seen\n  %awaited = load { ptr }, ptr %awaited.place\n  %none = call ptr @" + TaskRuntimeCallSymbolAt(1) + "({ ptr } %awaited)\n";
+    output = output + "  %next = add i64 %seen, 1\n  %rest = icmp ult i64 %next, %count\n  br i1 %rest, label %wait, label %over\nover:\n  call void @free(ptr %handles)\n  call void @free(ptr %chunks)\n  br label %done\n";
+    output = output + "done:\n  call void @free(ptr %block)\n  ret void\nfailed:\n  call void @" + panic;
+    return output + "(ptr @.pgy.parallel.start.reason)\n  unreachable\n}\n";
+}
+
+func DirectMirScalarCfgProgramLlvmParallelEachBlock(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    let items: Array<Int> = DirectMirScalarCfgProgramParallelItems(plan);
+    if ArrayLength(items) == 0 { return ""; }
+    var output: String = "declare i64 @" + ParallelChunkRuntimeSymbolAt(0) + "(i64)\ndeclare ptr @" + ParallelChunkRuntimeSymbolAt(1) + "(i64)\n";
+    output = output + "declare { ptr } @" + ParallelChunkRuntimeSymbolAt(2) + "(ptr, i64, i64, ptr, ptr, i64, i64)\ndeclare void @" + ParallelChunkRuntimeAliasPanicSymbol() + "(ptr)\n";
+    output = output + "@.pgy.parallel.start.reason = private unnamed_addr constant [27 x i8] c\"parallel task spawn failed\\00\", align 1\n";
+    output = output + "@.pgy.parallel.alias.reason = private unnamed_addr constant [${ToString(StringLength(ParallelChunkRuntimeAliasReason()) + 1)} x i8] c\"" + ParallelChunkRuntimeAliasReason() + "\\00\", align 1\n";
+    let index: String = DirectMirScalarProgramLlvmType(CompilerAbiLayoutIntTypeName());
+    let made: String = DirectMirScalarProgramLlvmType(CompilerAbiLayoutLongTypeName());
+    output = output + "%pgy.parallel.range = type { ptr, " + index + " }\n%pgy.parallel.chunk = type { ptr, i64, i64, i64 }\n";
+    output = output + DirectMirScalarCfgProgramLlvmParallelEach(index, made, false);
+    if DirectMirScalarCfgProgramParallelFirstReached(plan, items) {
+        output = output + "declare i32 @sched_yield()\n@.pgy.parallel.empty.reason = private unnamed_addr constant [${ToString(StringLength(ParallelChunkRuntimeEmptyReason()) + 1)} x i8] c\"" + ParallelChunkRuntimeEmptyReason() + "\\00\", align 1\n";
+        output = output + "@.pgy.parallel.place.reason = private unnamed_addr constant [41 x i8] c\"parallel join has no place for its value\\00\", align 1\n";
+        output = output + DirectMirScalarCfgProgramLlvmParallelEach(index, made, true);
+    }
+    for item in items { output = output + DirectMirScalarCfgProgramLlvmParallelItem(plan, item); }
+    return output;
+}

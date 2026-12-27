@@ -1,0 +1,12 @@
+// prints 6|6
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(8);
+    var xs: Array<Int> = [6];
+    let w: Int = parallel (x in xs) join with any {
+        ch <- x;
+        give x;
+    };
+    Log(w);
+    let got: Int = <- ch;
+    Log(got);
+}

@@ -1,0 +1,8 @@
+// prints start
+// stops class=out-of-bounds
+func Main() -> Void {
+    Log("start");
+    let xs: Array<Int> = [];
+    let least: Int = parallel (x in xs) join with min { give x; };
+    Log(least);
+}

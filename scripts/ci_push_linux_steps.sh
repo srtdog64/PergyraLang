@@ -25,34 +25,30 @@ export PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver"
 
 PGY_CI_PUSH_LINUX_SHARD="${PGY_CI_PUSH_LINUX_SHARD:-all}"
 PGY_CI_PUSH_LINUX_RUN_CORE=0
-PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=0
-PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=0
+PGY_CI_PUSH_LINUX_RUN_SELF_HOST=0
 PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=0
+PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=0
 case "$PGY_CI_PUSH_LINUX_SHARD" in
     all)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST=1
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=1
         ;;
     core)
         PGY_CI_PUSH_LINUX_RUN_CORE=1
         ;;
     self-host)
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
-        ;;
-    self-host-contracts-a)
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A=1
-        ;;
-    self-host-contracts-b)
-        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B=1
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST=1
         ;;
     self-host-gates)
         PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES=1
         ;;
+    self-host-preparation)
+        PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION=1
+        ;;
     *)
-        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, self-host-contracts-a, self-host-contracts-b, or self-host-gates" >&2
+        echo "ci-push-linux: invalid PGY_CI_PUSH_LINUX_SHARD=$PGY_CI_PUSH_LINUX_SHARD; expected all, core, self-host, self-host-gates, or self-host-preparation" >&2
         exit 2
         ;;
 esac
@@ -119,6 +115,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_slot_shorthand_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_channel_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_parallel_block_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_parallel_join_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_record_enum_field_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_rowed_wrapper_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_try_operator_owner.sh'
@@ -163,6 +160,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/ownership/member_alias_write_moves_formal_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/handed_off_row_entry_ownership_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/copy_family_write_owner.sh'
+    run 'bash tests/self_hosted/parity/ownership/caller_storage_write_owner.sh'
     run 'bash tests/self_hosted/parity/ownership/growth_definition_copy_owner.sh'
     run 'bash tests/self_hosted/parity/codegen/string_array_sort_c_owner.sh'
     run 'bash tests/runtime/string_sort_runtime_smoke.sh'
@@ -206,19 +204,22 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'make CC="$CI_LINUX_CC" BUILD_DIR="$CI_LINUX_BUILD_DIR" BIN_DIR="$CI_LINUX_BIN_DIR" dir-resource-flow-identity-test-smoke rir-resource-flow-identity-test-smoke air-mir-binding-test-smoke'
 fi
 
-if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_A" == "1" ]]; then
+if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST" == "1" ]]; then
     run 'make self-host-identity-cell-receiver-test-smoke'
     # Forged native MIR against the owned-collection flow of the same identity program.
     run 'make self-host-direct-mir-owned-collection-execution-test-smoke'
     run 'make self-host-collection-ownership-semantic-test-smoke'
     run 'make self-host-semantic-query-reuse-test-smoke'
     run 'make self-host-dir-intent-source-receipt-test-smoke'
+fi
+
+# Gates that do not read the semantic owner probe, split from the self-host
+# shard (2026-12-27): the probe build alone took 6 to 16 minutes of that
+# job's 30 on main, and the job stopped at its limit on 9b218b26d.
+if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_PREPARATION" == "1" ]]; then
     run 'make self-host-direct-mir-array-string-cleanup-test-smoke'
     run 'make self-host-shared-storage-copy-landing-test-smoke'
     run 'make self-host-mir-round-trip-semantic-test-smoke'
-fi
-
-if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_B" == "1" ]]; then
     run 'make self-host-task-is-cancelled-builtin-test-smoke'
     run 'make self-host-slice-copy-semantic-bridge-test-smoke'
     run 'make self-host-future-aggregate-storage-admission-test-smoke'

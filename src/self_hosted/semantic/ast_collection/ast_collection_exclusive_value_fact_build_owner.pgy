@@ -11,6 +11,7 @@ import "../ast_type_name_canonical_owner.pgy";
 import "ast_collection_exclusive_copy_site_projection_owner.pgy";
 import "ast_collection_exclusive_whole_carried_field_owner.pgy";
 import "ast_collection_exclusive_value_classification_owner.pgy";
+import "ast_collection_exclusive_handed_storage_owner.pgy";
 
 // Locals every definition of which is an empty array literal and that are
 // never the receiver of a growth or an inout argument.
@@ -214,6 +215,8 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
         MapSet(copied, Concat("landed:", ToString(landed_nodes[landed_row])), 1);
         landed_row = landed_row + 1;
     }
+    let handed: SemanticAstCollectionExclusiveHandedValues = SemanticAstCollectionExclusiveHandedValuesFrom(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, assignments, statements, starts, ends);
     var edges_seen: Int = 0;
     let bound: Int = ArrayLength(signatures.function_node_ids) + ArrayLength(locals.node_ids) + 2;
     var changed: Bool = true;
@@ -291,6 +294,8 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
             }
             row = row + 1;
         }
+        SemanticAstCollectionExclusiveRecordHandedStorage(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, assignments, facts, handed, consumed, copied);
         let copies: Array<String> = MapKeys(copied);
         var shared_rows: HashMap<String, Int> = facts.shared_locals;
         var copy: Int = 0;
@@ -305,7 +310,8 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
         facts.shared_locals = shared_rows;
         // New copy edges or landings add readers: proofs that read them are redone.
         let edge_count: Int = SemanticAstCollectionExclusiveCopyCount(copied, "edges") +
-            SemanticAstCollectionExclusiveCopyCount(copied, "landings");
+            SemanticAstCollectionExclusiveCopyCount(copied, "landings") +
+            SemanticAstCollectionExclusiveCopyCount(copied, "named_elsewhere_count");
         if edge_count != edges_seen {
             edges_seen = edge_count;
             changed = true;

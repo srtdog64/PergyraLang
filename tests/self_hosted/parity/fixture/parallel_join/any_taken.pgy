@@ -1,0 +1,11 @@
+// prints 15|abc
+func Main() -> Void {
+    var xs: Array<Int> = [3];
+    let k: Int = 4;
+    let s: String = "abc";
+    let w: Int = parallel (x in xs) join with any {
+        give x * k + StringLength(s);
+    };
+    Log(w);
+    Log(s);
+}

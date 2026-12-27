@@ -1,0 +1,7 @@
+// unproduced statement_native_pipeline_only
+func Parallel_Item_0(a: Int) -> Int { return a; }
+func Main() -> Void {
+    var out: Array<Int> = [0, 0];
+    parallel (i in 0..2) { out[i] = i; }
+    Log(Parallel_Item_0(4));
+}

@@ -279,7 +279,7 @@ func DirectMirScalarCfgLocalRefsReady(
                 definition_block < block_start || definition_block >= block_end ||
                 (local_ref_kinds[local_binding] != DirectMirScalarCfgLocalRefValue() &&
                  !DirectMirScalarCfgIterationElementValueOf(ranges, value_names[value],
-                    local_ref_kinds[local_binding], local_ref_syntax_ids[local_binding])) {
+                    local_ref_kinds[local_binding], local_ref_syntax_ids[local_binding], local_binding)) {
                 return false;
             }
             value = value + 1;

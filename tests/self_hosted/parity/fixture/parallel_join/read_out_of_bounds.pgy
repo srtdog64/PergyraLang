@@ -1,0 +1,9 @@
+// prints start
+// stops class=out-of-bounds
+func Main() -> Void {
+    Log("start");
+    let xs: Array<Int> = [4, 5];
+    var out: Array<Int> = [0, 0, 0];
+    parallel (i in 0..3) { out[i] = xs[i]; }
+    Log(out[0]);
+}

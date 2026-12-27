@@ -1,0 +1,7 @@
+// prints 6|12
+func Main() -> Void {
+    var xs: Array<Int> = [6];
+    let a: Int = parallel (x in xs) join with any { give x; };
+    let b: Int = parallel (x in xs) join with sum { give x + a; };
+    Log(a); Log(b);
+}

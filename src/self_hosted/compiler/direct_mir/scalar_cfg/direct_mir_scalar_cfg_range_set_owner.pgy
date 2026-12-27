@@ -126,14 +126,19 @@ func DirectMirScalarCfgRangeFactAt(
     );
 }
 
+// Rows are in the order of their loops. Two instances of one generic routine
+// hold the same loop, in the order of their blocks.
+func DirectMirScalarCfgRangeFactFollows(prior_loop: Int, prior_header: Int, loop_id: Int, header: Int) -> Bool {
+    return prior_loop < loop_id || (prior_loop == loop_id && prior_header < header);
+}
+
 func DirectMirScalarCfgRangeFactSetAppend(
     facts: DirectMirScalarCfgRangeFactSet,
     fact: DirectMirScalarCfgRangeIterationFact
 ) -> DirectMirScalarCfgRangeFactSet {
-    if !facts.valid || !fact.valid ||
-        (DirectMirScalarCfgRangeFactCount(facts) > 0 &&
-         facts.loop_syntax_ids[DirectMirScalarCfgRangeFactCount(facts) - 1] >=
-            fact.loop_syntax_id) {
+    let last: Int = DirectMirScalarCfgRangeFactCount(facts) - 1;
+    if !facts.valid || !fact.valid || (last >= 0 && !DirectMirScalarCfgRangeFactFollows(
+        facts.loop_syntax_ids[last], facts.header_blocks[last], fact.loop_syntax_id, fact.header_block)) {
         return DirectMirScalarCfgRangeFactSetInvalid();
     }
     var fact_digests: Array<Int> = facts.fact_digests;
@@ -259,15 +264,15 @@ func DirectMirScalarCfgRangeFactSetShapeReady(
         if facts.backedge_starts[row] != edge_cursor ||
             !DirectMirScalarCfgRangeIterationFactShapeReady(
                 fact, block_count, require_bound_local
-            ) || (row > 0 && facts.loop_syntax_ids[row - 1] >=
-                facts.loop_syntax_ids[row]) {
+            ) || (row > 0 && !DirectMirScalarCfgRangeFactFollows(facts.loop_syntax_ids[row - 1],
+                facts.header_blocks[row - 1], facts.loop_syntax_ids[row], facts.header_blocks[row])) {
             return false;
         }
         var prior: Int = 0;
         while prior < row {
-            if facts.init_global_rows[prior] == facts.init_global_rows[row] ||
-                facts.branch_global_rows[prior] ==
-                    facts.branch_global_rows[row] ||
+            let again: Bool = facts.loop_syntax_ids[prior] == facts.loop_syntax_ids[row];
+            if (again && !require_bound_local) || (facts.init_global_rows[prior] == facts.init_global_rows[row]) != again ||
+                (facts.branch_global_rows[prior] == facts.branch_global_rows[row]) != again ||
                 (require_bound_local &&
                  (facts.local_rows[prior] == facts.local_rows[row] ||
                   (facts.cursor_local_rows[row] >= 0 &&

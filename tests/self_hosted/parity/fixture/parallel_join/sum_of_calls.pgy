@@ -1,0 +1,7 @@
+// prints 55
+func Sq(a: Int) -> Int { return a * a; }
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3, 4, 5];
+    let r: Int = parallel (x in xs) join with sum { give Sq(x); };
+    Log(r);
+}

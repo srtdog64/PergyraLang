@@ -1,0 +1,7 @@
+// prints -2|9
+func Main() -> Void {
+    let xs: Array<Int> = [4, -2, 9];
+    let lo: Int = parallel (x in xs) join with min { give x; };
+    let hi: Int = parallel (x in xs) join with max { give x; };
+    Log(lo); Log(hi);
+}

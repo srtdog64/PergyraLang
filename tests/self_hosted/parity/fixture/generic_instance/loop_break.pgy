@@ -1,0 +1,9 @@
+// prints 6|6
+func Seek<T>(seed: T) -> Int {
+    var found: Int = -1;
+    for k in 0..10 { if k * k > 30 { found = k; break; } }
+    return found;
+}
+func Main() -> Void {
+    Log(Seek<Int>(4)); Log(Seek<Bool>(false));
+}

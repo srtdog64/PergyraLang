@@ -1,0 +1,10 @@
+// prints 42
+func Main() -> Void {
+    let ch: Channel<Int> = Channel(1);
+    var xs: Array<Int> = [0, 1, 2, 3];
+    let w: Int = parallel (x in xs) join with any {
+        if x == 0 { let parked: Int = <- ch; }
+        give 42;
+    };
+    Log(w);
+}

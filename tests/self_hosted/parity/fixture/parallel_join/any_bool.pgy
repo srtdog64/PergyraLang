@@ -1,0 +1,6 @@
+// prints true
+func Main() -> Void {
+    var xs: Array<Int> = [1, 2, 3, 4];
+    let r: Bool = parallel (x in xs) join with any { give x > 0; };
+    Log(r);
+}

@@ -167,7 +167,7 @@ func SemanticAstCollectionExclusiveRecordCopySite(
     let identity: String = Concat("copy_site_pair:", Concat(
         function_key, Concat(":", Concat(ToString(syntax_id),
         Concat(":", Concat(ToString(node), Concat(":",
-        ToString(destination_field))))))));
+        Concat(ToString(root), Concat(":", ToString(destination_field))))))))));
     if MapHas(copies, identity) { return; }
     let count: Int = SemanticAstCollectionExclusiveCompilerCloneCount(
         copies, "copy_site_count");

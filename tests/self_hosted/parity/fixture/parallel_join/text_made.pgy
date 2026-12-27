@@ -1,0 +1,12 @@
+// prints 5|5|5|5|5
+func Main() -> Void {
+    var out: Array<Int> = [0, 0, 0, 0, 0];
+    let name: String = Concat("ab", "cd");
+    parallel (i in 0..5) {
+        let t: String = Concat(name, ToString(i));
+        out[i] = StringLength(t);
+    }
+    for v in out {
+        Log(v);
+    }
+}
