@@ -6,6 +6,7 @@
 import "../../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
 import "../../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
 import "../../../../src/self_hosted/mir_lower/mir_json_input_owner.pgy";
+import "../../../../src/self_hosted/mir_lower/map_storage_birth_schema_owner.pgy";
 import "../../../../src/self_hosted/compiler/machine_layer_declaration_consumer.pgy";
 
 func Main() -> Void with caps env, io_read {
@@ -14,9 +15,11 @@ func Main() -> Void with caps env, io_read {
     let admitted: MirMachineLayerAdmittedJsonInput = MirJsonReadMachineAdmittedInput(args[0], SelfHostMachineLayerDeclarationEmpty());
     var signature_mode: Bool = false;
     var owned_mode: Bool = false;
+    var map_birth_mode: Bool = false;
     if ArrayLength(args) == 2 {
         signature_mode = args[1] == "signature-projection";
-        owned_mode = args[1] == "owned-collection";
+        map_birth_mode = args[1] == "owned-collection-map-birth";
+        owned_mode = args[1] == "owned-collection" || map_birth_mode;
     }
     if signature_mode {
         // Projection only: neither the HashMap callable route nor execution is admitted.
@@ -44,12 +47,25 @@ func Main() -> Void with caps env, io_read {
     }
     let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
     if owned_mode {
+        // Independent extension-specific mode: never changes the legacy mode
+        // or its exact rc/stdout/stderr refusal contract.
+        if map_birth_mode && admitted.routines.map_storage_births.mode != MirTextSchemaMapStorageBirth() {
+            Die("map storage birth extension is required for this probe mode");
+        }
         // Whole-program GraphPlan readiness. A refused route exits 2 with no
         // output; a refused routine dies with its owner's line.
         let owned_instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
         if !calls.valid || !owned_instances.valid { Exit(2); }
         let owned_admission: DirectMirScalarProgramRouteAdmission = DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, calls, owned_instances);
-        if !DirectMirScalarProgramRouteAdmissionReady(owned_admission) || !owned_admission.route.claimed { Exit(2); }
+        if !DirectMirScalarProgramRouteAdmissionReady(owned_admission) || !owned_admission.route.claimed {
+            if map_birth_mode && DirectMirScalarProgramRouteAdmissionReady(owned_admission) &&
+                owned_admission.owner == "map-storage-birth-routine" {
+                // Consume production typed reason from the actual routine
+                // index owner. No any-nonzero acceptance or guessed stage.
+                DirectMirScalarProgramRouteAdmissionDie(owned_admission);
+            }
+            Exit(2);
+        }
         let owned_route: DirectMirScalarProgramRouteFact = owned_admission.route;
         let owned_plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, owned_route);
         Log(DirectMirScalarCfgGraphPlanReady(owned_plan));
