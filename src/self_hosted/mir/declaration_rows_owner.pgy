@@ -133,7 +133,8 @@ func SelfMirDeclarationsFromAnalysis(
                 ArrayPush(field_types, UnwrapOption(field_type));
             }
             let field_default_opt: Option<String> = SemanticAstNominalConstructorFieldDefaultAt(analysis.constructors, i, field_i);
-            if IsSome(field_default_opt) { ArrayPush(field_defaults, UnwrapOption(field_default_opt)); } else { ArrayPush(field_defaults, ""); }
+            if !IsSome(field_default_opt) { return SelfMirDeclarationRowsEmpty(); }
+            ArrayPush(field_defaults, UnwrapOption(field_default_opt));
             ArrayPush(field_source_syntax_ids, UnwrapOption(field_source_id));
             field_i = field_i + 1;
         }

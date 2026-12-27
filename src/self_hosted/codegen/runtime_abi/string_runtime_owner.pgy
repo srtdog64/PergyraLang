@@ -66,7 +66,8 @@ func StringRuntimeCPrintBlock() -> String {
 func StringRuntimeCConcatBlock() -> String {
     var block: String = StringRuntimeCAllocationBlock();
     block = Concat(block, Concat("static char *", Concat(StringRuntimeCConcatFn(), "(const char *a, const char *b)\n{\n")));
-    block = Concat(block, "    size_t la = strlen(a);\n    size_t lb = strlen(b);\n");
+    // Match StringConcat for a zero-initialized field, including Clone.
+    block = Concat(block, "    if (a == NULL) a = \"\";\n    if (b == NULL) b = \"\";\n    size_t la = strlen(a), lb = strlen(b);\n");
     block = Concat(block, "    char *r = ${StringRuntimeCAllocateFn()}(${StringRuntimeCExtentAddFn()}(la, lb));\n");
     block = Concat(block, "    memcpy(r, a, la);\n    memcpy(r + la, b, lb);\n    r[la + lb] = '\\0';\n");
     block = Concat(block, "    return r;\n}\n\n");

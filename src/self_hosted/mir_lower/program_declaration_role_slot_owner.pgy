@@ -1,0 +1,70 @@
+// A role slot carries a single named ability. It is a binding requirement,
+// independent of a party's stored shared fields and constructor operands.
+import "program_declaration_index_owner.pgy";
+
+struct MirDeclarationRoleSlots {
+    let valid: Bool;
+    let names: Array<String>;
+    let abilities: Array<String>;
+    let dynamic_flags: Array<Bool>;
+}
+
+func MirProgramDeclarationRoleSlots(
+    ref declarations: MirProgramDeclarationIndex, row: Int, ref table: JsonObjectFactTable
+) -> MirDeclarationRoleSlots {
+    let invalid: MirDeclarationRoleSlots = MirDeclarationRoleSlots(false, [], [], []);
+    if !declarations.valid || row < 0 || row >= MirProgramDeclarationIndexCount(declarations) ||
+        declarations.nominal_kinds[row] != "party" || !JsonObjectFactTableReady(table) ||
+        !JsonObjectFactStringFieldEquals(table, "name", declarations.names[row]) { return invalid; }
+    var names: Array<String> = [];
+    var abilities: Array<String> = [];
+    var dynamic_flags: Array<Bool> = [];
+    if !JsonObjectFactHasField(table, "role_slots") {
+        return MirDeclarationRoleSlots(true, names, abilities, dynamic_flags);
+    }
+    let slots: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(table, "role_slots");
+    if !JsonArrayObjectFactTableReady(slots) { return invalid; }
+    var cursor: Int = slots.start + 1;
+    var bounds: Array<Int> = [0, 0];
+    while JsonArrayNextObjectBounds(slots.json, slots.json_extent, cursor, slots.end, bounds) {
+        let slot: JsonObjectFactTable = JsonObjectFactTableFromBounds(slots.json, slots.json_extent, bounds[0], bounds[1]);
+        let name: Option<String> = JsonObjectFactStringFieldOpt(slot, "name");
+        if JsonObjectFactCount(slot) != 3 || !IsSome(name) || UnwrapOption(name) == "" { return invalid; }
+        let slot_name: String = UnwrapOption(name);
+        var prior: Int = 0;
+        while prior < ArrayLength(names) {
+            if names[prior] == slot_name { return invalid; }
+            prior = prior + 1;
+        }
+        var field: Int = MirProgramDeclarationFieldStart(declarations.field_identities, row);
+        while field < ArrayLength(declarations.field_identities.field_names) &&
+            declarations.field_identities.field_owner_indices[field] == row {
+            if declarations.field_identities.field_names[field] == slot_name { return invalid; }
+            field = field + 1;
+        }
+        let dynamic: Bool = JsonObjectBoolFieldEqualsWithin(
+            slots.json, slots.json_extent, bounds[0], bounds[1], "dynamic", true);
+        if !dynamic && !JsonObjectBoolFieldEqualsWithin(
+            slots.json, slots.json_extent, bounds[0], bounds[1], "dynamic", false) { return invalid; }
+        let required: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(slot, "abilities");
+        var ability_bounds: Array<Int> = [0, 0];
+        if !JsonArrayObjectFactTableReady(required) ||
+            !JsonArrayNextObjectBounds(slots.json, slots.json_extent, required.start + 1, required.end, ability_bounds) ||
+            !MirProgramDeclarationIndexCursorAtEnd(slots.json, slots.json_extent, ability_bounds[1], required.end) { return invalid; }
+        let ability_row: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+            slots.json, slots.json_extent, ability_bounds[0], ability_bounds[1]);
+        let base: Option<String> = JsonObjectFactStringFieldOpt(ability_row, "base");
+        var actuals: Array<Int> = [0, 0];
+        if JsonObjectFactCount(ability_row) != 2 || !IsSome(base) ||
+            !MirProgramDeclarationIndexContains(declarations, "ability", UnwrapOption(base)) ||
+            !JsonObjectFactArrayBounds(ability_row, "actuals", actuals) ||
+            !MirProgramDeclarationIndexCursorAtEnd(slots.json, slots.json_extent, actuals[0] + 1, actuals[1]) { return invalid; }
+        ArrayPush(names, slot_name);
+        ArrayPush(abilities, UnwrapOption(base));
+        ArrayPush(dynamic_flags, dynamic);
+        cursor = bounds[1];
+    }
+    let valid: Bool = ArrayLength(names) > 0 &&
+        MirProgramDeclarationIndexCursorAtEnd(slots.json, slots.json_extent, cursor, slots.end);
+    return MirDeclarationRoleSlots(valid, names, abilities, dynamic_flags);
+}
