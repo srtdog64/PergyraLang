@@ -1,0 +1,99 @@
+// Checked canonical collection exit edge consumer shared by C and LLVM.
+// Normal returns reuse an existing exact recipe once; explicit unconditional
+// edges emit before transfer. Runtime release zeroes descriptor so a later
+// lifetime epilogue or constructor's zero release is not a second live drop.
+import "owned_local_lifetime_emission_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_canonical_cleanup_plan_readiness_owner.pgy";
+
+func DirectMirOwnedCanonicalMapRecipe(ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    local_row: Int) -> Int {
+    if local_row < 0 || local_row >= ArrayLength(lifetime.local_modes) ||
+        lifetime.local_modes[local_row] != 7 || lifetime.transferred[local_row] { return -1; }
+    let recipe: Int = lifetime.local_recipes[local_row];
+    if recipe < 0 || recipe >= ArrayLength(lifetime.release.modes) ||
+        recipe >= ArrayLength(lifetime.release.built_modes) || recipe >= ArrayLength(lifetime.release.child_counts) ||
+        lifetime.release.modes[recipe] != 7 || lifetime.release.built_modes[recipe] != 7 ||
+        lifetime.release.child_counts[recipe] != 0 { return -1; }
+    return recipe;
+}
+func DirectMirOwnedCanonicalCleanupLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Bool {
+    let count: Int = ArrayLength(plan.canonical_cleanup_edges.instruction_global_rows);
+    if count == 0 { return true; }
+    if !DirectMirCanonicalCleanupPlanReady(plan) || lifetime.refusal != "" || lifetime.plan_digest != plan.digest { return false; }
+    DirectMirOwnedLocalLifetimeRequire(plan,lifetime);
+    var row: Int = 0;
+    while row < count {
+        let local_row: Int = plan.canonical_cleanup_edges.local_rows[row];
+        let block: Int = plan.canonical_cleanup_edges.block_rows[row];
+        let target: Int = plan.canonical_cleanup_edges.target_rows[row];
+        let kind: Int = plan.canonical_cleanup_edges.cleanup_kinds[row];
+        let routine: Int = plan.canonical_cleanup_edges.routine_ordinals[row];
+        let binding: Int = plan.canonical_cleanup_edges.binding_ids[row];
+        if kind == 3 {
+            let recipe: Int = DirectMirOwnedCanonicalMapRecipe(lifetime,local_row);
+            if recipe < 0 || recipe >= ArrayLength(lifetime.release.types) ||
+                lifetime.release.types[recipe] != plan.local_types[local_row] { return false; }
+            if target == -1 {
+                // The ordinary exit emitter consumes this exact existing
+                // local recipe. There may not be a second scheduled drop.
+                if lifetime.exit_kept[block] == local_row { return false; }
+                var at: Int = lifetime.array_exits.starts[block];
+                while at < lifetime.array_exits.starts[block+1] {
+                    if lifetime.array_exits.bindings[at] == local_row { return false; }
+                    at = at+1;
+                }
+            }
+        } else if kind == 2 {
+            // This narrow boundary admits only the canonical MapKeys scope
+            // edge (not arbitrary local array/drop). Its shared fixed point
+            // must retain the same binding and no deferred replacement drop.
+            if target < 0 || !plan.program.collection_ownership.valid ||
+                lifetime.transferred[local_row] { return false; }
+            var owner: Int = -1; var at: Int = 0;
+            while at < ArrayLength(plan.program.collection_ownership.local_rows) {
+                if plan.program.collection_ownership.local_rows[at] == local_row &&
+                    plan.program.collection_ownership.routine_ordinals[at] == routine &&
+                    plan.program.collection_ownership.binding_syntax_ids[at] == binding {
+                    if owner >= 0 { return false; }
+                    owner = at;
+                }
+                at = at+1;
+            }
+            if owner < 0 || plan.program.collection_ownership.replacement_modes[owner] != 0 { return false; }
+        } else { return false; }
+        row = row+1;
+    }
+    return true;
+}
+
+// Only reached by the already verified program lifetime owner; no conditional
+// edge handling in this narrow candidate. Native target rows remain exact.
+func DirectMirOwnedCanonicalCleanupBeforeUnconditionalEdge(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    block: Int, target: Int, llvm: Bool
+) -> String {
+    var text: String = ""; var row: Int = 0;
+    while row < ArrayLength(plan.canonical_cleanup_edges.instruction_global_rows) {
+        if plan.canonical_cleanup_edges.block_rows[row] == block &&
+            plan.canonical_cleanup_edges.target_rows[row] == target {
+            let local_row: Int = plan.canonical_cleanup_edges.local_rows[row];
+            let kind: Int = plan.canonical_cleanup_edges.cleanup_kinds[row];
+            if kind == 3 {
+                let recipe: Int = DirectMirOwnedCanonicalMapRecipe(lifetime,local_row);
+                if recipe < 0 { Die("canonical map edge lost lifetime recipe"); }
+                if llvm {
+                    text = text + DirectMirOwnedLocalLlvmRelease(plan,lifetime.release,recipe,
+                        "%pgy.local.${local_row}","%pgy.canonical.cleanup.${block}.${row}","");
+                } else {
+                    text = text + DirectMirOwnedLocalCRelease(plan,lifetime.release,recipe,"pgy_local_${local_row}","");
+                }
+            } else if kind == 2 {
+                if llvm { text = text + "  call void @" + CollectionRuntimeCOwnedStringDropFn() + "(ptr %pgy.local.${local_row})\n"; }
+                else { text = text + "    " + CollectionRuntimeCOwnedStringDropFn() + "(&pgy_local_${local_row});\n"; }
+            } else { Die("canonical collection edge kind is unsupported"); }
+        }
+        row = row+1;
+    }
+    return text;
+}

@@ -1,5 +1,6 @@
 // Emits one C block terminator, including copy-out and owned cleanup.
 import "../../owned_local_lifetime_emission_owner.pgy";
+import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_process_exit_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
@@ -133,6 +134,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output, ToString(plan.block_succ_false[block]));
         TextBuilderAppend(output, ";\n");
     } else if plan.block_succ_true[block] >= 0 {
+        TextBuilderAppend(output,DirectMirOwnedCanonicalCleanupBeforeUnconditionalEdge(plan,lifetime,block,plan.block_succ_true[block],false));
         TextBuilderAppend(output, "    goto pgy_r");
         TextBuilderAppend(output, ToString(routine));
         TextBuilderAppend(output, "_block_");

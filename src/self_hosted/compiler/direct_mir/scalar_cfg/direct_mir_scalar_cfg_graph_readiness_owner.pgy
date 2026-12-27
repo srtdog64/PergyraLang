@@ -1,4 +1,5 @@
 // Readiness and mutation ratchet for a sealed scalar CFG plan.
+import "direct_mir_canonical_cleanup_plan_readiness_owner.pgy";
 import "direct_mir_scalar_cfg_graph_identity_owner.pgy";
 import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
 import "direct_mir_scalar_cfg_range_graph_readiness_owner.pgy";
@@ -28,9 +29,10 @@ func DirectMirScalarCfgGraphPlanFailure(
     let value_count: Int = ArrayLength(plan.value_names);
     let block_count: Int = ArrayLength(plan.block_succ_true);
     let operation_count: Int = ArrayLength(plan.operation_kinds);
-    if !plan.valid || plan.schema != DirectMirScalarCfgGraphPlanSchema() ||
+    if !plan.valid || plan.schema != DirectMirScalarCfgGraphPlanSchemaForCleanup(plan.canonical_cleanup_edges) ||
         plan.revision != CompilerArtifactPlanRevision() ||
         !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) ||
+        !DirectMirCanonicalCleanupPlanReady(plan) ||
         plan.mir_digest == 0 || plan.cfg_digest == 0 ||
         !DirectMirScalarCfgRoutinePartitionReady(
             plan.routines, local_count, value_count, block_count,

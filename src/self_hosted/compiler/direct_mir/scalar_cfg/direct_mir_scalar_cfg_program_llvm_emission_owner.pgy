@@ -1,4 +1,5 @@
 import "../../owned_local_lifetime_emission_owner.pgy";
+import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 // Range-aware LLVM projection for every routine in the scalar program GraphPlan.
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "../direct_mir_projection_execution_llvm_owner.pgy";
@@ -241,6 +242,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             TextBuilderAppend(output, ToString(plan.block_succ_false[block]));
             TextBuilderAppend(output, "\n");
         } else if plan.block_succ_true[block] >= 0 {
+            TextBuilderAppend(output,DirectMirOwnedCanonicalCleanupBeforeUnconditionalEdge(plan,lifetime,block,plan.block_succ_true[block],true));
             TextBuilderAppend(output, "  br label %pgy.r");
             TextBuilderAppend(output, ToString(routine));
             TextBuilderAppend(output, ".block.");

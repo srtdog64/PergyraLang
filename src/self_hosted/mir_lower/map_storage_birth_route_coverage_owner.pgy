@@ -1,0 +1,60 @@
+// Extension-only coverage before direct GraphPlan issuance. Every receipt
+// and cleanup-bearing routine must be selected for the existing exact
+// per-routine admission; no cleanup authority is inferred here.
+func MirMapStorageBirthRouteCoverageRowsReady(
+    ref routine_ids: Array<String>, ref routine_block_starts: Array<Int>, ref routine_block_counts: Array<Int>,
+    ref block_instruction_starts: Array<Int>, ref block_instruction_counts: Array<Int>,
+    ref instruction_kinds: Array<String>, ref birth_routine_ids: Array<Int>, ref route_rows: Array<Int>
+) -> Bool {
+    let n: Int = ArrayLength(routine_ids);
+    let blocks: Int = ArrayLength(block_instruction_starts);
+    let instructions: Int = ArrayLength(instruction_kinds);
+    if n != ArrayLength(routine_block_starts) || n != ArrayLength(routine_block_counts) ||
+        blocks != ArrayLength(block_instruction_counts) || n <= 0 ||
+        ArrayLength(birth_routine_ids) <= 0 { return false; }
+    var covered: Array<Bool> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(covered,false); i = i+1; }
+    i = 0;
+    while i < ArrayLength(route_rows) {
+        let row: Int = route_rows[i];
+        if row < 0 || row >= n { return false; }
+        ArraySet(covered,row,true); i = i+1;
+    }
+    i = 0;
+    while i < ArrayLength(birth_routine_ids) {
+        let id: Int = birth_routine_ids[i];
+        if id <= 0 { return false; }
+        var found: Int = 0; var j: Int = 0;
+        while j < n {
+            if routine_ids[j] == ToString(id) {
+                if !covered[j] { return false; }
+                found = found+1;
+            }
+            j = j+1;
+        }
+        if found != 1 { return false; }
+        i = i+1;
+    }
+    var next_block: Int = 0; var next_instruction: Int = 0;
+    i = 0;
+    while i < n {
+        let first: Int = routine_block_starts[i]; let count: Int = routine_block_counts[i];
+        if first != next_block || count < 0 || first < 0 || first > blocks || count > blocks-first { return false; }
+        var b: Int = first;
+        while b < first+count {
+            let start: Int = block_instruction_starts[b]; let size: Int = block_instruction_counts[b];
+            if start != next_instruction || size < 0 || start < 0 || start > instructions || size > instructions-start { return false; }
+            if !covered[i] {
+                var row: Int = start;
+                while row < start+size {
+                    if instruction_kinds[row] == "cleanup" { return false; }
+                    row = row+1;
+                }
+            }
+            next_instruction = start+size; b = b+1;
+        }
+        next_block = first+count; i = i+1;
+    }
+    return next_block == blocks && next_instruction == instructions;
+}

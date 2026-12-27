@@ -10,6 +10,7 @@ import "../direct_mir_pressure_observation_owner.pgy";
 import "../direct_mir_scalar_int_format_projection_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
+import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 import "../../owned_kept_record_storage_owner.pgy";
 import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
 import "../direct_mir_projection_execution_plan_owner.pgy";
@@ -60,6 +61,9 @@ func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
     let string_line_format: String = StringRuntimeCStringLineFormat();
     DirectMirPressureStage(observe_pressure, "emission:start");
     let lifetime: DirectMirOwnedLocalLifetimeFact = DirectMirOwnedLocalLifetimeFromPlan(plan);
+    if !DirectMirOwnedCanonicalCleanupLifetimeReady(plan,lifetime) {
+        return CodegenRoutePayloadRefused(CodegenRouteRefusal("scalar-program-route","canonical-cleanup-lifetime","canonical collection retirement edge has no reconciled lifetime recipe"));
+    }
     DirectMirOwnedKeptRecordStorageRequire(plan, lifetime);
     plan.member_modes = lifetime.members.modes;
     plan.fresh_enum_borrows = DirectMirFreshEnumBorrowPlanFromLifetime(plan, lifetime);

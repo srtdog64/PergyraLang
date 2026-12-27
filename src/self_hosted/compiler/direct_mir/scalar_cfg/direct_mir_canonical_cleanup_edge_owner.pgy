@@ -1,0 +1,119 @@
+// Private canonical cleanup edge preparation. Every row originates in the
+// already-validated routine collection-cleanup reader. The sparse layout is
+// separately proved; this owner carries the exact SSA storage and runtime ABI
+// into the later one shared lifetime/emission owner. No execution grant here.
+import "direct_mir_collection_cleanup_suffix_owner.pgy";
+import "direct_mir_scalar_cfg_graph_input_owner.pgy";
+import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
+import "direct_mir_scalar_cfg_value_type_owner.pgy";
+import "../../../mir_lower/resource_runtime_abi_fact_owner.pgy";
+import "../../../mir_lower/collection_cleanup_fact_owner.pgy";
+import "../../runtime_call_abi_scalar_map_release_owner.pgy";
+
+import "direct_mir_canonical_cleanup_edge_fact_owner.pgy";
+
+// Only for a routine whose reader actually admitted each sparse cleanup row.
+// Source layout uses physical instruction rows; plan uses rebased logical
+// blocks/values/storage. A separate returned layout is used for terminators.
+func DirectMirCanonicalCleanupSuffixForInput(ref routines: MirProgramRoutineIndex,
+    ref index: MirRoutineFactIndex) -> DirectMirCollectionCleanupSuffixPlan {
+    if !index.valid || !index.collection_cleanup_facts.valid { return DirectMirCollectionCleanupSuffixInvalid(); }
+    let start: Int = index.instruction_facts.global_start;
+    let count: Int = ArrayLength(index.instruction_facts.names);
+    if start < 0 || count < 0 || start > ArrayLength(routines.instruction_kinds) ||
+        count > ArrayLength(routines.instruction_kinds)-start { return DirectMirCollectionCleanupSuffixInvalid(); }
+    var kinds: Array<String> = []; var i: Int = 0;
+    while i < count { ArrayPushOwnedString(kinds, Concat("",routines.instruction_kinds[start+i])); i = i+1; }
+    return DirectMirCollectionCleanupSuffixFromValidatedRows(kinds,start,
+        index.block_instruction_starts,index.block_instruction_counts,index.block_succ_true,index.block_succ_false,
+        index.collection_cleanup_facts.instruction_global_rows,index.collection_cleanup_facts.binding_syntax_ids,
+        index.collection_cleanup_facts.kinds,index.collection_cleanup_facts.targets);
+}
+
+func DirectMirCanonicalCleanupEdgesForRoutine(
+    ref routines: MirProgramRoutineIndex,
+    ref input: DirectMirScalarCfgGraphInput,
+    ref layout: DirectMirCollectionCleanupSuffixPlan,
+    ref locals: DirectMirScalarCfgLocalRefPlan,
+    ref types: DirectMirScalarCfgValueTypePlan,
+    source_routine_row: Int, routine_ordinal: Int, block_offset: Int,
+    local_offset: Int, value_offset: Int
+) -> DirectMirCanonicalCleanupEdges {
+    let invalid: DirectMirCanonicalCleanupEdges = DirectMirCanonicalCleanupEdgesInvalid();
+    if !input.index.valid || !input.index.collection_cleanup_facts.valid || !input.use_facts.valid ||
+        !layout.valid || !locals.valid || !types.valid || source_routine_row < 0 ||
+        routine_ordinal < 0 || block_offset < 0 || local_offset < 0 || value_offset < 0 { return invalid; }
+    let count: Int = ArrayLength(input.index.collection_cleanup_facts.instruction_global_rows);
+    if count != ArrayLength(layout.cleanup_block_rows) || count != ArrayLength(layout.cleanup_instruction_rows) ||
+        count != ArrayLength(input.index.collection_cleanup_facts.binding_syntax_ids) ||
+        count != ArrayLength(input.index.collection_cleanup_facts.kinds) ||
+        count != ArrayLength(input.index.collection_cleanup_facts.targets) { return invalid; }
+    var source_rows: Array<Int> = []; var ordinals: Array<Int> = []; var instructions: Array<Int> = [];
+    var binding_ids: Array<Int> = []; var blocks: Array<Int> = []; var targets: Array<Int> = [];
+    var local_rows: Array<Int> = []; var value_rows: Array<Int> = []; var kinds: Array<Int> = []; var abi_ids: Array<Int> = [];
+    var row: Int = 0;
+    while row < count {
+        let global: Int = input.index.collection_cleanup_facts.instruction_global_rows[row];
+        let binding: Int = input.index.collection_cleanup_facts.binding_syntax_ids[row];
+        let kind: Int = input.index.collection_cleanup_facts.kinds[row];
+        let target: Int = input.index.collection_cleanup_facts.targets[row];
+        let block: Int = layout.cleanup_block_rows[row];
+        if global != layout.cleanup_instruction_rows[row] || binding <= 0 || block < 0 ||
+            !MirCollectionCleanupFactReadyAtGlobal(input.index.collection_cleanup_facts,global) ||
+            MirRoutineInstructionUseCountAtGlobal(input.use_facts,global) != 1 { return invalid; }
+        let capture: MirRoutineInstructionScalarCapture = MirRoutineInstructionFactBundleAtGlobal(input.index.instruction_facts,global);
+        let use_opt: Option<String> = MirRoutineInstructionUseAtGlobal(input.use_facts,global,0);
+        if !capture.valid || routines.instruction_kinds[global] != "cleanup" || capture.name != "local-collection-retire" ||
+            capture.arg0 == "" || !IsSome(use_opt) || UnwrapOption(use_opt) != capture.arg0 { return invalid; }
+        // One exact SSA producer key within this routine's already admitted
+        // value owner. Never derive a storage place from a source spelling.
+        var value: Int = -1; var i: Int = 0;
+        while i < ArrayLength(locals.value_names) {
+            if locals.value_names[i] == UnwrapOption(use_opt) {
+                if value >= 0 { return invalid; }
+                value = i;
+            }
+            i = i+1;
+        }
+        if value < 0 || value >= ArrayLength(locals.value_local_rows) || value >= ArrayLength(types.value_types) { return invalid; }
+        let local_row: Int = locals.value_local_rows[value];
+        if local_row < 0 || local_row >= ArrayLength(types.local_types) || local_row >= ArrayLength(locals.local_ref_syntax_ids) ||
+            (locals.local_ref_syntax_ids[local_row] > 0 && locals.local_ref_syntax_ids[local_row] != binding) { return invalid; }
+        let source_local: Int = MirCollectionOwnershipLocalRow(input.index.source_local_binding_syntax_ids,binding);
+        if source_local < 0 || source_local >= ArrayLength(input.index.source_local_types) { return invalid; }
+        var abi_id: Int = 0;
+        if kind == 3 {
+            let source_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(input.index.source_local_types[source_local]);
+            let storage_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(types.local_types[local_row]);
+            let value_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(types.value_types[value]);
+            if !IsSome(source_type) || !IsSome(storage_type) || !IsSome(value_type) ||
+                UnwrapOption(source_type) != UnwrapOption(storage_type) || UnwrapOption(value_type) != UnwrapOption(storage_type) ||
+                capture.runtime_abi_start < 0 || capture.runtime_abi_end <= capture.runtime_abi_start { return invalid; }
+            let abi_type: String = UnwrapOption(source_type);
+            let shape: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(abi_type);
+            // Initial concrete target support is only scalar non-owning map
+            // values. Runtime/map ownership and ABI admission are independent.
+            if !shape.valid || shape.call_shape != "map_ptr_to_void" { return invalid; }
+            let runtime: JsonObjectFactTable = JsonObjectFactTableFromBounds(routines.source_json,routines.source_json_extent,
+                capture.runtime_abi_start,capture.runtime_abi_end);
+            if !MirResourceRuntimeAuxRowFactReady(runtime,abi_type) ||
+                !JsonObjectFactStringFieldEquals(runtime,"operation","ReleaseStorage") { return invalid; }
+            let id: Option<String> = JsonObjectFactNumberFieldOpt(runtime,"id");
+            if !IsSome(id) || ToInt(UnwrapOption(id)) <= 0 || ToString(ToInt(UnwrapOption(id))) != UnwrapOption(id) { return invalid; }
+            abi_id = ToInt(UnwrapOption(id));
+        } else if kind == 2 {
+            let owner: Int = MirCollectionCleanupOwnershipRow(input.index.collection_ownership_facts,binding);
+            if owner < 0 || input.index.collection_ownership_facts.origins[owner] != "map-keys" ||
+                input.index.source_local_types[source_local] != "Array<String>" || types.local_types[local_row] != "Array<String>" || types.value_types[value] != "Array<String>" {
+                return invalid;
+            }
+        } else { return invalid; } // unrelated legacy cleanup not newly admitted by this narrow owner
+        var rebased_target: Int = -1;
+        if target >= 0 { rebased_target = target+block_offset; }
+        ArrayPush(source_rows,source_routine_row); ArrayPush(ordinals,routine_ordinal);
+        ArrayPush(instructions,global); ArrayPush(binding_ids,binding); ArrayPush(blocks,block+block_offset);
+        ArrayPush(targets,rebased_target); ArrayPush(local_rows,local_row+local_offset); ArrayPush(value_rows,value+value_offset);
+        ArrayPush(kinds,kind); ArrayPush(abi_ids,abi_id); row = row+1;
+    }
+    return DirectMirCanonicalCleanupEdges(true,source_rows,ordinals,instructions,binding_ids,blocks,targets,local_rows,value_rows,kinds,abi_ids);
+}

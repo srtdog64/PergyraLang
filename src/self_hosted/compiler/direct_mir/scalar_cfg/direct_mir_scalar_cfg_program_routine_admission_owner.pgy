@@ -18,6 +18,8 @@ import "../scalar_program/direct_mir_scalar_program_indexed_assignment_fact_owne
 import "../scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy";
 import "direct_mir_scalar_cfg_void_return_admission_owner.pgy";
+import "direct_mir_canonical_cleanup_edge_owner.pgy";
+import "../../../mir_lower/map_storage_birth_schema_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 import "direct_mir_scalar_cfg_loop_flow_admission_owner.pgy";
 import "direct_mir_scalar_cfg_loop_exit_claim_owner.pgy";
@@ -53,6 +55,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
     ref array_int_value_result: DirectMirScalarProgramArrayIntValueResultFact,
     ref array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact,
     ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
+    inout canonical_cleanup_edges: DirectMirCanonicalCleanupEdges,
     inout refusal: String
 ) -> DirectMirScalarCfgProgramRoutineAdmission {
     // `refusal` names a routine this route cannot emit; the admission is then
@@ -74,6 +77,10 @@ func DirectMirScalarCfgProgramAppendRoutine(
           signature.digest !=
               callables.signature_digests[routine_ordinal - 1])) {
         Die("direct MIR scalar program routine signature is invalid");
+    }
+    if signature.kind == "intent" && admitted.routines.map_storage_births.mode == MirTextSchemaMapStorageBirth() && ArrayLength(input.index.collection_cleanup_facts.instruction_global_rows) > 0 {
+        refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_intent_unsupported",routine_ordinal,-1,-1,signature.name);
+        return DirectMirScalarCfgProgramRoutineAdmission(false,storage,expressions,ranges,deferred,collection_ownership);
     }
     if signature.kind == "intent" {
         return DirectMirScalarCfgIntentAppendRoutine(
@@ -138,6 +145,29 @@ func DirectMirScalarCfgProgramAppendRoutine(
     let operation_offset: Int = ArrayLength(storage.operations.kinds);
     let expression_offset: Int = ArrayLength(expressions.graph_starts);
     let phi_offset: Int = ArrayLength(storage.operations.phi_predecessor_blocks);
+    let has_cleanup: Bool = admitted.routines.map_storage_births.mode == MirTextSchemaMapStorageBirth() &&
+        ArrayLength(input.index.collection_cleanup_facts.instruction_global_rows) > 0;
+    var cleanup_layout: DirectMirCollectionCleanupSuffixPlan = DirectMirCollectionCleanupSuffixInvalid();
+    if has_cleanup {
+        cleanup_layout = DirectMirCanonicalCleanupSuffixForInput(admitted.routines,input.index);
+        let prepared: DirectMirCanonicalCleanupEdges = DirectMirCanonicalCleanupEdgesForRoutine(
+            admitted.routines,input,cleanup_layout,locals,types,routine_row,routine_ordinal,
+            block_offset,local_offset,value_offset);
+        if !cleanup_layout.valid || !prepared.valid {
+            refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_edge_identity",routine_ordinal,-1,-1,signature.name);
+            return DirectMirScalarCfgProgramRoutineAdmission(false,storage,expressions,ranges,deferred,collection_ownership);
+        }
+        var edge: Int = 0;
+        while edge < ArrayLength(cleanup_layout.cleanup_block_rows) {
+            let source_block: Int = cleanup_layout.cleanup_block_rows[edge];
+            if prepared.target_rows[edge] >= 0 && input.index.block_succ_false[source_block] >= 0 {
+                refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_conditional_edge_unsupported",routine_ordinal,source_block,prepared.instruction_global_rows[edge],signature.name);
+                return DirectMirScalarCfgProgramRoutineAdmission(false,storage,expressions,ranges,deferred,collection_ownership);
+            }
+            edge = edge+1;
+        }
+        canonical_cleanup_edges = DirectMirCanonicalCleanupEdgesAppend(canonical_cleanup_edges,prepared);
+    }
     let values: DirectMirScalarCfgProgramValueStorage =
         DirectMirScalarCfgProgramValuesAppendRoutine(
             storage.values, locals, types, block_offset);
@@ -173,7 +203,10 @@ func DirectMirScalarCfgProgramAppendRoutine(
             referenced_enum, routine_ranges, block);
         if refusal != "" { break; }
         var instruction_row: Int = 0;
-        while instruction_row < input.index.block_instruction_counts[block] {
+        var logical_instruction_count: Int = input.index.block_instruction_counts[block];
+        if has_cleanup { logical_instruction_count = DirectMirScalarCfgCanonicalCleanupLogicalCount(input.index,cleanup_layout,block); }
+        if logical_instruction_count < 0 { refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_logical_count",routine_ordinal,block,-1,""); break; }
+        while instruction_row < logical_instruction_count {
             let local_instruction: Int =
                 input.index.block_instruction_starts[block] + instruction_row;
             let global_row: Int =
@@ -323,15 +356,15 @@ func DirectMirScalarCfgProgramAppendRoutine(
                     condition_row = UnwrapOption(condition_row_opt);
                 }
             } else if kind == "return" {
-                if !DirectMirScalarCfgTerminalReturnShapeReady(
-                        input.index, capture, block, instruction_row) {
+                if !DirectMirScalarCfgTerminalReturnShapeReadyAtLogicalCount(
+                        input.index, capture, block, instruction_row,logical_instruction_count) {
                     refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("return_shape", routine_ordinal, block, global_row, source); break;
                 }
                 if signature.return_type == "Void" {
-                    if !DirectMirScalarCfgVoidReturnReady(
+                    if !DirectMirScalarCfgVoidReturnReadyAtLogicalCount(
                             input.index, input.use_facts, instruction, capture,
                             global_row, block, instruction_row,
-                            source, signature.return_type) {
+                            source, signature.return_type,logical_instruction_count) {
                         refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("void_return", routine_ordinal, block, global_row, source); break;
                     }
                     return_row =

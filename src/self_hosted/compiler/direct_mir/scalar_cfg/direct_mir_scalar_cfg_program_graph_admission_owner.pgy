@@ -1,5 +1,7 @@
 // Sole arbitrary-routine issuer for the one immutable scalar GraphPlan.
 import "direct_mir_scalar_cfg_program_routine_admission_owner.pgy";
+import "../../../mir_lower/map_storage_birth_route_coverage_owner.pgy";
+import "../../../mir_lower/map_storage_birth_schema_owner.pgy";
 import "../direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 import "direct_mir_scalar_cfg_graph_plan_seal_owner.pgy";
@@ -29,6 +31,14 @@ func DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(ref admitted: MirM
     if scope.valid&&!scoped{Die("direct MIR provisional projection normalization scope refused");}
     if !DirectMirScalarProgramRouteFactReady(route) {
         Die("direct MIR scalar CFG program route is invalid"); }
+    if admitted.routines.map_storage_births.mode == MirTextSchemaMapStorageBirth() &&
+        !MirMapStorageBirthRouteCoverageRowsReady(
+            admitted.routines.source_syntax_ids, admitted.routines.routine_block_starts,
+            admitted.routines.routine_block_counts, admitted.routines.block_instruction_starts,
+            admitted.routines.block_instruction_counts, admitted.routines.instruction_kinds,
+            admitted.routines.map_storage_births.routine_ids, route.routine_rows) {
+        Die("direct MIR map storage birth coverage is incomplete");
+    }
     var cell: Int = 0;
     while cell < ArrayLength(route.logical_record.identity_cells.names) {
         if route.logical_record.identity_cells.nominal_kinds[cell] == "zone" &&
@@ -55,6 +65,7 @@ func DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(ref admitted: MirM
     // accumulator and could not prove their retirement across the loop.
     var routine_state: DirectMirScalarCfgProgramRoutineAdmission =
         DirectMirScalarCfgProgramRoutineFoldStart();
+    var canonical_cleanup_edges: DirectMirCanonicalCleanupEdges = DirectMirCanonicalCleanupEdgesEmpty();
     var cfg_digests: Array<Int> = [];
     var parameter_flow_masks: Array<Int> = [];
     var parameter_array_preserved: Array<Int> = [];
@@ -108,7 +119,7 @@ func DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(ref admitted: MirM
             route.logical_record,
             route.payload_free_enum, route.referenced_enum,
             route.array_int_value_result, route.array_bool_abi,
-            route.array_string_abi, refusal
+            route.array_string_abi, canonical_cleanup_edges, refusal
         );
         if !routine_state.valid {
             if refusal != "" { return DirectMirScalarCfgGraphPlanRefused(); }
@@ -162,6 +173,6 @@ func DirectMirScalarCfgProgramGraphPlanWithNormalizationScope(ref admitted: MirM
         routine_state.storage.operations.right_literals, routine_state.storage.operations.phi_starts,
         routine_state.storage.operations.phi_counts, routine_state.storage.operations.phi_predecessor_blocks,
         routine_state.storage.operations.phi_incoming_values,
-        routine_state.ranges, routine_state.deferred, program
+        routine_state.ranges, routine_state.deferred, program, canonical_cleanup_edges
     );
 }

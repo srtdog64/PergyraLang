@@ -1,0 +1,62 @@
+// Layout projection only from already validated routine collection cleanup
+// rows. A successful suffix is not executable/retirement permission. The
+// caller must retain every typed edge & join it to shared lifetime authority.
+struct DirectMirCollectionCleanupSuffixPlan {
+    let valid: Bool;
+    let logical_counts: Array<Int>;
+    let cleanup_block_rows: Array<Int>;
+    let cleanup_instruction_rows: Array<Int>;
+}
+func DirectMirCollectionCleanupSuffixInvalid() -> DirectMirCollectionCleanupSuffixPlan {
+    return DirectMirCollectionCleanupSuffixPlan(false,[],[],[]);
+}
+func DirectMirCollectionCleanupSuffixFromValidatedRows(
+    ref kinds: Array<String>, global_start: Int,
+    ref block_starts: Array<Int>, ref block_counts: Array<Int>,
+    ref succ_true: Array<Int>, ref succ_false: Array<Int>,
+    ref cleanup_rows: Array<Int>, ref cleanup_bindings: Array<Int>,
+    ref cleanup_kinds: Array<Int>, ref cleanup_targets: Array<Int>
+) -> DirectMirCollectionCleanupSuffixPlan {
+    let invalid: DirectMirCollectionCleanupSuffixPlan = DirectMirCollectionCleanupSuffixInvalid();
+    let n: Int = ArrayLength(block_starts); let total: Int = ArrayLength(kinds);
+    let clean: Int = ArrayLength(cleanup_rows);
+    if global_start < 0 || n != ArrayLength(block_counts) || n != ArrayLength(succ_true) ||
+        n != ArrayLength(succ_false) || clean != ArrayLength(cleanup_bindings) ||
+        clean != ArrayLength(cleanup_kinds) || clean != ArrayLength(cleanup_targets) { return invalid; }
+    var logical_counts: Array<Int> = []; var edge_blocks: Array<Int> = []; var edge_rows: Array<Int> = [];
+    var next: Int = 0; var row: Int = 0; var block: Int = 0;
+    while block < n {
+        let start: Int = block_starts[block]; let count: Int = block_counts[block];
+        if start != next || start < 0 || count < 0 || start > total || count > total-start ||
+            succ_true[block] < -1 || succ_true[block] >= n || succ_false[block] < -1 || succ_false[block] >= n {
+            return invalid;
+        }
+        var logical: Int = count; var seen_cleanup: Bool = false;
+        var i: Int = 0;
+        while i < count {
+            let local_row: Int = start+i; let global_row: Int = global_start+local_row;
+            if kinds[local_row] == "cleanup" {
+                if !seen_cleanup { logical = i; seen_cleanup = true; }
+                if row >= clean || cleanup_rows[row] != global_row || cleanup_bindings[row] <= 0 ||
+                    cleanup_kinds[row] < 1 || cleanup_kinds[row] > 3 { return invalid; }
+                let target: Int = cleanup_targets[row];
+                if target == -1 {
+                    if logical <= 0 || kinds[start+logical-1] != "return" ||
+                        succ_true[block] >= 0 || succ_false[block] >= 0 { return invalid; }
+                } else if target < 0 || target >= n ||
+                    (target != succ_true[block] && target != succ_false[block]) { return invalid; }
+                var prior: Int = row-1;
+                while prior >= 0 && cleanup_rows[prior] >= global_start+start {
+                    if cleanup_bindings[prior] == cleanup_bindings[row] && cleanup_targets[prior] == target { return invalid; }
+                    prior = prior-1;
+                }
+                ArrayPush(edge_blocks,block); ArrayPush(edge_rows,global_row);
+                row = row+1;
+            } else if seen_cleanup { return invalid; }
+            i = i+1;
+        }
+        ArrayPush(logical_counts,logical); next = start+count; block = block+1;
+    }
+    if next != total || row != clean { return invalid; }
+    return DirectMirCollectionCleanupSuffixPlan(true,logical_counts,edge_blocks,edge_rows);
+}

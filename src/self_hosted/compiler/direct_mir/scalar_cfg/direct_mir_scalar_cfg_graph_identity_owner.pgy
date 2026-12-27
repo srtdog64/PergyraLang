@@ -60,6 +60,18 @@ func DirectMirScalarCfgGraphPlanDigest(
     hash = DirectMirScalarCfgDeferredOperationSetDigest(hash, plan.deferred_operations);
     hash = DirectMirCfgHashInt(hash, plan.string_concat_runtime_call_abi_id);
     hash = DirectMirCurrentBackingPlanDigest(DirectMirCfgHashInt(hash, plan.program.digest), plan.current_required_backing);
+    if ArrayLength(plan.canonical_cleanup_edges.instruction_global_rows) > 0 {
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.source_routine_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.routine_ordinals);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.instruction_global_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.binding_ids);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.block_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.target_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.local_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.value_rows);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.cleanup_kinds);
+        hash = DirectMirScalarCfgHashInts(hash,plan.canonical_cleanup_edges.release_abi_ids);
+    }
     return DirectMirCfgBoundedDigest(hash);
 }
 func DirectMirScalarCfgGraphPlanDigestMatches(
@@ -95,6 +107,6 @@ func DirectMirScalarCfgGraphPlanWithDigest(
         plan.operation_phi_counts, plan.phi_predecessor_blocks,
         plan.phi_incoming_values, plan.range_iterations, plan.deferred_operations,
         plan.string_concat_runtime_call_abi_id, plan.program, plan.member_modes,
-        plan.string_results, plan.current_required_backing, plan.fresh_enum_borrows
+        plan.string_results, plan.current_required_backing, plan.fresh_enum_borrows, plan.canonical_cleanup_edges
     );
 }

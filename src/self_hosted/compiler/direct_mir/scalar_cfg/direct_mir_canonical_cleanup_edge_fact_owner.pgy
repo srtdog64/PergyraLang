@@ -1,0 +1,107 @@
+// Immutable sparse typed edge rows. No raw source or backend inference.
+struct DirectMirCanonicalCleanupEdges {
+    let valid: Bool;
+    let source_routine_rows: Array<Int>;
+    let routine_ordinals: Array<Int>;
+    let instruction_global_rows: Array<Int>;
+    let binding_ids: Array<Int>;
+    let block_rows: Array<Int>;
+    let target_rows: Array<Int>;
+    let local_rows: Array<Int>;
+    let value_rows: Array<Int>;
+    let cleanup_kinds: Array<Int>;
+    let release_abi_ids: Array<Int>;
+}
+func DirectMirCanonicalCleanupEdgesEmpty() -> DirectMirCanonicalCleanupEdges {
+    return DirectMirCanonicalCleanupEdges(true,[],[],[],[],[],[],[],[],[],[]);
+}
+func DirectMirCanonicalCleanupEdgesInvalid() -> DirectMirCanonicalCleanupEdges {
+    return DirectMirCanonicalCleanupEdges(false,[],[],[],[],[],[],[],[],[],[]);
+}
+
+// Validate final graph coordinates after block folding/rebasing. This does
+// not recreate the producer's source/ABI authority; builder already checked.
+func DirectMirCanonicalCleanupEdgeRowsReadyForStorage(
+    ref edges: DirectMirCanonicalCleanupEdges,
+    ref routine_block_starts: Array<Int>, ref routine_block_counts: Array<Int>,
+    ref routine_local_starts: Array<Int>,ref routine_local_counts: Array<Int>,
+    ref routine_value_starts: Array<Int>,ref routine_value_counts: Array<Int>,
+    ref block_true: Array<Int>,ref block_false: Array<Int>,ref return_rows: Array<Int>,
+    ref value_local_rows: Array<Int>,ref local_binding_syntax_ids: Array<Int>,
+    ref expected_release_abi_ids: Array<Int>
+) -> Bool {
+    let count: Int = ArrayLength(edges.instruction_global_rows);
+    let routines: Int = ArrayLength(routine_block_starts);
+    let blocks: Int = ArrayLength(block_true);
+    if !edges.valid || count != ArrayLength(edges.source_routine_rows) || count != ArrayLength(edges.routine_ordinals) ||
+        count != ArrayLength(edges.binding_ids) || count != ArrayLength(edges.block_rows) || count != ArrayLength(edges.target_rows) ||
+        count != ArrayLength(edges.local_rows) || count != ArrayLength(edges.value_rows) ||
+        count != ArrayLength(edges.cleanup_kinds) || count != ArrayLength(edges.release_abi_ids) ||
+        count != ArrayLength(expected_release_abi_ids) ||
+        routines != ArrayLength(routine_block_counts) || routines != ArrayLength(routine_local_starts) ||
+        routines != ArrayLength(routine_local_counts) || routines != ArrayLength(routine_value_starts) ||
+        routines != ArrayLength(routine_value_counts) || blocks != ArrayLength(block_false) || blocks != ArrayLength(return_rows) { return false; }
+    var row: Int = 0; var last_source: Int = -1; var last_routine: Int = -1; var last_instruction: Int = -1;
+    while row < count {
+        let routine: Int = edges.routine_ordinals[row]; let source: Int = edges.source_routine_rows[row];
+        let block: Int = edges.block_rows[row]; let target: Int = edges.target_rows[row];
+        let local_row: Int = edges.local_rows[row]; let value: Int = edges.value_rows[row]; let kind: Int = edges.cleanup_kinds[row];
+        let inst: Int = edges.instruction_global_rows[row]; let binding: Int = edges.binding_ids[row];
+        if routine < 0 || routine >= routines || source < 0 || inst < 0 || binding <= 0 ||
+            routine < last_routine || (routine == last_routine && (source != last_source || inst <= last_instruction)) ||
+            block < 0 || block >= blocks || local_row < 0 || local_row >= ArrayLength(local_binding_syntax_ids) ||
+            value < 0 || value >= ArrayLength(value_local_rows) || value_local_rows[value] != local_row ||
+            (local_binding_syntax_ids[local_row] > 0 && local_binding_syntax_ids[local_row] != binding) ||
+            block < routine_block_starts[routine] || block-routine_block_starts[routine] >= routine_block_counts[routine] ||
+            local_row < routine_local_starts[routine] || local_row-routine_local_starts[routine] >= routine_local_counts[routine] ||
+            value < routine_value_starts[routine] || value-routine_value_starts[routine] >= routine_value_counts[routine] { return false; }
+        if edges.release_abi_ids[row] != expected_release_abi_ids[row] ||
+            (kind == 3 && edges.release_abi_ids[row] <= 0) || (kind == 2 && edges.release_abi_ids[row] != 0) ||
+            (kind != 2 && kind != 3) { return false; }
+        if target == -1 {
+            // -2 is the existing void-return marker, >=0 a value return.
+            if return_rows[block] == -1 || return_rows[block] < -2 || block_true[block] >= 0 || block_false[block] >= 0 { return false; }
+        } else if target < 0 || target >= blocks ||
+            target < routine_block_starts[routine] || target-routine_block_starts[routine] >= routine_block_counts[routine] ||
+            (target != block_true[block] && target != block_false[block]) { return false; }
+        var prior: Int = row-1;
+        while prior >= 0 && edges.routine_ordinals[prior] == routine {
+            if edges.block_rows[prior] == block && edges.target_rows[prior] == target && edges.local_rows[prior] == local_row { return false; }
+            prior = prior-1;
+        }
+        // A source routine with cleanup is initially only one admitted instance.
+        if routine != last_routine {
+            prior = row-1;
+            while prior >= 0 {
+                if edges.source_routine_rows[prior] == source { return false; }
+                prior = prior-1;
+            }
+        }
+        last_routine = routine; last_source = source; last_instruction = inst; row = row+1;
+    }
+    return true;
+}
+
+// The graph admission fold owns all sparse rows; no separate lifetime or
+// backend pass reconstructs them. The new routine instance must be unique.
+func DirectMirCanonicalCleanupEdgesAppend(
+    rows: DirectMirCanonicalCleanupEdges, ref source: DirectMirCanonicalCleanupEdges
+) -> DirectMirCanonicalCleanupEdges {
+    if !rows.valid || !source.valid { return DirectMirCanonicalCleanupEdgesInvalid(); }
+    if ArrayLength(source.instruction_global_rows) == 0 { return rows; }
+    var source_rows: Array<Int> = rows.source_routine_rows; var ordinals: Array<Int> = rows.routine_ordinals;
+    var instructions: Array<Int> = rows.instruction_global_rows; var bindings: Array<Int> = rows.binding_ids;
+    var blocks: Array<Int> = rows.block_rows; var targets: Array<Int> = rows.target_rows;
+    var local_rows: Array<Int> = rows.local_rows; var values: Array<Int> = rows.value_rows;
+    var kinds: Array<Int> = rows.cleanup_kinds; var abi_ids: Array<Int> = rows.release_abi_ids;
+    var i: Int = 0;
+    while i < ArrayLength(source.instruction_global_rows) {
+        ArrayPush(source_rows,source.source_routine_rows[i]); ArrayPush(ordinals,source.routine_ordinals[i]);
+        ArrayPush(instructions,source.instruction_global_rows[i]); ArrayPush(bindings,source.binding_ids[i]);
+        ArrayPush(blocks,source.block_rows[i]); ArrayPush(targets,source.target_rows[i]);
+        ArrayPush(local_rows,source.local_rows[i]); ArrayPush(values,source.value_rows[i]);
+        ArrayPush(kinds,source.cleanup_kinds[i]); ArrayPush(abi_ids,source.release_abi_ids[i]);
+        i = i+1;
+    }
+    return DirectMirCanonicalCleanupEdges(true,source_rows,ordinals,instructions,bindings,blocks,targets,local_rows,values,kinds,abi_ids);
+}

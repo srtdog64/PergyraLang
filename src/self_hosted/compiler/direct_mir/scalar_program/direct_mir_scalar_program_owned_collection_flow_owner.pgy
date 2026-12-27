@@ -164,6 +164,30 @@ func DirectMirOwnedCollectionFlowRefused(refusal: String) -> DirectMirOwnedColle
     return DirectMirOwnedCollectionFlow(false, 0, false, DirectMirCollectionOwnershipReturnSource(-1, -1), refusal);
 }
 
+// A validated canonical snapshot cleanup is a scope-edge release. Its
+// descriptor becomes empty before the successor sees it; explicit source
+// retirement remains the separate state4 transition. No fabricated receipt.
+func DirectMirOwnedCollectionCanonicalEdgeState(ref index: MirRoutineFactIndex,
+    row: Int, block: Int, target: Int, state: Int) -> Int {
+    if state == 0 { return 0; }
+    if ArrayLength(index.collection_cleanup_facts.instruction_global_rows) == 0 { return state; }
+    let binding: Int = index.collection_ownership_facts.binding_syntax_ids[row];
+    let start: Int = index.instruction_facts.global_start+index.block_instruction_starts[block];
+    let end: Int = start+index.block_instruction_counts[block];
+    var matched: Int = 0; var i: Int = 0;
+    while i < ArrayLength(index.collection_cleanup_facts.instruction_global_rows) {
+        if index.collection_cleanup_facts.binding_syntax_ids[i] == binding && index.collection_cleanup_facts.targets[i] == target &&
+            index.collection_cleanup_facts.instruction_global_rows[i] >= start && index.collection_cleanup_facts.instruction_global_rows[i] < end {
+            if index.collection_cleanup_facts.kinds[i] != 2 || index.collection_ownership_facts.origins[row] != "map-keys" { return -1; }
+            matched = matched+1;
+        }
+        i = i+1;
+    }
+    if matched == 0 { return state; }
+    if matched != 1 || state != 2 { return -1; }
+    return 1;
+}
+
 func DirectMirOwnedCollectionFlowFrom(
     ref index: MirRoutineFactIndex, ref storage: DirectMirScalarCfgProgramGraphStorage,
     ref expressions: DirectMirScalarProgramExpressionSet,
@@ -301,7 +325,9 @@ func DirectMirOwnedCollectionFlowFrom(
                 while predecessor < count {
                     if index.block_reachable[predecessor] &&
                         (index.block_succ_true[predecessor] == block || index.block_succ_false[predecessor] == block) {
-                        joined = DirectMirOwnedCollectionStateJoin(joined, outputs[predecessor]);
+                        let edge_state: Int = DirectMirOwnedCollectionCanonicalEdgeState(index,row,predecessor,block,outputs[predecessor]);
+                        if edge_state < 0 { return DirectMirOwnedCollectionFlowRefused("canonical-cleanup-edge-state"); }
+                        joined = DirectMirOwnedCollectionStateJoin(joined, edge_state);
                     }
                     predecessor = predecessor + 1;
                 }
@@ -336,7 +362,11 @@ func DirectMirOwnedCollectionFlowFrom(
         let right: Int = index.block_succ_false[block];
         if left < -1 || right < -1 || left >= count || right >= count { return DirectMirOwnedCollectionFlowRefused(Concat("successor-range block=", ToString(block))); }
         if index.block_reachable[block] {
-            let state: Int = outputs[block];
+            var state: Int = outputs[block];
+            if left < 0 && right < 0 {
+                state = DirectMirOwnedCollectionCanonicalEdgeState(index,row,block,-1,state);
+                if state < 0 { return DirectMirOwnedCollectionFlowRefused("canonical-cleanup-terminal-state"); }
+            }
             if state == 0 { return DirectMirOwnedCollectionFlowRefused(Concat("unreached-state block=", ToString(block))); }
             if left < 0 && right < 0 {
                 terminals = terminals + 1;

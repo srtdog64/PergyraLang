@@ -4,6 +4,7 @@ import "../../../air/mir_cfg_identity_owner.pgy";
 import "../../artifact_zone_owner.pgy";
 import "../../target_capability_owner.pgy";
 import "direct_mir_scalar_cfg_range_iteration_owner.pgy";
+import "direct_mir_canonical_cleanup_edge_fact_owner.pgy";
 import "direct_mir_scalar_cfg_deferred_operation_set_owner.pgy";
 import "direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_scalar_cfg_current_backing_fact_owner.pgy";
@@ -92,6 +93,7 @@ struct DirectMirScalarCfgGraphPlan {
     var string_results: DirectMirScalarProgramStringResultProvenance;
     var current_required_backing: DirectMirCurrentBackingPlanFacts;
     var fresh_enum_borrows: DirectMirFreshEnumBorrowPlan;
+    let canonical_cleanup_edges: DirectMirCanonicalCleanupEdges;
 }
 
 // The plan of a program the route refuses: never ready, sealed or emitted.
@@ -111,9 +113,14 @@ func DirectMirScalarCfgGraphPlanRefused() -> DirectMirScalarCfgGraphPlan {
         ints, ints, ints, ints, ints, ints, strings, strings, ints, ints, ints, ints,
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(), 0,
         DirectMirScalarCfgProgramExtensionFactEmpty(),
-        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty());
+        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty(), DirectMirCanonicalCleanupEdgesEmpty());
 }
 
 func DirectMirScalarCfgGraphPlanSchema() -> String {
     return "pgy.selfhost.direct-mir-scalar-cfg-graph-plan.v84";
+}
+
+func DirectMirScalarCfgGraphPlanSchemaForCleanup(ref edges: DirectMirCanonicalCleanupEdges) -> String {
+    if ArrayLength(edges.instruction_global_rows) > 0 { return "pgy.selfhost.direct-mir-scalar-cfg-graph-plan.v84+canonical-cleanup.1"; }
+    return DirectMirScalarCfgGraphPlanSchema();
 }

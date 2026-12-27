@@ -1,0 +1,45 @@
+// Final independently checked canonical edge coordinates and runtime IDs.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../../runtime_call_abi_scalar_map_release_owner.pgy";
+import "../../runtime_call_abi_structured_fact_owner.pgy";
+func DirectMirCanonicalCleanupPlanReady(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    let count: Int = ArrayLength(plan.canonical_cleanup_edges.instruction_global_rows);
+    if !plan.canonical_cleanup_edges.valid || count != ArrayLength(plan.canonical_cleanup_edges.local_rows) ||
+        count != ArrayLength(plan.canonical_cleanup_edges.cleanup_kinds) { return false; }
+    var expected: Array<Int> = [];
+    var row: Int = 0;
+    while row < count {
+        let local_row: Int = plan.canonical_cleanup_edges.local_rows[row];
+        let kind: Int = plan.canonical_cleanup_edges.cleanup_kinds[row];
+        if local_row < 0 || local_row >= ArrayLength(plan.local_types) { return false; }
+        if kind == 3 {
+            let canonical: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(plan.local_types[local_row]);
+            if !IsSome(canonical) { return false; }
+            let abi_type: String = UnwrapOption(canonical);
+            let abi: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactForNativeResource(abi_type,"ReleaseStorage");
+            if !abi.ok || abi.domain != "native-resource" || abi.call_shape != "map_ptr_to_void" { return false; }
+            ArrayPush(expected,CompilerRuntimeCallAbiRowId(abi.domain,abi_type,"ReleaseStorage"));
+        } else if kind == 2 && plan.local_types[local_row] == "Array<String>" { ArrayPush(expected,0); }
+        else { return false; }
+        let block: Int = plan.canonical_cleanup_edges.block_rows[row];
+        let target: Int = plan.canonical_cleanup_edges.target_rows[row];
+        // Initial gate only terminal returns and unconditional edges. A later
+        // conditional target requires an independently proven edge emitter.
+        if block < 0 || block >= ArrayLength(plan.block_succ_false) ||
+            (target >= 0 && plan.block_succ_false[block] >= 0) { return false; }
+        row = row+1;
+    }
+    if count == 0 {
+        return ArrayLength(plan.canonical_cleanup_edges.source_routine_rows) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.routine_ordinals) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.binding_ids) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.block_rows) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.target_rows) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.value_rows) == 0 &&
+            ArrayLength(plan.canonical_cleanup_edges.release_abi_ids) == 0;
+    }
+    return DirectMirCanonicalCleanupEdgeRowsReadyForStorage(plan.canonical_cleanup_edges,
+        plan.routines.block_starts,plan.routines.block_counts,plan.routines.local_starts,plan.routines.local_counts,
+        plan.routines.value_starts,plan.routines.value_counts,plan.block_succ_true,plan.block_succ_false,
+        plan.program.block_return_expression_rows,plan.value_local_rows,plan.local_ref_syntax_ids,expected);
+}
