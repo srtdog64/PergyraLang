@@ -1896,7 +1896,7 @@ require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir
 # responsibility instead of raising its cap.
 for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_forwarded_set_drop_guard_owner.pgy:175 \
-    src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy:600 \
+    src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy:599 \
     src/self_hosted/semantic/ast_collection/ast_collection_inout_reused_literal_copy_owner.pgy:250 \
     src/self_hosted/semantic/ast_collection/ast_collection_map_payload_initializer_copy_owner.pgy:225 \
     src/self_hosted/semantic/ast_collection/ast_collection_loop_member_borrowed_store_owner.pgy:105 \
