@@ -605,7 +605,7 @@ function_param_flow_summary_store_destroy(SemanticContext *ctx)
     free(store->hash);
     free(store->admitted_no_store_indexes);
     free(store->closure_reads);
-    free(store->field_verdicts);
+    function_param_flow_field_verdicts_destroy(store);
     free(store);
     ctx->function_param_flow_summaries = NULL;
 }

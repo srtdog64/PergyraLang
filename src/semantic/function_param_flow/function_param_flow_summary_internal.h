@@ -587,6 +587,7 @@ bool function_param_flow_unused_formal_current(
 bool function_param_flow_local_replacement(SemanticContext *ctx,
     FunctionParamFlowProgramPointIndex *index, ASTNode *assignment);
 void function_param_flow_program_point_indexes_destroy(FunctionParamFlowSummaryStore *store);
+void function_param_flow_field_verdicts_destroy(FunctionParamFlowSummaryStore *store);
 bool function_param_flow_returned_backing_effects(FunctionParamFlowSummaryStore *store,
     ASTNode *decl, size_t ordinal, unsigned *effects, bool *outputs, size_t output_count, bool *pending,
     FunctionParamFlowResultPath *result_path, bool private_stores_closed);

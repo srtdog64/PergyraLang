@@ -15,7 +15,7 @@
 typedef struct FunctionParamFlowFieldVerdict {
     uint32_t function_id;
     size_t formal;
-    const char *field;
+    char *field; /* owned: a caller may ask with a name it built in a local buffer */
     bool writes_only;
     unsigned failures;
     bool payload_read;
@@ -53,8 +53,10 @@ field_verdict(SemanticContext *ctx, ASTNode *decl, size_t ordinal, const char *f
         store->field_verdicts = rows;
         store->field_verdict_capacity = capacity;
     }
+    char *kept = strdup(field);
+    if (kept == NULL) return whole;
     size_t at = store->field_verdict_count++;
-    store->field_verdicts[at] = (FunctionParamFlowFieldVerdict){id, ordinal, field, writes_only, whole, true, true};
+    store->field_verdicts[at] = (FunctionParamFlowFieldVerdict){id, ordinal, kept, writes_only, whole, true, true};
     size_t entry = function_param_flow_find(store, id, ordinal);
     FunctionParamFlowProgramPointIndex *points = NULL;
     unsigned failures = whole;
@@ -80,6 +82,13 @@ field_verdict(SemanticContext *ctx, ASTNode *decl, size_t ordinal, const char *f
     if (payload_read != NULL) *payload_read = read;
     store->field_verdicts[at].computing = false;
     return failures;
+}
+
+void
+function_param_flow_field_verdicts_destroy(FunctionParamFlowSummaryStore *store)
+{
+    for (size_t i = 0; i < store->field_verdict_count; i++) free(store->field_verdicts[i].field);
+    free(store->field_verdicts);
 }
 
 unsigned
