@@ -2459,13 +2459,14 @@ $(PGY_LSP): $(LSP_LINK_OBJECTS) | $(BIN_DIR)
 
 # Required Linux GNU-linker fault probe. Other platforms retain the existing
 # diagnostic and tooling conformance tests; no optional pass/skip in this gate.
+LSP_AIR_AUTHORITY_WRAP_FLAGS := -Wl,--wrap=rir_lower,--wrap=rir_enrich_with_hir_flow,--wrap=air_synthesize
 $(BUILD_DIR)/tests/lsp_air_authority_probe.o: tests/registry/lsp_air_authority_probe.c
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(CC) $(CFLAGS) $(DEPFLAGS) -MF $(@:.o=.d) -I$(SRC_DIR) -c $< -o $@
 
 $(BIN_DIR)/lsp_air_authority_probe$(EXEEXT): $(filter-out $(BUILD_DIR)/lsp/pgy_lsp.o,$(LSP_LINK_OBJECTS)) $(BUILD_DIR)/tests/lsp_air_authority_probe.o | $(BIN_DIR)
 	@$(call pgy_mkdir_p,$(dir $@))
-	$(call pgy_link,$(THREAD_LINK_LIB) -Wl,--wrap=rir_lower,--wrap=rir_enrich_with_hir_flow,--wrap=air_synthesize)
+	$(call pgy_link,$(THREAD_LINK_LIB) $(LSP_AIR_AUTHORITY_WRAP_FLAGS))
 
 .PHONY: lsp-air-canonical-authority-test-smoke
 lsp-air-canonical-authority-test-smoke: $(BIN_DIR)/lsp_air_authority_probe$(EXEEXT)

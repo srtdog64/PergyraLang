@@ -7,6 +7,7 @@ import "driver/driver_pipeline_owner.pgy";
 import "dir_intent_text_artifact_owner.pgy";
 import "dir_text_row_format_owner.pgy";
 import "../semantic/ast_artifact_verdict_owner.pgy";
+import "../semantic/ast_body_call_target_resolution_owner.pgy";
 import "../mir/artifact_lower_owner.pgy";
 import "../dir/domain_graph_inventory_owner.pgy";
 
@@ -163,9 +164,7 @@ func CompileSourceDirTextVerified(
     let artifact: AstTreeArtifact = CompileSourceToAstArtifact(source_path);
     // DIR projects declarations and lowers no routine body.
     let analysis: SemanticAstArtifactAnalysis =
-        SemanticAstArtifactAnalyzeFromExpressionSurfaces(artifact, true,
-            SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact), false,
-            SemanticArtifactAdmissionPurpose.SemanticAdmissionInspectsOnly);
+        SemanticAstArtifactAnalyzeForDirInspection(artifact);
     if !analysis.verdict.ok ||
         !SemanticAstArtifactAdmissionReady(artifact, analysis, true) {
         Log(analysis.verdict.diagnostic_message);

@@ -2,6 +2,8 @@
 // the admitted domain projection; it neither constructs AIR nor lowers MIR.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_artifact_verdict_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_body_call_target_resolution_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_intent_action_call_fact_owner.pgy";
 import "../../../src/self_hosted/mir/program_domain_projection_owner.pgy";
 
 // Test-side source identity oracle. EmptyReady alone is deliberately only a
@@ -18,6 +20,41 @@ func DirIntentReceiptProbeCurrentEmpty(
         SelfDirIntentReceiptEmptyReady(facts);
 }
 
+func DirIntentReceiptProbeTypedCalls(
+    ref artifact: AstTreeArtifact, inout analysis: SemanticAstArtifactAnalysis,
+    ref steps: SelfDirIntentStepFacts
+) -> Bool {
+    let first: Int = SemanticAstIntentActionSignatureIndex(analysis.signatures, "WorkflowActor", "ForwardA");
+    let second: Int = SemanticAstIntentActionSignatureIndex(analysis.signatures, "WorkflowActor", "ForwardB");
+    let foreign: Int = SemanticAstIntentActionSignatureIndex(analysis.signatures, "ForeignWorkflowActor", "ForwardA");
+    if first < 0 || second < 0 || foreign < 0 ||
+        ArrayLength(steps.target_declaration_node_ids) != 2 { return false; }
+    let first_id: Int = analysis.signatures.function_node_ids[first];
+    if steps.target_declaration_node_ids[0] != first_id ||
+        steps.target_declaration_node_ids[1] != analysis.signatures.function_node_ids[second] {
+        return false;
+    }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(analysis.expression_surfaces,
+        steps.target_expression_node_ids[0], AstExpressionLaneAtom());
+    if !IsSome(root) { return false; }
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
+        analysis.expression_surfaces.expression_graph, UnwrapOption(root));
+    if !call.ok ||
+        analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[call.call_node] != first_id {
+        return false;
+    }
+    let invalid_ids: Array<Int> = [0, artifact.count, analysis.signatures.function_node_ids[foreign]];
+    var index: Int = 0;
+    while index < ArrayLength(invalid_ids) {
+        analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[call.call_node] = invalid_ids[index];
+        let rejected: SelfMirProgramDomainProjection = SelfMirProgramDomainFactsFromReadyArtifact(artifact, analysis, false);
+        if rejected.facts.ok || rejected.facts.diagnostic_code != "mir_domain_graph_invalid" { return false; }
+        index = index + 1;
+    }
+    analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[call.call_node] = first_id;
+    return true;
+}
+
 func DirIntentReceiptProbeRun(args: Array<String>) -> Bool with caps io_read {
     if ArrayLength(args) != 5 { Log("DIR RECEIPT FAIL arguments"); return false; }
     let want_domain: Bool = args[1] == "1";
@@ -28,10 +65,8 @@ func DirIntentReceiptProbeRun(args: Array<String>) -> Bool with caps io_read {
     // Use the same declaration-inspection purpose as the public DIR renderer.
     let artifact: AstTreeArtifact = ParseRootProgramArtifact(args[0]);
     if !AstTreeArtifactReady(artifact) { Log("DIR RECEIPT FAIL artifact"); return false; }
-    let analysis: SemanticAstArtifactAnalysis =
-        SemanticAstArtifactAnalyzeFromExpressionSurfaces(artifact, true,
-            SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact), false,
-            SemanticArtifactAdmissionPurpose.SemanticAdmissionInspectsOnly);
+    var analysis: SemanticAstArtifactAnalysis =
+        SemanticAstArtifactAnalyzeForDirInspection(artifact);
     if !SemanticAstArtifactAdmissionReady(artifact, analysis, true) {
         Log("DIR RECEIPT FAIL semantic admission");
         Log(analysis.verdict.diagnostic_code);
@@ -72,6 +107,9 @@ func DirIntentReceiptProbeRun(args: Array<String>) -> Bool with caps io_read {
         }
         if projection.domain_graph.intents.artifact_node_count != artifact.count {
             Log("DIR RECEIPT FAIL nonempty node count"); return false;
+        }
+        if !DirIntentReceiptProbeTypedCalls(artifact, analysis, projection.domain_graph.intents.steps) {
+            Log("DIR RECEIPT FAIL typed call declaration identities"); return false;
         }
         return true;
     }
