@@ -72,3 +72,34 @@ pgy_selfhost_driver_rung2_compile_emitted() {
     fi
     "${command[@]}" >"$log" 2>&1
 }
+
+# The source path gives a program it claims whole to the general C emitter and
+# any other program to the round trip. Its C is the text one of the two emits
+# for the same MIR, and a general artifact prints what the oracle prints. The
+# driver the LLVM leg builds takes no backend request, so the prebuilt driver
+# answers for the general emitter.
+pgy_selfhost_driver_rung2_verify_source_c() {
+    local machine_fixture="$1" backend="$2" base="$3" driver_bin="$4"
+    local self_mir_arg="$5" round_trip="$6" source_actual="$7"
+    local label="driver-rung2:$backend:$base" stem="$BUILD_DIR/${base}_${backend}.source"
+    cmp -s "$round_trip" "$source_actual" && return 0
+    if ! (cd "$ROOT_DIR" && "${PREBUILT_DRIVER:-$driver_bin}" --mir-json-backend=c "$self_mir_arg" \
+        -o "$(pgy_selfhost_path_relative_to_root "$stem.general.raw")") \
+        >"$stem.general.log" 2>&1; then
+        echo "[self-host-parity:$label] source C is not the round trip's, and the general emitter refused the MIR" >&2
+        cat "$stem.general.log" >&2; diff "$round_trip" "$source_actual" | head -40 >&2
+        exit 1
+    fi
+    tr -d '\r' <"$stem.general.raw" >"$stem.general.c"
+    pgy_selfhost_compare_expected_text_artifact_file_with_owner \
+        "$label:source-mir-c" "$BUILD_DIR" "$stem.general.c" "$source_actual" "emitted_c"
+    if ! pgy_selfhost_driver_rung2_compile_emitted "$machine_fixture" \
+        "$source_actual" "$stem.exe" "$stem.cc.log"; then
+        echo "[self-host-parity:$label] source C compile failed" >&2
+        cat "$stem.cc.log" >&2
+        exit 1
+    fi
+    "$stem.exe" | tr -d '\r' >"$stem.run"
+    pgy_selfhost_compare_expected_text_artifact_file_with_owner \
+        "$label:source-run" "$BUILD_DIR" "$BUILD_DIR/${base}.oracle.run" "$stem.run" "run_output"
+}
