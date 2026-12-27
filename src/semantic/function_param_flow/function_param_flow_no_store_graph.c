@@ -10,13 +10,13 @@ bool function_param_flow_no_store_graph_capture(FunctionParamFlowSummaryStore *s
     bool demand_receipt = capture == NULL && store->solving &&
         store->demand_epoch != 0 && ordinal != SIZE_MAX &&
         ordinal < store->program_point_index_count &&
-        store->program_point_indexes[ordinal].function_decl == decl &&
-        store->program_point_indexes[ordinal].current_no_store_epoch ==
+        store->program_point_indexes[ordinal]->function_decl == decl &&
+        store->program_point_indexes[ordinal]->current_no_store_epoch ==
             store->demand_epoch;
     bool sealed_receipt = capture == NULL && !store->solving &&
         ordinal != SIZE_MAX && ordinal < store->program_point_index_count &&
-        store->program_point_indexes[ordinal].function_decl == decl &&
-        store->program_point_indexes[ordinal].no_store_current_at_seal;
+        store->program_point_indexes[ordinal]->function_decl == decl &&
+        store->program_point_indexes[ordinal]->no_store_current_at_seal;
     if (demand_receipt || sealed_receipt) {
         if (getenv("PGY_VERIFY_FLOW_CURRENCY_MEMO") == NULL) return true;
         if (!function_param_flow_no_store_graph_replay(
@@ -35,12 +35,12 @@ bool function_param_flow_no_store_graph_capture(FunctionParamFlowSummaryStore *s
     ordinal = function_param_flow_program_point_index_find(
         store, declaration_id);
     if (ordinal != SIZE_MAX && ordinal < store->program_point_index_count &&
-        store->program_point_indexes[ordinal].function_decl == decl) {
+        store->program_point_indexes[ordinal]->function_decl == decl) {
         if (store->solving && store->demand_epoch != 0)
-            store->program_point_indexes[ordinal].current_no_store_epoch =
+            store->program_point_indexes[ordinal]->current_no_store_epoch =
                 store->demand_epoch;
         else if (!store->solving)
-            store->program_point_indexes[ordinal].no_store_current_at_seal = true;
+            store->program_point_indexes[ordinal]->no_store_current_at_seal = true;
     }
     return true;
 }

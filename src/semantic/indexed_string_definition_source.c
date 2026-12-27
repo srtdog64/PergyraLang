@@ -16,7 +16,7 @@ static bool definition_current(SemanticContext *ctx,
     FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
     if (semantic_param_publication_routine_inputs_current(ctx, recipe->caller, true))
         for (size_t i = 0; i < store->program_point_index_count; i++) {
-            FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[i];
+            FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[i];
             if (index->function_id != recipe->caller_id) continue;
             if (index->function_decl != recipe->caller || index->claims != recipe->claims ||
                 !function_param_flow_index_roots_current(index) ||

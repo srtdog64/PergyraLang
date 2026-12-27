@@ -5,7 +5,7 @@ function_param_flow_program_point_index_reserve(
     FunctionParamFlowSummaryStore *store,
     size_t minimum)
 {
-    FunctionParamFlowProgramPointIndex *grown;
+    FunctionParamFlowProgramPointIndex **grown;
     size_t capacity;
 
     if (store == NULL)
@@ -84,7 +84,7 @@ function_param_flow_program_point_index_build(
     existing = function_param_flow_program_point_index_find(
         store, function_id);
     if (existing != SIZE_MAX) {
-        *index_out = &store->program_point_indexes[existing];
+        *index_out = store->program_point_indexes[existing];
         bool same_decl = (*index_out)->function_decl == function_decl;
         bool roots_ready = (*index_out)->dependency_roots_ready;
         bool roots_current = roots_ready &&
@@ -116,9 +116,11 @@ function_param_flow_program_point_index_build(
         return false;
     }
 
+    index = calloc(1, sizeof(*index));
+    if (index == NULL) return false;
     existing = store->program_point_index_count++;
-    index = &store->program_point_indexes[existing];
-    memset(index, 0, sizeof(*index));
+    store->program_point_indexes[existing] = index;
+    index->ordinal = existing;
     index->function_id = function_id;
     index->function_decl = function_decl;
     index->param_count = param_count;
@@ -131,6 +133,7 @@ function_param_flow_program_point_index_build(
             || index->root_counts == NULL
             || index->root_capacities == NULL) {
             function_param_flow_program_point_index_destroy(index);
+            free(index);
             store->program_point_index_count--;
             function_param_flow_program_point_hash_disable(store);
             return false;
@@ -169,6 +172,7 @@ function_param_flow_program_point_index_build(
                     store->indexed_program_points -=
                         index->relevant_root_count;
                     function_param_flow_program_point_index_destroy(index);
+                    free(index);
                     store->program_point_index_count--;
                     function_param_flow_program_point_hash_disable(store);
                     return false;
@@ -193,6 +197,7 @@ function_param_flow_program_point_index_build(
             if (!function_param_flow_program_point_append(index, p, body)) {
                 store->indexed_program_points -= index->relevant_root_count;
                 function_param_flow_program_point_index_destroy(index);
+                free(index);
                 store->program_point_index_count--;
                 function_param_flow_program_point_hash_disable(store);
                 return false;
@@ -254,7 +259,7 @@ bool function_param_flow_no_store_graph_replay(FunctionParamFlowSummaryStore *st
      * index pointer survives closure construction. */
     if (store->solving && store->demand_epoch != 0)
         for (size_t i = 0; i < store->program_point_index_count; i++) {
-            FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[i];
+            FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[i];
             if (index->function_decl == decl && index->function_id == declaration_id &&
                 index->failed_no_store_epoch == store->demand_epoch) {
                 return false;
@@ -271,7 +276,7 @@ bool function_param_flow_no_store_graph_replay(FunctionParamFlowSummaryStore *st
         if (!function_param_flow_no_store_admitted_current(store, capture, user)) return false;
         size_t ordinal = function_param_flow_program_point_index_find(store, declaration_id);
         if (function_param_flow_no_store_member_admitted(store, ordinal) &&
-            store->program_point_indexes[ordinal].function_decl == decl) return true;
+            store->program_point_indexes[ordinal]->function_decl == decl) return true;
     }
     FunctionParamFlowNoStoreWork *queue = malloc(sizeof(*queue));
     if (queue == NULL) return false;
@@ -350,7 +355,7 @@ bool function_param_flow_no_store_graph_replay(FunctionParamFlowSummaryStore *st
             if (admitted_current && regular_edge) {
                 size_t ordinal = function_param_flow_program_point_index_find(store, ast_node_stable_id(callee));
                 if (function_param_flow_no_store_member_admitted(store, ordinal) &&
-                    store->program_point_indexes[ordinal].function_decl == callee) continue;
+                    store->program_point_indexes[ordinal]->function_decl == callee) continue;
             }
             size_t found = 0;
             while (found < count && queue[found].decl != callee) found++;
@@ -386,14 +391,14 @@ bool function_param_flow_no_store_graph_replay(FunctionParamFlowSummaryStore *st
                     size_t ordinal = function_param_flow_program_point_index_find(
                         store, ast_node_stable_id(queue[m].decl));
                     if (ordinal == SIZE_MAX ||
-                        store->program_point_indexes[ordinal].function_decl !=
+                        store->program_point_indexes[ordinal]->function_decl !=
                             queue[m].decl) { closed = false; break; }
                     members[prior + m] = ordinal;
                 }
                 if (closed) {
                     store->admitted_no_store_count = prior + count;
                     for (size_t m = prior; m < prior + count; m++) {
-                        FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[members[m]];
+                        FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[members[m]];
                         index->admitted_no_store_epoch = store->demand_epoch;
                         index->admitted_no_store_position = m + 1;
                     }
@@ -404,7 +409,7 @@ bool function_param_flow_no_store_graph_replay(FunctionParamFlowSummaryStore *st
     free(queue);
     if (!closed && store->solving && store->demand_epoch != 0)
         for (size_t i = 0; i < store->program_point_index_count; i++) {
-            FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[i];
+            FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[i];
             if (index->function_decl == decl && index->function_id == declaration_id) {
                 index->failed_no_store_epoch = store->demand_epoch;
                 break;

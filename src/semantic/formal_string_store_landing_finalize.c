@@ -56,7 +56,7 @@ static bool store_landing_select_contiguous_formals(SemanticContext *ctx,
         if (!function_param_flow_program_point_index_build(flow, routine, &index)
             || index == NULL) return false;
     } else {
-        index = &flow->program_point_indexes[at];
+        index = flow->program_point_indexes[at];
     }
     if (index->function_decl != routine
         || !function_param_flow_index_roots_current(index)

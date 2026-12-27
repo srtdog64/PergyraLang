@@ -341,7 +341,7 @@ bool semantic_indexed_string_nonowner_current(SemanticContext *ctx,
     if (!nonowner_birth_current(ctx, risk) ||
         !semantic_param_publication_routine_inputs_current(ctx, risk->caller, true)) goto done;
     for (size_t i = 0; i < store->program_point_index_count; i++) {
-        FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[i];
+        FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[i];
         if (index->function_id != risk->caller_id) continue;
         if (index->function_decl != risk->caller || index->claims != risk->claims ||
             !function_param_flow_index_roots_current(index) ||

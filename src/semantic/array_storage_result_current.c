@@ -25,7 +25,7 @@ semantic_array_storage_default_formal_result_current(
     if (formal_matches != 1 || index_at == SIZE_MAX)
         return false;
     FunctionParamFlowProgramPointIndex *index =
-        &flow->program_point_indexes[index_at];
+        flow->program_point_indexes[index_at];
     if (!function_param_flow_index_claims_current(ctx, index)
         || index->claims == NULL)
         return false;
@@ -90,7 +90,7 @@ semantic_array_storage_default_formal_element_result_current(
     if (index_at == SIZE_MAX)
         return false;
     FunctionParamFlowProgramPointIndex *index =
-        &flow->program_point_indexes[index_at];
+        flow->program_point_indexes[index_at];
     if (!function_param_flow_index_claims_current(ctx, index)
         || index->claims == NULL)
         return false;
@@ -176,7 +176,7 @@ semantic_array_storage_select_default_formal_return_copies(
     if (formal_matches != 1 || index_at == SIZE_MAX)
         return false;
     FunctionParamFlowProgramPointIndex *index =
-        &flow->program_point_indexes[index_at];
+        flow->program_point_indexes[index_at];
     if (!function_param_flow_index_claims_current(ctx, index)
         || index->claims == NULL)
         return false;

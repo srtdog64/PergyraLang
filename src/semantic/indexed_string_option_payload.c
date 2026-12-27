@@ -60,9 +60,9 @@ static FunctionParamFlowIndexClaims *option_claims(SemanticContext *ctx, const A
         caller->is_async_decl || !publication_routine_header_current(ctx, caller)) return NULL;
     FunctionParamFlowProgramPointIndex *found = NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == caller) {
+        if (store->program_point_indexes[i]->function_decl == caller) {
             if (found != NULL) return NULL;
-            found = &store->program_point_indexes[i];
+            found = store->program_point_indexes[i];
         }
     return found != NULL && function_param_flow_index_claims_current(ctx, found) ? found->claims : NULL;
 }

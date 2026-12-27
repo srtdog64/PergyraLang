@@ -555,7 +555,7 @@ static const FunctionParamFlowSummaryEntry *function_param_flow_incomplete_frame
         size_t ordinal = function_param_flow_program_point_index_find(store,
             ast_node_stable_id(entry->function_decl));
         if (ordinal == SIZE_MAX || ordinal >= store->program_point_index_count) continue;
-        const FunctionParamFlowProgramPointIndex *index = &store->program_point_indexes[ordinal];
+        const FunctionParamFlowProgramPointIndex *index = store->program_point_indexes[ordinal];
         const FunctionParamFlowBackingFact *frame = index->function_decl == entry->function_decl &&
             index->backing_frames != NULL && entry->param_index < index->backing_frame_count
             ? index->backing_frames[entry->param_index] : NULL;

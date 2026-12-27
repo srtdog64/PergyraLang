@@ -438,7 +438,8 @@ typedef struct
     ASTNode ***roots_by_param;
     size_t *root_counts;
     size_t *root_capacities;
-    size_t param_count;
+    /* `ordinal` is the position in the store's program_point_indexes. */
+    size_t param_count, ordinal;
     size_t statement_count;
     size_t relevant_root_count;
     ASTNode **dependency_roots;
@@ -494,7 +495,9 @@ struct FunctionParamFlowSummaryStore
     size_t capacity;
     size_t *hash;
     size_t hash_capacity;
-    FunctionParamFlowProgramPointIndex *program_point_indexes;
+    /* One allocation per index: a holder keeps its pointer while the demand
+     * it makes builds the index of another routine. */
+    FunctionParamFlowProgramPointIndex **program_point_indexes;
     size_t program_point_index_count;
     size_t program_point_index_capacity;
     /* Exact function-id projection of program_point_indexes. Slots store an

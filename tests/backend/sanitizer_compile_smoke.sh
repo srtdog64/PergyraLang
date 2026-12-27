@@ -43,6 +43,14 @@ while IFS= read -r case_main; do
     SOURCES+=("$case_main")
 done < <(find "$ROOT_DIR/tests/cases/backend_compare" -mindepth 2 -maxdepth 2 \
              -name main.pgy | LC_ALL=C sort | head -n "${PGY_ASAN_CASES:-40}")
+# Programs that once made the compiler read memory it no longer held. They are
+# outside the PGY_ASAN_CASES limit.
+MEMORY_CASES=("$ROOT_DIR"/tests/cases/compiler_memory/*.pgy)
+if [[ ! -f "${MEMORY_CASES[0]}" ]]; then
+    echo "[sanitizer-compile] tests/cases/compiler_memory has no programs" >&2
+    exit 1
+fi
+SOURCES+=("${MEMORY_CASES[@]}")
 
 # Only committed fixtures. The gate used to also compile the largest
 # self-hosted sources (driver_rung2_owner.pgy et al.) for their density, but

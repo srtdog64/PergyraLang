@@ -84,9 +84,9 @@ static bool function_param_flow_nonlocal_read(SemanticContext *ctx, ASTNode *rou
         !function_param_flow_no_store_graph(store, routine)) return false;
     FunctionParamFlowProgramPointIndex *index = NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == routine &&
-            store->program_point_indexes[i].function_id == ast_node_stable_id(routine))
-            index = &store->program_point_indexes[i];
+        if (store->program_point_indexes[i]->function_decl == routine &&
+            store->program_point_indexes[i]->function_id == ast_node_stable_id(routine))
+            index = store->program_point_indexes[i];
     if (index == NULL || !function_param_flow_index_roots_current(index) ||
         !function_param_flow_index_claims_current(ctx, index)) return false;
     /* Alias provenance remains owned by the completed normal backing frame.
@@ -94,8 +94,8 @@ static bool function_param_flow_nonlocal_read(SemanticContext *ctx, ASTNode *rou
     if (!function_param_flow_backing_rows_current(store, routine)) return false;
     index = NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == routine)
-            index = &store->program_point_indexes[i];
+        if (store->program_point_indexes[i]->function_decl == routine)
+            index = store->program_point_indexes[i];
     if (index == NULL) return false;
     const FunctionParamFlowIndexClaims *claims = index->claims;
     const FunctionParamFlowBackingFact *frame = index->backing_frames != NULL &&
@@ -181,8 +181,8 @@ static bool function_param_flow_nonlocal_read(SemanticContext *ctx, ASTNode *rou
     if (!function_param_flow_no_store_graph(store, routine)) return false;
     index = NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == routine)
-            index = &store->program_point_indexes[i];
+        if (store->program_point_indexes[i]->function_decl == routine)
+            index = store->program_point_indexes[i];
     return index != NULL && function_param_flow_index_claims_current(ctx, index);
 }
 

@@ -26,9 +26,9 @@ static bool collection_snapshot_add_caller(PgyCollectionEffectSnapshot *s,
     }
     FunctionParamFlowProgramPointIndex *index = NULL;
     for (size_t p = 0; p < flow->program_point_index_count; p++)
-        if (flow->program_point_indexes[p].function_decl == decl) {
+        if (flow->program_point_indexes[p]->function_decl == decl) {
             if (index != NULL) return false;
-            index = &flow->program_point_indexes[p];
+            index = flow->program_point_indexes[p];
         }
     if (c >= capacity || index == NULL || index->function_id != ast_node_stable_id(decl) ||
         index->dependency_body != ast_func_body(decl) ||
@@ -302,8 +302,8 @@ bool semantic_collection_effect_snapshot_take(SemanticContext *ctx,
     /* All fallible validation/allocation precedes this single ownership handoff. */
     for (size_t c = 0; c < s->caller_count; c++)
         for (size_t p = 0; p < flow->program_point_index_count; p++)
-            if (flow->program_point_indexes[p].claims == s->claims[c])
-                flow->program_point_indexes[p].claims = NULL;
+            if (flow->program_point_indexes[p]->claims == s->claims[c])
+                flow->program_point_indexes[p]->claims = NULL;
     for (size_t u = 0; u < risks; u++) {
         PublishedNode *definition = publication_node(pub, s->nonowner_risks[u]->definition, false);
         definition->indexed_string_nonowner = NULL;

@@ -82,12 +82,12 @@ bool function_param_flow_backing_rows_capture_target(
         /* A passed check whose shapes are unchanged answers again. With
          * PGY_VERIFY_FLOW_CURRENCY_MEMO it is also checked in full, and a
          * divergence fails the store. */
-        size_t ordinal = (size_t)(index - store->program_point_indexes);
+        size_t ordinal = index->ordinal;
         bool memo_reused = all_rows && capture == NULL &&
             function_param_flow_rows_memo_current(store, ordinal);
         if (memo_reused) store->rows_memo_reuses++;
         if (memo_reused && !seen.verify) {
-            const FunctionParamFlowRowsMemo *memo = &store->program_point_indexes[ordinal].rows_memo;
+            const FunctionParamFlowRowsMemo *memo = &store->program_point_indexes[ordinal]->rows_memo;
             for (size_t c = 0; c < memo->callee_count && valid; c++)
                 valid = rows_capture_enqueue(store, current, &queue,
                     (RowsCaptureTarget){.decl = memo->callees[c],

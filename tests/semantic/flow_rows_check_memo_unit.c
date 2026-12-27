@@ -22,7 +22,7 @@ static bool kept_after_record(bool passed)
 {
     FunctionParamFlowRowsMemo reached = {0};
     function_param_flow_rows_memo_record(&store, 0, &reached, passed);
-    return store.program_point_indexes[0].rows_memo.passed;
+    return store.program_point_indexes[0]->rows_memo.passed;
 }
 
 static bool current(void) { return function_param_flow_rows_memo_current(&store, 0); }
@@ -42,7 +42,7 @@ int main(void)
     FunctionParamFlowProgramPointIndex *index = calloc(1, sizeof(*index));
     CHECK(index != NULL);
     if (index == NULL) return 1;
-    store.program_point_indexes = index;
+    store.program_point_indexes = &index;
     store.program_point_index_count = store.program_point_index_capacity = 1;
     index->function_id = ast_node_stable_id(decl);
     index->function_decl = decl;
@@ -125,11 +125,11 @@ int main(void)
     FunctionParamFlowRowsMemo reached = {0};
     CHECK(function_param_flow_rows_memo_note(&reached.no_store_routines, &reached.no_store_count, decl));
     function_param_flow_rows_memo_record(&store, 0, &reached, true);
-    CHECK(store.program_point_indexes[0].rows_memo.passed && !current());
+    CHECK(store.program_point_indexes[0]->rows_memo.passed && !current());
     reached = (FunctionParamFlowRowsMemo){0};
     CHECK(function_param_flow_rows_memo_note(&reached.receiver_calls, &reached.receiver_count, call));
     function_param_flow_rows_memo_record(&store, 0, &reached, true);
-    CHECK(store.program_point_indexes[0].rows_memo.passed && !current());
+    CHECK(store.program_point_indexes[0]->rows_memo.passed && !current());
     CHECK(kept_after_record(true) && current());
 
     /* The index claims check answers again until a row is added or

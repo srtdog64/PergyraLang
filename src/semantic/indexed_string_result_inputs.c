@@ -393,9 +393,9 @@ static bool result_input_capture(SemanticContext *ctx, ASTNode *decl,
     FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
     FunctionParamFlowProgramPointIndex *index = NULL;
     for (size_t i = 0; i < store->program_point_index_count; i++)
-        if (store->program_point_indexes[i].function_decl == decl) {
+        if (store->program_point_indexes[i]->function_decl == decl) {
             if (index != NULL) return false;
-            index = &store->program_point_indexes[i];
+            index = store->program_point_indexes[i];
         }
     if (index == NULL || index->claims != claims || !function_param_flow_index_claims_current(ctx, index)) return false;
     bool found = false;

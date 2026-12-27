@@ -458,8 +458,10 @@ void semantic_param_publication_destroy(SemanticContext *ctx)
 void function_param_flow_program_point_indexes_destroy(FunctionParamFlowSummaryStore *store)
 {
     if (store == NULL) return;
-    for (size_t i = 0; i < store->program_point_index_count; i++)
-        function_param_flow_program_point_index_destroy(&store->program_point_indexes[i]);
+    for (size_t i = 0; i < store->program_point_index_count; i++) {
+        function_param_flow_program_point_index_destroy(store->program_point_indexes[i]);
+        free(store->program_point_indexes[i]);
+    }
     free(store->program_point_indexes);
     free(store->program_point_index_hash);
     store->program_point_indexes = NULL;
