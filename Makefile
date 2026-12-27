@@ -2730,6 +2730,11 @@ native-owned-collection-rebind-test-smoke: $(PGY)
 	PGY_TEST_BACKENDS="$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)" \
 	"$(BASH)" tests/ownership/owned_collection_rebind_smoke.sh
 
+native-call-result-rebind-test-smoke: $(PGY)
+	PGY_BIN="$(abspath $(PGY))" \
+	PGY_TEST_BACKENDS="$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)" \
+	"$(BASH)" tests/ownership/call_result_rebind_smoke.sh
+
 native-compiler-boundary-regression-test-smoke: \
 	operator-overload-rules-test-smoke \
 	native-match-scrutinee-single-evaluation-test-smoke \
@@ -2742,6 +2747,7 @@ native-compiler-boundary-regression-test-smoke: \
 	native-loop-local-collection-cleanup-test-smoke \
 	native-empty-collection-rebind-test-smoke \
 	native-owned-collection-rebind-test-smoke \
+	native-call-result-rebind-test-smoke \
 	native-c-callable-macro-hygiene-test-smoke \
 	native-imported-private-nominal-test-smoke \
 	native-nominal-layout-order-test-smoke \
@@ -2822,6 +2828,7 @@ test-mir: $(MIR_TEST) $(PGY)
 	$(MAKE) native-loop-local-collection-cleanup-test-smoke
 	$(MAKE) native-empty-collection-rebind-test-smoke
 	$(MAKE) native-owned-collection-rebind-test-smoke
+	$(MAKE) native-call-result-rebind-test-smoke
 	PGY_BIN="$(abspath $(PGY))" \
 	PGY_DOMAIN_RUNTIME_TOPOLOGY_BACKENDS="$${PGY_DOMAIN_RUNTIME_TOPOLOGY_BACKENDS:-$(if $(filter 1,$(LLVM_ENABLED)),c llvm,c)}" \
 	"$(BASH)" tests/ir/domain_runtime_topology_smoke.sh

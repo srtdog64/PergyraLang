@@ -1,0 +1,25 @@
+// The callee keeps the old Array in a map and returns another one.
+func KeepFresh(inout kept: HashMap<String, Array<Int>>, xs: Array<Int>) -> Array<Int> {
+    MapSet(kept, "a", xs);
+    return [7];
+}
+func First(inout kept: HashMap<String, Array<Int>>) -> Int {
+    let held: Array<Int> = MapGet(kept, "a");
+    return held[0];
+}
+func Fill(inout xs: Array<Int>) -> Void {
+    xs[0] = 50;
+    ArrayPush(xs, 5);
+    ArrayPush(xs, 6);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 8);
+    ArrayPush(xs, 9);
+}
+func Main() -> Void {
+    var kept: HashMap<String, Array<Int>> = MapNew();
+    var xs: Array<Int> = [1];
+    xs = KeepFresh(kept, xs);
+    Fill(xs);
+    Log(First(kept));
+    Log(ArrayLength(xs));
+}

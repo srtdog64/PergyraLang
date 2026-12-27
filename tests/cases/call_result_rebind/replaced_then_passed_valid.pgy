@@ -1,0 +1,23 @@
+// `xs` holds Grow's own Array after the assignment, so what Grow may have
+// done to the old one does not concern the calls that follow.
+func Grow(xs: Array<Int>, v: Int) -> Array<Int> {
+    var ys: Array<Int> = Clone(xs);
+    ArrayPush(ys, v);
+    return ys;
+}
+func Add(inout xs: Array<Int>, v: Int) -> Void { ArrayPush(xs, v); }
+func Sum(xs: Array<Int>) -> Int {
+    var total: Int = 0;
+    for x in xs { total = total + x; }
+    return total;
+}
+func Main() -> Void {
+    var xs: Array<Int> = [1];
+    xs = Grow(xs, 2);
+    Log(Sum(xs));
+    xs = Grow(Grow(xs, 3), 4);
+    Add(xs, 5);
+    if Sum(xs) > 10 { xs = Grow(xs, 6); }
+    Add(xs, 7);
+    Log(Sum(xs));
+}

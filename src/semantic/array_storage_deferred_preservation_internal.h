@@ -10,6 +10,10 @@ typedef struct {
     /* Nonzero for a call made by a return value: nothing sequenced from
      * here on runs after it, since the routine has returned. */
     size_t terminal_end;
+    /* Set for a call made by the value of `x = F(x)`: from rebind_end on, x
+     * holds the result of rebind_call, not the Array this call was given. */
+    size_t rebind_end;
+    const ASTNode *rebind_call;
 } ArrayStoragePendingCall;
 
 typedef struct {
@@ -59,6 +63,10 @@ bool array_storage_deferred_reserve(void **rows, size_t *capacity,
     size_t needed, size_t row_size);
 bool array_storage_pending_owned_string_result_current(SemanticContext *ctx,
     ArrayStoragePendingOwnedStringResult *row, bool record_requirement);
+/* Whether what this call may have done to the binding's Array, or to its
+ * elements, still concerns a use sequenced at `sequence`. */
+bool array_storage_pending_call_reaches(SemanticContext *ctx,
+    const ArrayStoragePendingCall *pending, size_t sequence, bool elements);
 bool array_storage_pending_result_proof(SemanticContext *ctx,
     ArrayStoragePendingResult *row);
 bool array_storage_pending_drop_element_source_current(SemanticContext *ctx,

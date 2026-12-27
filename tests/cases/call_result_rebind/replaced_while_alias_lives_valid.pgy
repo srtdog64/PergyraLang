@@ -1,0 +1,20 @@
+// The alias keeps the old Array; the assigned one is separate storage.
+func Grow(xs: Array<Int>, v: Int) -> Array<Int> {
+    var ys: Array<Int> = Clone(xs);
+    ArrayPush(ys, v);
+    return ys;
+}
+func Add(inout xs: Array<Int>, v: Int) -> Void { ArrayPush(xs, v); }
+func Sum(xs: Array<Int>) -> Int {
+    var total: Int = 0;
+    for x in xs { total = total + x; }
+    return total;
+}
+func Main() -> Void {
+    var xs: Array<Int> = [1];
+    let old: Array<Int> = xs;
+    xs = Grow(xs, 2);
+    Add(xs, 4);
+    Log(Sum(old));
+    Log(Sum(xs));
+}

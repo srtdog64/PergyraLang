@@ -508,10 +508,10 @@ semantic_array_storage_pending_preserved(SemanticContext *ctx,
         const ArrayStoragePendingCall *pending = &store->calls[i];
         if (!pending->source.payload && pending->source.binding_id == binding_id
             && pending->source.sequence < sequence
-            && (pending->terminal_end == 0 || sequence < pending->terminal_end)
             && (!pending->preserved || (!store->consuming_checked_calls &&
                 (semantic_array_storage_pending_call_failures(ctx, &pending->source)
-                 & FUNCTION_PARAM_ARRAY_DESCRIPTOR_UNPROVED) != 0)))
+                 & FUNCTION_PARAM_ARRAY_DESCRIPTOR_UNPROVED) != 0))
+            && array_storage_pending_call_reaches(ctx, pending, sequence, false))
         {
             return false;
         }
@@ -535,11 +535,11 @@ semantic_array_storage_pending_owned_elements(SemanticContext *ctx,
         const ArrayStoragePendingCall *pending = &store->calls[i];
         if (pending->source.binding_id == binding_id
             && pending->source.sequence < sequence
-            && (pending->terminal_end == 0 || sequence < pending->terminal_end)
             && semantic_array_storage_pending_call_elements_required(&pending->source)
             && (!pending->elements_preserved || (!store->consuming_checked_calls &&
                 (semantic_array_storage_pending_call_failures(ctx, &pending->source)
-                 & FUNCTION_PARAM_ARRAY_ELEMENTS_UNPROVED) != 0)))
+                 & FUNCTION_PARAM_ARRAY_ELEMENTS_UNPROVED) != 0))
+            && array_storage_pending_call_reaches(ctx, pending, sequence, true))
             return false;
     }
     for (size_t i = 0; i < store->result_count; i++) {
@@ -583,8 +583,8 @@ array_storage_same_call_arguments_copied(SemanticContext *ctx, const ArrayStorag
         for (size_t i = 0; i < store->call_count; i++) {
             const ArrayStoragePendingCall *pending = &store->calls[i];
             const ArrayStoragePendingCallReceipt *source = &pending->source;
-            if (source->payload || source->binding_id != drop->binding_id || source->sequence >= consumer->sequence ||
-                (pending->terminal_end != 0 && consumer->sequence >= pending->terminal_end) || pending->preserved)
+            if (source->payload || source->binding_id != drop->binding_id || pending->preserved ||
+                !array_storage_pending_call_reaches(ctx, pending, consumer->sequence, false))
                 continue;
             if (select) {
                 if (!semantic_loan_copy_landing_select_carrier(ctx, source->argument)) return false;
