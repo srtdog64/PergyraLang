@@ -22,10 +22,10 @@ func TypedAstAliasShadowed(ref arena: AstArena, row: Int, name: String) -> Bool 
                     var depth: Int = 1;
                     var formal: Bool = true;
                     while j < StringLength(params) {
-                        let c: String = CharAt(params, j);
+                        let c: String = CodegenCharAt(params, j);
                         if formal && IsIdentChar(c) {
                             let start: Int = j;
-                            while j < StringLength(params) && IsIdentChar(CharAt(params, j)) {
+                            while j < StringLength(params) && IsIdentChar(CodegenCharAt(params, j)) {
                                 j = j + 1;
                             }
                             if Substring(params, start, j - start) == name { return true; }
