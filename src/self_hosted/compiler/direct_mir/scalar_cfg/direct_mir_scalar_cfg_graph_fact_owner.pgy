@@ -41,6 +41,19 @@ struct DirectMirFreshEnumBorrowPlan {
 func DirectMirFreshEnumBorrowPlanEmpty() -> DirectMirFreshEnumBorrowPlan {
     return DirectMirFreshEnumBorrowPlan(0, 0, []);
 }
+// A value `operand` gives that `consumer` reads and then releases; `text` is
+// the release for the target being emitted.
+struct DirectMirOwnedOperandRetirement {
+    let consumer: Int; let operand: Int;
+    let recipe: Int; let text: String;
+}
+struct DirectMirOwnedOperandRetirementPlan {
+    let plan_digest: Int;
+    let rows: Array<DirectMirOwnedOperandRetirement>;
+}
+func DirectMirOwnedOperandRetirementPlanEmpty() -> DirectMirOwnedOperandRetirementPlan {
+    return DirectMirOwnedOperandRetirementPlan(0, []);
+}
 struct DirectMirScalarCfgGraphPlan {
     let valid: Bool;
     let schema: String;
@@ -92,6 +105,7 @@ struct DirectMirScalarCfgGraphPlan {
     var string_results: DirectMirScalarProgramStringResultProvenance;
     var current_required_backing: DirectMirCurrentBackingPlanFacts;
     var fresh_enum_borrows: DirectMirFreshEnumBorrowPlan;
+    var operand_retirements: DirectMirOwnedOperandRetirementPlan;
 }
 
 // The plan of a program the route refuses: never ready, sealed or emitted.
@@ -111,7 +125,7 @@ func DirectMirScalarCfgGraphPlanRefused() -> DirectMirScalarCfgGraphPlan {
         ints, ints, ints, ints, ints, ints, strings, strings, ints, ints, ints, ints,
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(), 0,
         DirectMirScalarCfgProgramExtensionFactEmpty(),
-        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty());
+        DirectMirOwnedMemberModePlanEmpty(), DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty(), DirectMirOwnedOperandRetirementPlanEmpty());
 }
 
 func DirectMirScalarCfgGraphPlanSchema() -> String {

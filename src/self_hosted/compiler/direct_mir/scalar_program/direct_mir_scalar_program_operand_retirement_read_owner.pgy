@@ -1,0 +1,58 @@
+// Reads the operand retirement rows of one consumer. Rows are in node order.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+
+// The first row whose consumer is `node` or later.
+func DirectMirOwnedOperandRetirementFrom(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Int {
+    var low: Int = 0; var high: Int = ArrayLength(plan.operand_retirements.rows);
+    if high > 0 && plan.operand_retirements.plan_digest != plan.digest { Die("operand retirement plan identity changed"); }
+    while low < high {
+        let middle: Int = low + (high - low) / 2;
+        if plan.operand_retirements.rows[middle].consumer < node { low = middle + 1; } else { high = middle; }
+    }
+    return low;
+}
+
+// Whether `node` releases an operand once it has read it.
+func DirectMirOwnedOperandsRetire(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Bool {
+    let row: Int = DirectMirOwnedOperandRetirementFrom(plan, node);
+    return row < ArrayLength(plan.operand_retirements.rows) && plan.operand_retirements.rows[row].consumer == node;
+}
+
+// Whether `node` releases `operand` once it has read it.
+func DirectMirOwnedOperandRetires(ref plan: DirectMirScalarCfgGraphPlan, node: Int, operand: Int) -> Bool {
+    var row: Int = DirectMirOwnedOperandRetirementFrom(plan, node);
+    while row < ArrayLength(plan.operand_retirements.rows) && plan.operand_retirements.rows[row].consumer == node {
+        if plan.operand_retirements.rows[row].operand == operand { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+// The C statements that release what `node` read. Each names an operand bound
+// before the value: a listed one, or the left one of a node without a list.
+func DirectMirOwnedOperandCReleases(ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+    node: Int, ref argument_rows: Array<Int>) -> String {
+    var output: String = "";
+    var row: Int = DirectMirOwnedOperandRetirementFrom(plan, node);
+    while row < ArrayLength(plan.operand_retirements.rows) && plan.operand_retirements.rows[row].consumer == node {
+        let operand: Int = plan.operand_retirements.rows[row].operand;
+        var bound: Bool = ArrayLength(argument_rows) == 0 && expressions.node_lefts[node] == operand;
+        for argument in argument_rows { if argument == operand { bound = true; } }
+        if !bound { Die("direct MIR scalar C operand retirement has no bound operand"); }
+        output = output + plan.operand_retirements.rows[row].text;
+        row = row + 1;
+    }
+    return output;
+}
+
+// The LLVM calls that release what `node` read, once its value is computed.
+func DirectMirOwnedOperandLlvmReleases(ref plan: DirectMirScalarCfgGraphPlan, node: Int, ref values: Array<String>, start: Int) -> String {
+    var output: String = "";
+    var row: Int = DirectMirOwnedOperandRetirementFrom(plan, node);
+    while row < ArrayLength(plan.operand_retirements.rows) && plan.operand_retirements.rows[row].consumer == node {
+        output = output + plan.operand_retirements.rows[row].text + values[plan.operand_retirements.rows[row].operand - start] + ")\n";
+        row = row + 1;
+    }
+    return output;
+}

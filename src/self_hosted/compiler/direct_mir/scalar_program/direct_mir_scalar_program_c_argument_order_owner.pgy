@@ -64,6 +64,12 @@ func DirectMirScalarProgramCSequencedArgumentName(node: Int, argument: Int) -> S
     return Concat("pgy_call_", Concat(ToString(node), Concat("_", ToString(argument))));
 }
 
+// A value its reader releases, bound so that both name it.
+func DirectMirScalarProgramCTemporaryName(operand: Int) -> String { return "pgy_temporary_" + ToString(operand); }
+func DirectMirScalarProgramCTemporaryBinding(operand: Int, value: String) -> String {
+    return "__auto_type " + DirectMirScalarProgramCTemporaryName(operand) + " = (" + value + "); ";
+}
+
 func DirectMirScalarProgramCSequencedArgumentBinding(node: Int, argument: Int, value: String) -> String {
     return Concat("__auto_type ", Concat(DirectMirScalarProgramCSequencedArgumentName(node, argument), Concat(" = (", Concat(value, "); "))));
 }

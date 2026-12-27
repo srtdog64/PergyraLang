@@ -406,7 +406,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         }
             }
         }
-        node_instructions = DirectMirScalarProgramLlvmSequenceRetireInstructions(expressions, expression_row, node, kind,
+        node_instructions = DirectMirScalarProgramLlvmSequenceRetireInstructions(plan, expressions, expression_row, node, kind,
             retire[node - start], start, users, argument_rows, values, left, right, result, value, node_instructions, enum_receipt);
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;

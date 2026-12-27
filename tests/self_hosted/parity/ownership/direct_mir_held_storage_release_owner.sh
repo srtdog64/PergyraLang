@@ -5,7 +5,9 @@
 # sees, wrapped in a returned Option, or kept past one pass of a loop. A
 # growth through one name leaves the others with the old backing
 # (owned_storage_growth_owner.pgy). An `own` formal its callee only reads
-# takes nothing: the caller still ends that storage.
+# takes nothing: the caller still ends that storage. A local bound again ends
+# the value it had (owned_storage_rebind_owner.pgy), and a new value given
+# straight to a reader ends there (owned_operand_retirement_owner.pgy).
 # Each program prints its stdout on the general C and LLVM routes under ASan.
 # Those marked 1 also run under LSan. The others show the cost of the rule:
 # an `own` formal the callee does not end, or storage inside an Option or a
@@ -376,4 +378,73 @@ func Main() -> Void {
 }
 PGY
 
-echo "[$LABEL] 19 programs run under ASan on C and LLVM, 4 of them without a leak: PASS"
+# A variable that is bound again ends the value it had. The new value is
+# stored first, so the last reader of the old one has already run.
+runs bound_again 1 $'n1 2 1\nn2 3 2\nn3 4 3\n0 end' <<'PGY'
+func Main() -> Void {
+    var numbers: Array<Int> = [1];
+    var rows: Rows = Seed(0);
+    var index: Int = 1;
+    while index < 4 {
+        numbers = [index, index + 1];
+        rows = Rows(Text(index), [index]);
+        Log("${rows.label} ${numbers[1]} ${rows.values[0]}");
+        index = index + 1;
+    }
+    numbers = [];
+    rows = Rows("end", numbers);
+    Log("${ArrayLength(rows.values)} ${rows.label}");
+}
+PGY
+
+# A new value given straight to a call or a read that keeps nothing of it has
+# no local to end it. The reader ends it after its own result is computed.
+runs given_to_a_reader 1 $'6\n9\n2\n8\nn5!\n4\n1\n2' <<'PGY'
+func Numbers(value: Int) -> Array<Int> { return [value, value + 1]; }
+func Sum(numbers: Array<Int>) -> Int {
+    var total: Int = 0;
+    for number in numbers { total = total + number; }
+    return total;
+}
+func Label(rows: Rows) -> String { return Concat(rows.label, "!"); }
+func Doubled(numbers: Array<Int>) -> Array<Int> { return [numbers[0] * 2, numbers[1] * 2]; }
+func Main() -> Void {
+    Log(Sum([1, 2, 3]));
+    Log(Sum(Numbers(4)));
+    Log(ArrayLength(Numbers(2)));
+    Log(Numbers(7)[1]);
+    Log(Label(Rows(Text(5), [5])));
+    Log(Doubled(Doubled(Numbers(1)))[0]);
+    var index: Int = 0;
+    while index < 3 {
+        if index > 0 && Sum(Numbers(index)) > 2 { Log(index); }
+        index = index + 1;
+    }
+}
+PGY
+
+# What a reader hands back may be part of what it was given, so the argument
+# stays. A second holder of the old value keeps it past the new binding.
+runs kept_by_another_holder 0 $'n4\nn6\n8\n5 1\n1 7' <<'PGY'
+func LabelOf(rows: Rows) -> String { return rows.label; }
+func Same(numbers: Array<Int>) -> Array<Int> { return numbers; }
+func Numbers(value: Int) -> Array<Int> { return [value, value + 1]; }
+func Main() -> Void {
+    let first: String = LabelOf(Rows(Text(4), [4]));
+    let second: String = Rows(Text(6), [6]).label;
+    Log(first);
+    Log(second);
+    let kept: Array<Int> = Same(Numbers(7));
+    Log(kept[1]);
+    var numbers: Array<Int> = [5];
+    let rows: Rows = Rows("held", numbers);
+    numbers = [1];
+    Log("${rows.values[0]} ${numbers[0]}");
+    var again: Array<Int> = [1];
+    let other: Array<Int> = again;
+    again = [7];
+    Log("${other[0]} ${again[0]}");
+}
+PGY
+
+echo "[$LABEL] 22 programs run under ASan on C and LLVM, 6 of them without a leak: PASS"
