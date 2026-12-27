@@ -43,24 +43,14 @@ func EmptyMirDomainRuntimePlan(present: Bool) -> MirDomainRuntimePlan {
     );
 }
 
-func MirDomainRuntimePlanRoleRow(
-    ref roles: MirDomainParticipantRoleFacts,
-    owner_name: String,
-    role: String,
-    field_type_name: String
-) -> Int {
-    var found: Int = 0 - 1;
-    var row: Int = 0;
-    while row < ArrayLength(roles.roles) {
-        if roles.owner_names[row] == owner_name &&
-            roles.roles[row] == role &&
-            roles.field_type_names[row] == field_type_name {
-            if found >= 0 { return 0 - 1; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    return found;
+// The admitted index selects the row. Names only check the carried identity.
+func MirDomainRuntimePlanParticipantMatches(
+    ref roles: MirDomainParticipantRoleFacts, row: Int,
+    layer: String, role: String, field_type: String
+) -> Bool {
+    return row >= 0 && row < ArrayLength(roles.roles) && field_type != "" &&
+        roles.roles[row] == role && roles.owner_names[row] == layer &&
+        roles.field_type_names[row] == field_type;
 }
 
 func MirDomainRuntimePlanFieldType(
@@ -135,7 +125,11 @@ func MirDomainRuntimePlanFromFacts(
                 topology.layer_slot_names[topology_row],
                 topology.layer_slot_source_syntax_ids[topology_row]
             );
-            if StringLength(layer_type) == 0 {
+            let layer_row: Int = MirProgramDeclarationFieldIdentityDeclarationIndex(
+                declarations.field_identities, layer_type);
+            if layer_row < 0 || layer_row >= ArrayLength(facts.participant_roles.effect_bearer_rows) ||
+                layer_row >= ArrayLength(facts.participant_roles.relation_source_rows) ||
+                layer_row >= ArrayLength(facts.participant_roles.relation_target_rows) {
                 return EmptyMirDomainRuntimePlan(true);
             }
             if topology.kinds[topology_row] == "apply-effect" ||
@@ -146,11 +140,9 @@ func MirDomainRuntimePlanFromFacts(
                     topology.target_slot_names[topology_row],
                     topology.target_slot_source_syntax_ids[topology_row]
                 );
-                let bearer_row: Int = MirDomainRuntimePlanRoleRow(
-                    facts.participant_roles, layer_type, "effect-bearer",
-                    target_type
-                );
-                if StringLength(target_type) == 0 || bearer_row < 0 {
+                let bearer_row: Int = facts.participant_roles.effect_bearer_rows[layer_row];
+                if !MirDomainRuntimePlanParticipantMatches(
+                    facts.participant_roles, bearer_row, layer_type, "effect-bearer", target_type) {
                     return EmptyMirDomainRuntimePlan(true);
                 }
                 ArrayPush(role_rows, bearer_row);
@@ -168,17 +160,15 @@ func MirDomainRuntimePlanFromFacts(
                     topology.right_slot_names[topology_row],
                     topology.right_slot_source_syntax_ids[topology_row]
                 );
-                let source_row: Int = MirDomainRuntimePlanRoleRow(
-                    facts.participant_roles, layer_type, "relation-source",
-                    left_type
-                );
-                let target_row: Int = MirDomainRuntimePlanRoleRow(
-                    facts.participant_roles, layer_type, "relation-target",
-                    right_type
-                );
-                if StringLength(left_type) == 0 ||
-                    StringLength(right_type) == 0 || source_row < 0 ||
-                    target_row < 0 || source_row == target_row {
+                let source_row: Int = facts.participant_roles.relation_source_rows[layer_row];
+                let target_row: Int = facts.participant_roles.relation_target_rows[layer_row];
+                if source_row == target_row ||
+                    !MirDomainRuntimePlanParticipantMatches(
+                        facts.participant_roles, source_row, layer_type, "relation-source", left_type) ||
+                    !MirDomainRuntimePlanParticipantMatches(
+                        facts.participant_roles, target_row, layer_type, "relation-target", right_type) ||
+                    facts.participant_roles.owner_syntax_ids[source_row] !=
+                        facts.participant_roles.owner_syntax_ids[target_row] {
                     return EmptyMirDomainRuntimePlan(true);
                 }
                 ArrayPush(role_rows, source_row);

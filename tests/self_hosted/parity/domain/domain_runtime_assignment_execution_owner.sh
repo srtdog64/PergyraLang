@@ -138,8 +138,10 @@ for path in (native_path, self_path):
         ("TrustedLink", "relation-source", "source", "Player"),
         ("TrustedLink", "relation-target", "target", "Player"),
     }, roles
+    owner_ids = {r["owner_name"]: r["owner_source_syntax_id"] for r in document["domain_topology"]["rows"]}
     for row in runtime["participant_roles"]:
         assert row["program_syntax_id"] == runtime["program_syntax_id"]
+        assert row["owner_syntax_id"] == owner_ids[row["owner_name"]]
     projections = {
         (
             row["owner_name"], row["operation"],
@@ -202,6 +204,24 @@ doc = copy.deepcopy(base)
 doc["domain_runtime_assignments"]["participant_roles"][0]["role"] = "unknown"
 mutations["unknown-participant-role"] = doc
 
+# Keep the role table internally consistent. Only its join to topology is wrong.
+owners = {r["owner_name"]: r["owner_source_syntax_id"] for r in base["domain_topology"]["rows"]}
+for case, replacements in (
+    ("stale", {"Poisoned": max(owners.values()) + 1}),
+    ("zone", {"TrustedLink": owners["BattleZone"]}),
+    ("swapped", {"Poisoned": owners["TrustedLink"], "TrustedLink": owners["Poisoned"]}),
+):
+    doc = copy.deepcopy(base)
+    for role in doc["domain_runtime_assignments"]["participant_roles"]:
+        if role["owner_name"] in replacements:
+            role["owner_syntax_id"] = replacements[role["owner_name"]]
+    mutations["role-owner-" + case] = doc
+
+reordered = copy.deepcopy(base)
+reordered["domain_runtime_assignments"]["participant_roles"].reverse()
+(pathlib.Path(output_dir) / "reordered.mir.json").write_text(
+    json.dumps(reordered, separators=(",", ":")), encoding="utf-8")
+
 doc = copy.deepcopy(base)
 row = doc["domain_runtime_assignments"]["participant_roles"][0]
 row["field_name"] = "view"
@@ -248,6 +268,9 @@ PY
 (cd "$ROOT_DIR" && "$DRIVER" --mir-json \
     "${SELF_MIR#$ROOT_DIR/}" >"$SELF_C" 2>"$BUILD_DIR/self.c.err") \
     || { cat "$SELF_C" "$BUILD_DIR/self.c.err" >&2; fail "valid self MIR was rejected"; }
+(cd "$ROOT_DIR" && "$DRIVER" --mir-json "${BUILD_DIR#$ROOT_DIR/}/reordered.mir.json" \
+    >"$BUILD_DIR/reordered.c" 2>"$BUILD_DIR/reordered.err") || fail "reordered participant rows rejected"
+cmp -s "$SELF_C" "$BUILD_DIR/reordered.c" || fail "participant order changed the plan"
 (cd "$ROOT_DIR" && "$DRIVER" "$FIXTURE_REL" --emit-c-verified \
     >"$DIRECT_C" 2>"$BUILD_DIR/self.direct.err") \
     || { cat "$BUILD_DIR/self.direct.err" >&2; fail "direct source entrypoint failed"; }
@@ -290,6 +313,20 @@ for negative in "$BUILD_DIR"/negative-*.mir.json; do
     grep -Eq 'MIR (machine-layer|domain runtime assignment) facts are missing or invalid' \
         "$negative.out" "$negative.err" \
         || { cat "$negative.out" "$negative.err" >&2; fail "$name diagnostic drifted"; }
+    if [[ "$name" == negative-role-owner-* ]]; then
+        for target in c llvm; do
+            artifact="$BUILD_DIR/$name.$target"
+            [[ ! -e "$artifact" ]] || fail "unexpected prior artifact $artifact"
+            if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$target" \
+                "${negative#$ROOT_DIR/}" -o "${artifact#$ROOT_DIR/}" \
+                >"$artifact.out" 2>"$artifact.err"); then
+                fail "$target accepted $name"
+            fi
+            [[ ! -e "$artifact" ]] || fail "$target published $name"
+            grep -Eq 'MIR (machine-layer|domain runtime assignment) facts are missing or invalid' \
+                "$artifact.out" "$artifact.err" || fail "$target missed owner rejection for $name"
+        done
+    fi
 done
 
 PGY_SELFHOST_PREBUILT_DRIVER="$DRIVER" PGY_BIN="$PGY" \

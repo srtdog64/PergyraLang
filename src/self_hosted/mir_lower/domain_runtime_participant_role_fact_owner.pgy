@@ -4,6 +4,7 @@
 // inventory.  Effect/relation cardinality and owner/name/id drift fail closed.
 
 import "json_fact_read.pgy";
+import "domain_topology_fact_owner.pgy";
 import "program_declaration_index_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
@@ -16,6 +17,10 @@ struct MirDomainParticipantRoleFacts {
     let owner_names: Array<String>;
     let field_names: Array<String>;
     let field_type_names: Array<String>;
+    // Declaration row -> admitted participant row. Missing entries are -1.
+    let effect_bearer_rows: Array<Int>;
+    let relation_source_rows: Array<Int>;
+    let relation_target_rows: Array<Int>;
 }
 
 func EmptyMirDomainParticipantRoleFacts(valid: Bool
@@ -28,7 +33,7 @@ func EmptyMirDomainParticipantRoleFacts(valid: Bool
     let a5: Array<String> = [];
     let a6: Array<String> = [];
     return MirDomainParticipantRoleFacts(
-        valid, a0, a1, a2, a3, a4, a5, a6
+        valid, a0, a1, a2, a3, a4, a5, a6, [], [], []
     );
 }
 
@@ -64,8 +69,18 @@ func MirDomainParticipantRequiredId(
 
 func MirDomainParticipantOwnerIdentityReady(
     ref roles: MirDomainParticipantRoleFacts,
-    row: Int
+    ref topology: MirDomainTopologyFacts, row: Int
 ) -> Bool {
+    // A layer need not own a directive. Where both carriers name an owner,
+    // its identity must agree in both directions in this document's epoch.
+    var directive: Int = 0;
+    while directive < ArrayLength(topology.owner_names) {
+        if (roles.owner_names[row] == topology.owner_names[directive]) !=
+            (roles.owner_syntax_ids[row] == topology.owner_source_syntax_ids[directive]) {
+            return false;
+        }
+        directive = directive + 1;
+    }
     var prior: Int = 0;
     while prior < row {
         if roles.field_syntax_ids[prior] == roles.field_syntax_ids[row] ||
@@ -84,10 +99,11 @@ func MirDomainParticipantOwnerIdentityReady(
 
 func MirDomainParticipantRoleFactsFromTable(
     ref rows: JsonArrayObjectFactTable,
-    ref declarations: MirProgramDeclarationIndex
+    ref declarations: MirProgramDeclarationIndex, ref topology: MirDomainTopologyFacts
 ) -> MirDomainParticipantRoleFacts {
     if !JsonArrayObjectFactTableReady(rows) || !declarations.valid ||
-        !declarations.field_identities.valid {
+        !declarations.field_identities.valid || !topology.valid ||
+        ArrayLength(topology.owner_names) != ArrayLength(topology.owner_source_syntax_ids) {
         return EmptyMirDomainParticipantRoleFacts(false);
     }
     var program_ids: Array<String> = [];
@@ -97,6 +113,16 @@ func MirDomainParticipantRoleFactsFromTable(
     var owner_names: Array<String> = [];
     var field_names: Array<String> = [];
     var field_types: Array<String> = [];
+    var bearers: Array<Int> = [];
+    var sources: Array<Int> = [];
+    var targets: Array<Int> = [];
+    var declaration_row: Int = 0;
+    while declaration_row < ArrayLength(declarations.field_identities.declaration_names) {
+        ArrayPush(bearers, -1);
+        ArrayPush(sources, -1);
+        ArrayPush(targets, -1);
+        declaration_row = declaration_row + 1;
+    }
     var row_index: Int = 0;
     while row_index < JsonArrayObjectFactCount(rows) {
         let row: JsonObjectFactTable = JsonArrayObjectFactAt(rows, row_index);
@@ -121,16 +147,14 @@ func MirDomainParticipantRoleFactsFromTable(
             (row_index > 0 && program_ids[row_index] != program_ids[0]) {
             return EmptyMirDomainParticipantRoleFacts(false);
         }
-        let owner_index: Int =
-            MirProgramDeclarationFieldIdentityDeclarationIndex(
-                declarations.field_identities, owner_names[row_index]
-            );
         let field_index: Int =
             MirProgramDeclarationFieldIdentityFieldIndex(
                 declarations.field_identities, owner_names[row_index],
                 field_names[row_index], field_ids[row_index]
             );
-        if owner_index < 0 || field_index < 0 ||
+        if field_index < 0 { return EmptyMirDomainParticipantRoleFacts(false); }
+        let owner_index: Int = declarations.field_identities.field_owner_indices[field_index];
+        if owner_index < 0 || owner_index >= ArrayLength(bearers) ||
             declarations.field_identities.field_kinds[field_index] !=
                 NominalFieldKindSubjectSlot() ||
             declarations.field_identities.field_type_names[field_index] !=
@@ -144,44 +168,23 @@ func MirDomainParticipantRoleFactsFromTable(
                  roles[row_index] == "relation-target")) {
             return EmptyMirDomainParticipantRoleFacts(false);
         }
+        // Duplicate roles are rejected by MirDomainParticipantOwnerIdentityReady.
+        if roles[row_index] == "effect-bearer" {
+            ArraySet(bearers, owner_index, row_index);
+        } else if roles[row_index] == "relation-source" {
+            ArraySet(sources, owner_index, row_index);
+        } else {
+            ArraySet(targets, owner_index, row_index);
+        }
         row_index = row_index + 1;
     }
-    var declaration_row: Int = 0;
-    while declaration_row < ArrayLength(
-        declarations.field_identities.declaration_names
-    ) {
-        let nominal: String =
-            declarations.field_identities.declaration_nominal_kinds[
-                declaration_row];
-        if nominal == "effect" || nominal == "relation" {
-            var bearer_count: Int = 0;
-            var source_count: Int = 0;
-            var target_count: Int = 0;
-            var role_row: Int = 0;
-            while role_row < ArrayLength(roles) {
-                if owner_names[role_row] ==
-                    declarations.field_identities.declaration_names[
-                        declaration_row] {
-                    if roles[role_row] == "effect-bearer" {
-                        bearer_count = bearer_count + 1;
-                    }
-                    if roles[role_row] == "relation-source" {
-                        source_count = source_count + 1;
-                    }
-                    if roles[role_row] == "relation-target" {
-                        target_count = target_count + 1;
-                    }
-                }
-                role_row = role_row + 1;
-            }
-            if (nominal == "effect" &&
-                    (bearer_count != 1 || source_count != 0 ||
-                     target_count != 0)) ||
-                (nominal == "relation" &&
-                    (bearer_count != 0 || source_count != 1 ||
-                     target_count != 1)) {
-                return EmptyMirDomainParticipantRoleFacts(false);
-            }
+    declaration_row = 0;
+    while declaration_row < ArrayLength(bearers) {
+        let nominal: String = declarations.field_identities.declaration_nominal_kinds[declaration_row];
+        if (nominal == "effect" && bearers[declaration_row] < 0) ||
+            (nominal == "relation" &&
+                (sources[declaration_row] < 0 || targets[declaration_row] < 0)) {
+            return EmptyMirDomainParticipantRoleFacts(false);
         }
         declaration_row = declaration_row + 1;
     }
@@ -189,11 +192,11 @@ func MirDomainParticipantRoleFactsFromTable(
     // snapshot aliases the descriptors that the next row still grows.
     let facts: MirDomainParticipantRoleFacts = MirDomainParticipantRoleFacts(
         true, program_ids, owner_ids, roles, field_ids,
-        owner_names, field_names, field_types
+        owner_names, field_names, field_types, bearers, sources, targets
     );
     var identity_row: Int = 0;
     while identity_row < row_index {
-        if !MirDomainParticipantOwnerIdentityReady(facts, identity_row) {
+        if !MirDomainParticipantOwnerIdentityReady(facts, topology, identity_row) {
             return EmptyMirDomainParticipantRoleFacts(false);
         }
         identity_row = identity_row + 1;

@@ -553,7 +553,7 @@ func MirDomainRuntimeAssignmentFactsFromDocumentWithDeclarations(
         return EmptyMirDomainRuntimeAssignmentFacts(true);
     }
     let participants: MirDomainParticipantRoleFacts =
-        MirDomainParticipantRoleFactsFromTable(participant_rows, declarations);
+        MirDomainParticipantRoleFactsFromTable(participant_rows, declarations, topology);
     let projections: MirDomainProjectionAssignmentFacts =
         MirDomainProjectionAssignmentFactsFromTable(
             projection_rows, declarations, topology
