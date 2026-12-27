@@ -1,0 +1,17 @@
+// prints 6
+struct Bag { count: Int; held: Array<Int>; }
+func Count(ref bag: Bag) -> Int { return bag.count + ArrayLength(bag.held); }
+func Sum(limit: Int) -> Int {
+    var total: Int = 0;
+    var pass: Int = 0;
+    while pass < limit {
+        var rows: Array<Int> = [];
+        ArrayPush(rows, pass);
+        if total > 90 { return total; }
+        let bag: Bag = Bag(pass, rows);
+        total = total + Count(bag);
+        pass = pass + 1;
+    }
+    return total;
+}
+func Main() -> Void { Log(Sum(3)); }

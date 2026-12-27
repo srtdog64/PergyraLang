@@ -222,11 +222,9 @@ func DirectMirOwnedHeldWithdraw(inout modes: Array<Int>, inout recipes: Array<In
 // record or call result whose own release would end held storage. Returns the
 // Array exits that stay.
 func DirectMirOwnedHeldReleasesWithdraw(ref plan: DirectMirScalarCfgGraphPlan, ref holders: DirectMirOwnedHolders,
-    ref fresh_returns: Array<Bool>, ref replacements: Array<DirectMirOwnedMemberReplacement>,
-    ref result_parameters: Array<Int>, ref preserving: HashMap<String, Int>,
-    ref array_exits: DirectMirLocalArrayExitPlan, inout modes: Array<Int>, inout recipes: Array<Int>,
+    ref cuts: Array<Bool>, ref replacements: Array<DirectMirOwnedMemberReplacement>,
+    ref stale: Array<Bool>, ref array_exits: DirectMirLocalArrayExitPlan, inout modes: Array<Int>, inout recipes: Array<Int>,
     inout transferred: Array<Bool>) -> DirectMirLocalArrayExitPlan {
-    let cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
     var walks: DirectMirOwnedHeldWalks = DirectMirOwnedHeldWalksFor(plan);
     var outside: Array<Bool> = [];
     var held: Array<Bool> = [];
@@ -248,7 +246,6 @@ func DirectMirOwnedHeldReleasesWithdraw(ref plan: DirectMirScalarCfgGraphPlan, r
     }
     // The place that grew stale storage releases the new backing, so what
     // took the stale value is not withheld with it.
-    let stale: Array<Bool> = DirectMirOwnedGrownStale(plan, holders, cuts, result_parameters, preserving);
     local_row = 0;
     while local_row < ArrayLength(modes) {
         if stale[local_row] {

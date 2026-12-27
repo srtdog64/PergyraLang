@@ -1,0 +1,10 @@
+// prints x4|3
+// leaves 3/1
+struct Named { name: String; held: Array<Int>; }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    var named: Named = Named(Concat("x", ToString(4)), rows);
+    Log(named.name);
+    ArrayPush(rows, 5);
+    Log(ArrayLength(rows));
+}

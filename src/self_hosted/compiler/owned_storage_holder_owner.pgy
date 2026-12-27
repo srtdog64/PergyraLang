@@ -5,6 +5,7 @@
 // callee whose result is fresh storage hands none of its arguments on.
 import "owned_storage_release_plan_owner.pgy";
 import "owned_local_call_carriage_owner.pgy";
+import "owned_storage_order_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
 import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
 import "direct_mir/direct_mir_array_storage_element_lifetime_owner.pgy";
@@ -30,6 +31,13 @@ struct DirectMirOwnedHolders {
     var exits: Array<Int>;
     var nexts_out: Array<Int>;
     var nexts_in: Array<Int>;
+    // Per edge: the last of the positions that make it, each with the one
+    // before. An edge no position makes holds from the routine's entry.
+    // Per node: the last definition that gives it a value no place names.
+    var made_lasts: Array<Int>;
+    var fresh_lasts: Array<Int>;
+    var made_at: Array<Int>;
+    var made_nexts: Array<Int>;
     // Per local: its first definition, or -1.
     var births: Array<Int>;
     // Per local: its formal's node, or its own row.
@@ -59,12 +67,24 @@ func DirectMirOwnedHolderNodeType(ref plan: DirectMirScalarCfgGraphPlan, node: I
     return "";
 }
 
-func DirectMirOwnedHolderLink(inout holders: DirectMirOwnedHolders, source: Int, target: Int, callee: Int, stored: Bool, exit: Int) -> Void {
+func DirectMirOwnedHolderMade(inout holders: DirectMirOwnedHolders, edge: Int, position: Int) -> Void {
+    if position < 0 || (holders.made_lasts[edge] >= 0 && holders.made_at[holders.made_lasts[edge]] == position) { return; }
+    ArrayPush(holders.made_at, position); ArrayPush(holders.made_nexts, holders.made_lasts[edge]);
+    ArraySet(holders.made_lasts, edge, ArrayLength(holders.made_at) - 1);
+}
+
+func DirectMirOwnedHolderFresh(inout holders: DirectMirOwnedHolders, node: Int, position: Int) -> Void {
+    ArrayPush(holders.made_at, position); ArrayPush(holders.made_nexts, holders.fresh_lasts[node]);
+    ArraySet(holders.fresh_lasts, node, ArrayLength(holders.made_at) - 1);
+}
+
+func DirectMirOwnedHolderLink(inout holders: DirectMirOwnedHolders, source: Int, target: Int, callee: Int, stored: Bool, exit: Int,
+    position: Int) -> Void {
     if source == target { return; }
     var edge: Int = holders.firsts_out[source];
     while edge >= 0 {
         if holders.targets[edge] == target && holders.callees[edge] == callee && holders.stored[edge] == stored &&
-            holders.exits[edge] == exit { return; }
+            holders.exits[edge] == exit { DirectMirOwnedHolderMade(holders, edge, position); return; }
         edge = holders.nexts_out[edge];
     }
     let row: Int = ArrayLength(holders.sources);
@@ -72,6 +92,7 @@ func DirectMirOwnedHolderLink(inout holders: DirectMirOwnedHolders, source: Int,
     ArrayPush(holders.callees, callee); ArrayPush(holders.stored, stored); ArrayPush(holders.exits, exit);
     ArrayPush(holders.nexts_out, holders.firsts_out[source]); ArraySet(holders.firsts_out, source, row);
     ArrayPush(holders.nexts_in, holders.firsts_in[target]); ArraySet(holders.firsts_in, target, row);
+    ArrayPush(holders.made_lasts, -1); DirectMirOwnedHolderMade(holders, row, position);
 }
 
 // Array<Int>, Array<Bool> and String backings hold scalars only.
@@ -164,10 +185,10 @@ func DirectMirOwnedHolderLeaves(ref plan: DirectMirScalarCfgGraphPlan, ref holde
 }
 
 func DirectMirOwnedHolderLinkAll(inout holders: DirectMirOwnedHolders, ref leaves: Array<Int>, ref callees: Array<Int>,
-    target: Int, stored: Bool, exit: Int) -> Void {
+    target: Int, stored: Bool, exit: Int, position: Int) -> Void {
     var row: Int = 0;
     while row < ArrayLength(leaves) {
-        DirectMirOwnedHolderLink(holders, leaves[row], target, callees[row], stored, exit);
+        DirectMirOwnedHolderLink(holders, leaves[row], target, callees[row], stored, exit, position);
         row = row + 1;
     }
 }
@@ -175,7 +196,7 @@ func DirectMirOwnedHolderLinkAll(inout holders: DirectMirOwnedHolders, ref leave
 // A call may store one argument in the storage another names.
 func DirectMirOwnedHolderCall(ref plan: DirectMirScalarCfgGraphPlan, inout holders: DirectMirOwnedHolders,
     ref result_parameters: Array<Int>, ref preserving: HashMap<String, Int>, inout plain_types: HashMap<String, Int>,
-    routine: Int, graph: Int, node: Int) -> Void {
+    routine: Int, graph: Int, node: Int, position: Int) -> Void {
     let kind: Int = plan.program.expressions.node_kinds[node];
     let direct: Bool = kind == DirectMirScalarProgramExprDirectCall();
     let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
@@ -195,7 +216,7 @@ func DirectMirOwnedHolderCall(ref plan: DirectMirScalarCfgGraphPlan, inout holde
                 var handed: Int = -1;
                 if direct && (plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprLocal() ||
                     plan.program.expressions.node_kinds[child] == DirectMirScalarProgramExprParameter()) { handed = -2; }
-                DirectMirOwnedHolderLinkAll(holders, taken, taken_callees, DirectMirOwnedHolderOutside(plan), false, handed);
+                DirectMirOwnedHolderLinkAll(holders, taken, taken_callees, DirectMirOwnedHolderOutside(plan), false, handed, position);
             }
         }
         if carriage == "value" || (direct && carriage == "owner-handle") {
@@ -208,7 +229,7 @@ func DirectMirOwnedHolderCall(ref plan: DirectMirScalarCfgGraphPlan, inout holde
     }
     for place in places {
         if ArrayLength(given) > 0 && DirectMirOwnedHolderStores(plan, place) {
-            DirectMirOwnedHolderLinkAll(holders, given, given_callees, place, true, -1);
+            DirectMirOwnedHolderLinkAll(holders, given, given_callees, place, true, -1, position);
             ArraySet(holders.written, place, true); ArraySet(holders.deep, place, true);
         }
     }
@@ -235,11 +256,11 @@ func DirectMirOwnedHolderOperationTarget(ref plan: DirectMirScalarCfgGraphPlan, 
 }
 
 func DirectMirOwnedHoldersFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedHolders {
-    var holders: DirectMirOwnedHolders = DirectMirOwnedHolders([], [], [], [], [], [], [], [], [], [], [], [], []);
+    var holders: DirectMirOwnedHolders = DirectMirOwnedHolders([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
     var node: Int = 0;
     while node <= DirectMirOwnedHolderOutside(plan) {
         ArrayPush(holders.firsts_out, -1); ArrayPush(holders.firsts_in, -1);
-        ArrayPush(holders.written, false); ArrayPush(holders.deep, false);
+        ArrayPush(holders.written, false); ArrayPush(holders.deep, false); ArrayPush(holders.fresh_lasts, -1);
         node = node + 1;
     }
     var local_row: Int = 0;
@@ -265,7 +286,7 @@ func DirectMirOwnedHoldersFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMi
     var formal: Int = 0;
     while formal < ArrayLength(plan.routines.parameter_types) {
         if plan.routines.parameter_carriages[formal] == "value-result" {
-            DirectMirOwnedHolderLink(holders, ArrayLength(plan.local_types) + formal, DirectMirOwnedHolderOutside(plan), -1, false, -1);
+            DirectMirOwnedHolderLink(holders, ArrayLength(plan.local_types) + formal, DirectMirOwnedHolderOutside(plan), -1, false, -1, -1);
         }
         formal = formal + 1;
     }
@@ -279,6 +300,7 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
     var plain_types: HashMap<String, Int> = MapNew();
     var routines: Array<Int> = [];
     DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
+    let order: DirectMirOwnedOrder = DirectMirOwnedOrderFor(plan);
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
         var operation: Int = plan.routines.operation_starts[routine];
@@ -298,8 +320,10 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
                 let stored: Bool = DirectMirScalarProgramArrayMutationKind(plan.operation_kinds[operation]) ||
                     plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment();
                 if ArrayLength(leaves) > 0 {
-                    DirectMirOwnedHolderLinkAll(holders, leaves, callees, target, stored, -1);
+                    DirectMirOwnedHolderLinkAll(holders, leaves, callees, target, stored, -1, operation);
                     if stored { ArraySet(holders.written, target, true); }
+                } else if target >= 0 && plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() {
+                    DirectMirOwnedHolderFresh(holders, target, operation);
                 }
             }
             operation = operation + 1;
@@ -313,7 +337,7 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
                 var leaves: Array<Int> = []; var callees: Array<Int> = [];
                 DirectMirOwnedHolderLeaves(plan, holders, result_parameters, preserving, plain_types, routine, graph,
                     plan.program.expressions.graph_roots[graph], leaves, callees);
-                DirectMirOwnedHolderLinkAll(holders, leaves, callees, DirectMirOwnedHolderReturn(plan), false, block);
+                DirectMirOwnedHolderLinkAll(holders, leaves, callees, DirectMirOwnedHolderReturn(plan), false, block, order.graphs[graph]);
             }
             block = block + 1;
         }
@@ -328,10 +352,10 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
             if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() ||
                 kind == DirectMirScalarProgramExprResourceSlotCall() || (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
                     !CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) {
-                DirectMirOwnedHolderCall(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, node);
+                DirectMirOwnedHolderCall(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, node, order.graphs[graph]);
             }
             if kind == DirectMirScalarProgramExprPayloadEnumMatch() && plan.program.expressions.node_local_rows[node] >= 0 {
-                DirectMirOwnedHolderMatch(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, node);
+                DirectMirOwnedHolderMatch(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, node, order.graphs[graph]);
             }
             node = node + 1;
         }
@@ -348,7 +372,7 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
             var edge: Int = holders.firsts_in[returned_strings[returned]];
             while edge >= 0 {
                 DirectMirOwnedHolderLink(holders, holders.sources[edge], DirectMirOwnedHolderReturn(plan),
-                    holders.callees[edge], false, block);
+                    holders.callees[edge], false, block, order.graphs[returned]);
                 edge = holders.nexts_in[edge];
             }
         }
@@ -361,7 +385,7 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
 // A match arm's bindings name the payload of the value it matches.
 func DirectMirOwnedHolderMatch(ref plan: DirectMirScalarCfgGraphPlan, inout holders: DirectMirOwnedHolders,
     ref result_parameters: Array<Int>, ref preserving: HashMap<String, Int>, inout plain_types: HashMap<String, Int>,
-    routine: Int, graph: Int, node: Int) -> Void {
+    routine: Int, graph: Int, node: Int, position: Int) -> Void {
     let receiver: Int = plan.program.expressions.node_lefts[node];
     let enum_row: Int = DirectMirScalarProgramReferencedEnumRow(plan.program.referenced_enum, plan.program.expressions.node_types[receiver]);
     let ordinal: Int = plan.program.expressions.node_member_ordinals[node];
@@ -374,7 +398,7 @@ func DirectMirOwnedHolderMatch(ref plan: DirectMirScalarCfgGraphPlan, inout hold
     let end: Int = binding + plan.program.referenced_enum.variant_param_counts[
         plan.program.referenced_enum.variant_starts[enum_row] + ordinal];
     while binding < end {
-        DirectMirOwnedHolderLinkAll(holders, leaves, callees, holders.local_nodes[binding], false, -1);
+        DirectMirOwnedHolderLinkAll(holders, leaves, callees, holders.local_nodes[binding], false, -1, position);
         binding = binding + 1;
     }
 }

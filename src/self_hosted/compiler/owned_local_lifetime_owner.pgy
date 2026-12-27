@@ -346,6 +346,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     // `shared_parts`: locals more than one record or call result holds.
     var owned_rebinds: Array<Int> = []; var shared_parts: Array<Bool> = [];
     while ArrayLength(shared_parts) < ArrayLength(definitions) { ArrayPush(shared_parts, false); }
+    let fresh_cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
+    let stale: Array<Bool> = DirectMirOwnedGrownStale(plan, holders, fresh_cuts, result_parameter_ordinals, preserving);
     // Transfer field retirement to a named aggregate only after its complete
     // recipe is known. If proof fails, the original local remains the owner.
     graph = 0;
@@ -379,10 +381,10 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             if aggregate_recipe >= 0 {
                 // The aggregate becomes the only owner of what it takes. When
                 // a part has an owner already, the parts keep the owners they
-                // have and the aggregate releases nothing.
-                let taken: Int = DirectMirOwnedLocalStorageTakenTwice(
-                    plan, definitions, result_parameter_ordinals, local_recipes,
-                    transferred, root, definitions[target], 0);
+                // have and the aggregate releases nothing. So does one whose
+                // part grows while the aggregate names the old backing.
+                let taken: Int = DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
+                    local_recipes, transferred, stale, stale[target], root, definitions[target], 0);
                 if taken == 2 {
                     Die("owned local taken by a record or call result is taken again on each pass of a loop");
                 }
@@ -460,7 +462,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let contextual_exits: DirectMirLocalArrayExitPlan = DirectMirRecordVariantComposeExitPlan(
         plan, transferred, definitions, blocked, text_storage, members.operations, modes, result_modes, release);
     let held_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedHeldReleasesWithdraw(
-        plan, holders, fresh_returns, members.operations, result_parameter_ordinals, preserving, contextual_exits,
+        plan, holders, fresh_cuts, members.operations, stale, contextual_exits,
         modes, local_recipes, transferred);
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedMovedFieldExitsAdd(plan, moved_fields, moved_exits, modes, held_exits);
     return DirectMirOwnedLocalLifetimeFact(payload_enum_parameters.refusal, plan.digest, modes, fresh_returns,
