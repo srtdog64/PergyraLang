@@ -39,3 +39,6 @@ src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_plan_owner.p
 src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_schema_owner.pgy|60
 src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_c_owner.pgy|70
 src/self_hosted/compiler/direct_mir/direct_mir_projection_execution_llvm_owner.pgy|90
+# Formal-effect verdict extraction; both limits are below the semantic ceiling.
+src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy|150
+src/self_hosted/semantic/ast_collection/ast_collection_ownership_formal_effect_verdict_owner.pgy|550
