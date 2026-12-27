@@ -2,6 +2,7 @@
 #define PGY_RUNTIME_IO_STATUS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef enum

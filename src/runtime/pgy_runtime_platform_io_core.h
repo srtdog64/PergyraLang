@@ -399,13 +399,18 @@ pgy_runtime_path_has_reparse_component(const char *path)
 }
 #endif
 
+#include "pgy_runtime_rooted_missing_parent_owner.h"
+
 static inline char *
-pgy_runtime_resolve_file_path(const char *path, bool for_write)
+pgy_runtime_resolve_file_path_with_missing_parent(const char *path, bool for_write,
+                                                  bool *verified_missing_parent)
 {
     const char *root = getenv("PGY_IO_ROOT");
     const char *allow_abs;
     char *candidate = NULL;
 
+    if (verified_missing_parent != NULL)
+        *verified_missing_parent = false;
     if (!pgy_runtime_file_path_allowed(path))
         return NULL;
 
@@ -444,6 +449,10 @@ pgy_runtime_resolve_file_path(const char *path, bool for_write)
             ? pgy_runtime_normalize_full_path_dup(check_path)
             : NULL;
 
+        if (for_write && verified_missing_parent != NULL &&
+            check_real == NULL && check_path != NULL && errno == ENOENT)
+            *verified_missing_parent = pgy_runtime_verified_root_missing_parent(root_real, check_path);
+
         if (check_real == NULL
             || !pgy_runtime_prefix_match_path(root_real, check_real)
             || (for_write && pgy_runtime_path_is_symlink(candidate))) {
@@ -470,6 +479,13 @@ pgy_runtime_resolve_file_path(const char *path, bool for_write)
             return NULL;
         }
 
+        if (for_write && verified_missing_parent != NULL &&
+            !pgy_runtime_rooted_directory_ready(root_real)) {
+            free(root_real);
+            free(candidate);
+            return NULL;
+        }
+
         if (for_write)
             check_path = pgy_runtime_path_dirname_dup(candidate);
         else
@@ -492,6 +508,20 @@ pgy_runtime_resolve_file_path(const char *path, bool for_write)
             return NULL;
         }
 
+        if (for_write && verified_missing_parent != NULL &&
+            GetFileAttributesA(check_real) == INVALID_FILE_ATTRIBUTES) {
+            DWORD error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+                *verified_missing_parent = pgy_runtime_verified_root_missing_parent(root_real, check_real);
+                free(candidate_real);
+                free(check_real);
+                free(check_path);
+                free(root_real);
+                free(candidate);
+                return NULL;
+            }
+        }
+
         free(candidate);
         candidate = candidate_real;
         free(check_path);
@@ -509,4 +539,10 @@ pgy_runtime_resolve_file_path(const char *path, bool for_write)
 #endif
 
     return candidate;
+}
+
+static inline char *
+pgy_runtime_resolve_file_path(const char *path, bool for_write)
+{
+    return pgy_runtime_resolve_file_path_with_missing_parent(path, for_write, NULL);
 }
