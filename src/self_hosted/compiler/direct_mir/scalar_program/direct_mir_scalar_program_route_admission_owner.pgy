@@ -158,6 +158,12 @@ func DirectMirScalarProgramRouteAdmissionWithNormalizationScope(
     let array_pass: DirectMirScalarProgramArrayAbiRoutinePass =
         DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(admitted,
             routine_instances, routine_rows);
+    if array_pass.routine_rejection_ordinal >= 0 {
+        let rejected_signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(
+            routine_instances,array_pass.routine_rejection_ordinal);
+        return DirectMirScalarProgramRouteAdmissionRejected("map-storage-birth-routine",
+            array_pass.routine_rejection_stage,array_pass.routine_rejection_ordinal,rejected_signature.name,-1,"","");
+    }
     let array_int_value_result:
         DirectMirScalarProgramArrayIntValueResultFact =
             DirectMirScalarProgramArrayIntAbiForHolders(

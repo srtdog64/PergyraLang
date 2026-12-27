@@ -1,6 +1,7 @@
 // Immutable route admission receipt, canonical validity and terminal refusal formatting.
 import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
+import "direct_mir_map_storage_birth_diagnostic_owner.pgy";
 
 struct DirectMirScalarProgramRouteAdmission {
     let valid: Bool;
@@ -16,6 +17,7 @@ struct DirectMirScalarProgramRouteAdmission {
 func DirectMirScalarProgramRouteAdmissionOwnerStageReady(
     owner: String, stage: String
 ) -> Bool {
+    if owner == "map-storage-birth-routine" { return DirectMirMapStorageBirthRoutineValidationStageReady(stage); }
     if owner == "scalar-program-route" {
         return stage == "ready" || stage == "routine-count" || stage == "routine-instance" ||
             stage == "declaration-index" || stage == "role-receiver-unsupported" ||
@@ -101,7 +103,7 @@ func DirectMirScalarProgramRouteAdmissionAccepted(
 // admission refuses the program first.
 func DirectMirScalarProgramRouteAdmissionEndsDispatch(ref admission: DirectMirScalarProgramRouteAdmission) -> Bool {
     return admission.valid && !admission.route.claimed &&
-        (admission.owner == "identity-cell" || admission.owner == "role-declaration");
+        (admission.owner == "identity-cell" || admission.owner == "role-declaration" || admission.owner == "map-storage-birth-routine");
 }
 
 func DirectMirScalarProgramRouteAdmissionRefusal(ref admission: DirectMirScalarProgramRouteAdmission) -> CodegenRouteRefusal {

@@ -1,0 +1,17 @@
+// Typed routine-index rejection carried only for the negotiated cleanup mode.
+// Stage names are the actual routine/collection/match fact producer's closed
+// vocabulary, never raw input fields or guessed ABI failure categories.
+func DirectMirMapStorageBirthRoutineValidationStageReady(stage: String) -> Bool {
+    return stage == "program_structure" || stage == "instruction_scalar_facts" ||
+        stage == "iteration_type_facts" || stage == "resource_flow" || stage == "function_param_count" ||
+        stage == "cfg_successor" || stage == "cfg_backedge" || stage == "source_local_binding_identity" ||
+        stage == "collection_ownership_shape" || stage == "collection_ownership_row" ||
+        stage == "collection_ownership_transfer" || stage == "collection_ownership_count" ||
+        stage == "collection_cleanup" || stage == "match_binding_type_count" ||
+        stage == "match_binding_duplicate" || stage == "match_binding_type";
+}
+func DirectMirMapStorageBirthRoutineRejectionStage(enabled: Bool, valid: Bool, stage: String) -> Option<String> {
+    if !enabled || valid { return None; }
+    if !DirectMirMapStorageBirthRoutineValidationStageReady(stage) { return None; }
+    return Some(Concat("",stage));
+}

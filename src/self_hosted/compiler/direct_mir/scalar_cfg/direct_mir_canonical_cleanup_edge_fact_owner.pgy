@@ -19,6 +19,26 @@ func DirectMirCanonicalCleanupEdgesInvalid() -> DirectMirCanonicalCleanupEdges {
     return DirectMirCanonicalCleanupEdges(false,[],[],[],[],[],[],[],[],[],[]);
 }
 
+// Check every parallel sparse column before any coordinate or ABI read.
+func DirectMirCanonicalCleanupEdgeColumnsReady(ref edges: DirectMirCanonicalCleanupEdges) -> Bool {
+    let count: Int = ArrayLength(edges.instruction_global_rows);
+    return edges.valid && count == ArrayLength(edges.source_routine_rows) &&
+        count == ArrayLength(edges.routine_ordinals) && count == ArrayLength(edges.binding_ids) &&
+        count == ArrayLength(edges.block_rows) && count == ArrayLength(edges.target_rows) &&
+        count == ArrayLength(edges.local_rows) && count == ArrayLength(edges.value_rows) &&
+        count == ArrayLength(edges.cleanup_kinds) && count == ArrayLength(edges.release_abi_ids);
+}
+
+// Existing CFG flow state 0 = not yet reached, 1 = zero/unborn descriptor,
+// 2 = current live generation. A typed scope edge owns a live generation;
+// legacy mode always preserves its old state (including kind1/2 facts).
+func DirectMirCanonicalCleanupEdgeFlowTransition(enabled: Bool, matched: Int,
+    eligible: Bool, state: Int) -> Int {
+    if !enabled || state == 0 || matched == 0 { return state; }
+    if matched != 1 || !eligible || state != 2 { return -1; }
+    return 1;
+}
+
 // Validate final graph coordinates after block folding/rebasing. This does
 // not recreate the producer's source/ABI authority; builder already checked.
 func DirectMirCanonicalCleanupEdgeRowsReadyForStorage(
@@ -33,10 +53,7 @@ func DirectMirCanonicalCleanupEdgeRowsReadyForStorage(
     let count: Int = ArrayLength(edges.instruction_global_rows);
     let routines: Int = ArrayLength(routine_block_starts);
     let blocks: Int = ArrayLength(block_true);
-    if !edges.valid || count != ArrayLength(edges.source_routine_rows) || count != ArrayLength(edges.routine_ordinals) ||
-        count != ArrayLength(edges.binding_ids) || count != ArrayLength(edges.block_rows) || count != ArrayLength(edges.target_rows) ||
-        count != ArrayLength(edges.local_rows) || count != ArrayLength(edges.value_rows) ||
-        count != ArrayLength(edges.cleanup_kinds) || count != ArrayLength(edges.release_abi_ids) ||
+    if !DirectMirCanonicalCleanupEdgeColumnsReady(edges) ||
         count != ArrayLength(expected_release_abi_ids) ||
         routines != ArrayLength(routine_block_counts) || routines != ArrayLength(routine_local_starts) ||
         routines != ArrayLength(routine_local_counts) || routines != ArrayLength(routine_value_starts) ||

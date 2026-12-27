@@ -10,11 +10,15 @@ import "direct_mir_scalar_program_array_string_abi_owner.pgy";
 import "../direct_mir_routine_instance_input_owner.pgy";
 import "../../../mir_lower/routine_fact_index_owner.pgy";
 import "../../../mir_lower/machine_layer_fact_owner.pgy";
+import "../../../mir_lower/map_storage_birth_schema_owner.pgy";
+import "direct_mir_map_storage_birth_diagnostic_owner.pgy";
 
 struct DirectMirScalarProgramArrayAbiRoutinePass {
     int_scan: DirectMirScalarProgramArrayIntValueResultScan;
     bool_scan: DirectMirScalarProgramArrayBoolAbiScan;
     string_scan: DirectMirScalarProgramArrayStringAbiScan;
+    routine_rejection_ordinal: Int;
+    routine_rejection_stage: String;
 }
 
 func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
@@ -26,12 +30,22 @@ func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
         DirectMirScalarProgramArrayAbiRoutinePass(
             DirectMirScalarProgramArrayIntValueResultScanStart(),
             DirectMirScalarProgramArrayBoolAbiScanStart(),
-            DirectMirScalarProgramArrayStringAbiScanStart());
+            DirectMirScalarProgramArrayStringAbiScanStart(), -1, "");
     var routine: Int = 0;
     while routine < ArrayLength(routine_rows) && (!pass.int_scan.refused ||
             !pass.bool_scan.refused || !pass.string_scan.refused) {
         let routine_row: Int = routine_rows[routine];
         let source: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, routine_row);
+        // The existing same-routine index is the sole diagnostic producer;
+        // no duplicate parse or ABI scan is performed for the extension.
+        let extended: Bool = admitted.routines.map_storage_births.mode == MirTextSchemaMapStorageBirth();
+        if extended && !source.valid {
+            let rejected: Option<String> = DirectMirMapStorageBirthRoutineRejectionStage(extended,source.valid,source.validation_stage);
+            if !IsSome(rejected) { Die("map storage birth routine validation stage is invalid"); }
+            pass.routine_rejection_ordinal = routine;
+            pass.routine_rejection_stage = UnwrapOption(rejected);
+            return pass;
+        }
         let index: MirRoutineFactIndex = DirectMirRoutineInstanceFactIndex(source,
             admitted.routines.source_json, admitted.routines.source_json_extent, routine_instances, routine);
         let signature: DirectMirRoutineSignatureFact =

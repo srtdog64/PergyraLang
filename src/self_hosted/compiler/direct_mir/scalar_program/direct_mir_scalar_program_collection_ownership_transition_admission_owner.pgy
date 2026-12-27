@@ -96,7 +96,8 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     routine: Int,
     local_offset: Int,
-    operation_offset: Int, expression_offset: Int, element_blocks: Array<Int>, ref deferred: DirectMirScalarCfgDeferredOperationSet
+    operation_offset: Int, expression_offset: Int, element_blocks: Array<Int>, ref deferred: DirectMirScalarCfgDeferredOperationSet,
+    canonical_cleanup_enabled: Bool
 ) -> DirectMirScalarProgramCollectionOwnershipTransitionFact {
     if !fact.valid || fact.digest != 0 || !index.valid ||
         !index.collection_ownership_facts.valid ||
@@ -225,7 +226,7 @@ func DirectMirScalarProgramCollectionOwnershipTransitionAppendRoutine(
                         index, storage, expressions, callables,
                         signature, logical_record,
                         receipt_plan.effect_kinds, operation_offset, routine,
-                        matched_local, ownership_row, constructor);
+                        matched_local, ownership_row, constructor, canonical_cleanup_enabled);
                     if !flow.ok {
                         return DirectMirScalarProgramCollectionOwnershipTransitionFactInvalid(Concat(Concat("owned-flow binding=", ToString(binding)), Concat(" ", flow.refusal)));
                     }

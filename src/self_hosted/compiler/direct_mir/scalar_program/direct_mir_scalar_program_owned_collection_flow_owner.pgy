@@ -3,6 +3,7 @@ import "direct_mir_scalar_program_owned_collection_block_owner.pgy";
 import "direct_mir_scalar_program_owned_array_string_move_flow_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
+import "../scalar_cfg/direct_mir_canonical_cleanup_edge_fact_owner.pgy";
 
 // The field input that names the local at the constructor of this type: the
 // constructor at this node, or one that it holds in a field. The storage has
@@ -168,24 +169,22 @@ func DirectMirOwnedCollectionFlowRefused(refusal: String) -> DirectMirOwnedColle
 // descriptor becomes empty before the successor sees it; explicit source
 // retirement remains the separate state4 transition. No fabricated receipt.
 func DirectMirOwnedCollectionCanonicalEdgeState(ref index: MirRoutineFactIndex,
-    row: Int, block: Int, target: Int, state: Int) -> Int {
-    if state == 0 { return 0; }
+    row: Int, block: Int, target: Int, state: Int, enabled: Bool) -> Int {
+    if !enabled || state == 0 { return state; }
     if ArrayLength(index.collection_cleanup_facts.instruction_global_rows) == 0 { return state; }
     let binding: Int = index.collection_ownership_facts.binding_syntax_ids[row];
     let start: Int = index.instruction_facts.global_start+index.block_instruction_starts[block];
     let end: Int = start+index.block_instruction_counts[block];
-    var matched: Int = 0; var i: Int = 0;
+    var matched: Int = 0; var eligible: Bool = true; var i: Int = 0;
     while i < ArrayLength(index.collection_cleanup_facts.instruction_global_rows) {
         if index.collection_cleanup_facts.binding_syntax_ids[i] == binding && index.collection_cleanup_facts.targets[i] == target &&
             index.collection_cleanup_facts.instruction_global_rows[i] >= start && index.collection_cleanup_facts.instruction_global_rows[i] < end {
-            if index.collection_cleanup_facts.kinds[i] != 2 || index.collection_ownership_facts.origins[row] != "map-keys" { return -1; }
+            if index.collection_cleanup_facts.kinds[i] != 2 || index.collection_ownership_facts.origins[row] != "map-keys" { eligible = false; }
             matched = matched+1;
         }
         i = i+1;
     }
-    if matched == 0 { return state; }
-    if matched != 1 || state != 2 { return -1; }
-    return 1;
+    return DirectMirCanonicalCleanupEdgeFlowTransition(enabled,matched,eligible,state);
 }
 
 func DirectMirOwnedCollectionFlowFrom(
@@ -195,7 +194,7 @@ func DirectMirOwnedCollectionFlowFrom(
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref receipt_effects: Array<Int>, operation_offset: Int,
-    routine: Int, target: Int, row: Int, constructor: Int
+    routine: Int, target: Int, row: Int, constructor: Int, canonical_cleanup_enabled: Bool
 ) -> DirectMirOwnedCollectionFlow {
     let no_return_source: DirectMirCollectionOwnershipReturnSource = DirectMirCollectionOwnershipReturnSource(-1, -1);
     let count: Int = ArrayLength(index.block_starts);
@@ -325,7 +324,7 @@ func DirectMirOwnedCollectionFlowFrom(
                 while predecessor < count {
                     if index.block_reachable[predecessor] &&
                         (index.block_succ_true[predecessor] == block || index.block_succ_false[predecessor] == block) {
-                        let edge_state: Int = DirectMirOwnedCollectionCanonicalEdgeState(index,row,predecessor,block,outputs[predecessor]);
+                        let edge_state: Int = DirectMirOwnedCollectionCanonicalEdgeState(index,row,predecessor,block,outputs[predecessor],canonical_cleanup_enabled);
                         if edge_state < 0 { return DirectMirOwnedCollectionFlowRefused("canonical-cleanup-edge-state"); }
                         joined = DirectMirOwnedCollectionStateJoin(joined, edge_state);
                     }
@@ -364,7 +363,7 @@ func DirectMirOwnedCollectionFlowFrom(
         if index.block_reachable[block] {
             var state: Int = outputs[block];
             if left < 0 && right < 0 {
-                state = DirectMirOwnedCollectionCanonicalEdgeState(index,row,block,-1,state);
+                state = DirectMirOwnedCollectionCanonicalEdgeState(index,row,block,-1,state,canonical_cleanup_enabled);
                 if state < 0 { return DirectMirOwnedCollectionFlowRefused("canonical-cleanup-terminal-state"); }
             }
             if state == 0 { return DirectMirOwnedCollectionFlowRefused(Concat("unreached-state block=", ToString(block))); }
