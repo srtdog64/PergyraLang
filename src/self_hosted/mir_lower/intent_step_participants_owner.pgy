@@ -91,31 +91,3 @@ func MirIntentStepAuthoritiesFromOwners(
     }
     return authorities;
 }
-
-func MirIntentStepAuthorityText(
-    ref placements: Array<MirIntentStepPlacementBinding>, unplaced_alias: String
-) -> String {
-    if ArrayLength(placements) == 0 { return unplaced_alias; }
-    var text: String = "";
-    var index: Int = 0;
-    while index < ArrayLength(placements) {
-        if index > 0 { text = Concat(text, ", "); }
-        text = Concat(text, placements[index].authority_alias);
-        index = index + 1;
-    }
-    return text;
-}
-
-func MirIntentStepWhoText(
-    ref placements: Array<MirIntentStepPlacementBinding>, unplaced_alias: String
-) -> String {
-    if ArrayLength(placements) == 0 { return unplaced_alias; }
-    var text: String = "";
-    var index: Int = 0;
-    while index < ArrayLength(placements) {
-        if index > 0 { text = Concat(text, ", "); }
-        text = Concat(text, placements[index].actor_alias);
-        index = index + 1;
-    }
-    return text;
-}
