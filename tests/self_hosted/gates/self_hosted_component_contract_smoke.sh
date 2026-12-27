@@ -881,6 +881,8 @@ require_max_lines "tests/self_hosted/parity/public_route/public_llvm_ir_stdout_i
 require_max_lines "src/compiler/compiler_self_host_artifact.c" 180
 require_max_lines "src/compiler/compiler_transient_artifact_workspace.c" 160
 require_max_lines "src/pgy_driver.c" 343
+require_max_lines "src/compiler/driver_option_owner.c" 600
+require_max_lines "src/compiler/driver_option_owner.h" 200
 require_max_lines "src/compiler/c_runner.c" 380
 require_max_lines "src/compiler/llvm_runner.c" 300
 require_max_lines "src/compiler/pkg.c" 300
@@ -1714,6 +1716,8 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_identity_owner.pgy" 100
 require_max_lines \
+    "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_digest_attachment_owner.pgy" 50
+require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_operand_shape_owner.pgy" 30
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_readiness_owner.pgy" 243
@@ -2028,6 +2032,7 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy:126 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_binding_local_owner.pgy:100 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy:485 \
+    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_receipt_readiness_owner.pgy:80 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy:136 \
     src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy:180 \
     src/self_hosted/compiler/driver/driver_source_plain_int_array_literal_text_owner.pgy:80 \
@@ -2171,6 +2176,7 @@ require_max_lines \
     "tests/self_hosted/parity/ownership/collection_ownership_receipt_mutations.py" 100
 
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_void_return_admission_owner.pgy" 50
+require_max_lines "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_terminal_return_shape_owner.pgy" 50
 
 require_max_lines "tests/self_hosted/parity/one_mir/one_mir_string_array_emitted_contract.py" 110
 require_max_lines "tests/self_hosted/parity/one_mir/one_mir_string_array_execution_contract.sh" 50

@@ -292,9 +292,25 @@ top_level_mutable_statics="$(
         src/codegen src/semantic src/compiler src/lsp \
         | grep -Ev '^([^:]+:){2}static[[:space:]]+(const|inline)([[:space:]]|$)' || true
 )"
+# Explicit process-scoped TypeIdentity namespace owner. type_registry_begin
+# mints a generation through the private saturating atomic CAS in this TU;
+# neither registry destruction nor analysis reinitialization can reset/reuse
+# it. Every sealed identity resolves against its owning registry generation.
+# Register the exact declaration, not the file, and require one current row.
+type_registry_generation_owner='^src/semantic/type_system[.]c:[0-9]+:static _Atomic uint32_t type_registry_generation_clock;$'
+type_registry_generation_owner_count="$(
+    printf '%s\n' "$top_level_mutable_statics" \
+        | grep -Ec "$type_registry_generation_owner" || true
+)"
+if [[ "$type_registry_generation_owner_count" != "1" ]]; then
+    echo "[build-source-inventory] TypeRegistry generation owner must have exactly one current declaration" >&2
+    missing=1
+fi
+
 unexpected_top_level_mutable_statics="$(
     printf '%s\n' "$top_level_mutable_statics" \
         | grep -v '^$' \
+        | grep -Ev "$type_registry_generation_owner" \
         || true
 )"
 if [[ -n "$unexpected_top_level_mutable_statics" ]]; then

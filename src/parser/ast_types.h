@@ -14,6 +14,13 @@
 typedef struct ASTNode ASTNode;
 struct AstPrivateDeclNames;
 typedef struct AstPrivateDeclNames AstPrivateDeclNames;
+/* Producer-issued policy of the original imported source module, before
+ * namespace flattening. Unknown is not an admitted diagnostic receipt. */
+typedef enum {
+    AST_PRIV_MODULE_EXPORT_UNKNOWN = 0,
+    AST_PRIV_MODULE_EXPORT_IMPLICIT,
+    AST_PRIV_MODULE_EXPORT_EXPLICIT
+} AstPrivateModuleExportPolicy;
 typedef struct GenericParams GenericParams;
 typedef struct GenericParam GenericParam;
 typedef struct WhereClause WhereClause;

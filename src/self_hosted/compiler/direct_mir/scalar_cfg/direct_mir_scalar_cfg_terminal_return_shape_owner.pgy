@@ -1,0 +1,42 @@
+// Terminal return position/shape and checked cleanup-suffix logical count.
+import "../direct_mir_instruction_abi_absence_owner.pgy";
+import "../../../mir_lower/routine_instruction_use_fact_owner.pgy";
+import "direct_mir_collection_cleanup_suffix_owner.pgy";
+
+func DirectMirScalarCfgTerminalReturnShapeReadyAtLogicalCount(
+    ref index: MirRoutineFactIndex,
+    ref capture: MirRoutineInstructionScalarCapture,
+    block: Int, instruction_row: Int, logical_count: Int
+) -> Bool {
+    return index.valid && capture.valid && block >= 0 &&
+        block < ArrayLength(index.block_instruction_counts) &&
+        logical_count > 0 && logical_count <= index.block_instruction_counts[block] &&
+        instruction_row >= 0 && instruction_row + 1 == logical_count &&
+        index.block_succ_true[block] < 0 &&
+        index.block_succ_false[block] < 0 &&
+        capture.name == "return" &&
+        capture.result == "" && capture.arg0 == "" && capture.arg1 == "";
+}
+
+func DirectMirScalarCfgTerminalReturnShapeReady(
+    ref index: MirRoutineFactIndex, ref capture: MirRoutineInstructionScalarCapture,
+    block: Int, instruction_row: Int
+) -> Bool {
+    if block < 0 || block >= ArrayLength(index.block_instruction_counts) { return false; }
+    return DirectMirScalarCfgTerminalReturnShapeReadyAtLogicalCount(index,capture,block,instruction_row,index.block_instruction_counts[block]);
+}
+
+// Only the program routine owner may pass this already-validated suffix.
+// It must retain all sparse edge rows for later lifetime/emission checks.
+func DirectMirScalarCfgCanonicalCleanupLogicalCount(
+    ref index: MirRoutineFactIndex, ref layout: DirectMirCollectionCleanupSuffixPlan,
+    block: Int
+) -> Int {
+    if !layout.valid || block < 0 || block >= ArrayLength(layout.logical_counts) ||
+        block >= ArrayLength(index.block_instruction_counts) ||
+        ArrayLength(layout.logical_counts) != ArrayLength(index.block_instruction_counts) ||
+        ArrayLength(layout.cleanup_instruction_rows) != ArrayLength(index.collection_cleanup_facts.instruction_global_rows) {
+        return -1;
+    }
+    return layout.logical_counts[block];
+}

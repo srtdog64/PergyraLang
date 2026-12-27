@@ -40,7 +40,13 @@ func MirJsonAdmitBorrowedTextObserved(
         MirLowerFailClosed("empty MIR-JSON text");
     }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(json);
-    let schema_mode: Int = MirClassifyTextSchema(document);
+    let schema: MirTextSchemaClassification = MirClassifyTextSchemaWithDiagnostic(document);
+    let schema_mode: Int = schema.mode;
+    if schema_mode == MirTextSchemaInvalid() && !schema.known_extension {
+        // Preserve the established public diagnostic for malformed or unknown
+        // legacy documents. Extension-specific errors still use their owner.
+        MirLowerFailClosed("input is not a pgy.mir.v1 MIR-JSON document");
+    }
     if schema_mode == MirTextSchemaInvalid() ||
         (schema_mode == MirTextSchemaMapStorageBirth() && !expression_graphs_required) {
         MirLowerFailClosed("input is not an admitted MIR text schema");

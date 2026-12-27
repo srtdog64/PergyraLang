@@ -20,6 +20,7 @@ typedef struct {
     const char *origin_path;
     ASTNodeType kind;
     uint32_t line, column, sealed_decl_id;
+    AstPrivateModuleExportPolicy module_export_policy;
 } AstPrivateDeclName;
 struct AstPrivateDeclNames {
     AstPrivateDeclName *rows;

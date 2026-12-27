@@ -125,9 +125,12 @@ private_decl_name_row(const AstPrivateDeclNames *names, const ASTNode *decl)
 
 bool
 ast_private_decl_names_add_take(AstPrivateDeclNames *names, ASTNode *decl,
-                                char **source_name)
+                                char **source_name,
+                                AstPrivateModuleExportPolicy module_export_policy)
 {
     if (!private_decl_names_shape(names) || decl == NULL || source_name == NULL
+        || (module_export_policy != AST_PRIV_MODULE_EXPORT_IMPLICIT
+            && module_export_policy != AST_PRIV_MODULE_EXPORT_EXPLICIT)
         || *source_name == NULL || **source_name == '\0'
         || decl->origin_path == NULL || ast_declaration_name(decl) == NULL
         || private_decl_name_row(names, decl) != SIZE_MAX
@@ -137,7 +140,8 @@ ast_private_decl_names_add_take(AstPrivateDeclNames *names, ASTNode *decl,
     names->rows[names->count++] = (AstPrivateDeclName) {
         .decl = decl, .source_qualified_name = *source_name,
         .origin_path = decl->origin_path, .kind = decl->type,
-        .line = decl->line, .column = decl->column
+        .line = decl->line, .column = decl->column,
+        .module_export_policy = module_export_policy
     };
     *source_name = NULL;
     return true;
@@ -181,6 +185,8 @@ private_decl_names_ready(const ASTNode *program, const AstPrivateDeclNames *name
                 matches++;
             }
         if (matches != 1 || decl == NULL || row->source_qualified_name == NULL
+            || (row->module_export_policy != AST_PRIV_MODULE_EXPORT_IMPLICIT
+                && row->module_export_policy != AST_PRIV_MODULE_EXPORT_EXPLICIT)
             || decl->origin_path == NULL || decl->origin_path != row->origin_path
             || decl->type != row->kind || decl->line != row->line
             || decl->column != row->column || !decl->has_explicit_access

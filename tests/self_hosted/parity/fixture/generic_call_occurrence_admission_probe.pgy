@@ -1,13 +1,14 @@
 // This validator consumes MIR only; it never executes the input program.
 import "../../../../src/self_hosted/mir_lower/generic_instance_plan_owner.pgy";
 import "../../../../src/self_hosted/codegen/text/text_owner.pgy";
+import "../../../../src/self_hosted/mir_lower/map_storage_birth_receipt_owner.pgy";
 
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
     if ArrayLength(args) != 1 { Die("usage: generic_call_occurrence_admission_probe <mir-json>"); }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(ReadFile(args[0]));
     let declarations: MirProgramDeclarationIndex = BuildMirProgramDeclarationIndexFromTable(document.declarations);
-    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations, false);
+    let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(document.routines, declarations, false, BuildMirMapStorageBirthTable(document));
     let index: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(document, routines);
     if !index.valid { Die("MIR generic call occurrences are missing or invalid"); }
     let closure: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(index);

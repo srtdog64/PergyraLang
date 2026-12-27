@@ -1575,7 +1575,8 @@ TEST_AIR_SRC            = $(SRC_DIR)/test_air.c
 TEST_RIR_SRC            = $(SRC_DIR)/test_rir.c
 TEST_MIR_SRC            = $(SRC_DIR)/test_mir.c
 TEST_HIR_SRC            = $(SRC_DIR)/test_hir.c
-DRIVER_SRC              = $(SRC_DIR)/pgy_driver.c
+DRIVER_SRC              = $(SRC_DIR)/pgy_driver.c \
+                          $(COMPILER_DIR)/driver_option_owner.c
 LSP_SRC                 = $(SRC_DIR)/lsp/pgy_lsp.c \
                           $(SRC_DIR)/lsp/pgy_lsp_protocol.c \
                           $(SRC_DIR)/lsp/pgy_lsp_features.c \
@@ -1678,7 +1679,7 @@ TEST_AIR_OBJ           = $(BUILD_DIR)/test_air.o
 TEST_RIR_OBJ           = $(BUILD_DIR)/test_rir.o
 TEST_MIR_OBJ           = $(BUILD_DIR)/test_mir.o
 TEST_HIR_OBJ           = $(BUILD_DIR)/test_hir.o
-DRIVER_OBJ             = $(BUILD_DIR)/pgy_driver.o
+DRIVER_OBJ             = $(DRIVER_SRC:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 LSP_OBJECTS            = $(LSP_SRC:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 # Common frontend objects used by many targets

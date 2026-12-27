@@ -18,6 +18,7 @@ import "../scalar_program/direct_mir_scalar_program_indexed_assignment_fact_owne
 import "../scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_admission_owner.pgy";
 import "direct_mir_scalar_cfg_void_return_admission_owner.pgy";
+import "direct_mir_scalar_cfg_terminal_return_shape_owner.pgy";
 import "direct_mir_canonical_cleanup_edge_owner.pgy";
 import "../../../mir_lower/map_storage_birth_schema_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
@@ -31,12 +32,7 @@ import "../direct_mir_receiver_field_binding_owner.pgy";
 import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 import "direct_mir_scalar_cfg_intent_routine_owner.pgy";
 import "direct_mir_scalar_cfg_program_routine_admission_schema_owner.pgy";
-func DirectMirScalarCfgProgramInputReady(
-    ref input: DirectMirScalarCfgGraphInput
-) -> Bool {
-    return DirectMirScalarCfgRangeFactSetSourceReady(
-            input.ranges, ArrayLength(input.index.block_starts));
-}
+import "direct_mir_scalar_cfg_program_routine_preflight_owner.pgy";
 func DirectMirScalarCfgProgramAppendRoutine(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     routine_row: Int, routine_ordinal: Int,
@@ -62,22 +58,10 @@ func DirectMirScalarCfgProgramAppendRoutine(
     // invalid but still carries every input. A broken input ends in Die.
     // (Not a result field: a field-pack rebind must carry every String field.)
     refusal = "";
-    if !input.index.valid || !DirectMirScalarCfgProgramInputReady(input) {
-        Die("direct MIR scalar program routine input has an external collection plan");
-    }
+    DirectMirScalarCfgProgramRequireInputReady(input);
     let signature: DirectMirRoutineSignatureFact =
         DirectMirRoutineInstanceSignatureAt(routine_instances, routine_ordinal);
-    if !DirectMirRoutineSignatureFactReady(signature) || signature.row != routine_row ||
-        (routine_ordinal == 0 && (!SemanticEntrypointSingleRuntimeCallableSelected(signature.name) ||
-         !DirectMirScalarCfgEntrypointReturnTypeSupported(
-             signature.return_type) || signature.param_count != 0)) ||
-        (routine_ordinal != 0 &&
-         (!DirectMirScalarCfgProgramCallableInventoryOrdinalReady(
-              callables, routine_ordinal) ||
-          signature.digest !=
-              callables.signature_digests[routine_ordinal - 1])) {
-        Die("direct MIR scalar program routine signature is invalid");
-    }
+    DirectMirScalarCfgProgramRequireRoutineSignature(signature, callables, routine_row, routine_ordinal);
     if signature.kind == "intent" && admitted.routines.map_storage_births.mode == MirTextSchemaMapStorageBirth() && ArrayLength(input.index.collection_cleanup_facts.instruction_global_rows) > 0 {
         refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_intent_unsupported",routine_ordinal,-1,-1,signature.name);
         return DirectMirScalarCfgProgramRoutineAdmission(false,storage,expressions,ranges,deferred,collection_ownership);
@@ -111,24 +95,11 @@ func DirectMirScalarCfgProgramAppendRoutine(
         DirectMirScalarCfgRangeFactsAtLocalRows(
             input.ranges, locals.local_ref_kinds,
             locals.local_ref_syntax_ids);
-    if DirectMirScalarCfgRangeFactCount(routine_ranges) !=
-            DirectMirScalarCfgRangeFactCount(input.ranges) ||
-        !DirectMirScalarCfgLoopFlowFactsReady(
-            input.index, admitted.routines, routine_row,
-            routine_ranges) {
-        Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-            "range_facts", routine_ordinal, -1, -1, ""));
-    }
+    DirectMirScalarCfgProgramRequireRangeFacts(input, admitted, routine_row, routine_ordinal, routine_ranges);
     // The header of a loop that never falls through becomes one jump to its
     // body: no condition and no exit edge.
     let folded_headers: Array<Bool> = DirectMirScalarCfgLoopExitClaims(admitted, input.index, routine_ranges);
-    if !DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
-        input.index, locals.local_names, locals.local_ref_kinds,
-        locals.local_ref_value_ids, types.local_types, logical_record, referenced_enum
-    ) {
-        Die(DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-            "local_inventory", routine_ordinal, -1, -1, ""));
-    }
+    DirectMirScalarCfgProgramRequireLocalInventory(input, locals, types, logical_record, referenced_enum, routine_ordinal);
     let member_rebinds:
         DirectMirScalarProgramLogicalRecordMemberRebindFactSet =
         DirectMirScalarProgramLogicalRecordMemberRebindFactSetFromOwners(

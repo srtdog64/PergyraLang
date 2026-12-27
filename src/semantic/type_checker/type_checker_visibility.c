@@ -112,7 +112,9 @@ static const ASTNode *
 private_name_current_decl(SemanticContext *ctx, const AstPrivateDeclName *row)
 {
     if (ctx == NULL || ctx->program_root == NULL || row == NULL
-        || row->decl == NULL || row->source_qualified_name == NULL)
+        || row->decl == NULL || row->source_qualified_name == NULL
+        || (row->module_export_policy != AST_PRIV_MODULE_EXPORT_IMPLICIT
+            && row->module_export_policy != AST_PRIV_MODULE_EXPORT_EXPLICIT))
         return NULL;
     const ASTNode *decl = NULL;
     size_t matches = 0;
@@ -174,6 +176,12 @@ hidden_decl_diagnostic(SemanticContext *ctx, const ASTNode *site,
         const ASTNode *decl = private_name_current_decl(ctx, row);
         if (decl == NULL || same_module_origin(site_path, decl->origin_path)
             || strcmp(row->source_qualified_name, name) != 0)
+            continue;
+        /* Missing calls into an explicit-export module must not expose
+         * non-exported declarations. Implicit-export modules preserve the
+         * established explicit-private visibility diagnostic instead.
+         * This does not affect resolved references or typed contract errors. */
+        if (call && row->module_export_policy != AST_PRIV_MODULE_EXPORT_IMPLICIT)
             continue;
         SemanticHiddenDeclDiagnostic kind = call ? hidden_decl_call_kind(decl->type)
             : (decl->type == expected_kind ? SEM_HIDDEN_DECL_KIND : SEM_HIDDEN_DECL_NONE);

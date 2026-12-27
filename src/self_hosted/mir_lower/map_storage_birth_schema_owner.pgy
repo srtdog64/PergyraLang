@@ -5,20 +5,32 @@ func MirMapStorageBirthSchema() -> String { return "pgy.mir.v1+map-storage-birth
 func MirTextSchemaInvalid() -> Int { return 0; }
 func MirTextSchemaLegacy() -> Int { return 1; }
 func MirTextSchemaMapStorageBirth() -> Int { return 2; }
-func MirClassifyTextSchema(ref document: MirDocumentFactIndex) -> Int {
-    if !document.valid || !JsonObjectFactTableReady(document.root) { return MirTextSchemaInvalid(); }
+// Diagnostic provenance is part of the same classifier result; it cannot
+// grant a schema mode when the document or extension packet is invalid.
+struct MirTextSchemaClassification {
+    let mode: Int;
+    let known_extension: Bool;
+}
+func MirClassifyTextSchemaWithDiagnostic(ref document: MirDocumentFactIndex) -> MirTextSchemaClassification {
+    if !document.valid || !JsonObjectFactTableReady(document.root) { return MirTextSchemaClassification(MirTextSchemaInvalid(),false); }
     if MirObjectFieldOccurrenceCountAtBounds(document.root.json,document.root.json_extent,document.root.start,document.root.end,"schema") != 1 {
-        return MirTextSchemaInvalid();
+        return MirTextSchemaClassification(MirTextSchemaInvalid(),false);
     }
     let count: Int = MirObjectFieldOccurrenceCountAtBounds(document.root.json,document.root.json_extent,document.root.start,document.root.end,"map_storage_birth_receipts");
     if JsonObjectFactStringFieldEquals(document.root,"schema","pgy.mir.v1") {
-        if count == 0 { return MirTextSchemaLegacy(); }
-        return MirTextSchemaInvalid();
+        if count == 0 { return MirTextSchemaClassification(MirTextSchemaLegacy(),false); }
+        return MirTextSchemaClassification(MirTextSchemaInvalid(),false);
     }
-    if !JsonObjectFactStringFieldEquals(document.root,"schema",MirMapStorageBirthSchema()) || count != 1 {
-        return MirTextSchemaInvalid();
+    if !JsonObjectFactStringFieldEquals(document.root,"schema",MirMapStorageBirthSchema()) {
+        return MirTextSchemaClassification(MirTextSchemaInvalid(),false);
     }
+    if count != 1 { return MirTextSchemaClassification(MirTextSchemaInvalid(),true); }
     let births: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(document.root,"map_storage_birth_receipts");
-    if !JsonArrayObjectFactTableReady(births) { return MirTextSchemaInvalid(); }
-    return MirTextSchemaMapStorageBirth();
+    if !JsonArrayObjectFactTableReady(births) { return MirTextSchemaClassification(MirTextSchemaInvalid(),true); }
+    return MirTextSchemaClassification(MirTextSchemaMapStorageBirth(),true);
+}
+
+func MirClassifyTextSchema(ref document: MirDocumentFactIndex) -> Int {
+    let classification: MirTextSchemaClassification = MirClassifyTextSchemaWithDiagnostic(document);
+    return classification.mode;
 }

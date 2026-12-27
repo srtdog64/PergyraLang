@@ -2,6 +2,7 @@
 // plan views. This is not whole GraphPlan admission or a replacement solver.
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy";
 import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_canonical_cleanup_edge_fact_owner.pgy";
 
 func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphPlan
 {
@@ -276,7 +277,8 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         ints, strings, strings, ints, ints, ints, ints,
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(),
         concat.runtime_call_abi_id, program, DirectMirOwnedMemberModePlanEmpty(),
-        DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty());
+        DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty(),
+        DirectMirCanonicalCleanupEdgesEmpty());
 }
 
 // The seal derives the table once; the probe reads routine 1's provenance.

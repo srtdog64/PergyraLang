@@ -164,7 +164,9 @@ normalize_statement_list(ASTNode **statements,
         }
 
         if (imported && explicit_private && strcmp(public_name, final_name) != 0
-            && !ast_private_decl_names_add_take(private_names, stmt, &public_name)) {
+            && !ast_private_decl_names_add_take(private_names, stmt, &public_name,
+                    has_explicit_exports ? AST_PRIV_MODULE_EXPORT_EXPLICIT
+                                         : AST_PRIV_MODULE_EXPORT_IMPLICIT)) {
             free(public_name);
             free(final_name);
             module_rename_scope_destroy(&scope);

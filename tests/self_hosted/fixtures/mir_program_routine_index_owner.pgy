@@ -1,6 +1,7 @@
 // Executable contract for the flattened MIR program routine structure index.
 
 import "../../../src/self_hosted/mir_lower/program_routine_index_owner.pgy";
+import "../../../src/self_hosted/mir_lower/map_storage_birth_receipt_owner.pgy";
 import "../../../src/self_hosted/mir_lower/program_instruction_routing_span_owner.pgy";
 import "../../../src/self_hosted/mir_lower/routine_instruction_view_owner.pgy";
 import "../../../src/self_hosted/mir_lower/routine_fact_index_owner.pgy";
@@ -13,7 +14,7 @@ func MirProgramRoutineIndexFromDocument(
     let declarations: MirProgramDeclarationIndex =
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations, false
+        document.routines, declarations, false, BuildMirMapStorageBirthTable(document)
     );
 }
 
@@ -130,7 +131,7 @@ func Main() -> Void {
         BuildMirProgramDeclarationIndexFromTable(extended_declaration_table);
     let cross_document_index: MirProgramRoutineIndex =
         BuildMirProgramRoutineIndexFromTable(
-            document.routines, foreign_declarations, false
+            document.routines, foreign_declarations, false, BuildMirMapStorageBirthTable(document)
         );
     if !MirProgramRoutineIndexStructureReady(index) ||
         extended_declarations.valid ||
@@ -381,7 +382,7 @@ func Main() -> Void {
             index.instruction_machine_layer_ends,
             index.instruction_expressions,
             index.routine_blocks_starts, index.routine_blocks_ends,
-            index.verify_sealed_reads
+            index.verify_sealed_reads, index.map_storage_births
         );
     let zero_block_gap_names: Array<String> = [];
     let zero_block_gap_types: Array<String> = [];

@@ -48,7 +48,8 @@ bool ast_program_replace_statements(ASTNode* node,
                                     size_t count,
                                     size_t capacity);
 bool ast_private_decl_names_add_take(AstPrivateDeclNames *names,
-                                     ASTNode *decl, char **source_name);
+                                     ASTNode *decl, char **source_name,
+                                     AstPrivateModuleExportPolicy module_export_policy);
 void ast_private_decl_names_destroy(AstPrivateDeclNames *names);
 bool ast_program_private_decl_names_install_take(ASTNode *program,
                                                 AstPrivateDeclNames *names);

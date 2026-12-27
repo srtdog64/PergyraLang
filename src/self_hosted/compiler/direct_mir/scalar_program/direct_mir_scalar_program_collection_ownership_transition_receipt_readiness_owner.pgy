@@ -1,0 +1,75 @@
+// Read-only transition receipt readiness and operation-set demand.
+import "direct_mir_scalar_program_collection_ownership_transition_policy_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_storage_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_owned_array_string_parameter_policy_owner.pgy";
+import "../direct_mir_routine_signature_seal_owner.pgy";
+import "../../abi_layout_row_owner.pgy";
+
+func DirectMirCollectionOwnershipOwnerParameterReceiptReady(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref signature: DirectMirRoutineSignatureFact,
+    operation: Int, effect: Int, receiver_binding_syntax_id: Int
+) -> Bool {
+    if operation < 0 || operation >= ArrayLength(storage.operations.kinds) ||
+        operation >= ArrayLength(storage.operations.left_locals) ||
+        operation >= ArrayLength(storage.operations.right_locals) ||
+        effect < 1 || effect > 5 || effect == 3 ||
+        storage.operations.left_locals[operation] != -1 {
+        return false;
+    }
+    let parameter: Int = storage.operations.right_locals[operation];
+    let owned_parameter: Bool =
+        DirectMirScalarProgramOwnedArrayStringParameterReady(
+            signature, parameter);
+    let value_result_parameter: Bool =
+        DirectMirRoutineSignatureFactReady(signature) && parameter >= 0 &&
+        parameter < signature.param_count &&
+        signature.parameters.type_names[parameter] ==
+            CompilerAbiLayoutArrayStringTypeName() &&
+        signature.parameters.carriages[parameter] == "value-result" &&
+        signature.parameters.resources[parameter] == "none" &&
+        signature.parameters.pass_shapes[parameter] == "direct" &&
+        signature.parameters.abi_required[parameter] &&
+        signature.parameters.abi_layout_ids[parameter] > 0;
+    if (!owned_parameter && !value_result_parameter) ||
+        signature.parameters.source_syntax_ids[parameter] !=
+            receiver_binding_syntax_id {
+        return false;
+    }
+    let kind: Int = storage.operations.kinds[operation];
+    return ((kind == DirectMirScalarCfgOpLocalArrayStringPush() ||
+             kind == DirectMirScalarCfgOpArrayStringValueResultPush()) &&
+            (effect == 1 || effect == 2)) ||
+        (kind == DirectMirScalarCfgOpArrayStringSet() &&
+         (effect == 2 || effect == 4)) ||
+        (kind == DirectMirScalarCfgOpArrayStringPop() &&
+         (effect == 2 || effect == 5));
+}
+
+func DirectMirCollectionOwnershipOperationSetRequiresTransition(
+    ref storage: DirectMirScalarCfgProgramGraphStorage,
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    ref receipt_effects: Array<Int>,
+    operation_start: Int,
+    operation_count: Int,
+    local_row: Int
+) -> Bool {
+    if operation_start < 0 || operation_count < 0 || local_row < 0 ||
+        operation_start + operation_count >
+            ArrayLength(storage.operations.kinds) {
+        return false;
+    }
+    var operation: Int = operation_start;
+    let operation_end: Int = operation_start + operation_count;
+    while operation < operation_end {
+        var operation_local: Int = -1;
+        let receipt_effect: Int = receipt_effects[operation - operation_start];
+        let effect: Int = DirectMirCollectionOwnershipExpectedOperationEffect(
+            storage, expressions, operation, receipt_effect, operation_local);
+        if effect != 0 && operation_local == local_row { return true; }
+        operation = operation + 1;
+    }
+    return false;
+}
