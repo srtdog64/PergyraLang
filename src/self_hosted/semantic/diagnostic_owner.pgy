@@ -32,6 +32,8 @@ func SemanticDiagnosticMessageFactRender(
 }
 
 func SemanticReason(code: String) -> String {
+    if code == "type_alias_redeclaration" { return "type alias conflicts with another type declaration"; }
+    if code == "type_alias_cycle" { return "cyclic or excessively deep type alias dependency"; }
     if code == "world_zone_escape" { return "world-owned zone identity must not escape through a live value"; }
     if code == "subject_value_copy" { return "Subjects cannot be copied into a new binding"; }
     if code == "zone_subject_embedding_copy" { return "Zone constructor implicitly copies subject binding into its slot; the binding and the zone-owned slot would diverge"; }
@@ -163,12 +165,12 @@ func SemanticReason(code: String) -> String {
     }
     if code == "intent_signature_invalid" { return "intent signature facts are incomplete or ambiguous"; }
     if code == "parse_syntax" { return "source syntax is incomplete or malformed"; }
-    if code == "unregistered_diagnostic_code" {
-        return "semantic diagnostic code is not registered in the code owner";
-    }
+    if code == "unregistered_diagnostic_code" { return "semantic diagnostic code is not registered in the code owner"; }
     return "semantic checker rejected the source";
 }
 func SemanticFix(code: String) -> String {
+    if code == "type_alias_redeclaration" { return "give the type a unique name"; }
+    if code == "type_alias_cycle" { return "break the alias cycle or shorten the chain"; }
     if code == "world_zone_escape" { return "use an explicit detached Clone or access state through the owning world"; }
     if code == "subject_value_copy" { return "construct a fresh subject or keep using its current binding"; }
     if code == "zone_subject_embedding_copy" || code == "world_zone_embedding_copy" { return "use Clone(binding) for a declared, detached copy, or construct the value inline in the constructor argument"; }
@@ -320,12 +322,8 @@ func SemanticFix(code: String) -> String {
     if code == "intent_signature_invalid" {
         return "repair the parser-owned intent name, parameters, or result signature";
     }
-    if code == "parse_syntax" {
-        return "complete the missing syntax before semantic analysis";
-    }
-    if code == "unregistered_diagnostic_code" {
-        return "add the code to diagnostic_code_owner before emitting it";
-    }
+    if code == "parse_syntax" { return "complete the missing syntax before semantic analysis"; }
+    if code == "unregistered_diagnostic_code" { return "add the code to diagnostic_code_owner before emitting it"; }
     return "fix the semantic mismatch reported by the diagnostic code";
 }
 func SemanticOk() -> String {

@@ -310,7 +310,7 @@ func MirIntentRoutineStepPlanFromOwners(
             MirLowerFailClosed("MIR intent authority role evidence is invalid");
         }
         let actions: Array<MirIntentStepActionFact> = MirIntentStepActionsFromOwners(
-            routines, binding_projection, phase_projection.on_actions[step_index],
+            routines, binding_projection, phase_projection, step_index,
             participant_bindings, receiver_binding_row, action_syntax_id, zone_method, authority_aliases);
         ArrayPush(steps, MirIntentRoutineStepFact(
             step_name, placement, zone_name, zone_alias, who_name,

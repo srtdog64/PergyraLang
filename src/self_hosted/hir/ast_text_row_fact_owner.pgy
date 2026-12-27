@@ -108,6 +108,11 @@ func CodegenAstTextParamPayloadForMode(payload: String, mode: Int) -> String {
 func CodegenAstTextNameFactFor(input: CodegenAstTextRowFactInput) -> String {
     let kind: Int = input.kind;
     var payload: String = input.payload;
+    if kind == TypedAstKindTypeAliasTag() {
+        let equal: Int = StringIndexOf(payload, " = ");
+        if equal > 0 { return Substring(payload, 0, equal); }
+        return "";
+    }
     if TypedAstKindIsCallableDecl(kind) ||
         kind == TypedAstKindNominalDeclTag() ||
         kind == TypedAstKindEnumDeclTag() ||
@@ -431,6 +436,16 @@ func CodegenAstTextAuxValueFactFor(input: CodegenAstTextRowFactInput) -> String 
 func CodegenAstTextTypeNameFactFor(input: CodegenAstTextRowFactInput) -> String {
     let kind: Int = input.kind;
     let payload: String = input.payload;
+    if kind == TypedAstKindTypeAliasTag() {
+        let equal: Int = StringIndexOf(payload, " = ");
+        if equal > 0 { return Substring(payload, equal + 3, StringLength(payload) - equal - 3); }
+        return "";
+    }
+    if kind == TypedAstKindIntentValueTag() {
+        let sep: Int = StringIndexOf(payload, ": ");
+        if sep > 0 { return StringTrim(Substring(payload, sep + 2, StringLength(payload) - sep - 2)); }
+        return "";
+    }
     if kind == TypedAstKindReturnsTag() {
         return payload;
     }

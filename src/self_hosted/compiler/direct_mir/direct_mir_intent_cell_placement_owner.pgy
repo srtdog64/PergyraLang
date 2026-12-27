@@ -1,6 +1,7 @@
 // Join an admitted Intent placement to the existing private-cell layout by
 // declaration and slot identities. Names only cross-check those owned rows.
 import "../../mir_lower/intent_step_placement_binding_owner.pgy";
+import "../../mir_lower/intent_routine_step_plan_owner.pgy";
 import "direct_mir_identity_cell_fact_owner.pgy";
 
 struct DirectMirIntentCellPlacement {
@@ -41,33 +42,43 @@ func DirectMirIntentCellPlacementFromOwners(
     ref cells: DirectMirIdentityCellFacts
 ) -> DirectMirIntentCellPlacement {
     return DirectMirIntentCellSubjectFromOwners(
-        binding, parameters, cells, binding.actor_binding_row, binding.actor_declaration_row,
+        binding.present, binding.zone_binding_row, binding.zone_declaration_row,
+        parameters, cells, binding.actor_binding_row, binding.actor_declaration_row,
         binding.actor_alias, binding.actor_slot_name, binding.actor_slot_source_syntax_id);
 }
 
 func DirectMirIntentCellAuthorityFromOwners(
-    ref binding: MirIntentStepPlacementBinding, ref parameters: MirIntentBindingProjection,
-    ref cells: DirectMirIdentityCellFacts
+    ref step_plan: MirIntentRoutineStepPlan, step_row: Int, index: Int,
+    ref parameters: MirIntentBindingProjection, ref cells: DirectMirIdentityCellFacts
 ) -> DirectMirIntentCellPlacement {
-    if !binding.authority_present { return DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1); }
+    if !step_plan.steps[step_row].authority_bindings[index].authority_present {
+        return DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1);
+    }
     return DirectMirIntentCellSubjectFromOwners(
-        binding, parameters, cells, binding.authority_binding_row, binding.authority_declaration_row,
-        binding.authority_alias, binding.authority_slot_name, binding.authority_slot_source_syntax_id);
+        step_plan.steps[step_row].authority_bindings[index].present,
+        step_plan.steps[step_row].authority_bindings[index].zone_binding_row,
+        step_plan.steps[step_row].authority_bindings[index].zone_declaration_row,
+        parameters, cells, step_plan.steps[step_row].authority_bindings[index].authority_binding_row,
+        step_plan.steps[step_row].authority_bindings[index].authority_declaration_row,
+        step_plan.steps[step_row].authority_bindings[index].authority_alias,
+        step_plan.steps[step_row].authority_bindings[index].authority_slot_name,
+        step_plan.steps[step_row].authority_bindings[index].authority_slot_source_syntax_id);
 }
 
 // An authority can be involved without being materialized as a participant
 // of the step. Its declared slot is still checked against the same Zone.
 func DirectMirIntentCellAuthoritiesReady(
-    ref authorities: Array<MirIntentStepPlacementBinding>, ref parameters: MirIntentBindingProjection,
-    ref cells: DirectMirIdentityCellFacts, ref placement: DirectMirIntentCellPlacement,
-    inout selections: Array<DirectMirIntentCellPlacement>
+    ref step_plan: MirIntentRoutineStepPlan, step_row: Int,
+    ref parameters: MirIntentBindingProjection, ref cells: DirectMirIdentityCellFacts,
+    zone_row: Int, zone_parameter: Int, inout selections: Array<DirectMirIntentCellPlacement>
 ) -> Bool {
+    if step_row < 0 || step_row >= ArrayLength(step_plan.steps) { return false; }
     var index: Int = 0;
-    while index < ArrayLength(authorities) {
+    while index < ArrayLength(step_plan.steps[step_row].authority_bindings) {
         let selected: DirectMirIntentCellPlacement = DirectMirIntentCellAuthorityFromOwners(
-            authorities[index], parameters, cells);
-        if !selected.valid || selected.zone_row != placement.zone_row ||
-            selected.zone_parameter != placement.zone_parameter ||
+            step_plan, step_row, index, parameters, cells);
+        if !selected.valid || selected.zone_row != zone_row ||
+            selected.zone_parameter != zone_parameter ||
             !IsIdentifier(parameters.aliases[selected.subject_parameter]) { return false; }
         ArrayPush(selections, selected);
         index = index + 1;
@@ -76,14 +87,13 @@ func DirectMirIntentCellAuthoritiesReady(
 }
 
 func DirectMirIntentCellSubjectFromOwners(
-    ref binding: MirIntentStepPlacementBinding, ref parameters: MirIntentBindingProjection,
-    ref cells: DirectMirIdentityCellFacts, subject_parameter: Int, declaration: Int,
-    alias: String, slot_name: String, slot_source_id: String
+    binding_present: Bool, zone_parameter: Int, zone_declaration: Int,
+    ref parameters: MirIntentBindingProjection, ref cells: DirectMirIdentityCellFacts,
+    subject_parameter: Int, declaration: Int, alias: String, slot_name: String, slot_source_id: String
 ) -> DirectMirIntentCellPlacement {
     let invalid: DirectMirIntentCellPlacement = DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1);
-    let zone_parameter: Int = binding.zone_binding_row;
     let count: Int = ArrayLength(parameters.aliases);
-    if !binding.present || !parameters.ok || !DirectMirIdentityCellFactsReady(cells) ||
+    if !binding_present || !parameters.ok || !DirectMirIdentityCellFactsReady(cells) ||
         count != ArrayLength(parameters.type_names) || count != ArrayLength(parameters.kinds) ||
         count != ArrayLength(parameters.source_syntax_ids) ||
         zone_parameter < 0 || subject_parameter < 0 ||
@@ -98,7 +108,7 @@ func DirectMirIntentCellSubjectFromOwners(
     var subject_cell: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(cells.names) {
-        if cells.declaration_rows[row] == binding.zone_declaration_row { zone = row; }
+        if cells.declaration_rows[row] == zone_declaration { zone = row; }
         if cells.declaration_rows[row] == declaration {
             subject_cell = row;
         }

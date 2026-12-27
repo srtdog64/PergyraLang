@@ -1,6 +1,7 @@
 // Shared compact AST-text inventory to typed AstArena projection.
 
 import "typed_ast_arena_owner.pgy";
+import "ast_type_alias_owner.pgy";
 import "ast_text_inventory_owner.pgy";
 import "ast_expression_graph_owner.pgy";
 import "ast_source_module_fact_owner.pgy";
@@ -443,9 +444,11 @@ func AstTreeArtifactArenaFromText(
         );
         graph_node = graph_node + 1;
     }
-    return CodegenAstTextTypedArenaFromNodes(
+    var arena: AstArena = CodegenAstTextTypedArenaFromNodes(
         nodes, count_box[0], graph_atom_table
     );
+    TypedAstResolveTypeAliases(arena);
+    return arena;
 }
 
 func AstTreeArtifactFromTextWithExpressionGraphs(

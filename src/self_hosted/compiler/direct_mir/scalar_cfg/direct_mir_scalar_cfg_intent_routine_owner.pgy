@@ -159,7 +159,8 @@ func DirectMirScalarCfgIntentAppendRoutine(
         // The predicate follows its two slot graphs in occurrence order.
         var authority: Int = 0;
         while authority < ArrayLength(step.authorities) {
-            DirectMirScalarCfgIntentSlotGraphs(signature, step.on_row, step.authorities[authority], graphs);
+            DirectMirScalarCfgIntentSlotGraphs(signature, step.on_row, step.authorities[authority].zone_parameter,
+                step.authorities[authority].subject_parameter, step.authorities[authority].slot_ordinal, graphs);
             ArrayPush(checks, DirectMirScalarCfgIntentCheck(
                 ordinal, "authority", ArrayLength(graphs), step.on_row, ordinal - 1));
             ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(step.on_row, next_local, ""));

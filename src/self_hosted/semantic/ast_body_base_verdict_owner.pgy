@@ -1,5 +1,6 @@
 // Joins pre-ownership body facts into the base semantic verdict.
 import "ast_body_verdict_owner.pgy";
+import "ast_type_alias_admission_owner.pgy";
 import "ast_local_name_rule_owner.pgy";
 import "ast_bound_party_escape_owner.pgy";
 import "ast_intent_retry_admission_owner.pgy";
@@ -25,6 +26,8 @@ func SemanticAstBodyBaseVerdict(
     expression_identities_resolved: Bool,
     require_source_body_flow: Bool
 ) -> SemanticAstBodyVerdict {
+    let alias_verdict: SemanticAstBodyVerdict = SemanticAstAliasAdmission(artifact);
+    if !alias_verdict.ok { return alias_verdict; }
     if require_source_body_flow {
         var names: SemanticAstDeclarationContractVerdict =
             SemanticAstLocalNameRuleVerdict(

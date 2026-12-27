@@ -236,8 +236,9 @@ func SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
             signatures, constructors, statements.function_node_ids[i], names, types
         ) || !SemanticAstExpressionSeedParameterModes(
             signatures, statements.function_node_ids[i], modes
-        ) || !SemanticAstExpressionSeedVisibleLocals(
+        ) || !SemanticAstExpressionSeedVisibleLocalsWithVerdicts(
             artifact, locals, initializer_types.inferred_type_names,
+            initializer_types.verified, initializer_types.diagnostic_codes,
             statements.function_node_ids[i], statements.node_ids[i],
             names, types, modes
         ) || !SemanticAstIterationSeedVisibleRows(

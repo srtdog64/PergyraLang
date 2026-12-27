@@ -450,20 +450,29 @@ func SemanticAstExpressionSeedParameters(
 }
 
 func SemanticAstExpressionSeedVisibleLocals(
-    ref artifact: AstTreeArtifact,
-    ref locals: SemanticAstLocalBindingFacts,
-    ref inferred_types: Array<String>,
-    function_node_id: Int,
-    use_node_id: Int,
-    inout names: Array<String>,
-    inout types: Array<String>,
-    inout modes: Array<String>
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, function_node_id: Int, use_node_id: Int,
+    inout names: Array<String>, inout types: Array<String>, inout modes: Array<String>
+) -> Bool {
+    let no_verdicts: Array<Int> = [];
+    let no_codes: Array<String> = [];
+    return SemanticAstExpressionSeedVisibleLocalsWithVerdicts(
+        artifact, locals, inferred_types, no_verdicts, no_codes,
+        function_node_id, use_node_id, names, types, modes);
+}
+
+// During diagnostic collection an earlier rejected local still shadows its
+// outer name. Keep its explicit Unknown and its refusal together. Strict
+// consumers have no verdict rows and continue to reject every Unknown.
+func SemanticAstExpressionSeedVisibleLocalsWithVerdicts(
+    ref artifact: AstTreeArtifact, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref verified: Array<Int>, ref diagnostics: Array<String>,
+    function_node_id: Int, use_node_id: Int,
+    inout names: Array<String>, inout types: Array<String>, inout modes: Array<String>
 ) -> Bool {
     let range: SemanticAstLocalBindingFunctionRange =
         SemanticAstLocalBindingRangeForFunction(locals, function_node_id);
-    if !range.ok {
-        return false;
-    }
+    if !range.ok { return false; }
     // Rows are in node id order: only rows before `before` precede the use.
     let before: Int = SemanticAstLocalBindingFirstRowFrom(locals, range.start, range.end, use_node_id);
     if before == range.start { return true; }
@@ -479,22 +488,20 @@ func SemanticAstExpressionSeedVisibleLocals(
                 SemanticAstLocalBindingDeclaredTypeAt(locals, i);
             if IsSome(declared) {
                 let type_name: String = UnwrapOption(declared);
-                if type_name == "" || type_name == "Unknown" {
-                    return false;
-                }
-                ArrayPushOwnedString(names, locals.names[i]);
+                if type_name == "" || type_name == "Unknown" { return false; }
                 ArrayPushOwnedString(types, type_name);
-                ArrayPushOwnedString(modes, local_mode);
             } else {
-                if i >= ArrayLength(inferred_types) ||
-                    inferred_types[i] == "" ||
-                    inferred_types[i] == "Unknown" {
+                if i >= ArrayLength(inferred_types) || inferred_types[i] == "" { return false; }
+                if inferred_types[i] == "Unknown" &&
+                    (i >= ArrayLength(verified) || verified[i] != 0 ||
+                     i >= ArrayLength(diagnostics) || diagnostics[i] == "" ||
+                     diagnostics[i] == "ast_artifact_invalid") {
                     return false;
                 }
-                ArrayPushOwnedString(names, locals.names[i]);
                 ArrayPushOwnedString(types, inferred_types[i]);
-                ArrayPushOwnedString(modes, local_mode);
             }
+            ArrayPushOwnedString(names, locals.names[i]);
+            ArrayPushOwnedString(modes, local_mode);
         }
         i = i + 1;
     }

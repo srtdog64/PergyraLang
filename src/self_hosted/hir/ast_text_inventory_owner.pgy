@@ -25,9 +25,8 @@ struct CodegenAstTextNode {
 func TypedAstTextKindOf(text: String) -> Int {
     // Measured once: every prefix check below reads within it.
     let text_extent: Int = StringLength(text);
-    if text == "Program:" {
-        return TypedAstKindProgramTag();
-    }
+    if text == "Program:" { return TypedAstKindProgramTag(); }
+    if SubStartsWithLen(text, text_extent, 0, "TypeAlias: ") { return TypedAstKindTypeAliasTag(); }
     if text == "Parameters:" {
         return TypedAstKindParametersTag();
     }
@@ -323,9 +322,8 @@ func TypedAstTextKindOf(text: String) -> Int {
 }
 
 func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
-    if kind == TypedAstKindFuncDeclTag() {
-        return Substring(text, 10, StringLength(text) - 10);
-    }
+    if kind == TypedAstKindFuncDeclTag() { return Substring(text, 10, StringLength(text) - 10); }
+    if kind == TypedAstKindTypeAliasTag() { return Substring(text, 11, StringLength(text) - 11); }
     if kind == TypedAstKindActionDeclTag() {
         return Substring(text, 8, StringLength(text) - 8);
     }

@@ -13,7 +13,7 @@ func DirectMirScalarCfgIntentCallGraphs(
     var i: Int = 0;
     while i < ArrayLength(actions) {
         if !DirectMirScalarCfgIntentCallGraphAt(
-            routines, bindings, signature, instances, records, step, actions[i], graphs) { return false; }
+            routines, bindings, signature, instances, records, step, actions, i, graphs) { return false; }
         i = i + 1;
     }
     return true;
@@ -23,44 +23,48 @@ func DirectMirScalarCfgIntentCallGraphAt(
     ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
     ref signature: DirectMirRoutineSignatureFact, ref instances: DirectMirRoutineInstanceInventory,
     ref records: DirectMirScalarProgramLogicalRecordFact, ref step: DirectMirScalarCfgIntentStep,
-    ref call: DirectMirScalarCfgIntentInvocation, inout graphs: Array<DirectMirScalarCfgIntentExpressionGraph>
+    ref actions: Array<DirectMirScalarCfgIntentInvocation>, action_index: Int,
+    inout graphs: Array<DirectMirScalarCfgIntentExpressionGraph>
 ) -> Bool {
-    let callee: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, call.callable);
-    let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, call.row);
+    if action_index < 0 || action_index >= ArrayLength(actions) { return false; }
+    let callee: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, actions[action_index].callable);
+    let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, actions[action_index].row);
     var offset: Int = 0;
-    if call.implicit_receiver { offset = 1; }
-    if !call.valid || !sequence.ok || ArrayLength(sequence.roots) != 1 ||
-        callee.param_count != ArrayLength(call.argument_nodes) + offset ||
+    if actions[action_index].implicit_receiver { offset = 1; }
+    if !actions[action_index].valid || !sequence.ok || ArrayLength(sequence.roots) != 1 ||
+        callee.param_count != ArrayLength(actions[action_index].argument_nodes) + offset ||
         ArrayLength(callee.parameters.type_names) != callee.param_count ||
-        (call.receiver >= 0) == step.child { return false; }
+        (actions[action_index].receiver >= 0) == step.child { return false; }
     var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
     var operands: Array<Int> = [];
     var ordinal: Int = 0;
     while ordinal < callee.param_count {
         var operand: Int = -1;
-        if ordinal == call.actor_argument && call.actor < 0 {
+        if ordinal == actions[action_index].actor_argument && actions[action_index].actor < 0 {
             operand = ArrayLength(nodes);
-            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, call.receiver));
-        } else if ordinal == call.actor_argument {
+            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, actions[action_index].receiver));
+        } else if ordinal == actions[action_index].actor_argument {
+            let actor: Int = actions[action_index].actor;
             let zone: Int = ArrayLength(nodes);
-            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, step.placements[call.actor].zone_parameter));
+            ArrayPush(nodes, DirectMirScalarCfgIntentParameterNode(signature, step.placements[actor].zone_parameter));
             operand = ArrayLength(nodes);
-            ArrayPush(nodes, DirectMirScalarCfgIntentSlotNode(signature, step.placements[call.actor], zone));
+            ArrayPush(nodes, DirectMirScalarCfgIntentSlotNode(signature,
+                step.placements[actor].subject_parameter, step.placements[actor].slot_ordinal, zone));
         } else {
             if ordinal < offset { return false; }
             operand = DirectMirScalarCfgIntentClauseAppend(
-                sequence, call.argument_nodes[ordinal - offset], bindings, signature, "", -1, records, nodes);
+                sequence, actions[action_index].argument_nodes[ordinal - offset], bindings, signature, "", -1, records, nodes);
         }
         if operand < 0 || nodes[operand].type_name != callee.parameters.type_names[ordinal] { return false; }
         ArrayPush(operands, operand);
         ordinal = ordinal + 1;
     }
     ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
-        DirectMirScalarProgramExprDirectCall(), Concat("", callee.return_type), -1, -1, -1, "", call.callable, operands));
-    ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(call.row, nodes));
+        DirectMirScalarProgramExprDirectCall(), Concat("", callee.return_type), -1, -1, -1, "", actions[action_index].callable, operands));
+    ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(actions[action_index].row, nodes));
     if !step.child {
-        let participant: Int = call.receiver;
-        ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(call.row,
+        let participant: Int = actions[action_index].receiver;
+        ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(actions[action_index].row,
             [DirectMirScalarCfgIntentParameterNode(signature, participant)]));
     }
     return true;

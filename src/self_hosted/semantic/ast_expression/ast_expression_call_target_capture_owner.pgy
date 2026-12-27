@@ -129,6 +129,10 @@ func SemanticExpressionCallTargetDecisionForNode(
         }
         let canonical_target_name: String =
             function_tables.names[UnwrapOption(direct)];
+        if !require_carried && SemanticExpressionMethodSuffix(signatures, canonical_target_name, UnwrapOption(source_name)) {
+            return SemanticExpressionCallTargetDecision(true, SemanticCallTargetNone(),
+                SemanticExpressionCallTargetNameNone(), -1, 0);
+        }
         let declared_callable: Bool =
             SemanticExpressionDeclaredCallableTargetExists(
                 signatures, intents, canonical_target_name);
@@ -176,7 +180,7 @@ func SemanticExpressionCallTargetDecisionForNode(
     let target: Option<Int> =
         SemanticAstExpressionFunctionTableCallableIndex(
             function_tables, UnwrapOption(source_name));
-    if IsSome(target) {
+    if IsSome(target) && !SemanticExpressionGraphSelfMember(graph, call.callee_node) {
         return SemanticExpressionCallTargetDecision(
             true, SemanticCallTargetNamespace(),
             SemanticExpressionCallTargetNameCallable(),

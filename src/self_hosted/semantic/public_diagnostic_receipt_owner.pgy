@@ -66,7 +66,10 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
         code == "intent_signature_invalid" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:intent_step", "check-intent-step-lowering");
     }
-    if code == "enum_variant_redeclaration" || code == "local_name_rebound" {
+    if code == "type_alias_cycle" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:type_resolution:cycle", "break-cycle-via-indirection");
+    }
+    if code == "enum_variant_redeclaration" || code == "local_name_rebound" || code == "type_alias_redeclaration" {
         return SemanticPublicDiagnosticIdentity(true, "semantic:scope:duplicate_symbol", "rename-or-remove-duplicate");
     }
     if code == "enum_variant_function_clash" {

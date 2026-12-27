@@ -18,6 +18,7 @@ import "ast_expression/ast_expression_surface_fact_owner.pgy";
 import "ast_expression/ast_expression_call_target_capture_owner.pgy";
 import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "ast_expression/ast_expression_typed_binding_owner.pgy";
+import "ast_expression/ast_expression_implicit_receiver_owner.pgy";
 import "../parser/ast_text_artifact_parse_owner.pgy";
 import "ast_intent_signature_fact_owner.pgy";
 import "ast_intent_transition_fact_owner.pgy";
@@ -183,12 +184,14 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
         SemanticAstExpressionFunctionTableFactsFromArtifact(
             artifact, signatures, constructors, enums
         );
-    var expression_surfaces: SemanticAstExpressionSurfaceFacts =
-        input_expression_surfaces;
+    let local_bindings: SemanticAstLocalBindingFacts =
+        SemanticAstLocalBindingFactsFromArtifact(artifact, signatures);
+    var expression_surfaces: SemanticAstExpressionSurfaceFacts = input_expression_surfaces;
     if signatures.ok && constructors.ok && input_expression_surfaces.ok {
-        let target_capture: SemanticExpressionCallTargetCapture =
-            SemanticExpressionGraphCallTargetCaptureFromSignatures(
-                input_expression_surfaces.expression_graph,
+        let callees: Array<Int> = SemanticImplicitReceiverCallees(artifact, input_expression_surfaces,
+            signatures, constructors, local_bindings, input_expression_surfaces.expression_graph, require_carried_call_targets);
+        let target_capture: SemanticExpressionCallTargetCapture = SemanticExpressionGraphCallTargetCaptureFromSignatures(
+                SemanticInitialReceiverGraph(artifact, callees, input_expression_surfaces.expression_graph),
                 signatures, intent_signatures, constructors, enums,
                 require_carried_call_targets, function_tables
             );
@@ -434,8 +437,6 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
             function_tables, function_scopes
         );
     }
-    let local_bindings: SemanticAstLocalBindingFacts =
-        SemanticAstLocalBindingFactsFromArtifact(artifact, signatures);
     if !local_bindings.ok {
         let rejected2: SemanticAstArtifactVerdict = SemanticAstArtifactVerdictError(
             local_bindings.diagnostic_code,

@@ -1,0 +1,55 @@
+// Project a fresh call topology from the callee leaves selected by lexical
+// resolution. The source arena is immutable. Syntax owners, lanes, root
+// spellings and call ordinals are unchanged by the extra operand edges.
+import "ast_expression_graph_owner.pgy";
+
+func AstImplicitReceiverProjection(
+    ref source: AstExpressionGraphRows, ref callees: Array<Int>
+) -> AstExpressionGraphRows {
+    var kinds: Array<Int> = [];
+    var texts: Array<String> = [];
+    var lefts: Array<Int> = [];
+    var rights: Array<Int> = [];
+    var remap: Array<Int> = [];
+    var roots: Array<Int> = [];
+    var next: Int = 0;
+    var node: Int = 0;
+    var valid: Bool = AstExpressionGraphRowsReady(source);
+    while valid && node < AstExpressionArenaNodeCount(source.arena) {
+        let kind: Int = source.arena.node_kinds[node];
+        let arity: Int = AstExpressionNodeArity(kind);
+        var left: Int = 0;
+        var right: Int = 0;
+        if arity >= 1 { left = remap[source.arena.left_children[node]]; }
+        if arity == 2 { right = remap[source.arena.right_children[node]]; }
+        let selected: Bool = next < ArrayLength(callees) && callees[next] == node;
+        if selected {
+            if kind != AstExpressionNodeLeaf() { valid = false; break; }
+            ArrayPush(kinds, AstExpressionNodeLeaf());
+            ArrayPushOwnedString(texts, Concat("", "self"));
+            ArrayPush(lefts, 0); ArrayPush(rights, 0);
+        }
+        ArrayPush(kinds, kind);
+        ArrayPushOwnedString(texts, Concat("", source.arena.node_texts[node]));
+        ArrayPush(lefts, left); ArrayPush(rights, right);
+        if selected {
+            let member: Int = ArrayLength(kinds) - 1;
+            ArrayPush(kinds, AstExpressionNodeMemberAccess());
+            // The source does not spell a qualified name. The two children
+            // identify receiver and member without rebuilding source text.
+            ArrayPushOwnedString(texts, Concat("", source.arena.node_texts[node]));
+            ArrayPush(lefts, member - 1); ArrayPush(rights, member);
+            next = next + 1;
+        }
+        ArrayPush(remap, ArrayLength(kinds) - 1);
+        node = node + 1;
+    }
+    var row: Int = 0;
+    while valid && row < ArrayLength(source.roots) {
+        ArrayPush(roots, remap[source.roots[row]]);
+        row = row + 1;
+    }
+    return AstExpressionGraphRows(
+        valid && next == ArrayLength(callees), Clone(source.root_owner_kinds), Clone(source.root_lanes),
+        roots, AstExpressionArena(kinds, texts, lefts, rights));
+}

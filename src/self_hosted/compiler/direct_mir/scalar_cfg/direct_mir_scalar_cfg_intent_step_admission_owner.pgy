@@ -156,52 +156,52 @@ func DirectMirScalarCfgIntentStepFromOwners(
     step_row: Int, ref instances: DirectMirRoutineInstanceInventory, caller: Int
 ) -> DirectMirScalarCfgIntentStep {
     return DirectMirScalarCfgIntentResolveStep(
-        routines, intent_plan, step_row, intent_plan.steps.steps[step_row], instances, caller);
+        routines, intent_plan, step_row, instances, caller);
 }
 
 func DirectMirScalarCfgIntentResolveStep(
     ref routines: MirProgramRoutineIndex, ref intent_plan: MirIntentRoutinePlan,
-    step_row: Int, ref step: MirIntentRoutineStepFact,
+    step_row: Int,
     ref instances: DirectMirRoutineInstanceInventory, caller: Int
 ) -> DirectMirScalarCfgIntentStep {
     let child: Bool = intent_plan.phases.on_phases[step_row] == SelfMirIntentChildVerdictPhase();
     let invalid: DirectMirScalarCfgIntentStep = DirectMirScalarCfgIntentStep(
         false, "", "", [], [], [], -1, "", false, []);
-    let count: Int = ArrayLength(step.actions);
+    let count: Int = ArrayLength(intent_plan.steps.steps[step_row].actions);
     let cleanup_count: Int = intent_plan.phases.compensate_counts[step_row];
-    if count < 1 || (child && (!step.nested_target || cleanup_count != 0)) ||
-        (count != 1 && (step.nested_target || step.outcome_name != "")) ||
-        step.has_cause || !IsIdentifier(step.name) || !IsIdentifier(step.who_name) ||
-        (step.outcome_name != "" && (child || step.outcome_type_name != "Bool")) { return invalid; }
+    if count < 1 || (child && (!intent_plan.steps.steps[step_row].nested_target || cleanup_count != 0)) ||
+        (count != 1 && (intent_plan.steps.steps[step_row].nested_target || intent_plan.steps.steps[step_row].outcome_name != "")) ||
+        intent_plan.steps.steps[step_row].has_cause || !IsIdentifier(intent_plan.steps.steps[step_row].name) || !IsIdentifier(intent_plan.steps.steps[step_row].who_name) ||
+        (intent_plan.steps.steps[step_row].outcome_name != "" && (child || intent_plan.steps.steps[step_row].outcome_type_name != "Bool")) { return invalid; }
 
     var placements: Array<DirectMirIntentCellPlacement> = [];
     var authorities: Array<DirectMirIntentCellPlacement> = [];
     var i: Int = 0;
     if !child {
-        while i < ArrayLength(step.participant_bindings) {
+        while i < ArrayLength(intent_plan.steps.steps[step_row].participant_bindings) {
             let placement: DirectMirIntentCellPlacement = DirectMirIntentCellPlacementFromOwners(
-                step.participant_bindings[i], intent_plan.bindings, instances.identity_cells);
+                intent_plan.steps.steps[step_row].participant_bindings[i], intent_plan.bindings, instances.identity_cells);
             if !placement.valid { return invalid; }
             let alias: String = intent_plan.bindings.aliases[placement.subject_parameter];
             if !IsIdentifier(alias) { return invalid; }
             ArrayPush(placements, placement);
             i = i + 1;
         }
-        if ArrayLength(placements) < 1 || step.authority_present != (ArrayLength(step.authority_bindings) > 0) ||
-            !DirectMirIntentCellAuthoritiesReady(step.authority_bindings, intent_plan.bindings,
-                instances.identity_cells, placements[0], authorities) { return invalid; }
-    } else if step.authority_present || ArrayLength(step.authority_bindings) != 0 { return invalid; }
+        if ArrayLength(placements) < 1 || intent_plan.steps.steps[step_row].authority_present != (ArrayLength(intent_plan.steps.steps[step_row].authority_bindings) > 0) ||
+            !DirectMirIntentCellAuthoritiesReady(intent_plan.steps, step_row, intent_plan.bindings,
+                instances.identity_cells, placements[0].zone_row, placements[0].zone_parameter, authorities) { return invalid; }
+    } else if intent_plan.steps.steps[step_row].authority_present || ArrayLength(intent_plan.steps.steps[step_row].authority_bindings) != 0 { return invalid; }
     var actions: Array<DirectMirScalarCfgIntentInvocation> = [];
     var compensations: Array<DirectMirScalarCfgIntentInvocation> = [];
     i = 0;
     while i < count {
         let call: DirectMirScalarCfgIntentInvocation = DirectMirScalarCfgIntentInvocationAt(
-            routines, intent_plan, step.actions[i].on_row, step.actions[i].action_syntax_id,
-            step.nested_target, !child, placements, instances, caller);
-        if !call.valid || (!step.nested_target &&
-            (step.actions[i].receiver_binding_row != call.receiver || step.actions[i].zone_method != (call.actor < 0))) { return invalid; }
+            routines, intent_plan, intent_plan.steps.steps[step_row].actions[i].on_row, intent_plan.steps.steps[step_row].actions[i].action_syntax_id,
+            intent_plan.steps.steps[step_row].nested_target, !child, placements, instances, caller);
+        if !call.valid || (!intent_plan.steps.steps[step_row].nested_target &&
+            (intent_plan.steps.steps[step_row].actions[i].receiver_binding_row != call.receiver || intent_plan.steps.steps[step_row].actions[i].zone_method != (call.actor < 0))) { return invalid; }
         let callee: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, call.callable);
-        if !(callee.return_type == "Bool" || (callee.return_type == "Void" && step.outcome_name == "")) {
+        if !(callee.return_type == "Bool" || (callee.return_type == "Void" && intent_plan.steps.steps[step_row].outcome_name == "")) {
             return invalid;
         }
         ArrayPush(actions, call);
@@ -221,5 +221,5 @@ func DirectMirScalarCfgIntentResolveStep(
         ArrayPush(compensations, call);
     }
     return DirectMirScalarCfgIntentStep(
-        true, Concat("", step.name), Concat("", step.who_name), placements, authorities, actions, step.on_row, Concat("", step.outcome_name), child, compensations);
+        true, Concat("", intent_plan.steps.steps[step_row].name), Concat("", intent_plan.steps.steps[step_row].who_name), placements, authorities, actions, intent_plan.steps.steps[step_row].on_row, Concat("", intent_plan.steps.steps[step_row].outcome_name), child, compensations);
 }

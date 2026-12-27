@@ -45,6 +45,25 @@ func SemanticExpressionGraphCallTargetName(
     return Some(graph.arena.call_target_names[node_id]);
 }
 
+// A receiver binding is never a namespace. The original spelling of a
+// bare host call can also name a global function, so its member edge wins.
+func SemanticExpressionGraphSelfMember(ref graph: SemanticExpressionGraphFacts, callee: Int) -> Bool {
+    let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(graph, callee);
+    return member.ok && graph.arena.topology.node_kinds[member.receiver_node] == AstExpressionNodeLeaf() &&
+        graph.arena.node_texts[member.receiver_node] == "self";
+}
+
+// A suffix match can find a host method before the body environment is
+// available. Do not seal it as a direct call over a nearer callable value.
+func SemanticExpressionMethodSuffix(
+    ref signatures: SemanticAstFunctionSignatureFacts, canonical: String, spelling: String
+) -> Bool {
+    if canonical == spelling { return false; }
+    let row: Int = SemanticAstSignatureCanonicalNameValue(signatures.canonical_name_first_rows, canonical);
+    return row >= 0 && row < SemanticAstFunctionSignatureCount(signatures) &&
+        signatures.receiver_source_param_offsets[row] == 1;
+}
+
 func SemanticExpressionGraphResolvedCallTarget(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
@@ -104,6 +123,10 @@ func SemanticExpressionGraphResolvedCallTarget(
                 true, SemanticCallTargetDirect(), Concat("", callee_name), 0
             );
         }
+        // A lexical value owns the spelling even when it cannot be called.
+        if EnvRowForName(names, callee_name) >= 0 {
+            return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0);
+        }
         let direct: Option<Int> = SemanticCallableIndexInTable(
             function_names, callee_name
         );
@@ -145,7 +168,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     let namespace_target: Option<Int> = SemanticCallableIndexInTable(
         function_names, UnwrapOption(qualified_name)
     );
-    if IsSome(namespace_target) {
+    if IsSome(namespace_target) && !SemanticExpressionGraphSelfMember(graph, call.callee_node) {
         return SemanticExpressionCallTargetFact(
             true, SemanticCallTargetNamespace(),
             Concat("", function_names.names[UnwrapOption(namespace_target)]), 0

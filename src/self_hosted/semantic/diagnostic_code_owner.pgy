@@ -82,6 +82,8 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "return_type_mismatch",
         "never_function_fallthrough",
         "missing_return",
+        "type_alias_redeclaration",
+        "type_alias_cycle",
         "enum_variant_redeclaration",
         "enum_variant_function_clash",
         "local_name_rebound",
@@ -290,6 +292,8 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
     if code == "never_function_fallthrough" || code == "missing_return" {
         return "PGY_SEM_MISSING_RETURN";
     }
+    if code == "type_alias_redeclaration" { return "PGY_SEM_REDECLARATION"; }
+    if code == "type_alias_cycle" { return "PGY_SEM_TYPE_DEPENDENCY_CYCLE"; }
     if code == "enum_variant_redeclaration" { return "PGY_SEM_REDECLARATION"; }
     if code == "enum_variant_function_clash" { return "PGY_SEM_REDECLARATION"; }
     if code == "local_name_rebound" { return "PGY_SEM_REDECLARATION"; }

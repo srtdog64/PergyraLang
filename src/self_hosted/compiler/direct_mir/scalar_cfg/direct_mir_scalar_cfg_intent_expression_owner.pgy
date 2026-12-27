@@ -94,24 +94,24 @@ func DirectMirScalarCfgIntentBoolGraph(
 }
 
 func DirectMirScalarCfgIntentSlotNode(
-    ref signature: DirectMirRoutineSignatureFact, ref placement: DirectMirIntentCellPlacement, zone: Int
+    ref signature: DirectMirRoutineSignatureFact, subject_parameter: Int, slot_ordinal: Int, zone: Int
 ) -> DirectMirScalarCfgIntentExpressionNode {
     return DirectMirScalarCfgIntentExpressionNode(
         DirectMirScalarProgramExprIdentityCellMember(),
-        signature.parameters.type_names[placement.subject_parameter], -1, -1,
-        placement.slot_ordinal, "", -1, [zone]);
+        signature.parameters.type_names[subject_parameter], -1, -1,
+        slot_ordinal, "", -1, [zone]);
 }
 
 // Transfers and authority checks carry both typed places of one occurrence.
 func DirectMirScalarCfgIntentSlotGraphs(
-    ref signature: DirectMirRoutineSignatureFact, row: Int, ref placement: DirectMirIntentCellPlacement,
-    inout graphs: Array<DirectMirScalarCfgIntentExpressionGraph>
+    ref signature: DirectMirRoutineSignatureFact, row: Int, zone_parameter: Int,
+    subject_parameter: Int, slot_ordinal: Int, inout graphs: Array<DirectMirScalarCfgIntentExpressionGraph>
 ) -> Void {
     ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(row, [
-        DirectMirScalarCfgIntentParameterNode(signature, placement.zone_parameter),
-        DirectMirScalarCfgIntentSlotNode(signature, placement, 0)]));
+        DirectMirScalarCfgIntentParameterNode(signature, zone_parameter),
+        DirectMirScalarCfgIntentSlotNode(signature, subject_parameter, slot_ordinal, 0)]));
     ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(row,
-        [DirectMirScalarCfgIntentParameterNode(signature, placement.subject_parameter)]));
+        [DirectMirScalarCfgIntentParameterNode(signature, subject_parameter)]));
 }
 
 func DirectMirScalarCfgIntentTransferGraphs(
@@ -120,7 +120,8 @@ func DirectMirScalarCfgIntentTransferGraphs(
 ) -> Void {
     var actor: Int = 0;
     while actor < ArrayLength(step.placements) {
-        DirectMirScalarCfgIntentSlotGraphs(signature, step.on_row, step.placements[actor], graphs);
+        DirectMirScalarCfgIntentSlotGraphs(signature, step.on_row, step.placements[actor].zone_parameter,
+            step.placements[actor].subject_parameter, step.placements[actor].slot_ordinal, graphs);
         actor = actor + 1;
     }
 }

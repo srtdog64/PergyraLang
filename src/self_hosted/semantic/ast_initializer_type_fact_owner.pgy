@@ -155,8 +155,8 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             signatures, constructors, locals.function_node_ids[i], names, types
         ) && SemanticAstExpressionSeedParameterModes(
             signatures, locals.function_node_ids[i], modes
-        ) && SemanticAstExpressionSeedVisibleLocals(
-            artifact, locals, inferred_type_names,
+        ) && SemanticAstExpressionSeedVisibleLocalsWithVerdicts(
+            artifact, locals, inferred_type_names, verified, diagnostic_codes,
             locals.function_node_ids[i], locals.node_ids[i], names, types, modes
         );
         if !environment_ok || ArrayLength(names) != ArrayLength(types) ||
@@ -247,8 +247,8 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
                     destructure_element_missing = true;
                 }
             }
-        } else if locals.binding_kinds[i] !=
-            SemanticAstLocalBindingKindNormal() {
+        } else if locals.binding_kinds[i] != SemanticAstLocalBindingKindNormal() &&
+            locals.binding_kinds[i] != SemanticAstLocalBindingKindDestructure() {
             return SemanticAstInitializerTypeStructuralError(artifact);
         }
         let declared: Option<String> =

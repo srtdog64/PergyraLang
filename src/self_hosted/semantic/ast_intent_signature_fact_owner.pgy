@@ -42,7 +42,7 @@ func SemanticAstIntentSignatureIndexForNode(ref facts: SemanticAstIntentSignatur
     if low < count && facts.intent_node_ids[low] == node_id { return Some(low); }
     return None;
 }
-func SemanticAstIntentParameterRowFromProvenance(provenance: String
+func SemanticAstIntentParameterRowFromProvenance(provenance: String, declared_type: Option<String>
 ) -> SemanticAstIntentParameterRow {
     var prefix: String = "";
     var is_value: Bool = false;
@@ -61,8 +61,11 @@ func SemanticAstIntentParameterRowFromProvenance(provenance: String
         return SemanticAstIntentParameterRow(false, false, "", "");
     }
     let name: String = StringTrim(Substring(row, 0, colon));
-    let type_name: String = SemanticCanonicalTypeName(StringTrim(Substring(
+    var type_name: String = SemanticCanonicalTypeName(StringTrim(Substring(
         row, colon + 2, StringLength(row) - colon - 2)));
+    if is_value && IsSome(declared_type) {
+        type_name = SemanticCanonicalTypeName(UnwrapOption(declared_type));
+    }
     if name == "" || type_name == "" || type_name == "Unknown" {
         return SemanticAstIntentParameterRow(false, false, "", "");
     }
@@ -155,7 +158,7 @@ func SemanticAstIntentSignatureFactsFromArtifact(artifact: AstTreeArtifact
                  StartsWith(UnwrapOption(provenance), "IntentValue: ")) {
                 let row: SemanticAstIntentParameterRow =
                     SemanticAstIntentParameterRowFromProvenance(
-                        UnwrapOption(provenance)
+                        UnwrapOption(provenance), TypedAstArenaTypeName(artifact.arena, child_id)
                     );
                 if !row.ok {
                     ok = false;
@@ -278,7 +281,7 @@ func SemanticAstIntentSignatureFactsReady(
                  StartsWith(UnwrapOption(provenance), "IntentValue: ")) {
                 let row: SemanticAstIntentParameterRow =
                     SemanticAstIntentParameterRowFromProvenance(
-                        UnwrapOption(provenance)
+                        UnwrapOption(provenance), TypedAstArenaTypeName(artifact.arena, child_id)
                     );
                 let param_index: Int = expected_start + local_count;
                 if !row.ok || local_count >= facts.param_counts[fact_index] ||

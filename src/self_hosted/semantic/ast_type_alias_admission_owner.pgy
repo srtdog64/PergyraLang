@@ -1,0 +1,18 @@
+import "ast_body_verdict_owner.pgy";
+import "../hir/ast_type_alias_owner.pgy";
+import "diagnostic_owner.pgy";
+
+func SemanticAstAliasAdmission(ref artifact: AstTreeArtifact) -> SemanticAstBodyVerdict {
+    for row in 0..artifact.count {
+        if artifact.arena.kinds[row] == TypedAstKindTypeAliasTag() {
+            let mode: Int = artifact.arena.modes[row];
+            if mode == TypedAstAliasConflict() || mode == TypedAstAliasDependencyError() {
+                var code: String = "type_alias_cycle";
+                if mode == TypedAstAliasConflict() { code = "type_alias_redeclaration"; }
+                let name: String = artifact.arena.atom_table[artifact.arena.atoms[row]];
+                return SemanticAstBodyVerdictError(code, SemanticError1(code, "alias", name), row);
+            }
+        }
+    }
+    return SemanticAstBodyVerdictOk();
+}

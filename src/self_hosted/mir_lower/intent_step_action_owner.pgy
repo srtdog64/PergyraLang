@@ -1,7 +1,7 @@
 // Join each invocation to a declared subject action or plain Zone method.
 import "intent_action_contract_owner.pgy";
 import "intent_step_placement_binding_owner.pgy";
-import "intent_phase_action_owner.pgy";
+import "intent_phase_projection_owner.pgy";
 
 struct MirIntentStepActionFact {
     on_row: Int;
@@ -51,22 +51,22 @@ func MirIntentMemberActionIdentity(
 
 func MirIntentStepActionsFromOwners(
     ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
-    ref evaluations: MirIntentStepEvaluations,
+    ref phase_projection: MirIntentPhaseProjection, step_index: Int,
     ref participants: Array<MirIntentStepPlacementBinding>,
     first_receiver: Int, first_id: String, first_zone_method: Bool, ref authority_aliases: Array<String>
 ) -> Array<MirIntentStepActionFact> {
     var actions: Array<MirIntentStepActionFact> = [];
-    if !evaluations.valid || ArrayLength(evaluations.rows) == 0 ||
-        ArrayLength(evaluations.rows) != ArrayLength(evaluations.texts) ||
-        (ArrayLength(evaluations.rows) > 1 && first_receiver < 0) {
+    if !phase_projection.on_actions[step_index].valid || ArrayLength(phase_projection.on_actions[step_index].rows) == 0 ||
+        ArrayLength(phase_projection.on_actions[step_index].rows) != ArrayLength(phase_projection.on_actions[step_index].texts) ||
+        (ArrayLength(phase_projection.on_actions[step_index].rows) > 1 && first_receiver < 0) {
         MirLowerFailClosed("MIR intent on phase cardinality is invalid");
     }
-    ArrayPush(actions, MirIntentStepActionFact(evaluations.rows[0], first_receiver, first_id, first_zone_method));
+    ArrayPush(actions, MirIntentStepActionFact(phase_projection.on_actions[step_index].rows[0], first_receiver, first_id, first_zone_method));
     var index: Int = 1;
-    while index < ArrayLength(evaluations.rows) {
-        let row: Int = evaluations.rows[index];
+    while index < ArrayLength(phase_projection.on_actions[step_index].rows) {
+        let row: Int = phase_projection.on_actions[step_index].rows[index];
         let graph: MirIntentActionGraphFact =
-            MirIntentActionGraphFromInstruction(routines, row, evaluations.texts[index]);
+            MirIntentActionGraphFromInstruction(routines, row, phase_projection.on_actions[step_index].texts[index]);
         if !graph.ok || graph.receiver_alias == "" {
             MirLowerFailClosed("MIR intent action expression graph identity is invalid");
         }

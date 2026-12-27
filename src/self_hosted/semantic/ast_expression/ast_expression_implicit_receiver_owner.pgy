@@ -1,0 +1,128 @@
+// Resolve a bare method before the source graph acquires semantic overlays.
+// Selection follows lexical values, reserved builtins, host, then globals.
+// Only the host case requests an extra receiver edge from HIR.
+import "../../hir/implicit_receiver_projection_owner.pgy";
+import "../ast_signature_fact_owner.pgy";
+import "../ast_local_binding_fact_owner.pgy";
+import "../ast_nominal_constructor_lookup_owner.pgy";
+import "../builtin_shadow_owner.pgy";
+import "ast_expression_scope_owner.pgy";
+import "ast_expression_surface_fact_owner.pgy";
+import "ast_expression_graph_fact_owner.pgy";
+import "ast_expression_graph_call_view_owner.pgy";
+
+// Inference has not run yet. Even a binding without an inferred type shadows
+// the method, so consult declaration order and scope, not its eventual type.
+func SemanticImplicitReceiverShadowed(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, caller: Int, use_node: Int, name: String
+) -> Bool {
+    var offset: Int = 0;
+    while offset < signatures.param_counts[caller] {
+        if signatures.param_names[signatures.param_starts[caller] + offset] == name { return true; }
+        offset = offset + 1;
+    }
+    if !MapHas(locals.name_index.groups, name) { return false; }
+    let group: Int = MapGet(locals.name_index.groups, name);
+    var position: Int = locals.name_index.starts[group];
+    while position < locals.name_index.starts[group + 1] {
+        let row: Int = locals.name_index.rows[position];
+        if locals.function_node_ids[row] == signatures.function_node_ids[caller] &&
+            locals.node_ids[row] < use_node &&
+            SemanticAstExpressionScopeVisible(artifact.arena, locals.scope_node_ids[row], use_node) {
+            return true;
+        }
+        position = position + 1;
+    }
+    return false;
+}
+
+func SemanticImplicitReceiverSelected(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    caller: Int, use_node: Int, name: String
+) -> Bool {
+    let owner: String = signatures.owner_names[caller];
+    let key: String = SemanticCallableCanonicalDeclaredName(owner, name);
+    if SemanticAstSignatureCanonicalNameValue(signatures.canonical_name_row_counts, key) != 1 { return false; }
+    let target: Int = SemanticAstSignatureCanonicalNameValue(signatures.canonical_name_first_rows, key);
+    if target < 0 || target >= SemanticAstFunctionSignatureCount(signatures) ||
+        signatures.owner_names[target] != owner || signatures.names[target] != name ||
+        !signatures.runtime_callables[target] || signatures.receiver_source_param_offsets[target] != 1 ||
+        signatures.param_types[signatures.param_starts[target]] != owner ||
+        SemanticBuiltinNameReservationFor(name).reserved ||
+        IsSome(SemanticAstNominalFieldType(constructors, owner, name)) { return false; }
+    return !SemanticImplicitReceiverShadowed(artifact, signatures, locals, caller, use_node, name);
+}
+
+func SemanticImplicitReceiverCallees(
+    ref artifact: AstTreeArtifact, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref graph: SemanticExpressionGraphFacts, carried: Bool
+) -> Array<Int> {
+    var callees: Array<Int> = [];
+    if carried || !locals.ok || !graph.ok { return callees; }
+    if ArrayLength(graph.arena.consumer_multiplicities) != SemanticExpressionGraphArenaNodeCount(graph.arena) {
+        return callees;
+    }
+    var method: Int = 0;
+    while method < SemanticAstFunctionSignatureCount(signatures) &&
+        signatures.receiver_source_param_offsets[method] == 0 { method = method + 1; }
+    if method == SemanticAstFunctionSignatureCount(signatures) { return callees; }
+    var root_slot: Int = 0;
+    var start: Int = 0;
+    while root_slot < ArrayLength(graph.roots) {
+        if graph.has_roots[root_slot] {
+            let root: Int = graph.roots[root_slot];
+            let surface: Int = root_slot / 3;
+            let function_node: Int = surfaces.function_node_ids[surface];
+            let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_node);
+            if IsSome(signature) {
+                let caller: Int = UnwrapOption(signature);
+                if signatures.receiver_source_param_offsets[caller] == 1 && signatures.runtime_callables[caller] &&
+                    signatures.owner_names[caller] == signatures.param_types[signatures.param_starts[caller]] {
+                    var node: Int = start;
+                    while node <= root {
+                        if graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() {
+                            let head: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(graph, node);
+                            if head.ok && head.callee_node >= start && head.callee_node < node &&
+                                graph.arena.topology.node_kinds[head.callee_node] == AstExpressionNodeLeaf() &&
+                                graph.arena.consumer_multiplicities[head.callee_node] == 1 &&
+                                SemanticImplicitReceiverSelected(artifact, signatures, constructors, locals,
+                                    caller, surfaces.node_ids[surface], graph.arena.node_texts[head.callee_node]) {
+                                ArrayPush(callees, head.callee_node);
+                            }
+                        }
+                        node = node + 1;
+                    }
+                }
+            }
+            start = root + 1;
+        }
+        root_slot = root_slot + 1;
+    }
+    return callees;
+}
+
+func SemanticInitialReceiverGraph(
+    ref artifact: AstTreeArtifact, ref callees: Array<Int>, graph: SemanticExpressionGraphFacts
+) -> SemanticExpressionGraphFacts {
+    if ArrayLength(callees) == 0 { return graph; }
+    // Only an unmodified source graph may receive implicit operands. Never
+    // discard an existing binding, target or different graph on replay.
+    var slots: Array<Int> = [];
+    var root_slot: Int = 0;
+    while root_slot < ArrayLength(graph.roots) {
+        if graph.has_roots[root_slot] { ArrayPush(slots, root_slot); }
+        root_slot = root_slot + 1;
+    }
+    let original: SemanticExpressionGraphFacts = SemanticExpressionGraphFactsFromAstRows(
+        artifact.expression_graphs, slots, ArrayLength(graph.roots));
+    if !SemanticExpressionGraphFactsEqual(graph, original) {
+        var invalid: SemanticExpressionGraphFacts = graph;
+        invalid.ok = false;
+        return invalid;
+    }
+    return SemanticExpressionGraphFactsFromAstRows(
+        AstImplicitReceiverProjection(artifact.expression_graphs, callees), slots, ArrayLength(graph.roots));
+}
