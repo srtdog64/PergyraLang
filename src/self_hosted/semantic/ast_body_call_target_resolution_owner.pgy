@@ -166,6 +166,35 @@ func SemanticAstAnalysisResolveCallTargetsFromBody(
     );
 }
 
+// The declared callable table stays read-only during lexical target resolution.
+func SemanticAstResolveIntentInspectionMemberTarget(
+    ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts,
+    surface_index: Int,
+    node_id: Int,
+    call_node: Int
+) -> SemanticExpressionCallTargetFact {
+    let intent_node: Option<Int> = SemanticAstExpressionIntentNodeAt(
+        analysis.expression_surfaces, analysis.intent_signatures, surface_index);
+    if !IsSome(intent_node) { return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0); }
+    var names: Array<String> = [];
+    var types: Array<String> = [];
+    var modes: Array<String> = [];
+    let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
+    if !SemanticAstExpressionSeedEnumValues(analysis.enums, names, types, modes) ||
+        !SemanticAstIntentExpressionSeedEnvironment(
+            artifact, analysis.signatures, analysis.intent_signatures,
+            analysis.intent_transitions, UnwrapOption(intent_node), node_id,
+            names, types, modes, no_enum_values) {
+        return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0);
+    }
+    return SemanticExpressionGraphResolvedCallTarget(
+        analysis.expression_surfaces.expression_graph, call_node,
+        analysis.constructors, names, types, function_tables.callables,
+        function_tables.returns, no_enum_values);
+}
+
 // Declaration inspection needs the Intent step calls from the same source graph.
 func SemanticAstBindIntentInspectionMemberCall(
     ref artifact: AstTreeArtifact,
@@ -184,24 +213,9 @@ func SemanticAstBindIntentInspectionMemberCall(
     if !IsSome(callee_kind) { return false; }
     if UnwrapOption(callee_kind) != AstExpressionNodeMemberAccess() { return true; }
 
-    let intent_node: Option<Int> = SemanticAstExpressionIntentNodeAt(
-        analysis.expression_surfaces, analysis.intent_signatures, surface_index);
-    if !IsSome(intent_node) { return false; }
-    var names: Array<String> = [];
-    var types: Array<String> = [];
-    var modes: Array<String> = [];
-    let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
-    if !SemanticAstExpressionSeedEnumValues(analysis.enums, names, types, modes) ||
-        !SemanticAstIntentExpressionSeedEnvironment(
-            artifact, analysis.signatures, analysis.intent_signatures,
-            analysis.intent_transitions, UnwrapOption(intent_node), node_id,
-            names, types, modes, no_enum_values) {
-        return false;
-    }
-    let target: SemanticExpressionCallTargetFact = SemanticExpressionGraphResolvedCallTarget(
-        analysis.expression_surfaces.expression_graph, call.call_node,
-        analysis.constructors, names, types, analysis.function_tables.callables,
-        analysis.function_tables.returns, no_enum_values);
+    let target: SemanticExpressionCallTargetFact =
+        SemanticAstResolveIntentInspectionMemberTarget(
+            artifact, analysis, analysis.function_tables, surface_index, node_id, call.call_node);
     if !target.ok || target.kind != SemanticCallTargetMember() { return false; }
     let syntax_id: Result<Int> = SemanticExpressionDeclaredCallableSyntaxId(
         analysis.signatures, analysis.intent_signatures, target.name);
