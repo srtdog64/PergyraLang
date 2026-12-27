@@ -1,0 +1,149 @@
+// In-process admission starts at the verified row graph. The backing
+// stores bounded fields for the legacy member readers. Its first object
+// contains metadata only. Routine, block and instruction identities come
+// directly from the producer columns, never from a document scan.
+import "driver_source_returned_formal_receipt_owner.pgy";
+import "../../mir_lower/machine_layer_current_backing_owner.pgy";
+import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
+import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
+import "../../mir_lower/parallel_capture_fact_owner.pgy";
+
+func DriverSourceMirRoutineIndex(
+    facts: SelfMirProgramFacts, windows: SelfMirMemberWindows,
+    storage: String, declarations: MirProgramDeclarationIndex
+) -> MirProgramRoutineIndex {
+    let rows: SelfMirRoutineRows = facts.routines;
+    let blocks: SelfMirBlockRows = facts.cfg.blocks;
+    let instructions: SelfMirInstructionRows = facts.cfg.instructions;
+    let nr: Int = ArrayLength(rows.names);
+    let nb: Int = ArrayLength(blocks.ids);
+    let ni: Int = ArrayLength(instructions.ids);
+    let extent: Int = StringLength(storage);
+    if !windows.indexed || nr != ArrayLength(windows.routine_starts) ||
+        nr != ArrayLength(windows.routine_ends) || nr != ArrayLength(windows.blocks_starts) ||
+        nr != ArrayLength(windows.blocks_ends) || nb != ArrayLength(windows.block_starts) ||
+        nb != ArrayLength(windows.block_ends) || ni != ArrayLength(windows.instruction_starts) ||
+        ni != ArrayLength(windows.instruction_ends) { Die("source MIR member extent mismatch"); }
+    var syntax_ids: Array<String> = [];
+    var owner_kinds: Array<String> = [];
+    var owner_rows: Array<Int> = [];
+    var seen: HashMap<String, Int> = MapNew();
+    var reachable: Array<Bool> = [];
+    var positive: Array<Int> = [];
+    var negative: Array<Int> = [];
+    var r: Int = 0;
+    var b: Int = 0;
+    var i: Int = 0;
+    while r < nr {
+        let id: String = ToString(rows.node_ids[r]);
+        let receiver: MirProgramRoutineReceiverIdentityCapture = CaptureMirProgramRoutineReceiverIdentity(
+            declarations, rows.kinds[r], rows.owners[r], id, rows.receiver_carriages[r], seen);
+        if !receiver.valid || rows.names[r] == "" || rows.kinds[r] == "" || rows.source_module_paths[r] == "" ||
+            rows.block_starts[r] != b || rows.block_counts[r] < 0 || rows.block_counts[r] > nb - b ||
+            (rows.kinds[r] == "method" && !MirProgramRoutineMethodDeclarationIdentityReady(
+                storage, extent, declarations, receiver.owner_declaration_row, rows.names[r], id)) {
+            Die("source MIR routine identity mismatch");
+        }
+        ArrayPush(syntax_ids, id);
+        MapSet(seen, id, 1);
+        ArrayPush(owner_kinds, receiver.owner_nominal_kind);
+        ArrayPush(owner_rows, receiver.owner_declaration_row);
+        let end: Int = b + rows.block_counts[r];
+        while b < end {
+            if blocks.ids[b] != b - rows.block_starts[r] ||
+                (rows.kinds[r] == "intent") != (blocks.intent_roles[b] != "") ||
+                blocks.instruction_starts[b] != i || blocks.instruction_counts[b] < 0 ||
+                blocks.instruction_counts[b] > ni - i { Die("source MIR block identity mismatch"); }
+            ArrayPush(reachable, blocks.reachable[b] == 1);
+            var yes: Int = -1;
+            var no: Int = -1;
+            if blocks.has_succ_true[b] == 1 { yes = blocks.succ_true[b]; }
+            if blocks.has_succ_false[b] == 1 { no = blocks.succ_false[b]; }
+            ArrayPush(positive, yes);
+            ArrayPush(negative, no);
+            i = i + blocks.instruction_counts[b];
+            b = b + 1;
+        }
+        r = r + 1;
+    }
+    if b != nb || i != ni { Die("source MIR unclaimed CFG rows"); }
+    var abi_types: Array<String> = [];
+    var contacts: Array<Int> = [];
+    var contact_ends: Array<Int> = [];
+    var layers: Array<Int> = [];
+    var layer_ends: Array<Int> = [];
+    var routing: Array<Int> = [];
+    var text_bounds: Array<Int> = [];
+    var graphs: Array<Int> = [];
+    let matches: JsonContainerMatches = JsonContainerMatchesEmpty(false);
+    i = 0;
+    while i < ni {
+        let expression: MirProgramInstructionExpressionCapture =
+            MirProgramInstructionExpressionCaptureWithin(storage, extent, matches,
+                windows.instruction_starts[i], windows.instruction_ends[i]);
+        if !expression.valid || expression.kind != instructions.kinds[i] ||
+            expression.source_type != instructions.source_types[i] ||
+            !MirProgramInstructionExpressionRowsAppend(routing, text_bounds, graphs, expression) {
+            Die("source MIR instruction window mismatch");
+        }
+        ArrayPush(abi_types, SelfMirJsonAbiTypeName(instructions, i));
+        ArrayPush(contacts, expression.machine_contact_start);
+        ArrayPush(contact_ends, expression.machine_contact_end);
+        ArrayPush(layers, expression.machine_layer_start);
+        ArrayPush(layer_ends, expression.machine_layer_end);
+        i = i + 1;
+    }
+    let expressions: MirProgramInstructionExpressionIndex =
+        MirProgramInstructionExpressionIndexFromRows(routing, text_bounds, graphs);
+    return MirProgramRoutineIndex(true, storage, extent, extent, declarations,
+        windows.routine_starts, windows.routine_ends, rows.kinds, rows.owners, rows.names,
+        syntax_ids, rows.source_module_paths, rows.receiver_carriages, owner_kinds, owner_rows,
+        rows.block_starts, rows.block_counts, windows.block_starts, windows.block_ends,
+        reachable, blocks.intent_roles, positive, negative, blocks.instruction_starts, blocks.instruction_counts,
+        windows.instruction_starts, windows.instruction_ends, instructions.kinds, instructions.source_types,
+        abi_types, contacts, contact_ends, layers, layer_ends, expressions,
+        windows.blocks_starts, windows.blocks_ends, false);
+}
+
+func DriverSourceMirAdmitProjection(
+    projection: DriverRung2MirProjection, machine: SelfHostMachineLayerDeclaration
+) -> MirMachineLayerAdmittedJsonInput {
+    if !SelfMirProgramFactsReady(projection.facts) { Die("source MIR projection is invalid"); }
+    var windows: SelfMirMemberWindows = SelfMirMemberWindowsEmpty(true);
+    let output: Option<String> = SelfMirProgramWriteStorage(
+        projection.facts, projection.required_map_backing, windows);
+    if !IsSome(output) { Die("source MIR member storage rejected"); }
+    let storage: String = UnwrapOption(output);
+    let extent: Int = StringLength(storage);
+    if windows.header_end <= 0 || windows.header_end > extent - 2 ||
+        CharCode(storage, extent, windows.header_end) != 91 || CharCode(storage, extent, extent - 1) != 93 {
+        Die("source MIR member boundaries rejected");
+    }
+    let header: MirDocumentFactIndex = MirDocumentHeaderWithin(storage, windows.header_end);
+    if !header.valid || header.root.end != windows.header_end || header.routines.valid ||
+        !JsonObjectFactStringFieldEquals(header.root, "schema", "pgy.mir.v1") ||
+        !MirParallelCaptureFactsFromTableReady(header.parallel_capture_boundaries) {
+        Die("source MIR metadata rejected");
+    }
+    let document: MirDocumentFactIndex = MirDocumentFactIndex(true, header.root, header.declarations,
+        header.domain_topology, header.domain_runtime_assignments, header.intent_execution,
+        JsonArrayObjectFactTable(true, storage, extent, windows.header_end, extent),
+        header.parallel_capture_boundaries);
+    let declarations: MirProgramDeclarationIndex = BuildMirProgramDeclarationIndexFromTable(document.declarations);
+    let domain: MirDomainTopologyFacts = MirDomainTopologyFactsFromDocumentWithDeclarations(document, declarations);
+    let domains: Option<MirDomainRuntimeAdmittedDocument> =
+        MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(document, domain, declarations);
+    if !IsSome(domains) { Die("source MIR domain admission rejected"); }
+    let routines: MirProgramRoutineIndex = DriverSourceMirRoutineIndex(projection.facts, windows, storage, declarations);
+    if !MirProgramRoutineIndexStructureReady(routines) { Die("source MIR routine boundaries rejected"); }
+    let result: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitIndexedProgram(
+        machine, UnwrapOption(domains), routines, false, true);
+    if !IsSome(result) { Die("verified source MIR admission rejected"); }
+    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(result);
+    if !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { Die("verified source backing receipt rejected"); }
+    let returned_formal: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, storage);
+    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, storage, returned_formal) { Die("verified source returned-formal receipt rejected"); }
+    let boundary: SelfMirCurrentProjectionBoundary = SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary, storage);
+    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted, boundary) { Die("verified source projection boundary rejected"); }
+    return admitted;
+}

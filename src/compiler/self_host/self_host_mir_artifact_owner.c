@@ -61,7 +61,7 @@ driver_materialize_self_host_mir_artifact(const char *launcher_path,
 
     remove(output_path);
     child_argv[0] = binary;
-    child_argv[1] = "--emit-mir-json-verified";
+    child_argv[1] = "--emit-mir-binary-verified";
     child_argv[2] = canonical_source_path;
     child_argv[3] = "-o";
     child_argv[4] = child_output_path;

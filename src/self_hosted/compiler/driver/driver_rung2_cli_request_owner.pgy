@@ -22,8 +22,8 @@ enum DriverRung2CliRequest {
     DriverCliSourceMirJsonDiagnosticStdout(String),
     DriverCliSourceMirStdout(String),
     DriverCliSourceMirManifestStdout(String, String),
-    DriverCliSourceMirArtifact(String, String, Bool),
-    DriverCliSourceMirPressureArtifact(String, String),
+    DriverCliSourceMirArtifact(String, String, Bool, Bool),
+    DriverCliSourceMirPressureArtifact(String, String, Bool),
     DriverCliCanonicalMirStdout(String),
     DriverCliCanonicalMirManifestStdout(String, String),
     DriverCliCanonicalOracleMirStdout(String),
@@ -37,7 +37,7 @@ enum DriverRung2CliRequest {
     // Input, output, LLVM target, observed stages, verified reuse. The flags
     // stay plain payload values: the native compiler cannot type a struct
     // bound by a match case.
-    DriverCliDirectMirArtifact(String, String, Bool, Bool, Bool),
+    DriverCliDirectMirArtifact(String, String, Bool, Bool, Bool, Bool),
 }
 func DriverRung2CliPathOperandOrDie(
     path: String, purpose: String
@@ -155,13 +155,14 @@ func DriverRung2CliRequestFromArgsOrDie(
             DriverRung2CliPathOperandOrDie(args[1], "MIR JSON diagnostic source path")
         );
     }
-    if args[0] == "--emit-mir-json-verified" {
-        if count == 2 {
+    let binary_output: Bool = args[0] == "--emit-mir-binary-verified";
+    if binary_output || args[0] == "--emit-mir-json-verified" {
+        if !binary_output && count == 2 {
             return DriverCliSourceMirStdout(
                 DriverRung2CliPathOperandOrDie(args[1], "source MIR input path")
             );
         }
-        if count == 4 && args[2] == "--machine-manifest-json" {
+        if !binary_output && count == 4 && args[2] == "--machine-manifest-json" {
             return DriverCliSourceMirManifestStdout(
                 DriverRung2CliPathOperandOrDie(args[1], "source MIR input path"),
                 DriverRung2CliPathOperandOrDie(args[3], "machine manifest path")
@@ -177,7 +178,7 @@ func DriverRung2CliRequestFromArgsOrDie(
             );
             DriverRung2CliArtifactPathsOrDie(source_path, output_path);
             return DriverCliSourceMirArtifact(
-                source_path, output_path, verify_reuse
+                source_path, output_path, verify_reuse, binary_output
             );
         }
         if count == 5 && args[2] == "--pressure-owned-full-fixpoint" &&
@@ -190,9 +191,10 @@ func DriverRung2CliRequestFromArgsOrDie(
             );
             DriverRung2CliArtifactPathsOrDie(source_path, output_path);
             return DriverCliSourceMirPressureArtifact(
-                source_path, output_path
+                source_path, output_path, binary_output
             );
         }
+        if binary_output { Die("binary MIR requires source and -o output"); }
         Die("source MIR mode requires stdout, explicit machine manifest, or [--verify-reuse] -o artifact syntax");
     }
     if args[0] == "--canonicalize-mir-json" {
@@ -272,7 +274,8 @@ func DriverRung2CliRequestFromArgsOrDie(
         }
         Die("missing-target-projection probe requires input and optional explicit machine manifest");
     }
-    if args[0] == "--mir-json-backend=c" ||
+    let binary_input: Bool = args[0] == "--mir-binary-backend=c" || args[0] == "--mir-binary-backend=llvm";
+    if binary_input || args[0] == "--mir-json-backend=c" ||
         args[0] == "--mir-json-backend=llvm" {
         // Each optional flag sits between the input and -o at most once.
         let usage: String = "direct MIR backend mode requires input, optional --observe-mir-consumer-stages and --verify-reuse, and -o output";
@@ -299,7 +302,7 @@ func DriverRung2CliRequestFromArgsOrDie(
         );
         DriverRung2CliArtifactPathsOrDie(input_path, output_path);
         return DriverCliDirectMirArtifact(input_path, output_path,
-            args[0] == "--mir-json-backend=llvm", observe_pressure, verify_reuse);
+            args[0] == "--mir-json-backend=llvm" || args[0] == "--mir-binary-backend=llvm", observe_pressure, verify_reuse, binary_input);
     }
     if StringLength(args[0]) >= 19 &&
         Substring(args[0], 0, 19) == "--mir-json-backend=" {

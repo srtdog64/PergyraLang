@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 BUILD_DIR="${PGY_SELFHOST_DRIVER_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/driver/bootstrap}"
 DRIVER_SEED="$BUILD_DIR/driver_seed.exe"
-INPUT="${PGY_SELFHOST_DRIVER_MIR_INPUT:-$BUILD_DIR/driver_source.focused.mir.json}"
+INPUT="${PGY_SELFHOST_DRIVER_MIR_INPUT:-$BUILD_DIR/driver_source.focused.pgym}"
 OUTPUT="${PGY_SELFHOST_DRIVER_GEN2_OUTPUT:-$BUILD_DIR/driver_gen2.focused.c}"
 
 fail() {
@@ -32,7 +32,7 @@ esac
 
 cd "$ROOT_DIR"
 "$DRIVER_SEED" \
-    --mir-json \
+    --mir-binary-backend=c \
     "$INPUT_REL" \
     --observe-mir-consumer-stages \
     -o "$OUTPUT_REL"

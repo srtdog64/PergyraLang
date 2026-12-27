@@ -22,6 +22,9 @@ struct MirDocumentFactIndex {
 }
 
 func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
+    return MirDocumentHeaderWithin(json, StringLength(json));
+}
+func MirDocumentHeaderWithin(json: String, limit: Int) -> MirDocumentFactIndex {
     var root: JsonObjectFactTable = EmptyJsonObjectFactTable();
     var declarations: JsonArrayObjectFactTable =
         EmptyJsonArrayObjectFactTable();
@@ -49,8 +52,8 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
         let code: Int = JsonCharCodeAt(json, n, n, cursor);
         if code == JsonAsciiCode("}") {
             let document_end: Int = cursor + 1;
-            if after_comma ||
-                JsonSkipWhitespaceWithin(json, n, document_end, n) != n {
+            if after_comma || document_end > limit || limit > n ||
+                JsonSkipWhitespaceWithin(json, n, document_end, limit) != limit {
                 break;
             }
             root = JsonObjectFactTable(true, json, n, 0, document_end);

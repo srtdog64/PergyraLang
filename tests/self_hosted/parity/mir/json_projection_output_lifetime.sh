@@ -35,10 +35,10 @@ work = pathlib.Path(sys.argv[1])
 for suffix in ('c', 'll'):
     source = (work / f'probe.{suffix}').read_text()
     if suffix == 'c':
-        pattern = r'(?ms)^bool \w*JsonStringLiteralAppend\([^\n]+\)\n\{.*?^\}'
+        pattern = r'(?ms)^bool \w*StagePooledLiteral\([^\n]+\)\n\{.*?^\}'
         old, new = 'pgy_array_push_owned_String(', 'pgy_array_push_String('
     else:
-        pattern = r'(?ms)^define i1 @\w*JsonStringLiteralAppend\([^\n]+\) \{.*?^\}'
+        pattern = r'(?ms)^define i1 @\w*StagePooledLiteral\([^\n]+\) \{.*?^\}'
         old, new = '@pgy_array_push_owned_String(', '@pgy_array_push_String('
     matches = list(re.finditer(pattern, source))
     if len(matches) != 1 or matches[0].group().count(old) != 1:

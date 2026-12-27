@@ -1,6 +1,6 @@
 // Current-source C projection and private receipt attachment.
 import "driver_rung2_owner.pgy";
-import "driver_source_returned_formal_receipt_owner.pgy";
+import "driver_source_mir_index_owner.pgy";
 import "driver_source_plain_int_array_route_owner.pgy";
 import "driver_source_plain_int_array_canonical_owner.pgy";
 import "driver_source_scalar_only_canonical_owner.pgy";
@@ -38,21 +38,12 @@ func CompileSourceToCVerified(
     if formal_copy.status==1&&!DriverSourceFormalElementCopyCanonicalClaimed(projection.facts,formal_copy) {
         Die("verified formal element source/canonical join mismatch");
     }
-    let json: String = DriverRung2MirProjectionJson(projection, false);
-    var formal_mir_digest: Int=0;
-    if formal_copy.status==1 {formal_mir_digest=DirectMirCfgMirDigest(json);}
-    let admitted_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json,machine_declaration);
-    if !IsSome(admitted_opt) { Die("verified source MIR admission rejected"); }
-    var admitted: MirMachineLayerAdmittedJsonInput = UnwrapOption(admitted_opt);
-    if !MirMachineLayerAttachCurrentSourceBacking(admitted, projection.required_map_backing) { Die("verified source backing receipt rejected"); }
-    let returned_formal: DirectMirReturnedFormalCurrentPayload = DriverSourceReturnedFormalReceiptOrDie(projection, json);
-    if !MirMachineLayerAttachCurrentReturnedFormal(admitted, json, returned_formal) { Die("verified source returned-formal receipt rejected"); }
-    let boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary,json);
-    if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted,boundary){Die("verified source projection boundary rejected");}
+    let admitted: MirMachineLayerAdmittedJsonInput = DriverSourceMirAdmitProjection(projection, machine_declaration);
+    let storage: String = admitted.routines.source_json;
     let target: CompilerTargetProjectionFact = CompilerTargetProjectionFactFromOwner(CompilerTargetCpuCProjection());
-    if formal_copy.status==1 {return DriverSourceFormalElementCopyEmit(admitted,json,formal_mir_digest,target);}
+    if formal_copy.status==1 {return DriverSourceFormalElementCopyEmit(admitted,storage,DirectMirCfgMirDigest(storage),target);}
     if map_copy.witness.valid {
-        if !DriverSourceMapCopyClaimed(admitted,map_copy,json) { Die("verified map loan canonical join mismatch"); }
+        if !DriverSourceMapCopyClaimed(admitted,map_copy,storage) { Die("verified map loan canonical join mismatch"); }
         return DriverSourceAdmittedMirCEmit(admitted,target);
     }
     if needs_zone_result || DriverSourceScalarOnlyClaimed(admitted,scalar_only) { return DriverSourceAdmittedMirCEmit(admitted,target); }

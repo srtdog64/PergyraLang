@@ -60,17 +60,22 @@ func DriverRung2ExecuteInstalledRequest(
                 compiler_world, source_path, output_path, emit_json,
                 compatibility_view
             );
-        case DriverCliSourceMirArtifact(source_path, output_path, verify_reuse):
+        case DriverCliSourceMirArtifact(source_path, output_path, verify_reuse, binary):
             var source_request: DriverSourceMirRequest = SourceMirVerified;
-            if verify_reuse { source_request = SourceMirReuseVerified; }
+            if binary {
+                source_request = SourceMirBinary;
+                if verify_reuse { source_request = SourceMirBinaryReuse; }
+            } else if verify_reuse { source_request = SourceMirReuseVerified; }
             DriverRung2InstalledPublishSourceMir(
                 compiler_world, source_path, output_path, source_request,
                 compatibility_view
             );
-        case DriverCliSourceMirPressureArtifact(source_path, output_path):
+        case DriverCliSourceMirPressureArtifact(source_path, output_path, binary):
+            var pressure_request: DriverSourceMirRequest = SourceMirPressureObserved;
+            if binary { pressure_request = SourceMirBinaryPressure; }
             DriverRung2InstalledPublishSourceMir(
                 compiler_world, source_path, output_path,
-                SourceMirPressureObserved, compatibility_view
+                pressure_request, compatibility_view
             );
         case DriverCliMirCArtifact(input_path, output_path):
             DriverRung2InstalledPublishMirC(
@@ -82,9 +87,12 @@ func DriverRung2ExecuteInstalledRequest(
                 compiler_world, input_path, output_path, MirCPressureObserved,
                 compatibility_view
             );
-        case DriverCliDirectMirArtifact(input_path, output_path, llvm, observe_pressure, verify_reuse):
+        case DriverCliDirectMirArtifact(input_path, output_path, llvm, observe_pressure, verify_reuse, binary):
             var direct_request: DriverRung2DirectMirRequest = DirectMirC;
-            if llvm { direct_request = DirectMirLlvm; }
+            if binary {
+                direct_request = DirectMirBinaryC;
+                if llvm { direct_request = DirectMirBinaryLlvm; }
+            } else if llvm { direct_request = DirectMirLlvm; }
             DriverRung2InstalledPublishDirectMir(
                 compiler_world, input_path, output_path, direct_request,
                 observe_pressure, verify_reuse, compatibility_view

@@ -384,22 +384,23 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     }
     let domain_admission: MirDomainRuntimeAdmittedDocument =
         UnwrapOption(domain_admission_opt);
-    let domain_topology_plan: MirDomainTopologyGraphPlan =
-        domain_admission.domain_topology_plan;
-    let domain_runtime_assignments: MirDomainRuntimeAssignmentFacts =
-        domain_admission.domain_runtime_assignments;
-    let domain_runtime_plan: MirDomainRuntimePlan =
-        domain_admission.domain_runtime_plan;
-    let json: String = document.routines.json;
     MirMachineLayerPressureStage(
         observe_pressure, "consumer:input:machine-layer:routine-index:start"
     );
     let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(
         document.routines, declarations, verify_sealed_reads
     );
-    if !routines.valid {
-        return None;
-    }
+    return MirMachineLayerAdmitIndexedProgram(machine_declaration, domain_admission,
+        routines, observe_pressure, expression_graphs_required);
+}
+
+func MirMachineLayerAdmitIndexedProgram(
+    machine_declaration: SelfHostMachineLayerDeclaration, domain_admission: MirDomainRuntimeAdmittedDocument,
+    routines: MirProgramRoutineIndex, observe_pressure: Bool, expression_graphs_required: Bool
+) -> Option<MirMachineLayerAdmittedJsonInput> {
+    let document: MirDocumentFactIndex = domain_admission.document;
+    if !routines.valid || !document.valid || routines.source_json != document.routines.json ||
+        routines.source_json_extent != document.routines.json_extent { return None; }
     // Every routine's call hand-off rows are well formed (slice S2); the
     // caller names the refusing stage.
     if MirCallHandoffRowsRefusal(routines) != "" {
@@ -439,9 +440,9 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         return None;
     }
     return Some(MirMachineLayerAdmittedJsonInput(
-        machine_declaration, document, domain_topology,
-        domain_topology_plan, domain_runtime_assignments,
-        domain_runtime_plan, routines, intent_execution_plan,
+        machine_declaration, document, domain_admission.domain_topology,
+        domain_admission.domain_topology_plan, domain_admission.domain_runtime_assignments,
+        domain_admission.domain_runtime_plan, routines, intent_execution_plan,
         domain_admission, SelfMirRequiredMapBackingProjectionEmpty(), None,SelfMirCurrentProjectionBoundaryEmpty()
     ));
 }

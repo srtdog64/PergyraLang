@@ -7,264 +7,377 @@ import "local_ref_json_memory_projection.pgy";
 import "runtime_call_abi_json_memory_projection.pgy";
 
 func SelfMirJsonOptionalStringWriteMemory(
-    inout fragments: Array<String>,
     value: String
-) -> Bool {
-    if value == "" {
-        JsonProjectionAppend(fragments, "null");
-        return true;
+) -> Option<String> {
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    while !complete {
+        if value == "" {
+            TextBuilderAppend(output, "null");
+            complete = true; break;
+        }
+        let text1: String = value;
+        let length1: Int = StringLength(text1);
+        if !JsonStringLiteralLengthReady(length1) { break; }
+        if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+            TextBuilderAppend(output, JsonStringLiteral(text1));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+        }
+        complete = true;
     }
-    return JsonStringLiteralAppend(fragments, value);
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonExpressionGraphWriteMemory(
     rows: SelfMirExpressionGraphRows,
     ref graph: SemanticExpressionGraphFacts,
-    instruction_index: Int,
-    inout fragments: Array<String>
-) -> Bool {
-    if instruction_index < 0 ||
-        instruction_index >= ArrayLength(rows.has_roots) {
-        return false;
-    }
-    if rows.has_roots[instruction_index] != 1 {
-        JsonProjectionAppend(fragments, "null");
-        return true;
-    }
-
-    let start: Int = rows.node_starts[instruction_index];
-    let count: Int = rows.node_counts[instruction_index];
-    JsonProjectionAppend(fragments, "{\"root\":");
-    JsonProjectionAppend(
-        fragments, ToString(rows.roots[instruction_index] - start)
-    );
-    let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction_index);
-    if digest <= 0 { return false; }
-    JsonProjectionAppend(fragments, ",\"digest\":");
-    JsonProjectionAppend(fragments, ToString(digest));
-    JsonProjectionAppend(fragments, ",\"nodes\":[");
-    var i: Int = 0;
-    while i < count {
-        let node: Int = start + i;
-        let kind_opt: Option<Int> = SemanticExpressionGraphNodeKind(
-            graph, node
-        );
-        let text_opt: Option<String> = SemanticExpressionGraphNodeText(
-            graph, node
-        );
-        let call_target_kind_opt: Option<Int> =
-            SemanticExpressionGraphCallTargetKind(graph, node);
-        let call_target_name_opt: Option<String> =
-            SemanticExpressionGraphCallTargetName(graph, node);
-        if !IsSome(kind_opt) || !IsSome(text_opt) ||
-            !IsSome(call_target_kind_opt) || !IsSome(call_target_name_opt) {
-            return false;
+    instruction_index: Int
+) -> Option<String> {
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    var refused: Bool = false;
+    while !complete {
+        if instruction_index < 0 ||
+            instruction_index >= ArrayLength(rows.has_roots) {
+            break;
+        }
+        if rows.has_roots[instruction_index] != 1 {
+            TextBuilderAppend(output, "null");
+            complete = true; break;
         }
 
-        let kind: Int = UnwrapOption(kind_opt);
-        let arity: Int = AstExpressionNodeArity(kind);
-        var left: Int = -1;
-        var right: Int = -1;
-        if arity == 1 || arity == 2 {
-            let left_opt: Option<Int> = SemanticExpressionGraphLeftChild(
+        let start: Int = rows.node_starts[instruction_index];
+        let count: Int = rows.node_counts[instruction_index];
+        TextBuilderAppend(output, "{\"root\":");
+        TextBuilderAppend(
+            output, ToString(rows.roots[instruction_index] - start)
+        );
+        let digest: Int = SelfMirExpressionGraphDigest(rows, graph, instruction_index);
+        if digest <= 0 { break; }
+        TextBuilderAppend(output, ",\"digest\":");
+        TextBuilderAppend(output, ToString(digest));
+        TextBuilderAppend(output, ",\"nodes\":[");
+        var i: Int = 0;
+        while i < count {
+            let node: Int = start + i;
+            let kind_opt: Option<Int> = SemanticExpressionGraphNodeKind(
                 graph, node
             );
-            if !IsSome(left_opt) { return false; }
-            left = UnwrapOption(left_opt) - start;
-        }
-        if arity == 2 {
-            let right_opt: Option<Int> = SemanticExpressionGraphRightChild(
+            let text_opt: Option<String> = SemanticExpressionGraphNodeText(
                 graph, node
             );
-            if !IsSome(right_opt) { return false; }
-            right = UnwrapOption(right_opt) - start;
-        }
+            let call_target_kind_opt: Option<Int> =
+                SemanticExpressionGraphCallTargetKind(graph, node);
+            let call_target_name_opt: Option<String> =
+                SemanticExpressionGraphCallTargetName(graph, node);
+            if !IsSome(kind_opt) || !IsSome(text_opt) ||
+                !IsSome(call_target_kind_opt) || !IsSome(call_target_name_opt) {
+                refused = true; break;
+            }
 
-        if i > 0 { JsonProjectionAppend(fragments, ","); }
-        JsonProjectionAppend(fragments, "{\"kind\":");
-        if !JsonStringLiteralAppend(fragments,
-            SelfMirExpressionGraphKindName(kind)
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"text\":");
-        if !JsonStringLiteralAppend(
-            fragments, UnwrapOption(text_opt)
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"call_target_kind\":");
-        if !JsonStringLiteralAppend(fragments,
-            SelfMirExpressionCallTargetKindName(
-                UnwrapOption(call_target_kind_opt)
-            )
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"call_target_name\":");
-        if !JsonStringLiteralAppend(fragments,
-            UnwrapOption(call_target_name_opt)
-        ) { return false; }
-        if !SelfMirJsonExpressionIdentityWriteMemory(graph, node, fragments) {
-            return false;
+            let kind: Int = UnwrapOption(kind_opt);
+            let arity: Int = AstExpressionNodeArity(kind);
+            var left: Int = -1;
+            var right: Int = -1;
+            if arity == 1 || arity == 2 {
+                let left_opt: Option<Int> = SemanticExpressionGraphLeftChild(
+                    graph, node
+                );
+                if !IsSome(left_opt) { refused = true; break; }
+                left = UnwrapOption(left_opt) - start;
+            }
+            if arity == 2 {
+                let right_opt: Option<Int> = SemanticExpressionGraphRightChild(
+                    graph, node
+                );
+                if !IsSome(right_opt) { refused = true; break; }
+                right = UnwrapOption(right_opt) - start;
+            }
+
+            if i > 0 { TextBuilderAppend(output, ","); }
+            TextBuilderAppend(output, "{\"kind\":");
+            let text1: String = SelfMirExpressionGraphKindName(kind);
+            let length1: Int = StringLength(text1);
+            if !JsonStringLiteralLengthReady(length1) { refused = true; break; }
+            if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+                TextBuilderAppend(output, JsonStringLiteral(text1));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"text\":");
+            let text2: String = UnwrapOption(text_opt);
+            let length2: Int = StringLength(text2);
+            if !JsonStringLiteralLengthReady(length2) { refused = true; break; }
+            if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+                TextBuilderAppend(output, JsonStringLiteral(text2));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"call_target_kind\":");
+            let text3: String = SelfMirExpressionCallTargetKindName(
+                    UnwrapOption(call_target_kind_opt)
+                );
+            let length3: Int = StringLength(text3);
+            if !JsonStringLiteralLengthReady(length3) { refused = true; break; }
+            if JsonStringLiteralRequiresEscape(text3, length3, length3) {
+                TextBuilderAppend(output, JsonStringLiteral(text3));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text3); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"call_target_name\":");
+            let text4: String = UnwrapOption(call_target_name_opt);
+            let length4: Int = StringLength(text4);
+            if !JsonStringLiteralLengthReady(length4) { refused = true; break; }
+            if JsonStringLiteralRequiresEscape(text4, length4, length4) {
+                TextBuilderAppend(output, JsonStringLiteral(text4));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text4); TextBuilderAppend(output, "\"");
+            }
+            let part5: Option<String> = SelfMirJsonExpressionIdentityWriteMemory(graph, node);
+            if !IsSome(part5) { refused = true; break; }
+            TextBuilderAppend(output, UnwrapOption(part5));
+            TextBuilderAppend(output, ",\"left\":");
+            if arity == 0 {
+                TextBuilderAppend(output, "null");
+            } else {
+                TextBuilderAppend(output, ToString(left));
+            }
+            TextBuilderAppend(output, ",\"right\":");
+            if arity == 2 {
+                TextBuilderAppend(output, ToString(right));
+            } else {
+                TextBuilderAppend(output, "null");
+            }
+            TextBuilderAppend(output, "}");
+            i = i + 1;
         }
-        JsonProjectionAppend(fragments, ",\"left\":");
-        if arity == 0 {
-            JsonProjectionAppend(fragments, "null");
-        } else {
-            JsonProjectionAppend(fragments, ToString(left));
-        }
-        JsonProjectionAppend(fragments, ",\"right\":");
-        if arity == 2 {
-            JsonProjectionAppend(fragments, ToString(right));
-        } else {
-            JsonProjectionAppend(fragments, "null");
-        }
-        JsonProjectionAppend(fragments, "}");
-        i = i + 1;
+        if refused { break; }
+        TextBuilderAppend(output, "]}");
+        complete = true;
     }
-    JsonProjectionAppend(fragments, "]}");
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonMatchFieldsWriteMemory(
     rows: SelfMirInstructionRows,
-    instruction_index: Int,
-    inout fragments: Array<String>
-) -> Bool {
+    instruction_index: Int
+) -> Option<String> {
     let fact_index: Option<Int> = SelfMirMatchFactIndexForInstruction(
         rows.match_facts, instruction_index
     );
-    JsonProjectionAppend(fragments, ",\"match_patterns\":[");
-    if IsSome(fact_index) {
-        let row: Int = UnwrapOption(fact_index);
-        var pattern_i: Int = 0;
-        while pattern_i < rows.match_facts.pattern_counts[row] {
-            if pattern_i > 0 { JsonProjectionAppend(fragments, ","); }
-            if !JsonStringLiteralAppend(
-                fragments, rows.match_facts.patterns[
-                rows.match_facts.pattern_starts[row] + pattern_i
-                ]
-            ) { return false; }
-            pattern_i = pattern_i + 1;
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    var refused: Bool = false;
+    while !complete {
+        TextBuilderAppend(output, ",\"match_patterns\":[");
+        if IsSome(fact_index) {
+            let row: Int = UnwrapOption(fact_index);
+            var pattern_i: Int = 0;
+            while pattern_i < rows.match_facts.pattern_counts[row] {
+                if pattern_i > 0 { TextBuilderAppend(output, ","); }
+                let text1: String = rows.match_facts.patterns[
+                    rows.match_facts.pattern_starts[row] + pattern_i
+                    ];
+                let length1: Int = StringLength(text1);
+                if !JsonStringLiteralLengthReady(length1) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+                    TextBuilderAppend(output, JsonStringLiteral(text1));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+                }
+                pattern_i = pattern_i + 1;
+            }
+            if refused { break; }
         }
-    }
-    JsonProjectionAppend(fragments, "],\"match_variant\":");
-    if IsSome(fact_index) &&
-        rows.match_facts.variants[UnwrapOption(fact_index)] != "" {
-        if !JsonStringLiteralAppend(
-            fragments, rows.match_facts.variants[UnwrapOption(fact_index)]
-        ) { return false; }
-    } else {
-        JsonProjectionAppend(fragments, "null");
-    }
-    JsonProjectionAppend(fragments, ",\"match_bindings\":[");
-    if IsSome(fact_index) {
-        let row: Int = UnwrapOption(fact_index);
-        var binding_i: Int = 0;
-        while binding_i < rows.match_facts.binding_counts[row] {
-            if binding_i > 0 { JsonProjectionAppend(fragments, ","); }
-            if !JsonStringLiteralAppend(
-                fragments, rows.match_facts.bindings[
-                    rows.match_facts.binding_starts[row] + binding_i
-                ]
-            ) { return false; }
-            binding_i = binding_i + 1;
+        TextBuilderAppend(output, "],\"match_variant\":");
+        if IsSome(fact_index) &&
+            rows.match_facts.variants[UnwrapOption(fact_index)] != "" {
+            let text2: String = rows.match_facts.variants[UnwrapOption(fact_index)];
+            let length2: Int = StringLength(text2);
+            if !JsonStringLiteralLengthReady(length2) { break; }
+            if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+                TextBuilderAppend(output, JsonStringLiteral(text2));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+            }
+        } else {
+            TextBuilderAppend(output, "null");
         }
-    }
-    JsonProjectionAppend(fragments, "],\"match_binding_types\":[");
-    if IsSome(fact_index) {
-        let row: Int = UnwrapOption(fact_index);
-        var binding_i: Int = 0;
-        while binding_i < rows.match_facts.binding_counts[row] {
-            if binding_i > 0 { JsonProjectionAppend(fragments, ","); }
-            if !JsonStringLiteralAppend(fragments,
-                rows.match_facts.binding_types[
-                    rows.match_facts.binding_starts[row] + binding_i
-                ]
-            ) { return false; }
-            binding_i = binding_i + 1;
+        TextBuilderAppend(output, ",\"match_bindings\":[");
+        if IsSome(fact_index) {
+            let row: Int = UnwrapOption(fact_index);
+            var binding_i: Int = 0;
+            while binding_i < rows.match_facts.binding_counts[row] {
+                if binding_i > 0 { TextBuilderAppend(output, ","); }
+                let text3: String = rows.match_facts.bindings[
+                        rows.match_facts.binding_starts[row] + binding_i
+                    ];
+                let length3: Int = StringLength(text3);
+                if !JsonStringLiteralLengthReady(length3) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text3, length3, length3) {
+                    TextBuilderAppend(output, JsonStringLiteral(text3));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text3); TextBuilderAppend(output, "\"");
+                }
+                binding_i = binding_i + 1;
+            }
+            if refused { break; }
         }
-    }
-    JsonProjectionAppend(fragments, "]");
-    // Only match case rows carry a subject family, as in native MIR JSON.
-    if IsSome(fact_index) {
-        JsonProjectionAppend(fragments, ",\"match_subject_family\":");
-        let family: String = rows.match_facts.subject_families[UnwrapOption(fact_index)];
-        if family == "" {
-            JsonProjectionAppend(fragments, "null");
-        } else if !JsonStringLiteralAppend(fragments, family) {
-            return false;
+        TextBuilderAppend(output, "],\"match_binding_types\":[");
+        if IsSome(fact_index) {
+            let row: Int = UnwrapOption(fact_index);
+            var binding_i: Int = 0;
+            while binding_i < rows.match_facts.binding_counts[row] {
+                if binding_i > 0 { TextBuilderAppend(output, ","); }
+                let text4: String = rows.match_facts.binding_types[
+                        rows.match_facts.binding_starts[row] + binding_i
+                    ];
+                let length4: Int = StringLength(text4);
+                if !JsonStringLiteralLengthReady(length4) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text4, length4, length4) {
+                    TextBuilderAppend(output, JsonStringLiteral(text4));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text4); TextBuilderAppend(output, "\"");
+                }
+                binding_i = binding_i + 1;
+            }
+            if refused { break; }
         }
+        TextBuilderAppend(output, "]");
+        // Only match case rows carry a subject family, as in native MIR JSON.
+        if IsSome(fact_index) {
+            TextBuilderAppend(output, ",\"match_subject_family\":");
+            let family: String = rows.match_facts.subject_families[UnwrapOption(fact_index)];
+            if family == "" {
+                TextBuilderAppend(output, "null");
+            } else {
+                let text5: String = family;
+                let length5: Int = StringLength(text5);
+                if !JsonStringLiteralLengthReady(length5) { break; }
+                if JsonStringLiteralRequiresEscape(text5, length5, length5) {
+                    TextBuilderAppend(output, JsonStringLiteral(text5));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text5); TextBuilderAppend(output, "\"");
+                }
+            }
+        }
+        complete = true;
     }
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonDestructureFieldsWriteMemory(
     rows: SelfMirInstructionRows,
-    instruction_index: Int,
-    inout fragments: Array<String>
-) -> Bool {
+    instruction_index: Int
+) -> Option<String> {
     let fact_index: Option<Int> = SelfMirDestructureFactIndexForInstruction(
         rows.destructure_facts, instruction_index
     );
-    JsonProjectionAppend(fragments, ",\"destructure_element_type\":");
-    if IsSome(fact_index) {
-        if !JsonStringLiteralAppend(fragments,
-            rows.destructure_facts.element_types[UnwrapOption(fact_index)]
-        ) { return false; }
-    } else {
-        JsonProjectionAppend(fragments, "null");
-    }
-    JsonProjectionAppend(fragments, ",\"destructure_bindings\":[");
-    if IsSome(fact_index) {
-        let row: Int = UnwrapOption(fact_index);
-        var binding_i: Int = 0;
-        while binding_i < rows.destructure_facts.binding_counts[row] {
-            if binding_i > 0 { JsonProjectionAppend(fragments, ","); }
-            if !JsonStringLiteralAppend(fragments,
-                rows.destructure_facts.bindings[
-                    rows.destructure_facts.binding_starts[row] + binding_i
-                ]
-            ) { return false; }
-            binding_i = binding_i + 1;
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    var refused: Bool = false;
+    while !complete {
+        TextBuilderAppend(output, ",\"destructure_element_type\":");
+        if IsSome(fact_index) {
+            let text1: String = rows.destructure_facts.element_types[UnwrapOption(fact_index)];
+            let length1: Int = StringLength(text1);
+            if !JsonStringLiteralLengthReady(length1) { break; }
+            if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+                TextBuilderAppend(output, JsonStringLiteral(text1));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+            }
+        } else {
+            TextBuilderAppend(output, "null");
         }
+        TextBuilderAppend(output, ",\"destructure_bindings\":[");
+        if IsSome(fact_index) {
+            let row: Int = UnwrapOption(fact_index);
+            var binding_i: Int = 0;
+            while binding_i < rows.destructure_facts.binding_counts[row] {
+                if binding_i > 0 { TextBuilderAppend(output, ","); }
+                let text2: String = rows.destructure_facts.bindings[
+                        rows.destructure_facts.binding_starts[row] + binding_i
+                    ];
+                let length2: Int = StringLength(text2);
+                if !JsonStringLiteralLengthReady(length2) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+                    TextBuilderAppend(output, JsonStringLiteral(text2));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+                }
+                binding_i = binding_i + 1;
+            }
+            if refused { break; }
+        }
+        TextBuilderAppend(output, "]");
+        complete = true;
     }
-    JsonProjectionAppend(fragments, "]");
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonLaneSitesWriteMemory(
     ref sites: Array<Int>, rows: SelfMirExpressionGraphRows,
-    instruction_index: Int, name: String, inout fragments: Array<String>
-) -> Bool {
+    instruction_index: Int, name: String
+) -> Option<String> {
     if instruction_index < 0 ||
         instruction_index >= ArrayLength(rows.has_roots) {
-        return false;
+        return None;
     }
-    if rows.has_roots[instruction_index] != 1 { return true; }
+    if rows.has_roots[instruction_index] != 1 { return Some(""); }
     let start: Int = rows.node_starts[instruction_index];
     let end: Int = start + rows.node_counts[instruction_index];
     var at: Int = SelfMirSortedNodeLowerBound(sites, start);
-    if at >= ArrayLength(sites) || sites[at] >= end { return true; }
-    JsonProjectionAppend(fragments, ",\"");
-    JsonProjectionAppend(fragments, name);
-    JsonProjectionAppend(fragments, "\":[");
-    var first: Bool = true;
-    while at < ArrayLength(sites) && sites[at] < end {
-        if !first { JsonProjectionAppend(fragments, ","); }
-        JsonProjectionAppend(fragments, ToString(sites[at] - start));
-        first = false;
-        at = at + 1;
+    if at >= ArrayLength(sites) || sites[at] >= end { return Some(""); }
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    while !complete {
+        TextBuilderAppend(output, ",\"");
+        TextBuilderAppend(output, name);
+        TextBuilderAppend(output, "\":[");
+        var first: Bool = true;
+        while at < ArrayLength(sites) && sites[at] < end {
+            if !first { TextBuilderAppend(output, ","); }
+            TextBuilderAppend(output, ToString(sites[at] - start));
+            first = false;
+            at = at + 1;
+        }
+        TextBuilderAppend(output, "]");
+        complete = true;
     }
-    JsonProjectionAppend(fragments, "]");
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonInstructionWriteMemory(
     facts: SelfMirProgramFacts,
     instruction_index: Int,
-    inout fragments: Array<String>,
     emit_local_refs: Bool
-) -> Bool {
+) -> Option<String> {
     let rows: SelfMirInstructionRows = facts.cfg.instructions;
     if instruction_index < 0 ||
         instruction_index >= ArrayLength(rows.ids) {
-        return false;
+        return None;
     }
 
     let abi_type_name: String = SelfMirJsonAbiTypeName(
@@ -275,14 +388,14 @@ func SelfMirJsonInstructionWriteMemory(
             facts.declarations, facts.instruction_abi_receipts,
             instruction_index, abi_type_name
         );
-    if !abi_projection.ready { return false; }
+    if !abi_projection.ready { return None; }
     let abi_layout: String = abi_projection.layout;
     let abi_layout_required: Bool = StringLength(abi_layout) > 0;
     let collection_ownership_receipt: String =
         SelfMirCollectionOwnershipReceiptJsonForInstruction(
             facts.collection_ownership_receipts, instruction_index
         );
-    if collection_ownership_receipt == "" { return false; }
+    if collection_ownership_receipt == "" { return None; }
     let machine: SelfMirMachineLayerProjection =
         SelfMirMachineLayerProjection(
             true,
@@ -298,139 +411,176 @@ func SelfMirJsonInstructionWriteMemory(
             rows.machine_layer_live_lease_required[instruction_index]
         );
 
-    JsonProjectionAppend(fragments, "{\"id\":");
-    JsonProjectionAppend(
-        fragments, ToString(rows.ids[instruction_index])
-    );
-    JsonProjectionAppend(fragments, ",\"kind\":");
-    if !JsonStringLiteralAppend(
-        fragments, rows.kinds[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"name\":");
-    if !JsonStringLiteralAppend(
-        fragments, rows.names[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"result\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.results[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"arg0\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.arg0s[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"arg1\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.arg1s[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"slot_anchor\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.slot_anchors[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"abi_type_name\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, abi_type_name
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"abi_layout_id\":");
-    if abi_layout_required {
-        JsonProjectionAppend(fragments, SelfMirJsonAbiLayoutId(abi_layout));
-    } else {
-        JsonProjectionAppend(fragments, "0");
-    }
-    JsonProjectionAppend(fragments, ",\"abi_layout_required\":");
-    if abi_layout_required {
-        JsonProjectionAppend(fragments, "true");
-    } else {
-        JsonProjectionAppend(fragments, "false");
-    }
-    JsonProjectionAppend(fragments, ",\"abi_layout\":");
-    if abi_layout_required {
-        JsonProjectionAppend(fragments, abi_layout);
-    } else {
-        JsonProjectionAppend(fragments, "null");
-    }
-    JsonProjectionAppend(fragments, ",\"expr0\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.expr0s[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"expr0_graph\":");
-    if !SelfMirJsonExpressionGraphWriteMemory(
-        rows.expr0_graphs, facts.expression_graph, instruction_index, fragments
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"expr1\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.expr1s[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"expr1_graph\":");
-    if !SelfMirJsonExpressionGraphWriteMemory(
-        rows.expr1_graphs, facts.expression_graph, instruction_index, fragments
-    ) { return false; }
-    if rows.kinds[instruction_index] == "stmt" &&
-        rows.source_types[instruction_index] == "AST_CALL" &&
-        (rows.arg0s[instruction_index] == "ArrayPush" ||
-         rows.arg0s[instruction_index] == "ArraySet" ||
-         rows.arg0s[instruction_index] == "ArrayPop") {
-        JsonProjectionAppend(
-            fragments, ",\"collection_mutation_target_graph\":"
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    var refused: Bool = false;
+    while !complete {
+        TextBuilderAppend(output, "{\"id\":");
+        TextBuilderAppend(
+            output, ToString(rows.ids[instruction_index])
         );
-        if !SelfMirJsonExpressionGraphWriteMemory(
-            rows.collection_mutation_target_graphs,
-            facts.expression_graph, instruction_index, fragments
-        ) { return false; }
+        TextBuilderAppend(output, ",\"kind\":");
+        let text1: String = rows.kinds[instruction_index];
+        let length1: Int = StringLength(text1);
+        if !JsonStringLiteralLengthReady(length1) { break; }
+        if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+            TextBuilderAppend(output, JsonStringLiteral(text1));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"name\":");
+        let text2: String = rows.names[instruction_index];
+        let length2: Int = StringLength(text2);
+        if !JsonStringLiteralLengthReady(length2) { break; }
+        if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+            TextBuilderAppend(output, JsonStringLiteral(text2));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"result\":");
+        let part3: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.results[instruction_index]);
+        if !IsSome(part3) { break; }
+        TextBuilderAppend(output, UnwrapOption(part3));
+        TextBuilderAppend(output, ",\"arg0\":");
+        let part4: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.arg0s[instruction_index]);
+        if !IsSome(part4) { break; }
+        TextBuilderAppend(output, UnwrapOption(part4));
+        TextBuilderAppend(output, ",\"arg1\":");
+        let part5: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.arg1s[instruction_index]);
+        if !IsSome(part5) { break; }
+        TextBuilderAppend(output, UnwrapOption(part5));
+        TextBuilderAppend(output, ",\"slot_anchor\":");
+        let part6: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.slot_anchors[instruction_index]);
+        if !IsSome(part6) { break; }
+        TextBuilderAppend(output, UnwrapOption(part6));
+        TextBuilderAppend(output, ",\"abi_type_name\":");
+        let part7: Option<String> = SelfMirJsonOptionalStringWriteMemory(abi_type_name);
+        if !IsSome(part7) { break; }
+        TextBuilderAppend(output, UnwrapOption(part7));
+        TextBuilderAppend(output, ",\"abi_layout_id\":");
+        if abi_layout_required {
+            TextBuilderAppend(output, SelfMirJsonAbiLayoutId(abi_layout));
+        } else {
+            TextBuilderAppend(output, "0");
+        }
+        TextBuilderAppend(output, ",\"abi_layout_required\":");
+        if abi_layout_required {
+            TextBuilderAppend(output, "true");
+        } else {
+            TextBuilderAppend(output, "false");
+        }
+        TextBuilderAppend(output, ",\"abi_layout\":");
+        if abi_layout_required {
+            TextBuilderAppend(output, abi_layout);
+        } else {
+            TextBuilderAppend(output, "null");
+        }
+        TextBuilderAppend(output, ",\"expr0\":");
+        let part8: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.expr0s[instruction_index]);
+        if !IsSome(part8) { break; }
+        TextBuilderAppend(output, UnwrapOption(part8));
+        TextBuilderAppend(output, ",\"expr0_graph\":");
+        let part9: Option<String> = SelfMirJsonExpressionGraphWriteMemory(rows.expr0_graphs, facts.expression_graph, instruction_index);
+        if !IsSome(part9) { break; }
+        TextBuilderAppend(output, UnwrapOption(part9));
+        TextBuilderAppend(output, ",\"expr1\":");
+        let part10: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.expr1s[instruction_index]);
+        if !IsSome(part10) { break; }
+        TextBuilderAppend(output, UnwrapOption(part10));
+        TextBuilderAppend(output, ",\"expr1_graph\":");
+        let part11: Option<String> = SelfMirJsonExpressionGraphWriteMemory(rows.expr1_graphs, facts.expression_graph, instruction_index);
+        if !IsSome(part11) { break; }
+        TextBuilderAppend(output, UnwrapOption(part11));
+        if rows.kinds[instruction_index] == "stmt" &&
+            rows.source_types[instruction_index] == "AST_CALL" &&
+            (rows.arg0s[instruction_index] == "ArrayPush" ||
+             rows.arg0s[instruction_index] == "ArraySet" ||
+             rows.arg0s[instruction_index] == "ArrayPop") {
+            TextBuilderAppend(
+                output, ",\"collection_mutation_target_graph\":"
+            );
+            let part12: Option<String> = SelfMirJsonExpressionGraphWriteMemory(rows.collection_mutation_target_graphs,
+                facts.expression_graph, instruction_index);
+            if !IsSome(part12) { break; }
+            TextBuilderAppend(output, UnwrapOption(part12));
+        }
+        TextBuilderAppend(output, ",\"collection_ownership_receipt\":");
+        if facts.collection_ownership_receipts.effect_kinds[
+                instruction_index] == 0 {
+            TextBuilderAppend(output, "null");
+        } else {
+            TextBuilderAppend(output, collection_ownership_receipt);
+        }
+        TextBuilderAppend(output, ",\"source_type\":");
+        let part13: Option<String> = SelfMirJsonOptionalStringWriteMemory(rows.source_types[instruction_index]);
+        if !IsSome(part13) { break; }
+        TextBuilderAppend(output, UnwrapOption(part13));
+        TextBuilderAppend(output, ",\"machine_contact_kind\":");
+        let text14: String = machine.contact_kind;
+        let length14: Int = StringLength(text14);
+        if !JsonStringLiteralLengthReady(length14) { break; }
+        if JsonStringLiteralRequiresEscape(text14, length14, length14) {
+            TextBuilderAppend(output, JsonStringLiteral(text14));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text14); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"machine_layer\":");
+        if machine.contact_kind == "" {
+            TextBuilderAppend(output, "null");
+        } else {
+            TextBuilderAppend(output, SelfMirJsonMachineLayer(machine));
+        }
+        let part15: Option<String> = SelfMirJsonMatchFieldsWriteMemory(rows, instruction_index);
+        if !IsSome(part15) { break; }
+        TextBuilderAppend(output, UnwrapOption(part15));
+        let part16: Option<String> = SelfMirJsonDestructureFieldsWriteMemory(rows, instruction_index);
+        if !IsSome(part16) { break; }
+        TextBuilderAppend(output, UnwrapOption(part16));
+        TextBuilderAppend(output, ",\"uses\":[");
+        var use_i: Int = 0;
+        while use_i < rows.use_counts[instruction_index] {
+            if use_i > 0 { TextBuilderAppend(output, ","); }
+            let text17: String = rows.uses[rows.use_starts[instruction_index] + use_i];
+            let length17: Int = StringLength(text17);
+            if !JsonStringLiteralLengthReady(length17) { refused = true; break; }
+            if JsonStringLiteralRequiresEscape(text17, length17, length17) {
+                TextBuilderAppend(output, JsonStringLiteral(text17));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text17); TextBuilderAppend(output, "\"");
+            }
+            use_i = use_i + 1;
+        }
+        if refused { break; }
+        TextBuilderAppend(output, "]");
+        if rows.binding_source_syntax_ids[instruction_index] > 0 {
+            TextBuilderAppend(output, ",\"binding_source_syntax_id\":");
+            TextBuilderAppend(output, ToString(rows.binding_source_syntax_ids[instruction_index]));
+        }
+        let part18: Option<String> = SelfMirJsonLaneSitesWriteMemory(facts.region_sites, rows.expr0_graphs,
+                instruction_index, "expr0_region_sites");
+        if !IsSome(part18) { break; }
+        TextBuilderAppend(output, UnwrapOption(part18));
+        let part19: Option<String> = SelfMirJsonLaneSitesWriteMemory(facts.region_sites, rows.expr1_graphs,
+                instruction_index, "expr1_region_sites");
+        if !IsSome(part19) { break; }
+        TextBuilderAppend(output, UnwrapOption(part19));
+        if emit_local_refs {
+            let part20: Option<String> = SelfMirJsonLocalRefsWriteMemory(facts.cfg.local_refs, instruction_index);
+            if !IsSome(part20) { break; }
+            TextBuilderAppend(output, UnwrapOption(part20));
+        }
+        let part21: Option<String> = SelfMirJsonRuntimeCallAbiPrimaryWriteMemory(rows, instruction_index);
+        if !IsSome(part21) { break; }
+        TextBuilderAppend(output, UnwrapOption(part21));
+        let part22: Option<String> = SelfMirJsonRuntimeCallAbiAuxWriteMemory(rows, instruction_index);
+        if !IsSome(part22) { break; }
+        TextBuilderAppend(output, UnwrapOption(part22));
+        TextBuilderAppend(output, "}");
+        complete = true;
     }
-    JsonProjectionAppend(fragments, ",\"collection_ownership_receipt\":");
-    if facts.collection_ownership_receipts.effect_kinds[
-            instruction_index] == 0 {
-        JsonProjectionAppend(fragments, "null");
-    } else {
-        JsonProjectionAppend(fragments, collection_ownership_receipt);
-    }
-    JsonProjectionAppend(fragments, ",\"source_type\":");
-    if !SelfMirJsonOptionalStringWriteMemory(
-        fragments, rows.source_types[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"machine_contact_kind\":");
-    if !JsonStringLiteralAppend(
-        fragments, machine.contact_kind
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"machine_layer\":");
-    if machine.contact_kind == "" {
-        JsonProjectionAppend(fragments, "null");
-    } else {
-        JsonProjectionAppend(fragments, SelfMirJsonMachineLayer(machine));
-    }
-    if !SelfMirJsonMatchFieldsWriteMemory(
-        rows, instruction_index, fragments
-    ) { return false; }
-    if !SelfMirJsonDestructureFieldsWriteMemory(
-        rows, instruction_index, fragments
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"uses\":[");
-    var use_i: Int = 0;
-    while use_i < rows.use_counts[instruction_index] {
-        if use_i > 0 { JsonProjectionAppend(fragments, ","); }
-        if !JsonStringLiteralAppend(fragments,
-            rows.uses[rows.use_starts[instruction_index] + use_i]
-        ) { return false; }
-        use_i = use_i + 1;
-    }
-    JsonProjectionAppend(fragments, "]");
-    if rows.binding_source_syntax_ids[instruction_index] > 0 {
-        JsonProjectionAppend(fragments, ",\"binding_source_syntax_id\":");
-        JsonProjectionAppend(fragments, ToString(rows.binding_source_syntax_ids[instruction_index]));
-    }
-    if !SelfMirJsonLaneSitesWriteMemory(facts.region_sites, rows.expr0_graphs,
-            instruction_index, "expr0_region_sites", fragments) ||
-        !SelfMirJsonLaneSitesWriteMemory(facts.region_sites, rows.expr1_graphs,
-            instruction_index, "expr1_region_sites", fragments) { return false; }
-    if emit_local_refs && !SelfMirJsonLocalRefsWriteMemory(
-        facts.cfg.local_refs, instruction_index, fragments
-    ) { return false; }
-    if !SelfMirJsonRuntimeCallAbiPrimaryWriteMemory(
-        rows, instruction_index, fragments
-    ) { return false; }
-    if !SelfMirJsonRuntimeCallAbiAuxWriteMemory(
-        rows, instruction_index, fragments
-    ) { return false; }
-    JsonProjectionAppend(fragments, "}");
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }

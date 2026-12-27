@@ -5,136 +5,269 @@ import "runtime_call_abi_json_projection_owner.pgy";
 
 func SelfMirJsonRuntimeCallAbiPrimaryWriteMemory(
     rows: SelfMirInstructionRows,
-    instruction_index: Int,
-    inout fragments: Array<String>
-) -> Bool {
-    if rows.runtime_call_abi.runtime_values.present[instruction_index] == 1 {
-        JsonProjectionAppend(fragments, ",\"runtime_call_abi\":{\"owner\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.owners[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"source\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.sources[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"operation\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.operations[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"c_symbol\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.c_symbols[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"llvm_symbol\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.llvm_symbols[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"c_shape\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.c_shapes[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, ",\"llvm_shape\":");
-        if !JsonStringLiteralAppend(fragments,
-            rows.runtime_call_abi.runtime_values.llvm_shapes[instruction_index]
-        ) { return false; }
-        JsonProjectionAppend(fragments, "}");
-        return true;
+    instruction_index: Int
+) -> Option<String> {
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    while !complete {
+        if rows.runtime_call_abi.runtime_values.present[instruction_index] == 1 {
+            TextBuilderAppend(output, ",\"runtime_call_abi\":{\"owner\":");
+            let text1: String = rows.runtime_call_abi.runtime_values.owners[instruction_index];
+            let length1: Int = StringLength(text1);
+            if !JsonStringLiteralLengthReady(length1) { break; }
+            if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+                TextBuilderAppend(output, JsonStringLiteral(text1));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"source\":");
+            let text2: String = rows.runtime_call_abi.runtime_values.sources[instruction_index];
+            let length2: Int = StringLength(text2);
+            if !JsonStringLiteralLengthReady(length2) { break; }
+            if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+                TextBuilderAppend(output, JsonStringLiteral(text2));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"operation\":");
+            let text3: String = rows.runtime_call_abi.runtime_values.operations[instruction_index];
+            let length3: Int = StringLength(text3);
+            if !JsonStringLiteralLengthReady(length3) { break; }
+            if JsonStringLiteralRequiresEscape(text3, length3, length3) {
+                TextBuilderAppend(output, JsonStringLiteral(text3));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text3); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"c_symbol\":");
+            let text4: String = rows.runtime_call_abi.runtime_values.c_symbols[instruction_index];
+            let length4: Int = StringLength(text4);
+            if !JsonStringLiteralLengthReady(length4) { break; }
+            if JsonStringLiteralRequiresEscape(text4, length4, length4) {
+                TextBuilderAppend(output, JsonStringLiteral(text4));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text4); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"llvm_symbol\":");
+            let text5: String = rows.runtime_call_abi.runtime_values.llvm_symbols[instruction_index];
+            let length5: Int = StringLength(text5);
+            if !JsonStringLiteralLengthReady(length5) { break; }
+            if JsonStringLiteralRequiresEscape(text5, length5, length5) {
+                TextBuilderAppend(output, JsonStringLiteral(text5));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text5); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"c_shape\":");
+            let text6: String = rows.runtime_call_abi.runtime_values.c_shapes[instruction_index];
+            let length6: Int = StringLength(text6);
+            if !JsonStringLiteralLengthReady(length6) { break; }
+            if JsonStringLiteralRequiresEscape(text6, length6, length6) {
+                TextBuilderAppend(output, JsonStringLiteral(text6));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text6); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, ",\"llvm_shape\":");
+            let text7: String = rows.runtime_call_abi.runtime_values.llvm_shapes[instruction_index];
+            let length7: Int = StringLength(text7);
+            if !JsonStringLiteralLengthReady(length7) { break; }
+            if JsonStringLiteralRequiresEscape(text7, length7, length7) {
+                TextBuilderAppend(output, JsonStringLiteral(text7));
+            } else {
+                TextBuilderAppend(output, "\""); TextBuilderAppend(output, text7); TextBuilderAppend(output, "\"");
+            }
+            TextBuilderAppend(output, "}");
+            complete = true; break;
+        }
+        if rows.runtime_call_abi.present[instruction_index] != 1 { complete = true; break; }
+        TextBuilderAppend(output,
+            ",\"runtime_call_abi_required\":true,\"runtime_call_abi\":{");
+        TextBuilderAppend(output, "\"owner\":");
+        let text8: String = rows.runtime_call_abi.owners[instruction_index];
+        let length8: Int = StringLength(text8);
+        if !JsonStringLiteralLengthReady(length8) { break; }
+        if JsonStringLiteralRequiresEscape(text8, length8, length8) {
+            TextBuilderAppend(output, JsonStringLiteral(text8));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text8); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"id\":");
+        TextBuilderAppend(output, ToString(
+            rows.runtime_call_abi.runtime_call_abi_ids[instruction_index]));
+        TextBuilderAppend(output, ",\"domain\":");
+        let text9: String = rows.runtime_call_abi.domains[instruction_index];
+        let length9: Int = StringLength(text9);
+        if !JsonStringLiteralLengthReady(length9) { break; }
+        if JsonStringLiteralRequiresEscape(text9, length9, length9) {
+            TextBuilderAppend(output, JsonStringLiteral(text9));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text9); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"type\":");
+        let text10: String = rows.runtime_call_abi.type_names[instruction_index];
+        let length10: Int = StringLength(text10);
+        if !JsonStringLiteralLengthReady(length10) { break; }
+        if JsonStringLiteralRequiresEscape(text10, length10, length10) {
+            TextBuilderAppend(output, JsonStringLiteral(text10));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text10); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"operation\":");
+        let text11: String = rows.runtime_call_abi.operations[instruction_index];
+        let length11: Int = StringLength(text11);
+        if !JsonStringLiteralLengthReady(length11) { break; }
+        if JsonStringLiteralRequiresEscape(text11, length11, length11) {
+            TextBuilderAppend(output, JsonStringLiteral(text11));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text11); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"symbol\":");
+        let text12: String = rows.runtime_call_abi.symbols[instruction_index];
+        let length12: Int = StringLength(text12);
+        if !JsonStringLiteralLengthReady(length12) { break; }
+        if JsonStringLiteralRequiresEscape(text12, length12, length12) {
+            TextBuilderAppend(output, JsonStringLiteral(text12));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text12); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"target_kind\":");
+        let text13: String = rows.runtime_call_abi.target_kinds[instruction_index];
+        let length13: Int = StringLength(text13);
+        if !JsonStringLiteralLengthReady(length13) { break; }
+        if JsonStringLiteralRequiresEscape(text13, length13, length13) {
+            TextBuilderAppend(output, JsonStringLiteral(text13));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text13); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"materialization\":");
+        let text14: String = rows.runtime_call_abi.materializations[instruction_index];
+        let length14: Int = StringLength(text14);
+        if !JsonStringLiteralLengthReady(length14) { break; }
+        if JsonStringLiteralRequiresEscape(text14, length14, length14) {
+            TextBuilderAppend(output, JsonStringLiteral(text14));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text14); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, ",\"call_shape\":");
+        let text15: String = rows.runtime_call_abi.call_shapes[instruction_index];
+        let length15: Int = StringLength(text15);
+        if !JsonStringLiteralLengthReady(length15) { break; }
+        if JsonStringLiteralRequiresEscape(text15, length15, length15) {
+            TextBuilderAppend(output, JsonStringLiteral(text15));
+        } else {
+            TextBuilderAppend(output, "\""); TextBuilderAppend(output, text15); TextBuilderAppend(output, "\"");
+        }
+        TextBuilderAppend(output, "}");
+        complete = true;
     }
-    if rows.runtime_call_abi.present[instruction_index] != 1 { return true; }
-    JsonProjectionAppend(fragments,
-        ",\"runtime_call_abi_required\":true,\"runtime_call_abi\":{");
-    JsonProjectionAppend(fragments, "\"owner\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.owners[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"id\":");
-    JsonProjectionAppend(fragments, ToString(
-        rows.runtime_call_abi.runtime_call_abi_ids[instruction_index]));
-    JsonProjectionAppend(fragments, ",\"domain\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.domains[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"type\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.type_names[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"operation\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.operations[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"symbol\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.symbols[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"target_kind\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.target_kinds[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"materialization\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.materializations[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, ",\"call_shape\":");
-    if !JsonStringLiteralAppend(fragments,
-        rows.runtime_call_abi.call_shapes[instruction_index]
-    ) { return false; }
-    JsonProjectionAppend(fragments, "}");
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }
 
 func SelfMirJsonRuntimeCallAbiAuxWriteMemory(
     rows: SelfMirInstructionRows,
-    instruction_index: Int,
-    inout fragments: Array<String>
-) -> Bool {
-    var wrote: Bool = false;
-    var i: Int = 0;
-    while i < ArrayLength(rows.runtime_call_abi.aux_instruction_indices) {
-        if rows.runtime_call_abi.aux_instruction_indices[i] ==
-            instruction_index {
-            if !wrote {
-                JsonProjectionAppend(fragments, ",\"runtime_call_abi_aux\":[");
-                wrote = true;
-            } else { JsonProjectionAppend(fragments, ","); }
-            JsonProjectionAppend(fragments, "{\"owner\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_owners[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"id\":");
-            JsonProjectionAppend(fragments, ToString(
-                rows.runtime_call_abi.aux_runtime_call_abi_ids[i]));
-            JsonProjectionAppend(fragments, ",\"domain\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_domains[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"type\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_type_names[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"operation\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_operations[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"symbol\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_symbols[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"target_kind\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_target_kinds[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"materialization\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_materializations[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, ",\"call_shape\":");
-            if !JsonStringLiteralAppend(fragments,
-                rows.runtime_call_abi.aux_call_shapes[i]
-            ) { return false; }
-            JsonProjectionAppend(fragments, "}");
+    instruction_index: Int
+) -> Option<String> {
+    let output: TextBuilder = TextBuilderNew(0);
+    var complete: Bool = false;
+    var refused: Bool = false;
+    while !complete {
+        var wrote: Bool = false;
+        var i: Int = 0;
+        while i < ArrayLength(rows.runtime_call_abi.aux_instruction_indices) {
+            if rows.runtime_call_abi.aux_instruction_indices[i] ==
+                instruction_index {
+                if !wrote {
+                    TextBuilderAppend(output, ",\"runtime_call_abi_aux\":[");
+                    wrote = true;
+                } else { TextBuilderAppend(output, ","); }
+                TextBuilderAppend(output, "{\"owner\":");
+                let text1: String = rows.runtime_call_abi.aux_owners[i];
+                let length1: Int = StringLength(text1);
+                if !JsonStringLiteralLengthReady(length1) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text1, length1, length1) {
+                    TextBuilderAppend(output, JsonStringLiteral(text1));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"id\":");
+                TextBuilderAppend(output, ToString(
+                    rows.runtime_call_abi.aux_runtime_call_abi_ids[i]));
+                TextBuilderAppend(output, ",\"domain\":");
+                let text2: String = rows.runtime_call_abi.aux_domains[i];
+                let length2: Int = StringLength(text2);
+                if !JsonStringLiteralLengthReady(length2) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text2, length2, length2) {
+                    TextBuilderAppend(output, JsonStringLiteral(text2));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text2); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"type\":");
+                let text3: String = rows.runtime_call_abi.aux_type_names[i];
+                let length3: Int = StringLength(text3);
+                if !JsonStringLiteralLengthReady(length3) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text3, length3, length3) {
+                    TextBuilderAppend(output, JsonStringLiteral(text3));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text3); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"operation\":");
+                let text4: String = rows.runtime_call_abi.aux_operations[i];
+                let length4: Int = StringLength(text4);
+                if !JsonStringLiteralLengthReady(length4) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text4, length4, length4) {
+                    TextBuilderAppend(output, JsonStringLiteral(text4));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text4); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"symbol\":");
+                let text5: String = rows.runtime_call_abi.aux_symbols[i];
+                let length5: Int = StringLength(text5);
+                if !JsonStringLiteralLengthReady(length5) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text5, length5, length5) {
+                    TextBuilderAppend(output, JsonStringLiteral(text5));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text5); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"target_kind\":");
+                let text6: String = rows.runtime_call_abi.aux_target_kinds[i];
+                let length6: Int = StringLength(text6);
+                if !JsonStringLiteralLengthReady(length6) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text6, length6, length6) {
+                    TextBuilderAppend(output, JsonStringLiteral(text6));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text6); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"materialization\":");
+                let text7: String = rows.runtime_call_abi.aux_materializations[i];
+                let length7: Int = StringLength(text7);
+                if !JsonStringLiteralLengthReady(length7) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text7, length7, length7) {
+                    TextBuilderAppend(output, JsonStringLiteral(text7));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text7); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, ",\"call_shape\":");
+                let text8: String = rows.runtime_call_abi.aux_call_shapes[i];
+                let length8: Int = StringLength(text8);
+                if !JsonStringLiteralLengthReady(length8) { refused = true; break; }
+                if JsonStringLiteralRequiresEscape(text8, length8, length8) {
+                    TextBuilderAppend(output, JsonStringLiteral(text8));
+                } else {
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text8); TextBuilderAppend(output, "\"");
+                }
+                TextBuilderAppend(output, "}");
+            }
+            i = i + 1;
         }
-        i = i + 1;
+        if refused { break; }
+        if wrote { TextBuilderAppend(output, "]"); }
+        complete = true;
     }
-    if wrote { JsonProjectionAppend(fragments, "]"); }
-    return true;
+    let destination: Allocator = AllocatorResult();
+    let bytes: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !complete { return None; }
+    return Some(bytes);
 }

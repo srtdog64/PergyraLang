@@ -49,11 +49,15 @@ main(int argc, char **argv)
     }
     if (argc != 5 || strcmp(argv[3], "-o") != 0)
         return 7;
-    if (strcmp(argv[1], "--emit-mir-json-verified") == 0) {
+    if (strcmp(argv[1], "--emit-mir-binary-verified") == 0) {
+        const char *extension = strrchr(argv[4], '.');
+        if (extension == NULL || strcmp(extension, ".pgym") != 0)
+            return 9;
         rc = append_count("mir\n");
         if (rc != 0)
             return rc;
-        return write_text(argv[4], "{}\n");
+        /* Routing sentinel only. The real pair owns payload admission. */
+        return write_text(argv[4], "PGYM\001");
     }
     if (strcmp(argv[1], "--emit-source-llvm-ir-verified") == 0) {
         rc = append_count("intent\n");

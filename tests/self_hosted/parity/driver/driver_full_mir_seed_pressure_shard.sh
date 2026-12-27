@@ -11,7 +11,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 BUILD_DIR="${PGY_SELFHOST_DRIVER_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/driver/bootstrap}"
 PATHS_FILE="$BUILD_DIR/driver_bootstrap_paths.txt"
 DRIVER_SEED="$BUILD_DIR/driver_seed.exe"
-OUTPUT="$BUILD_DIR/driver_source.focused.mir.json"
+OUTPUT="$BUILD_DIR/driver_source.focused.pgym"
 
 fail() {
     echo "[self-host-driver-full-mir-shard] $*" >&2
@@ -42,7 +42,7 @@ esac
 
 cd "$ROOT_DIR"
 "$DRIVER_SEED" \
-    --emit-mir-json-verified \
+    --emit-mir-binary-verified \
     "$DRIVER_SOURCE_REL" \
     --pressure-owned-full-fixpoint \
     -o "$OUTPUT_REL"
