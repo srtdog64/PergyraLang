@@ -1,3 +1,4 @@
+import "../../../src/self_hosted/mir/compiler_clone_landing_owner.pgy";
 import "../../../src/self_hosted/mir/local_ref_fact_owner.pgy";
 import "../../../src/self_hosted/mir/local_ref_json_projection_owner.pgy";
 import "../../../src/self_hosted/mir/routine_build_owner.pgy";
@@ -62,12 +63,31 @@ func MirLocalRefSnapshotProbeMain(args: Array<String>) -> Void {
     let prefix_build: SelfMirRoutineBuild =
         MirLocalRefSnapshotBuild(["value"], [0], ["parameter:99:0"]);
     prefix = SelfMirInstructionLocalRefRowsAttachLane(prefix, 0, view, prefix_build);
-    let appended: SelfMirInstructionLocalRefRows = SelfMirInstructionLocalRefRowsAppendRows(prefix, attached);
+    var appended: SelfMirInstructionLocalRefRows = SelfMirInstructionLocalRefRowsAppendRows(prefix, attached);
     if ArrayLength(appended.primary_refs) != 2 || appended.primary_refs[0] != "" ||
         appended.primary_refs[1] != "declaration:300:0" ||
         appended.expr0_starts[1] != 1 || appended.expr0_counts[1] != 1 ||
         appended.expr0_nodes[0] != 0 || appended.expr0_refs[0] != "parameter:99:0" ||
         appended.expr0_nodes[1] != 0 || appended.expr0_refs[1] != "declaration:200:0" { Exit(1); }
+    // A copy wrapper shifts the argument leaf, not the receiver or the
+    // new call root. The secondary lane has no corresponding primary row.
+    var second: SelfMirInstructionLocalRefRows =
+        SelfMirInstructionLocalRefRowsAppendInstruction(SelfMirInstructionLocalRefRowsEmpty());
+    second = SelfMirInstructionLocalRefRowsAttachLane(second, 1, view, prefix_build);
+    second = SelfMirInstructionLocalRefRowsAttachPrimary(second, "parameter:99:1");
+    let moved: SelfMirCloneLandingWindow = SelfMirCloneLandingWindow(true, "", 10, 4, 13, [12], [13]);
+    let stale: SelfMirCloneLandingWindow = SelfMirCloneLandingWindow(true, "", 10, 4, 13, [14], [13]);
+    if SelfMirCloneLandingLocalRefs(second, 2, 0, moved) ||
+        SelfMirCloneLandingLocalRefs(second, 1, 1, moved) ||
+        SelfMirCloneLandingLocalRefs(second, 1, 0, stale) { Exit(3); }
+    if !SelfMirCloneLandingLocalRefs(second, 1, 0, moved) ||
+        ArrayLength(second.expr0_nodes) != 0 || second.expr1_nodes[0] != 2 ||
+        second.expr1_refs[0] != "parameter:99:0" ||
+        second.primary_refs[0] != "parameter:99:1" { Exit(3); }
+    if SelfMirCloneLandingLocalRefs(second, 1, 0, moved) { Exit(3); }
+    if !SelfMirCloneLandingLocalRefs(appended, 0, 1, moved) ||
+        appended.expr0_nodes[0] != 0 || appended.expr0_nodes[1] != 2 ||
+        appended.expr0_refs[1] != "declaration:200:0" { Exit(3); }
     var wire: SelfMirProgramFacts = SelfMirProgramFactsEmpty(1);
     wire.expression_graph = graph;
     wire.routines.local_starts = [0]; wire.routines.local_counts = [0];

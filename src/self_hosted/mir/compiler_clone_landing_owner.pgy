@@ -6,7 +6,7 @@
 // end of the program graph with a `Clone` leaf, a `Clone()` call and a
 // `Clone(X)` call argument around that node, in the order native's wrapped
 // syntax tree gives them. The lane is repointed at the copy, and the lane
-// text, a source type derived from it, the expr0 local refs, the region
+// text, a source type derived from it, the lane local refs, the region
 // sites and the Intent plan graph roots and digests follow the copy.
 // `landed_node_origins` keeps, for every appended node, the graph node it
 // copies (-1 for an inserted Clone node), so a later owner that seals a
@@ -310,22 +310,39 @@ func SelfMirCloneLandingLocalRefs(
     inout local_refs: SelfMirInstructionLocalRefRows, lane: Int, instruction: Int,
     ref window: SelfMirCloneLandingWindow
 ) -> Bool {
-    var refs_start: Int = local_refs.expr0_starts[instruction];
-    var refs_end: Int = refs_start + local_refs.expr0_counts[instruction];
-    if lane == 1 {
-        refs_start = local_refs.expr1_starts[instruction];
-        refs_end = refs_start + local_refs.expr1_counts[instruction];
+    if !window.ok || instruction < 0 || window.start < 0 || window.count < 1 {
+        return false;
     }
-    var row: Int = refs_start;
-    while row < refs_end {
-        var old_node: Int = local_refs.expr0_nodes[row];
-        if lane == 1 { old_node = local_refs.expr1_nodes[row]; }
+    var row: Int = 0;
+    var count: Int = 0;
+    var total: Int = 0;
+    if lane == 0 {
+        if instruction >= ArrayLength(local_refs.expr0_starts) ||
+            instruction >= ArrayLength(local_refs.expr0_counts) { return false; }
+        row = local_refs.expr0_starts[instruction];
+        count = local_refs.expr0_counts[instruction];
+        total = ArrayLength(local_refs.expr0_nodes);
+        if total != ArrayLength(local_refs.expr0_refs) { return false; }
+    } else if lane == 1 {
+        if instruction >= ArrayLength(local_refs.expr1_starts) ||
+            instruction >= ArrayLength(local_refs.expr1_counts) { return false; }
+        row = local_refs.expr1_starts[instruction];
+        count = local_refs.expr1_counts[instruction];
+        total = ArrayLength(local_refs.expr1_nodes);
+        if total != ArrayLength(local_refs.expr1_refs) { return false; }
+    } else { return false; }
+    if row < 0 || count < 0 || row > total || count > total - row { return false; }
+    let end: Int = row + count;
+    while row < end {
+        // Lane offsets are independent. A secondary lane may have the only refs.
+        var old_node: Int = -1;
+        if lane == 0 { old_node = local_refs.expr0_nodes[row]; }
+        else { old_node = local_refs.expr1_nodes[row]; }
         if old_node < 0 || old_node >= ArrayLength(window.copy_nodes) { return false; }
-        if lane == 1 {
-            ArraySet(local_refs.expr1_nodes, row, window.copy_nodes[old_node] - window.start);
-        } else {
-            ArraySet(local_refs.expr0_nodes, row, window.copy_nodes[old_node] - window.start);
-        }
+        let copy: Int = window.copy_nodes[old_node];
+        if copy < window.start || copy - window.start >= window.count { return false; }
+        if lane == 0 { ArraySet(local_refs.expr0_nodes, row, copy - window.start); }
+        else { ArraySet(local_refs.expr1_nodes, row, copy - window.start); }
         row = row + 1;
     }
     return true;
