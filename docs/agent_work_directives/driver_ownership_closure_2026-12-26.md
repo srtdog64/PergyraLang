@@ -117,3 +117,66 @@ back edges. Keep the existing transfer and held-release vetoes. Both
 emitters must use the final recipe for a checked replacement as well as
 exit. Evaluate index and value once, in order. Check a mixed borrowed
 insertion, an observer that returns storage, and a set without a walk.
+
+## Follow-up on 365f8de75
+
+Keep the two backends on the same admitted facts. In order, preserve value
+identity and live loans, use the existing fact producer, remove alternate
+reads, check counterexamples, then minimize the change. Work in the
+self-host compiler. Leave the native string-return changes in the main
+checkout alone.
+
+- Follow source declarations through MIR verification and the declaration
+  index to both reconstruction and general emission. One literal admission
+  rule must own the normalized default. Missing metadata, malformed negative
+  literals and wrong types must not become zero or executable text. Preserve
+  explicit values. Follow the party and receiver through definition and
+  graph binding, field and role metadata, identity storage and call ABI.
+  Require the original programs to build and match native output on both
+  routes. Keep unsupported or incomplete bindings refused.
+- Follow each remaining stress allocation through the operation graph,
+  result recipe, local lifetime and final C and LLVM stores and releases.
+  Check copied String operands (s03/06/15), collection and aggregate loans
+  (s04/07/17), nested storage and replacement (s01/02/10/12), then the
+  borrowed and returned record fields. Both emitters must consume the same
+  final disposition. A borrowed value must survive every use, a move has
+  one destination, and replacement evaluates its operands once before
+  retiring the displaced storage. Check escapes, mixed return paths, joins,
+  loops and early returns. Do not broaden ownership by type alone, insert
+  hand drops, change the inputs or relax any leak or refusal check.
+- Run focused parity, mutation and sanitizer tests first, then all stress
+  routes, bootstrap and the installed comparison on the same fixed input.
+  Keep gaps in the lane state until a real run resolves them.
+
+### Loans at calls and returns
+
+- The receiver returns a record projected from a cell's tagged snapshot.
+  Treat the projected value as borrowed until the routine returns. For a
+  record of plain fields and text, require a copyable source on every exit
+  and publish the same record recipe to callers. Use the existing return
+  copy boundary, before deferred cleanup. Retain the refusal for an unproved
+  binding, a captured loan and a record with unsupported storage.
+- Follow short-lived record-array loans through the exact operation and
+  slot. A known overwrite ends a loan without releasing the borrowed fields.
+  A different slot, an unknown index, a path around the write or a surviving
+  loan prevents this proof. Release owned slots at replacement and exit.
+  Only mark the caller's parameters preserved if all their uses stay local.
+- A read-only iteration can return a borrowed text field. Prove every exit
+  and the actual binding before normalizing the result at the existing
+  return boundary. Require an independent caller result after the array
+  retires. Check native output and instrumented C and LLVM for both controls.
+
+### Installed source replay
+
+The source request for driver_rung2_main.pgy reaches a second collection
+check on the C path. The first follow-up build accepts the source as MIR
+and the general emitter accepts that file, but the single-process request
+refuses the types array. Locate the actual call in that second check.
+Keep type identity, argument order and the checked expression graph as
+the priority. The cell operand owner has to validate the complete default
+tree before appending it. Only the expression set writer should grow
+the String columns. Keep recursive work local, preserve operand spans and
+the depth bound, and reject an incomplete tree without publishing it.
+Do not skip the check, deepen copies of the program or retry from a file.
+Repeat the direct source scale gate, verify both artifacts and rerun
+bootstrap, default parity, malformed declaration and cleanup checks.

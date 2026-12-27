@@ -263,9 +263,8 @@ func Main() -> Void {
 }
 PGY
 
-# These require C emission. When LLVM emits them it owes the same exit
-# and stdout. Its existing build refusals are separate work.
-C_REQUIRED=(
+# These also have a successful exit contract on both default routes.
+ZERO_EXIT=(
     "tests/cases/backend_compare/party_role_bind/main.pgy"
     "$CASES/receiver_of_intent_action_waits_valid.pgy"
     "$WORK_REL/shared_defaults.pgy"
@@ -320,7 +319,7 @@ run_leg() {
     status=0
     "$stem.exe" >"$stem.out" 2>"$stem.err" </dev/null || status=$?
     # Older cases intentionally return values such as an element count.
-    if [[ "$require_zero" == c && "$status" != 0 ]]; then fail "$leg exited $status for $source"; fi
+    if [[ "$require_zero" == zero && "$status" != 0 ]]; then fail "$leg exited $status for $source"; fi
     printf 'exit=%s\n' "$status" >>"$stem.out"
     tr -d '\r' <"$stem.out" | od -An -c
 }
@@ -334,7 +333,7 @@ check() {
         if [[ "$leg" == default-c ]]; then got="$(run_leg "$source" "$leg" "$must_equal" --backend=c)";
         else got="$(run_leg "$source" "$leg" "$must_equal" --backend=llvm)"; fi
         if [[ "$got" == refused ]]; then
-            [[ "$must_equal" == 0 || ( "$must_equal" == c && "$leg" == default-llvm ) ]] ||
+            [[ "$must_equal" == 0 ]] ||
                 { cat "$WORK_DIR/$(basename "$source" .pgy)-$leg.compile.log" >&2; fail "$leg refused $source"; }
             refusals=$((refusals + 1))
             continue
@@ -345,11 +344,11 @@ check() {
     echo "[$LABEL] ok $source (refused legs: $refusals)"
 }
 
-for source in "${C_REQUIRED[@]}"; do check "$source" c; done
-[[ "$(run_leg "$WORK_REL/wrong_default.pgy" default-c c --backend=c)" == refused ]] ||
+for source in "${ZERO_EXIT[@]}"; do check "$source" zero; done
+[[ "$(run_leg "$WORK_REL/wrong_default.pgy" default-c zero --backend=c)" == refused ]] ||
     fail "unsupported shared initializer became a zero field"
 grep -Fq 'shared field initializer is missing or unsupported: Count.current' "$WORK_DIR/wrong_default-default-c.compile.log" ||
     fail "unsupported shared initializer lost its field identity"
 for source in "${MUST_EQUAL[@]}"; do check "$source" 1; done
 for source in "${EQUAL_OR_REFUSED[@]}"; do check "$source" 0; done
-echo "[$LABEL] PASS: ${#C_REQUIRED[@]} require default C, ${#MUST_EQUAL[@]} equal on both default routes, ${#EQUAL_OR_REFUSED[@]} equal or refused"
+echo "[$LABEL] PASS: ${#ZERO_EXIT[@]} require exit zero, ${#MUST_EQUAL[@]} equal on both default routes, ${#EQUAL_OR_REFUSED[@]} equal or refused"

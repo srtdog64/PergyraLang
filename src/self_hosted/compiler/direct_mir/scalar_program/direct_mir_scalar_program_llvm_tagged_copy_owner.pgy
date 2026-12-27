@@ -3,6 +3,18 @@ import "direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 import "direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 
+func DirectMirScalarProgramLlvmTaggedCopyPath(
+    ref plan: DirectMirScalarProgramTaggedCopyPlan, leaf: Int, place: String
+) -> String {
+    var index: Int = plan.leaves[leaf];
+    var path: String = "";
+    while index >= 0 {
+        path = ", " + ToString(plan.segment_ordinals[index]) + path;
+        index = plan.segment_parents[index];
+    }
+    return place + path;
+}
+
 // The block that copies the leaves of variant `ordinal`.
 func DirectMirScalarProgramLlvmTaggedCopyVariant(
     ref enums: DirectMirScalarProgramReferencedEnumFact, ref plan: DirectMirScalarProgramTaggedCopyPlan,
@@ -15,13 +27,7 @@ func DirectMirScalarProgramLlvmTaggedCopyVariant(
     var leaf: Int = plan.variant_leaf_starts[ordinal];
     let end: Int = leaf + plan.variant_leaf_counts[ordinal];
     while leaf < end {
-        var index: Int = plan.leaves[leaf];
-        var path: String = "";
-        while index >= 0 {
-            path = ", " + ToString(plan.segment_ordinals[index]) + path;
-            index = plan.segment_parents[index];
-        }
-        path = place + path;
+        let path: String = DirectMirScalarProgramLlvmTaggedCopyPath(plan, leaf, place);
         let key: String = ToString(leaf);
         var leaf_type: String = "ptr";
         var copied: String = family.text_open + "%leaf." + key + family.text_close;

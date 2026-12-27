@@ -8,7 +8,7 @@ import "../../compiler/symbol_table_owner.pgy";
 import "../../lib/nominal_field_kind_owner.pgy";
 import "../abi_layout/abi_layout_owner.pgy";
 import "role_dispatch_emit_owner.pgy";
-import "../../hir/ast_expression_graph_owner.pgy";
+import "../../hir/ast_shared_field_default_owner.pgy";
 
 struct CodegenNominalDeclarationBatchFact {
     c_block: String;
@@ -19,22 +19,13 @@ struct CodegenNominalDeclarationBatchFact {
 // default. Keep the row separator out of a String literal's C spelling.
 func CodegenSharedFieldInitializer(type_name: String, spelling: String) -> String {
     if spelling == "" { return "absent"; }
-    if type_name == "Int" {
-        var value: String = spelling;
-        let length: Int = StringLength(spelling);
-        if length > 3 && StringIndexOf(spelling, "(-") == 0 && CharCode(spelling, length, length - 1) == 41 {
-            value = Substring(spelling, 1, length - 2);
-        }
-        if AstExpressionIntegerLiteralPayloadReady(value) {
-            if value == "-2147483648" { return "(-2147483647 - 1)"; }
-            return ToString(ToInt(value));
-        }
+    let literal: AstSharedFieldDefault = AstSharedFieldDefaultLiteral(type_name, spelling);
+    if literal.source_kind < 0 { return "unsupported"; }
+    if literal.source_kind == AstExpressionNodeStringLiteral() {
+        return StringReplace(literal.spelling, "|", "\\174");
     }
-    if type_name == "Bool" && AstExpressionBoolLiteralPayloadReady(spelling) { return spelling; }
-    if type_name == "String" && AstExpressionStringLiteralPayloadReady(spelling) {
-        return StringReplace(spelling, "|", "\\174");
-    }
-    return "unsupported";
+    if literal.spelling == "-2147483648" { return "(-2147483647 - 1)"; }
+    return literal.spelling;
 }
 
 func CollectStructsSelected(

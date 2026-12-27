@@ -8,6 +8,7 @@ import "scalar_program/direct_mir_scalar_program_payload_enum_expression_kind_ow
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "../owned_expression_temporary_owner.pgy";
 import "direct_mir_identity_cell_state_owner.pgy";
+import "../owned_storage_parameter_recipe_owner.pgy";
 import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "direct_mir_expression_graph_routine_owner.pgy";
 
@@ -60,6 +61,70 @@ func DirectMirIdentityCellCloneCopiedType(
     return type_name == CompilerAbiLayoutStringTypeName() ||
         DirectMirScalarProgramTaggedCopyRow(
             plan.program.logical_record, plan.program.referenced_enum, type_name) >= 0;
+}
+
+// A projected snapshot and each alternative exit must all produce the
+// same independent record. A match binding, a fresh allocation or a call
+// inside a constructor needs its own transfer proof.
+func DirectMirIdentityCellRecordResult(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ref loans: Array<Bool>
+) -> Bool {
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(
+        plan.program.logical_record, plan.routines.return_types[routine]);
+    if record < 0 { return false; }
+    let count: Int = plan.program.logical_record.field_counts[record];
+    var text: Bool = false;
+    var field: Int = 0;
+    while field < count {
+        let t: String = plan.program.logical_record.field_types[plan.program.logical_record.field_starts[record] + field];
+        if t == "String" { text = true; }
+        else if !DirectMirOwnedParameterPassiveType(plan, t) { return false; }
+        field = field + 1;
+    }
+    if !text { return false; }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end {
+        let graph: Int = plan.program.block_return_expression_rows[block];
+        block = block + 1;
+        if graph < 0 { continue; }
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        let kind: Int = plan.program.expressions.node_kinds[root];
+        if kind == DirectMirScalarProgramExprTaggedVariantPayload() && loans[root] {
+            let source: Int = plan.program.expressions.node_lefts[root];
+            if source < 0 || plan.program.expressions.node_kinds[source] !=
+                DirectMirScalarProgramExprIdentityCellMember() { return false; }
+            continue;
+        }
+        if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
+        let args: DirectMirScalarProgramArgumentView =
+            DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+        if !args.valid || args.count != count { return false; }
+        field = 0;
+        while field < count {
+            let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field);
+            if child < 0 { return false; }
+            if plan.program.expressions.node_types[child] == "String" {
+                var source: Int = child;
+                while plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprLogicalRecordMember() {
+                    let parent: Int = plan.program.expressions.node_lefts[source];
+                    if parent < 0 || parent >= source { return false; }
+                    source = parent;
+                }
+                let origin: Int = plan.program.expressions.node_kinds[source];
+                if origin != DirectMirScalarProgramExprStringLiteral() {
+                    if origin != DirectMirScalarProgramExprParameter() { return false; }
+                    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[source];
+                    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] ||
+                        plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal] != "value" {
+                        return false;
+                    }
+                }
+            }
+            field = field + 1;
+        }
+    }
+    return true;
 }
 
 func DirectMirIdentityCellCloneLoanClosureReady(
@@ -237,10 +302,18 @@ func DirectMirIdentityCellCloneLoanClosureReady(
                 let return_graph: Int = plan.program.block_return_expression_rows[block];
                 if DirectMirIdentityCellCloneGraphCarriesLoan(
                         plan.program.expressions, nodes, return_graph) {
-                    if !DirectMirIdentityCellCloneCopiedType(plan, plan.routines.return_types[routine]) {
-                        return false;
+                    if DirectMirIdentityCellCloneCopiedType(plan, plan.routines.return_types[routine]) {
+                        return_clones[return_graph] = true;
+                    } else {
+                        if !DirectMirIdentityCellRecordResult(plan, routine, nodes) { return false; }
+                        var exit: Int = plan.routines.block_starts[routine];
+                        while exit < block_end {
+                            let result: Int = plan.program.block_return_expression_rows[exit];
+                            if result >= 0 { return_clones[result] = true; }
+                            exit = exit + 1;
+                        }
+                        break;
                     }
-                    return_clones[return_graph] = true;
                 }
                 block = block + 1;
             }

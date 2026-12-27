@@ -41,7 +41,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     }
     let expression_row: Int = plan.program.operation_expression_rows[operation];
     if kind == DirectMirScalarCfgOpIdentityCellStore() {
-        return DirectMirIdentityCellCStore(plan, routine, operation, runtime, array_string_projection, target);
+        return DirectMirIdentityCellCStore(plan, lifetime.fresh_returns, routine, operation, runtime, array_string_projection, target);
     }
     if kind == DirectMirScalarCfgOpOptionIntTryDefinition() {
         return DirectMirScalarProgramCOptionIntTryDefinition(
@@ -95,7 +95,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     if kind == DirectMirScalarCfgOpExpressionDefinition() {
         let owned_value: Int = plan.operation_result_values[operation];
         let owned_local: Int = plan.value_local_rows[owned_value];
-        if owned_local >= 0 && lifetime.local_modes[owned_local] > 0 && !lifetime.returning_rebinds[operation] {
+        if lifetime.displaced[operation] >= 0 {
             let value_type: String = plan.local_types[owned_local];
             var c_type: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, value_type);
             if lifetime.local_modes[owned_local] == 9 { c_type = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, value_type); }
@@ -107,7 +107,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
                 expression_row, runtime, plan.program.logical_record, plan.program.referenced_enum,
                 plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
             return "    " + c_type + " " + next + " = " + expression + ";\n" +
-                DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.local_recipes[owned_local], "pgy_local_${owned_local}",
+                DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.displaced[operation], "pgy_local_${owned_local}",
                     DirectMirOwnedMemberModeLocalPointer(plan, owned_local, false)) +
                 "    pgy_local_${owned_local} = " + next + ";\n";
         }

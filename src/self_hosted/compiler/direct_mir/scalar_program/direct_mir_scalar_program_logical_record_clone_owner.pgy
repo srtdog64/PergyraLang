@@ -40,7 +40,7 @@ func DirectMirScalarProgramCloneCell(
 ) -> Bool {
     let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, type_name);
     return DirectMirScalarProgramLogicalRecordRow(fact, type_name) < 0 && cell >= 0 &&
-        fact.identity_cells.nominal_kinds[cell] != "world";
+        fact.identity_cells.nominal_kinds[cell] != "world" && fact.identity_cells.nominal_kinds[cell] != "party";
 }
 
 // A zone constructor can take a copy of its own declared subject slot.
@@ -180,11 +180,20 @@ func DirectMirScalarProgramLogicalRecordCloneSourceReady(
         DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, row));
 }
 
+struct DirectMirScalarProgramCellInitialNode {
+    let kind: Int;
+    let type_name: String;
+    let member: Int;
+    let literal: String;
+    let operands: Array<Int>;
+}
+
 // The nodes of one record or cell copy, in append order. An operand is a
 // step index, -1 for none or -2 for the copied source. A step's type is the
 // record fact's field type at `type_fields`, or the cell fact's at
 // `cell_fields`; the copied type when both are -1 (the last step, the copy's
-// constructor). `text` is the text of its String literal steps.
+// constructor). An omitted cell operand carries a complete, typed
+// initial tree instead. Only one of the two sequences may be populated.
 struct DirectMirScalarProgramLogicalRecordClonePlan {
     let valid: Bool;
     let kinds: Array<Int>;
@@ -198,6 +207,7 @@ struct DirectMirScalarProgramLogicalRecordClonePlan {
     let operand_counts: Array<Int>;
     let operands: Array<Int>;
     let text: String;
+    let initial_nodes: Array<DirectMirScalarProgramCellInitialNode>;
 }
 
 func DirectMirScalarProgramLogicalRecordClonePlanStep(
@@ -353,7 +363,7 @@ func DirectMirScalarProgramLogicalRecordClonePlanFor(
     return DirectMirScalarProgramLogicalRecordClonePlan(
         root >= 0 && root == ArrayLength(kinds) - 1, kinds, lefts, rights,
         member_ordinals, type_fields, cell_fields, runtime_call_abi_ids, operand_starts,
-        operand_counts, operands, "");
+        operand_counts, operands, "", []);
 }
 
 // The plan of one literal typed by the cell field `cell_field`.
@@ -361,7 +371,7 @@ func DirectMirScalarProgramLogicalRecordLiteralPlan(
     valid: Bool, kind: Int, cell_field: Int, text: String
 ) -> DirectMirScalarProgramLogicalRecordClonePlan {
     return DirectMirScalarProgramLogicalRecordClonePlan(
-        valid, [kind], [-1], [-1], [-1], [-1], [cell_field], [-1], [-1], [0], [], Concat("", text));
+        valid, [kind], [-1], [-1], [-1], [-1], [cell_field], [-1], [-1], [0], [], Concat("", text), []);
 }
 
 // The set row of a plan operand once the plan is appended from `base`.
@@ -399,8 +409,8 @@ func DirectMirScalarProgramLogicalRecordClonePlanType(
 }
 
 // Appends the steps of `plan` to an expression set: the copy of the
-// `record_type` value at `source_row`, or one literal. False, with nothing
-// appended, when the plan is not valid.
+// `record_type` value at `source_row`, a literal or a typed initial tree.
+// One append site owns both String columns and the n-ary operand span.
 func DirectMirScalarProgramLogicalRecordCloneAppendTo(
     inout kinds: Array<Int>, inout types: Array<String>,
     inout lefts: Array<Int>, inout rights: Array<Int>,
@@ -415,18 +425,54 @@ func DirectMirScalarProgramLogicalRecordCloneAppendTo(
     if !plan.valid { return false; }
     let base: Int = ArrayLength(kinds);
     var step: Int = 0;
-    while step < ArrayLength(plan.kinds) {
-        let left: Int = DirectMirScalarProgramLogicalRecordClonePlanRow(plan.lefts[step], base, source_row);
-        let right: Int = DirectMirScalarProgramLogicalRecordClonePlanRow(plan.rights[step], base, source_row);
-        let type_name: String = DirectMirScalarProgramLogicalRecordClonePlanType(fact, plan, step, record_type);
-        DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows,
-            params, member_ordinals, literals, callable_rows, runtime_call_abi_ids,
-            plan.kinds[step], type_name, left, right, -1, -1, plan.member_ordinals[step],
-            Concat("", plan.text), -1, plan.runtime_call_abi_ids[step]);
-        if plan.operand_counts[step] > 2 {
-            nary_operands = DirectMirScalarProgramNaryOperandsAppend(nary_operands,
-                ArrayLength(kinds) - 1,
-                DirectMirScalarProgramLogicalRecordClonePlanOperandRows(plan, step, base));
+    let initial: Bool = ArrayLength(plan.initial_nodes) > 0;
+    var count: Int = ArrayLength(plan.kinds);
+    if initial {
+        if count != 0 || source_row >= 0 { return false; }
+        count = ArrayLength(plan.initial_nodes);
+    }
+    if count == 0 { return false; }
+    while step < count {
+        var left: Int = -1;
+        var right: Int = -1;
+        var member: Int = -1;
+        var kind: Int = -1;
+        var runtime: Int = -1;
+        var name: String = "";
+        var text: String = "";
+        var args: Array<Int> = [];
+        if initial {
+            let arity: Int = ArrayLength(plan.initial_nodes[step].operands);
+            if arity == 1 || arity == 2 { left = base + plan.initial_nodes[step].operands[0]; }
+            if arity == 2 { right = base + plan.initial_nodes[step].operands[1]; }
+            if arity > 2 {
+                var i: Int = 0;
+                while i < arity {
+                    ArrayPush(args, base + plan.initial_nodes[step].operands[i]);
+                    i = i + 1;
+                }
+            }
+            kind = plan.initial_nodes[step].kind;
+            name = Concat("", plan.initial_nodes[step].type_name);
+            member = plan.initial_nodes[step].member;
+            text = plan.initial_nodes[step].literal;
+        } else {
+            left = DirectMirScalarProgramLogicalRecordClonePlanRow(plan.lefts[step], base, source_row);
+            right = DirectMirScalarProgramLogicalRecordClonePlanRow(plan.rights[step], base, source_row);
+            name = DirectMirScalarProgramLogicalRecordClonePlanType(fact, plan, step, record_type);
+            kind = plan.kinds[step];
+            member = plan.member_ordinals[step];
+            runtime = plan.runtime_call_abi_ids[step];
+            text = plan.text;
+            if plan.operand_counts[step] > 2 {
+                args = DirectMirScalarProgramLogicalRecordClonePlanOperandRows(plan, step, base);
+            }
+        }
+        DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, kind,
+            name, left, right, -1, -1, member, Concat("", text), -1, runtime);
+        if ArrayLength(args) > 2 {
+            nary_operands = DirectMirScalarProgramNaryOperandsAppend(nary_operands, base + step, args);
         }
         step = step + 1;
     }

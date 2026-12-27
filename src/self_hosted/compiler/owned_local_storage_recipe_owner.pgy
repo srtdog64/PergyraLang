@@ -1,6 +1,10 @@
 // Only a definition can grant an exit recipe for a local. Its caller
 // withholds transferred fields after this check and before publishing it.
+import "direct_mir/direct_mir_record_formal_loan_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
+import "owned_storage_exclusive_take_owner.pgy";
+import "owned_storage_return_closure_owner.pgy";
 import "owned_map_keys_local_owner.pgy";
 import "owned_storage_holder_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
@@ -84,4 +88,101 @@ func DirectMirOwnedLocalCopyFields(ref plan: DirectMirScalarCfgGraphPlan, routin
     }
     if !copied || !borrowed { return -1; }
     return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, fields);
+}
+
+// A local read-only walk of a record field retains no storage after its
+// frame. Only one definition of both descriptors can justify this loan.
+func DirectMirOwnedLocalFieldWalk(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    source: Int, target: Int, graph: Int, root: Int
+) -> Bool {
+    if target < 0 || definitions[target] < 0 || definitions[source] < 0 ||
+        plan.program.operation_expression_rows[definitions[target]] != graph ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLogicalRecordMember() ||
+        plan.local_types[target] != CompilerAbiLayoutArrayIntTypeName() { return false; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, source);
+    return routine >= 0 && routine == DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target) &&
+        !DirectMirRecordFormalWalkEscapes(plan, routine, definitions[target], target);
+}
+
+// A shallow local array may hold a text until the same frame exits. Keep
+// the holder edge so that any later escape can still veto the release.
+// Neither a second generation of the source nor an owner of the elements
+// may coexist with this loan.
+func DirectMirOwnedTextLoanConfined(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref preserving: HashMap<String, Int>, holder: Int, root: Int
+) -> Bool {
+    if holder < 0 || definitions[holder] < 0 ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_types[root] != CompilerAbiLayoutStringTypeName() { return false; }
+    let source: Int = plan.program.expressions.node_local_rows[root];
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, holder);
+    if source < 0 || definitions[source] < 0 || routine < 0 ||
+        DirectMirScalarProgramOperationInCycle(plan, definitions[source], -1) { return false; }
+    let row: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(
+        plan.program.collection_ownership, routine, holder);
+    return row >= 0 && plan.program.collection_ownership.terminal_states[row] == DirectMirCollectionOwnershipStateBorrowed() &&
+        plan.program.collection_ownership.handed_off[row] == 0 &&
+        !DirectMirScalarProgramLocalArrayStorageShared(plan, routine, holder, preserving, -1, -1, true);
+}
+
+func DirectMirOwnedLocalAggregateHandoffs(
+    ref plan: DirectMirScalarCfgGraphPlan, ref graph_definitions: Array<Int>,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
+    ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>,
+    inout owned_rebinds: Array<Int>, inout shared_parts: Array<Bool>,
+    inout transferred: Array<Bool>, inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Void {
+    // Transfer field retirement to a named aggregate only after its complete
+    // recipe is known. If proof fails, the original local remains the owner.
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let target: Int = graph_definitions[graph];
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        let root_kind: Int = plan.program.expressions.node_kinds[root];
+        var carrier: Bool = root_kind == DirectMirScalarProgramExprLogicalRecordConstructor();
+        if root_kind == DirectMirScalarProgramExprDirectCall() {
+            let callee: Int = plan.program.expressions.node_callable_rows[root];
+            if callee >= 0 && callee < ArrayLength(result_parameter_ordinals) && result_parameter_ordinals[callee] >= 0 {
+                let formal: Int = result_parameter_ordinals[callee];
+                // Returning the same record through an inout growth and
+                // self-rebind keeps the seed's recipe. It cannot take itself.
+                if target >= 0 && plan.routines.parameter_carriages[
+                        plan.routines.parameter_starts[callee] + formal] == "owner-handle" &&
+                    DirectMirScalarProgramLogicalRecordTypeReady(plan.program.logical_record, plan.local_types[target]) &&
+                    DirectMirOwnedResultRebindSource(plan, graph, formal) == target {
+                    ArrayPush(owned_rebinds, callee);
+                } else { carrier = true; }
+            }
+        }
+        if target >= 0 && target < ArrayLength(blocked) && local_recipes[target] < 0 && !blocked[target] &&
+            !transferred[target] && carrier {
+            let target_routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, target);
+            var aggregate_origins: Array<Int> = []; var frames: Array<Int> = [];
+            let aggregate_recipe: Int = DirectMirOwnedStorageRecipe(
+                plan, definitions, blocked, result_recipes,
+                result_parameter_ordinals, moved_formals, target_routine, root, false, 0,
+                frames, aggregate_origins, release);
+            if aggregate_recipe >= 0 {
+                // The aggregate becomes the only owner of what it takes. When
+                // a part has an owner already, the parts keep the owners they
+                // have and the aggregate releases nothing.
+                let taken: Int = DirectMirOwnedLocalStorageTakenTwice(
+                    plan, definitions, result_parameter_ordinals, local_recipes,
+                    transferred, root, definitions[target], 0);
+                if taken == 2 {
+                    Die("owned local taken by a record or call result is taken again on each pass of a loop");
+                }
+                if taken == 1 {
+                    ArraySet(transferred, target, true);
+                    DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals, root, shared_parts, 0);
+                } else {
+                    local_recipes[target] = aggregate_recipe;
+                    DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals, root, transferred, 0);
+                }
+            }
+        }
+        graph = graph + 1;
+    }
 }

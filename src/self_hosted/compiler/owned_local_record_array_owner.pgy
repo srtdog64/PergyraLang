@@ -1,8 +1,9 @@
-// Release an empty local's record array only when every insertion owns its
-// fields and no read can retain one. A value observer borrows for the call.
+// Release an empty local's record array when every remaining slot owns its
+// fields and no read retains one. A value observer borrows for the call.
 // An iteration borrows in the current frame, so later writes need a CFG check.
 import "owned_record_array_append_owner.pgy";
 import "owned_record_array_copy_owner.pgy";
+import "owned_record_array_loan_owner.pgy";
 import "owned_withheld_release_owner.pgy";
 import "direct_mir/direct_mir_record_formal_loan_owner.pgy";
 import "direct_mir/direct_mir_array_storage_release_path_owner.pgy";
@@ -11,15 +12,15 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
 
-// Only value calls with a scalar result and no output parameter can end
-// their loan at the call. Inspect the actual parameter's body separately.
+// A passive result or an independently copied text ends the loan at
+// the call. Inspect the actual parameter and every use separately.
 func DirectMirOwnedRecordArrayValueReader(
-    ref plan: DirectMirScalarCfgGraphPlan, call: Int, ordinal: Int, array_type: String
+    ref plan: DirectMirScalarCfgGraphPlan, call: Int, ordinal: Int, array_type: String, ref facts: DirectMirOwnedRecordArrayLoans
 ) -> Int {
     let routine: Int = plan.program.expressions.node_callable_rows[call];
     if routine < 0 || ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] ||
         plan.routines.block_counts[routine] == 0 ||
-        !DirectMirOwnedParameterPassiveType(plan, plan.routines.return_types[routine]) { return -1; }
+        (!facts.readers[routine] && !DirectMirOwnedParameterPassiveType(plan, plan.routines.return_types[routine])) { return -1; }
     let start: Int = plan.routines.parameter_starts[routine];
     if plan.routines.parameter_types[start + ordinal] != array_type { return -1; }
     var row: Int = start;
@@ -42,11 +43,12 @@ func DirectMirOwnedRecordArrayValueReader(
 
 func DirectMirOwnedRecordArrayWalkField(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, operation: Int,
-    member: Int, ref modes: Array<Int>
+    member: Int, ref modes: Array<Int>, copied: Bool
 ) -> Bool {
     let type_name: String = plan.program.expressions.node_types[member];
     if DirectMirOwnedParameterPassiveType(plan, type_name) { return true; }
     if member == plan.program.expressions.graph_roots[graph] {
+        if type_name == "String" && copied { return true; }
         if type_name != CompilerAbiLayoutArrayIntTypeName() || operation < 0 ||
             plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
         let result: Int = plan.operation_result_values[operation];
@@ -71,6 +73,7 @@ func DirectMirOwnedRecordArrayWalkField(
 func DirectMirOwnedRecordArrayWalkGraph(
     ref plan: DirectMirScalarCfgGraphPlan, graph: Int, operation: Int,
     binding: DirectMirOwnedRecordArrayBinding, item: Bool, ref modes: Array<Int>,
+    ref facts: DirectMirOwnedRecordArrayLoans, returned: Bool,
     inout pending: Array<DirectMirOwnedRecordArrayBinding>, inout loans: Array<Int>
 ) -> Bool {
     if graph < 0 { return true; }
@@ -84,10 +87,11 @@ func DirectMirOwnedRecordArrayWalkGraph(
             let kind: Int = plan.program.expressions.node_kinds[parent];
             if item {
                 if argument != 0 || kind != DirectMirScalarProgramExprLogicalRecordMember() ||
-                    !DirectMirOwnedRecordArrayWalkField(plan, binding.routine, graph, operation, parent, modes) { return false; }
+                    !DirectMirOwnedRecordArrayWalkField(plan, binding.routine, graph, operation, parent, modes,
+                        returned && facts.readers[binding.routine]) { return false; }
             } else if kind == DirectMirScalarProgramExprDirectCall() && binding.formal < 0 {
                 let reader: Int = DirectMirOwnedRecordArrayValueReader(plan, parent, argument,
-                    plan.program.expressions.node_types[node]);
+                    plan.program.expressions.node_types[node], facts);
                 if reader < 0 { return false; }
                 var found: Bool = false;
                 for known in pending {
@@ -132,7 +136,7 @@ func DirectMirOwnedRecordArrayWalksEndBeforeWrite(
 
 func DirectMirOwnedRecordArrayConfined(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, owner: Int, element: Int,
-    ref definitions: Array<Int>, ref modes: Array<Int>
+    ref definitions: Array<Int>, ref modes: Array<Int>, ref facts: DirectMirOwnedRecordArrayLoans
 ) -> Bool {
     var pending: Array<DirectMirOwnedRecordArrayBinding> = [DirectMirOwnedRecordArrayBinding(routine, owner, -1)];
     var writes: Array<Int> = [];
@@ -159,21 +163,21 @@ func DirectMirOwnedRecordArrayConfined(
                     (kind != DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() &&
                      kind != DirectMirScalarCfgOpLogicalRecordArrayValueResultSet()) ||
                     DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, op) != 0 ||
-                    !DirectMirOwnedRecordArrayFreshAppend(plan, element, graph) { return false; }
+                    (!facts.borrowed[op] && !DirectMirOwnedRecordArrayFreshAppend(plan, element, graph)) { return false; }
                 ArrayPush(writes, op);
             }
-            if !DirectMirOwnedRecordArrayWalkGraph(plan, graph, op, binding, item, modes, pending, loans) ||
+            if !DirectMirOwnedRecordArrayWalkGraph(plan, graph, op, binding, item, modes, facts, false, pending, loans) ||
                 !DirectMirOwnedRecordArrayWalkGraph(plan, plan.program.operation_secondary_expression_rows[op],
-                    -1, binding, item, modes, pending, loans) { return false; }
+                    -1, binding, item, modes, facts, false, pending, loans) { return false; }
             op = op + 1;
         }
         var block: Int = plan.routines.block_starts[binding.routine];
         let block_end: Int = block + plan.routines.block_counts[binding.routine];
         while block < block_end {
             if !DirectMirOwnedRecordArrayWalkGraph(plan, plan.program.block_condition_expression_rows[block],
-                    -1, binding, item, modes, pending, loans) ||
+                    -1, binding, item, modes, facts, false, pending, loans) ||
                 !DirectMirOwnedRecordArrayWalkGraph(plan, plan.program.block_return_expression_rows[block],
-                    -1, binding, item, modes, pending, loans) { return false; }
+                    -1, binding, item, modes, facts, true, pending, loans) { return false; }
             block = block + 1;
         }
         cursor = cursor + 1;
@@ -183,7 +187,8 @@ func DirectMirOwnedRecordArrayConfined(
 
 func DirectMirOwnedLocalRecordArrays(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
-    ref transferred: Array<Bool>, ref lent: Array<Bool>, inout modes: Array<Int>,
+    ref transferred: Array<Bool>, ref lent: Array<Bool>, ref facts: DirectMirOwnedRecordArrayLoans,
+    inout modes: Array<Int>,
     inout recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> Void {
     var row: Int = 0;
@@ -204,7 +209,7 @@ func DirectMirOwnedLocalRecordArrays(
         let item: Option<String> = DirectMirScalarProgramLogicalRecordArrayElementType(plan.program.logical_record, type_name);
         if !IsSome(item) { continue; }
         let element: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, UnwrapOption(item));
-        if element < 0 || !DirectMirOwnedRecordArrayConfined(plan, routine, owner, element, definitions, modes) { continue; }
+        if element < 0 || !DirectMirOwnedRecordArrayConfined(plan, routine, owner, element, definitions, modes, facts) { continue; }
         let fields: DirectMirOwnedParameterStorageRecipeFact =
             DirectMirOwnedParameterRecordRecipe(plan, element, UnwrapOption(item), release);
         if !fields.valid || !fields.has_storage { continue; }
@@ -213,28 +218,4 @@ func DirectMirOwnedLocalRecordArrays(
             release, DirectMirOwnedStorageRecordArrayRecipe(), type_name, children);
         modes[owner] = DirectMirOwnedStorageRecordArrayRecipe();
     }
-}
-
-// Both emitters consume the *final* recipe, after the held-release veto.
-// Permission for a member or a formal never transfers to a local slot.
-func DirectMirOwnedRecordArrayReplacement(
-    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, element_type: String,
-    ref modes: Array<Int>, ref recipes: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan
-) -> Int {
-    let owner: Int = plan.operation_left_locals[operation];
-    if plan.operation_kinds[operation] != DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() ||
-        owner < 0 || plan.operation_right_locals[operation] >= 0 ||
-        DirectMirScalarProgramArrayMutationTargetMemberCount(plan.program.operation_target_paths, operation) != 0 ||
-        modes[owner] != DirectMirOwnedStorageRecordArrayRecipe() { return -1; }
-    let recipe: Int = recipes[owner];
-    if recipe < 0 || recipe >= ArrayLength(release.modes) || release.modes[recipe] != modes[owner] ||
-        release.types[recipe] != plan.local_types[owner] || release.child_counts[recipe] != 1 {
-        Die("direct MIR record array replacement lacks its array recipe");
-    }
-    let child: Int = release.children[release.child_starts[recipe]];
-    if child < 0 || child >= ArrayLength(release.modes) ||
-        release.modes[child] != 4 || release.types[child] != element_type {
-        Die("direct MIR record array replacement lacks its element recipe");
-    }
-    return child;
 }

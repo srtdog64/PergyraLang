@@ -1,0 +1,48 @@
+// A persisted shared initializer is a literal of the declared type. The
+// empty spelling denotes absence, independent of whether an operand wins.
+import "ast_expression_graph_owner.pgy";
+
+struct AstSharedFieldDefault {
+    let source_kind: Int;
+    let spelling: String;
+}
+
+// The persisted form accepts the same escapes before either backend decodes it.
+func AstPersistedStringLiteralReady(spelling: String) -> Bool {
+    let length: Int = StringLength(spelling);
+    if length < 2 || CharCode(spelling, length, 0) != 34 ||
+        CharCode(spelling, length, length - 1) != 34 { return false; }
+    var index: Int = 1;
+    while index < length - 1 {
+        let code: Int = CharCode(spelling, length, index);
+        if code < 32 || code == 127 || code > 255 || code == 34 { return false; }
+        if code == 92 {
+            if index + 1 >= length - 1 { return false; }
+            let escaped: Int = CharCode(spelling, length, index + 1);
+            if escaped != 110 && escaped != 114 && escaped != 116 && escaped != 34 &&
+                escaped != 92 && escaped != 36 && escaped != 123 { return false; }
+            index = index + 2;
+        } else { index = index + 1; }
+    }
+    return true;
+}
+
+func AstSharedFieldDefaultLiteral(type_name: String, spelling: String) -> AstSharedFieldDefault {
+    if type_name == "Int" {
+        var value: String = spelling;
+        let length: Int = StringLength(spelling);
+        if length > 3 && StringIndexOf(spelling, "(-") == 0 && CharCode(spelling, length, length - 1) == 41 {
+            value = Substring(spelling, 1, length - 2);
+        }
+        if AstExpressionIntegerLiteralPayloadReady(value) && ToString(ToInt(value)) == value {
+            return AstSharedFieldDefault(AstExpressionNodeIntegerLiteral(), value);
+        }
+    }
+    if type_name == "Bool" && AstExpressionBoolLiteralPayloadReady(spelling) {
+        return AstSharedFieldDefault(AstExpressionNodeBoolLiteral(), spelling);
+    }
+    if type_name == "String" && AstPersistedStringLiteralReady(spelling) {
+        return AstSharedFieldDefault(AstExpressionNodeStringLiteral(), spelling);
+    }
+    return AstSharedFieldDefault(-1, "");
+}

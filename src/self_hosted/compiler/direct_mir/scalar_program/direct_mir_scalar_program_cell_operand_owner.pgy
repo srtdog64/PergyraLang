@@ -6,22 +6,16 @@ import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "../direct_mir_identity_cell_fact_owner.pgy";
+import "../../../hir/ast_shared_field_default_owner.pgy";
 
 // A default is one literal of the field's type; any other text is refused.
 func DirectMirScalarProgramCellDefaultLiteral(
     ref fact: DirectMirScalarProgramLogicalRecordFact, field_type: String, text: String
 ) -> DirectMirScalarProgramExpressionKindFact {
-    var source_kind: Int = AstExpressionNodeIntegerLiteral();
-    if field_type == CompilerAbiLayoutBoolTypeName() { source_kind = AstExpressionNodeBoolLiteral(); }
-    if field_type == CompilerAbiLayoutStringTypeName() { source_kind = AstExpressionNodeStringLiteral(); }
-    // The declaration writes a negative Int as `(-3)`.
-    var value: String = text;
-    let extent: Int = StringLength(text);
-    if field_type == CompilerAbiLayoutIntTypeName() && extent > 3 && StringIndexOf(text, "(-") == 0 {
-        value = Substring(text, 1, extent - 2);
-    }
+    let admitted: AstSharedFieldDefault = AstSharedFieldDefaultLiteral(field_type, text);
+    if admitted.source_kind < 0 { return DirectMirScalarProgramExpressionKindFactInvalid(); }
     let literal: DirectMirScalarProgramExpressionKindFact =
-        DirectMirScalarProgramExpressionKindFactFromSource(source_kind, value, "", "", 0, fact);
+        DirectMirScalarProgramExpressionKindFactFromSource(admitted.source_kind, admitted.spelling, "", "", 0, fact);
     if !literal.valid || literal.type_name != field_type { return DirectMirScalarProgramExpressionKindFactInvalid(); }
     return literal;
 }
@@ -86,6 +80,84 @@ func DirectMirScalarProgramVesselTaken(
     return ArrayLength(kinds) - 1;
 }
 
+// Materialize an omitted field in a zero-argument cell constructor as
+// typed operands of the ordinary constructor. In particular, a slot needs
+// its own cell in the surrounding frame. A null slot is not an identity.
+// The native zero tag of Option is Some, with a zero-initialized payload.
+// Build child rows before their parents without borrowing the growing
+// expression columns across recursion. A failed plan publishes no rows.
+func DirectMirScalarProgramCellInitialPlan(
+    inout nodes: Array<DirectMirScalarProgramCellInitialNode>,
+    ref fact: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, type_name: String, depth: Int
+) -> Int {
+    if depth > DirectMirScalarProgramLogicalRecordCloneMaxDepth() { return -1; }
+    var kind: Int = -1;
+    var literal: String = "";
+    var member: Int = -1;
+    var fields: Array<Int> = [];
+    let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, type_name);
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(fact, type_name);
+    if cell >= 0 || record >= 0 {
+        if cell >= 0 && record >= 0 { return -1; }
+        var count: Int = 0;
+        if cell >= 0 {
+            kind = DirectMirScalarProgramExprIdentityCellConstructor();
+            count = fact.identity_cells.field_counts[cell];
+        } else {
+            kind = DirectMirScalarProgramExprLogicalRecordConstructor();
+            count = fact.field_counts[record];
+        }
+        var ordinal: Int = 0;
+        while ordinal < count {
+            var spelling: String = "";
+            var child_type: String = "";
+            if cell >= 0 {
+                if !DirectMirIdentityCellConstructorFieldIsOperand(fact.identity_cells, cell, ordinal) {
+                    ordinal = ordinal + 1;
+                    continue;
+                }
+                let field: Int = fact.identity_cells.field_starts[cell] + ordinal;
+                child_type = fact.identity_cells.field_types[field];
+                if fact.identity_cells.field_kinds[field] == NominalFieldKindSharedField() {
+                    spelling = fact.identity_cells.field_defaults[field];
+                    if spelling == "" { return -1; }
+                }
+            } else { child_type = fact.field_types[fact.field_starts[record] + ordinal]; }
+            var child: Int = -1;
+            if spelling != "" {
+                let initial: DirectMirScalarProgramExpressionKindFact =
+                    DirectMirScalarProgramCellDefaultLiteral(fact, child_type, spelling);
+                if !initial.valid { return -1; }
+                child = ArrayLength(nodes);
+                ArrayPush(nodes, DirectMirScalarProgramCellInitialNode(
+                    initial.kind, child_type, -1, initial.literal, []));
+            } else {
+                child = DirectMirScalarProgramCellInitialPlan(nodes, fact, enums, child_type, depth + 1);
+            }
+            if child < 0 { return -1; }
+            ArrayPush(fields, child);
+            ordinal = ordinal + 1;
+        }
+    } else if IsOptionType(type_name) {
+        let row: Int = DirectMirScalarProgramReferencedEnumRow(enums, type_name);
+        if row < 0 || enums.variant_counts[row] != 2 { return -1; }
+        let first: Int = enums.variant_starts[row];
+        if enums.variant_names[first] != "Some" || enums.variant_param_counts[first] != 1 { return -1; }
+        let child: Int = DirectMirScalarProgramCellInitialPlan(nodes, fact, enums,
+            enums.variant_param_types[enums.variant_param_type_starts[first]], depth + 1);
+        if child < 0 { return -1; }
+        kind = DirectMirScalarProgramExprPayloadEnumConstructor();
+        member = 0;
+        ArrayPush(fields, child);
+    } else if type_name == "String" { kind = DirectMirScalarProgramExprStringLiteral(); }
+    else if type_name == "Int" { kind = DirectMirScalarProgramExprIntLiteral(); literal = "0"; }
+    else if type_name == "Bool" { kind = DirectMirScalarProgramExprBoolLiteral(); literal = "false"; }
+    else { return -1; }
+    ArrayPush(nodes, DirectMirScalarProgramCellInitialNode(kind, type_name, member, literal, fields));
+    return ArrayLength(nodes) - 1;
+}
+
 // The operand rows, or one row of -1 when a field has no value.
 func DirectMirScalarProgramCellOperandsTaken(
     inout kinds: Array<Int>, inout types: Array<String>,
@@ -122,6 +194,12 @@ func DirectMirScalarProgramCellOperandsTaken(
                 if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source) { return refused; }
                 taken_type = Concat("", types[source]);
                 plan = DirectMirScalarProgramExplicitClonePlan(signatures, fact, referenced_enum, taken_type);
+            } else if ArrayLength(arguments) == 0 && fact.identity_cells.field_kinds[field] != NominalFieldKindSharedField() {
+                var nodes: Array<DirectMirScalarProgramCellInitialNode> = [];
+                let root: Int = DirectMirScalarProgramCellInitialPlan(
+                    nodes, fact, referenced_enum, fact.identity_cells.field_types[field], 0);
+                if root < 0 || root + 1 != ArrayLength(nodes) { return refused; }
+                plan = DirectMirScalarProgramLogicalRecordClonePlan(true, [], [], [], [], [], [], [], [], [], [], "", nodes);
             }
             if !DirectMirScalarProgramLogicalRecordCloneAppendTo(kinds, types, lefts, rights, local_rows, params,
                     member_ordinals, literals, callable_rows, runtime_call_abi_ids, nary_operands, fact, plan,

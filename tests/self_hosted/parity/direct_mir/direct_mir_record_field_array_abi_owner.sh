@@ -114,7 +114,7 @@ done
 # A set needs an element recipe even in a program with no indexed reads.
 # The next two examples have the same record shape. A caller owns the
 # borrowed inputs, and a returned field has to survive its owner's exit.
-# Their existing leaks are measured separately from the fresh-array gate.
+# Both loans must end before the corresponding owner is released.
 name=local_record_fresh
 cat > "$WORK_DIR/$name.pgy" <<'PGY'
 struct Item {
@@ -170,7 +170,7 @@ PGY
 produce_mir "$name" "$WORK_REL/$name.pgy"
 native_run "$name" "$WORK_REL/$name.pgy"
 for backend in c llvm; do
-    project_and_run "$name" "$backend" 1 '235 byte(s) leaked in 7 allocation(s).'
+    project_and_run "$name" "$backend" 1
 done
 
 name=local_record_returned
@@ -203,7 +203,31 @@ PGY
 produce_mir "$name" "$WORK_REL/$name.pgy"
 native_run "$name" "$WORK_REL/$name.pgy"
 for backend in c llvm; do
-    project_and_run "$name" "$backend" 1 '219 byte(s) leaked in 5 allocation(s).'
+    project_and_run "$name" "$backend" 1
+done
+
+# The old slot can be owned or borrowed independently of the new value.
+# Interleave both kinds of write, then observe the original arguments.
+sed '/^    ArraySet(items, 1,/a\
+    ArraySet(items, 0, Item(name, values, true));\
+    ArraySet(items, 1, Item("keep" + ToString(8), [6, 7], true));\
+    ArraySet(items, 0, Item("end" + ToString(9), [8, 9], true));
+' "$WORK_DIR/local_record_borrowed.pgy" > "$WORK_DIR/local_record_interleaved.pgy"
+
+# Both the projected field and the fallback must survive a later write.
+sed -e 's/\[4, 5\], true/[4, 5], value == 17/' \
+    -e 's/return "";/return "absent";/' \
+    -e '/^    Log(KeepName(17));/a\
+    Log(KeepName(0));
+' -e '/^    return Select(items);/c\
+    let answer: String = Select(items);\
+    ArraySet(items, 0, Item("later" + ToString(value), [8, 9], false));\
+    return answer;
+' "$WORK_DIR/local_record_returned.pgy" > "$WORK_DIR/local_record_retained.pgy"
+for name in local_record_interleaved local_record_retained; do
+    produce_mir "$name" "$WORK_REL/$name.pgy"
+    native_run "$name" "$WORK_REL/$name.pgy"
+    for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 done
 
 name=direct_mir_owned_record_array_clone
