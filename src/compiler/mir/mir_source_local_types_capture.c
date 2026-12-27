@@ -1,5 +1,6 @@
 #include "mir_source_local_types_shared.h"
 #include "mir_call_fact.h"
+#include "../../semantic/semantic.h"
 
 static ASTNode *
 mir_source_local_callable_type_from_initializer(const MIRProgram *program,
@@ -101,9 +102,42 @@ mir_source_local_initializer_call_capture(MIRRoutine *routine, ASTNode *declarat
 }
 
 static bool
+mir_source_local_append_receipt(const MIRProgram *program, MIRRoutine *routine,
+                                const ASTNode *decl, const Type *type)
+{
+    char *surface=semantic_callable_receipt_type_name(type);
+    if (!surface) return false;
+    size_t before=routine->source_local_type_count;
+    bool ok=mir_source_local_type_append_name(program,routine,ast_let_name(decl),
+                                               surface,ast_node_stable_id(decl));
+    free(surface);
+    if (!ok || type->kind!=TYPE_KIND_FUNCTION) return ok;
+    /* The typed receipt is validated before this display/ABI projection. */
+    if (routine->source_local_type_count!=before+1) return false;
+    MIRSourceLocalType *entry=&routine->source_local_types[before];
+    size_t n=type->data.function.param_count;
+    char **params=n?calloc(n,sizeof(*params)):NULL;
+    char *result=semantic_callable_receipt_type_name(type->data.function.return_type);
+    if (!result || (n&&!params)) goto fail;
+    for(size_t i=0;i<n;i++){
+        params[i]=semantic_callable_receipt_type_name(type->data.function.param_types[i]);
+        if(!params[i])goto fail;
+    }
+    entry->is_callable=true;
+    entry->callable_param_count=n;
+    entry->callable_param_type_names=params;
+    entry->callable_return_type_name=result;
+    return true;
+fail:
+    if(params)for(size_t i=0;i<n;i++)free(params[i]);
+    free(params);free(result);return false;
+}
+
+static bool
 mir_source_local_type_capture_node(const MIRProgram *program,
                                    MIRRoutine *routine,
-                                   ASTNode *node)
+                                   ASTNode *node,
+                                   const SemanticResult *semantic)
 {
     if (routine == NULL || node == NULL)
         return true;
@@ -153,11 +187,24 @@ mir_source_local_type_capture_node(const MIRProgram *program,
             return mir_source_local_type_append(program, routine,
                 ast_let_name(node), type_node, ast_node_stable_id(node))
                 && mir_source_local_initializer_call_capture(routine, node);
-        callable_type = mir_source_local_callable_type_from_initializer(
-            program, ast_let_initializer(node));
-        if (callable_type != NULL) {
-            return mir_source_local_type_append_callable(program, routine,
-                ast_let_name(node), callable_type, ast_node_stable_id(node));
+        bool legacy_callable=semantic==NULL;
+        ASTNode *initializer=ast_let_initializer(node);
+        if (semantic && initializer &&
+            (initializer->type==AST_IDENTIFIER || initializer->type==AST_CALL)) {
+            const Type *type=NULL;
+            PgyCallableReceiptStatus status=semantic_callable_occurrence_query(
+                semantic,routine->ast,initializer,&type);
+            if(status==PGY_CALLABLE_RECEIPT_INVALID)return false;
+            if(status==PGY_CALLABLE_RECEIPT_CURRENT)
+                return mir_source_local_append_receipt(program,routine,node,type)
+                    && mir_source_local_initializer_call_capture(routine,node);
+            legacy_callable=status==PGY_CALLABLE_RECEIPT_UNSUPPORTED;
+        }
+        if(legacy_callable){
+            callable_type=mir_source_local_callable_type_from_initializer(program,initializer);
+            if(callable_type)
+                return mir_source_local_type_append_callable(program,routine,
+                    ast_let_name(node),callable_type,ast_node_stable_id(node));
         }
         return mir_source_local_type_append_name(program, routine,
             ast_let_name(node),
@@ -190,7 +237,7 @@ mir_source_local_type_capture_node(const MIRProgram *program,
         size_t n = ast_block_statement_count(node);
         for (size_t i = 0; i < n; i++) {
             if (!mir_source_local_type_capture_node(program, routine,
-                    ast_block_statement(node, i))) {
+                    ast_block_statement(node, i),semantic)) {
                 return false;
             }
         }
@@ -198,15 +245,15 @@ mir_source_local_type_capture_node(const MIRProgram *program,
     }
     case AST_UNSAFE_BLOCK:
         return mir_source_local_type_capture_node(program, routine,
-            ast_unsafe_block_body(node));
+            ast_unsafe_block_body(node),semantic);
     case AST_IF_STMT:
         return mir_source_local_type_capture_node(program, routine,
-                   ast_if_then_branch(node))
+                   ast_if_then_branch(node),semantic)
             && mir_source_local_type_capture_node(program, routine,
-                   ast_if_else_branch(node));
+                   ast_if_else_branch(node),semantic);
     case AST_WHILE_LOOP:
         return mir_source_local_type_capture_node(program, routine,
-            ast_while_body(node));
+            ast_while_body(node),semantic);
     case AST_FOR_LOOP: {
         const MIRIterationTypeFact *fact =
             mir_routine_iteration_type_fact(
@@ -217,7 +264,7 @@ mir_source_local_type_capture_node(const MIRProgram *program,
         return mir_source_local_type_append_name(program, routine,
                     ast_for_variable(node), fact->binding_type_name, ast_node_stable_id(node))
             && mir_source_local_type_capture_node(program, routine,
-                    ast_for_body(node));
+                    ast_for_body(node),semantic);
     }
     case AST_WITH_STMT: {
         const char *alias = ast_with_alias(node);
@@ -228,7 +275,7 @@ mir_source_local_type_capture_node(const MIRProgram *program,
                 claim_type, ast_node_stable_id(node));
         free(claim_type);
         return ok && mir_source_local_type_capture_node(program, routine,
-            ast_with_body(node));
+            ast_with_body(node),semantic);
     }
     case AST_SELECT_STMT: {
         bool ok = true;
@@ -255,12 +302,12 @@ mir_source_local_type_capture_node(const MIRProgram *program,
                 }
             }
             if (!mir_source_local_type_capture_node(program, routine,
-                    case_block)) {
+                    case_block,semantic)) {
                 return false;
             }
         }
         return mir_source_local_type_capture_node(program, routine,
-            ast_select_default_case(node));
+            ast_select_default_case(node),semantic);
     }
     case AST_MATCH_STMT: {
         size_t n = ast_match_case_count(node);
@@ -268,7 +315,7 @@ mir_source_local_type_capture_node(const MIRProgram *program,
             ASTNode *c = ast_match_case_at(node, i);
             if (c != NULL && c->type == AST_MATCH_CASE
                 && !mir_source_local_type_capture_node(program, routine,
-                    ast_match_case_body(c))) {
+                    ast_match_case_body(c),semantic)) {
                 return false;
             }
         }
@@ -288,5 +335,13 @@ mir_routine_source_local_type_names_capture(const MIRProgram *program,
         return true;
     }
     return mir_source_local_type_capture_node(program, routine,
-        ast_func_body(routine->ast));
+        ast_func_body(routine->ast),NULL);
+}
+
+bool mir_routine_source_local_type_names_capture_with_receipts(
+    const MIRProgram *program, MIRRoutine *routine, const SemanticResult *semantic)
+{
+    if(!semantic)return false;
+    if(!routine || !routine->ast || routine->ast->type!=AST_FUNC_DECL)return true;
+    return mir_source_local_type_capture_node(program,routine,ast_func_body(routine->ast),semantic);
 }

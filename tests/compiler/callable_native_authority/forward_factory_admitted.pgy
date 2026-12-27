@@ -1,0 +1,6 @@
+func AddOne(x: Int) -> Int { return x + 1; }
+func Main() -> Void {
+    let f = Pick();
+    Log(f(4));
+}
+func Pick() -> func(Int) -> Int { return AddOne; }

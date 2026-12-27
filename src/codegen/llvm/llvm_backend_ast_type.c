@@ -9,9 +9,87 @@
 #include "llvm_internal.h"
 
 #include <limits.h>
+#include <string.h>
+
+/* Checked MIR callable component names use the same canonical scalar/function
+ * tree as the occurrence receipt. Only explicit signature consumers may call
+ * this decoder; the general LLVM type map still refuses unregistered names.
+ * Construct every ordered LLVMFunctionType before forming its pointer. This
+ * retains the ABI contract even where LLVM's pointer representation is opaque. */
+static LLVMTypeRef
+llvm_checked_callable_tree(LLVMGenCtx *ctx, const char **cursor,
+                           unsigned depth, size_t *nodes, bool parameter)
+{
+    const char *p = *cursor;
+    if (depth >= 32 || *nodes >= 256 || p == NULL)
+        return NULL;
+    ++*nodes;
+    if (strncmp(p, "func(", 5) == 0) {
+        LLVMTypeRef params[256];
+        unsigned n = 0;
+        p += 5;
+        if (*p != ')') {
+            for (;;) {
+                if (n >= 256) return NULL;
+                LLVMTypeRef t = llvm_checked_callable_tree(
+                    ctx, &p, depth + 1, nodes, true);
+                if (t == NULL || ctx->has_error || t == ctx->type_void)
+                    return NULL;
+                params[n++] = t;
+                if (*p != ',') break;
+                ++p;
+            }
+        }
+        if (strncmp(p, ")->", 3) != 0) return NULL;
+        p += 3;
+        LLVMTypeRef result = llvm_checked_callable_tree(
+            ctx, &p, depth + 1, nodes, false);
+        if (result == NULL || ctx->has_error) return NULL;
+        LLVMTypeRef fn = LLVMFunctionType(result, n ? params : NULL, n, 0);
+        if (fn == NULL || LLVMGetTypeKind(fn) != LLVMFunctionTypeKind)
+            return NULL;
+        *cursor = p;
+        return LLVMPointerType(fn, 0);
+    }
+    const char *const leaves[] = {
+        "Int", "Long", "Float", "Double", "Bool", "String", "Duration", "Void"
+    };
+    size_t len = 0;
+    while ((p[len] >= 'A' && p[len] <= 'Z') ||
+           (p[len] >= 'a' && p[len] <= 'z')) ++len;
+    if (len == 0 || (p[len] && p[len] != ',' && p[len] != ')')) return NULL;
+    for (size_t i = 0; i < sizeof(leaves) / sizeof(leaves[0]); ++i) {
+        const char *leaf = leaves[i];
+        if (strlen(leaf) != len || strncmp(p, leaf, len) != 0) continue;
+        if (parameter && strcmp(leaf, "Void") == 0) return NULL;
+        LLVMTypeRef t = pergyra_type_to_llvm(ctx, leaf);
+        if (t == NULL || ctx->has_error) return NULL;
+        *cursor = p + len;
+        return t;
+    }
+    return NULL;
+}
 
 LLVMTypeRef
-llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx, const MIRCallableSig *sig)
+llvm_mir_callable_component_type(LLVMGenCtx *ctx, const char *type_name)
+{
+    if (ctx == NULL) return NULL;
+    if (type_name == NULL || strncmp(type_name, "func(", 5) != 0)
+        return pergyra_type_to_llvm(ctx, type_name);
+    size_t nodes = 0;
+    const char *cursor = type_name;
+    LLVMTypeRef t = strlen(type_name) <= 4096
+        ? llvm_checked_callable_tree(ctx, &cursor, 0, &nodes, false) : NULL;
+    if (t != NULL && *cursor == '\0' && !ctx->has_error)
+        return t;
+    if (!ctx->has_error)
+        llvm_set_mir_inventory_missing(ctx,
+            "LLVM nested callable type has an invalid or unsupported sealed signature");
+    return NULL;
+}
+
+LLVMTypeRef
+llvm_mir_callable_function_type(LLVMGenCtx *ctx, const MIRCallableSig *sig)
 {
     LLVMTypeRef *param_types = NULL;
     LLVMTypeRef ret_type;
@@ -25,7 +103,7 @@ llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx, const MIRCallableSig *sig)
         return NULL;
     }
     if (sig->return_type_name != NULL) {
-        ret_type = pergyra_type_to_llvm(ctx, sig->return_type_name);
+        ret_type = llvm_mir_callable_component_type(ctx, sig->return_type_name);
         if (ctx->has_error || ret_type == NULL)
             return NULL;
     } else {
@@ -56,7 +134,7 @@ llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx, const MIRCallableSig *sig)
                     (unsigned long long)i);
                 return NULL;
             }
-            param_types[i] = pergyra_type_to_llvm(
+            param_types[i] = llvm_mir_callable_component_type(
                 ctx, sig->param_type_names[i]);
             if (ctx->has_error || param_types[i] == NULL)
                 return NULL;
@@ -65,7 +143,14 @@ llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx, const MIRCallableSig *sig)
 
     fn_type = LLVMFunctionType(ret_type, param_types,
         (unsigned)sig->param_count, 0);
-    return LLVMPointerType(fn_type, 0);
+    return fn_type;
+}
+
+LLVMTypeRef
+llvm_mir_callable_sig_to_llvm(LLVMGenCtx *ctx, const MIRCallableSig *sig)
+{
+    LLVMTypeRef fn = llvm_mir_callable_function_type(ctx, sig);
+    return fn != NULL ? LLVMPointerType(fn, 0) : NULL;
 }
 
 LLVMTypeRef

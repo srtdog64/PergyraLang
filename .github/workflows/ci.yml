@@ -333,6 +333,10 @@ jobs:
           PGY_SELF_DRIVER_BIN: ${{ github.workspace }}/bin/pgy-self-driver
         run: make LLVM_ENABLED=0 PGY_ASAN_CASES=40 test-asan
 
+      - name: Require TypeRegistry allocation and identity under ASan UBSan and LSan
+        timeout-minutes: 5
+        run: python3 tests/registry/type_registry_transaction_gate.py
+
       - name: Check actual String copy release on native C and LLVM
         timeout-minutes: 5
         env:
@@ -560,6 +564,20 @@ jobs:
         run: bash tests/self_hosted/parity/codegen/string_allocation_failure.sh
       - name: Check temporary String retirement in the Pergyra-built emitter
         run: bash tests/self_hosted/parity/codegen/string_temporary_retirement.sh
+
+      - name: Check exact native callable authority and nested C LLVM ABI
+        timeout-minutes: 5
+        run: make LLVM_ENABLED=1 callable-native-authority-test-smoke
+
+      - name: Archive native callable authority evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callable-native-authority-linux
+          path: .tmp/callable-native-authority.*/
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 7
 
       - name: Publish the exact native seed compiler
         uses: actions/upload-artifact@v4

@@ -132,6 +132,11 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         return NULL;
     if (!mir_validate_function_flow_hir_projection(hir, semantic, error_message))
         return NULL;
+    if (!semantic_callable_occurrence_snapshot_current(semantic)) {
+        if (error_message != NULL)
+            *error_message=pergyra_strdup("missing or invalid callable occurrence snapshot");
+        return NULL;
+    }
     if ((hir->relation_count != 0 || hir->effect_count != 0
          || hir->zone_count != 0)
         && dir == NULL) {
@@ -296,7 +301,7 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
                 return NULL;
             }
             double t_loc = mir_timing_now();
-            bool loc_ok = mir_routine_source_local_type_names_capture(mir, &routine);
+            bool loc_ok = mir_routine_source_local_type_names_capture_with_receipts(mir, &routine, semantic);
             mir_timing_add(MIR_TIMING_SOURCE_LOCAL_TYPES,
                            mir_timing_now() - t_loc);
             if (!loc_ok) {

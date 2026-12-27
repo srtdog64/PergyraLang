@@ -2,6 +2,7 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_mir_local_emit_shared.h"
+#include "llvm_backend_type_map_internal.h"
 
 /* A name reused after its block closes names two source locals of
  * different types. Such a name selects no fact; the instruction's own
@@ -51,8 +52,6 @@ LLVMTypeRef
 llvm_mir_local_type_from_source_fact_entry(LLVMGenCtx *ctx,
                                            const MIRSourceLocalType *fact)
 {
-    LLVMTypeRef *param_types = NULL;
-    LLVMTypeRef ret_type;
     if (ctx == NULL || fact == NULL)
         return NULL;
     /* Closure locals are typed by let-storage; the fact's type_name is a
@@ -63,28 +62,13 @@ llvm_mir_local_type_from_source_fact_entry(LLVMGenCtx *ctx,
         return fact->type_name != NULL
             ? pergyra_type_to_llvm(ctx, fact->type_name)
             : NULL;
-    ret_type = fact->callable_return_type_name != NULL
-        ? pergyra_type_to_llvm(ctx, fact->callable_return_type_name)
-        : ctx->type_void;
-    if (ctx->has_error || ret_type == NULL)
-        return NULL;
-    if (fact->callable_param_count > 0) {
-        param_types = pgy_arena_calloc(&ctx->scratch,
-            fact->callable_param_count * sizeof(LLVMTypeRef));
-        if (param_types == NULL) {
-            llvm_set_mir_inventory_missing(ctx,
-                "LLVM MIR callable source-local type parameter allocation failed");
-            return NULL;
-        }
-        for (size_t i = 0; i < fact->callable_param_count; i++) {
-            param_types[i] = pergyra_type_to_llvm(ctx,
-                fact->callable_param_type_names[i]);
-            if (ctx->has_error || param_types[i] == NULL)
-                return NULL;
-        }
-    }
-    return LLVMPointerType(LLVMFunctionType(ret_type, param_types,
-        (unsigned)fact->callable_param_count, 0), 0);
+    MIRCallableSig sig = {
+        .is_callable = true,
+        .return_type_name = fact->callable_return_type_name,
+        .param_type_names = fact->callable_param_type_names,
+        .param_count = fact->callable_param_count
+    };
+    return llvm_mir_callable_sig_to_llvm(ctx, &sig);
 }
 
 LLVMTypeRef

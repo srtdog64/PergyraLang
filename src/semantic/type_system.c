@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include "../common/string_compat.h"
 #include "type_system.h"
 
@@ -34,12 +35,24 @@
  * process-scoped and type_system_shutdown owns them.
  * ----------------------------------------------------------------- */
 
-typedef struct TypeRegistry
+#include "type_system_registry_internal.h"
+
+static _Atomic uint32_t type_registry_generation_clock;
+
+static bool type_registry_next_generation(uint32_t *out)
 {
-    Type  **types;
-    size_t  count;
-    size_t  capacity;
-} TypeRegistry;
+    uint32_t prior = atomic_load_explicit(&type_registry_generation_clock,
+                                          memory_order_relaxed);
+    do {
+        if (prior == UINT32_MAX)
+            return false; /* saturate, never reuse a generation */
+    } while (!atomic_compare_exchange_weak_explicit(
+        &type_registry_generation_clock, &prior, prior + 1,
+        memory_order_relaxed, memory_order_relaxed));
+    *out = prior + 1;
+    return true;
+}
+
 
 static TypeRegistry **
 type_registry_active_slot(void)
@@ -57,7 +70,11 @@ type_alloc(void)
     if (type == NULL)
         return NULL;
     if (active_registry == NULL)
-        return type;  /* singleton init, or an allocation outside an analysis */
+        return type;  /* unbound until explicit singleton assignment */
+    if (active_registry->count >= TYPE_ID_ORDINAL_MAX) {
+        free(type);
+        return NULL;
+    }
 
     if (active_registry->count == active_registry->capacity) {
         size_t next = active_registry->capacity == 0
@@ -79,6 +96,8 @@ type_alloc(void)
         active_registry->types = grown;
         active_registry->capacity = next;
     }
+    type->identity = type_identity_pack(active_registry->generation,
+        (uint32_t)active_registry->count + 1);
     active_registry->types[active_registry->count++] = type;
     return type;
 }
@@ -90,6 +109,10 @@ type_registry_begin(void)
 
     if (registry == NULL)
         return NULL;
+    if (!type_registry_next_generation(&registry->generation)) {
+        free(registry);
+        return NULL;
+    }
     *type_registry_active_slot() = registry;
     return registry;
 }
@@ -251,6 +274,7 @@ type_system_init(void)
     TYPE_RESULT = type_create_primitive("Result", 0, false);
     TYPE_OPTION = type_create_primitive("Option", 0, false);
 
+    type_identity_assign_builtins();
     *type_registry_active_slot() = suspended;
 }
 
@@ -295,37 +319,68 @@ type_system_cleanup(void)
 Type *
 type_create_primitive(const char *name, size_t size, bool is_signed)
 {
-    Type *t = type_alloc();
-    if (t == NULL)
+    /* Complete fallible payload construction before registry enrollment. */
+    char *owned_name = pergyra_strdup(name);
+    if (owned_name == NULL)
         return NULL;
-
-    t->kind                  = TYPE_KIND_PRIMITIVE;
-    t->name                  = pergyra_strdup(name);
-    if (t->name == NULL) {
-        free(t);
+    Type *t = type_alloc();
+    if (t == NULL) {
+        free(owned_name);
         return NULL;
     }
+
+    t->kind                  = TYPE_KIND_PRIMITIVE;
+    t->name                  = owned_name;
     t->data.primitive.size   = size;
     t->data.primitive.is_signed = is_signed;
     return t;
 }
 
+/* Nominal declarations own their name, but the registry must never publish
+ * an incomplete Type when name allocation fails. */
+Type *
+type_create_nominal(const char *name, TypeKind kind, TypeNominalFlavor flavor)
+{
+    if (name == NULL || name[0] == '\0'
+        || (kind == TYPE_KIND_CLASS
+            ? (flavor < TYPE_NOMINAL_CLASS || flavor > TYPE_NOMINAL_TOBJECT)
+            : (kind != TYPE_KIND_ENUM || flavor != TYPE_NOMINAL_NONE)))
+        return NULL;
+    char *owned_name = pergyra_strdup(name);
+    if (owned_name == NULL)
+        return NULL;
+    Type *type = type_alloc();
+    if (type == NULL) {
+        free(owned_name);
+        return NULL;
+    }
+    type->kind = kind;
+    type->nominal_flavor = flavor;
+    type->name = owned_name;
+    return type;
+}
+
 Type *
 type_create_generic(const char *param_name)
 {
-    Type *t = type_alloc();
-    if (t == NULL)
+    char *owned_name = pergyra_strdup(param_name);
+    if (owned_name == NULL)
         return NULL;
-
-    t->kind                       = TYPE_KIND_GENERIC;
-    t->name                       = pergyra_strdup(param_name);
-    t->data.generic.param_name    = pergyra_strdup(param_name);
-    if (t->name == NULL || t->data.generic.param_name == NULL) {
-        free(t->name);
-        free(t->data.generic.param_name);
-        free(t);
+    char *owned_param_name = pergyra_strdup(param_name);
+    if (owned_param_name == NULL) {
+        free(owned_name);
         return NULL;
     }
+    Type *t = type_alloc();
+    if (t == NULL) {
+        free(owned_name);
+        free(owned_param_name);
+        return NULL;
+    }
+
+    t->kind                       = TYPE_KIND_GENERIC;
+    t->name                       = owned_name;
+    t->data.generic.param_name    = owned_param_name;
     t->data.generic.constraints   = NULL;
     t->data.generic.constraint_count = 0;
     return t;
@@ -342,94 +397,82 @@ type_generic_param_name(const Type *type)
 Type *
 type_create_constructed(Type *constructor, Type **args, size_t arg_count)
 {
-    Type *t = type_alloc();
-    if (t == NULL)
+    if (constructor == NULL || constructor->name == NULL)
         return NULL;
-
-    if (constructor == NULL || constructor->name == NULL) {
-        free(t);
+    if ((arg_count > 0 && args == NULL)
+        || arg_count > SIZE_MAX / sizeof(Type *))
         return NULL;
-    }
-    if (arg_count > 0 && args == NULL) {
-        free(t);
-        return NULL;
-    }
 
     /* Name: "Constructor<Arg0, Arg1, ...>" */
     size_t name_len = strlen(constructor->name);
     if (name_len > SIZE_MAX - 3) {
-        free(t);
         return NULL;
     }
     name_len += 2; /* '<' '>' */
     for (size_t i = 0; i < arg_count; i++) {
         size_t arg_len;
         if (args[i] == NULL || args[i]->name == NULL) {
-            free(t);
             return NULL;
         }
         arg_len = strlen(args[i]->name);
         if (name_len > SIZE_MAX - arg_len) {
-            free(t);
             return NULL;
         }
         name_len += arg_len;
         if (i + 1 < arg_count) {
             if (name_len > SIZE_MAX - 2) {
-                free(t);
                 return NULL;
             }
             name_len += 2; /* ", " */
         }
     }
     if (name_len > SIZE_MAX - 1) {
-        free(t);
         return NULL;
     }
     name_len += 1; /* '\0' */
 
-    t->name = malloc(name_len);
-    if (t->name == NULL) {
-        free(t);
+    char *owned_name = malloc(name_len);
+    if (owned_name == NULL)
         return NULL;
-    }
     {
         size_t offset = 0;
         size_t constructor_len = strlen(constructor->name);
-        memcpy(t->name + offset, constructor->name, constructor_len);
+        memcpy(owned_name + offset, constructor->name, constructor_len);
         offset += constructor_len;
-        t->name[offset++] = '<';
+        owned_name[offset++] = '<';
         for (size_t i = 0; i < arg_count; i++) {
             size_t arg_len = strlen(args[i]->name);
-            memcpy(t->name + offset, args[i]->name, arg_len);
+            memcpy(owned_name + offset, args[i]->name, arg_len);
             offset += arg_len;
             if (i + 1 < arg_count) {
-                t->name[offset++] = ',';
-                t->name[offset++] = ' ';
+                owned_name[offset++] = ',';
+                owned_name[offset++] = ' ';
             }
         }
-        t->name[offset++] = '>';
-        t->name[offset] = '\0';
+        owned_name[offset++] = '>';
+        owned_name[offset] = '\0';
     }
 
-    t->kind = TYPE_KIND_CONSTRUCTED;
-    t->data.constructed.constructor = constructor;
-    t->data.constructed.arg_count   = arg_count;
-    if (arg_count > SIZE_MAX / sizeof(Type *)) {
-        free(t->name);
-        free(t);
-        return NULL;
-    }
-    t->data.constructed.args = (arg_count > 0)
+    Type **owned_args = (arg_count > 0)
         ? malloc(arg_count * sizeof(Type *))
         : NULL;
-    if (arg_count > 0 && t->data.constructed.args == NULL) {
-        free(t->name);
-        free(t);
+    if (arg_count > 0 && owned_args == NULL) {
+        free(owned_name);
         return NULL;
     }
     if (arg_count > 0)
-        memcpy(t->data.constructed.args, args, arg_count * sizeof(Type *));
+        memcpy(owned_args, args, arg_count * sizeof(Type *));
+    Type *t = type_alloc();
+    if (t == NULL) {
+        free(owned_args);
+        free(owned_name);
+        return NULL;
+    }
+    t->kind = TYPE_KIND_CONSTRUCTED;
+    t->name = owned_name;
+    t->data.constructed.constructor = constructor;
+    t->data.constructed.arg_count = arg_count;
+    t->data.constructed.args = owned_args;
     return t;
 }
 

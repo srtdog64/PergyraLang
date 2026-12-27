@@ -78,6 +78,12 @@ typedef enum
     SLOT_ACCESS_MOVE_TOKEN
 } SlotAccessMode;
 
+/* Process-local owner identity: high 32 bits are a non-reused registry
+ * generation; low 31 bits are a registration ordinal or builtin identity.
+ * Bit 31 distinguishes builtins. Zero is invalid, never a source identity.
+ * Consumers resolve sealed receipts, not raw Type pointers. */
+typedef uint64_t PgyTypeIdentity;
+
 /* Type structure */
 typedef struct Type Type;
 struct Type
@@ -85,6 +91,7 @@ struct Type
     TypeKind kind;
     TypeNominalFlavor nominal_flavor;
     char* name;
+    PgyTypeIdentity identity; /* minted at enrollment, or explicit builtin */
     
     union
     {
@@ -189,9 +196,17 @@ Type*         type_alloc(void);
 TypeRegistry* type_registry_begin(void);
 void          type_registry_end(TypeRegistry* registry);
 void          type_registry_destroy(TypeRegistry* registry);
+/* Live producers bind the minted identity to this owned registry. Consumers
+ * must preserve the resulting receipt, not ask a raw pointer for a new one.
+ * The registry itself must remain alive (SemanticResult owns it). */
+bool type_registry_bind_identity(const TypeRegistry *registry,
+                                 PgyTypeIdentity minted, PgyTypeIdentity *out);
+const Type *type_registry_resolve_identity(const TypeRegistry *registry,
+                                           PgyTypeIdentity identity);
 
 /* Type operations */
 Type* type_create_primitive(const char* name, size_t size, bool is_signed);
+Type* type_create_nominal(const char* name, TypeKind kind, TypeNominalFlavor flavor);
 Type* type_create_generic(const char* param_name);
 const char* type_generic_param_name(const Type* type);
 Type* type_create_constructed(Type* constructor, Type** args, size_t arg_count);

@@ -1,0 +1,6 @@
+func AddOne(x: Int) -> Int { return x + 1; }
+func Apply(fn: func(Int)->Int, x: Int) -> Int { return fn(x); }
+func Main() -> Void {
+    let f = Apply;
+    Log(f(AddOne,4));
+}

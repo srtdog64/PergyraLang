@@ -23,13 +23,11 @@ program_predeclare_class(ASTNode *stmt, SemanticContext *ctx)
 {
     const char *cname = ast_class_name(stmt);
     if (cname != NULL && scope_lookup_current(ctx->scope, cname) == NULL) {
-        Type *t = type_alloc();
+        Type *t = type_create_nominal(cname, TYPE_KIND_CLASS,
+            nominal_flavor_from_decl(stmt));
         if (t == NULL)
             return program_report_resolution_oom(ctx, stmt,
                 "class placeholder type");
-        t->kind = TYPE_KIND_CLASS;
-        t->nominal_flavor = nominal_flavor_from_decl(stmt);
-        t->name = pergyra_strdup(cname);
         Symbol *s = symbol_create_function(cname,
             t, stmt->line, stmt->column);
         if (s == NULL)
@@ -170,12 +168,10 @@ program_predeclare_enum_type(ASTNode *stmt, SemanticContext *ctx)
 {
     const char *ename = ast_enum_name(stmt);
     if (ename != NULL && scope_lookup_current(ctx->scope, ename) == NULL) {
-        Type *t = type_alloc();
+        Type *t = type_create_nominal(ename, TYPE_KIND_ENUM, TYPE_NOMINAL_NONE);
         if (t == NULL)
             return program_report_resolution_oom(ctx, stmt,
                 "enum placeholder type");
-        t->kind = TYPE_KIND_ENUM;
-        t->name = pergyra_strdup(ename);
         Symbol *s = symbol_create_function(ename,
             t, stmt->line, stmt->column);
         if (s == NULL)
@@ -386,13 +382,10 @@ program_predeclare_domain(ASTNode *stmt, SemanticContext *ctx)
         dname = ast_zone_name(stmt);
     }
     if (dname != NULL && scope_lookup_current(ctx->scope, dname) == NULL) {
-        Type *t = type_alloc();
+        Type *t = type_create_nominal(dname, TYPE_KIND_CLASS, TYPE_NOMINAL_CLASS);
         if (t == NULL)
             return program_report_resolution_oom(ctx, stmt,
                 "domain placeholder type");
-        t->kind = TYPE_KIND_CLASS;
-        t->nominal_flavor = TYPE_NOMINAL_CLASS;
-        t->name = pergyra_strdup(dname);
         Symbol *s = symbol_create_function(dname,
             t, stmt->line, stmt->column);
         if (s == NULL)

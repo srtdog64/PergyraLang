@@ -41,31 +41,28 @@ type_create_slot_access(Type *inner_type,
     if (inner_type == NULL || inner_type->name == NULL)
         return NULL;
 
-    t = type_alloc();
-    if (t == NULL)
-        return NULL;
-
-    t->kind = TYPE_KIND_SLOT;
     prefix = type_slot_prefix(is_secure, access_mode);
     prefix_len = strlen(prefix);
     inner_len = strlen(inner_type->name);
-    if (inner_len > ((size_t)-1) - prefix_len - 2) {
-        free(t);
+    if (inner_len > ((size_t)-1) - prefix_len - 2)
         return NULL;
-    }
 
     name_len = prefix_len + inner_len + 2;
-    t->name = malloc(name_len);
-    if (t->name == NULL) {
-        free(t);
+    char *owned_name = malloc(name_len);
+    if (owned_name == NULL)
+        return NULL;
+    memcpy(owned_name, prefix, prefix_len);
+    memcpy(owned_name + prefix_len, inner_type->name, inner_len);
+    owned_name[prefix_len + inner_len] = '>';
+    owned_name[prefix_len + inner_len + 1] = '\0';
+
+    t = type_alloc();
+    if (t == NULL) {
+        free(owned_name);
         return NULL;
     }
-
-    memcpy(t->name, prefix, prefix_len);
-    memcpy(t->name + prefix_len, inner_type->name, inner_len);
-    t->name[prefix_len + inner_len] = '>';
-    t->name[prefix_len + inner_len + 1] = '\0';
-
+    t->kind = TYPE_KIND_SLOT;
+    t->name = owned_name;
     t->data.slot.inner_type = inner_type;
     t->data.slot.is_secure = is_secure;
     t->data.slot.security_level = 0;

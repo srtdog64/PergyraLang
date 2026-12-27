@@ -164,6 +164,11 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
         }
     }
 
+    if (!ctx->has_error && !ctx->loan_copy_landing_has_deferred_error &&
+        !semantic_callable_occurrence_snapshot_take(ctx, result->owned_types,
+                                                    &result->callable_occurrences))
+        semantic_error(ctx, ast, "Callable occurrence snapshot failed closed");
+
     /* Transfer diagnostics to result */
     result->success          = !ctx->has_error &&
         !ctx->loan_copy_landing_has_deferred_error;
@@ -345,6 +350,7 @@ semantic_result_destroy(SemanticResult *result)
     semantic_region_escape_facts_free(result->region_escape_facts);
     /* Last: the IRs and the backend borrow Type* from here, and the driver
      * destroys them before this result. */
+    semantic_callable_occurrence_snapshot_destroy(result->callable_occurrences);
     type_registry_destroy(result->owned_types);
     free(result);
 }
