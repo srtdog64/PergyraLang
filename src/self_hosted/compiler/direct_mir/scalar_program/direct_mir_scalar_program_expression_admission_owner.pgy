@@ -397,11 +397,8 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 if identity.parameter_ordinal >= 0 {
                     let wanted: String = SelfMirLocalRef(
                         "parameter", signature.source_syntax_id, identity.parameter_ordinal);
-                    if lane == 0 &&
-                        !DirectMirScalarProgramFormalWireIdentityReady(
-                            DirectMirScalarCfgWireExprRefAt(wire, local_instruction, node, 0),
-                            wire.primary_refs[local_instruction], wanted,
-                            wire.required, operand.valid) {
+                    if !DirectMirScalarProgramFormalWireIdentityReady(
+                        wire, local_instruction, node, lane, wanted, operand.valid && operand.value_row >= 0) {
                         failed_stage = "formal-wire-identity"; failed_node = node; break;
                     }
                     if (bound_local >= 0 && locals.local_ref_value_ids[bound_local] != wanted) ||

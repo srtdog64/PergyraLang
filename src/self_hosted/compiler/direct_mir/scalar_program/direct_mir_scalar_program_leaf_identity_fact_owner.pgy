@@ -1,6 +1,7 @@
 // Identity priority for one scalar-program leaf expression.
 
 import "../../../semantic/ast_expression/ast_expression_identity_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 
 struct DirectMirScalarProgramLeafIdentityFact {
     valid: Bool;
@@ -50,18 +51,17 @@ func DirectMirScalarProgramLeafIdentityFactFromOwners(
         }
         row = row + 1;
     }
-    return DirectMirScalarProgramLeafIdentityFact(
-        true, bound_local, parameter_ordinal
-    );
+    return DirectMirScalarProgramLeafIdentityFact(true, bound_local, parameter_ordinal);
 }
 
-// Declaration identity cannot repair a conflicting published owner. An absent
-// wire row is allowed only when optional or replaced by an admitted SSA use.
+// A conflicting publication cannot be replaced by a primary or an SSA use.
 func DirectMirScalarProgramFormalWireIdentityReady(
-    published: String, instruction_owner: String, expected: String,
-    required: Bool, has_ssa: Bool
+    ref wire: DirectMirScalarCfgWireLocalRefs, instruction: Int, node: Int, lane: Int,
+    expected: String, has_ssa: Bool
 ) -> Bool {
-    if published != "" { return published == expected; }
-    if instruction_owner == expected { return true; }
-    return !required || has_ssa;
+    let row: Int = DirectMirScalarCfgWireExprRefRow(wire, instruction, node, lane);
+    if row == -1 { return !wire.required || has_ssa || wire.primary_refs[instruction] == expected; }
+    if row < 0 { return false; }
+    if lane == 1 { return wire.expr1_refs[row] == expected; }
+    return wire.expr0_refs[row] == expected;
 }

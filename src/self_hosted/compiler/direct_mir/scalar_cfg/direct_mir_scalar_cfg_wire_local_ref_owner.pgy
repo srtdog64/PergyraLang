@@ -220,35 +220,36 @@ func DirectMirScalarCfgWireExprRefCount(
     return wire.expr1_counts[instruction];
 }
 
-// The LocalRef of `node` of lane `lane` (0: expr0, 1: expr1) of
-// `instruction`, or "" when the lane names none or names it twice.
-func DirectMirScalarCfgWireExprRefAt(
-    ref wire: DirectMirScalarCfgWireLocalRefs,
-    instruction: Int,
-    node: Int,
-    lane: Int
-) -> String {
-    var found: String = "";
+// The sealed instruction owns two independent node spaces. A duplicate
+// cannot be treated as an absent reference with a valid SSA alternative.
+// Return -1 for no publication and -2 for an ambiguous or invalid request.
+func DirectMirScalarCfgWireExprRefRow(
+    ref wire: DirectMirScalarCfgWireLocalRefs, instruction: Int, node: Int, lane: Int
+) -> Int {
+    if lane != 0 && lane != 1 { return -2; }
+    let count: Int = DirectMirScalarCfgWireExprRefCount(wire, instruction, lane);
+    if count == 0 { return -1; }
     var row: Int = 0;
-    if lane == 1 {
-        while row < DirectMirScalarCfgWireExprRefCount(wire, instruction, 1) {
-            let index: Int = wire.expr1_starts[instruction] + row;
-            if wire.expr1_nodes[index] == node {
-                if found != "" { return ""; }
-                found = wire.expr1_refs[index];
-            }
-            row = row + 1;
-        }
-        return found;
-    }
-    if lane != 0 { return ""; }
-    while row < wire.expr0_counts[instruction] {
-        let index: Int = wire.expr0_starts[instruction] + row;
-        if wire.expr0_nodes[index] == node {
-            if found != "" { return ""; }
-            found = wire.expr0_refs[index];
+    if lane == 0 { row = wire.expr0_starts[instruction]; }
+    else { row = wire.expr1_starts[instruction]; }
+    let end: Int = row + count;
+    var found: Int = -1;
+    while row < end {
+        if (lane == 0 && wire.expr0_nodes[row] == node) ||
+            (lane == 1 && wire.expr1_nodes[row] == node) {
+            if found >= 0 { return -2; }
+            found = row;
         }
         row = row + 1;
     }
     return found;
+}
+
+func DirectMirScalarCfgWireExprRefAt(
+    ref wire: DirectMirScalarCfgWireLocalRefs, instruction: Int, node: Int, lane: Int
+) -> String {
+    let row: Int = DirectMirScalarCfgWireExprRefRow(wire, instruction, node, lane);
+    if row < 0 { return ""; }
+    if lane == 1 { return wire.expr1_refs[row]; }
+    return wire.expr0_refs[row];
 }

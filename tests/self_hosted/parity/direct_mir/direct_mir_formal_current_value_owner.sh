@@ -7,7 +7,7 @@
 # Each program prints its stdout on both routes under ASan; those marked 1
 # also run under LSan. The two marked "refused or" printed the old value and
 # may be refused for want of a release proof, but never print it again.
-# The last case renames the written local in the MIR to another formal.
+# The write-identity case renames the written local in the MIR to another formal.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -288,4 +288,80 @@ for backend in c llvm; do
     grep -q 'CODEGEN ERROR' "$WORK_DIR/renamed.$backend.log" || fail "$backend stopped without a refusal"
 done
 
-echo "[$LABEL] 10 programs read the new value under ASan on C and LLVM, 2 do or are refused, 1 renamed write refused: PASS"
+# An indexed store reads two different formals at the same instruction.
+# Leave the declarations, expression graphs and first lane intact.
+runs formal_lanes 1 71 <<'PGY'
+func PutAt(inout items: Array<Int>, position: Int, payload: Int) -> Int {
+    ArrayPush(items, 1);
+    items[position] = payload;
+    return items[position];
+}
+func Main() -> Int {
+    var items: Array<Int> = [3];
+    Print(ToString(PutAt(items, 0, 7)));
+    Log(ToString(items[1]));
+    return 0;
+}
+PGY
+"$PYTHON" - "$WORK_DIR" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+work = Path(sys.argv[1])
+mir = json.loads((work / "formal_lanes.mir.json").read_bytes())
+put, = (r for r in mir["routines"] if r["name"] == "PutAt")
+main, = (r for r in mir["routines"] if r["name"] == "Main")
+owner, foreign = put["source_syntax_id"], main["source_syntax_id"]
+if owner == foreign or min(owner, foreign) <= 0:
+    raise ValueError("expected two distinct routine owners")
+params = put["params"]
+if [p["name"] for p in params] != ["items", "position", "payload"]:
+    raise ValueError("unexpected formals")
+ins, = (i for b in put["blocks"] for i in b["instructions"]
+        if i.get("expr0_local_refs") and i.get("expr1_local_refs"))
+def occurrence(lane):
+    refs = ins[f"expr{lane}_local_refs"]
+    graph = ins[f"expr{lane}_graph"]["nodes"]
+    row, = (r for r in refs if r["ref"] in (f"parameter:{owner}:1", f"parameter:{owner}:2"))
+    leaf = graph[row["node"]]
+    ordinal = leaf["binding_ordinal"]
+    if (leaf["binding_kind"] != "formal_parameter" or ordinal not in (1, 2)
+            or leaf["binding_syntax_id"] != params[ordinal]["source_syntax_id"]
+            or row["ref"] != f"parameter:{owner}:{ordinal}"):
+        raise ValueError("expected an exact formal reference")
+    return row, ordinal
+
+first, left = occurrence(0)
+second, right = occurrence(1)
+if left == right:
+    raise ValueError("expected two different formals")
+rows = ins["expr1_local_refs"]
+def emit(tag, refs):
+    if refs:
+        ins["expr1_local_refs"] = refs
+    else:
+        del ins["expr1_local_refs"]
+    (work / f"{tag}.mir.json").write_text(json.dumps(mir, separators=(",", ":")), encoding="utf-8")
+
+def replaced(identity):
+    return [dict(r, ref=identity) if r is second else r for r in rows]
+
+emit("cross", replaced(first["ref"]))
+emit("foreign", replaced(f"parameter:{foreign}:{right}"))
+emit("duplicate", [*rows, second])
+emit("missing", [r for r in rows if r is not second])
+PY
+for tag in missing cross foreign duplicate; do
+    for backend in c llvm; do
+        log="$WORK_DIR/$tag.$backend.log"
+        status=0
+        (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$tag.mir.json" -o "$WORK_REL/$tag.$backend") \
+            >"$log" 2>&1 || status=$?
+        [[ "$status" == 1 && ! -e "$WORK_DIR/$tag.$backend" ]] &&
+            grep -Eq '^CODEGEN ERROR:.*stage=formal-wire-identity([^[:alnum:]_-]|$)' "$log" ||
+            { tail -3 "$log" >&2; fail "$backend: wrong outcome for second-lane $tag"; }
+    done
+done
+
+echo "[$LABEL] 11 programs read the new value under ASan on C and LLVM, 2 do or are refused, 1 renamed write and 4 invalid second-lane references refused: PASS"
