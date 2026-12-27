@@ -256,6 +256,8 @@ func BuildMirCollectionCleanupFacts(
                             routines.source_json_extent, runtime_bounds[0], runtime_bounds[1]);
                     }
                     scalar_type = local_types[local_row];
+                    let canonical_map: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(scalar_type);
+                    if IsSome(canonical_map) { scalar_type = UnwrapOption(canonical_map); }
                     ownership_ready = JsonObjectFactStringFieldEquals(
                         runtime, "operation", "ReleaseStorage") &&
                         MirResourceRuntimeAuxRowFactReady(runtime, scalar_type);

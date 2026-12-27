@@ -1,5 +1,6 @@
 // Exact finite native map_releases inventory; constructed aggregate fallback
 // remains outside this projection. No arbitrary type or symbol derivation.
+import "../semantic/ast_type_name_canonical_owner.pgy";
 struct CompilerScalarMapReleaseShape {
     let valid: Bool;
     let symbol: String;
@@ -23,4 +24,21 @@ func CompilerRuntimeCallAbiScalarMapReleaseShape(type_name: String) -> CompilerS
         k = k + 1;
     }
     return CompilerScalarMapReleaseShape(false,"","");
+}
+
+// Semantic source-local display types are not ABI packets. Parse through the
+// existing structured type-name owner, then project only a finite checked
+// map pair to the exact compact native ABI spelling. Preserve the two
+// producer-supported semantic presentations; labels/malformed extras refuse.
+func CompilerRuntimeCallAbiScalarMapSourceTypeName(type_name: String) -> Option<String> {
+    let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
+    if !shape.ok || shape.nominal_base_name != "HashMap" ||
+        ArrayLength(shape.actual_type_names) != 2 ||
+        SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return None; }
+    let key: String = shape.actual_type_names[0];
+    let value: String = shape.actual_type_names[1];
+    let compact: String = "HashMap<${key},${value}>";
+    let abi: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(compact);
+    if !abi.valid || (type_name != compact && type_name != shape.canonical_name) { return None; }
+    return Some(compact);
 }

@@ -48,8 +48,14 @@ func MirMapStorageBirthCleanupJoin(
     let row: MirMapStorageBirthReceipt = UnwrapOption(row_opt);
     if row.cleanup_kind != kind { return -1; }
     let local_row: Int = MirCollectionOwnershipLocalRow(local_ids,binding);
-    if local_row < 0 || local_row >= ArrayLength(local_types) || local_row >= ArrayLength(local_names) ||
-        local_types[local_row] != row.abi_type_name { return -1; }
+    if local_row < 0 || local_row >= ArrayLength(local_types) || local_row >= ArrayLength(local_names) { return -1; }
+    var local_type: String = local_types[local_row];
+    if kind == 3 {
+        let canonical: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(local_type);
+        if !IsSome(canonical) { return -1; }
+        local_type = UnwrapOption(canonical);
+    }
+    if local_type != row.abi_type_name { return -1; }
     var receiver_name: String = "";
     if kind == 2 {
         if ownership_row < 0 || ownership.origins[ownership_row] != "map-keys" ||
@@ -59,8 +65,11 @@ func MirMapStorageBirthCleanupJoin(
             ownership.source_binding_syntax_ids[ownership_row] != 0 ||
             ownership.function_syntax_ids[ownership_row] != routine_id { return -1; }
         let source_row: Int = MirCollectionOwnershipLocalRow(local_ids,row.source_binding_syntax_id);
-        if source_row < 0 || source_row >= ArrayLength(local_names) || source_row >= ArrayLength(local_types) ||
-            !MirMapStorageBirthReceiverTypeReady(local_types[source_row]) { return -1; }
+        if source_row < 0 || source_row >= ArrayLength(local_names) || source_row >= ArrayLength(local_types) { return -1; }
+        let receiver_type_opt: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(local_types[source_row]);
+        if !IsSome(receiver_type_opt) { return -1; }
+        let receiver_type: String = UnwrapOption(receiver_type_opt);
+        if !MirMapStorageBirthReceiverTypeReady(receiver_type) { return -1; }
         receiver_name = local_names[source_row];
         // This version's reader admits the independently retired source map
         // lane only. No guessed origin for a source lacking a checked birth.
@@ -74,7 +83,7 @@ func MirMapStorageBirthCleanupJoin(
                 if !IsSome(source_opt) { return -1; }
                 let source_receipt: MirMapStorageBirthReceipt = UnwrapOption(source_opt);
                 if source_receipt.origin != "map-new" ||
-                    source_receipt.abi_type_name != local_types[source_row] { return -1; }
+                    source_receipt.abi_type_name != receiver_type { return -1; }
                 source_birth = true;
             }
             k = k+1;
