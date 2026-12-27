@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Callable values cross C semantic re-entry and LLVM direct-MIR through one exact identity lane.
+# Callable values retain their verified identity through both emitters.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -42,18 +42,35 @@ grep -Fq '"binding_kind":"formal_parameter","binding_ordinal":1' "$MIR" ||
 grep -Fq '"binding_kind":"declared_callable"' "$MIR" ||
     fail "producer omitted the declared callable value identity"
 
-# The production/default C route deliberately re-enters the semantic graph;
-# it must preserve and validate carried identities instead of rebuilding them.
+# Exercise the default C route independently of verified MIR replay.
 C_ARTIFACT="$WORK_DIR/program.c"
 (cd "$ROOT_DIR" && "$DRIVER" "$SOURCE_REL") >"$C_ARTIFACT" \
     2>"$WORK_DIR/c.project.err" || {
         cat "$WORK_DIR/c.project.err" >&2
         fail "source C projection failed"
     }
-grep -Fq 'int32_t (*a)(int32_t)' "$C_ARTIFACT" ||
-    fail "C signature omitted the callable parameter"
-grep -Fq 'ApplyTwo(Plus3, Times2, 5)' "$C_ARTIFACT" ||
-    fail "C call omitted the declared callable values"
+# Names are private to each emitter. Check the emitted callback ABI, the
+# ordered calls and the reuse of a declared callable in both positions.
+python - "$C_ARTIFACT" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+code = Path(sys.argv[1]).read_text(encoding="utf-8")
+ident = r"[A-Za-z_]\w*"
+callback = rf"int32_t\s*\(\s*\*\s*{ident}\s*\)\s*\(\s*int32_t\s*\)"
+signature = rf"\bint32_t\s+({ident})\(\s*{callback}\s*,\s*{callback}\s*,\s*int32_t\s+{ident}\s*\)\s*\{{"
+targets = re.findall(signature, code)
+if len(targets) != 1:
+    raise SystemExit("expected one definition taking two Int -> Int callbacks and an Int")
+call = rf"\b{targets[0]}\(\s*({ident})\s*,\s*({ident})\s*,\s*([05])(?:LL)?\s*\)"
+calls = re.findall(call, code)
+if len(calls) != 3:
+    raise SystemExit("expected three calls passing declared callable values")
+first, second, _ = calls[0]
+if first == second or calls != [(first, second, "5"), (second, first, "5"), (first, first, "0")]:
+    raise SystemExit("callable identity or argument order drifted")
+PY
 C_BIN="$WORK_DIR/program-c.exe"
 command=("$CC" -x c -std=c11 -O0 -fwrapv -fno-strict-aliasing)
 if pgy_selfhost_emitted_c_uses_runtime_headers "$C_ARTIFACT"; then
@@ -192,10 +209,10 @@ for mutation in "${mutations[@]}"; do
     rm -f "$c_output"
     if (cd "$ROOT_DIR" && "$DRIVER" --mir-json "$mutated_rel" -o "$c_rel") \
         >"$WORK_DIR/$mutation.c.out" 2>"$WORK_DIR/$mutation.c.err"; then
-        fail "C semantic re-entry accepted $mutation"
+        fail "C MIR reader accepted $mutation"
     fi
     [[ ! -e "$c_output" ]] ||
-        fail "C semantic re-entry published an artifact for $mutation"
+        fail "C MIR reader published an artifact for $mutation"
 
     llvm_rel="$WORK_REL/$mutation.ll"
     llvm_output="$ROOT_DIR/$llvm_rel"
