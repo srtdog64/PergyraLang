@@ -162,17 +162,24 @@ func SemanticExpressionCallTargetFactContractReady() -> Bool {
             function_tables
         );
     let constructor_call: SemanticCallSpineHead =
-        SemanticCallSpineHeadFromGraph(
-            constructor_carried, constructor_build.root_id
-        );
-    if !constructor_carried.ok || !constructor_call.ok ||
-        constructor_carried.arena.call_target_names[
-            constructor_call.call_node
-        ] != "Pair" ||
-        !SemanticExpressionGraphCallTargetsFromSignatures(
-            constructor_carried, signatures, intents, constructors, enums, true,
-            function_tables
-        ).ok {
+        SemanticCallSpineHeadFromGraph(constructor_carried, constructor_build.root_id);
+    if !constructor_carried.ok || !constructor_call.ok || ArrayLength(constructors.node_ids) < 2 ||
+        constructor_carried.arena.call_target_names[constructor_call.call_node] != "Pair" { return false; }
+    let node: Int = constructor_call.call_node;
+    // Initial capture supplies the spelling only. Replay also requires the
+    // exact declaration ID, even if another constructor is in the same module.
+    if SemanticExpressionCallTargetDecisionForNode(
+        constructor_carried, signatures, intents, function_tables, true, node).ok { return false; }
+    constructor_carried.arena.identities.call_target_syntax_ids[node] = constructors.node_ids[1];
+    if SemanticExpressionCallTargetDecisionForNode(
+        constructor_carried, signatures, intents, function_tables, true, node).ok { return false; }
+    constructor_carried.arena.identities.call_target_syntax_ids[node] = constructors.node_ids[0];
+    constructor_carried.arena.identities.runtime_call_abi_ids[node] = 1;
+    if SemanticExpressionCallTargetDecisionForNode(
+        constructor_carried, signatures, intents, function_tables, true, node).ok { return false; }
+    constructor_carried.arena.identities.runtime_call_abi_ids[node] = 0;
+    if !SemanticExpressionGraphCallTargetsFromSignatures(
+        constructor_carried, signatures, intents, constructors, enums, true, function_tables).ok {
         return false;
     }
     var member_kinds: Array<Int> = [];

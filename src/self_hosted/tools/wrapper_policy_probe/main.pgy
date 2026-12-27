@@ -78,21 +78,12 @@ func WrapperPolicyProbeRejectsTargetDrift() -> Bool {
     }
     if call_node < 0 { return false; }
     graph.arena.call_target_names[call_node] = "Log";
-    var function_names: Array<String> = [];
-    var function_returns: Array<String> = [];
-    var function_params: Array<String> = [];
-    if !SemanticAstExpressionFunctionTables(
-        analysis.signatures, analysis.constructors, analysis.enums,
-        function_names, function_returns, function_params
-    ) {
-        return false;
-    }
-    let function_names_callables: SemanticCallableNameTable = SemanticCallableNameTableFromNames(function_names);
+    if !SemanticAstExpressionFunctionTableFactsReady(analysis.function_tables) { return false; }
     let fact: SemanticExpressionGraphWrapperValueFact =
         SemanticExpressionGraphWrapperValueFactFromGraph(
             graph, call_node, analysis.constructors,
-            ["some"], ["Option<Int>"], function_names_callables, function_returns,
-            function_params, no_enum_values
+            ["some"], ["Option<Int>"], analysis.function_tables.callables, analysis.function_tables.returns,
+            analysis.function_tables.params, no_enum_values
         );
     return fact.applies && !fact.ok &&
         fact.diagnostic_code == "ast_artifact_invalid";

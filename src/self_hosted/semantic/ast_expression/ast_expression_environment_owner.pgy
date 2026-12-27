@@ -7,6 +7,7 @@ import "../ast_signature_fact_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "ast_expression_owner_field_environment_owner.pgy";
 import "../ast_enum_fact_owner.pgy";
+import "../ast_constructor_target_identity_owner.pgy";
 import "../ast_local_binding_fact_owner.pgy";
 import "../builtin_shadow_owner.pgy";
 import "../callable_resolution_owner.pgy";
@@ -115,21 +116,18 @@ func SemanticAstExpressionFunctionTables(
     ref enums: SemanticAstEnumFacts,
     inout names: Array<String>,
     inout returns: Array<String>,
-    inout params: Array<String>
+    inout params: Array<String>,
+    ref targets: SemanticConstructorTargetIdentities
 ) -> Bool {
-    if !SeedSemanticOwnedBuiltinSignaturesUnclaimed(signatures, names, returns, params) {
+    if !targets.valid || !SemanticAstNominalConstructorRowsReady(constructors) ||
+        !SemanticAstEnumRowsReady(enums) ||
+        !SeedSemanticOwnedBuiltinSignaturesUnclaimed(signatures, names, returns, params, targets) {
         return false;
     }
     // Builtin rows are searched directly; each later row's name is indexed
     // as it is added, so a lookup finds the first row with that name.
     let seeded_rows: Int = ArrayLength(names);
     var first_rows: HashMap<String, Int> = MapNew();
-    if !SemanticAstNominalConstructorRowsReady(constructors) {
-        return false;
-    }
-    if !SemanticAstEnumRowsReady(enums) {
-        return false;
-    }
     var constructor_index: Int = 0;
     while constructor_index < SemanticAstNominalConstructorCount(constructors) {
         let constructor_name: String = constructors.names[constructor_index];
@@ -265,9 +263,13 @@ func SemanticAstExpressionFunctionTableFactsFromArtifact(
     var names: Array<String> = [];
     var returns: Array<String> = [];
     var params: Array<String> = [];
-    var ok: Bool = SemanticAstExpressionFunctionTables(
-        signatures, constructors, enums, names, returns, params
-    );
+    let targets: SemanticConstructorTargetIdentities =
+        SemanticConstructorTargetIdentitiesFromOwners(constructors, enums);
+    var ok: Bool = signatures.ok && signatures.artifact_node_count == artifact.count &&
+        constructors.artifact_node_count == artifact.count &&
+        SemanticAstExpressionFunctionTables(
+            signatures, constructors, enums, names, returns, params, targets);
+
     let intents: SemanticAstIntentSignatureFacts =
         SemanticAstIntentSignatureFactsFromArtifact(artifact);
     if ok && SemanticAstIntentSignatureFactsReady(artifact, intents) {
@@ -304,7 +306,7 @@ func SemanticAstExpressionFunctionTableFactsFromArtifact(
         ok = false;
     }
     let callables: SemanticCallableNameTable =
-        SemanticAstExpressionCallableTable(signatures, names, params);
+        SemanticAstExpressionCallableTable(signatures, names, params, targets);
     return SemanticAstExpressionFunctionTableFacts(
         ok, names, returns, params, callables
     );
@@ -569,9 +571,11 @@ func SemanticAstExpressionEnvironmentContractReady() -> Bool {
     let builtin_count: Int = ArrayLength(SemanticBuiltinSignatureRows());
     var modes: Array<String> = [];
     let inferred: Array<String> = ["Int", "Int"];
+    let targets: SemanticConstructorTargetIdentities =
+        SemanticConstructorTargetIdentitiesFromOwners(constructors, enums);
     if !SemanticAstExpressionFunctionTables(
             signatures, constructors, enums,
-            function_names, function_returns, function_params) {
+            function_names, function_returns, function_params, targets) {
         return false;
     }
     if !SemanticAstExpressionSeedEnumValues(

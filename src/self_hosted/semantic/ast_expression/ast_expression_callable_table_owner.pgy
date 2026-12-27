@@ -40,9 +40,9 @@ func SemanticAstExpressionGenericCallablesFill(
 func SemanticAstExpressionCallableTable(
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref names: Array<String>,
-    ref params: Array<String>
+    ref params: Array<String>, targets: SemanticConstructorTargetIdentities
 ) -> SemanticCallableNameTable {
-    var table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(names);
+    var table: SemanticCallableNameTable = SemanticCallableNameTableWithTargets(names, targets);
     SemanticAstExpressionGenericCallablesFill(signatures, params, table);
     return table;
 }

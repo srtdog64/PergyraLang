@@ -82,7 +82,7 @@ func SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
         if !retention.valid || retention.source_name == "" ||
             retention.builtin_identity == "" { return -1L; }
         if SemanticBuiltinSignatureSelectedForProgram(
-                signatures, retention.source_name) &&
+                signatures, function_tables.callables.constructor_targets, retention.source_name) &&
             SemanticBuiltinRetentionSourceContractKnown(retention.source_name) {
             var matches: Int = 0;
             var table_row: Int = 0;

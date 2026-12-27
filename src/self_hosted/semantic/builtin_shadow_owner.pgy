@@ -1,14 +1,10 @@
-// Builtin spellings and program functions (docs/205 R7).
-//
-// A top-level function declared in the program owns its spelling over a
-// builtin or stdlib operation, as a local value and a user class already do.
-// The callable table seeds only the builtin rows no such function claims, so
-// the program row is the one every later lookup of that spelling finds.
-//
+// Only unclaimed builtin rows enter the callable table (docs/205 R7).
+// Constructors carry declaration IDs even before expression identities seal.
 // The spellings below are the exception, and a top-level function may not
 // take them. The rows are src/semantic/builtin_name_reservation.def projected
 // one to one; the ambient-capability family is the capability registry.
 import "ast_signature_fact_owner.pgy";
+import "callable_resolution_owner.pgy";
 import "builtin_signature_owner.pgy";
 import "builtin_capability_projection_owner.pgy";
 import "diagnostic_owner.pgy";
@@ -163,44 +159,33 @@ func SemanticBuiltinNameReservationFor(name: String) -> SemanticBuiltinNameReser
     return SemanticBuiltinNameReservation(false, "");
 }
 
-func SemanticProgramFunctionClaimsName(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    name: String
-) -> Bool {
-    var i: Int = 0;
-    while i < SemanticAstFunctionSignatureCount(signatures) {
-        let owner: Option<String> = SemanticAstFunctionOwnerNameAt(
-            signatures, i
-        );
-        let function_name: Option<String> = SemanticAstFunctionNameAt(
-            signatures, i
-        );
-        if IsSome(owner) && IsSome(function_name) &&
-            UnwrapOption(owner) == "" &&
-            UnwrapOption(function_name) == name {
-            return true;
-        }
-        i = i + 1;
-    }
-    return false;
-}
-
 func SemanticBuiltinSignatureSelectedForProgram(
     ref signatures: SemanticAstFunctionSignatureFacts,
-    name: String
+    ref targets: SemanticConstructorTargetIdentities, name: String
 ) -> Bool {
-    return SemanticBuiltinNameReservationFor(name).reserved ||
-        !SemanticProgramFunctionClaimsName(signatures, name);
+    if SemanticBuiltinNameReservationFor(name).reserved { return true; }
+    // Ambiguity must never restore a builtin. Declaration and call checks
+    // diagnose conflicting owners.
+    if SemanticConstructorTargetSyntaxId(targets, name) != 0 { return false; }
+    var i: Int = 0;
+    while i < SemanticAstFunctionSignatureCount(signatures) {
+        let owner: Option<String> = SemanticAstFunctionOwnerNameAt(signatures, i);
+        let declared: Option<String> = SemanticAstFunctionNameAt(signatures, i);
+        if IsSome(owner) && IsSome(declared) && UnwrapOption(owner) == "" &&
+            UnwrapOption(declared) == name { return false; }
+        i = i + 1;
+    }
+    return true;
 }
 
-// A reserved spelling keeps its builtin row, so a declaration that reaches
-// the table without the admission check below still fails the table.
 func SeedSemanticOwnedBuiltinSignaturesUnclaimed(
     ref signatures: SemanticAstFunctionSignatureFacts,
     inout names: Array<String>,
     inout returns: Array<String>,
-    inout params: Array<String>
+    inout params: Array<String>,
+    ref targets: SemanticConstructorTargetIdentities
 ) -> Bool {
+    if !targets.valid { return false; }
     let rows: Array<String> = SemanticBuiltinSignatureRows();
     var i: Int = 0;
     while i < ArrayLength(rows) {
@@ -208,7 +193,7 @@ func SeedSemanticOwnedBuiltinSignaturesUnclaimed(
         if ArrayLength(parts) != 3 {
             return false;
         }
-        if SemanticBuiltinSignatureSelectedForProgram(signatures, parts[0]) {
+        if SemanticBuiltinSignatureSelectedForProgram(signatures, targets, parts[0]) {
             var param_types: String = parts[2];
             if param_types == "none" {
                 param_types = "";

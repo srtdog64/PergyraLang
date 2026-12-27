@@ -16,7 +16,8 @@ struct SemanticAstExpressionFunctionTableFacts {
 func SemanticAstExpressionFunctionTableFactsReady(
     ref facts: SemanticAstExpressionFunctionTableFacts
 ) -> Bool {
-    return facts.ok && ArrayLength(facts.names) == ArrayLength(facts.returns) &&
+    return facts.ok && facts.callables.constructor_targets.valid &&
+        ArrayLength(facts.names) == ArrayLength(facts.returns) &&
         ArrayLength(facts.names) == ArrayLength(facts.params);
 }
 
@@ -24,15 +25,11 @@ func SemanticAstExpressionFunctionTableCallableIndex(
     ref facts: SemanticAstExpressionFunctionTableFacts,
     source_name: String
 ) -> Option<Int> {
-    if !facts.ok ||
-        ArrayLength(facts.names) != ArrayLength(facts.returns) ||
-        ArrayLength(facts.names) != ArrayLength(facts.params) {
-        return None;
-    }
+    if !SemanticAstExpressionFunctionTableFactsReady(facts) { return None; }
     return SemanticCallableIndexInTable(facts.callables, source_name);
 }
 
-// Builtins and earlier declarations keep their unqualified callable identity.
+// Reserved builtins and earlier declarations keep their unqualified row.
 // Every enum variant still owns its qualified row; only a free short name may
 // acquire the additional unqualified projection.
 func SemanticAstUnqualifiedEnumVariantMayOwnCallableRow(

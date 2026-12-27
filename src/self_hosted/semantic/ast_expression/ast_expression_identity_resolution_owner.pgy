@@ -1,4 +1,4 @@
-import "../ast_constructor_target_identity_owner.pgy";
+import "../callable_resolution_owner.pgy";
 // Final semantic binding/call identities for persisted expression graphs.
 import "../ast_artifact_verdict_owner.pgy";
 import "../ast_body_expression_environment_owner.pgy";
@@ -79,9 +79,6 @@ func SemanticAstAnalysisResolveExpressionIdentities(
         analysis.intent_signatures;
     let constructors: SemanticAstNominalConstructorFacts =
         analysis.constructors;
-    let constructor_targets: SemanticConstructorTargetIdentities =
-        SemanticConstructorTargetIdentitiesFromOwners(constructors, analysis.enums);
-    if !constructor_targets.valid { return false; }
     var graph: SemanticExpressionGraphFacts =
         analysis.expression_surfaces.expression_graph;
     let count: Int = SemanticExpressionGraphArenaNodeCount(graph.arena);
@@ -236,7 +233,10 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                                 valid = false;
                             } else {
                                 var target_id: Int = Unwrap(target_id_fact);
-                                if target_id == 0 { target_id = SemanticConstructorTargetSyntaxId(constructor_targets, target_name); }
+                                if target_id == 0 {
+                                    target_id = SemanticConstructorTargetSyntaxId(
+                                        function_tables.callables.constructor_targets, target_name);
+                                }
                                 if target_id < 0 { valid = false; }
                                 if target_id > 0 {
                                     graph.arena.identities
@@ -364,7 +364,8 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                                         Unwrap(call_target_id_fact);
                                     var expected_target_id: Int = call_target_id;
                                     if expected_target_id == 0 {
-                                        expected_target_id = SemanticConstructorTargetSyntaxId(constructor_targets,
+                                        expected_target_id = SemanticConstructorTargetSyntaxId(
+                                            function_tables.callables.constructor_targets,
                                             graph.arena.call_target_names[call_node]);
                                     }
                                     if expected_target_id < 0 || (require_carried_identities &&

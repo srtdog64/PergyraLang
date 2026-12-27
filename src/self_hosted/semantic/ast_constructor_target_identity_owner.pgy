@@ -4,20 +4,21 @@ import "ast_nominal_constructor_fact_owner.pgy";
 import "ast_enum_fact_owner.pgy";
 import "callable_resolution_owner.pgy";
 
-struct SemanticConstructorTargetIdentities {
-    valid: Bool;
-    ids: HashMap<String, Int>;
-}
-
 func SemanticConstructorTargetIdentitiesFromOwners(ref constructors: SemanticAstNominalConstructorFacts,
     ref enums: SemanticAstEnumFacts) -> SemanticConstructorTargetIdentities {
     var ids: HashMap<String, Int> = MapNew();
-    if !SemanticAstNominalConstructorRowsReady(constructors) || !SemanticAstEnumRowsReady(enums) {
+    if !SemanticAstNominalConstructorRowsReady(constructors) || !SemanticAstEnumRowsReady(enums) ||
+        constructors.artifact_node_count != enums.artifact_node_count ||
+        ArrayLength(enums.node_ids) != ArrayLength(enums.enum_names) {
         return SemanticConstructorTargetIdentities(false, ids);
     }
     var row: Int = 0;
     while row < ArrayLength(constructors.names) {
         let name: String = constructors.names[row];
+        if name == "" || constructors.node_ids[row] <= 0 ||
+            constructors.node_ids[row] >= constructors.artifact_node_count {
+            return SemanticConstructorTargetIdentities(false, ids);
+        }
         if MapHas(ids, name) { MapSet(ids, name, -1); }
         else { MapSet(ids, Clone(name), constructors.node_ids[row]); }
         row = row + 1;
@@ -25,7 +26,8 @@ func SemanticConstructorTargetIdentitiesFromOwners(ref constructors: SemanticAst
     var enum_ids: HashMap<String, Int> = MapNew();
     row = 0;
     while row < ArrayLength(enums.enum_names) {
-        if enums.node_ids[row] <= 0 || MapHas(enum_ids, enums.enum_names[row]) {
+        if enums.node_ids[row] <= 0 || enums.node_ids[row] >= enums.artifact_node_count ||
+            MapHas(enum_ids, enums.enum_names[row]) {
             return SemanticConstructorTargetIdentities(false, ids);
         }
         MapSet(enum_ids, Clone(enums.enum_names[row]), enums.node_ids[row]);
@@ -52,10 +54,26 @@ func SemanticConstructorTargetIdentitiesFromOwners(ref constructors: SemanticAst
     return SemanticConstructorTargetIdentities(true, ids);
 }
 
-// Zero names a nonconstructor; -1 is invalid/ambiguous evidence.
-func SemanticConstructorTargetSyntaxId(ref identities: SemanticConstructorTargetIdentities,
-    name: String) -> Int {
-    if !identities.valid { return -1; }
-    if !MapHas(identities.ids, name) { return 0; }
-    return MapGet(identities.ids, name);
+// Verify a carried table once at the re-entry boundary, including keys that
+// have no call in this graph. A missing key must not reclassify a constructor.
+func SemanticConstructorTargetIdentitiesMatchOwners(
+    ref targets: SemanticConstructorTargetIdentities,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref enums: SemanticAstEnumFacts
+) -> Bool {
+    let expected: SemanticConstructorTargetIdentities =
+        SemanticConstructorTargetIdentitiesFromOwners(constructors, enums);
+    if !targets.valid || !expected.valid || MapSize(targets.ids) != MapSize(expected.ids) {
+        return false;
+    }
+    let keys: Array<String> = MapKeys(expected.ids);
+    var row: Int = 0;
+    while row < ArrayLength(keys) {
+        let key: String = keys[row];
+        if !MapHas(targets.ids, key) || MapGet(targets.ids, key) != MapGet(expected.ids, key) {
+            return false;
+        }
+        row = row + 1;
+    }
+    return true;
 }

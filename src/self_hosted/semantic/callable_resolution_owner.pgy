@@ -155,6 +155,19 @@ func SemanticCallableIndex(
     return None;
 }
 
+struct SemanticConstructorTargetIdentities {
+    valid: Bool;
+    ids: HashMap<String, Int>;
+}
+
+// Zero names a nonconstructor; -1 is invalid/ambiguous evidence.
+func SemanticConstructorTargetSyntaxId(ref identities: SemanticConstructorTargetIdentities,
+    name: String) -> Int {
+    if !identities.valid { return -1; }
+    if !MapHas(identities.ids, name) { return 0; }
+    return MapGet(identities.ids, name);
+}
+
 // One declared-name array with its exact and '_'-suffix lookups, built once
 // per callable table. SemanticCallableIndex scans the array on every call; a
 // table answers the same question by map lookup. Suffix keys are every
@@ -171,6 +184,7 @@ struct SemanticCallableNameTable {
     generic_rows: HashMap<String, Int>;
     generic_formals: Array<String>;
     generic_parameters: Array<String>;
+    constructor_targets: SemanticConstructorTargetIdentities;
 }
 
 func SemanticCallableNameTableCount(
@@ -229,6 +243,13 @@ func SemanticCallableNameTableFill(
 func SemanticCallableNameTableFromNames(
     ref names: Array<String>
 ) -> SemanticCallableNameTable {
+    let empty_ids: HashMap<String, Int> = MapNew();
+    return SemanticCallableNameTableWithTargets(names, SemanticConstructorTargetIdentities(true, empty_ids));
+}
+
+func SemanticCallableNameTableWithTargets(
+    ref names: Array<String>, targets: SemanticConstructorTargetIdentities
+) -> SemanticCallableNameTable {
     var table_names: Array<String> = [];
     var row: Int = 0;
     while row < ArrayLength(names) {
@@ -244,7 +265,7 @@ func SemanticCallableNameTableFromNames(
     let generic_rows: HashMap<String, Int> = MapNew();
     return SemanticCallableNameTable(table_names, exact_first_rows,
         exact_row_counts, suffix_first_rows, suffix_row_counts,
-        generic_rows, [], []);
+        generic_rows, [], [], targets);
 }
 
 // The stored value for a key, or -1 when no row has it.

@@ -30,7 +30,6 @@ func SemanticExpressionCallTargetDecisionForNode(
     ref graph: SemanticExpressionGraphFacts, signatures: SemanticAstFunctionSignatureFacts,
     ref intents: SemanticAstIntentSignatureFacts,
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
-    ref constructor_targets: SemanticConstructorTargetIdentities,
     require_carried: Bool,
     node_id: Int
 ) -> SemanticExpressionCallTargetDecision {
@@ -136,6 +135,8 @@ func SemanticExpressionCallTargetDecisionForNode(
         let declared_callable: Bool =
             SemanticExpressionDeclaredCallableTargetExists(
                 signatures, intents, canonical_target_name);
+        let constructor_id: Int = SemanticConstructorTargetSyntaxId(
+            function_tables.callables.constructor_targets, canonical_target_name);
         if require_carried && declared_callable {
             let carried_target_syntax_id: Int =
                 graph.arena.identities.call_target_syntax_ids[node_id];
@@ -151,8 +152,8 @@ func SemanticExpressionCallTargetDecisionForNode(
                     SemanticExpressionCallTargetNameNone(), -1, 0);
             }
         } else if require_carried &&
-            (graph.arena.identities.call_target_syntax_ids[node_id] !=
-                SemanticConstructorTargetSyntaxId(constructor_targets, canonical_target_name) ||
+            (constructor_id < 0 || graph.arena.identities.call_target_syntax_ids[node_id] != constructor_id ||
+             (constructor_id > 0 && graph.arena.identities.runtime_call_abi_ids[node_id] != 0) ||
              binding.kind != SemanticExpressionBindingNone() ||
              IsSome(binding_ordinal) || binding.syntax_id != 0) {
             return SemanticExpressionCallTargetDecision(
@@ -216,9 +217,8 @@ func SemanticExpressionGraphCallTargetCaptureFromSignatures(
             captured_graph, -1, "call_target_input"
         );
     }
-    let constructor_targets: SemanticConstructorTargetIdentities =
-        SemanticConstructorTargetIdentitiesFromOwners(constructors, enums);
-    if !constructor_targets.valid {
+    if require_carried && !SemanticConstructorTargetIdentitiesMatchOwners(
+        function_tables.callables.constructor_targets, constructors, enums) {
         captured_graph.ok = false;
         return SemanticExpressionCallTargetCapture(captured_graph, -1, "constructor_target_input");
     }
@@ -273,7 +273,7 @@ func SemanticExpressionGraphCallTargetCaptureFromSignatures(
             let expected: SemanticExpressionCallTargetDecision =
                 SemanticExpressionCallTargetDecisionForNode(
                     captured_graph, signatures, intents, function_tables,
-                    constructor_targets, require_carried, node_id
+                    require_carried, node_id
                 );
             if !expected.ok {
                 valid = false;
