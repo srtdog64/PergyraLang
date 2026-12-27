@@ -216,16 +216,16 @@ func EmitEnumDecl(json: String, json_extent: Int, decl_start: Int, decl_end: Int
         if StringLength(vname) == 0 {
             MirLowerFailClosed(Concat("malformed enum variant name fact: ", enum_name));
         }
-        let pc: String = MirObjectNumberFactAtBounds(
+        let pc: Option<Int> = MirObjectIntFactAtBounds(
             json, json_extent, variant_bounds[0], variant_bounds[1], "param_count"
         );
-        let param_count: Int = ToInt(pc);
-        if param_count < 0 || ToString(param_count) != pc {
+        if !IsSome(pc) || UnwrapOption(pc) < 0 {
             MirLowerFailClosed(Concat(
                 "enum payload count fact is invalid: ",
                 Concat(enum_name, Concat(".", vname))
             ));
         }
+        let param_count: Int = UnwrapOption(pc);
         let param_types: Array<String> = MirObjectArrayStringFactsAtBounds(
             json, json_extent, variant_bounds[0], variant_bounds[1], "param_types"
         );

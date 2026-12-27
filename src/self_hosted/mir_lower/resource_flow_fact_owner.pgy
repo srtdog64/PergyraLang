@@ -29,13 +29,13 @@ func BuildMirResourceFlowFacts(
     var parameter_flags: Array<Int> = [];
     var parameter_indices: Array<Int> = [];
     var names: Array<String> = [];
-    let declared: String = MirObjectNumberFactAtBounds(
+    let declared: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, routine_start, routine_end, "resource_flow_symbol_count");
     let carried: Bool = JsonObjectBoolFieldEqualsWithin(
         json, json_extent, routine_start, routine_end, "flow_state_carried", true);
     var valid: Bool = true;
     var bounds: Array<Int> = [0, 0];
-    if StringLength(declared) == 0 ||
+    if !IsSome(declared) ||
         !MirObjectArrayBoundsAtBounds(
             json, json_extent, routine_start, routine_end,
             "resource_flow_symbols", bounds) {
@@ -45,13 +45,13 @@ func BuildMirResourceFlowFacts(
         var row_bounds: Array<Int> = [0, 0];
         while JsonArrayNextObjectBounds(
             json, json_extent, cursor, bounds[1], row_bounds) {
-            let stable: String = MirObjectNumberFactAtBounds(
+            let stable: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "stable_index");
-            let syntax: String = MirObjectNumberFactAtBounds(
+            let syntax: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "declaration_syntax_id");
-            let kind: String = MirObjectNumberFactAtBounds(
+            let kind: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "symbol_kind");
-            let parameter: String = MirObjectNumberFactAtBounds(
+            let parameter: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "parameter_index");
             let name: String = MirObjectStringFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "name");
@@ -63,23 +63,23 @@ func BuildMirResourceFlowFacts(
                 json, json_extent, row_bounds[0], row_bounds[1], "is_parameter", false) {
                 valid = false;
             }
-            if StringLength(stable) == 0 || StringLength(syntax) == 0 ||
-                StringLength(kind) == 0 || StringLength(parameter) == 0 ||
+            if !IsSome(stable) || !IsSome(syntax) ||
+                !IsSome(kind) || !IsSome(parameter) ||
                 StringLength(name) == 0 {
                 valid = false;
             } else {
-                ArrayPush(stable_indices, ToInt(stable));
-                ArrayPush(declaration_syntax_ids, ToInt(syntax));
-                ArrayPush(symbol_kinds, ToInt(kind));
+                ArrayPush(stable_indices, UnwrapOption(stable));
+                ArrayPush(declaration_syntax_ids, UnwrapOption(syntax));
+                ArrayPush(symbol_kinds, UnwrapOption(kind));
                 ArrayPush(parameter_flags, parameter_flag);
-                ArrayPush(parameter_indices, ToInt(parameter));
+                ArrayPush(parameter_indices, UnwrapOption(parameter));
                 ArrayPush(names, name);
             }
             cursor = row_bounds[1];
         }
     }
-    if StringLength(declared) == 0 ||
-        ToInt(declared) != ArrayLength(stable_indices) ||
+    if !IsSome(declared) ||
+        UnwrapOption(declared) != ArrayLength(stable_indices) ||
         (!carried && ArrayLength(stable_indices) != 0) {
         valid = false;
     }

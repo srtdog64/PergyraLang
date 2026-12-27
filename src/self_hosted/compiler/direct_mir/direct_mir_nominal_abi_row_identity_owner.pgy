@@ -1,29 +1,29 @@
 // Exact length-prefixed ABI receipt identity for persisted parameter projections.
-import "../../mir_lower/abi_layout_fact_owner.pgy";
+import "../../mir/packed_value_owner.pgy";
 
 // A bounded, exact receipt key survives parameter-set projection. Length
 // prefixes retain every field boundary; the content hash alone is not equality.
-func DirectMirAbiRowIdentityText(ref row: MirAbiLayoutRowCapture) -> String {
+func DirectMirAbiRowIdentityKey(ref row: MirAbiLayoutRowCapture) -> String {
     if !row.valid || ArrayLength(row.field_names) != ArrayLength(row.field_offsets) ||
         ArrayLength(row.field_names) != ArrayLength(row.field_sizes) ||
         ArrayLength(row.field_names) != ArrayLength(row.field_aligns) { return ""; }
-    var values: Array<String> = [row.type_name, row.size_text, row.align_text,
-        row.runtime_fn, row.inner_c_type, row.representation_text,
-        row.discriminant, row.primary_tag_text, row.secondary_tag_text,
-        row.niche_none_pattern, ToString(ArrayLength(row.field_names))];
+    var values: Array<String> = [row.type_name, MirPackedNumber(row.size), MirPackedNumber(row.align),
+        row.runtime_fn, row.inner_c_type, MirPackedNumber(row.representation),
+        row.discriminant, MirPackedNumber(row.primary_tag), MirPackedNumber(row.secondary_tag),
+        row.niche_none_pattern, MirPackedNumber(ArrayLength(row.field_names))];
     var field: Int = 0;
     while field < ArrayLength(row.field_names) {
         ArrayPush(values, row.field_names[field]);
-        ArrayPush(values, row.field_offsets[field]);
-        ArrayPush(values, row.field_sizes[field]);
-        ArrayPush(values, row.field_aligns[field]);
+        ArrayPush(values, MirPackedNumber(row.field_offsets[field]));
+        ArrayPush(values, MirPackedNumber(row.field_sizes[field]));
+        ArrayPush(values, MirPackedNumber(row.field_aligns[field]));
         field = field + 1;
     }
     // One join: appending to a growing text copies it for every value.
     var pieces: Array<String> = [];
     var value: Int = 0;
     while value < ArrayLength(values) {
-        ArrayPush(pieces, ToString(StringLength(values[value])));
+        ArrayPush(pieces, MirPackedNumber(StringLength(values[value])));
         ArrayPush(pieces, ":");
         ArrayPush(pieces, values[value]);
         value = value + 1;

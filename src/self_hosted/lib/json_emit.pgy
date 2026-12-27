@@ -89,6 +89,11 @@ func JsonStringLiteralRequiresEscape(value: String, value_extent: Int, length: I
     return false;
 }
 
+// Both destinations use this bound before computing length * 4 + 8.
+func JsonStringLiteralLengthReady(length: Int) -> Bool {
+    return length >= 0 && length <= 536870909;
+}
+
 // FileWrite is synchronous on both native backends.  Keep the escaped and
 // quoted transient bytes in one call-local pool and release them only after
 // the write returns; production artifact writers must not retain the result.
@@ -97,7 +102,7 @@ func JsonStringLiteralWriteFile(
     value: String
 ) -> Bool {
     let value_length: Int = StringLength(value);
-    if value_length < 0 || value_length > 536870909 { return false; }
+    if !JsonStringLiteralLengthReady(value_length) { return false; }
     if !JsonStringLiteralRequiresEscape(value, value_length, value_length) {
         CompilerArtifactWrite(output, "\"");
         CompilerArtifactWrite(output, value);
@@ -178,20 +183,3 @@ func JsonEmitFieldBool(key: String, value: Bool) -> String {
     }
     return JsonEmitFieldRaw(key, raw);
 }
-
-// Pure retained output. Each element is copied before any producer lifetime
-// ends; the final StringJoin copies again before this buffer is retired.
-func JsonProjectionAppend(inout fragments: Array<String>, value: String) -> Void {
-    ArrayPushOwnedString(fragments, value);
-}
-
-func JsonStringLiteralAppend(inout fragments: Array<String>, value: String) -> Bool {
-    let length: Int = StringLength(value);
-    if length < 0 || length > 536870909 { return false; }
-    let transient: Allocator = AllocatorPool(length * 4 + 8);
-    let literal: String = JsonStringLiteralWithAllocator(value, transient);
-    ArrayPushOwnedString(fragments, literal);
-    AllocatorDestroy(transient);
-    return true;
-}
-

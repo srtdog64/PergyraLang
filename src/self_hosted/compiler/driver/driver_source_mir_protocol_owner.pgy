@@ -8,6 +8,9 @@ enum DriverSourceMirRequest {
     SourceMirReuseVerified,
     SourceMirPressureObserved,
     SourceMirJsonDiagnostic,
+    SourceMirBinary,
+    SourceMirBinaryReuse,
+    SourceMirBinaryPressure,
 }
 
 tobject DriverSourceMirPayloadReceipt {
@@ -56,6 +59,18 @@ func DriverSourceMirExecutionOutcomeSchema() -> String {
     return "pgy.driver-source-mir-execution-outcome.v1";
 }
 
+func DriverSourceMirRequestIsBinary(request: DriverSourceMirRequest) -> Bool {
+    match request {
+        case SourceMirBinary: return true;
+        case SourceMirBinaryReuse: return true;
+        case SourceMirBinaryPressure: return true;
+        case SourceMirVerified: return false;
+        case SourceMirReuseVerified: return false;
+        case SourceMirPressureObserved: return false;
+        case SourceMirJsonDiagnostic: return false;
+    }
+}
+
 func DriverSourceMirRequestMode(
     request: DriverSourceMirRequest
 ) -> String {
@@ -63,6 +78,9 @@ func DriverSourceMirRequestMode(
         case SourceMirVerified: return "verified";
         case SourceMirReuseVerified: return "reuse-verified";
         case SourceMirPressureObserved: return "pressure-observed";
+        case SourceMirBinary: return "binary";
+        case SourceMirBinaryReuse: return "binary-reuse";
+        case SourceMirBinaryPressure: return "binary-pressure";
         case SourceMirJsonDiagnostic: return "json-diagnostic";
     }
 }
@@ -74,6 +92,9 @@ func DriverSourceMirRequestObservesPressure(
         case SourceMirVerified: return false;
         case SourceMirReuseVerified: return false;
         case SourceMirPressureObserved: return true;
+        case SourceMirBinary: return false;
+        case SourceMirBinaryReuse: return false;
+        case SourceMirBinaryPressure: return true;
         case SourceMirJsonDiagnostic: return false;
     }
 }
@@ -85,6 +106,9 @@ func DriverSourceMirRequestVerifiesReuse(
         case SourceMirVerified: return false;
         case SourceMirReuseVerified: return true;
         case SourceMirPressureObserved: return false;
+        case SourceMirBinary: return false;
+        case SourceMirBinaryReuse: return true;
+        case SourceMirBinaryPressure: return false;
         case SourceMirJsonDiagnostic: return false;
     }
 }
@@ -96,6 +120,9 @@ func DriverSourceMirRequestEmitsJsonDiagnostic(
         case SourceMirVerified: return false;
         case SourceMirReuseVerified: return false;
         case SourceMirPressureObserved: return false;
+        case SourceMirBinary: return false;
+        case SourceMirBinaryReuse: return false;
+        case SourceMirBinaryPressure: return false;
         case SourceMirJsonDiagnostic: return true;
     }
 }

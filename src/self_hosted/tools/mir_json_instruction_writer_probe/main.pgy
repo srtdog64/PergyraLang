@@ -2,7 +2,7 @@
 // The String and file projections consume the exact same verified facts so
 // producer nondeterminism cannot hide a wire-order or escaping difference.
 
-import "../../compiler/driver/driver_rung2_owner.pgy";
+import "../../compiler/driver/driver_source_verified_projection_owner.pgy";
 
 func MirJsonInstructionWriterInvalidFacts(
     facts: SelfMirProgramFacts
@@ -77,6 +77,22 @@ func Main() -> Void with caps env, io_read, io_write {
     }
     if ReadFile(args[3]) != "writer-preopen-sentinel" {
         Die("invalid MIR facts opened or truncated the output artifact");
+    }
+    // Enter the row writer after validation to test a late failure.
+    // Routine and block framing has already reached the result builder
+    // when the first instruction fails its index check.
+    if ArrayLength(invalid.cfg.instructions.ids) > 1 {
+        var broken: SelfMirProgramFacts = invalid;
+        var cfg: SelfMirCfgRows = broken.cfg;
+        var rows: SelfMirInstructionRows = cfg.instructions;
+        let missing: Array<Int> = [];
+        rows.ids = missing;
+        cfg.instructions = rows;
+        broken.cfg = cfg;
+        let backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
+        if IsSome(SelfMirProgramJsonRowsWriteMemory(broken, backing)) {
+            Die("MIR writer returned a prefix after an instruction refusal");
+        }
     }
     Log("mir-json-instruction-writer-byte-probe-ok");
 }

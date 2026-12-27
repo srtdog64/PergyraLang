@@ -8,6 +8,7 @@ import "../../mir/artifact_transaction_owner.pgy";
 enum DriverRung2DirectMirRequest {
     DirectMirC,
     DirectMirLlvm,
+    DirectMirBinaryC, DirectMirBinaryLlvm,
 }
 
 enum DriverRung2MirCRequest {
@@ -56,10 +57,21 @@ func DriverRung2EmissionArtifactReadyForTarget(
             target_projection.target_capability_fingerprint;
 }
 
+func DriverRung2DirectMirRequestIsBinary(request: DriverRung2DirectMirRequest) -> Bool {
+    match request {
+        case DirectMirBinaryC: return true;
+        case DirectMirBinaryLlvm: return true;
+        case DirectMirC: return false;
+        case DirectMirLlvm: return false;
+    }
+}
+
 func DriverRung2DirectMirRequestProjection(
     request: DriverRung2DirectMirRequest
 ) -> String {
     match request {
+        case DirectMirBinaryC: return CompilerTargetCpuCProjection();
+        case DirectMirBinaryLlvm: return CompilerTargetCpuLlvmProjection();
         case DirectMirC: return CompilerTargetCpuCProjection();
         case DirectMirLlvm: return CompilerTargetCpuLlvmProjection();
     }

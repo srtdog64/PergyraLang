@@ -204,7 +204,9 @@ PgyRuntimeIoStringResult pgy_try_read_file_result(const char *path)
             PGY_RUNTIME_IO_STATUS_ALLOC_FAILED, "io-boundary", "read-file"));
     }
     size_t read_len = fread(buf, 1, (size_t)len, fp);
-    if (read_len != (size_t)len) {
+    /* A String has no embedded NUL. Never accept a file prefix as the
+       whole input when a consumer checks its framed byte extent. */
+    if (read_len != (size_t)len || memchr(buf, 0, read_len) != NULL) {
         fclose(fp);
         free(resolved);
         free(buf);

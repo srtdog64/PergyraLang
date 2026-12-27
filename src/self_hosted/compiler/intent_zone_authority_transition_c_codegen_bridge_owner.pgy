@@ -41,10 +41,8 @@ func CodegenIntentZoneAuthorityTransitionsFromMirOrDie(
         let canonical_id: Int = ToInt(canonical_text);
         if routines.kinds[routine] != "intent" ||
             routines.names[routine] != source.intent_names[row] ||
-            ToInt(routines.source_syntax_ids[routine]) !=
+            routines.source_syntax_ids[routine] !=
                 source.routine_source_syntax_ids[row] ||
-            ToString(source.routine_source_syntax_ids[row]) !=
-                routines.source_syntax_ids[routine] ||
             canonical_id <= 0 || ToString(canonical_id) != canonical_text {
             Die("MIR Intent Zone authority transition identity is stale");
         }

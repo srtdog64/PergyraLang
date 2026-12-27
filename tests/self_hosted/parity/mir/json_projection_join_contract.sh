@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The shared output sink depends on the existing StringJoin copy contract.
+# Preserve the StringJoin copy contract independently of the memory writer.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"

@@ -176,7 +176,7 @@ func MirRoutineInstructionScalarCaptureWithin(
             return InvalidMirRoutineInstructionScalarCapture();
         }
         let key_end: Int = UnwrapOption(key_end_opt);
-        let raw_key_length: Int = key_end - i - 2;
+        let raw_key_length: Int = MirPackedFieldLength(json, json_extent, i, key_end);
         var key_has_escape: Bool = false;
         var key_row: Int = i + 1;
         while key_row < key_end - 1 {
@@ -281,8 +281,7 @@ func MirRoutineInstructionScalarCaptureWithin(
                 if decoded_end[0] != value_end {
                     return InvalidMirRoutineInstructionScalarCapture();
                 }
-            } else if !(i + 4 == value_end &&
-                StringWindowSubEquals(json, json_extent, value_end, i, 4, "null")) {
+            } else if !(MirMemberScalarEquals(json, json_extent, i, value_end, "null")) {
                 return InvalidMirRoutineInstructionScalarCapture();
             }
             if is_name { name = value; name_seen = true; }
@@ -315,9 +314,7 @@ func MirRoutineInstructionScalarCaptureWithin(
                     );
                     abi_type_value_ready = decoded_end[0] == value_end;
                     if !abi_type_value_ready { abi_type_name = ""; }
-                } else if i + 4 == value_end && StringWindowSubEquals(
-                    json, json_extent, value_end, i, 4, "null"
-                ) {
+                } else if MirMemberScalarEquals(json, json_extent, i, value_end, "null") {
                     abi_type_value_ready = true;
                 }
             }

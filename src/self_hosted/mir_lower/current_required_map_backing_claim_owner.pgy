@@ -5,14 +5,14 @@ import "../mir/required_map_backing_wire_schema_owner.pgy";
 import "../lib/string_window_within.pgy";
 
 func MirCurrentBackingWireNumber(ref table: JsonObjectFactTable, key: String, expected: Int) -> Bool {
-    let token: Option<String> = JsonObjectFactNumberFieldOpt(table, key);
-    return IsSome(token) && UnwrapOption(token) == ToString(expected);
+    let token: Option<Int> = MirMemberIntField(table, key);
+    return IsSome(token) && UnwrapOption(token) == expected;
 }
 
 func MirCurrentBackingWireOwnerMatches(ref routines: MirProgramRoutineIndex, ref row: SelfMirRequiredMapBackingRow) -> Bool {
     var routine_row: Int = -1; var i: Int = 0;
     while i < MirProgramRoutineIndexCount(routines) {
-        if routines.source_syntax_ids[i] == ToString(row.routine_id) {
+        if routines.source_syntax_ids[i] == row.routine_id {
             if routine_row >= 0 { return false; }
             routine_row = i;
         }

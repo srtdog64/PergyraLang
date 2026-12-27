@@ -22,6 +22,9 @@ struct MirDocumentFactIndex {
 }
 
 func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
+    return MirDocumentHeaderWithin(json, StringLength(json));
+}
+func MirDocumentHeaderWithin(json: String, limit: Int) -> MirDocumentFactIndex {
     var root: JsonObjectFactTable = EmptyJsonObjectFactTable();
     var declarations: JsonArrayObjectFactTable =
         EmptyJsonArrayObjectFactTable();
@@ -49,8 +52,8 @@ func BuildMirDocumentFactIndex(json: String) -> MirDocumentFactIndex {
         let code: Int = JsonCharCodeAt(json, n, n, cursor);
         if code == JsonAsciiCode("}") {
             let document_end: Int = cursor + 1;
-            if after_comma ||
-                JsonSkipWhitespaceWithin(json, n, document_end, n) != n {
+            if after_comma || document_end > limit || limit > n ||
+                JsonSkipWhitespaceWithin(json, n, document_end, limit) != limit {
                 break;
             }
             root = JsonObjectFactTable(true, json, n, 0, document_end);
@@ -180,17 +183,23 @@ func MirObjectStringFactAtBounds(
     return UnwrapOption(value);
 }
 
-func MirObjectNumberFactAtBounds(
-    json: String, json_extent: Int,
-    start: Int,
-    end: Int,
-    field: String
-) -> String {
-    let value: Option<String> = JsonObjectNumberFieldOptWithin(
-        json, json_extent, start, end, field
-    );
-    if !IsSome(value) { return ""; }
-    return UnwrapOption(value);
+func MirObjectIntFactAtBounds(
+    json: String, json_extent: Int, start: Int, end: Int, field: String
+) -> Option<Int> {
+    var bounds: Array<Int> = [0, 0];
+    if !JsonObjectFieldValueBoundsWithin(json, json_extent, start, end, field, bounds) {
+        return None;
+    }
+    return MirMemberInt(json, json_extent, bounds[0], bounds[1]);
+}
+
+func MirObjectUniqueIntFactAtBounds(
+    json: String, json_extent: Int, start: Int, end: Int, field: String
+) -> Option<Int> {
+    if MirObjectFieldOccurrenceCountAtBounds(json, json_extent, start, end, field) != 1 {
+        return None;
+    }
+    return MirObjectIntFactAtBounds(json, json_extent, start, end, field);
 }
 
 func MirObjectFieldValueBoundsAtBounds(
@@ -274,21 +283,6 @@ func MirObjectUniqueStringFactAtBounds(
     return JsonObjectStringFieldOptWithin(json, json_extent, start, end, field);
 }
 
-func MirObjectUniqueNumberFactAtBounds(
-    json: String, json_extent: Int, start: Int, end: Int, field: String
-) -> Option<String> {
-    if MirObjectFieldOccurrenceCountAtBounds(
-        json, json_extent, start, end, field
-    ) != 1 {
-        return None;
-    }
-    let value: String = MirObjectNumberFactAtBounds(
-        json, json_extent, start, end, field
-    );
-    if value == "" { return None; }
-    return Some(value);
-}
-
 func MirDocumentSchemaEquals(json: String, expected: String) -> Bool {
     return JsonDocumentFactStringFieldEquals(json, "schema", expected);
 }
@@ -303,18 +297,6 @@ func MirObjectStringFact(json: String, start: Int, end: Int, field: String) -> S
 
 func MirObjectStringFactOpt(json: String, start: Int, end: Int, field: String) -> Option<String> {
     return JsonObjectStringFieldOpt(json, MirFactObjectStart(json, start), end, field);
-}
-
-func MirObjectNumberFact(json: String, start: Int, end: Int, field: String) -> String {
-    let value: Option<String> = MirObjectNumberFactOpt(json, start, end, field);
-    if !IsSome(value) {
-        return "";
-    }
-    return UnwrapOption(value);
-}
-
-func MirObjectNumberFactOpt(json: String, start: Int, end: Int, field: String) -> Option<String> {
-    return JsonObjectNumberFieldOpt(json, MirFactObjectStart(json, start), end, field);
 }
 
 func MirObjectEnd(json: String, start: Int, limit: Int) -> Option<Int> {
@@ -447,4 +429,12 @@ func MirRoutineObjectBoundsAt(json: String, row: Int, inout bounds: Array<Int>) 
     bounds[0] = row_fact.start;
     bounds[1] = row_fact.end;
     return true;
+}
+
+func MirProgramDeclarationIndexCursorAtEnd(
+    json: String, json_extent: Int, cursor: Int, array_end: Int
+) -> Bool {
+    let i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
+    return i >= 0 && i + 1 == array_end &&
+        JsonCharCodeAt(json, json_extent, array_end, i) == JsonAsciiCode("]");
 }

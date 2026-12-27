@@ -54,7 +54,7 @@ func MirCollectionOwnershipParameterType(
     var matched: Int = 0;
     var found_type: String = "";
     while JsonArrayNextObjectBounds(json, json_extent, cursor, bounds[1], row_bounds) {
-        let source_id: String = MirObjectNumberFactAtBounds(
+        let source_id: Option<Int> = MirObjectIntFactAtBounds(
             json, json_extent, row_bounds[0], row_bounds[1], "source_syntax_id");
         let type_name: String = MirObjectStringFactAtBounds(
             json, json_extent, row_bounds[0], row_bounds[1], "type");
@@ -62,11 +62,11 @@ func MirCollectionOwnershipParameterType(
                 json, json_extent, row_bounds[0], row_bounds[1], "source_syntax_id") != 1 ||
             MirObjectFieldOccurrenceCountAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "type") != 1 ||
-            source_id == "" || ToString(ToInt(source_id)) != source_id ||
-            ToInt(source_id) <= 0 || type_name == "" {
+            !IsSome(source_id) ||
+            UnwrapOption(source_id) <= 0 || type_name == "" {
             return "";
         }
-        if ToInt(source_id) == binding_syntax_id {
+        if UnwrapOption(source_id) == binding_syntax_id {
             matched = matched + 1;
             found_type = type_name;
         }
@@ -261,8 +261,7 @@ func MirCollectionOwnershipCallResultSourceReady(
     var matched: Int = 0;
     var routine: Int = 0;
     while routine < ArrayLength(routines.source_syntax_ids) {
-        if routines.source_syntax_ids[routine] ==
-                ToString(origin_syntax_id) {
+        if routines.source_syntax_ids[routine] == origin_syntax_id {
             if routine >= ArrayLength(routines.starts) ||
                 routine >= ArrayLength(routines.ends) ||
                 MirObjectStringFactAtBounds(
@@ -360,7 +359,7 @@ func BuildMirCollectionOwnershipFacts(
     json: String, json_extent: Int,
     routine_start: Int,
     routine_end: Int,
-    routine_syntax_id: String,
+    routine_syntax_id: Int,
     ref local_names: Array<String>,
     ref local_types: Array<String>,
     ref local_binding_syntax_ids: Array<Int>
@@ -376,7 +375,7 @@ func BuildMirCollectionOwnershipFacts(
         BuildMirCollectionOwnershipBindingMoveFacts(
             routines, routine_row, local_names,
             local_binding_syntax_ids);
-    var valid: Bool = StringLength(routine_syntax_id) > 0 &&
+    var valid: Bool = routine_syntax_id > 0 &&
         ArrayLength(local_types) == ArrayLength(local_binding_syntax_ids) &&
         binding_moves.valid;
     var stage: String = "ok";
@@ -387,16 +386,15 @@ func BuildMirCollectionOwnershipFacts(
     if routine_end > routine_start { member_row = routine_row; }
     let routine_members: MirProgramSealedMembers =
         MirProgramRoutineMembers(routines, member_row, routine_fields);
-    let declared_count: String = MirProgramSealedMemberNumber(
+    let declared_count: Option<Int> = MirProgramSealedMemberInt(
         routines, routine_members, routine_fields, "collection_ownership_fact_count");
     var bounds: Array<Int> = [0, 0];
     if MirProgramSealedMemberCount(routine_members, routine_fields,
             "collection_ownership_fact_count") != 1 ||
         MirProgramSealedMemberCount(routine_members, routine_fields,
             "collection_ownership_facts") != 1 ||
-        declared_count == "" ||
-        ToString(ToInt(declared_count)) != declared_count ||
-        ToInt(declared_count) < 0 ||
+        !IsSome(declared_count) ||
+        UnwrapOption(declared_count) < 0 ||
         !MirProgramSealedMemberArrayBounds(routines, routine_members,
             routine_fields, "collection_ownership_facts", bounds) {
         valid = false;
@@ -407,13 +405,13 @@ func BuildMirCollectionOwnershipFacts(
         while JsonArrayNextObjectBounds(
             json, json_extent, cursor, bounds[1], row_bounds
         ) {
-            let function_id: String = MirObjectNumberFactAtBounds(
+            let function_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "function_syntax_id");
-            let binding_id: String = MirObjectNumberFactAtBounds(
+            let binding_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "binding_syntax_id");
-            let origin_id: String = MirObjectNumberFactAtBounds(
+            let origin_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "origin_syntax_id");
-            let source_id: String = MirObjectNumberFactAtBounds(
+            let source_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1],
                 "source_binding_syntax_id");
             let ownership: String = MirObjectStringFactAtBounds(
@@ -435,24 +433,20 @@ func BuildMirCollectionOwnershipFacts(
                 ) != 1 { exact_fields = false; }
                 field = field + 1;
             }
-            let numeric: Bool = function_id != "" && binding_id != "" &&
-                origin_id != "" && source_id != "" &&
-                ToString(ToInt(function_id)) == function_id &&
-                ToString(ToInt(binding_id)) == binding_id &&
-                ToString(ToInt(origin_id)) == origin_id &&
-                ToString(ToInt(source_id)) == source_id;
+            let numeric: Bool = IsSome(function_id) && IsSome(binding_id) &&
+                IsSome(origin_id) && IsSome(source_id);
             var local_row: Int = -1;
             var source_row: Int = -1;
             var source_fact_row: Int = -1;
             if numeric {
                 local_row = MirCollectionOwnershipLocalRow(
-                    local_binding_syntax_ids, ToInt(binding_id));
-                if ToInt(source_id) > 0 {
+                    local_binding_syntax_ids, UnwrapOption(binding_id));
+                if UnwrapOption(source_id) > 0 {
                     source_row = MirCollectionOwnershipLocalRow(
-                        local_binding_syntax_ids, ToInt(source_id));
+                        local_binding_syntax_ids, UnwrapOption(source_id));
                     var source_candidate: Int = 0;
                     while source_candidate < ArrayLength(binding_ids) {
-                        if binding_ids[source_candidate] == ToInt(source_id) {
+                        if binding_ids[source_candidate] == UnwrapOption(source_id) {
                             source_fact_row = source_candidate;
                         }
                         source_candidate = source_candidate + 1;
@@ -467,62 +461,61 @@ func BuildMirCollectionOwnershipFacts(
                 (((origin == "unknown" || origin == "borrowed-literal" ||
                    origin == "map-keys" || origin == "clone" ||
                    origin == "owned-literal") &&
-                    source_id == "0") ||
-                (origin == "empty-literal" && source_id == "0" &&
-                    numeric &&
+                    numeric && UnwrapOption(source_id) == 0) ||
+                (origin == "empty-literal" && numeric && UnwrapOption(source_id) == 0 &&
                     MirCollectionOwnershipEmptyLiteralReceipt(
-                        routines, routine_row, ToInt(binding_id))) ||
+                        routines, routine_row, UnwrapOption(binding_id))) ||
                 (origin == "member-move" && numeric &&
-                    ToInt(source_id) > 0 &&
-                    ToInt(source_id) != ToInt(binding_id) &&
+                    UnwrapOption(source_id) > 0 &&
+                    UnwrapOption(source_id) != UnwrapOption(binding_id) &&
                     MirCollectionOwnershipMemberSourceReady(
                         routines, binding_moves, routine_row,
                         routine_start, routine_end,
                         local_names, local_types, local_binding_syntax_ids,
-                        ToInt(binding_id), ToInt(source_id),
-                        ToInt(origin_id))) ||
-                (origin == "call-result" && numeric && source_id == "0" &&
+                        UnwrapOption(binding_id), UnwrapOption(source_id),
+                        UnwrapOption(origin_id))) ||
+                (origin == "call-result" && numeric && UnwrapOption(source_id) == 0 &&
                     MirCollectionOwnershipCallResultSourceReady(
-                        routines, ToInt(origin_id)) &&
+                        routines, UnwrapOption(origin_id)) &&
                     (ownership == "unknown" ||
                      MirCollectionOwnedResultSourceReady(
-                        routines, ToInt(origin_id)))) ||
+                        routines, UnwrapOption(origin_id)))) ||
                 ((origin == "formal-string-transfer" ||
                   origin == "local-string-transfer") && numeric &&
-                    ToInt(source_id) > 0 &&
-                    ToInt(source_id) != ToInt(binding_id) &&
-                    ToInt(source_id) == ToInt(origin_id)) ||
+                    UnwrapOption(source_id) > 0 &&
+                    UnwrapOption(source_id) != UnwrapOption(binding_id) &&
+                    UnwrapOption(source_id) == UnwrapOption(origin_id)) ||
                 (origin == "binding" && numeric &&
-                    ToInt(source_id) > 0 &&
-                    ToInt(source_id) != ToInt(binding_id) &&
+                    UnwrapOption(source_id) > 0 &&
+                    UnwrapOption(source_id) != UnwrapOption(binding_id) &&
                     source_row >= 0 &&
                     local_types[source_row] == "Array<String>" &&
                     source_fact_row >= 0 &&
                     ownerships[source_fact_row] == ownership &&
                     dispositions[source_fact_row] == "retired" &&
                     MirCollectionOwnershipBindingMoveSourceReady(
-                        binding_moves, ToInt(binding_id), ToInt(source_id))));
+                        binding_moves, UnwrapOption(binding_id), UnwrapOption(source_id))));
             var duplicate: Bool = false;
             var prior: Int = 0;
             while numeric && prior < ArrayLength(binding_ids) {
-                if function_ids[prior] == ToInt(function_id) &&
-                    binding_ids[prior] == ToInt(binding_id) {
+                if function_ids[prior] == UnwrapOption(function_id) &&
+                    binding_ids[prior] == UnwrapOption(binding_id) {
                     duplicate = true;
                 }
                 prior = prior + 1;
             }
-            if !exact_fields || !numeric || function_id != routine_syntax_id ||
-                ToInt(binding_id) <= 0 || ToInt(origin_id) <= 0 ||
-                ToInt(source_id) < 0 || local_row < 0 ||
+            if !exact_fields || !numeric || UnwrapOption(function_id) != routine_syntax_id ||
+                UnwrapOption(binding_id) <= 0 || UnwrapOption(origin_id) <= 0 ||
+                UnwrapOption(source_id) < 0 || local_row < 0 ||
                 local_types[local_row] != "Array<String>" ||
                 !origin_consistent || duplicate {
                 valid = false;
                 stage = "collection_ownership_row";
             } else {
-                ArrayPush(function_ids, ToInt(function_id));
-                ArrayPush(binding_ids, ToInt(binding_id));
-                ArrayPush(origin_ids, ToInt(origin_id));
-                ArrayPush(source_ids, ToInt(source_id));
+                ArrayPush(function_ids, UnwrapOption(function_id));
+                ArrayPush(binding_ids, UnwrapOption(binding_id));
+                ArrayPush(origin_ids, UnwrapOption(origin_id));
+                ArrayPush(source_ids, UnwrapOption(source_id));
                 ArrayPush(ownerships, ownership);
                 ArrayPush(dispositions, disposition);
                 ArrayPush(origins, origin);
@@ -552,8 +545,8 @@ func BuildMirCollectionOwnershipFacts(
         }
         retired_row = retired_row + 1;
     }
-    if valid && (declared_count == "" ||
-        ToInt(declared_count) != ArrayLength(binding_ids)) {
+    if valid && (!IsSome(declared_count) ||
+        UnwrapOption(declared_count) != ArrayLength(binding_ids)) {
         valid = false;
         stage = "collection_ownership_count";
     }

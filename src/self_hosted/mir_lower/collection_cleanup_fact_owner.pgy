@@ -79,7 +79,7 @@ func MirCollectionCleanupDefinitionReady(
                     routines, global_row, def_fields);
                 var identity_ready: Bool = true;
                 if scalar_type != "" {
-                    let binding_text: String = MirProgramSealedMemberNumber(
+                    let binding: Option<Int> = MirProgramSealedMemberInt(
                         routines, members, def_fields, "binding_syntax_id");
                     let expression: MirProgramInstructionExpressionFact =
                         MirProgramInstructionExpressionIndexAt(
@@ -91,7 +91,7 @@ func MirCollectionCleanupDefinitionReady(
                         MirExpressionGraphSequenceAppend(MirExpressionGraphSequenceEmpty(), graph);
                     var root: Int = 0 - 1;
                     if ArrayLength(sequence.roots) == 1 { root = sequence.roots[0]; }
-                    identity_ready = binding_text == ToString(binding_syntax_id) &&
+                    identity_ready = IsSome(binding) && UnwrapOption(binding) == binding_syntax_id &&
                         MirProgramSealedMemberCount(members, def_fields,
                             "binding_syntax_id") == 1 &&
                         MirProgramSealedMemberString(routines, members, def_fields,
@@ -173,40 +173,24 @@ func BuildMirCollectionCleanupFacts(
                     cleanup = JsonObjectFactTableFromBounds(routines.source_json,
                         routines.source_json_extent, cleanup_bounds[0], cleanup_bounds[1]);
                 }
-                let binding_text: String = MirObjectNumberFactAtBounds(
-                    routines.source_json, routines.source_json_extent,
-                    cleanup.start, cleanup.end, "binding_syntax_id");
-                let kind_text: String = MirObjectNumberFactAtBounds(
-                    routines.source_json, routines.source_json_extent,
-                    cleanup.start, cleanup.end, "kind");
+                let binding_value: Option<Int> = MirMemberIntField(cleanup, "binding_syntax_id");
+                let kind_value: Option<Int> = MirMemberIntField(cleanup, "kind");
                 var target_bounds: Array<Int> = [0, 0];
-                var target: Int = 0 - 2;
+                var target: Int = -2;
                 if JsonObjectFactValueBounds(cleanup, "target", target_bounds) {
-                    let target_kind: String = JsonValueKindAt(
-                        routines.source_json, routines.source_json_extent,
-                        target_bounds[0], target_bounds[1]);
-                    let target_text: String = JsonScalarToken(
-                        routines.source_json, routines.source_json_extent,
-                        target_bounds[0], target_bounds[1]);
-                    if target_kind == "null" && target_text == "null" {
-                        target = 0 - 1;
-                    } else if target_kind == "number" &&
-                        target_text != "" &&
-                        ToString(ToInt(target_text)) == target_text &&
-                        ToInt(target_text) >= 0 {
-                        target = ToInt(target_text);
+                    if MirMemberScalarEquals(routines.source_json, routines.source_json_extent,
+                        target_bounds[0], target_bounds[1], "null") {
+                        target = -1;
+                    } else {
+                        let value: Option<Int> = MirMemberInt(routines.source_json, routines.source_json_extent,
+                            target_bounds[0], target_bounds[1]);
+                        if IsSome(value) && UnwrapOption(value) >= 0 { target = UnwrapOption(value); }
                     }
                 }
                 var binding: Int = 0;
                 var cleanup_kind: Int = 0;
-                if binding_text != "" &&
-                    ToString(ToInt(binding_text)) == binding_text {
-                    binding = ToInt(binding_text);
-                }
-                if kind_text != "" &&
-                    ToString(ToInt(kind_text)) == kind_text {
-                    cleanup_kind = ToInt(kind_text);
-                }
+                if IsSome(binding_value) { binding = UnwrapOption(binding_value); }
+                if IsSome(kind_value) { cleanup_kind = UnwrapOption(kind_value); }
                 let uses: Array<String> = MirProgramSealedMemberStrings(
                     routines, members, instruction_fields, "uses");
                 let local_row: Int = MirCollectionOwnershipLocalRow(
@@ -348,7 +332,7 @@ func BuildMirCollectionCleanupFacts(
     var birth_check: Int = 0; var birth_count: Int = 0;
     while birth_check < ArrayLength(routines.map_storage_births.row_starts) {
         if routines.map_storage_births.routine_ids[birth_check] ==
-            ToInt(routines.source_syntax_ids[routine_row]) { birth_count = birth_count+1; }
+            routines.source_syntax_ids[routine_row] { birth_count = birth_count+1; }
         birth_check = birth_check+1;
     }
     if birth_count != ArrayLength(birth_rows) { valid = false; }

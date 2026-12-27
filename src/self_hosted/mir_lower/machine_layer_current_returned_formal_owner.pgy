@@ -52,7 +52,7 @@ func DirectMirReturnedFormalCurrentWireKind(ref table: JsonObjectFactTable, fiel
 func DirectMirReturnedFormalCurrentWireGlobal(ref index: MirProgramRoutineIndex,
     routine: Int, ref row: SelfMirReturnedFormalOriginRow) -> Int {
     if !MirProgramRoutineIndexRowReady(index, routine) ||
-        index.source_syntax_ids[routine] != ToString(row.routine_id) ||
+        index.source_syntax_ids[routine] != row.routine_id ||
         index.routine_block_counts[routine] != 1 { return -1; }
     let routine_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(index.source_json,
         index.source_json_extent, index.starts[routine], index.ends[routine]);

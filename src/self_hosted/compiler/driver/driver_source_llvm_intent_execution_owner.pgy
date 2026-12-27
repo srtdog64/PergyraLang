@@ -3,6 +3,7 @@
 // result so the installed bootstrap lane does not invent a fixed step lifecycle.
 
 import "driver_source_mir_execution_owner.pgy";
+import "driver_source_mir_index_owner.pgy";
 import "driver_rung2_execution_owner.pgy";
 import "driver_source_llvm_projection_publication_owner.pgy";
 
@@ -37,51 +38,39 @@ subject DriverSourceLlvmIntentExecution {
             );
             return false;
         }
-        var returned_formal: DirectMirReturnedFormalCurrentPayload = DirectMirReturnedFormalCurrentPayloadEmpty();
-        var current_backing: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
-        var current_boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
-        let source_admission: DriverSourceMirPayloadAdmission =
-            DriverSourceMirProducePayloadAdmittedWithBacking(
-                source_execution.identity,
-                source_execution.topology_identity,
-                source_path, machine_declaration, source_request, current_backing, returned_formal,current_boundary,true
-            );
-        match source_admission {
-            case DriverSourceMirPayloadDenied(rejection):
+        let diagnostic: String = DriverSourceMirRequestDiagnostic(source_execution.identity,
+            source_execution.topology_identity, source_path, source_request);
+        if diagnostic != "" {
+            self.outcome = Some(DriverSourceLlvmSourceRejectedOutcome(DriverSourceMirExecutionRejection(
+                DriverSourceMirExecutionOutcomeSchema(), DriverSourceMirRequestMode(source_request),
+                source_path, diagnostic)));
+            return false;
+        }
+        let projection: DriverRung2MirProjection = DriverSourceMirProjectionFromAdmittedRequest(
+            source_path, machine_declaration, source_request, true);
+        let admitted: MirMachineLayerAdmittedJsonInput = DriverSourceMirAdmitProjection(projection, machine_declaration);
+        let publication: DriverLlvmPayloadPublicationOutcome = DriverRung2PublishAdmittedLlvmArtifact(
+            direct_execution.identity, admitted, output_path);
+        match publication {
+            case DriverLlvmPayloadPublished(receipt):
                 self.outcome = Some(
-                    DriverSourceLlvmSourceRejectedOutcome(
-                        rejection
+                    DriverSourceLlvmPublishedOutcome(
+                        receipt
+                    )
+                );
+                return true;
+            case DriverLlvmPayloadPublicationRejected(failure):
+                self.outcome = Some(
+                    DriverSourceLlvmProjectionRejectedOutcome(
+                        failure
                     )
                 );
                 return false;
-            case DriverSourceMirPayloadAdmitted(source_receipt):
-                let publication: DriverLlvmPayloadPublicationOutcome =
-                    DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
-                        direct_execution.identity, source_receipt,
-                        source_path, output_path, machine_declaration,
-                        source_request, current_backing, returned_formal,current_boundary
-                    );
-                match publication {
-                    case DriverLlvmPayloadPublished(receipt):
-                        self.outcome = Some(
-                            DriverSourceLlvmPublishedOutcome(
-                                receipt
-                            )
-                        );
-                        return true;
-                    case DriverLlvmPayloadPublicationRejected(failure):
-                        self.outcome = Some(
-                            DriverSourceLlvmProjectionRejectedOutcome(
-                                failure
-                            )
-                        );
-                        return false;
-                    case DriverLlvmPayloadRouteRefused(refusal):
-                        self.outcome = Some(
-                            DriverSourceLlvmRouteRefusedOutcome(refusal)
-                        );
-                        return false;
-                }
+            case DriverLlvmPayloadRouteRefused(refusal):
+                self.outcome = Some(
+                    DriverSourceLlvmRouteRefusedOutcome(refusal)
+                );
+                return false;
         }
     }
 }

@@ -36,3 +36,9 @@ concurrent edits and was not the input.
    driver jobs. Recheck overlapping changes to the expression writer
    and the local and result lifetime owners before integrating.
    V1 remains open.
+
+## Private PGYM v2 transport handoff (scope not integrated)
+
+The local snapshot at `d5edab576932daaaee8dedaaa98dc13a3fc0f3ff` records [direct binary MIR](../evidence/2026-12-28_direct_binary_mir.md) and the [earlier indexed transport replay](../evidence/2026-12-28_indexed_mir_and_binary_transport.md). These receipts are scoped to their own private executables, not the current published source. The transport-first candidate must preserve explicit JSON inspection, validate PGYM v2 framing and bounded member fields without guessing formats, and carry routine and numeric flow identity through both emitters.
+
+The local note records a 16-input replay and routine-index probe results on private executables; native LLVM and the extra unoptimized full replay were interrupted by WSL memory pressure. The first transport and call-storage replays predate the current packed format. Repeat full installed-source C and LLVM on a single integrated revision under the existing 14 GiB limit, plus malformed frame, extent, digest, sentinel, reuse and required ABI controls. The writer and ownership carrier checks exceeded 292 s. No current performance, leak or closure claim; keep all historical ownership/alias controls, and leave Char and device/contact follow-ups separate.

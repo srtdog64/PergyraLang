@@ -4,7 +4,7 @@
 // of its temporary. Inside a loop body that allocates a fresh stack slot on
 // every iteration, and a long loop overflows the stack: MapSet in a
 // two-million-round while loop crashed the default LLVM route only (red-team
-// audit R5). This owner makes the placement decision once per emitted module:
+// audit R5). This owner makes the placement decision once per complete emitted fragment:
 // every fixed-size alloca of a function moves to the top of that function's
 // entry block, so its slot is allocated once per call, as the native backend
 // does through llvm_create_entry_alloca. An alloca with a runtime element
@@ -74,6 +74,11 @@ func DirectMirLlvmLineIsAlloca(text: String, text_extent: Int, n: Int, start: In
 
 func DirectMirLlvmEntryBlockStorage(module_text: String) -> String {
     let n: Int = StringLength(module_text);
+    // Placement offsets belong to complete functions, never half a line.
+    if n == 0 { return module_text; }
+    if StringWindowCharCode(module_text, n, n, n - 1) != 10 {
+        Die("direct MIR LLVM storage fragment must end with a newline");
+    }
     // One row per function that loses an alloca: where its entry block begins.
     var insert_points: Array<Int> = [];
     // One row per moved alloca line: its span and the insert row it moves to.

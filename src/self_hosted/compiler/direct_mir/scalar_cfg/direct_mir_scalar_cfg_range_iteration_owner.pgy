@@ -75,7 +75,7 @@ func DirectMirScalarCfgRangeIterationFactsFromOwners(
             index.loop_flow_summary_entry_counts[matched_flow] != 0 ||
             index.loop_flow_summary_exit_counts[matched_flow] != 0 ||
             index.iteration_type_facts.function_syntax_ids[type_row] !=
-                ToInt(index.source_syntax_id) ||
+                index.source_syntax_id ||
             (!collection &&
              (index.iteration_type_facts.binding_types[type_row] != "Int" ||
               index.iteration_type_facts.iterable_types[type_row] != "Int" ||

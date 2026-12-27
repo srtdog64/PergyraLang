@@ -116,12 +116,12 @@ func DirectMirScalarProgramArrayBoolAbiCaptureMatches(
 ) -> Bool {
     return DirectMirArrayBoolCapturedAbiReady(abi) &&
         fact.layout_id == MirAbiLayoutIdFromCapture(abi) &&
-        fact.size == ToInt(abi.size_text) &&
-        fact.align == ToInt(abi.align_text) &&
-        fact.data_offset == ToInt(abi.field_offsets[0]) &&
-        fact.length_offset == ToInt(abi.field_offsets[1]) &&
-        fact.capacity_offset == ToInt(abi.field_offsets[2]) &&
-        fact.allocator_offset == ToInt(abi.field_offsets[3]);
+        fact.size == abi.size &&
+        fact.align == abi.align &&
+        fact.data_offset == abi.field_offsets[0] &&
+        fact.length_offset == abi.field_offsets[1] &&
+        fact.capacity_offset == abi.field_offsets[2] &&
+        fact.allocator_offset == abi.field_offsets[3];
 }
 
 func DirectMirScalarProgramArrayBoolValueResultAt(

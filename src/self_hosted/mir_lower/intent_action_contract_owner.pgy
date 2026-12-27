@@ -20,7 +20,7 @@ struct MirIntentActionGraphFact {
 struct MirIntentActionContractFact {
     ok: Bool;
     return_type_name: String;
-    action_syntax_id: String;
+    action_syntax_id: Int;
     authority_names: Array<String>;
     routine_row: Int;
 }
@@ -33,9 +33,11 @@ func MirIntentActionSourceBinding(
     let nodes: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(graph, "nodes");
     if node < 0 || node >= JsonArrayObjectFactCount(nodes) { return -1; }
     let leaf: JsonObjectFactTable = JsonArrayObjectFactAt(nodes, node);
-    let source: Option<String> = JsonObjectFactNumberFieldOpt(leaf, "source_binding_syntax_id");
-    if !IsSome(source) { return binding; }
-    let identity: Int = ToInt(UnwrapOption(source));
+    if !JsonObjectFactHasField(leaf, "source_binding_syntax_id") { return binding; }
+    let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
+        graph.json, graph.json_extent, leaf.start, leaf.end, "source_binding_syntax_id");
+    if !IsSome(source) { return -1; }
+    let identity: Int = UnwrapOption(source);
     if binding > 0 && binding != identity { return -1; }
     return identity;
 }
@@ -144,9 +146,9 @@ func MirIntentActionGraphFromInstruction(
 func MirIntentDirectTargetSyntaxId(
     ref routines: MirProgramRoutineIndex,
     name: String
-) -> String {
+) -> Int {
     var count: Int = 0;
-    var syntax_id: String = "";
+    var syntax_id: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(routines.names) {
         if routines.kinds[row] == "intent" && routines.names[row] == name {
@@ -155,10 +157,7 @@ func MirIntentDirectTargetSyntaxId(
         }
         row = row + 1;
     }
-    if count != 1 || syntax_id == "" || ToInt(syntax_id) <= 0 ||
-        ToString(ToInt(syntax_id)) != syntax_id {
-        return "";
-    }
+    if count != 1 || syntax_id <= 0 { return -1; }
     return syntax_id;
 }
 
@@ -169,10 +168,10 @@ func MirIntentActionContract(
 ) -> MirIntentActionContractFact {
     var match_count: Int = 0;
     var return_type_name: String = "";
-    var action_syntax_id: String = "";
+    var action_syntax_id: Int = -1;
     var authorities: Array<String> = [];
     var target_row: Int = -1;
-    var declaration_id: String = "";
+    var declaration_id: Int = -1;
     var nominal: String = "subject";
     if zone_method { nominal = "zone"; }
     var declaration_row: Int = 0;
@@ -207,12 +206,12 @@ func MirIntentActionContract(
                     if !contract.valid || (!zone_method && contract.callable_kind != "action") ||
                         (zone_method && !MirDeclarationMethodContractPlainFunction(contract)) ||
                         !IsSome(return_type) || UnwrapOption(return_type) == "" {
-                        return MirIntentActionContractFact(false, "", "", authorities, -1);
+                        return MirIntentActionContractFact(false, "", -1, authorities, -1);
                     }
                     if zone_method {
-                        let source: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                        let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
                             routines.source_json, routines.source_json_extent, method.start, method.end, "source_syntax_id");
-                        if !IsSome(source) { return MirIntentActionContractFact(false, "", "", authorities, -1); }
+                        if !IsSome(source) || UnwrapOption(source) <= 0 { return MirIntentActionContractFact(false, "", -1, authorities, -1); }
                         declaration_id = UnwrapOption(source);
                     }
                     match_count = match_count + 1;
@@ -229,12 +228,12 @@ func MirIntentActionContract(
     );
     if IsSome(routine_row) {
         target_row = UnwrapOption(routine_row);
-        action_syntax_id = Concat("", routines.source_syntax_ids[target_row]);
+        action_syntax_id = routines.source_syntax_ids[target_row];
         var candidate: Int = target_row + 1;
         while candidate < ArrayLength(routines.names) {
             if routines.kinds[candidate] == "method" && routines.owners[candidate] == owner_name &&
                 routines.names[candidate] == action_name {
-                return MirIntentActionContractFact(false, "", "", authorities, -1);
+                return MirIntentActionContractFact(false, "", -1, authorities, -1);
             }
             candidate = candidate + 1;
         }
@@ -242,8 +241,7 @@ func MirIntentActionContract(
     return MirIntentActionContractFact(
         match_count == 1 && return_type_name != "" &&
             (!zone_method || declaration_id == action_syntax_id) &&
-            action_syntax_id != "" && ToInt(action_syntax_id) > 0 &&
-            ToString(ToInt(action_syntax_id)) == action_syntax_id,
+            action_syntax_id > 0,
         return_type_name, action_syntax_id, authorities, target_row
     );
 }

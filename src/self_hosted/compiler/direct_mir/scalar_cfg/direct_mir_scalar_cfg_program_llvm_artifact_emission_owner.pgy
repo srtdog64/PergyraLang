@@ -8,6 +8,7 @@ import "../direct_mir_identity_cell_target_preamble_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+import "../direct_mir_llvm_entry_block_storage_owner.pgy";
 
 func DirectMirScalarCfgEmitProgramLlvm(
     ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
@@ -138,15 +139,23 @@ func DirectMirScalarCfgEmitProgramLlvm(
         TextBuilderAppend(output, "(ptr, ptr)\n");
     }
     TextBuilderAppend(output, "\n" + DirectMirScalarCfgProgramLlvmTaskBlock(plan, lifetime.fresh_returns));
+    // The preamble contains complete helper function definitions. Place their
+    // storage before the final module grows; every routine places its own
+    // storage before append. No whole-module copy is needed afterwards.
+    let preamble: String = TextBuilderFinish(output, output_allocator);
+    AllocatorDestroy(output_allocator);
+    let program_allocator: Allocator = AllocatorResult();
+    let program_output: TextBuilder = TextBuilderNew(4096);
+    TextBuilderAppend(program_output, DirectMirLlvmEntryBlockStorage(preamble));
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
-        TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmRoutine(
+        TextBuilderAppend(program_output, DirectMirScalarCfgProgramLlvmRoutine(
             plan, lifetime, routine, formatted_print, process_exit, runtime,
             int_line_format, string_line_format, array_string_projection, array_int_projection,
             target,execution));
         routine = routine + 1;
     }
-    let program: String = TextBuilderFinish(output, output_allocator);
-    AllocatorDestroy(output_allocator);
+    let program: String = TextBuilderFinish(program_output, program_allocator);
+    AllocatorDestroy(program_allocator);
     return program;
 }

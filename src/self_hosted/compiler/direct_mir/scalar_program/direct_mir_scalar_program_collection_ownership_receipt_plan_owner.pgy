@@ -45,15 +45,13 @@ func DirectMirCollectionOwnershipInstructionReceiptFromJson(
     let receipt: JsonObjectFactTable = JsonObjectFactObjectTable(
         instruction, "collection_ownership_receipt");
     let kind: Option<String> = JsonObjectFactStringFieldOpt(receipt, "kind");
-    let receiver: Option<String> = JsonObjectFactNumberFieldOpt(
+    let receiver: Option<Int> = MirMemberIntField(
         receipt, "receiver_binding_syntax_id");
-    let source: Option<String> = JsonObjectFactNumberFieldOpt(
+    let source: Option<Int> = MirMemberIntField(
         receipt, "source_binding_syntax_id");
     if !JsonObjectFactTableReady(receipt) || JsonObjectFactCount(receipt) != 3 ||
         !IsSome(kind) || !IsSome(receiver) || !IsSome(source) ||
-        ToString(ToInt(UnwrapOption(receiver))) != UnwrapOption(receiver) ||
-        ToString(ToInt(UnwrapOption(source))) != UnwrapOption(source) ||
-        ToInt(UnwrapOption(receiver)) <= 0 || ToInt(UnwrapOption(source)) < 0 {
+        UnwrapOption(receiver) <= 0 || UnwrapOption(source) < 0 {
         return DirectMirCollectionOwnershipInstructionReceiptInvalid();
     }
     var effect: Int = 0;
@@ -62,12 +60,12 @@ func DirectMirCollectionOwnershipInstructionReceiptFromJson(
     else if UnwrapOption(kind) == "drop" { effect = 3; }
     else if UnwrapOption(kind) == "owned-string-set" { effect = 4; }
     else if UnwrapOption(kind) == "owned-string-pop" { effect = 5; }
-    if effect == 0 || (ToInt(UnwrapOption(source)) != 0 && effect != 1) {
+    if effect == 0 || (UnwrapOption(source) != 0 && effect != 1) {
         return DirectMirCollectionOwnershipInstructionReceiptInvalid();
     }
     return DirectMirCollectionOwnershipInstructionReceipt(
-        true, true, effect, ToInt(UnwrapOption(receiver)),
-        ToInt(UnwrapOption(source)));
+        true, true, effect, UnwrapOption(receiver),
+        UnwrapOption(source));
 }
 
 // The operations one part of a `defer` was admitted as, the first being

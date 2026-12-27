@@ -10,6 +10,7 @@ import "../abi_layout_row_owner.pgy";
 import "../domain_topology_graph_plan_consumer_owner.pgy";
 import "direct_mir_pressure_observation_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
+import "../../mir/binary_wire_owner.pgy";
 import "../../mir_lower/machine_layer_current_backing_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
@@ -179,11 +180,26 @@ func CompileMirJsonToDirectBackendVerifiedObserved(
     observe_pressure: Bool,
     verify_reuse: Bool
 ) -> CompilerEmissionOutcome with caps io_read {
+    return CompileMirArtifactForTargetObserved(mir_json_path, machine_declaration,
+        target_projection, observe_pressure, verify_reuse, false);
+}
+
+func DirectMirReadArtifact(path: String, machine: SelfHostMachineLayerDeclaration,
+    verify_reuse: Bool, binary: Bool) -> MirMachineLayerAdmittedJsonInput with caps io_read {
+    if !binary { return MirJsonReadMachineAdmittedInputObserved(path, machine, false, verify_reuse); }
+    if !FileExists(path) { Die("MIR binary input path does not open"); }
+    let document: String = SelfMirBinaryMembers(ReadFile(path));
+    return MirAdmitMemberStorage(document, machine, false, true, verify_reuse);
+}
+
+func CompileMirArtifactForTargetObserved(
+    path: String, machine_declaration: SelfHostMachineLayerDeclaration,
+    target_projection: CompilerTargetProjectionFact, observe_pressure: Bool,
+    verify_reuse: Bool, binary: Bool
+) -> CompilerEmissionOutcome with caps io_read {
     DirectMirPressureStage(observe_pressure, "input:start");
     let admitted: MirMachineLayerAdmittedJsonInput =
-        MirJsonReadMachineAdmittedInputObserved(
-            mir_json_path, machine_declaration, false, verify_reuse
-        );
+        DirectMirReadArtifact(path, machine_declaration, verify_reuse, binary);
     DirectMirPressureStage(observe_pressure, "input:done");
     DirectMirPressureStage(observe_pressure, "projection:start");
     let emission: CompilerEmissionOutcome =

@@ -1710,10 +1710,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   carriage, validation, and JSON projection of semantic collection ownership
   rows keyed by stable binding identity; names and type spelling never own the
   join.
-- `src/self_hosted/mir/call_handoff_row_owner.pgy` -- routine-aligned
-  rendering of the semantic call hand-off ledger as each routine's
-  `call_handoff` MIR object, in the shape the native writer uses; it selects
-  and renders rows and decides nothing.
+- `src/self_hosted/mir/call_handoff_row_owner.pgy` -- one semantic
+  call hand-off ledger plus routine selectors. Only the selected export
+  or packed writer projects the rows. No serialized routine object is
+  passed from the semantic owner.
 - `src/self_hosted/mir/collection_ownership_receipt_fact_owner.pgy`,
   `src/self_hosted/mir/collection_ownership_receipt_projection_owner.pgy`, and
   `src/self_hosted/mir/collection_ownership_receipt_json_projection_owner.pgy`
@@ -1826,6 +1826,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   owner join that projects the routine owner/kind/receiver-carriage tuple.
 - `src/self_hosted/mir/routine_cfg_append_owner.pgy` -- CFG row append and
   instruction/use offset rebinding across routine-local MIR graphs.
+- `src/self_hosted/mir/routine_program_append_owner.pgy` -- one verified
+  routine append into program inventory and CFG, with collection ownership,
+  call hand-off and instruction ABI receipt joins.
 - `src/self_hosted/mir/artifact_lower_owner.pgy` -- program assembly and
   deterministic instruction-ID canonicalization.
 - `src/self_hosted/mir/program_domain_projection_owner.pgy` -- one typed-AST
@@ -1906,11 +1909,35 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   kept outside the production verifier.
 - `src/self_hosted/mir/instruction_validation_owner.pgy` -- detailed MIR
   instruction-row shape diagnostics consumed by the program verifier.
-- `src/self_hosted/mir/program_json_memory_projection.pgy` -- pure
-  `pgy.mir.v1` projection generated from the sequential file schema owners
-  by `scripts/render_mir_json_memory_projection.py`; one flat owned output
-  buffer is joined and retired. Its five generated row dependencies own no
-  independent schema and cannot read AST provenance.
+- `src/self_hosted/mir/program_json_memory_projection.pgy` -- explicit
+  JSON export generated from the sequential writers. This export does not
+  supply the source driver or binary artifact with member data.
+- `src/self_hosted/mir/program_packed_projection.pgy` -- binary projection
+  of verified MIR, including selected call-handoff rows from their ledger.
+  The sequential schema owners still select the fields and row order.
+  Run `scripts/render_mir_json_memory_projection.py` for both projections.
+  `scripts/mir_binary_projection.py` maps the schema to PGYM records.
+  `scripts/mir_binary_fields.def` fixes v2 field numbers in line order.
+  Append new identifiers and bump the version for incompatible changes.
+  The generated packed type, declaration and metadata projections share
+  this schema; the declaration owner imports the same packed type rows.
+- `src/self_hosted/mir/packed_value_owner.pgy` -- tagged scalar, field,
+  array and record encodings. The packed cursor in
+  `src/self_hosted/lib/mir_packed_cursor.pgy` reads those bytes in bounded
+  windows. The generated selector table names fields. Literal contents
+  never select a cursor. Opaque graph identities keep their full spelling.
+- `src/self_hosted/mir/member_windows_owner.pgy` -- source offsets captured
+  while writing the packed program, valid for one admitted generation.
+- `src/self_hosted/compiler/driver/driver_source_mir_index_owner.pgy` --
+  constructs the C and LLVM view using verified routine, block and
+  instruction columns with the packed member windows.
+- `src/self_hosted/compiler/driver/driver_source_c_projection_owner.pgy` --
+  joins the map and formal-element receipts with that view and reaches
+  the common emitter. A failed claim is terminal.
+- `src/self_hosted/mir/binary_wire_owner.pgy` -- PGYM v2 file transaction,
+  length, digest and bounded structural validation. The payload enters
+  external MIR admission directly. Version 1 and JSON in a binary frame
+  are refused. Explicit JSON mode rejects raw packed storage.
 - `src/self_hosted/mir/routine_param_json_projection_owner.pgy` -- the one
   routine-parameter JSON row shared by whole-string and streaming projection,
   including the complete physical ABI receipt when the type requires one.

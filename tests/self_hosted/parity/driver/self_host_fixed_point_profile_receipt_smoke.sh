@@ -25,8 +25,8 @@ printf 'codegen\n' >"$RUN_DIR/codegen-seed"
 printf 'func Main() -> Int { return 0; }\n' >"$RUN_DIR/driver.pgy"
 printf 'seed-c\n' >"$RUN_DIR/driver-seed.c"
 printf 'oracle-c\n' >"$RUN_DIR/driver-oracle.c"
-printf '{"mir":1}\n' >"$RUN_DIR/seed.mir.json"
-cp "$RUN_DIR/seed.mir.json" "$RUN_DIR/oracle.mir.json"
+printf 'PGYM\002fixture' >"$RUN_DIR/seed.pgym"
+cp "$RUN_DIR/seed.pgym" "$RUN_DIR/oracle.pgym"
 printf 'fixed-c\n' >"$RUN_DIR/gen2.c"
 cp "$RUN_DIR/gen2.c" "$RUN_DIR/gen3.c"
 printf 'binary\n' >"$RUN_DIR/gen2.bin"
@@ -48,8 +48,8 @@ while IFS= read -r phase; do
                 printf '%s\n' \
                 '[driver-pressure-stage] ast:start' \
                 '[driver-pressure-stage] ast:done' \
-                '[driver-pressure-stage] json-write:start' \
-                '[driver-pressure-stage] json-write:done' >/dev/null
+                '[driver-pressure-stage] binary-write:start' \
+                '[driver-pressure-stage] binary-write:done' >/dev/null
             ;;
         *) pgy_selfhost_fixed_point_profile_run "$phase" synthetic true ;;
     esac
@@ -57,8 +57,8 @@ done < <(pgy_selfhost_fixed_point_profile_required_phases)
 pgy_selfhost_fixed_point_profile_finish \
     "$ROOT_DIR" "$RUN_DIR/native-pgy" "$RUN_DIR/codegen-seed" "$CC_BIN" \
     "$RUN_DIR/driver.pgy" "$FIXED" "$RUN_DIR/driver-seed.c" \
-    "$RUN_DIR/driver-oracle.c" "$RUN_DIR/seed.mir.json" \
-    "$RUN_DIR/oracle.mir.json" "$RUN_DIR/gen2.c" "$RUN_DIR/gen3.c" \
+    "$RUN_DIR/driver-oracle.c" "$RUN_DIR/seed.pgym" \
+    "$RUN_DIR/oracle.pgym" "$RUN_DIR/gen2.c" "$RUN_DIR/gen3.c" \
     "$RUN_DIR/gen2.bin" >/dev/null
 grep -Fxq 'schema=pgy.selfhost.fixed-point-profile.v1' "$RECEIPT"
 grep -Eq '^dominant_phase=[a-z0-9_]+$' "$RECEIPT"

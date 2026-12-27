@@ -98,7 +98,7 @@ func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentFactsFromOwners(
         !locals.valid || !types.valid ||
         ArrayLength(locals.local_names) != ArrayLength(types.local_types) ||
         ArrayLength(locals.value_names) != ArrayLength(types.value_types) ||
-        signature.source_syntax_id != ToInt(index.source_syntax_id) {
+        signature.source_syntax_id != index.source_syntax_id {
         return invalid;
     }
     var globals: Array<Int> = [];

@@ -39,6 +39,19 @@ func MirJsonAdmitBorrowedTextObserved(
     if StringLength(json) == 0 {
         MirLowerFailClosed("empty MIR-JSON text");
     }
+    if MirPackedRoot(json, StringLength(json)) {
+        MirLowerFailClosed("input is not a pgy.mir.v1 MIR-JSON document");
+    }
+    return MirAdmitMemberStorage(json, declaration, observe_pressure, expression_graphs_required, verify_sealed_reads);
+}
+
+func MirAdmitMemberStorage(
+    json: String,
+    declaration: SelfHostMachineLayerDeclaration,
+    observe_pressure: Bool,
+    expression_graphs_required: Bool,
+    verify_sealed_reads: Bool
+) -> MirMachineLayerAdmittedJsonInput {
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(json);
     let schema: MirTextSchemaClassification = MirClassifyTextSchemaWithDiagnostic(document);
     let schema_mode: Int = schema.mode;

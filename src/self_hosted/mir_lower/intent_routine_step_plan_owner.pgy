@@ -23,7 +23,7 @@ struct MirIntentRoutineStepFact {
     outcome_name: String;
     outcome_type_name: String;
     receiver_binding_row: Int;
-    action_syntax_id: String;
+    action_syntax_id: Int;
     typed_step_row: Int;
     on_row: Int;
     nested_target: Bool;
@@ -83,7 +83,7 @@ func MirIntentRoutineStepPlanFromOwners(
         let eval_text: String = phase_projection.on_texts[step_index];
         var outcome_name: String = "";
         var outcome_type_name: String = "";
-        var outcome_action_syntax_id: String = "";
+        var outcome_action_syntax_id: Int = -1;
         let eval_result: String = phase_projection.on_results[step_index];
         let eval_type_name: String = phase_projection.on_type_names[step_index];
         let eval_row: Int = phase_projection.on_rows[step_index];
@@ -150,14 +150,14 @@ func MirIntentRoutineStepPlanFromOwners(
                     outcome_name = routine_carriers.carrier_results[carrier_row];
                     outcome_type_name =
                         routine_carriers.carrier_abi_type_names[carrier_row];
-                    outcome_action_syntax_id = routine_carriers.carrier_arg0s[carrier_row];
+                    outcome_action_syntax_id = ToInt(routine_carriers.carrier_arg0s[carrier_row]);
                 }
             }
             carrier_row = carrier_row + 1;
         }
         let eval_action: MirIntentActionGraphFact = MirIntentActionGraphFromInstruction(
             routines, eval_row, eval_text);
-        var direct_target_syntax_id: String = "";
+        var direct_target_syntax_id: Int = -1;
         if eval_action.ok && eval_action.receiver_alias == "" &&
             eval_action.action_name == eval_action.call_target_name {
             direct_target_syntax_id = MirIntentDirectTargetSyntaxId(
@@ -165,8 +165,8 @@ func MirIntentRoutineStepPlanFromOwners(
             );
         }
         let typed_child_target: Bool = typed_execution && outcome_count == 1 &&
-            direct_target_syntax_id != "" && outcome_action_syntax_id == direct_target_syntax_id;
-        let direct_intent_target: Bool = direct_target_syntax_id != "" && (!typed_execution || typed_child_target);
+            direct_target_syntax_id > 0 && outcome_action_syntax_id == direct_target_syntax_id;
+        let direct_intent_target: Bool = direct_target_syntax_id > 0 && (!typed_execution || typed_child_target);
         let placement: MirIntentStepPlacementContract =
             MirIntentStepPlacementContractFromCarriers(
                 direct_intent_target, zone_count, alias_count,
@@ -255,7 +255,7 @@ func MirIntentRoutineStepPlanFromOwners(
             }
             who_name = Concat("", who_aliases[0]);
         } else if who_count > 1 { who_name = Concat("", eval_action.receiver_alias); }
-        var action_syntax_id: String = "";
+        var action_syntax_id: Int = -1;
         if outcome_count == 1 && MirIntentBindingRowForAlias(binding_projection, outcome_name) >= 0 {
             MirLowerFailClosed("MIR intent outcome binding collides with a participant");
         }
@@ -264,7 +264,7 @@ func MirIntentRoutineStepPlanFromOwners(
             if (!typed_child_target && (typed_execution || outcome_count != 0)) ||
                 !MirIntentDirectTargetBoundaryReady(
                     placement, authority_count, authority_name, who_name) ||
-                action_syntax_id == "" || eval_action.action_name !=
+                action_syntax_id <= 0 || eval_action.action_name !=
                     eval_action.call_target_name {
                 MirLowerFailClosed("MIR intent direct target is not one legacy intent");
             }
@@ -273,10 +273,10 @@ func MirIntentRoutineStepPlanFromOwners(
                 routines, binding_projection, eval_action, receiver_binding_row, zone_method,
                 authority_aliases, outcome_count, outcome_type_name, outcome_action_syntax_id);
         }
-        if action_syntax_id == "" {
+        if action_syntax_id <= 0 {
             MirLowerFailClosed("MIR intent callable syntax identity is missing");
         }
-        if ToString(eval_action.call_target_syntax_id) != action_syntax_id {
+        if eval_action.call_target_syntax_id != action_syntax_id {
             MirLowerFailClosed("MIR intent call target syntax identity is inconsistent");
         }
         if typed_execution {
@@ -286,7 +286,7 @@ func MirIntentRoutineStepPlanFromOwners(
             if typed_step_row < 0 || typed_step_row >= ArrayLength(intent_execution_plan.steps.transition_ids) ||
                 intent_execution_plan.steps.routine_syntax_ids[typed_step_row] != routine_syntax_id ||
                 intent_execution_plan.steps.step_names[typed_step_row] != step_name ||
-                intent_execution_plan.steps.action_syntax_ids[typed_step_row] != ToInt(action_syntax_id) ||
+                intent_execution_plan.steps.action_syntax_ids[typed_step_row] != action_syntax_id ||
                 intent_execution_plan.steps.outcome_result_names[typed_step_row] != outcome_name ||
                 intent_execution_plan.steps.outcome_type_names[typed_step_row] != outcome_type_name {
                 MirLowerFailClosed(

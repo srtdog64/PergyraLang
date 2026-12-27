@@ -21,7 +21,7 @@ func DirectMirParameterAbiRow(
 ) -> MirAbiLayoutRowCapture {
     let row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(parameters.type_names[ordinal]);
     if !row.valid || !parameters.abi_required[ordinal] ||
-        parameters.abi_row_keys[ordinal] != DirectMirAbiRowIdentityText(row) {
+        parameters.abi_row_keys[ordinal] != DirectMirAbiRowIdentityKey(row) {
         return InvalidMirAbiLayoutRowCapture();
     }
     return row;

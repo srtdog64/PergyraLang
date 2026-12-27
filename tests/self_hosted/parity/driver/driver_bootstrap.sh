@@ -249,7 +249,7 @@ if [[ "$PART" == join ]]; then
     pgy_selfhost_driver_oracle_part_validate "$ROOT_DIR" "$PGY" "$CC" \
         "$BUILD_DIR/driver_oracle.c" "$BUILD_DIR/driver_oracle.exe" \
         "$ORACLE_PART_RECEIPT" || exit 1
-    for seed_output in sample_self.c bounded_seed.mir.json bounded_seed.c; do
+    for seed_output in sample_self.c bounded_seed.pgym bounded_seed.c; do
         [[ -s "$BUILD_DIR/$seed_output" ]] || {
             echo "[self-host-driver-bootstrap] join is missing the seed part's $seed_output" >&2
             exit 1
@@ -272,38 +272,36 @@ if part_runs seed; then
     run_driver_mode_to_file \
         "bounded_mir_seed" \
         "$BUILD_DIR/driver_seed.exe" \
-        "--emit-mir-json-verified" \
+        "--emit-mir-binary-verified" \
         "$SAMPLE_SOURCE" \
-        "$BUILD_DIR/bounded_seed.mir.json"
+        "$BUILD_DIR/bounded_seed.pgym"
 fi
 if part_runs join; then
     run_driver_mode_to_file \
         "bounded_mir_oracle" \
         "$BUILD_DIR/driver_oracle.exe" \
-        "--emit-mir-json-verified" \
+        "--emit-mir-binary-verified" \
         "$SAMPLE_SOURCE" \
-        "$BUILD_DIR/bounded_oracle.mir.json"
-    pgy_selfhost_compare_expected_text_artifact_file_with_owner \
-        "self-host-driver-bootstrap:bounded-mir-producer" \
-        "$BUILD_DIR" \
-        "$BUILD_DIR/bounded_oracle.mir.json" \
-        "$BUILD_DIR/bounded_seed.mir.json" \
-        "mir_json"
+        "$BUILD_DIR/bounded_oracle.pgym"
+    if ! cmp -s "$BUILD_DIR/bounded_oracle.pgym" "$BUILD_DIR/bounded_seed.pgym"; then
+        echo "[self-host-driver-bootstrap:bounded-mir-producer] binary MIR differs" >&2
+        exit 1
+    fi
 fi
 if part_runs seed; then
     run_driver_mode_to_file \
         "bounded_seed" \
         "$BUILD_DIR/driver_seed.exe" \
-        "--mir-json" \
-        "$BUILD_DIR/bounded_seed.mir.json" \
+        "--mir-binary-backend=c" \
+        "$BUILD_DIR/bounded_seed.pgym" \
         "$BUILD_DIR/bounded_seed.c"
 fi
 if part_runs join; then
     run_driver_mode_to_file \
         "bounded_oracle" \
         "$BUILD_DIR/driver_oracle.exe" \
-        "--mir-json" \
-        "$BUILD_DIR/bounded_seed.mir.json" \
+        "--mir-binary-backend=c" \
+        "$BUILD_DIR/bounded_seed.pgym" \
         "$BUILD_DIR/bounded_oracle.c"
     pgy_selfhost_compare_expected_text_artifact_file_with_owner \
         "self-host-driver-bootstrap:bounded-mir-consumer" \
@@ -326,34 +324,34 @@ fi
 if part_runs seed; then
     run_driver_mode_to_file \
         "full_mir_seed" "$BUILD_DIR/driver_seed.exe" \
-        "--emit-mir-json-verified" \
+        "--emit-mir-binary-verified" \
         "$DRIVER_SOURCE" \
-        "$BUILD_DIR/driver_source.mir.json" "--pressure-owned-full-fixpoint"
+        "$BUILD_DIR/driver_source.pgym" "--pressure-owned-full-fixpoint"
 fi
 if part_runs join; then
-    [[ -s "$BUILD_DIR/driver_source.mir.json" ]] || {
+    [[ -s "$BUILD_DIR/driver_source.pgym" ]] || {
         echo "[self-host-driver-bootstrap] join is missing the seed part's full-source MIR" >&2
         exit 1
     }
     run_driver_mode_to_file \
         "full_mir_oracle" "$BUILD_DIR/driver_oracle.exe" \
-        "--emit-mir-json-verified" \
+        "--emit-mir-binary-verified" \
         "$DRIVER_SOURCE" \
-        "$BUILD_DIR/driver_source.oracle.mir.json" "--pressure-owned-full-fixpoint"
-    pgy_selfhost_compare_expected_text_artifact_file_with_owner \
-        "self-host-driver-bootstrap:full-mir-producer" "$BUILD_DIR" \
-        "$BUILD_DIR/driver_source.oracle.mir.json" \
-        "$BUILD_DIR/driver_source.mir.json" "mir_json"
+        "$BUILD_DIR/driver_source.oracle.pgym" "--pressure-owned-full-fixpoint"
+    if ! cmp -s "$BUILD_DIR/driver_source.oracle.pgym" "$BUILD_DIR/driver_source.pgym"; then
+        echo "[self-host-driver-bootstrap:full-mir-producer] binary MIR differs" >&2
+        exit 1
+    fi
 fi
 if part_runs seed; then
     run_driver_mode_to_file \
-        "gen2_emit" "$BUILD_DIR/driver_seed.exe" "--mir-json-backend=c" \
-        "$BUILD_DIR/driver_source.mir.json" \
+        "gen2_emit" "$BUILD_DIR/driver_seed.exe" "--mir-binary-backend=c" \
+        "$BUILD_DIR/driver_source.pgym" \
         "$BUILD_DIR/driver_gen2.c"
     compile_c "driver_gen2" "$BUILD_DIR/driver_gen2.c" "$BUILD_DIR/driver_gen2.exe"
     run_driver_mode_to_file \
-        "bounded_gen2" "$BUILD_DIR/driver_gen2.exe" "--mir-json" \
-        "$BUILD_DIR/bounded_seed.mir.json" \
+        "bounded_gen2" "$BUILD_DIR/driver_gen2.exe" "--mir-binary-backend=c" \
+        "$BUILD_DIR/bounded_seed.pgym" \
         "$BUILD_DIR/bounded_gen2.c"
     pgy_selfhost_compare_expected_text_artifact_file_with_owner \
         "self-host-driver-bootstrap:generated-bounded-preflight" "$BUILD_DIR" \
@@ -362,8 +360,8 @@ if part_runs seed; then
     echo "[self-host-driver-bootstrap] generated driver bounded MIR preflight ok"
 
     run_driver_mode_to_file \
-        "gen3_emit" "$BUILD_DIR/driver_gen2.exe" "--mir-json-backend=c" \
-        "$BUILD_DIR/driver_source.mir.json" \
+        "gen3_emit" "$BUILD_DIR/driver_gen2.exe" "--mir-binary-backend=c" \
+        "$BUILD_DIR/driver_source.pgym" \
         "$BUILD_DIR/driver_gen3.c"
     pgy_selfhost_compare_expected_text_artifact_file_with_owner \
         "self-host-driver-bootstrap:fixpoint" "$BUILD_DIR" \
@@ -384,6 +382,6 @@ if [[ "$PART" == join ]]; then
     pgy_selfhost_driver_part_merge_profile_rows "$PROFILE_RECEIPT" oracle seed || exit 1
 fi
 pgy_selfhost_fixed_point_profile_finish "$ROOT_DIR" "$PGY" "$CODEGEN_BIN" "$CC" "$DRIVER_SOURCE" \
-    "$BUILD_DIR/driver_gen2.fixed-point.receipt" "$DRIVER_SEED_C" "$BUILD_DIR/driver_oracle.c" "$BUILD_DIR/driver_source.mir.json" \
-    "$BUILD_DIR/driver_source.oracle.mir.json" "$BUILD_DIR/driver_gen2.c" "$BUILD_DIR/driver_gen3.c" "$BUILD_DIR/driver_gen2.exe"
+    "$BUILD_DIR/driver_gen2.fixed-point.receipt" "$DRIVER_SEED_C" "$BUILD_DIR/driver_oracle.c" "$BUILD_DIR/driver_source.pgym" \
+    "$BUILD_DIR/driver_source.oracle.pgym" "$BUILD_DIR/driver_gen2.c" "$BUILD_DIR/driver_gen3.c" "$BUILD_DIR/driver_gen2.exe"
 echo "[self-host-driver-bootstrap] integrated MIR-consumer fixpoint ok: gen2 == gen3 ($(wc -l < "$BUILD_DIR/driver_gen2.c") lines)"

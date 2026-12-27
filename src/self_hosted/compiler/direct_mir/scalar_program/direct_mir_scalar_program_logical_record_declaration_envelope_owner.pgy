@@ -64,7 +64,7 @@ func DirectMirScalarProgramLogicalRecordDeclarationEnvelopeFromOwner(
         json, json_extent, starts[1], ends[1], false);
     let name: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[2], ends[2], false);
-    let syntax: Option<String> = MirAbiIntegerValueAtBounds(
+    let syntax: Option<Int> = MirMemberInt(
         json, json_extent, starts[3], ends[3]);
     let source_path: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[4], ends[4], false);
@@ -74,7 +74,7 @@ func DirectMirScalarProgramLogicalRecordDeclarationEnvelopeFromOwner(
         UnwrapOption(nominal_kind) != declarations.nominal_kinds[declaration_row] ||
         UnwrapOption(name) != declarations.names[declaration_row] ||
         UnwrapOption(source_path) != declarations.source_module_paths[declaration_row] ||
-        ToInt(UnwrapOption(syntax)) <= 0 {
+        UnwrapOption(syntax) <= 0 {
         return invalid;
     }
     var physical: DirectMirNominalDeclarationAbiFact =
@@ -91,22 +91,22 @@ func DirectMirScalarProgramLogicalRecordDeclarationEnvelopeFromOwner(
             return invalid;
         }
     } else {
-        let abi_id: Option<String> = MirAbiIntegerValueAtBounds(
+        let abi_id: Option<Int> = MirMemberInt(
             json, json_extent, starts[6], ends[6]);
         if !IsSome(abi_id) { return invalid; }
-        if StringWindowSubEquals(json, json_extent, ends[7], starts[7], 4, "true") {
+        if MirMemberScalarEquals(json, json_extent, starts[7], ends[7], "true") {
             physical = DirectMirNominalDeclarationAbiFactFromDocument(
                 json, json_extent, declarations, declaration_row);
             if !DirectMirNominalDeclarationAbiFactReady(physical) ||
-                physical.source_syntax_id != ToInt(UnwrapOption(syntax)) {
+                physical.source_syntax_id != UnwrapOption(syntax) {
                 return invalid;
             }
-        } else if ToInt(UnwrapOption(abi_id)) != 0 ||
-            !StringWindowSubEquals(json, json_extent, ends[7], starts[7], 5, "false") ||
-            !StringWindowSubEquals(json, json_extent, ends[8], starts[8], 4, "null") {
+        } else if UnwrapOption(abi_id) != 0 ||
+            !MirMemberScalarEquals(json, json_extent, starts[7], ends[7], "false") ||
+            !MirMemberScalarEquals(json, json_extent, starts[8], ends[8], "null") {
             return invalid;
         }
     }
     return DirectMirScalarProgramLogicalRecordDeclarationEnvelope(
-        true, UnwrapOption(name), ToInt(UnwrapOption(syntax)), physical);
+        true, UnwrapOption(name), UnwrapOption(syntax), physical);
 }

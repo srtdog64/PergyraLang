@@ -1,0 +1,147 @@
+// PGYM v2. The 15-byte envelope contains the version, the byte count
+// and the existing MIR digest. Both integers use nonzero base-127
+// digits. The payload itself is the indexed member storage. A v1
+// dictionary frame cannot enter this reader.
+import "../air/mir_cfg_identity_owner.pgy";
+import "artifact_transaction_owner.pgy";
+import "program_packed_projection.pgy";
+
+func SelfMirWireOctet(value: Int) -> String {
+    if value < 1 || value > 127 { Die("MIR wire octet outside the transport range"); }
+    // Every nonzero ASCII value is a Unicode scalar. Take the fresh
+    // payload directly, with no retained Option alias.
+    return UnwrapOption(CharFromCode(value));
+}
+
+func SelfMirWireNumber(value: Int) -> String {
+    if value < 0 { Die("negative MIR wire size"); }
+    var digits: String = "";
+    var i: Int = 0;
+    var x: Int = value;
+    while i < 5 {
+        digits = Concat(SelfMirWireOctet(1 + x % 127), digits);
+        x = x / 127;
+        i = i + 1;
+    }
+    return digits;
+}
+
+func SelfMirWireReadNumber(bytes: String, n: Int, start: Int) -> Int {
+    var x: Long = 0L;
+    var i: Int = start;
+    while i < start + 5 {
+        let digit: Int = CharCode(bytes, n, i);
+        if digit < 1 || digit > 127 { Die("invalid MIR binary integer"); }
+        x = x * 127L + ((digit - 1) as Long);
+        i = i + 1;
+    }
+    if x > 2147483647L { Die("MIR binary integer out of range"); }
+    return x as Int;
+}
+
+
+// 0 expects an element, 1 expects a record selector, 2 expects a value
+// after a selector and 3 expects a separator or the enclosing end.
+// The schema has no recursive object types. Use a bounded stack even
+// when the input does not have the producer's shape.
+func SelfMirBinaryStructure(bytes: String) -> Bool {
+    let n: Int = StringLength(bytes);
+    if n < 2 || CharCode(bytes, n, 0) != 40 { return false; }
+    var containers: Array<Int> = [40];
+    var depth: Int = 0;
+    var state: Int = 1;
+    var i: Int = 1;
+    var initial: Bool = true;
+    while i < n {
+        let code: Int = CharCode(bytes, n, i);
+        if code == 41 || code == 62 {
+            if (state != 3 && !initial) || (code == 41 && containers[depth] != 40) ||
+                (code == 62 && containers[depth] != 60) { return false; }
+            if depth == 0 { return i + 1 == n; }
+            depth = depth - 1;
+            state = 3;
+            initial = false;
+            i = i + 1;
+            continue;
+        }
+        initial = false;
+        if state == 3 {
+            if code != 59 { return false; }
+            state = 0;
+            if containers[depth] == 40 { state = 1; }
+            i = i + 1;
+            continue;
+        }
+        if state == 1 {
+            if n - i < 5 || MirPackedSelector(bytes, n, i, i + 4) < 0 ||
+                CharCode(bytes, n, i + 4) != 61 { return false; }
+            i = i + 5;
+            state = 2;
+            continue;
+        }
+        if code == 40 || code == 60 {
+            depth = depth + 1;
+            if depth > 128 { return false; }
+            if depth == ArrayLength(containers) { ArrayPush(containers, code); }
+            else { containers[depth] = code; }
+            initial = true;
+            state = 0;
+            if code == 40 { state = 1; }
+            i = i + 1;
+            continue;
+        }
+        if code == 9 {
+            let end: Int = MirPackedStringEnd(bytes, n, i, n);
+            if end < 0 { return false; }
+            i = i + 1;
+            while i < end - 1 {
+                let at: Int = SubIndexOfWithLen(bytes, n, i, end - i - 1, "\r");
+                if at < 0 { break; }
+                i = i + at + 1;
+                if i >= end - 1 { return false; }
+                let escaped: Int = CharCode(bytes, n, i);
+                if escaped != 84 && escaped != 82 { return false; }
+                i = i + 1;
+            }
+            i = end;
+        } else if code == 43 || code == 45 {
+            let start: Int = i;
+            i = i + 1;
+            while i < n && CharCode(bytes, n, i) >= 63 { i = i + 1; }
+            if !IsSome(MirPackedInt(bytes, n, start, i)) { return false; }
+        } else if code == 78 || code == 84 || code == 70 {
+            i = i + 1;
+        } else { return false; }
+        state = 3;
+    }
+    return false;
+}
+
+func SelfMirBinaryCommit(path: String, members: String) -> SelfMirArtifactCommitOutcome {
+    let n: Int = StringLength(members);
+    if n <= 0 || n > 2147483632 { Die("invalid MIR binary extent"); }
+    let header: String = Concat("PGYM", Concat(SelfMirWireOctet(2),
+        Concat(SelfMirWireNumber(n), SelfMirWireNumber(DirectMirCfgMirDigest(members)))));
+    let handle: Int = SelfMirArtifactBegin(path);
+    if handle < 0 {
+        return SelfMirArtifactRejectedOutcome(path, ArtifactBeginTemp, SelfMirArtifactCommitInvalidHandleStatus(), true);
+    }
+    if !CompilerArtifactWrite(handle, header) || !CompilerArtifactWrite(handle, members) {
+        return SelfMirArtifactAbort(handle, path, ArtifactWriteChunks, SelfMirArtifactCommitWriteFailedStatus());
+    }
+    return SelfMirArtifactCommit(handle, path);
+}
+
+func SelfMirBinaryMembers(bytes: String) -> String {
+    let n: Int = StringLength(bytes);
+    if n <= 15 || !SubStartsWithLen(bytes, n, 0, "PGYM") { Die("invalid MIR binary frame"); }
+    if CharCode(bytes, n, 4) != 2 { Die("unsupported MIR binary version"); }
+    let length: Int = SelfMirWireReadNumber(bytes, n, 5);
+    let digest: Int = SelfMirWireReadNumber(bytes, n, 10);
+    if length > n - 15 { Die("truncated MIR binary data"); }
+    if length < n - 15 { Die("trailing MIR binary data"); }
+    let members: String = SubstringWithLen(bytes, n, 15, length);
+    if DirectMirCfgMirDigest(members) != digest { Die("MIR binary payload mismatch"); }
+    if !SelfMirBinaryStructure(members) { Die("invalid MIR binary records"); }
+    return members;
+}

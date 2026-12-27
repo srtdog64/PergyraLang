@@ -1,25 +1,25 @@
 import "../../lib/binary_projection_preflight_owner.pgy";
 
-func ProjectionProbeLayout(field_offset: String) -> MirAbiLayoutRowCapture {
+func ProjectionProbeLayout(field_offset: Int) -> MirAbiLayoutRowCapture {
     let field_names: Array<String> = ["value"];
-    let field_offsets: Array<String> = [field_offset];
-    let field_sizes: Array<String> = ["4"];
-    let field_aligns: Array<String> = ["4"];
+    let field_offsets: Array<Int> = [field_offset];
+    let field_sizes: Array<Int> = [4];
+    let field_aligns: Array<Int> = [4];
     return MirAbiLayoutRowCapture(
         true,
         "ProjectionProbe",
-        "4",
-        "4",
+        4,
+        4,
         field_names,
         field_offsets,
         field_sizes,
         field_aligns,
         "",
         "",
-        "0",
+        0,
         "",
-        "0",
-        "0",
+        0,
+        0,
         ""
     );
 }
@@ -30,7 +30,7 @@ func ProjectionProbeFail(message: String) -> Void {
 }
 
 func Main() -> Void {
-    let canonical: MirAbiLayoutRowCapture = ProjectionProbeLayout("0");
+    let canonical: MirAbiLayoutRowCapture = ProjectionProbeLayout(0);
     let canonical_id: Int = MirAbiLayoutIdFromCapture(canonical);
     let ticket_opt: Option<SnapshotTicket> = IssueSnapshotTicket(
         7, 11, canonical_id, "little"
@@ -62,7 +62,7 @@ func Main() -> Void {
         return;
     }
 
-    let moved_offset: MirAbiLayoutRowCapture = ProjectionProbeLayout("4");
+    let moved_offset: MirAbiLayoutRowCapture = ProjectionProbeLayout(4);
     let moved: Option<BinaryProjectionReceipt> = BinaryProjectionPreflight(
         ticket, 7, 11, moved_offset, "little"
     );

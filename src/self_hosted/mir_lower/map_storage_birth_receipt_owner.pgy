@@ -36,11 +36,9 @@ func MirMapStorageBirthInvalidTable() -> MirMapStorageBirthTable {
     return MirMapStorageBirthTable(false, MirTextSchemaInvalid(), [],[],[],[],[],[],[]);
 }
 func MirMapStorageBirthNumber(ref table: JsonObjectFactTable, field: String) -> Option<Int> {
-    let text: Option<String> = MirObjectUniqueNumberFactAtBounds(table.json,table.json_extent,table.start,table.end,field);
-    if !IsSome(text) { return None; }
-    let n: Int = ToInt(UnwrapOption(text));
-    if n < 0 || ToString(n) != UnwrapOption(text) { return None; }
-    return Some(n);
+    let value: Option<Int> = MirObjectUniqueIntFactAtBounds(table.json,table.json_extent,table.start,table.end,field);
+    if !IsSome(value) || UnwrapOption(value) < 0 { return None; }
+    return value;
 }
 func MirMapStorageBirthString(ref table: JsonObjectFactTable, field: String) -> Option<String> {
     let value: Option<String> = MirObjectUniqueStringFactAtBounds(table.json,table.json_extent,table.start,table.end,field);
@@ -52,7 +50,7 @@ func MirMapStorageBirthTarget(ref table: JsonObjectFactTable, field: String) -> 
     var bounds: Array<Int> = [0,0];
     if !JsonObjectFactValueBounds(table,field,bounds) { return None; }
     if JsonValueKindAt(table.json,table.json_extent,bounds[0],bounds[1]) == "null" &&
-        JsonScalarToken(table.json,table.json_extent,bounds[0],bounds[1]) == "null" { return Some(-1); }
+        MirMemberScalarEquals(table.json,table.json_extent,bounds[0],bounds[1],"null") { return Some(-1); }
     return MirMapStorageBirthNumber(table,field);
 }
 func MirMapStorageBirthOriginKind(origin: String) -> Int {

@@ -4,13 +4,13 @@
 import "machine_layer_fact_owner.pgy";
 
 func MirCurrentProjectionNumber(ref table: JsonObjectFactTable,key: String,expected: Int) -> Bool {
-    let number: Option<String> = JsonObjectFactNumberFieldOpt(table,key);
-    return IsSome(number)&&UnwrapOption(number)==ToString(expected);
+    let number: Option<Int> = MirMemberIntField(table,key);
+    return IsSome(number)&&UnwrapOption(number)==expected;
 }
 func MirCurrentProjectionRoutineRow(ref routines: MirProgramRoutineIndex,syntax: Int) -> Int {
     var r: Int=0;var found: Int=-1;
     while r<MirProgramRoutineIndexCount(routines){
-        if routines.source_syntax_ids[r]==ToString(syntax){
+        if routines.source_syntax_ids[r]==syntax{
             if found>=0{return -1;}found=r;
         }
         r=r+1;
@@ -101,8 +101,8 @@ func MirCurrentProjectionBoundaryReady(ref admitted: MirMachineLayerAdmittedJson
         admitted.routines.declarations.nominal_kinds[owner]!="zone"{return false;}
     let json: String=admitted.routines.source_json;let n: Int=StringLength(json);
     if n!=admitted.routines.source_json_extent{return false;}
-    let oid: Option<String> = MirProgramDeclarationSourceSyntaxIdAt(json,n,admitted.routines.declarations,owner);
-    if !IsSome(oid)||UnwrapOption(oid)!=ToString(f.owner){return false;}
+    let oid: Option<Int> = MirProgramDeclarationSourceSyntaxIdAt(json,n,admitted.routines.declarations,owner);
+    if !IsSome(oid)||UnwrapOption(oid)!=f.owner{return false;}
     let b: Int=admitted.routines.routine_block_starts[main_row];
     if admitted.routines.block_instruction_counts[b]!=4||admitted.routines.block_instruction_starts[b]!=f.constructor_row||
         f.first_call_row!=f.constructor_row+1||f.second_call_row!=f.constructor_row+2||

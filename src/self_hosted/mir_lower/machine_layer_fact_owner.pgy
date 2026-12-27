@@ -167,9 +167,9 @@ func MirMachineLayerObjectReady(
         json, json_extent, start, end, "operation");
     let physical_grant: String = MirObjectStringFactAtBounds(
         json, json_extent, start, end, "physical_grant");
-    let physical_base: String = MirObjectNumberFactAtBounds(
+    let physical_base: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, start, end, "physical_base");
-    let physical_size: String = MirObjectNumberFactAtBounds(
+    let physical_size: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, start, end, "physical_size");
     let physical_mode: String = MirObjectStringFactAtBounds(
         json, json_extent, start, end, "physical_mode");
@@ -179,8 +179,8 @@ func MirMachineLayerObjectReady(
     if !SelfHostMachineLayerDeclarationReady(declaration) ||
         manifest != CompilerRuntimeCallAbiMachineLayerManifestId() ||
         physical_grant != declaration.grant_id ||
-        physical_base != ToString(declaration.grant_base) ||
-        physical_size != ToString(declaration.grant_size) ||
+        !IsSome(physical_base) || UnwrapOption(physical_base) != declaration.grant_base ||
+        !IsSome(physical_size) || UnwrapOption(physical_size) != declaration.grant_size ||
         physical_mode != declaration.grant_mode ||
         contact_index < 0 ||
         runtime_operation != CompilerRuntimeCallAbiMachineLayerRuntimeOperationAt(contact_index) {
@@ -216,10 +216,7 @@ func MirMachineLayerInstructionBoundsReady(
             if !IsSome(decoded) { return false; }
             contact_kind = UnwrapOption(decoded);
         } else if contact_value_kind != JsonAsciiCode("n") ||
-            contact_start + 4 != contact_end ||
-            !StringWindowSubEquals(
-                json, json_extent, contact_end, contact_start, 4, "null"
-            ) {
+            !MirMemberScalarEquals(json, json_extent, contact_start, contact_end, "null") {
             return false;
         }
     }
@@ -230,10 +227,7 @@ func MirMachineLayerInstructionBoundsReady(
         json, json_extent, value_end, value_start);
     if value_kind == JsonAsciiCode("n") {
         return StringLength(contact_kind) == 0 &&
-            value_start + 4 == value_end &&
-            StringWindowSubEquals(
-                json, json_extent, value_end, value_start, 4, "null"
-            );
+            MirMemberScalarEquals(json, json_extent, value_start, value_end, "null");
     }
     if value_kind != JsonAsciiCode("{") {
         return false;
@@ -388,22 +382,23 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     }
     let domain_admission: MirDomainRuntimeAdmittedDocument =
         UnwrapOption(domain_admission_opt);
-    let domain_topology_plan: MirDomainTopologyGraphPlan =
-        domain_admission.domain_topology_plan;
-    let domain_runtime_assignments: MirDomainRuntimeAssignmentFacts =
-        domain_admission.domain_runtime_assignments;
-    let domain_runtime_plan: MirDomainRuntimePlan =
-        domain_admission.domain_runtime_plan;
-    let json: String = document.routines.json;
     MirMachineLayerPressureStage(
         observe_pressure, "consumer:input:machine-layer:routine-index:start"
     );
     let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(
         document.routines, declarations, verify_sealed_reads, BuildMirMapStorageBirthTable(document)
     );
-    if !routines.valid {
-        return None;
-    }
+    return MirMachineLayerAdmitIndexedProgram(machine_declaration, domain_admission,
+        routines, observe_pressure, expression_graphs_required);
+}
+
+func MirMachineLayerAdmitIndexedProgram(
+    machine_declaration: SelfHostMachineLayerDeclaration, domain_admission: MirDomainRuntimeAdmittedDocument,
+    routines: MirProgramRoutineIndex, observe_pressure: Bool, expression_graphs_required: Bool
+) -> Option<MirMachineLayerAdmittedJsonInput> {
+    let document: MirDocumentFactIndex = domain_admission.document;
+    if !routines.valid || !document.valid || routines.source_json != document.routines.json ||
+        routines.source_json_extent != document.routines.json_extent { return None; }
     // Every routine's call hand-off rows are well formed (slice S2); the
     // caller names the refusing stage.
     if MirCallHandoffRowsRefusal(routines) != "" {
@@ -443,9 +438,9 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         return None;
     }
     return Some(MirMachineLayerAdmittedJsonInput(
-        machine_declaration, document, domain_topology,
-        domain_topology_plan, domain_runtime_assignments,
-        domain_runtime_plan, routines, intent_execution_plan,
+        machine_declaration, document, domain_admission.domain_topology,
+        domain_admission.domain_topology_plan, domain_admission.domain_runtime_assignments,
+        domain_admission.domain_runtime_plan, routines, intent_execution_plan,
         domain_admission, SelfMirRequiredMapBackingProjectionEmpty(), None,SelfMirCurrentProjectionBoundaryEmpty()
     ));
 }

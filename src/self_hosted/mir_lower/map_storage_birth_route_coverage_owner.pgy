@@ -2,7 +2,7 @@
 // and cleanup-bearing routine must be selected for the existing exact
 // per-routine admission; no cleanup authority is inferred here.
 func MirMapStorageBirthRouteCoverageRowsReady(
-    ref routine_ids: Array<String>, ref routine_block_starts: Array<Int>, ref routine_block_counts: Array<Int>,
+    ref routine_ids: Array<Int>, ref routine_block_starts: Array<Int>, ref routine_block_counts: Array<Int>,
     ref block_instruction_starts: Array<Int>, ref block_instruction_counts: Array<Int>,
     ref instruction_kinds: Array<String>, ref birth_routine_ids: Array<Int>, ref route_rows: Array<Int>
 ) -> Bool {
@@ -27,7 +27,7 @@ func MirMapStorageBirthRouteCoverageRowsReady(
         if id <= 0 { return false; }
         var found: Int = 0; var j: Int = 0;
         while j < n {
-            if routine_ids[j] == ToString(id) {
+            if routine_ids[j] == id {
                 if !covered[j] { return false; }
                 found = found+1;
             }

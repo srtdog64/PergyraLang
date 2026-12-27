@@ -37,7 +37,7 @@ func DirectMirScalarProgramRecordAbiInstructionMatches(
     }
     let captured: MirAbiLayoutRowCapture = UnwrapOption(physical);
     return MirAbiLayoutIdFromCapture(captured) == fact.layout_ids[row] &&
-        DirectMirAbiRowIdentityText(captured) == fact.row_keys[row];
+        DirectMirAbiRowIdentityKey(captured) == fact.row_keys[row];
 }
 
 func DirectMirScalarProgramRecordAbiCarriageEmpty(
@@ -85,17 +85,17 @@ func DirectMirScalarProgramRecordAbiCarriageFromDeclaration(
         if !DirectMirNominalDeclarationAbiFactReady(physical) ||
             ArrayLength(physical.field_names) != fields ||
             physical.abi.runtime_fn != "" || physical.abi.inner_c_type != "" ||
-            physical.abi.representation_text != "0" ||
+            physical.abi.representation != 0 ||
             physical.abi.discriminant != "" ||
-            physical.abi.primary_tag_text != "0" ||
-            physical.abi.secondary_tag_text != "0" ||
+            physical.abi.primary_tag != 0 ||
+            physical.abi.secondary_tag != 0 ||
             physical.abi.niche_none_pattern != "" {
             return DirectMirScalarProgramRecordAbiCarriageEmpty();
         }
         id = physical.abi_layout_id;
-        size = ToInt(physical.abi.size_text);
-        align = ToInt(physical.abi.align_text);
-        key = DirectMirAbiRowIdentityText(physical.abi);
+        size = physical.abi.size;
+        align = physical.abi.align;
+        key = DirectMirAbiRowIdentityKey(physical.abi);
     }
     ArrayPush(ids, id); ArrayPush(keys, key);
     ArrayPush(sizes, size); ArrayPush(aligns, align);
@@ -103,9 +103,9 @@ func DirectMirScalarProgramRecordAbiCarriageFromDeclaration(
     while field < fields {
         var offset: Int = 0; var field_size: Int = 0; var field_align: Int = 0;
         if physical.valid {
-            offset = ToInt(physical.abi.field_offsets[field]);
-            field_size = ToInt(physical.abi.field_sizes[field]);
-            field_align = ToInt(physical.abi.field_aligns[field]);
+            offset = physical.abi.field_offsets[field];
+            field_size = physical.abi.field_sizes[field];
+            field_align = physical.abi.field_aligns[field];
         }
         ArrayPush(offsets, offset);
         ArrayPush(field_sizes, field_size);

@@ -9,6 +9,11 @@ import "../lib/json_fact_table.pgy";
 func MirExpressionGraphIndexWithin(
     json: String, json_extent: Int, start: Int, end: Int
 ) -> Option<Int> {
+    if MirPackedRoot(json, json_extent) {
+        let index: Option<Int> = MirPackedInt(json, json_extent, start, end);
+        if !IsSome(index) || UnwrapOption(index) < 0 { return None; }
+        return index;
+    }
     let i: Int = JsonSkipWhitespaceWithin(json, json_extent, start, end);
     if i >= end { return None; }
     let zero: Int = JsonAsciiCode("0");

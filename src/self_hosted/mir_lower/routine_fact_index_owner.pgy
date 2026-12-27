@@ -37,7 +37,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     var source_local_types: Array<String> = [];
     var source_local_binding_syntax_ids: Array<Int> = [];
     var source_local_binding_ids_valid: Bool = true;
-    var source_syntax_id: String = "";
+    var source_syntax_id: Int = -1;
     if routine_row_ready {
         source_syntax_id = routines.source_syntax_ids[routine_row];
     }
@@ -50,9 +50,9 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         MirProgramRoutineMembers(routines, member_row, routine_fields);
     let iteration_type_facts: MirIterationTypeFacts = BuildMirIterationTypeFacts(
         routines.source_json, routines.source_json_extent, routine_start, routine_end, source_syntax_id);
-    let function_param_flow_summary_count: String = MirProgramSealedMemberNumber(
+    let function_param_flow_summary_count: Option<Int> = MirProgramSealedMemberInt(
         routines, routine_members, routine_fields, "function_param_flow_summary_count");
-    let resource_flow_symbol_declared_count: String = MirProgramSealedMemberNumber(
+    let resource_flow_symbol_declared_count: Option<Int> = MirProgramSealedMemberInt(
         routines, routine_members, routine_fields, "resource_flow_symbol_count");
     var valid: Bool = routine_row_ready;
     var validation_stage: String = "ok";
@@ -88,7 +88,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     }
     let loop_facts: MirLoopFlowFacts = BuildMirLoopFlowFacts(routines.source_json,
         routines.source_json_extent, routine_start, routine_end, resource_facts.flow_state_carried);
-    let loop_flow_summary_declared_count: String =
+    let loop_flow_summary_declared_count: Option<Int> =
         loop_facts.summary_declared_count;
     let loop_flow_summary_loop_ids: Array<Int> = loop_facts.summary_loop_ids;
     let loop_flow_summary_kinds: Array<Int> = loop_facts.summary_kinds;
@@ -107,7 +107,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         loop_facts.summary_exit_counts;
     let loop_flow_summary_header_blocks: Array<Int> =
         loop_facts.summary_header_blocks;
-    let loop_flow_state_declared_count: String = loop_facts.state_declared_count;
+    let loop_flow_state_declared_count: Option<Int> = loop_facts.state_declared_count;
     let loop_flow_state_stable_indices: Array<Int> =
         loop_facts.state_stable_indices;
     let loop_flow_state_consumed_flags: Array<Int> =
@@ -237,19 +237,19 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
                 MirObjectStringFactAtBounds(routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1], "name"));
             ArrayPush(source_local_types,
                 MirObjectStringFactAtBounds(routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1], "type"));
-            let binding_id: String = MirObjectNumberFactAtBounds(
+            let binding_id: Option<Int> = MirObjectIntFactAtBounds(
                 routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1],
                 "binding_syntax_id"
             );
             if MirObjectFieldOccurrenceCountAtBounds(
                     routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1],
                     "binding_syntax_id") != 1 ||
-                binding_id == "" || ToString(ToInt(binding_id)) != binding_id ||
-                ToInt(binding_id) < 0 {
+                !IsSome(binding_id) ||
+                UnwrapOption(binding_id) < 0 {
                 source_local_binding_ids_valid = false;
                 ArrayPush(source_local_binding_syntax_ids, 0);
             } else {
-                ArrayPush(source_local_binding_syntax_ids, ToInt(binding_id));
+                ArrayPush(source_local_binding_syntax_ids, UnwrapOption(binding_id));
             }
             local_cursor = local_bounds[1];
         }
@@ -320,11 +320,11 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
 func MirRoutineFactIndexResourceFlowFactsValid(
     ref index: MirRoutineFactIndex
 ) -> Bool {
-    if !index.valid || StringLength(index.resource_flow_symbol_declared_count) == 0 {
+    if !index.valid || !IsSome(index.resource_flow_symbol_declared_count) {
         return false;
     }
     let count: Int = ArrayLength(index.resource_flow_stable_indices);
-    if ToInt(index.resource_flow_symbol_declared_count) != count ||
+    if UnwrapOption(index.resource_flow_symbol_declared_count) != count ||
         count != ArrayLength(index.resource_flow_declaration_syntax_ids) ||
         count != ArrayLength(index.resource_flow_symbol_kinds) ||
         count != ArrayLength(index.resource_flow_parameter_flags) ||
@@ -371,14 +371,14 @@ func MirRoutineFactIndexLoopFlowFactsValid(
     ref index: MirRoutineFactIndex
 ) -> Bool {
     if !index.valid || !index.loop_flow_facts_valid ||
-        StringLength(index.loop_flow_summary_declared_count) == 0 ||
-        StringLength(index.loop_flow_state_declared_count) == 0 {
+        !IsSome(index.loop_flow_summary_declared_count) ||
+        !IsSome(index.loop_flow_state_declared_count) {
         return false;
     }
     let summary_count: Int = ArrayLength(index.loop_flow_summary_loop_ids);
     let state_count: Int = ArrayLength(index.loop_flow_state_stable_indices);
-    if ToInt(index.loop_flow_summary_declared_count) != summary_count ||
-        ToInt(index.loop_flow_state_declared_count) != state_count ||
+    if UnwrapOption(index.loop_flow_summary_declared_count) != summary_count ||
+        UnwrapOption(index.loop_flow_state_declared_count) != state_count ||
         summary_count != ArrayLength(index.loop_flow_summary_kinds) ||
         summary_count != ArrayLength(index.loop_flow_summary_effect_bases) ||
         summary_count != ArrayLength(index.loop_flow_summary_effect_deltas) ||
@@ -458,7 +458,7 @@ func MirRoutineFactIndexFunctionParamFlowFactsValid(
     if count == 0 {
         return true;
     }
-    if StringLength(index.source_syntax_id) == 0 || ToInt(index.source_syntax_id) <= 0 {
+    if index.source_syntax_id <= 0 {
         return false;
     }
     if count != ArrayLength(index.function_param_flow_masks) ||

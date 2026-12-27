@@ -4,14 +4,7 @@
 // user-facing driver and the bootstrap fixed-point runner. Compiler-world and
 // CLI policy stay in their own owners; neither may reimplement this pipeline.
 
-import "../../parser/program_parse_owner.pgy";
-import "../../hir/channel_surface_lowering_owner.pgy";
-import "../../hir/parallel_surface_lowering_owner.pgy";
-import "../../hir/slot_surface_lowering_owner.pgy";
-import "../../semantic/ast_artifact_verdict_owner.pgy";
-import "../../semantic/ast_artifact_verdict_contract_owner.pgy";
-import "../../semantic/ast_signature_contract_owner.pgy";
-import "../../semantic/ast_body_type_bundle_owner.pgy";
+import "driver_source_tree_owner.pgy";
 import "../../codegen/emission/program_entry_owner.pgy";
 import "../machine_layer_declaration_consumer.pgy";
 import "../target_projection_fact_owner.pgy";
@@ -44,58 +37,6 @@ func CompilerEmissionArtifactReady(artifact: CompilerEmissionArtifact) -> Bool {
         artifact.target_capability_fingerprint != 0 &&
         artifact.target_capability_fingerprint ==
             CompilerTargetCapabilityFingerprint();
-}
-
-func CompilerDriverPipelineReady() -> Bool {
-    return ParserAstTreePayloadContractReady() &&
-        TypedAstArenaPayloadContractReady() &&
-        AstTreeArtifactPayloadContractReady() &&
-        SemanticAstArtifactVerdictContractReady() &&
-        SemanticAstFunctionSignatureFactsContractReady() &&
-        SemanticAstLocalBindingFactsContractReady();
-}
-
-func CompileSourceTreeAdmitted(artifact: AstTreeArtifact) -> AstTreeArtifact {
-    if !CompilerDriverPipelineReady() {
-        Die("driver pipeline facts are not ready");
-    }
-    if !AstTreeArtifactReady(artifact) {
-        Die("parser produced an invalid typed AST artifact");
-    }
-    return artifact;
-}
-
-// The surface forms that have no owner after the front end, each written on
-// the forms that do. A channel statement becomes a call before a `parallel`
-// arm that holds it becomes a function, and a slot is lowered last, in the
-// function its statement ends up in.
-func CompileSourceTreeLowered(artifact: AstTreeArtifact) -> AstTreeArtifact {
-    return AstTreeArtifactLowerSlotSurface(
-        AstTreeArtifactLowerParallelSurface(AstTreeArtifactLowerChannelSurface(artifact)));
-}
-
-func CompileSourceToAstArtifact(source_path: String) -> AstTreeArtifact with caps io_read {
-    return CompileSourceTreeLowered(CompileSourceTreeAdmitted(ParseRootProgramArtifact(source_path)));
-}
-
-func CompileSourceToAstArtifactForPublicDiagnosticRequest(
-    source_path: String,
-    emit_public_json: Bool
-) -> AstTreeArtifact with caps io_read {
-    return CompileSourceTreeLowered(CompileSourceTreeAdmitted(
-        ParseRootProgramArtifactWithDiagnosticProjection(source_path,
-            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json))));
-}
-
-// The tree of the source as written, for the requests that print it.
-func CompileSourceToAstTreeText(
-    source_path: String,
-    emit_public_json: Bool
-) -> String with caps io_read {
-    let artifact: AstTreeArtifact = CompileSourceTreeAdmitted(
-        ParseRootProgramArtifactWithDiagnosticProjection(source_path,
-            ParseDiagnosticProjectionFromPublicJsonRequest(emit_public_json)));
-    return Clone(artifact.tree_text);
 }
 
 func CompileAstArtifactToC(

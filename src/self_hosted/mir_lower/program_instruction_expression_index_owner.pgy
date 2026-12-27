@@ -115,7 +115,7 @@ func MirProgramInstructionExpressionCaptureWithin(
             return InvalidMirProgramInstructionExpressionCapture();
         }
         let key_end: Int = UnwrapOption(key_end_opt);
-        let raw_key_length: Int = key_end - i - 2;
+        let raw_key_length: Int = MirPackedFieldLength(json, json_extent, i, key_end);
         let is_kind: Bool = raw_key_length == 4 &&
             JsonObjectKeyEqualsWithin(json, json_extent, i, key_end, "kind");
         let is_name: Bool = raw_key_length == 4 &&

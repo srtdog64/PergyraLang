@@ -29,10 +29,10 @@ func MirGenericCallOccurrenceIndexInvalid() -> MirGenericCallOccurrenceIndex {
 }
 
 func MirGenericCallOccurrenceNumber(ref row: JsonObjectFactTable, field: String) -> Option<Int> {
-    let value: Option<String> = JsonObjectFactNumberFieldOpt(row, field);
+    let value: Option<Int> = MirMemberIntField(row, field);
     if !IsSome(value) { return None; }
-    let number: Int = ToInt(UnwrapOption(value));
-    if number < 0 || ToString(number) != UnwrapOption(value) { return None; }
+    let number: Int = UnwrapOption(value);
+    if number < 0 { return None; }
     return Some(number);
 }
 
@@ -41,7 +41,7 @@ func MirGenericCallOccurrenceRoutine(ref routines: MirProgramRoutineIndex, synta
     var result: Option<Int> = None;
     var row: Int = 0;
     while row < MirProgramRoutineIndexCount(routines) {
-        if routines.source_syntax_ids[row] == ToString(syntax_id) {
+        if routines.source_syntax_ids[row] == syntax_id {
             if IsSome(result) { return None; }
             result = Some(row);
         }
@@ -111,7 +111,7 @@ func MirGenericCallOccurrenceIndexFromDocument(
         let count: Int = ArrayLength(header.generic_names);
         ArrayPush(generic_counts, count);
         ArrayPush(generic_starts, ArrayLength(generic_names));
-        ArrayPush(syntax_ids, ToInt(routines.source_syntax_ids[routine]));
+        ArrayPush(syntax_ids, routines.source_syntax_ids[routine]);
         var formal: Int = 0;
         while formal < count {
             ArrayPush(generic_names, header.generic_names[formal]);

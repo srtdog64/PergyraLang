@@ -36,12 +36,12 @@ func DirectMirScalarProgramArrayIntValueResultScanLayout(
     ref abi: MirAbiLayoutRowCapture
 ) -> Bool {
     let id: Int = MirAbiLayoutIdFromCapture(abi);
-    let size: Int = ToInt(abi.size_text);
-    let align: Int = ToInt(abi.align_text);
-    let data: Int = ToInt(abi.field_offsets[0]);
-    let length: Int = ToInt(abi.field_offsets[1]);
-    let capacity: Int = ToInt(abi.field_offsets[2]);
-    let allocator: Int = ToInt(abi.field_offsets[3]);
+    let size: Int = abi.size;
+    let align: Int = abi.align;
+    let data: Int = abi.field_offsets[0];
+    let length: Int = abi.field_offsets[1];
+    let capacity: Int = abi.field_offsets[2];
+    let allocator: Int = abi.field_offsets[3];
     if scan.found == 0 {
         scan.layout_id = id; scan.size = size; scan.align = align;
         scan.data_offset = data; scan.length_offset = length;

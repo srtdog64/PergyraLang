@@ -70,14 +70,14 @@ func DirectMirProjectionNormalizationOwnerDecl(ref admitted: MirMachineLayerAdmi
         count != ArrayLength(admitted.domain_runtime_admission.declarations.nominal_kinds) { return -1; }
     var row: Int=0;var found: Int=-1;var subject_count: Int=0;var middle: Int=0;var final: Int=0;
     while row < count {
-        let id: Option<String> =MirProgramDeclarationSourceSyntaxIdAt(json,n,admitted.domain_runtime_admission.declarations,row);
+        let id: Option<Int> =MirProgramDeclarationSourceSyntaxIdAt(json,n,admitted.domain_runtime_admission.declarations,row);
         if !IsSome(id){return -1;}
-        let syntax: String=UnwrapOption(id);
+        let syntax: Int=UnwrapOption(id);
         let kind: String=admitted.domain_runtime_admission.declarations.nominal_kinds[row];
-        if kind=="zone"&&syntax==ToString(admitted.current_projection_boundary.owner)&&found<0{found=row;}
-        else if kind=="subject"&&syntax==ToString(admitted.current_projection_boundary.subject_decl){subject_count=subject_count+1;}
-        else if kind=="object"&&syntax==ToString(admitted.current_projection_boundary.middle_decl){middle=middle+1;}
-        else if kind=="object"&&syntax==ToString(admitted.current_projection_boundary.final_decl){final=final+1;}
+        if kind=="zone"&&syntax==admitted.current_projection_boundary.owner&&found<0{found=row;}
+        else if kind=="subject"&&syntax==admitted.current_projection_boundary.subject_decl{subject_count=subject_count+1;}
+        else if kind=="object"&&syntax==admitted.current_projection_boundary.middle_decl{middle=middle+1;}
+        else if kind=="object"&&syntax==admitted.current_projection_boundary.final_decl{final=final+1;}
         else{return -1;}
         row=row+1;
     }
@@ -92,7 +92,7 @@ func DirectMirProjectionNormalizationOwnerDecl(ref admitted: MirMachineLayerAdmi
 // Rejoin from_row the actual source-issued carrier and existing admitted row owners.
 func DirectMirProjectionNormalizationScopeFromAdmitted(ref admitted: MirMachineLayerAdmittedJsonInput) -> DirectMirProjectionNormalizationScope {
     if !admitted.current_projection_boundary.present{return DirectMirProjectionNormalizationScopeEmpty();}
-    let wire_graph: Option<String> =JsonObjectFactNumberFieldOpt(admitted.document.domain_topology,"domain_graph_id");
+    let wire_graph: Option<String> = MirDomainGraphIdentity(admitted.document.domain_topology);
     if !IsSome(wire_graph)||UnwrapOption(wire_graph)!=admitted.domain_topology.domain_graph_id{return DirectMirProjectionNormalizationScopeEmpty();}
     if !MirDomainRuntimePlanReady(admitted.domain_runtime_plan)||!MirDomainRuntimePlanReady(admitted.domain_runtime_admission.domain_runtime_plan)||
         !admitted.domain_topology.valid||!admitted.domain_runtime_assignments.valid||

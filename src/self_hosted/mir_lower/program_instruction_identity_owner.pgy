@@ -13,24 +13,11 @@ func MirProgramInstructionIdentityMark(
     end: Int,
     inout ids: Array<Int>
 ) -> Bool {
-    let id: String = MirObjectNumberFactAtBounds(json, json_extent, start, end, "id");
-    let n: Int = StringLength(id);
-    if n <= 0 || (n > 1 && CharCode(id, n, 0) == CharCode("0", 1, 0)) {
-        return false;
-    }
-    var i: Int = 0;
-    while i < n {
-        let code: Int = CharCode(id, n, i);
-        if code < CharCode("0", 1, 0) || code > CharCode("9", 1, 0) {
-            return false;
-        }
-        i = i + 1;
-    }
-    let value: Int = ToInt(id);
-    if value < 0 || ToString(value) != id {
-        return false;
-    }
-    ArrayPush(ids, value);
+    var span: Array<Int> = [0, 0];
+    if !JsonObjectFieldValueBoundsWithin(json, json_extent, start, end, "id", span) { return false; }
+    let id: Option<Int> = MirMemberInt(json, json_extent, span[0], span[1]);
+    if !IsSome(id) || UnwrapOption(id) < 0 { return false; }
+    ArrayPush(ids, UnwrapOption(id));
     return true;
 }
 

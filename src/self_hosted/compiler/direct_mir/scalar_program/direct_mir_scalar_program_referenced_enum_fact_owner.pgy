@@ -386,7 +386,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
                 declaration_row],
             admitted.domain_runtime_admission.declarations.ends[
                 declaration_row]);
-        let syntax: Option<String> = MirObjectUniqueNumberFactAtBounds(
+        let syntax: Option<Int> = MirObjectUniqueIntFactAtBounds(
             declaration.json, declaration.json_extent, declaration.start, declaration.end,
             "source_syntax_id");
         let source_path: Option<String> = MirObjectUniqueStringFactAtBounds(
@@ -399,8 +399,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
             !IsSome(source_path) || UnwrapOption(source_path) != admitted.
                 domain_runtime_admission.declarations.source_module_paths[
                     declaration_row] ||
-            ToInt(UnwrapOption(syntax)) <= 0 ||
-            ToString(ToInt(UnwrapOption(syntax))) != UnwrapOption(syntax) ||
+            UnwrapOption(syntax) <= 0 ||
             !JsonArrayObjectFactTableReady(variant_table) {
             return invalid;
         }
@@ -455,7 +454,7 @@ func DirectMirScalarProgramReferencedEnumFactFromAdmitted(
         ArrayPush(rows, declaration_row);
         ArrayPush(names, admitted.domain_runtime_admission.declarations.names[
             declaration_row]);
-        ArrayPush(syntax_ids, ToInt(UnwrapOption(syntax)));
+        ArrayPush(syntax_ids, UnwrapOption(syntax));
         if has_payload { ArrayPush(payload_flags, 1); }
         else { ArrayPush(payload_flags, 0); }
         if has_payload { payload_present = true; }

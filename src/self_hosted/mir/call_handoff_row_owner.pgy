@@ -1,29 +1,18 @@
-// The call hand-off rows of each self-host MIR routine (slice S2 of the
-// hand-off rule migration, docs/audits/unified_handoff_rule_study_2026-11-16.md
-// section 3).
-//
-// The semantic ledger (ast_collection_call_handoff_ledger_owner.pgy) is the
-// one producer; this owner only selects a routine's rows and renders the
-// routine's `call_handoff` object in the vocabulary of
-// src/semantic/call_handoff_rule.def, in the shape the native writer
-// (src/compiler/mir/mir_json_dump.c) uses:
-//   {"complete", "class_count", "classes", "action_count", "actions",
-//    "clone_count", "clones"}.
-// The self-host ledger leaves no routine out, so `complete` is true. Both
-// JSON writers emit the rendered object; the MIR reader validates it
-// (src/self_hosted/mir_lower/call_handoff_row_fact_owner.pgy).
+// Hold the semantic ledger once per projection. A routine carries its
+// selector until the chosen destination consumes it. Intent routines
+// use the reserved empty selector and never select another routine.
 import "../semantic/ast_collection/ast_collection_ownership_verdict_schema_owner.pgy";
 import "../semantic/call_handoff_rule_projection_owner.pgy";
 import "../lib/json_emit.pgy";
 
 struct SelfMirCallHandoffRows {
-    // The rendered object of each routine, in routine order.
-    routine_objects: Array<String>;
+    ledger: SemanticAstCollectionCallHandoffLedger;
+    selectors: Array<Int>;
+    has_ledger: Bool;
 }
 
 func SelfMirCallHandoffRowsEmpty() -> SelfMirCallHandoffRows {
-    let strings: Array<String> = [];
-    return SelfMirCallHandoffRows(strings);
+    return SelfMirCallHandoffRows(SemanticAstCollectionCallHandoffLedgerEmpty(), [], false);
 }
 
 func SelfMirCallHandoffMembersJson(members: Int) -> String {
@@ -113,24 +102,27 @@ func SelfMirCallHandoffObject(
 
 func SelfMirCallHandoffRowsAppendRoutine(
     rows: SelfMirCallHandoffRows,
-    ref collection_ownership: SemanticAstCollectionOwnershipVerdict,
     function_node_id: Int
 ) -> SelfMirCallHandoffRows {
-    var rendered: Array<String> = rows.routine_objects;
-    ArrayPush(rendered, SelfMirCallHandoffObject(collection_ownership.call_handoff, function_node_id));
-    return SelfMirCallHandoffRows(rendered);
+    var selectors: Array<Int> = rows.selectors;
+    ArrayPush(selectors, function_node_id);
+    return SelfMirCallHandoffRows(rows.ledger, selectors, rows.has_ledger);
 }
 
-// An intent routine holds no ledger rows.
 func SelfMirCallHandoffRowsAppendEmptyRoutine(
     rows: SelfMirCallHandoffRows
 ) -> SelfMirCallHandoffRows {
-    var rendered: Array<String> = rows.routine_objects;
-    let empty: SemanticAstCollectionCallHandoffLedger = SemanticAstCollectionCallHandoffLedgerEmpty();
-    ArrayPush(rendered, SelfMirCallHandoffObject(empty, 0));
-    return SelfMirCallHandoffRows(rendered);
+    var selectors: Array<Int> = rows.selectors;
+    ArrayPush(selectors, -1);
+    return SelfMirCallHandoffRows(rows.ledger, selectors, rows.has_ledger);
 }
 
 func SelfMirCallHandoffRowsReady(ref rows: SelfMirCallHandoffRows, routine_count: Int) -> Bool {
-    return ArrayLength(rows.routine_objects) == routine_count;
+    if ArrayLength(rows.selectors) != routine_count { return false; }
+    var i: Int = 0;
+    while i < routine_count {
+        if rows.selectors[i] != -1 && (!rows.has_ledger || rows.selectors[i] < 0) { return false; }
+        i = i + 1;
+    }
+    return true;
 }

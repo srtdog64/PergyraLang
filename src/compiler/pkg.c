@@ -50,7 +50,7 @@ pkg_verify_entry_with_installed_self_host(const char *launcher_path,
     int rc;
 
     if (!compiler_transient_artifact_workspace_open(
-            source_path, ".", ".mir.json", NULL, &workspace)) {
+            source_path, ".", ".pgym", NULL, &workspace)) {
         fprintf(stderr,
                 "pgy: could not create a private package verification workspace\n");
         return 1;

@@ -71,14 +71,14 @@ func DirectMirScalarProgramRowedWrapperLayout(type_name: String) -> Array<Int> {
     ArrayPush(layout, DirectMirScalarProgramRowedPlace(end, align));
     ArrayPush(layout, align);
     let row: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(type_name);
-    var ready: Bool = row.valid && row.size_text == ToString(layout[ArrayLength(payloads)]) &&
-        row.align_text == ToString(align) && row.primary_tag_text == "0" && row.secondary_tag_text == "1" &&
-        ArrayLength(row.field_offsets) == ArrayLength(payloads) + 1 && row.field_offsets[0] == "0" &&
-        row.field_sizes[0] == "4";
+    var ready: Bool = row.valid && row.size == layout[ArrayLength(payloads)] &&
+        row.align == align && row.primary_tag == 0 && row.secondary_tag == 1 &&
+        ArrayLength(row.field_offsets) == ArrayLength(payloads) + 1 && row.field_offsets[0] == 0 &&
+        row.field_sizes[0] == 4;
     ordinal = 0;
     while ready && ordinal < ArrayLength(payloads) {
-        ready = row.field_offsets[ordinal + 1] == ToString(layout[ordinal]) &&
-            row.field_sizes[ordinal + 1] == ToString(DirectMirScalarProgramRowedPayloadSize(payloads[ordinal]));
+        ready = row.field_offsets[ordinal + 1] == layout[ordinal] &&
+            row.field_sizes[ordinal + 1] == DirectMirScalarProgramRowedPayloadSize(payloads[ordinal]);
         ordinal = ordinal + 1;
     }
     if !ready { Die("direct MIR scalar program stores " + type_name + " unlike its ABI row"); }

@@ -14,12 +14,12 @@ import "../../../mir_lower/match_json_fact_owner.pgy";
 func DirectMirScalarCfgMatchBindingIdentity(
     json: String, json_extent: Int, start: Int, end: Int, ordinal: Int
 ) -> String {
-    let case_id: String = MirObjectNumberFactAtBounds(
+    let case_id: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, start, end, "id");
-    if ordinal < 0 || ToString(ToInt(case_id)) != case_id || ToInt(case_id) < 0 {
+    if ordinal < 0 || !IsSome(case_id) || UnwrapOption(case_id) < 0 {
         return "";
     }
-    return SelfMirLocalRefMatch(ToInt(case_id), ordinal);
+    return SelfMirLocalRefMatch(UnwrapOption(case_id), ordinal);
 }
 
 func DirectMirScalarCfgAppendMatchBindingLocals(
@@ -32,7 +32,7 @@ func DirectMirScalarCfgAppendMatchBindingLocals(
     inout local_ref_value_ids: Array<String>,
     inout local_ref_syntax_ids: Array<Int>
 ) -> Bool {
-    if !index.valid || ToInt(index.source_syntax_id) <= 0 ||
+    if !index.valid || index.source_syntax_id <= 0 ||
         ArrayLength(index.instruction_facts.starts) !=
             ArrayLength(index.instruction_facts.ends) {
         return false;

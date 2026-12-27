@@ -117,15 +117,15 @@ func DriverRung2ExecuteReadRequest(
             Die("driver rung-2 artifact request requires installed composition root");
         case DriverCliSourceLlvmArtifact(source_path, output_path, emit_json):
             Die("driver rung-2 artifact request requires installed composition root");
-        case DriverCliSourceMirArtifact(source_path, output_path, verify_reuse):
+        case DriverCliSourceMirArtifact(source_path, output_path, verify_reuse, binary):
             Die("driver rung-2 artifact request requires installed composition root");
-        case DriverCliSourceMirPressureArtifact(source_path, output_path):
+        case DriverCliSourceMirPressureArtifact(source_path, output_path, binary):
             Die("driver rung-2 artifact request requires installed composition root");
         case DriverCliMirCArtifact(input_path, output_path):
             Die("driver rung-2 artifact request requires installed composition root");
         case DriverCliMirCObservedArtifact(input_path, output_path):
             Die("driver rung-2 artifact request requires installed composition root");
-        case DriverCliDirectMirArtifact(input_path, output_path, llvm, observe_pressure, verify_reuse):
+        case DriverCliDirectMirArtifact(input_path, output_path, llvm, observe_pressure, verify_reuse, binary):
             Die("driver rung-2 artifact request requires installed composition root");
     }
 }

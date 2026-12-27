@@ -82,7 +82,7 @@ func DirectMirScalarProgramIndexedAssignmentFactSetFromOwners(
         (!DirectMirScalarProgramArrayStringAbiFactReady(array_string_abi) &&
          !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(
             array_string_abi)) ||
-        signature.source_syntax_id != ToInt(index.source_syntax_id) {
+        signature.source_syntax_id != index.source_syntax_id {
         return invalid;
     }
     var globals: Array<Int> = []; var parameters: Array<Int> = [];

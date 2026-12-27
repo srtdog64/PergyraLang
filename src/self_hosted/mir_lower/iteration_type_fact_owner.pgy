@@ -20,19 +20,19 @@ func BuildMirIterationTypeFacts(
     json: String, json_extent: Int,
     routine_start: Int,
     routine_end: Int,
-    routine_syntax_id: String
+    routine_syntax_id: Int
 ) -> MirIterationTypeFacts {
     var function_ids: Array<Int> = [];
     var iteration_ids: Array<Int> = [];
     var binding_types: Array<String> = [];
     var iterable_types: Array<String> = [];
     var collection_hoists: Array<Int> = [];
-    var valid: Bool = StringLength(routine_syntax_id) > 0;
-    let declared_count: String = MirObjectNumberFactAtBounds(
+    var valid: Bool = routine_syntax_id > 0;
+    let declared_count: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, routine_start, routine_end, "iteration_type_fact_count"
     );
     var rows: Array<Int> = [0, 0];
-    if StringLength(declared_count) == 0 || !MirObjectArrayBoundsAtBounds(
+    if !IsSome(declared_count) || !MirObjectArrayBoundsAtBounds(
         json, json_extent, routine_start, routine_end, "iteration_type_facts", rows
     ) {
         valid = false;
@@ -40,10 +40,10 @@ func BuildMirIterationTypeFacts(
         var cursor: Int = rows[0] + 1;
         var row: Array<Int> = [0, 0];
         while JsonArrayNextObjectBounds(json, json_extent, cursor, rows[1], row) {
-            let function_id: String = MirObjectNumberFactAtBounds(
+            let function_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row[0], row[1], "function_syntax_id"
             );
-            let iteration_id: String = MirObjectNumberFactAtBounds(
+            let iteration_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row[0], row[1], "iteration_syntax_id"
             );
             let binding_type: String = MirObjectStringFactAtBounds(
@@ -62,13 +62,13 @@ func BuildMirIterationTypeFacts(
             ) {
                 hoisted = 0;
             }
-            if function_id == "" || iteration_id == "" ||
-                function_id != routine_syntax_id || binding_type == "" ||
+            if !IsSome(function_id) || !IsSome(iteration_id) ||
+                UnwrapOption(function_id) != routine_syntax_id || binding_type == "" ||
                 binding_type == "Unknown" || iterable_type == "" ||
                 iterable_type == "Unknown" || hoisted < 0 {
                 valid = false;
             } else {
-                let numeric_iteration_id: Int = ToInt(iteration_id);
+                let numeric_iteration_id: Int = UnwrapOption(iteration_id);
                 var prior: Int = 0;
                 while prior < ArrayLength(iteration_ids) {
                     if iteration_ids[prior] == numeric_iteration_id {
@@ -76,7 +76,7 @@ func BuildMirIterationTypeFacts(
                     }
                     prior = prior + 1;
                 }
-                ArrayPush(function_ids, ToInt(function_id));
+                ArrayPush(function_ids, UnwrapOption(function_id));
                 ArrayPush(iteration_ids, numeric_iteration_id);
                 ArrayPush(binding_types, binding_type);
                 ArrayPush(iterable_types, iterable_type);
@@ -85,8 +85,8 @@ func BuildMirIterationTypeFacts(
             cursor = row[1];
         }
     }
-    if StringLength(declared_count) > 0 &&
-        ToInt(declared_count) != ArrayLength(iteration_ids) {
+    if IsSome(declared_count) &&
+        UnwrapOption(declared_count) != ArrayLength(iteration_ids) {
         valid = false;
     }
     return MirIterationTypeFacts(

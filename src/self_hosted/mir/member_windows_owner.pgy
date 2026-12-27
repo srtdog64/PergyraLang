@@ -1,0 +1,18 @@
+// Offsets into the immutable member storage of one projection. No row
+// can be attached to another invocation, even for equal routine names.
+struct SelfMirMemberWindows {
+    let indexed: Bool;
+    var header_end: Int;
+    var routine_starts: Array<Int>;
+    var routine_ends: Array<Int>;
+    var blocks_starts: Array<Int>;
+    var blocks_ends: Array<Int>;
+    var block_starts: Array<Int>;
+    var block_ends: Array<Int>;
+    var instruction_starts: Array<Int>;
+    var instruction_ends: Array<Int>;
+}
+
+func SelfMirMemberWindowsEmpty(indexed: Bool) -> SelfMirMemberWindows {
+    return SelfMirMemberWindows(indexed, 0, [], [], [], [], [], [], [], []);
+}

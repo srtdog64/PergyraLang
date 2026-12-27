@@ -194,6 +194,11 @@ require_max_lines "src/self_hosted/lib/json.pgy" 600
 require_max_lines "src/self_hosted/lib/json_emit.pgy" 600
 require_max_lines "src/self_hosted/lib/json_scan.pgy" 600
 require_max_lines "src/self_hosted/lib/json_fact_table.pgy" 600
+require_max_lines "src/self_hosted/lib/mir_packed_fields.pgy" 600
+require_max_lines "src/self_hosted/lib/mir_packed_cursor.pgy" 600
+require_max_lines "src/self_hosted/compiler/driver/driver_source_mir_index_owner.pgy" 600
+require_max_lines "src/self_hosted/compiler/driver/driver_source_tree_owner.pgy" 600
+require_max_lines "src/self_hosted/compiler/driver/driver_source_verified_projection_owner.pgy" 600
 
 for stage in lexer parser semantic codegen; do
     require_entrypoint_only_main "$stage"
@@ -227,6 +232,7 @@ for mir_producer_owner in \
     routine_lower_owner.pgy \
     routine_entry_owner.pgy \
     artifact_lower_owner.pgy \
+    routine_program_append_owner.pgy \
     program_domain_projection_owner.pgy \
     instruction_validation_owner.pgy \
     match_fact_owner.pgy \
@@ -244,6 +250,18 @@ for mir_producer_owner in \
     local_ref_json_memory_projection.pgy \
     runtime_call_abi_json_memory_projection.pgy \
     intent_execution_json_memory_projection.pgy \
+    expression_identity_packed_projection.pgy \
+    instruction_packed_projection.pgy \
+    intent_execution_packed_projection.pgy \
+    local_ref_packed_projection.pgy \
+    program_packed_projection.pgy \
+    runtime_call_abi_packed_projection.pgy \
+    packed_types_projection.pgy \
+    packed_declaration_projection.pgy \
+    packed_metadata_projection.pgy \
+    packed_value_owner.pgy \
+    binary_wire_owner.pgy \
+    member_windows_owner.pgy \
     instruction_json_artifact_writer_owner.pgy \
     instruction_abi_receipt_json_projection_owner.pgy \
     program_json_artifact_writer_owner.pgy; do

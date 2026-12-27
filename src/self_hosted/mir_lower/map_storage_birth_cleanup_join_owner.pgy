@@ -12,7 +12,7 @@ func MirMapStorageBirthCleanupJoin(
 ) -> Int {
     if !routines.map_storage_births.valid ||
         routines.map_storage_births.mode != MirTextSchemaMapStorageBirth() { return -1; }
-    let routine_id: Int = ToInt(routines.source_syntax_ids[routine_row]);
+    let routine_id: Int = routines.source_syntax_ids[routine_row];
     let cleanup: JsonObjectFactTable = JsonObjectFactTableFromBounds(
         routines.source_json,routines.source_json_extent,routines.instruction_starts[global_row],routines.instruction_ends[global_row]);
     let cleanup_id: Option<Int> = MirMapStorageBirthNumber(cleanup,"id");

@@ -93,29 +93,29 @@ func MirAbiLayoutHashU32(hash: Long, value: Long) -> Long {
 struct MirAbiLayoutRowCapture {
     let valid: Bool;
     let type_name: String;
-    let size_text: String;
-    let align_text: String;
+    let size: Int;
+    let align: Int;
     let field_names: Array<String>;
-    let field_offsets: Array<String>;
-    let field_sizes: Array<String>;
-    let field_aligns: Array<String>;
+    let field_offsets: Array<Int>;
+    let field_sizes: Array<Int>;
+    let field_aligns: Array<Int>;
     let runtime_fn: String;
     let inner_c_type: String;
-    let representation_text: String;
+    let representation: Int;
     let discriminant: String;
-    let primary_tag_text: String;
-    let secondary_tag_text: String;
+    let primary_tag: Int;
+    let secondary_tag: Int;
     let niche_none_pattern: String;
 }
 
 func InvalidMirAbiLayoutRowCapture() -> MirAbiLayoutRowCapture {
     let field_names: Array<String> = [];
-    let field_offsets: Array<String> = [];
-    let field_sizes: Array<String> = [];
-    let field_aligns: Array<String> = [];
+    let field_offsets: Array<Int> = [];
+    let field_sizes: Array<Int> = [];
+    let field_aligns: Array<Int> = [];
     return MirAbiLayoutRowCapture(
-        false, "", "", "", field_names, field_offsets, field_sizes,
-        field_aligns, "", "", "", "", "", "", ""
+        false, "", 0, 0, field_names, field_offsets, field_sizes,
+        field_aligns, "", "", 0, "", 0, 0, ""
     );
 }
 
@@ -192,8 +192,7 @@ func MirAbiStringValueAtBounds(
 ) -> Option<String> {
     let kind: String = JsonValueKindAt(json, json_extent, start, end);
     if kind == "null" {
-        if nullable && start + 4 == end &&
-            StringWindowSubEquals(json, json_extent, end, start, 4, "null") {
+        if nullable && MirMemberScalarEquals(json, json_extent, start, end, "null") {
             return Some("");
         }
         return None;
@@ -202,16 +201,10 @@ func MirAbiStringValueAtBounds(
     return JsonStringValueSpanning(json, json_extent, start, end);
 }
 
-func MirAbiIntegerValueAtBounds(
-    json: String, json_extent: Int, start: Int, end: Int
-) -> Option<String> {
-    return JsonIntegerValueOptWithin(json, json_extent, start, end);
-}
-
 func MirAbiLayoutFieldsCaptureWithin(
     json: String, json_extent: Int, start: Int, end: Int,
-    inout names: Array<String>, inout offsets: Array<String>,
-    inout sizes: Array<String>, inout aligns: Array<String>
+    inout names: Array<String>, inout offsets: Array<Int>,
+    inout sizes: Array<Int>, inout aligns: Array<Int>
 ) -> Bool {
     if start < 0 || end <= start ||
         JsonCharCodeAt(json, json_extent, end, start) != JsonAsciiCode("[") {
@@ -236,13 +229,13 @@ func MirAbiLayoutFieldsCaptureWithin(
         let name: Option<String> = MirAbiStringValueAtBounds(
             json, json_extent, starts[0], ends[0], false
         );
-        let offset: Option<String> = MirAbiIntegerValueAtBounds(
+        let offset: Option<Int> = MirMemberInt(
             json, json_extent, starts[1], ends[1]
         );
-        let size: Option<String> = MirAbiIntegerValueAtBounds(
+        let size: Option<Int> = MirMemberInt(
             json, json_extent, starts[2], ends[2]
         );
-        let align: Option<String> = MirAbiIntegerValueAtBounds(
+        let align: Option<Int> = MirMemberInt(
             json, json_extent, starts[3], ends[3]
         );
         if !IsSome(name) || StringLength(UnwrapOption(name)) == 0 ||
@@ -287,10 +280,10 @@ func MirAbiLayoutRowCaptureWithin(
     let type_name: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[0], ends[0], false
     );
-    let size: Option<String> = MirAbiIntegerValueAtBounds(
+    let size: Option<Int> = MirMemberInt(
         json, json_extent, starts[1], ends[1]
     );
-    let align: Option<String> = MirAbiIntegerValueAtBounds(
+    let align: Option<Int> = MirMemberInt(
         json, json_extent, starts[2], ends[2]
     );
     let runtime_fn: Option<String> = MirAbiStringValueAtBounds(
@@ -299,16 +292,16 @@ func MirAbiLayoutRowCaptureWithin(
     let inner_c_type: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[5], ends[5], true
     );
-    let representation: Option<String> = MirAbiIntegerValueAtBounds(
+    let representation: Option<Int> = MirMemberInt(
         json, json_extent, starts[6], ends[6]
     );
     let discriminant: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[7], ends[7], true
     );
-    let primary_tag: Option<String> = MirAbiIntegerValueAtBounds(
+    let primary_tag: Option<Int> = MirMemberInt(
         json, json_extent, starts[8], ends[8]
     );
-    let secondary_tag: Option<String> = MirAbiIntegerValueAtBounds(
+    let secondary_tag: Option<Int> = MirMemberInt(
         json, json_extent, starts[9], ends[9]
     );
     let niche: Option<String> = MirAbiStringValueAtBounds(
@@ -322,9 +315,9 @@ func MirAbiLayoutRowCaptureWithin(
         return InvalidMirAbiLayoutRowCapture();
     }
     var field_names: Array<String> = [];
-    var field_offsets: Array<String> = [];
-    var field_sizes: Array<String> = [];
-    var field_aligns: Array<String> = [];
+    var field_offsets: Array<Int> = [];
+    var field_sizes: Array<Int> = [];
+    var field_aligns: Array<Int> = [];
     if !MirAbiLayoutFieldsCaptureWithin(
         json, json_extent, starts[3], ends[3], field_names, field_offsets,
         field_sizes, field_aligns
@@ -345,29 +338,29 @@ func MirAbiLayoutIdFromCapture(ref row: MirAbiLayoutRowCapture) -> Int {
     if !row.valid { return 0; }
     var hash: Long = 60621699L;
     hash = MirAbiLayoutHashString(hash, row.type_name);
-    hash = MirAbiLayoutHashU32(hash, ToInt(row.size_text) as Long);
-    hash = MirAbiLayoutHashU32(hash, ToInt(row.align_text) as Long);
+    hash = MirAbiLayoutHashU32(hash, row.size as Long);
+    hash = MirAbiLayoutHashU32(hash, row.align as Long);
     hash = MirAbiLayoutHashU32(hash, ArrayLength(row.field_names) as Long);
     var field_row: Int = 0;
     while field_row < ArrayLength(row.field_names) {
         hash = MirAbiLayoutHashString(hash, row.field_names[field_row]);
         hash = MirAbiLayoutHashU32(
-            hash, ToInt(row.field_offsets[field_row]) as Long
+            hash, row.field_offsets[field_row] as Long
         );
         hash = MirAbiLayoutHashU32(
-            hash, ToInt(row.field_sizes[field_row]) as Long
+            hash, row.field_sizes[field_row] as Long
         );
         hash = MirAbiLayoutHashU32(
-            hash, ToInt(row.field_aligns[field_row]) as Long
+            hash, row.field_aligns[field_row] as Long
         );
         field_row = field_row + 1;
     }
     hash = MirAbiLayoutHashString(hash, row.runtime_fn);
     hash = MirAbiLayoutHashString(hash, row.inner_c_type);
-    hash = MirAbiLayoutHashU32(hash, ToInt(row.representation_text) as Long);
+    hash = MirAbiLayoutHashU32(hash, row.representation as Long);
     hash = MirAbiLayoutHashString(hash, row.discriminant);
-    hash = MirAbiLayoutHashU32(hash, ToInt(row.primary_tag_text) as Long);
-    hash = MirAbiLayoutHashU32(hash, ToInt(row.secondary_tag_text) as Long);
+    hash = MirAbiLayoutHashU32(hash, row.primary_tag as Long);
+    hash = MirAbiLayoutHashU32(hash, row.secondary_tag as Long);
     hash = MirAbiLayoutHashString(hash, row.niche_none_pattern);
     return (536870912L + (hash % MirAbiLayoutModulus())) as Int;
 }
@@ -467,32 +460,19 @@ func MirCapturedAbiLayoutFactReady(
     }
     if !MirAbiLayoutValidationSessionReady(session) { return false; }
     var required: Bool = false;
-    if required_start + 4 == required_end && StringWindowSubEquals(
-        json, json_extent, required_end, required_start, 4, "true"
-    ) {
+    if MirMemberScalarEquals(json, json_extent, required_start, required_end, "true") {
         required = true;
-    } else if !(required_start + 5 == required_end && StringWindowSubEquals(
-        json, json_extent, required_end, required_start, 5, "false"
-    )) {
+    } else if !(MirMemberScalarEquals(json, json_extent, required_start, required_end, "false")) {
         return false;
     }
     if !captured_type_value_ready { return false; }
     if !required {
-        return id_start + 1 == id_end && JsonCharCodeAt(
-                json, json_extent, id_end, id_start
-            ) == JsonAsciiCode("0") &&
-            layout_start + 4 == layout_end &&
-            StringWindowSubEquals(
-                json, json_extent, layout_end, layout_start, 4, "null"
-            );
+        return MirMemberScalarEquals(json, json_extent, id_start, id_end, "0") &&
+            MirMemberScalarEquals(json, json_extent, layout_start, layout_end, "null");
     }
-    let id_text: String = StringWindowSubstring(
-        json, json_extent, id_end, id_start, id_end - id_start
-    );
-    if id_text == "" || ToString(ToInt(id_text)) != id_text {
-        return false;
-    }
-    let id: Int = ToInt(id_text);
+    let id_opt: Option<Int> = MirMemberInt(json, json_extent, id_start, id_end);
+    if !IsSome(id_opt) { return false; }
+    let id: Int = UnwrapOption(id_opt);
     if id <= 0 || JsonCharCodeAt(
         json, json_extent, layout_end, layout_start
     ) != JsonAsciiCode("{") {

@@ -11,7 +11,7 @@ func DirectMirRoutineInstanceFactIndex(
         Die("direct MIR routine instance input identity is invalid");
     }
     if inventory.instance_rows[ordinal] < 0 { return index; }
-    if !index.valid || ToInt(index.source_syntax_id) != inventory.signatures[ordinal].source_syntax_id {
+    if !index.valid || index.source_syntax_id != inventory.signatures[ordinal].source_syntax_id {
         Die("direct MIR routine instance input source identity is crossed");
     }
     var local_types: Array<String> = [];

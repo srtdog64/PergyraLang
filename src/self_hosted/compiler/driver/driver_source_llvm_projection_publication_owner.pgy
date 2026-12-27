@@ -5,15 +5,8 @@
 import "driver_rung2_execution_owner.pgy";
 import "driver_source_llvm_intent_protocol_owner.pgy";
 
-func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
-    execution_identity: String,
-    source_receipt: DriverSourceMirPayloadReceipt,
-    source_path: String,
-    output_path: String,
-    machine_declaration: SelfHostMachineLayerDeclaration,
-    source_request: DriverSourceMirRequest,
-    ref current_backing: SelfMirRequiredMapBackingProjection,
-    ref returned_formal: DirectMirReturnedFormalCurrentPayload,ref current_boundary: SelfMirCurrentProjectionBoundary
+func DriverRung2PublishAdmittedLlvmArtifact(
+    execution_identity: String, ref admitted: MirMachineLayerAdmittedJsonInput, output_path: String
 ) -> DriverLlvmPayloadPublicationOutcome with caps io_write {
     if execution_identity != DriverRung2ExecutionOwnerIdentity() {
         return DriverLlvmPayloadPublicationRejected(
@@ -22,9 +15,8 @@ func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
             )
         );
     }
-    if !DriverSourceMirPayloadReceiptReadyFor(
-        source_receipt, source_path, source_request
-    ) || output_path == "" {
+    if !admitted.document.valid || !admitted.routines.valid || !IsSome(admitted.current_returned_formal) ||
+        output_path == "" {
         return DriverLlvmPayloadPublicationRejected(
             DriverLlvmPayloadRequestFailure(
                 output_path,
@@ -46,10 +38,7 @@ func DriverRung2PublishMirPayloadLlvmArtifactForIdentity(
         );
     }
     let emission: CompilerEmissionOutcome =
-        CompileMirJsonTextToDirectBackendVerifiedCurrentSourceObservedWithBoundary(
-            source_receipt.payload, machine_declaration,
-            target_projection, false, current_backing, returned_formal,current_boundary
-        );
+        CompileAdmittedDirectMirForTargetObserved(admitted, target_projection, false);
     match emission {
         case CompilerEmissionRouteRefused(refusal):
             return DriverLlvmPayloadRouteRefused(refusal);

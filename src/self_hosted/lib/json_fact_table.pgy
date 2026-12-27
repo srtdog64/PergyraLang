@@ -258,6 +258,14 @@ func JsonDocumentFactStringFieldEquals(json: String, field: String, expected: St
     return JsonObjectFactStringFieldEquals(root, field, expected);
 }
 
+// A machine integer has the same range and canonical spelling at
+// both boundaries. Opaque wider identifiers use their own reader.
+func MirMemberIntField(ref table: JsonObjectFactTable, field: String) -> Option<Int> {
+    var bounds: Array<Int> = [0, 0];
+    if !JsonObjectFactValueBounds(table, field, bounds) { return None; }
+    return MirMemberInt(table.json, table.json_extent, bounds[0], bounds[1]);
+}
+
 func JsonObjectFactNumberFieldOpt(ref table: JsonObjectFactTable, field: String) -> Option<String> {
     if !JsonObjectFactTableReady(table) {
         return None;

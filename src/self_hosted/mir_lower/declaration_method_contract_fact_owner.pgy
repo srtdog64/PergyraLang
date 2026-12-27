@@ -126,8 +126,7 @@ func MirDeclarationMethodContractRequiredOptionalString(
     ) {
         return false;
     }
-    if bounds[0] + 4 == bounds[1] &&
-        StringWindowSubEquals(json, json_extent, json_extent, bounds[0], 4, "null") {
+    if MirMemberScalarEquals(json, json_extent, bounds[0], bounds[1], "null") {
         output = "";
         return true;
     }

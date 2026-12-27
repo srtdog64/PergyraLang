@@ -16,7 +16,7 @@ func BuildMirRoutineFunctionParamFlowWireFacts(
     ref routines: MirProgramRoutineIndex,
     ref routine_members: MirProgramSealedMembers,
     ref routine_fields: Array<String>,
-    function_param_flow_summary_count: String
+    function_param_flow_summary_count: Option<Int>
 ) -> MirRoutineFunctionParamFlowWireFacts {
     var valid: Bool = true;
     var function_param_flow_parameter_indices: Array<Int> = [];
@@ -32,9 +32,8 @@ func BuildMirRoutineFunctionParamFlowWireFacts(
     let present: Bool = flow_count_members != 0 || flow_array_members != 0;
     if present {
         if !routine_members.complete || flow_count_members != 1 || flow_array_members != 1 ||
-            function_param_flow_summary_count == "" ||
-            ToString(ToInt(function_param_flow_summary_count)) != function_param_flow_summary_count ||
-            ToInt(function_param_flow_summary_count) < 0 ||
+            !IsSome(function_param_flow_summary_count) ||
+            UnwrapOption(function_param_flow_summary_count) < 0 ||
             !MirProgramSealedMemberArrayBounds(routines, routine_members, routine_fields,
                 "function_param_flow_summaries", flow_bounds) {
             valid = false;
@@ -59,23 +58,21 @@ func BuildMirRoutineFunctionParamFlowWireFacts(
                     valid = false;
                     flow_walking = false;
                 } else {
-                    let parameter_index: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                    let parameter_index: Option<Int> = MirObjectUniqueIntFactAtBounds(
                         routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "parameter_index");
-                    let mask: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                    let mask: Option<Int> = MirObjectUniqueIntFactAtBounds(
                         routines.source_json, routines.source_json_extent, flow_row_bounds[0], flow_row_bounds[1], "mask");
-                    let array_preserved: Option<String> = MirObjectUniqueNumberFactAtBounds(
+                    let array_preserved: Option<Int> = MirObjectUniqueIntFactAtBounds(
                         routines.source_json, routines.source_json_extent,
                         flow_row_bounds[0], flow_row_bounds[1], "array_preserved");
                     let row_facts: JsonObjectFactTable = JsonObjectFactTable(true,routines.source_json,routines.source_json_extent,flow_row_bounds[0],flow_row_bounds[1]);
                     if !JsonObjectFactTableReady(row_facts) || JsonObjectFactCount(row_facts) != 3 || !IsSome(parameter_index) || !IsSome(mask) || !IsSome(array_preserved) {
                         valid = false;
                     } else {
-                        let parameter_value: Int = ToInt(UnwrapOption(parameter_index));
-                        let mask_value: Int = ToInt(UnwrapOption(mask));
-                        let preserved_value: Int = ToInt(UnwrapOption(array_preserved));
-                        if ToString(parameter_value) != UnwrapOption(parameter_index) ||
-                            ToString(mask_value) != UnwrapOption(mask) ||
-                            ToString(preserved_value) != UnwrapOption(array_preserved) || parameter_value < 0 || mask_value < 0 || mask_value > 63 || preserved_value < 0 || preserved_value > 3 || preserved_value == 2 {
+                        let parameter_value: Int = UnwrapOption(parameter_index);
+                        let mask_value: Int = UnwrapOption(mask);
+                        let preserved_value: Int = UnwrapOption(array_preserved);
+                        if parameter_value < 0 || mask_value < 0 || mask_value > 63 || preserved_value < 0 || preserved_value > 3 || preserved_value == 2 {
                             valid = false;
                         } else {
                             ArrayPush(function_param_flow_parameter_indices, parameter_value);
@@ -103,8 +100,8 @@ func BuildMirRoutineFunctionParamFlowWireFacts(
                 }
             }
         }
-        if function_param_flow_summary_count == "" ||
-            ToInt(function_param_flow_summary_count) != ArrayLength(function_param_flow_parameter_indices) {
+        if !IsSome(function_param_flow_summary_count) ||
+            UnwrapOption(function_param_flow_summary_count) != ArrayLength(function_param_flow_parameter_indices) {
             valid = false;
         }
     }

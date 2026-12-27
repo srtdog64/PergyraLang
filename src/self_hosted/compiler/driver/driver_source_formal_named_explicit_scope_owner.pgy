@@ -1,5 +1,6 @@
 // Current-source-only explicit Clone witness. Kind 3 belongs to the source
 // dispatch scope, not to the semantic formal-element-copy row registry.
+import "../../mir/packed_metadata_projection.pgy";
 import "driver_source_formal_named_explicit_graph_owner.pgy";
 
 func DriverFormalExplicitNamedLedgerReady(ref verified: DriverRung2VerifiedFacts, fn: Int, formal: Int, mutation: Int) -> Bool {
@@ -85,7 +86,7 @@ func DriverFormalExplicitNamedScopeSelected(ref artifact: AstTreeArtifact, ref v
     if !SemanticAstFormalNamedCopyArtifactFieldReady(artifact,prefix.nominal,field,UnwrapOption(type_text),UnwrapOption(field_text))||
         entry_block<0||!DriverFormalCopyCalleeTail(artifact,verified,prefix.function_id,prefix.block,prefix.holder,field)||
         !DriverFormalCopyEntry(artifact,verified,prefix.entry,entry_block,prefix.function_id,graph.index_value){return DriverSourceFormalElementCopyScopeEmpty(2);}
-    let ledger: String=SelfMirCallHandoffObject(verified.body_types.collection_ownership.call_handoff,prefix.function_id);
+    let ledger: String=SelfMirPackedCallHandoffObject(verified.body_types.collection_ownership.call_handoff,prefix.function_id);
     return DriverSourceFormalElementCopyScope(1,artifact.identity_digest,artifact.count,verified.body_type_admission.expression_graph_node_count,
         prefix.function_id,formal,0,prefix.block,prefix.holder,graph.surface,prefix.root,graph.element,graph.consumer,graph.call_node,
         prefix.nominal,field,prefix.mutation,4,graph.set_value,graph.receiver,graph.index_node,graph.set_target,graph.set_index,

@@ -90,7 +90,7 @@ func IntentSignatureHeaderEnvelopeProbe() -> Void {
     let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(baseline, 0);
     var bounds: Array<Int> = [0, 0];
     if !MirRoutineHeaderSignatureEnvelopeReady(baseline, 0,
-            "Run", "intent", "17", "none", header, bounds) {
+            "Run", "intent", 17, "none", header, bounds) {
         Die("MIR signature header owner rejected its valid control");
     }
     var field: Int = 0;
@@ -114,7 +114,7 @@ func IntentSignatureHeaderEnvelopeProbe() -> Void {
                 IntentSignatureHeaderIndex("{" + StringJoin(changed_rows, ",") + "}");
             let parsed: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(changed, 0);
             if MirRoutineHeaderSignatureEnvelopeReady(changed, 0,
-                    "Run", "intent", "17", "none", parsed, bounds) {
+                    "Run", "intent", 17, "none", parsed, bounds) {
                 Die("MIR signature header owner admitted a missing, duplicate or mistyped member");
             }
             mutation = mutation + 1;
@@ -175,7 +175,7 @@ func Main() -> Void with caps env, io_read {
                 MirIntentRoutineCarrierProjectionFromRoutine(routines, index, row, routines.names[row]);
             if !carriers.valid { Die(carriers.diagnostic_message); }
             let bindings: MirIntentBindingProjection = MirIntentBindingProjectionFromCarriers(
-                carriers, routines.names[row], ToInt(routines.source_syntax_ids[row]));
+                carriers, routines.names[row], routines.source_syntax_ids[row]);
             if !bindings.ok { Die("MIR Intent binder identity relation is invalid"); }
             let no_generics: Array<String> = [];
             let instruction_count: Int = MirProgramRoutineIndexBlockInstructionCountAt(routines, row, 0);

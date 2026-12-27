@@ -47,19 +47,19 @@ func DirectMirNominalDeclarationAbiFactDigest(ref fact: DirectMirNominalDeclarat
         );
         hash = DirectMirCfgHashString(hash, fact.abi.field_names[row]);
         hash = DirectMirCfgHashInt(
-            hash, ToInt(fact.abi.field_offsets[row])
+            hash, fact.abi.field_offsets[row]
         );
         hash = DirectMirCfgHashInt(
-            hash, ToInt(fact.abi.field_sizes[row])
+            hash, fact.abi.field_sizes[row]
         );
         hash = DirectMirCfgHashInt(
-            hash, ToInt(fact.abi.field_aligns[row])
+            hash, fact.abi.field_aligns[row]
         );
         row = row + 1;
     }
     hash = DirectMirCfgHashInt(hash, fact.abi_layout_id);
-    hash = DirectMirCfgHashInt(hash, ToInt(fact.abi.size_text));
-    hash = DirectMirCfgHashInt(hash, ToInt(fact.abi.align_text));
+    hash = DirectMirCfgHashInt(hash, fact.abi.size);
+    hash = DirectMirCfgHashInt(hash, fact.abi.align);
     return DirectMirCfgBoundedDigest(hash);
 }
 func DirectMirNominalDeclarationAbiFactReady(
@@ -137,21 +137,21 @@ func DirectMirNominalDeclarationAbiFactFromDocument(
     let name: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[2], ends[2], false
     );
-    let syntax_id: Option<String> = MirAbiIntegerValueAtBounds(
+    let syntax_id: Option<Int> = MirMemberInt(
         json, json_extent, starts[3], ends[3]
     );
     let source_path: Option<String> = MirAbiStringValueAtBounds(
         json, json_extent, starts[4], ends[4], false
     );
-    let abi_id: Option<String> = MirAbiIntegerValueAtBounds(
+    let abi_id: Option<Int> = MirMemberInt(
         json, json_extent, starts[6], ends[6]
     );
     if !IsSome(name) || !IsSome(syntax_id) || !IsSome(source_path) ||
         !IsSome(abi_id) ||
         UnwrapOption(name) != declarations.names[row] ||
         UnwrapOption(source_path) != declarations.source_module_paths[row] ||
-        ToInt(UnwrapOption(syntax_id)) <= 0 ||
-        ToInt(UnwrapOption(abi_id)) <= 0 {
+        UnwrapOption(syntax_id) <= 0 ||
+        UnwrapOption(abi_id) <= 0 {
         return InvalidDirectMirNominalDeclarationAbiFact();
     }
     let admitted_abi: Option<MirAbiLayoutRowCapture> =
@@ -179,8 +179,8 @@ func DirectMirNominalDeclarationAbiFactFromDocument(
             JsonObjectFactStringFieldOpt(field, "type");
         let field_kind: Option<String> =
             JsonObjectFactStringFieldOpt(field, "field_kind");
-        let field_id: Option<String> =
-            JsonObjectFactNumberFieldOpt(field, "source_syntax_id");
+        let field_id: Option<Int> =
+            MirMemberIntField(field, "source_syntax_id");
         var field_keys: Int = 4;
         if JsonObjectFactHasField(field, "default") { field_keys = 5; }
         if JsonObjectFactCount(field) != field_keys || !IsSome(field_name) ||
@@ -190,15 +190,15 @@ func DirectMirNominalDeclarationAbiFactFromDocument(
         ArrayPush(field_names, UnwrapOption(field_name));
         ArrayPush(field_types, UnwrapOption(field_type));
         ArrayPush(field_kinds, UnwrapOption(field_kind));
-        ArrayPush(field_ids, ToInt(UnwrapOption(field_id)));
+        ArrayPush(field_ids, UnwrapOption(field_id));
         field_row = field_row + 1;
     }
     let fact: DirectMirNominalDeclarationAbiFact =
         DirectMirNominalDeclarationAbiFact(
             true, 0, row, UnwrapOption(name),
-            ToInt(UnwrapOption(syntax_id)), UnwrapOption(source_path),
+            UnwrapOption(syntax_id), UnwrapOption(source_path),
             field_names, field_types,
-            field_kinds, field_ids, ToInt(UnwrapOption(abi_id)),
+            field_kinds, field_ids, UnwrapOption(abi_id),
             UnwrapOption(admitted_abi)
     );
     let verified: DirectMirNominalDeclarationAbiFact =

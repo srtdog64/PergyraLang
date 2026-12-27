@@ -141,13 +141,13 @@ func CompilerRuntimeValueRepresentationMatchesCapture(
 ) -> Bool {
     if !expected.valid || !captured.valid ||
         captured.type_name != expected.type_name ||
-        captured.size_text != ToString(expected.size) ||
-        captured.align_text != ToString(expected.align) ||
+        captured.size != expected.size ||
+        captured.align != expected.align ||
         captured.runtime_fn != expected.runtime_fn ||
         captured.inner_c_type != expected.inner_c_type ||
-        captured.representation_text != ToString(expected.representation) ||
-        captured.discriminant != "" || captured.primary_tag_text != "0" ||
-        captured.secondary_tag_text != "0" ||
+        captured.representation != expected.representation ||
+        captured.discriminant != "" || captured.primary_tag != 0 ||
+        captured.secondary_tag != 0 ||
         captured.niche_none_pattern != "" ||
         ArrayLength(captured.field_names) !=
             ArrayLength(expected.field_names) {
@@ -157,10 +157,10 @@ func CompilerRuntimeValueRepresentationMatchesCapture(
     while row < ArrayLength(expected.field_names) {
         if captured.field_names[row] != expected.field_names[row] ||
             captured.field_offsets[row] !=
-                ToString(expected.field_offsets[row]) ||
-            captured.field_sizes[row] != ToString(expected.field_sizes[row]) ||
+                expected.field_offsets[row] ||
+            captured.field_sizes[row] != expected.field_sizes[row] ||
             captured.field_aligns[row] !=
-                ToString(expected.field_aligns[row]) {
+                expected.field_aligns[row] {
             return false;
         }
         row = row + 1;

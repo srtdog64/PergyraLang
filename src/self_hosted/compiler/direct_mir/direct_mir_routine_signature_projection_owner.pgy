@@ -63,7 +63,7 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
         parameters = method.parameters;
     } else if routines.kinds[row] == "intent" {
         if param_count != 0 || ArrayLength(generic_names) != 0 ||
-            intent_bindings.intent_source_syntax_id != ToInt(routines.source_syntax_ids[row]) ||
+            intent_bindings.intent_source_syntax_id != routines.source_syntax_ids[row] ||
             !DirectMirExactJsonArrayCursorAtEnd(routines.source_json, routines.source_json_extent, param_bounds[0] + 1, param_bounds[1]) {
             return InvalidDirectMirRoutineSignatureFact();
         }
@@ -97,7 +97,7 @@ func DirectMirRoutineSignatureWithGenericEnvelopeAt(
             source_path, "CompilerRetireArrayStorage", symbol, return_type, param_count, param.type_name, true);
     let fact: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFact(
         true, 0, row, symbol, routines.kinds[row],
-        ToInt(routines.source_syntax_ids[row]), source_parameter_offset,
+        routines.source_syntax_ids[row], source_parameter_offset,
         routines.receiver_carriages[row],
         receiver_owner, receiver_erased, receiver_type,
         return_type, param_count, parameters, param, internal_retirement, 0, false
@@ -123,7 +123,7 @@ func DirectMirRoutineSignatureFactAt(
         if !carriers.valid { return InvalidDirectMirRoutineSignatureFact(); }
         bindings = MirIntentParameterBindingsFromCarriers(
             carriers,
-            routines.names[row], ToInt(routines.source_syntax_ids[row]));
+            routines.names[row], routines.source_syntax_ids[row]);
     }
     return DirectMirRoutineSignatureWithGenericEnvelopeAt(
         routines, row, expected_instruction_count, no_generics, bindings);

@@ -1,5 +1,6 @@
 // Current-source-only pre-serialization canonical receipt replay.
 // This owner never issues source authority from raw or reconstructed input.
+import "../../mir/packed_metadata_projection.pgy";
 import "driver_source_formal_named_copy_canonical_graph_owner.pgy";
 import "../../air/mir_cfg_identity_owner.pgy";
 import "../direct_mir/direct_mir_backend_projection_owner.pgy";
@@ -30,7 +31,7 @@ func DriverSourceFormalElementCopyCanonicalClaimed(ref facts: SelfMirProgramFact
         facts.routines.block_counts[entry]!=1||facts.routines.local_counts[entry]!=1{return false;}
     if r<0||decl<0||facts.routines.kinds[r]!="function"||facts.routines.owners[r]!=""||facts.routines.receiver_carriages[r]!="none"||
         facts.routines.return_types[r]!="Void"||facts.routines.generic_counts[r]!=0||facts.routines.param_counts[r]!=1||
-        facts.routines.block_counts[r]!=1||facts.routines.call_handoff.routine_objects[r]!=witness.ledger_json { return false; }
+        facts.routines.block_counts[r]!=1||SelfMirPackedCallHandoffObject(facts.routines.call_handoff.ledger, facts.routines.call_handoff.selectors[r])!=witness.ledger_members { return false; }
     let p: Int=facts.routines.param_starts[r];
     if witness.ordinal!=0||facts.routines.param_node_ids[p]!=witness.formal_id||facts.routines.param_types[p]!="Array<String>"||
         SelfMirParamCarriageName(facts.routines.param_abi_kinds[p])!="value-result" {return false;}

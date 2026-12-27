@@ -1,18 +1,29 @@
 import "../../../src/self_hosted/lib/json_emit.pgy";
 
+// Deliberately retire the pool and its staged copy before the caller reads the result.
+func StagePooledLiteral(inout fragments: Array<String>, value: String) -> Bool {
+    let length: Int = StringLength(value);
+    if !JsonStringLiteralLengthReady(length) { return false; }
+    let transient: Allocator = AllocatorPool(length * 4 + 8);
+    let literal: String = JsonStringLiteralWithAllocator(value, transient);
+    ArrayPushOwnedString(fragments, literal);
+    AllocatorDestroy(transient);
+    return true;
+}
+
 func ProjectionRetainedCopy() -> String {
     var fragments: Array<String> = [];
-    JsonProjectionAppend(fragments, "[\"borrowed 한글\",");
-    // An empty pooled literal isolates sink ownership from legacy escaper
-    // substring allocations. Full wire parity separately exercises escaping.
-    if !JsonStringLiteralAppend(fragments, "") {
+    if !StagePooledLiteral(fragments, "") {
         Log("literal projection failed"); Exit(1);
     }
-    JsonProjectionAppend(fragments, ",");
-    JsonProjectionAppend(fragments, "\"\"");
-    JsonProjectionAppend(fragments, "]");
-    let result: String = StringJoin(fragments, "");
+    let destination: Allocator = AllocatorResult();
+    let output: TextBuilder = TextBuilderNew(0);
+    TextBuilderAppend(output, "[\"borrowed 한글\",");
+    TextBuilderAppend(output, fragments[0]);
     ArrayDropOwnedStrings(fragments);
+    TextBuilderAppend(output, ",\"\"]");
+    let result: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
     return result;
 }
 

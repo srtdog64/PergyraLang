@@ -3,6 +3,7 @@ import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 // Range-aware LLVM projection for every routine in the scalar program GraphPlan.
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
 import "../direct_mir_projection_execution_llvm_owner.pgy";
+import "../direct_mir_llvm_entry_block_storage_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_expression_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_operation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_array_long_owner.pgy";
@@ -268,5 +269,5 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
     TextBuilderAppend(output, "}\n");
     let routine_llvm: String = TextBuilderFinish(output, output_allocator);
     AllocatorDestroy(output_allocator);
-    return routine_llvm;
+    return DirectMirLlvmEntryBlockStorage(routine_llvm);
 }

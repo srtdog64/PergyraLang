@@ -78,7 +78,7 @@ func BuildMirProgramEnumVariantIndexFromDeclarationSpans(
                     let name: String = MirObjectStringFactAtBounds(
                         json, json_extent, variant[0], variant[1], "name"
                     );
-                    let count_text: String = MirObjectNumberFactAtBounds(
+                    let count_fact: Option<Int> = MirObjectIntFactAtBounds(
                         json, json_extent, variant[0], variant[1], "param_count"
                     );
                     var payload_bounds: Array<Int> = [0, 0];
@@ -93,15 +93,13 @@ func BuildMirProgramEnumVariantIndexFromDeclarationSpans(
                     } else {
                         valid = false;
                     }
-                    let param_count: Int = ToInt(count_text);
                     let variant_table: JsonObjectFactTable =
                         JsonObjectFactTableFromBounds(
                             json, json_extent, variant[0], variant[1]
                         );
                     if JsonObjectFactCount(variant_table) != 3 ||
-                        name == "" || count_text == "" ||
-                        ToString(param_count) != count_text ||
-                        param_count < 0 || param_count != ArrayLength(payloads) {
+                        name == "" || !IsSome(count_fact) ||
+                        UnwrapOption(count_fact) != ArrayLength(payloads) {
                         valid = false;
                     }
                     var prior: Int = 0;
@@ -115,7 +113,7 @@ func BuildMirProgramEnumVariantIndexFromDeclarationSpans(
                     ArrayPush(names, name);
                     ArrayPush(owners, Concat("", declaration_names[declaration_row]));
                     ArrayPush(ordinals, ordinal);
-                    ArrayPush(param_counts, param_count);
+                    if IsSome(count_fact) { ArrayPush(param_counts, UnwrapOption(count_fact)); }
                     ArrayPush(param_type_starts, ArrayLength(param_types));
                     var payload: Int = 0;
                     while payload < ArrayLength(payloads) {

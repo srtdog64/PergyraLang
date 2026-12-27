@@ -180,3 +180,50 @@ the depth bound, and reject an incomplete tree without publishing it.
 Do not skip the check, deepen copies of the program or retry from a file.
 Repeat the direct source scale gate, verify both artifacts and rerun
 bootstrap, default parity, malformed declaration and cleanup checks.
+
+<!-- Transport-only handoff notes from the local snapshot. Scoped prior evidence and requested verification; not a current integrated result. Char and device/contact work are deferred separately. -->
+
+### Binary member consumption without the JSON document
+
+Start from 7bebd881f with the 13 local paths in the collection lane
+state. The user requested removal of the intermediate text on source
+routes, direct PGYM reads, the remaining failures and another comparison.
+The v1 baseline is the [transport replay](../truth/evidence/2026-12-28_indexed_mir_and_binary_transport.md).
+Semantic identity and refusal precede storage size, RSS and elapsed time.
+
+* Source entrypoints keep the verified program and its routine/CFG
+  columns. Generate binary member writes from the sequential schema
+  owners. The source view and file writer share these writes. Carry the
+  ledger to projection, rather than storing a rendered call object.
+* Consume fields by bounded record, field id, scalar type and range.
+  The member cursor is shared with the external admission checks. Keep
+  spelling values, layout identities, graph digests, machine declarations
+  and returned-formal, backing and projection receipts through the last
+  C/LLVM consumer. No JSON rebuild, format retry or v1 acceptance.
+  The explicit JSON command stays available as an independent oracle.
+* Require binary framing, extent, digest, structural and semantic checks
+  before publication. Exercise malformed typed fields with a valid frame,
+  old version, mixed formats, sentinel preservation, verified reuse and
+  output parity on both targets. Recheck the code generator and corpus,
+  then the complete requests under the existing process boundary.
+* Keep native flow timeouts and historical tagged-value leak contracts
+  separate from transport parity. A corrected lifetime requires proof on
+  both branches and an executable LSan control. Compare the same ABI
+  closure and the full installed-root requests with the previous build.
+
+The direct reader still formatted scalar integers for several count,
+location and mask consumers. Keep member extent and unique occurrence
+as the admission owners, then carry Option<Int> from the common integer
+reader through loop, resource, parameter flow, cleanup and declaration
+validation to the routine index and code emitters. Reject a malformed
+or missing required integer before unwrapping it. Preserve explicit
+zero and the distinction between absent and empty flow summaries.
+Keys and opaque identities with a spelling contract cannot be narrowed
+to an Int. Recheck forged fields, transport replay, ownership and CLI.
+
+The last routine key was still rendered by the source index. Use the
+original node column, require a positive Int at external admission and
+preserve uniqueness through receiver, intent, CFG, local ownership and
+projection consumers. Keep diagnostic formatting at the diagnostic
+sink. The shared flow and routine identity probes must reject forged,
+missing and duplicate values on the same driver.

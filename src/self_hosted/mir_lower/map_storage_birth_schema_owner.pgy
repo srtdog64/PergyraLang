@@ -24,6 +24,10 @@ func MirClassifyTextSchemaWithDiagnostic(ref document: MirDocumentFactIndex) -> 
     if !JsonObjectFactStringFieldEquals(document.root,"schema",MirMapStorageBirthSchema()) {
         return MirTextSchemaClassification(MirTextSchemaInvalid(),false);
     }
+    // PGYM currently carries only the legacy schema; this extension has no packed producer.
+    if MirPackedRoot(document.root.json,document.root.json_extent) {
+        return MirTextSchemaClassification(MirTextSchemaInvalid(),true);
+    }
     if count != 1 { return MirTextSchemaClassification(MirTextSchemaInvalid(),true); }
     let births: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(document.root,"map_storage_birth_receipts");
     if !JsonArrayObjectFactTableReady(births) { return MirTextSchemaClassification(MirTextSchemaInvalid(),true); }

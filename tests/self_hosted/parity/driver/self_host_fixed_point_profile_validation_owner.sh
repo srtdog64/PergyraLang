@@ -27,7 +27,7 @@ pgy_selfhost_fixed_point_profile_validate() {
     ' "$receipt" || return 1
     for phase in full_mir_seed full_mir_oracle; do
         grep -F "stage=$phase|" "$receipt" | grep -Fq 'event=[driver-pressure-stage] ast:start' || return 1
-        grep -F "stage=$phase|" "$receipt" | grep -Fq 'event=[driver-pressure-stage] json-write:done' || return 1
+        grep -F "stage=$phase|" "$receipt" | grep -Fq 'event=[driver-pressure-stage] binary-write:done' || return 1
     done
     source_graph="$(sed -n 's/^source_graph=//p' "$fixed_receipt")"
     [[ -n "$source_graph" ]] || return 1

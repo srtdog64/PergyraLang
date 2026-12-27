@@ -6,7 +6,7 @@ import "intent_phase_projection_owner.pgy";
 struct MirIntentStepActionFact {
     on_row: Int;
     receiver_binding_row: Int;
-    action_syntax_id: String;
+    action_syntax_id: Int;
     zone_method: Bool;
 }
 
@@ -25,8 +25,8 @@ func MirIntentMemberActionIdentity(
     ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
     ref graph: MirIntentActionGraphFact, receiver: Int, zone_method: Bool,
     ref authority_aliases: Array<String>,
-    outcome_count: Int, outcome_type: String, outcome_id: String
-) -> String {
+    outcome_count: Int, outcome_type: String, outcome_id: Int
+) -> Int {
     if receiver < 0 || graph.receiver_syntax_id < 0 || bindings.kinds[receiver] != "participant" ||
         bindings.source_syntax_ids[receiver] <= 0 || bindings.aliases[receiver] != graph.receiver_alias ||
         (graph.receiver_syntax_id > 0 && graph.receiver_syntax_id != bindings.source_syntax_ids[receiver]) {
@@ -43,7 +43,7 @@ func MirIntentMemberActionIdentity(
             contract.action_syntax_id != outcome_id)) {
         MirLowerFailClosed("MIR intent action contract is invalid");
     }
-    if ToString(graph.call_target_syntax_id) != contract.action_syntax_id {
+    if graph.call_target_syntax_id != contract.action_syntax_id {
         MirLowerFailClosed("MIR intent call target syntax identity is inconsistent");
     }
     return contract.action_syntax_id;
@@ -53,7 +53,7 @@ func MirIntentStepActionsFromOwners(
     ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
     ref phase_projection: MirIntentPhaseProjection, step_index: Int,
     ref participants: Array<MirIntentStepPlacementBinding>,
-    first_receiver: Int, first_id: String, first_zone_method: Bool, ref authority_aliases: Array<String>
+    first_receiver: Int, first_id: Int, first_zone_method: Bool, ref authority_aliases: Array<String>
 ) -> Array<MirIntentStepActionFact> {
     var actions: Array<MirIntentStepActionFact> = [];
     if !phase_projection.on_actions[step_index].valid || ArrayLength(phase_projection.on_actions[step_index].rows) == 0 ||
@@ -79,8 +79,8 @@ func MirIntentStepActionsFromOwners(
             p = p + 1;
         }
         if !matched { MirLowerFailClosed("MIR intent actor is missing from who"); }
-        let identity: String = MirIntentMemberActionIdentity(
-            routines, bindings, graph, receiver, zone_method, authority_aliases, 0, "", "");
+        let identity: Int = MirIntentMemberActionIdentity(
+            routines, bindings, graph, receiver, zone_method, authority_aliases, 0, "", -1);
         ArrayPush(actions, MirIntentStepActionFact(row, receiver, identity, zone_method));
         index = index + 1;
     }

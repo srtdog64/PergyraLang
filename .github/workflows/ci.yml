@@ -428,6 +428,7 @@ jobs:
           PGY_SELF_HOST_COMPILER_ADMITTED: '1'
         run: |
           chmod +x bin/pgy bin/pgy-self-driver
+          bash tests/self_hosted/parity/mir/mir_binary_transport_owner.sh
           bash tests/self_hosted/parity/driver/installed_driver_source_scale.sh
           make self-host-intent-program-execution-test-smoke \
             self-host-intent-program-mir-refusal-test-smoke \
@@ -740,9 +741,9 @@ jobs:
             .tmp/self_hosted/driver/bootstrap/driver_seed.c
             .tmp/self_hosted/driver/bootstrap/driver_seed.exe
             .tmp/self_hosted/driver/bootstrap/sample_self.c
-            .tmp/self_hosted/driver/bootstrap/bounded_seed.mir.json
+            .tmp/self_hosted/driver/bootstrap/bounded_seed.pgym
             .tmp/self_hosted/driver/bootstrap/bounded_seed.c
-            .tmp/self_hosted/driver/bootstrap/driver_source.mir.json
+            .tmp/self_hosted/driver/bootstrap/driver_source.pgym
             .tmp/self_hosted/driver/bootstrap/driver_gen2.c
             .tmp/self_hosted/driver/bootstrap/driver_gen3.c
             .tmp/self_hosted/driver/bootstrap/driver_gen2.exe

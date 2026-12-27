@@ -102,7 +102,7 @@ func DirectMirRoutineInstanceParameters(
             if abi.valid {
                 abi_required = true;
                 abi_layout_id = MirAbiLayoutIdFromCapture(abi);
-                abi_row_key = DirectMirAbiRowIdentityText(abi);
+                abi_row_key = DirectMirAbiRowIdentityKey(abi);
             }
         }
         ArrayPush(names, source.names[row]);
@@ -154,7 +154,7 @@ func DirectMirRoutineInstanceSignatureFromClosure(
     let row: Int = closure.template_rows[instance];
     if !MirProgramRoutineIndexRowReady(routines, row) ||
         row >= ArrayLength(occurrences.templates.syntax_ids) ||
-        occurrences.templates.syntax_ids[row] != ToInt(routines.source_syntax_ids[row]) {
+        occurrences.templates.syntax_ids[row] != routines.source_syntax_ids[row] {
         return DirectMirRoutineInstanceSignatureError("generic routine instance declaration identity is crossed");
     }
     var formals: Array<String> = [];

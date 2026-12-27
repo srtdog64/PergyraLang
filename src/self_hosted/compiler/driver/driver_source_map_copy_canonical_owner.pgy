@@ -87,9 +87,9 @@ func DriverSourceMapCopyClaimed(ref admitted:MirMachineLayerAdmittedJsonInput,re
     if current.json_length!=StringLength(source_json)||current.mir_digest!=0||current.origins.source_digest!=proof.digest||current.artifact_count!=proof.artifact_count||current.origins.source_graph_count!=proof.graph_count||ArrayLength(current.origins.rows)!=0||!DirectMirReturnedFormalCurrentSourceReady(current){return false;}
     var caller_row:Int=-1; var getter_row:Int=-1; var row:Int=0;
     while row<2 {
-        let id:String=admitted.routines.source_syntax_ids[row];
-        if id==ToString(proof.witness.caller)&&caller_row<0 {caller_row=row;}
-        else if id==ToString(proof.witness.callee)&&getter_row<0 {getter_row=row;}
+        let id:Int=admitted.routines.source_syntax_ids[row];
+        if id==proof.witness.caller&&caller_row<0 {caller_row=row;}
+        else if id==proof.witness.callee&&getter_row<0 {getter_row=row;}
         else {return false;}
         row=row+1;
     }

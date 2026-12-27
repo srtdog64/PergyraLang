@@ -87,9 +87,9 @@ subject DriverRung2Execution {
             );
         }
         let emission: CompilerEmissionOutcome =
-            CompileMirJsonToDirectBackendVerifiedObserved(
+            CompileMirArtifactForTargetObserved(
                 mir_json_path, machine_declaration, target_projection,
-                observe_pressure, verify_reuse
+                observe_pressure, verify_reuse, DriverRung2DirectMirRequestIsBinary(request)
             );
         // A direct MIR request has no JSON diagnostic selection.
         match emission {
