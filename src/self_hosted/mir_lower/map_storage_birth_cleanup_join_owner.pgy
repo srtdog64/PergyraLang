@@ -4,15 +4,6 @@
 import "map_storage_birth_join_owner.pgy";
 import "program_routine_index_owner.pgy";
 import "collection_ownership_fact_owner.pgy";
-func MirMapStorageBirthReceiverTypeReady(type_name: String) -> Bool {
-    let allowed: Array<String> = ["Int","Long","Bool","Float","Double","Duration","String"];
-    var i: Int = 0;
-    while i < ArrayLength(allowed) {
-        if type_name == "HashMap<String,${allowed[i]}>" { return true; }
-        i = i+1;
-    }
-    return false;
-}
 func MirMapStorageBirthCleanupJoin(
     ref routines: MirProgramRoutineIndex, routine_row: Int, block: Int, global_row: Int,
     binding: Int, kind: Int, target: Int,
@@ -49,13 +40,12 @@ func MirMapStorageBirthCleanupJoin(
     if row.cleanup_kind != kind { return -1; }
     let local_row: Int = MirCollectionOwnershipLocalRow(local_ids,binding);
     if local_row < 0 || local_row >= ArrayLength(local_types) || local_row >= ArrayLength(local_names) { return -1; }
-    var local_type: String = local_types[local_row];
     if kind == 3 {
-        let canonical: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(local_type);
-        if !IsSome(canonical) { return -1; }
-        local_type = UnwrapOption(canonical);
-    }
-    if local_type != row.abi_type_name { return -1; }
+        let source_type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(local_types[local_row]);
+        let abi_type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapAbiTypeId(row.abi_type_name);
+        if !IsSome(source_type_id) || !IsSome(abi_type_id) ||
+            UnwrapOption(source_type_id) != UnwrapOption(abi_type_id) { return -1; }
+    } else if local_types[local_row] != row.abi_type_name { return -1; }
     var receiver_name: String = "";
     if kind == 2 {
         if ownership_row < 0 || ownership.origins[ownership_row] != "map-keys" ||
@@ -66,10 +56,9 @@ func MirMapStorageBirthCleanupJoin(
             ownership.function_syntax_ids[ownership_row] != routine_id { return -1; }
         let source_row: Int = MirCollectionOwnershipLocalRow(local_ids,row.source_binding_syntax_id);
         if source_row < 0 || source_row >= ArrayLength(local_names) || source_row >= ArrayLength(local_types) { return -1; }
-        let receiver_type_opt: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(local_types[source_row]);
-        if !IsSome(receiver_type_opt) { return -1; }
-        let receiver_type: String = UnwrapOption(receiver_type_opt);
-        if !MirMapStorageBirthReceiverTypeReady(receiver_type) { return -1; }
+        let receiver_type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(local_types[source_row]);
+        if !IsSome(receiver_type_id) ||
+            !CompilerRuntimeCallAbiScalarMapTypeHasStringKey(UnwrapOption(receiver_type_id)) { return -1; }
         receiver_name = local_names[source_row];
         // This version's reader admits the independently retired source map
         // lane only. No guessed origin for a source lacking a checked birth.
@@ -82,8 +71,10 @@ func MirMapStorageBirthCleanupJoin(
                 let source_opt: Option<MirMapStorageBirthReceipt> = MirMapStorageBirthReceiptFromObject(source_table);
                 if !IsSome(source_opt) { return -1; }
                 let source_receipt: MirMapStorageBirthReceipt = UnwrapOption(source_opt);
-                if source_receipt.origin != "map-new" ||
-                    source_receipt.abi_type_name != receiver_type { return -1; }
+                let source_receipt_type_id: Option<Int> =
+                    CompilerRuntimeCallAbiScalarMapAbiTypeId(source_receipt.abi_type_name);
+                if source_receipt.origin != "map-new" || !IsSome(source_receipt_type_id) ||
+                    UnwrapOption(source_receipt_type_id) != UnwrapOption(receiver_type_id) { return -1; }
                 source_birth = true;
             }
             k = k+1;

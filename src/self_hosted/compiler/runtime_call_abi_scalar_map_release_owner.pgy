@@ -1,44 +1,115 @@
-// Exact finite native map_releases inventory; constructed aggregate fallback
-// remains outside this projection. No arbitrary type or symbol derivation.
+// One exact finite native scalar-map ReleaseStorage inventory.
+// Type IDs below are private projection coordinates, not wire or ABI IDs.
 import "../semantic/ast_type_name_canonical_owner.pgy";
 struct CompilerScalarMapReleaseShape {
     let valid: Bool;
     let symbol: String;
     let call_shape: String;
 }
-func CompilerRuntimeCallAbiScalarMapReleaseShape(type_name: String) -> CompilerScalarMapReleaseShape {
-    let keys: Array<String> = ["Int","Long","Bool","String"];
-    let values: Array<String> = ["Int","Long","Bool","Float","Double","Duration","String"];
-    let symbols: Array<String> = ["pgy_map_drop_int","pgy_map_drop_Long","pgy_map_drop_Bool","pgy_map_drop_Float","pgy_map_drop_Double","pgy_map_drop_Duration","pgy_map_drop_string"];
-    var k: Int = 0;
-    while k < ArrayLength(keys) {
-        var v: Int = 0;
-        while v < ArrayLength(values) {
-            if type_name == "HashMap<${keys[k]},${values[v]}>" {
-                var shape: String = "map_ptr_to_void";
-                if v == 6 { shape = "owned_string_map_ptr_to_void"; }
-                return CompilerScalarMapReleaseShape(true,symbols[v],shape);
+func CompilerScalarMapKeyName(key: Int) -> String {
+    if key == 0 { return "Int"; }
+    if key == 1 { return "Long"; }
+    if key == 2 { return "Bool"; }
+    if key == 3 { return "String"; }
+    return "";
+}
+func CompilerScalarMapValueName(value: Int) -> String {
+    if value == 0 { return "Int"; }
+    if value == 1 { return "Long"; }
+    if value == 2 { return "Bool"; }
+    if value == 3 { return "Float"; }
+    if value == 4 { return "Double"; }
+    if value == 5 { return "Duration"; }
+    if value == 6 { return "String"; }
+    return "";
+}
+func CompilerScalarMapValueDropSymbol(value: Int) -> String {
+    if value == 0 { return "pgy_map_drop_int"; }
+    if value == 1 { return "pgy_map_drop_Long"; }
+    if value == 2 { return "pgy_map_drop_Bool"; }
+    if value == 3 { return "pgy_map_drop_Float"; }
+    if value == 4 { return "pgy_map_drop_Double"; }
+    if value == 5 { return "pgy_map_drop_Duration"; }
+    if value == 6 { return "pgy_map_drop_string"; }
+    return "";
+}
+// Internal only: checked coordinate callers validate 0<=key<4 and 0<=value<7.
+func CompilerScalarMapCompactName(key: Int, value: Int) -> String {
+    let key_name: String = CompilerScalarMapKeyName(key);
+    let value_name: String = CompilerScalarMapValueName(value);
+    return "HashMap<${key_name},${value_name}>";
+}
+func CompilerScalarMapTypeIdFromParts(key_name: String, value_name: String) -> Option<Int> {
+    var key: Int = 0;
+    while key < 4 {
+        if key_name == CompilerScalarMapKeyName(key) {
+            var value: Int = 0;
+            while value < 7 {
+                if value_name == CompilerScalarMapValueName(value) {
+                    return Some(1 + key * 7 + value);
+                }
+                value = value + 1;
             }
-            v = v + 1;
+            return None;
         }
-        k = k + 1;
+        key = key + 1;
     }
-    return CompilerScalarMapReleaseShape(false,"","");
+    return None;
+}
+func CompilerRuntimeCallAbiScalarMapTypeNameFromId(id: Int) -> Option<String> {
+    if id < 1 || id > 28 { return None; }
+    let key: Int = (id - 1) / 7;
+    let value: Int = (id - 1) % 7;
+    return Some(CompilerScalarMapCompactName(key, value));
+}
+func CompilerRuntimeCallAbiScalarMapTypeHasStringKey(id: Int) -> Bool {
+    return id >= 22 && id <= 28;
+}
+// ABI input is exactly compact: source displays/labels are not accepted.
+func CompilerRuntimeCallAbiScalarMapAbiTypeId(type_name: String) -> Option<Int> {
+    var key: Int = 0;
+    while key < 4 {
+        var value: Int = 0;
+        while value < 7 {
+            if type_name == CompilerScalarMapCompactName(key, value) {
+                return Some(1 + key * 7 + value);
+            }
+            value = value + 1;
+        }
+        key = key + 1;
+    }
+    return None;
+}
+func CompilerRuntimeCallAbiScalarMapReleaseShape(type_name: String) -> CompilerScalarMapReleaseShape {
+    let type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapAbiTypeId(type_name);
+    if !IsSome(type_id) { return CompilerScalarMapReleaseShape(false,"",""); }
+    let value: Int = (UnwrapOption(type_id) - 1) % 7;
+    var shape: String = "map_ptr_to_void";
+    if value == 6 { shape = "owned_string_map_ptr_to_void"; }
+    return CompilerScalarMapReleaseShape(true, CompilerScalarMapValueDropSymbol(value), shape);
 }
 
-// Semantic source-local display types are not ABI packets. Parse through the
-// existing structured type-name owner, then project only a finite checked
-// map pair to the exact compact native ABI spelling. Preserve the two
-// producer-supported semantic presentations; labels/malformed extras refuse.
-func CompilerRuntimeCallAbiScalarMapSourceTypeName(type_name: String) -> Option<String> {
+// Source-local display types are not ABI packets. Parse once through the
+// existing structured name owner; return only finite scalar coordinates,
+// not a String which may inherit the canonical parser's reused source.
+func CompilerRuntimeCallAbiScalarMapSourceTypeId(type_name: String) -> Option<Int> {
     let shape: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(type_name);
     if !shape.ok || shape.nominal_base_name != "HashMap" ||
         ArrayLength(shape.actual_type_names) != 2 ||
         SemanticTypeNameContainsUnresolvedUnknown(shape.canonical_name) { return None; }
-    let key: String = shape.actual_type_names[0];
-    let value: String = shape.actual_type_names[1];
-    let compact: String = "HashMap<${key},${value}>";
-    let abi: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(compact);
-    if !abi.valid || (type_name != compact && type_name != shape.canonical_name) { return None; }
-    return Some(compact);
+    let type_id: Option<Int> = CompilerScalarMapTypeIdFromParts(
+        shape.actual_type_names[0], shape.actual_type_names[1]);
+    if !IsSome(type_id) { return None; }
+    let compact: Option<String> = CompilerRuntimeCallAbiScalarMapTypeNameFromId(UnwrapOption(type_id));
+    if !IsSome(compact) ||
+        (type_name != UnwrapOption(compact) && type_name != shape.canonical_name) { return None; }
+    return type_id;
+}
+
+// Compatibility projection. Its only use of source text is the checked
+// text-free type ID producer; the returned String comes from finite IDs.
+func CompilerRuntimeCallAbiScalarMapSourceTypeName(type_name: String) -> Option<String> {
+    let type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(type_name);
+    if !IsSome(type_id) { return None; }
+    return CompilerRuntimeCallAbiScalarMapTypeNameFromId(UnwrapOption(type_id));
 }

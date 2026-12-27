@@ -12,7 +12,9 @@ func DirectMirCanonicalCleanupPlanReady(ref plan: DirectMirScalarCfgGraphPlan) -
         let kind: Int = plan.canonical_cleanup_edges.cleanup_kinds[row];
         if local_row < 0 || local_row >= ArrayLength(plan.local_types) { return false; }
         if kind == 3 {
-            let canonical: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(plan.local_types[local_row]);
+            let type_id: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(plan.local_types[local_row]);
+            if !IsSome(type_id) { return false; }
+            let canonical: Option<String> = CompilerRuntimeCallAbiScalarMapTypeNameFromId(UnwrapOption(type_id));
             if !IsSome(canonical) { return false; }
             let abi_type: String = UnwrapOption(canonical);
             let abi: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactForNativeResource(abi_type,"ReleaseStorage");

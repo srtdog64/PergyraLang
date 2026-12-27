@@ -83,13 +83,15 @@ func DirectMirCanonicalCleanupEdgesForRoutine(
         if source_local < 0 || source_local >= ArrayLength(input.index.source_local_types) { return invalid; }
         var abi_id: Int = 0;
         if kind == 3 {
-            let source_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(input.index.source_local_types[source_local]);
-            let storage_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(types.local_types[local_row]);
-            let value_type: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(types.value_types[value]);
+            let source_type: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(input.index.source_local_types[source_local]);
+            let storage_type: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(types.local_types[local_row]);
+            let value_type: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(types.value_types[value]);
             if !IsSome(source_type) || !IsSome(storage_type) || !IsSome(value_type) ||
                 UnwrapOption(source_type) != UnwrapOption(storage_type) || UnwrapOption(value_type) != UnwrapOption(storage_type) ||
                 capture.runtime_abi_start < 0 || capture.runtime_abi_end <= capture.runtime_abi_start { return invalid; }
-            let abi_type: String = UnwrapOption(source_type);
+            let abi_type_opt: Option<String> = CompilerRuntimeCallAbiScalarMapTypeNameFromId(UnwrapOption(source_type));
+            if !IsSome(abi_type_opt) { return invalid; }
+            let abi_type: String = UnwrapOption(abi_type_opt);
             let shape: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(abi_type);
             // Initial concrete target support is only scalar non-owning map
             // values. Runtime/map ownership and ABI admission are independent.

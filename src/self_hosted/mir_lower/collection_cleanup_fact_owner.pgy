@@ -247,6 +247,7 @@ func BuildMirCollectionCleanupFacts(
                         "unknown" &&
                         (cleanup_kind == 1 || cleanup_kind == 2)));
                 var scalar_type: String = "";
+                var map_type_id: Int = 0;
                 if cleanup_kind == 3 && local_row >= 0 {
                     var runtime: JsonObjectFactTable = EmptyJsonObjectFactTable();
                     var runtime_bounds: Array<Int> = [0, 0];
@@ -256,8 +257,15 @@ func BuildMirCollectionCleanupFacts(
                             routines.source_json_extent, runtime_bounds[0], runtime_bounds[1]);
                     }
                     scalar_type = local_types[local_row];
-                    let canonical_map: Option<String> = CompilerRuntimeCallAbiScalarMapSourceTypeName(scalar_type);
-                    if IsSome(canonical_map) { scalar_type = UnwrapOption(canonical_map); }
+                    let map_id: Option<Int> = CompilerRuntimeCallAbiScalarMapSourceTypeId(scalar_type);
+                    if IsSome(map_id) {
+                        let canonical_map: Option<String> = CompilerRuntimeCallAbiScalarMapTypeNameFromId(UnwrapOption(map_id));
+                        if !IsSome(canonical_map) { valid = false; }
+                        else {
+                            map_type_id = UnwrapOption(map_id);
+                            scalar_type = UnwrapOption(canonical_map);
+                        }
+                    }
                     ownership_ready = JsonObjectFactStringFieldEquals(
                         runtime, "operation", "ReleaseStorage") &&
                         MirResourceRuntimeAuxRowFactReady(runtime, scalar_type);
@@ -302,8 +310,7 @@ func BuildMirCollectionCleanupFacts(
                 }
                 var birth_required: Bool = false;
                 if cleanup_kind == 3 {
-                    let map_shape: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(scalar_type);
-                    birth_required = map_shape.valid;
+                    birth_required = map_type_id > 0;
                 } else if cleanup_kind == 2 && ownership_row >= 0 &&
                     ownership.origins[ownership_row] == "map-keys" {
                     birth_required = true;
