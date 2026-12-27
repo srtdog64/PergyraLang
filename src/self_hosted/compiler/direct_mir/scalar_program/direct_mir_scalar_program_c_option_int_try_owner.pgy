@@ -8,7 +8,7 @@ import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 import "direct_mir_scalar_program_option_int_try_admission_owner.pgy";
 
 func DirectMirScalarProgramCOptionIntTryDefinition(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, regions: DirectMirScalarCfgRegions, routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     target: CompilerTargetProjectionFact
@@ -33,7 +33,7 @@ func DirectMirScalarProgramCOptionIntTryDefinition(
         temporary + " = " + operand + ";\n";
     // The early return is a routine exit: it frees the routine region.
     output = output + "    if (" + temporary + ".tag != 0) {\n";
-    output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, false), "        return "));
+    output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(regions, false), "        return "));
     output = output + DirectMirScalarProgramCTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, "", "") + ";\n    }\n    ";
     output = Concat(output, DirectMirScalarCfgCLocal(plan, result));
     return output + " = " + temporary + "." + DirectMirScalarProgramCPayloadEnumVariantFieldName(0) + "._0;\n";

@@ -1,3 +1,4 @@
+import "../scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_c_string_window_expression_owner.pgy";
@@ -31,8 +32,8 @@ func DirectMirScalarProgramCStringExpression(
         if kind == DirectMirScalarProgramExprGreaterEqualString() { return Some(Concat(value, " >= 0)")); }
         return Some(Concat(value, " != 0)"));
     }
-    if kind == DirectMirScalarProgramExprRegionConcatString() {
-        return Some("pgy_region_string_concat(&__pgy_region, " + left + ", " + right + ")");
+    if DirectMirScalarProgramRegionStringKind(kind) {
+        return Some("pgy_region_string_concat(" + DirectMirScalarCfgCStringRegion(kind) + ", " + left + ", " + right + ")");
     }
     if kind == DirectMirScalarProgramExprConcatString() ||
             kind == DirectMirScalarProgramExprStringClone() {

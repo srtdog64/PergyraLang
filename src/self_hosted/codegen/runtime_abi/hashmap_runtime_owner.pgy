@@ -133,7 +133,7 @@ func CollectionHashMapRuntimeKeysBridgeBlock(
     let key_c_type: String = CompilerAbiLayoutRowCValueTypeAt(UnwrapOption(key_row));
     // Transfer the owned snapshot descriptor by fields, never by layout punning.
     return "static " + keys_layout.c_array_type + " " + CollectionHashMapRuntimeCKeysBridgeName(fact) +
-        "(" + fact.c_value_type + " *map) { PgyArray_" + fact.key_type + " keys = " +
+        "(const " + fact.c_value_type + " *map) { PgyArray_" + fact.key_type + " keys = " +
         CollectionHashMapRuntimeCFunction(fact, protocol) + "(map); return (" + keys_layout.c_array_type +
         "){ (" + key_c_type + " *)keys.data, (long long)keys.length, (long long)keys.capacity }; }\n";
 }

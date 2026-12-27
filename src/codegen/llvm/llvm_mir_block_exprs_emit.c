@@ -46,6 +46,13 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
     llvm_mir_seed_block_phi_scope(mir_block, ctx, vars, var_count);
     if (ctx->has_error)
         return;
+    /* Only synchronous call arguments inhabit this region. No borrow
+     * crosses the CFG edge. Keep phi formation ahead of the runtime call. */
+    if (ctx->region_scope_active && mir_block->id != routine->entry_block) {
+        llvm_mir_region_scope_reset(ctx);
+        if (ctx->has_error)
+            return;
+    }
     if (!llvm_mir_emit_for_loop_body_binding(routine, mir_block, ctx))
         return;
     if (!llvm_mir_emit_for_in_body_binding(routine, mir_block, ctx))

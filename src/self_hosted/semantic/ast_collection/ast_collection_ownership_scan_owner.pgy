@@ -91,7 +91,9 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                     surfaces.function_node_ids[root_slot / 3], surfaces.node_ids[root_slot / 3], focus_recovery,
                     exclusive_values.copies, compiler_clone_expression_node_ids, call_effects, current_definitions, exclusive_values.surface_starts, exclusive_values.surface_ends);
             if !mutation_proof.ok {
-                verdict = SemanticAstCollectionExclusiveMemberMutationRefusal(surfaces, surfaces.node_ids[root_slot / 3]); return;
+                verdict = SemanticAstCollectionExclusiveMemberMutationRefusal(artifact, signatures, constructors,
+                    locals, initializer_types.inferred_type_names, surfaces, surfaces.node_ids[root_slot / 3]);
+                return;
             }
             // A stored element is copied before the store decides what the
             // collection owns: the escape owner lands that copy here, and its

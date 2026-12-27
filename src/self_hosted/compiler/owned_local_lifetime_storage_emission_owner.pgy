@@ -1,11 +1,19 @@
 // Physical state beside a value-result argument stays in the owning frame.
 import "owned_local_lifetime_owner.pgy";
+import "direct_mir/direct_mir_array_storage_layout_contract_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_type_name_owner.pgy";
 
 func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
     ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Void {
     if lifetime.refusal != "" { Die(lifetime.refusal); }
     if lifetime.plan_digest != plan.digest ||
+        ArrayLength(lifetime.regions) != ArrayLength(plan.routines.names) ||
+        ArrayLength(lifetime.displaced) != ArrayLength(plan.operation_kinds) ||
+        ArrayLength(lifetime.record_loans.slots) != ArrayLength(plan.operation_kinds) ||
+        ArrayLength(lifetime.record_loans.borrowed) != ArrayLength(plan.operation_kinds) ||
+        ArrayLength(lifetime.record_loans.loan_recipes) != ArrayLength(plan.local_types) ||
+        ArrayLength(lifetime.record_loans.widths) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.local_modes) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.local_recipes) != ArrayLength(plan.local_types) ||
         ArrayLength(lifetime.transferred) != ArrayLength(plan.local_types) ||
@@ -14,6 +22,7 @@ func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
         ArrayLength(lifetime.array_exits.bindings) != ArrayLength(lifetime.array_exits.recipes) ||
         ArrayLength(lifetime.return_clones) !=
             ArrayLength(plan.program.expressions.graph_roots) ||
+        ArrayLength(lifetime.text_copyouts) != ArrayLength(plan.routines.parameter_types) ||
         ArrayLength(lifetime.payload_parameter_consuming) !=
             ArrayLength(plan.routines.parameter_types) ||
         ArrayLength(lifetime.payload_parameter_recipes) !=
@@ -36,13 +45,68 @@ func DirectMirOwnedArrayStringModeLlvmRelease(address: String, prefix: String, s
         "\n  call void " + prefix + ".release(ptr " + address + ")\n";
 }
 
+// The slot state belongs to a proved local, never to the public array
+// layout. Only writes selected by that owner's proof may update it.
+func DirectMirOwnedRecordSlotState(
+    ref lifetime: DirectMirOwnedLocalLifetimeFact, row: Int, llvm: Bool
+) -> String {
+    if row < 0 || lifetime.local_modes[row] != DirectMirOwnedStorageRecordArrayRecipe() ||
+        lifetime.record_loans.widths[row] == 0 { return ""; }
+    if llvm { return "%pgy.borrowed.slots.${row}"; }
+    return "pgy_borrowed_slots_${row}";
+}
+
+// An array loan selects an element recipe. Its selector must never be
+// interpreted as an element's own string ownership flag.
+func DirectMirOwnedExitSelector(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, row: Int, llvm: Bool
+) -> String {
+    if lifetime.local_modes[row] == DirectMirOwnedStorageRecordArrayRecipe() {
+        return DirectMirOwnedRecordSlotState(lifetime, row, llvm);
+    }
+    return DirectMirOwnedMemberModeLocalPointer(plan, row, llvm);
+}
+
+func DirectMirOwnedRecordLoanRecipe(
+    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int, selector: String
+) -> Int {
+    if selector == "" { return -1; }
+    if release.child_counts[recipe] != 2 { Die("record slot lacks its borrowed recipe"); }
+    return release.children[release.child_starts[recipe] + 1];
+}
+
+func DirectMirOwnedRecordSlotGuard(selector: String, prefix: String, label: String, cleanup: String) -> String {
+    if selector == "" { return ""; }
+    if prefix == "" { return "        if (${selector}[pgy_drop_idx]) {\n" + cleanup + "            continue;\n        }\n"; }
+    return "  ${prefix}.flag = getelementptr i1, ptr ${selector}, i64 ${prefix}.index\n" +
+        "  ${prefix}.loan = load i1, ptr ${prefix}.flag, align 1\n" +
+        "  br i1 ${prefix}.loan, label %${label}.partial, label %${label}.retire\n${label}.partial:\n" +
+        cleanup + "  br label %${label}.advance\n${label}.retire:\n";
+}
+
+func DirectMirOwnedRecordSlotWritten(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, op: Int, llvm: Bool
+) -> String {
+    let row: Int = plan.operation_left_locals[op];
+    let state: String = DirectMirOwnedRecordSlotState(lifetime, row, llvm);
+    if state == "" { return ""; }
+    let slot: Int = lifetime.record_loans.slots[op];
+    if slot < 0 || slot >= lifetime.record_loans.widths[row] { Die("record loan write lacks its checked index"); }
+    let loan: Bool = lifetime.record_loans.borrowed[op];
+    if llvm {
+        return "  ${state}.at.${op} = getelementptr i1, ptr ${state}, i64 ${slot}\n" +
+            "  store i1 ${loan}, ptr ${state}.at.${op}, align 1\n";
+    }
+    return "    ${state}[${slot}] = ${loan};\n";
+}
+
 func DirectMirOwnedLocalInitialization(ref plan: DirectMirScalarCfgGraphPlan,
     ref lifetime: DirectMirOwnedLocalLifetimeFact, routine: Int, llvm: Bool) -> String {
     DirectMirOwnedLocalLifetimeRequire(plan, lifetime);
     var row: Int = plan.routines.local_starts[routine];
     let end: Int = row + plan.routines.local_counts[routine];
     // The routine region opens with the owned locals and closes with them.
-    var output: String = DirectMirScalarCfgRegionInitialization(plan, routine, llvm);
+    var output: String = DirectMirScalarCfgRegionInitialization(lifetime.regions[routine], llvm);
     if llvm {
         var parameter: Int = plan.routines.parameter_starts[routine];
         let parameter_end: Int = parameter +
@@ -68,6 +132,12 @@ func DirectMirOwnedLocalInitialization(ref plan: DirectMirScalarCfgGraphPlan,
         }
     }
     while row < end {
+        let slots: String = DirectMirOwnedRecordSlotState(lifetime, row, llvm);
+        if slots != "" {
+            let width: Int = lifetime.record_loans.widths[row];
+            if llvm { output = output + "  ${slots} = alloca i1, i64 ${width}, align 1\n"; }
+            else { output = output + "    bool ${slots}[${width}];\n"; }
+        }
         let initial_mode: Int = DirectMirOwnedMemberModeLocalAt(plan, row);
         if initial_mode > 0 {
             let name: String = DirectMirOwnedMemberModeLocalName(row, llvm);
@@ -153,4 +223,37 @@ func DirectMirScalarProgramValueResultArgumentAddress(
     } else { return ""; }
     return address + DirectMirOwnedMemberModeArgument(plan, expressions,
         routine, callable, formal, argument, llvm);
+}
+
+// The replacement temporary and the destination must have the same ABI.
+func DirectMirOwnedLocalCStorageType(
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact, row: Int
+) -> String {
+    let mode: Int = lifetime.local_modes[row];
+    let name: String = plan.local_types[row];
+    var t: String = "";
+    if mode == 8 { t = DirectMirScalarProgramCPayloadEnumTypeName(plan.program.referenced_enum, name); }
+    else if mode == 9 { t = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, name); }
+    else if mode == DirectMirOwnedStorageElementCollectionRecipe() { t = DirectMirScalarProgramElementCollectionCValueType(name); }
+    else if mode == DirectMirOwnedMapKeysLongLocalRecipe() { t = CompilerAbiLayoutArrayLongCValueType(); }
+    else { t = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, name); }
+    if t == "" { Die("owned local C storage type is missing"); }
+    return t;
+}
+
+func DirectMirOwnedArrayBufferCRelease(value: String) -> String {
+    let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
+    if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array C storage layout is missing"); }
+    return "    free(" + value + "." + layout.data_field + ");\n";
+}
+
+func DirectMirOwnedArrayBufferLlvmRelease(mode: Int, address: String, prefix: String) -> String {
+    var llvm_type: String = "%pgy.array.int";
+    if mode == 3 { llvm_type = "%pgy.array.bool"; } else if mode == DirectMirOwnedMapKeysLongLocalRecipe() { llvm_type = "%pgy.array.long"; }
+    let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
+    if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array LLVM storage layout is missing"); }
+    let data_index: Int = DirectMirArrayStorageLayoutIndex(layout, layout.data_offset);
+    return "  " + prefix + ".descriptor = load " + llvm_type + ", ptr " + address +
+        "\n  " + prefix + ".data = extractvalue " + llvm_type + " " + prefix +
+        ".descriptor, " + ToString(data_index) + "\n  call void @free(ptr " + prefix + ".data)\n";
 }

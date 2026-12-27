@@ -10,8 +10,23 @@ func DirectMirOwnedStatementRetiresFreshRoot(
     operation_kind: Int, graph: Int
 ) -> Bool {
     if (operation_kind != DirectMirScalarCfgOpExpressionLog() && operation_kind != DirectMirScalarCfgOpExpressionStatement()) ||
-        graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
+        graph < 0 { return false; }
+    return DirectMirOwnedFreshStringRoot(expressions, fresh_returns, graph);
+}
+
+// A caller may retire this root only after proving its final use. A direct
+// call uses the result planner's decision after normalization of all exits.
+func DirectMirOwnedFreshStringRoot(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref fresh_returns: Array<Bool>, graph: Int
+) -> Bool {
+    if graph < 0 || graph >= ArrayLength(expressions.graph_roots) { return false; }
     let root: Int = expressions.graph_roots[graph];
+    return DirectMirOwnedFreshStringNode(expressions, fresh_returns, root);
+}
+
+func DirectMirOwnedFreshStringNode(
+    ref expressions: DirectMirScalarProgramExpressionSet, ref fresh_returns: Array<Bool>, root: Int
+) -> Bool {
     if expressions.node_types[root] != CompilerAbiLayoutStringTypeName() { return false; }
     let kind: Int = expressions.node_kinds[root];
     if kind != DirectMirScalarProgramExprDirectCall() { return DirectMirScalarProgramFreshStringExpressionKind(kind); }

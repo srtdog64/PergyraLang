@@ -5,6 +5,7 @@ import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pg
 import "direct_mir_scalar_program_lane_site_owner.pgy";
 import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 import "../direct_mir_identity_cell_type_join_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_clone_owner.pgy";
 func DirectMirScalarProgramLogicalRecordArgumentRows(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Array<Int> {
     var rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node);
@@ -16,11 +17,9 @@ func DirectMirScalarProgramLogicalRecordArgumentRows(
 func DirectMirScalarProgramLogicalRecordExpressionNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
     let kind: Int = facts.node_kinds[node];
-    if kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() {
-        return facts.node_types[node] != "" && facts.node_lefts[node] == -1 &&
-            facts.node_rights[node] == -1 && facts.node_local_rows[node] == -1 &&
-            facts.node_parameter_ordinals[node] == -1 && facts.node_member_ordinals[node] == -1 &&
-            facts.node_literals[node] == "" && facts.node_callable_rows[node] == -1;
+    if kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() {
+        return DirectMirRecordArraySourceReady(facts, node);
     }
     if kind == DirectMirScalarProgramExprLogicalRecordConstructor() || kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
@@ -102,7 +101,8 @@ func DirectMirScalarProgramLogicalRecordReadyForExpressions(
                         fact, expressions.node_types[left], ordinal) {
                 return false;
             }
-        } else if (kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() && !DirectMirScalarProgramLogicalRecordArrayTypeReady(fact, expressions.node_types[node])) ||
+        } else if (kind == DirectMirScalarProgramExprLogicalRecordArrayClone() && DirectMirRecordArrayCloneElement(fact, expressions.node_types[node]) < 0) ||
+            (kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() && !DirectMirScalarProgramLogicalRecordArrayTypeReady(fact, expressions.node_types[node])) ||
             (kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() && !DirectMirScalarProgramLogicalRecordArrayPopulatedLiteralReady(fact, expressions, node)) { return false;
         } else if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() && !DirectMirScalarProgramLogicalRecordArrayIndexIdentityReady(fact, expressions, node) {
             return false;

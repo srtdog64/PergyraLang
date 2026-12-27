@@ -1,0 +1,10 @@
+// prints 2|2|2|true|ok
+func Main() -> Void {
+    let empty: Option<String> = None;
+    let held: Option<String> = Some(Concat("o", "k"));
+    for i in 0..3 {
+        Log(StringLength(empty ?? Concat("x", ToString(i))));
+    }
+    Log((held ?? Concat("n", "o")) == (empty ?? Concat("o", "k")));
+    Log(UnwrapOption(held));
+}

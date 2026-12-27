@@ -11,6 +11,7 @@ import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
 import "direct_mir_scalar_program_kept_record_array_element_owner.pgy";
 import "direct_mir_record_static_selection_owner.pgy";
+import "../direct_mir_identity_cell_state_owner.pgy";
 
 // An allocator operand gives its text heap storage of its own when it is a
 // local result lane of this routine, or a value Allocator formal; the formal
@@ -69,6 +70,7 @@ func DirectMirScalarProgramStringLeafKind(
         }
         return kinds[slot];
     }
+    if plan.routines.return_types[routine] == "String" && DirectMirIdentityCellTextProjection(plan, leaf) { return owned; }
     if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
     if kind == DirectMirScalarProgramExprArrayStringIndex() &&
         DirectMirScalarProgramKeptArrayElement(plan, routine, leaf, kept) { return DirectMirScalarProgramStringResultLent(); }
@@ -103,14 +105,10 @@ func DirectMirScalarProgramStringLeafKind(
     }
     let allocator: Int = DirectMirScalarProgramTextBuilderFinishAllocator(plan, leaf);
     if allocator >= 0 {
-        if DirectMirScalarProgramStringResultAllocatorBound(plan, allocator, routine, routines, ordinals, segment) {
-            return owned;
-        }
+        if DirectMirScalarProgramStringResultAllocatorBound(plan, allocator, routine, routines, ordinals, segment) { return owned; }
         return unproved;
     }
     if DirectMirScalarProgramFreshStringExpressionKind(kind) &&
-        DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(plan, leaf, routine, concat_ready) {
-        return owned;
-    }
+        DirectMirScalarProgramOwnedStringAllocatingExpressionReadyWith(plan, leaf, routine, concat_ready) { return owned; }
     return unproved;
 }

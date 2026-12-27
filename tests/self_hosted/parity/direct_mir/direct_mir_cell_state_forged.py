@@ -8,9 +8,11 @@ and needs none), a cell parameter carried by value, a field or slot of an
 undeclared type or of another one, and a shared field whose default is missing
 or is no literal of its type.
 """
+import sys
+
 from direct_mir_forged_rows import digest, refuse_all, variant as forged_copy
 
-CELLS = {"subject", "zone", "world", "vessel"}
+CELLS = {"subject", "zone", "world", "vessel", "party"}
 NO_LITERAL = {"Int": '"text"', "Bool": "1", "String": "7"}
 
 
@@ -25,7 +27,25 @@ def rename(graph, leaf):
     graph["digest"] = digest(graph)
 
 
+def party_slots(document):
+    def variant(kind, path, change):
+        return kind, forged_copy(document, path, change)
+
+    for at, declaration in enumerate(document["decls"]):
+        if declaration.get("nominal_kind") != "party":
+            continue
+        if declaration.get("role_slots"):
+            path = ["decls", at, "role_slots", 0]
+            yield variant("role-unknown", path + ["abilities", 0], lambda a: a.update(base="Missing"))
+            yield variant("role-no-ability", path, lambda s: s.update(abilities=[]))
+            yield variant("role-multiple", path, lambda s: s["abilities"].append(s["abilities"][0]))
+            yield variant("role-actual", path + ["abilities", 0], lambda a: a.update(actuals=["Int"]))
+            yield variant("role-dynamic-type", path, lambda s: s.update(dynamic="false"))
+            yield variant("role-duplicate", path[:-1], lambda rows: rows.append(rows[0]))
+
+
 def forged(document):
+    yield from party_slots(document)
     def variant(kind, path, change):
         return kind, forged_copy(document, path, change)
     cells = {}
@@ -39,13 +59,21 @@ def forged(document):
             if row["type"] != "Int":
                 yield variant(f"{declaration['name']}-{row['name']}-int", ["decls", at, "fields", field],
                               lambda r: r.update({"type": "Int"}))
-            if row["field_kind"] == "shared_field" and declaration["nominal_kind"] == "zone" and "default" in row:
+            if row["field_kind"] == "shared_field" and declaration["nominal_kind"] in {"zone", "party"} and "default" in row:
                 here = ["decls", at, "fields", field]
                 label = f"{declaration['name']}-{row['name']}-default"
                 yield variant(f"{label}-missing", here, lambda r: r.pop("default"))
                 yield variant(f"{label}-empty", here, lambda r: r.update({"default": ""}))
                 yield variant(f"{label}-type", here, lambda r: r.update({"default": NO_LITERAL[r["type"]]}))
                 yield variant(f"{label}-call", here, lambda r: r.update({"default": "Missing()"}))
+                if row["type"] == "Int":
+                    for tag, value in (("unclosed", "(-3x"), ("range", "(-2147483649)"), ("noncanonical", "001")):
+                        yield variant(f"{label}-{tag}", here, lambda r, v=value: r.update({"default": v}))
+                if row["type"] == "String":
+                    yield variant(f"{label}-escape", here, lambda r: r.update({"default": r'"\q"'}))
+            elif row["field_kind"] != "shared_field":
+                yield variant(f"{declaration['name']}-{row['name']}-stray-default", ["decls", at, "fields", field],
+                              lambda r: r.update({"default": "1"}))
     for at, routine in enumerate(document["routines"]):
         name, here = routine["name"], ["routines", at]
         for ordinal, param in enumerate(routine["params"]):
@@ -68,4 +96,8 @@ def forged(document):
                     yield variant(f"{label}-uses", path, lambda s: s.update({"uses": []}))
 
 
-refuse_all("cell", forged)
+if sys.argv[1:2] == ["--party-slots"]:
+    del sys.argv[1]
+    refuse_all("party slot", party_slots)
+else:
+    refuse_all("cell", forged)

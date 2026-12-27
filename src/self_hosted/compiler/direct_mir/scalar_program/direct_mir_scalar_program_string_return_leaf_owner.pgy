@@ -10,6 +10,7 @@
 // Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
+import "../direct_mir_identity_cell_state_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
 // classifies both, and publishes only the first.
@@ -22,14 +23,10 @@ func DirectMirScalarProgramStringResultTraced(ref plan: DirectMirScalarCfgGraphP
 func DirectMirScalarProgramStringRoutineOperationBlock(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
 ) -> Int {
-    var block: Int = plan.routines.block_starts[routine];
-    let end: Int = block + plan.routines.block_counts[routine];
-    while block < end {
-        let start: Int = plan.block_operation_starts[block];
-        if operation >= start && operation < start + plan.block_operation_counts[block] { return block; }
-        block = block + 1;
-    }
-    return -1;
+    let block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+        plan.block_operation_starts, plan.block_operation_counts, operation);
+    if block < 0 || DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block) != routine { return -1; }
+    return block;
 }
 
 // Every definition that may reach a use of `local_row` before
@@ -128,7 +125,8 @@ func DirectMirScalarProgramStringReturnLeaves(
             leaf = current;
             if payload && kind != DirectMirScalarProgramExprDirectCall() { leaf = -1; }
             if payload && DirectMirScalarProgramOptionTextAbsent(plan.program.expressions, current) { follow = true; }
-            if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember())) &&
+            if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember() &&
+                !DirectMirIdentityCellTextProjection(plan, current))) &&
                 kind != DirectMirScalarProgramExprLocal() {
                 leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work, kept);
                 follow = leaf == -2 || leaf == -3;

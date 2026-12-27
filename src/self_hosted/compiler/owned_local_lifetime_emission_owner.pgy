@@ -1,7 +1,6 @@
 // Target projection of retirement rights issued for this exact GraphPlan.
 import "owned_local_lifetime_owner.pgy";
 import "owned_local_lifetime_storage_emission_owner.pgy";
-import "direct_mir/direct_mir_array_storage_layout_contract_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -25,16 +24,16 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     if mode == 1 { return "    " + DirectMirScalarProgramCTextRelease(value) + ";\n"; }
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "    " + TextBuilderRuntimeCReleaseTextFn() + "(&pgy_param_" + ToString(release.allocator_ordinals[recipe]) + ", (char *)" + DirectMirScalarProgramCHeapText(value) + ");\n"; }
     if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
-        let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
-        if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array C storage layout is missing"); }
-        return "    free(" + value + "." + layout.data_field + ");\n";
+        return DirectMirOwnedArrayBufferCRelease(value);
     }
     if mode == 5 { return "    " + CollectionRuntimeCDropStorageFn(2) + "(&" + value + ");\n"; }
     if mode == DirectMirOwnedStorageRecordArrayRecipe() {
         let child: Int = release.children[release.child_starts[recipe]];
+        let partial: String = DirectMirOwnedLocalCRelease(plan, release,
+            DirectMirOwnedRecordLoanRecipe(release, recipe, selector), value + ".data[pgy_drop_idx]", "");
         return "    for (long long pgy_drop_idx = 0; pgy_drop_idx < " + value + ".len; ++pgy_drop_idx) {\n" +
-            DirectMirOwnedLocalCRelease(plan, release, child,
-                value + ".data[pgy_drop_idx]", selector) +
+            DirectMirOwnedRecordSlotGuard(selector, "", "", partial) +
+            DirectMirOwnedLocalCRelease(plan, release, child, value + ".data[pgy_drop_idx]", "") +
             "    }\n    free(" + value + ".data);\n";
     }
     // Mode 9: a three-field Array<Record> (data,len,cap) of storage-free records.
@@ -109,14 +108,7 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "  " + prefix + " = load ptr, ptr " + address + "\n" + DirectMirScalarProgramLlvmHeapText(prefix + ".heap", prefix) + "  call void @" +
         TextBuilderRuntimeLlvmReleaseTextFn() + "(ptr %pgy.param." + ToString(release.allocator_ordinals[recipe]) + ".runtime, ptr " + prefix + ".heap)\n"; }
     if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
-        var llvm_type: String = "%pgy.array.int";
-        if mode == 3 { llvm_type = "%pgy.array.bool"; } else if mode == DirectMirOwnedMapKeysLongLocalRecipe() { llvm_type = "%pgy.array.long"; }
-        let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
-        if !DirectMirArrayStorageLayoutContractReady(layout) { Die("owned Array LLVM storage layout is missing"); }
-        let data_index: Int = DirectMirArrayStorageLayoutIndex(layout, layout.data_offset);
-        return "  " + prefix + ".descriptor = load " + llvm_type + ", ptr " + address +
-            "\n  " + prefix + ".data = extractvalue " + llvm_type + " " + prefix +
-            ".descriptor, " + ToString(data_index) + "\n  call void @free(ptr " + prefix + ".data)\n";
+        return DirectMirOwnedArrayBufferLlvmRelease(mode, address, prefix);
     }
     if mode == 5 { return "  call void @" + CollectionRuntimeCDropStorageFn(2) + "(ptr " + address + ")\n"; }
     if mode == DirectMirOwnedStorageRecordArrayRecipe() {
@@ -126,6 +118,8 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
         let element_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
             plan.program.logical_record, release.types[child]);
         let label: String = Substring(prefix, 1, StringLength(prefix) - 1);
+        let partial: String = DirectMirOwnedLocalLlvmRelease(plan, release,
+            DirectMirOwnedRecordLoanRecipe(release, recipe, selector), prefix + ".item.address", prefix + ".partial", "");
         return "  " + prefix + ".array = load " + array_type + ", ptr " + address + "\n" +
             "  " + prefix + ".data = extractvalue " + array_type + " " + prefix + ".array, 0\n" +
             "  " + prefix + ".len = extractvalue " + array_type + " " + prefix + ".array, 1\n" +
@@ -135,9 +129,11 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
                 prefix + ".next, %" + label + ".advance ]\n" +
             "  " + prefix + ".more = icmp ult i64 " + prefix + ".index, " + prefix + ".len\n" +
             "  br i1 " + prefix + ".more, label %" + label + ".element, label %" + label + ".done\n" +
-            label + ".element:\n  " + prefix + ".item.address = getelementptr " + element_type +
+            label + ".element:\n" +
+            "  " + prefix + ".item.address = getelementptr " + element_type +
                 ", ptr " + prefix + ".data, i64 " + prefix + ".index\n" +
-            DirectMirOwnedLocalLlvmRelease(plan, release, child, prefix + ".item.address", prefix + ".element", selector) +
+            DirectMirOwnedRecordSlotGuard(selector, prefix, label, partial) +
+            DirectMirOwnedLocalLlvmRelease(plan, release, child, prefix + ".item.address", prefix + ".element", "") +
             "  br label %" + label + ".advance\n" + label + ".advance:\n" +
             "  " + prefix + ".next = add i64 " + prefix + ".index, 1\n" +
             "  br label %" + label + ".loop\n" + label + ".done:\n" +
@@ -232,8 +228,6 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
     let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name);
     var output: String = ""; var field: Int = 0;
     while field < plan.program.logical_record.field_counts[record] {
-        let child_type: String = plan.program.logical_record.field_types[
-            plan.program.logical_record.field_starts[record] + field];
         let child_recipe: Int = release.children[release.child_starts[recipe] + field];
         if child_recipe >= 0 {
             let child: String = prefix + ".field." + ToString(field);
@@ -265,13 +259,13 @@ func DirectMirOwnedLocalExitCleanup(ref plan: DirectMirScalarCfgGraphPlan,
         }
         scheduled = scheduled + 1;
     }
-    if DirectMirIdentityCellStateUsesSnapshots(plan) {
+    if DirectMirIdentityCellStateOwnsStorage(plan) {
         output = output + DirectMirIdentityCellRoutineStorage(plan, routine, llvm, true);
     }
-    output = output + DirectMirScalarCfgRegionExitCleanup(plan, routine, llvm);
+    output = output + DirectMirScalarCfgRegionExitCleanup(lifetime.regions[routine], llvm);
     while row < end {
         if lifetime.local_modes[row] > 0 && lifetime.exit_kept[block] != row {
-            let selector: String = DirectMirOwnedMemberModeLocalPointer(plan, row, llvm);
+            let selector: String = DirectMirOwnedExitSelector(plan, lifetime, row, llvm);
             if llvm {
                 output = output + DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, lifetime.local_recipes[row],
                     "%pgy.local.${row}", "%pgy.cleanup.${block}.${row}", selector);

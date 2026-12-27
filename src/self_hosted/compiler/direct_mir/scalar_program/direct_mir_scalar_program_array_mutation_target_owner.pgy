@@ -305,6 +305,14 @@ func DirectMirScalarProgramArrayMutationTargetFinalType(
         DirectMirScalarProgramArrayMutationTargetMemberCount(
             paths, operation);
     if count < 0 || root_type == "" { return ""; }
+    let cell: Int = DirectMirIdentityCellRow(logical_record.identity_cells, root_type);
+    if cell >= 0 {
+        if count != 1 || !DirectMirIdentityCellBufferOwner(logical_record.identity_cells, cell) { return ""; }
+        let name: String = DirectMirIdentityCellFieldType(logical_record.identity_cells, root_type,
+            paths.member_ordinals[paths.starts[operation]]);
+        if !DirectMirIdentityCellBufferType(name) { return ""; }
+        return name;
+    }
     var type_name: String = root_type;
     var member: Int = 0;
     while member < count {

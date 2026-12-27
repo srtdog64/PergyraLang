@@ -286,7 +286,7 @@ func HostIORuntimeCFileIOBlock() -> String {
     block = Concat(block, "    char *buf = sz >= 0 && fseek(f, 0, SEEK_SET) == 0 ? (char *)malloc((size_t)sz + 1) : NULL;\n");
     block = Concat(block, "    size_t rd = buf != NULL ? fread(buf, 1, (size_t)sz, f) : 0;\n");
     block = Concat(block, "    fclose(f);\n");
-    block = Concat(block, "    if (buf == NULL || rd != (size_t)sz) { free(buf); return e; }\n");
+    block = Concat(block, "    if (buf == NULL || rd != (size_t)sz || memchr(buf, 0, rd) != NULL) { free(buf); return e; }\n");
     block = Concat(block, "    free(e);\n    buf[rd] = '\\0';\n    return buf;\n}\n\n");
     block = Concat(block, Concat("static char *", Concat(HostIORuntimeCReadStdinFn(), "(long long max_bytes)\n{\n")));
     block = Concat(block, "#ifdef _WIN32\n    if (_setmode(_fileno(stdin), _O_BINARY) == -1) { abort(); }\n#endif\n");

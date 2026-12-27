@@ -605,19 +605,27 @@ func DirectMirScalarProgramReferencedEnumRowForVariant(
     return -1;
 }
 
-func DirectMirScalarProgramPayloadEnumParameterReady(
-    ref signature: DirectMirRoutineSignatureFact, ordinal: Int,
-    ref fact: DirectMirScalarProgramReferencedEnumFact
+// The source storage claim precedes layout. A value-result formal needs
+// a copy-out ABI that direct tagged parameters do not provide.
+func DirectMirScalarProgramPayloadEnumParameterAbiReady(
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
     return ordinal >= 0 && ordinal < signature.param_count &&
-        DirectMirScalarProgramPayloadEnumTypeReady(
-            fact, signature.parameters.type_names[ordinal]) &&
         (signature.parameters.carriages[ordinal] == "value" ||
          signature.parameters.carriages[ordinal] == "readonly-ref" ||
          signature.parameters.carriages[ordinal] == "owner-handle") &&
         signature.parameters.resources[ordinal] == "none" &&
         signature.parameters.pass_shapes[ordinal] == "direct" &&
-        signature.parameters.abi_required[ordinal] == (signature.parameters.abi_layout_ids[ordinal] > 0) &&
+        signature.parameters.abi_required[ordinal] == (signature.parameters.abi_layout_ids[ordinal] > 0);
+}
+
+func DirectMirScalarProgramPayloadEnumParameterReady(
+    ref signature: DirectMirRoutineSignatureFact, ordinal: Int,
+    ref fact: DirectMirScalarProgramReferencedEnumFact
+) -> Bool {
+    return DirectMirScalarProgramPayloadEnumParameterAbiReady(signature, ordinal) &&
+        DirectMirScalarProgramPayloadEnumTypeReady(
+            fact, signature.parameters.type_names[ordinal]) &&
         // MIR may lay a wrapper out for its own ABI. The program declares the
         // value it passes, and no declared enum has such a row.
         (!signature.parameters.abi_required[ordinal] || fact.declaration_rows[

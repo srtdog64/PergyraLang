@@ -76,9 +76,11 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     let block_start: Int = plan.routines.block_starts[routine];
     let block_end: Int = block_start + plan.routines.block_counts[routine];
     TextBuilderAppend(output, "    goto pgy_r${routine}_block_${block_start};\n");
+    let reset: String = DirectMirScalarCfgCallRegionReset(lifetime.regions[routine], false);
     var block: Int = block_start;
     while block < block_end {
         TextBuilderAppend(output, "pgy_r${routine}_block_${block}:\n");
+        if block != block_start && reset != "" { TextBuilderAppend(output, reset); }
         var operation: Int = plan.block_operation_starts[block];
         let operation_end: Int = operation +
             plan.block_operation_counts[block];

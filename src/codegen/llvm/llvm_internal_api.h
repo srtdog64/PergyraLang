@@ -382,6 +382,7 @@ void          llvm_mir_emit_owner_sync_exit(LLVMGenCtx *ctx,
                                             const char *owner_name);
 void          llvm_mir_region_scope_begin(LLVMGenCtx *ctx,
                                           const MIRRoutine *routine);
+void          llvm_mir_region_scope_reset(LLVMGenCtx *ctx);
 void          llvm_mir_region_scope_destroy(LLVMGenCtx *ctx);
 void          llvm_mir_region_scope_end(LLVMGenCtx *ctx);
 typedef enum {

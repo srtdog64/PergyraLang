@@ -2,10 +2,15 @@
 // statement-form member growth, or the argument text of a call boundary.
 import "ast_collection_ownership_verdict_error_owner.pgy";
 import "../ast_expression/ast_expression_graph_view_owner.pgy";
+import "ast_collection_exclusive_growth_record_owner.pgy";
+import "ast_collection_exclusive_value_field_read_owner.pgy";
 
 // A statement-form growth whose root may not grow in place, named by its
 // receiver (`pair.first`).
 func SemanticAstCollectionExclusiveMemberMutationRefusal(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, syntax_id: Int
 ) -> SemanticAstCollectionOwnershipVerdict {
     var receiver: String = "";
@@ -15,10 +20,22 @@ func SemanticAstCollectionExclusiveMemberMutationRefusal(
             surfaces.expression_graph, UnwrapOption(receiver_root));
         if IsSome(receiver_text) { receiver = UnwrapOption(receiver_text); }
     }
+    let surface: Option<Int> = SemanticAstExpressionSurfaceIndexForNode(surfaces, syntax_id);
+    if IsSome(surface) {
+        let function_id: Int = surfaces.function_node_ids[UnwrapOption(surface)];
+        let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
+            artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id);
+        let target_type: Option<String> = SemanticAstCollectionExclusivePlaceType(
+            signatures, constructors, inferred_types, surfaces, function_id, place);
+        if IsSome(target_type) {
+            return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
+                SemanticError3("borrow_boundary_escape", "boundary", "unproved_exclusive_member_mutation",
+                    "type", UnwrapOption(target_type), "receiver", receiver), syntax_id, -1);
+        }
+    }
     return SemanticAstCollectionOwnershipVerdictError("borrow_boundary_escape",
-        SemanticError3("borrow_boundary_escape", "boundary", "unproved_exclusive_member_mutation",
-            "type", "Array<String>", "receiver", receiver),
-        syntax_id, -1);
+        SemanticError2("borrow_boundary_escape", "boundary", "unproved_exclusive_member_mutation",
+            "receiver", receiver), syntax_id, -1);
 }
 
 // An aggregate argument refused at its call boundary, named by its text.

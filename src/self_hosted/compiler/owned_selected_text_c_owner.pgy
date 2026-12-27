@@ -1,0 +1,67 @@
+// C projection of conditional String retirement for both calls and
+// observers. The expression graph and its retirement mask own admission.
+import "owned_expression_temporary_c_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_c_argument_order_owner.pgy";
+
+// Only a retiring edge can require a slot. The mask indexes the actual
+// arguments of a call or the left and right operands of a String observer.
+func DirectMirOwnedCFallbackRows(
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, ref retired: Array<Int>
+) -> Array<Bool> {
+    var rows: Array<Bool> = [];
+    var offset: Int = 0;
+    while offset < ArrayLength(retired) {
+        ArrayPush(rows, false);
+        let node: Int = start + offset;
+        let kind: Int = expressions.node_kinds[node];
+        var mask: Int = retired[offset];
+        if mask > 0 && (DirectMirScalarProgramCallArgumentsBindInOrder(kind) || DirectMirOwnedStringObserverResultType(kind) != "") {
+            let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+            var ordinal: Int = 0;
+            while mask > 0 {
+                let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, args, ordinal);
+                if child < start || child >= node { Die("retired String operand is outside its graph"); }
+                if mask % 2 == 1 && DirectMirScalarProgramCoalesceBranches(expressions, child) {
+                    rows[child - start] = true;
+                }
+                mask = mask / 2; ordinal = ordinal + 1;
+            }
+        }
+        offset = offset + 1;
+    }
+    return rows;
+}
+
+func DirectMirOwnedStringObserverCValue(
+    ref expressions: DirectMirScalarProgramExpressionSet, start: Int, node: Int,
+    ref fallbacks: Array<Bool>, retired: Int, left: String, right: String, prelude: String
+) -> String {
+    let kind: Int = expressions.node_kinds[node];
+    // A slot must enclose the ordered operand bindings as well as the
+    // observer. Only unconditional edges go to the ordinary wrapper.
+    let lhs: Int = expressions.node_lefts[node]; let rhs: Int = expressions.node_rights[node];
+    var unconditional: Int = retired;
+    var slots: String = ""; var frees: String = "";
+    if DirectMirOwnedExpressionLeftEdgeRetires(retired) && fallbacks[lhs - start] {
+        slots = DirectMirOwnedCFallbackSlot(lhs);
+        frees = "; " + DirectMirScalarProgramCTextRelease(DirectMirOwnedCFallbackName(lhs));
+        unconditional = unconditional - 1;
+    }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired) && fallbacks[rhs - start] {
+        slots = slots + DirectMirOwnedCFallbackSlot(rhs);
+        frees = frees + "; " + DirectMirScalarProgramCTextRelease(DirectMirOwnedCFallbackName(rhs));
+        unconditional = unconditional - 2;
+    }
+    var right_value: String = right; if right_value == "" { right_value = "NULL"; }
+    var region_argument: String = "";
+    if DirectMirScalarProgramRegionStringKind(kind) {
+        region_argument = DirectMirScalarCfgCStringRegion(kind) + ", ";
+    }
+    let value: String = DirectMirOwnedStringObserverCName(kind) + "(" + region_argument + left + ", " +
+        right_value + ", " + ToString(unconditional) + ")";
+    if slots != "" {
+        return "({ " + slots + prelude + DirectMirOwnedCValueBeforeRelease(node, expressions.node_types[node], value, frees) + "; })";
+    }
+    if prelude == "" { return value; }
+    return "({ " + prelude + value + "; })";
+}

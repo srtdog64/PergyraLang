@@ -155,7 +155,8 @@ func DirectMirScalarProgramCSlicePreamble(
     var string_reached: Bool = false;
     var int_full_reached: Bool = false;
     var string_full_reached: Bool = false;
-    var int_clone_reached: Bool = false;
+    var int_clone_reached: Bool = DirectMirScalarProgramExpressionContainsKind(
+        expressions, DirectMirScalarProgramExprLogicalRecordArrayClone());
     var bool_clone_reached: Bool = false;
     var string_clone_reached: Bool = false;
     var row: Int = 0;

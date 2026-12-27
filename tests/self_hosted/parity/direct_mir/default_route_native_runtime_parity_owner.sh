@@ -224,6 +224,53 @@ func Main() -> Int {
 }
 PGY
 
+cat >"$WORK_DIR/shared_defaults.pgy" <<'PGY'
+party Schedule {
+    shared offset: Int = -3
+    shared enabled: Bool = true
+    shared label: String = "a|b"
+}
+
+func Main() -> Void {
+    let declared: Schedule = Schedule();
+    let supplied: Schedule = Schedule(42);
+    Log(declared.offset);
+    Log(declared.enabled);
+    Log(declared.label);
+    Log(supplied.offset);
+    Log(supplied.label);
+}
+PGY
+
+cat >"$WORK_DIR/zero_field.pgy" <<'PGY'
+subject Note {
+    let body: String;
+}
+func Main() -> Void {
+    let note: Note = Note();
+    Log(Concat(note.body, "right"));
+    Log(Concat("left", note.body));
+}
+PGY
+
+cat >"$WORK_DIR/wrong_default.pgy" <<'PGY'
+party Count {
+    shared current: Int = UnknownInitial
+}
+func Main() -> Void {
+    let value: Count = Count();
+    Log(value.current);
+}
+PGY
+
+# These also have a successful exit contract on both default routes.
+ZERO_EXIT=(
+    "tests/cases/backend_compare/party_role_bind/main.pgy"
+    "$CASES/receiver_of_intent_action_waits_valid.pgy"
+    "$WORK_REL/shared_defaults.pgy"
+    "$WORK_REL/zero_field.pgy"
+)
+
 MUST_EQUAL=(
     "src/self_hosted/codegen/fixture/log_trailing_newline.pgy"
     "$WORK_REL/copy_then_index_set.pgy"
@@ -253,12 +300,12 @@ EQUAL_OR_REFUSED=(
     "$WORK_REL/copy_passed_then_index_set.pgy"
 )
 
-# run_leg SOURCE LEG FLAGS...: compiles SOURCE and runs it. Prints "refused"
+# run_leg SOURCE LEG REQUIREMENT FLAGS...: compiles SOURCE and runs it. Prints "refused"
 # when the compiler exits nonzero without an executable, else the program's
 # stdout and exit status. A compiler that succeeds without an executable fails.
 run_leg() {
-    local source="$1" leg="$2" stem status
-    shift 2
+    local source="$1" leg="$2" require_zero="$3" stem status
+    shift 3
     stem="$WORK_DIR/$(basename "$source" .pgy)-$leg"
     status=0
     (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" "$PGY" "$source" "$@" -o "$stem.exe") \
@@ -271,6 +318,8 @@ run_leg() {
     [[ -x "$stem.exe" ]] || fail "$leg reported success without an executable for $source"
     status=0
     "$stem.exe" >"$stem.out" 2>"$stem.err" </dev/null || status=$?
+    # Older cases intentionally return values such as an element count.
+    if [[ "$require_zero" == zero && "$status" != 0 ]]; then fail "$leg exited $status for $source"; fi
     printf 'exit=%s\n' "$status" >>"$stem.out"
     tr -d '\r' <"$stem.out" | od -An -c
 }
@@ -278,11 +327,11 @@ run_leg() {
 check() {
     local source="$1" must_equal="$2" native leg got refusals=0
     [[ -f "$ROOT_DIR/$source" ]] || fail "missing program $source"
-    native="$(run_leg "$source" native-llvm --native-pipeline --backend=llvm)"
+    native="$(run_leg "$source" native-llvm "$must_equal" --native-pipeline --backend=llvm)"
     [[ "$native" != refused ]] || fail "native refused $source"
     for leg in default-c default-llvm; do
-        if [[ "$leg" == default-c ]]; then got="$(run_leg "$source" "$leg" --backend=c)";
-        else got="$(run_leg "$source" "$leg" --backend=llvm)"; fi
+        if [[ "$leg" == default-c ]]; then got="$(run_leg "$source" "$leg" "$must_equal" --backend=c)";
+        else got="$(run_leg "$source" "$leg" "$must_equal" --backend=llvm)"; fi
         if [[ "$got" == refused ]]; then
             [[ "$must_equal" == 0 ]] ||
                 { cat "$WORK_DIR/$(basename "$source" .pgy)-$leg.compile.log" >&2; fail "$leg refused $source"; }
@@ -295,6 +344,26 @@ check() {
     echo "[$LABEL] ok $source (refused legs: $refusals)"
 }
 
+# Extending the storage demand must preserve existing C execution when
+# the program needs an ABI the general route does not yet implement.
+c_storage=(
+    tests/cases/backend_compare/inline_ctor_for_range/main.pgy
+    tests/cases/backend_compare/subject_inout_action_receiver/main.pgy
+    tests/self_hosted/parity/fixture/rowed_wrapper/inout_option_text.pgy
+    "$CASES/defer_own_handoff_cleanup_reads_valid.pgy"
+    "$CASES/struct_clone_subject_copied_valid.pgy"
+)
+for source in "${c_storage[@]}"; do
+    native="$(run_leg "$source" native-llvm zero --native-pipeline --backend=llvm)"
+    got="$(run_leg "$source" default-c zero --backend=c)"
+    [[ "$native" != refused && "$got" == "$native" ]] || fail "default C lost storage parity for $source"
+done
+echo "[$LABEL] ${#c_storage[@]} storage boundaries match native on default C"
+for source in "${ZERO_EXIT[@]}"; do check "$source" zero; done
+[[ "$(run_leg "$WORK_REL/wrong_default.pgy" default-c zero --backend=c)" == refused ]] ||
+    fail "unsupported shared initializer became a zero field"
+grep -Fq 'shared field initializer is missing or unsupported: Count.current' "$WORK_DIR/wrong_default-default-c.compile.log" ||
+    fail "unsupported shared initializer lost its field identity"
 for source in "${MUST_EQUAL[@]}"; do check "$source" 1; done
 for source in "${EQUAL_OR_REFUSED[@]}"; do check "$source" 0; done
-echo "[$LABEL] PASS: ${#MUST_EQUAL[@]} equal on both default routes, ${#EQUAL_OR_REFUSED[@]} equal or refused"
+echo "[$LABEL] PASS: ${#ZERO_EXIT[@]} require exit zero, ${#MUST_EQUAL[@]} equal on both default routes, ${#EQUAL_OR_REFUSED[@]} equal or refused"

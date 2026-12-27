@@ -6,6 +6,7 @@ struct DirectMirScalarProgramExpressionAdmissionFailure {
     let present: Bool;
     let stage: String;
     let node: Int;
+    let missing_default: String;
 }
 
 struct DirectMirScalarProgramExpressionAdmission {
@@ -16,13 +17,13 @@ struct DirectMirScalarProgramExpressionAdmission {
 
 func DirectMirScalarProgramExpressionAdmissionFailureEmpty(
 ) -> DirectMirScalarProgramExpressionAdmissionFailure {
-    return DirectMirScalarProgramExpressionAdmissionFailure(false, "", -1);
+    return DirectMirScalarProgramExpressionAdmissionFailure(false, "", -1, "");
 }
 
 func DirectMirScalarProgramExpressionAdmissionFailureAt(
     stage: String, node: Int
 ) -> DirectMirScalarProgramExpressionAdmissionFailure {
-    return DirectMirScalarProgramExpressionAdmissionFailure(true, stage, node);
+    return DirectMirScalarProgramExpressionAdmissionFailure(true, stage, node, "");
 }
 
 func DirectMirScalarProgramExpressionAdmissionRejected(

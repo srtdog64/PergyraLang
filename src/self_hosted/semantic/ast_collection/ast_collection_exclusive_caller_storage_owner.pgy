@@ -1,0 +1,41 @@
+// Storage more than one binding names. A `ref` or `inout` formal names
+// storage the caller reads again after the call, a copy names the storage of
+// its source, and so does every binding that takes such storage over: `b`
+// and `o` both name the storage of `xs` in
+//
+//     let b: Box = Box(xs, 1);
+//     var o: Out = Out(b, 2);
+//     o.b.xs[0] = 9;
+//
+// The classification marks such a binding, so that a move of it stays a copy
+// site the storage family of a later write can follow back to the source.
+import "ast_collection_exclusive_value_field_read_owner.pgy";
+
+// Whether `binding` is a formal whose storage the caller reads after the call.
+func SemanticAstCollectionExclusiveCallerReadsBinding(
+    ref signatures: SemanticAstFunctionSignatureFacts, function_id: Int, binding: Int
+) -> Bool {
+    let mode: Int = SemanticAstCollectionExclusiveRootMode(signatures, function_id, binding);
+    return mode == 1 || mode == 3;
+}
+
+func SemanticAstCollectionExclusiveHoldsNamedStorage(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref copies: HashMap<String, Int>,
+    function_id: Int, binding: Int
+) -> Bool {
+    return MapHas(copies, Concat("named_elsewhere:", ToString(binding))) ||
+        SemanticAstCollectionExclusiveCallerReadsBinding(signatures, function_id, binding);
+}
+
+// Marks `holder`. The count makes the fixed point run again: a definition
+// already classified in this round may take the storage over from it.
+func SemanticAstCollectionExclusiveMarkNamedStorage(
+    inout copies: HashMap<String, Int>, holder: Int
+) -> Void {
+    let key: String = Concat("named_elsewhere:", ToString(holder));
+    if MapHas(copies, key) { return; }
+    MapSet(copies, key, 1);
+    var count: Int = 0;
+    if MapHas(copies, "named_elsewhere_count") { count = MapGet(copies, "named_elsewhere_count"); }
+    MapSet(copies, "named_elsewhere_count", count + 1);
+}

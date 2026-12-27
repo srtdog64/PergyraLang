@@ -1,0 +1,7 @@
+// refused direct MIR identity cell declaration inventory is invalid
+subject Bag { var ids: Array<Int>; }
+zone Shelf { subject slot bag: Bag; }
+func Main() -> Void {
+    let s: Shelf = Shelf(Bag([7]));
+    Log(s.bag.ids[0]);
+}

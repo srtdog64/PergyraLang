@@ -1,0 +1,12 @@
+// prints 7
+subject Counter {
+    var n: Int;
+    func Get(self) -> Int { return self.n; }
+    func Add(self, k: Int) -> Void { self.n = self.n + k; }
+}
+func Main() -> Void {
+    var out: Array<Int> = [0, 0];
+    let c: Counter = Counter(7);
+    out[0] = c.n;
+    Log(out[0]);
+}

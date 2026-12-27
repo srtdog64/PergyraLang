@@ -16,6 +16,7 @@ import "scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_string_replacement_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
+import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "../abi_layout_row_owner.pgy";
 import "../../semantic/array_type_shape_owner.pgy";
 
@@ -73,7 +74,8 @@ func DirectMirRecordFormalLoanLeavesRoutine(
     let operation_end: Int = operation + plan.routines.operation_counts[routine];
     while operation < operation_end {
         let kind: Int = plan.operation_kinds[operation];
-        var observed: Bool = kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement();
+        var observed: Bool = kind == DirectMirScalarCfgOpExpressionLog() ||
+            kind == DirectMirScalarCfgOpExpressionStatement() || DirectMirIdentityCellCopiesStore(plan, operation);
         var binding: Int = -1;
         if bindings { binding = DirectMirRecordFormalLoanBinding(plan, routine, operation, row, formal); }
         if binding >= 0 {
@@ -213,6 +215,16 @@ func DirectMirRecordFormalLoansFill(
     if ArrayLength(leaves) != 0 || ArrayLength(walked) != 0 { Die("direct MIR record formal loans need empty Arrays"); }
     while ArrayLength(leaves) < ArrayLength(plan.routines.parameter_types) { ArrayPush(leaves, false); }
     while ArrayLength(walked) < ArrayLength(plan.program.expressions.graph_roots) { ArrayPush(walked, false); }
+    // A copied record root cannot leave an alias in the receiving cell.
+    // Keep scanning every other use, including the store's destination.
+    var op: Int = 0;
+    while op < ArrayLength(plan.operation_kinds) {
+        if DirectMirIdentityCellCopiesStore(plan, op) {
+            let input: Int = plan.program.operation_expression_rows[op];
+            if input >= 0 { walked[input] = true; }
+        }
+        op = op + 1;
+    }
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.parameter_counts) {
         var ordinal: Int = 0;

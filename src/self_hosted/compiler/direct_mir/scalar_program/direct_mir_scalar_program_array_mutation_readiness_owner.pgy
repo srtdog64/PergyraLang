@@ -29,7 +29,10 @@ func DirectMirScalarProgramArrayMutationOperationTargetReady(
         let root_type: String = DirectMirScalarProgramArrayMutationRootType(
             plan, routine, target_local, target_parameter);
         if !DirectMirScalarProgramLogicalRecordTypeReady(
-                plan.program.logical_record, root_type) { return false; }
+                plan.program.logical_record, root_type) &&
+            (target_local < 0 || DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, root_type) < 0) {
+            return false;
+        }
         let field_type: String =
             DirectMirScalarProgramArrayMutationTargetFinalType(
                 plan.program.operation_target_paths, operation,

@@ -54,8 +54,8 @@ produce_mir() {
 
 # Native's output is the expected output.
 native_run() {
-    local name="$1"
-    (cd "$ROOT_DIR" && "$PGY" "tests/self_hosted/fixtures/$name.pgy" --native-pipeline \
+    local name="$1" source="${2:-tests/self_hosted/fixtures/$1.pgy}"
+    (cd "$ROOT_DIR" && "$PGY" "$source" --native-pipeline \
         --backend=c -o "$WORK_REL/$name.native.exe") >"$WORK_DIR/$name.native.out" 2>&1 ||
         { cat "$WORK_DIR/$name.native.out" >&2; fail "$name: native compile failed"; }
     "$WORK_DIR/$name.native.exe" | tr -d '\r' >"$WORK_DIR/$name.expected"
@@ -90,7 +90,7 @@ project_and_run() {
             -o "$bin" 2>"$WORK_DIR/$name.llvm.compile.err" ||
             { cat "$WORK_DIR/$name.llvm.compile.err" >&2; fail "$name: LLVM artifact did not compile"; }
     fi
-    # Enable leak detection for the append case with an explicit exit recipe.
+    # Require leak-free execution when a complete exit recipe is available.
     ASAN_OPTIONS=detect_leaks=$detect_leaks:halt_on_error=1 \
         LSAN_OPTIONS="$lsan" "$bin" 2>"$WORK_DIR/$name.$backend.run.err" |
         tr -d '\r' >"$WORK_DIR/$name.$backend.run" ||
@@ -111,30 +111,284 @@ for name in direct_mir_record_field_array_int direct_mir_record_field_array_bool
     for backend in c llvm; do project_and_run "$name" "$backend"; done
 done
 
+# A set needs an element recipe even in a program with no indexed reads.
+# The next two examples have the same record shape. A caller owns the
+# borrowed inputs, and a returned field has to survive its owner's exit.
+# Both loans must end before the corresponding owner is released.
+name=local_record_fresh
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Build(index: Int) -> Int {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("first" + ToString(index), [index], true));
+    ArraySet(items, index, Item("new" + ToString(index), [2, 3], false));
+    if index == 0 { return ArrayLength(items); }
+    return 0;
+}
+
+func Main() -> Int {
+    Log(Build(0));
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1
+done
+
+name=local_record_borrowed
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Observe(name: String, values: Array<Int>) -> Int {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("new" + ToString(1), [2, 3], true));
+    ArrayPush(items, Item(name, values, false));
+    ArraySet(items, 1, Item("last" + ToString(2), [4, 5], true));
+    Log(name);
+    return values[0];
+}
+
+func Main() -> Int {
+    let name: String = "saved" + ToString(42);
+    let values: Array<Int> = [11, 12];
+    Log(Observe(name, values));
+    Log(name);
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1
+done
+
+name=local_record_returned
+cat > "$WORK_DIR/$name.pgy" <<'PGY'
+struct Item {
+    let name: String;
+    let values: Array<Int>;
+    let live: Bool;
+}
+
+func Select(items: Array<Item>) -> String {
+    for item in items {
+        if item.live { return item.name; }
+    }
+    return "";
+}
+
+func KeepName(value: Int) -> String {
+    var items: Array<Item> = [];
+    ArrayPush(items, Item("first" + ToString(value), [value], true));
+    ArraySet(items, 0, Item("kept" + ToString(value), [4, 5], true));
+    return Select(items);
+}
+
+func Main() -> Int {
+    Log(KeepName(17));
+    return 0;
+}
+PGY
+produce_mir "$name" "$WORK_REL/$name.pgy"
+native_run "$name" "$WORK_REL/$name.pgy"
+for backend in c llvm; do
+    project_and_run "$name" "$backend" 1
+done
+
+# The old slot can be owned or borrowed independently of the new value.
+# Interleave both kinds of write, then observe the original arguments.
+sed '/^    ArraySet(items, 1,/a\
+    ArraySet(items, 0, Item(name, values, true));\
+    ArraySet(items, 1, Item("keep" + ToString(8), [6, 7], true));\
+    ArraySet(items, 0, Item("end" + ToString(9), [8, 9], true));
+' "$WORK_DIR/local_record_borrowed.pgy" > "$WORK_DIR/local_record_interleaved.pgy"
+
+# Both the projected field and the fallback must survive a later write.
+sed -e 's/\[4, 5\], true/[4, 5], value == 17/' \
+    -e 's/return "";/return "absent";/' \
+    -e '/^    Log(KeepName(17));/a\
+    Log(KeepName(0));
+' -e '/^    return Select(items);/c\
+    let answer: String = Select(items);\
+    ArraySet(items, 0, Item("later" + ToString(value), [8, 9], false));\
+    return answer;
+' "$WORK_DIR/local_record_returned.pgy" > "$WORK_DIR/local_record_retained.pgy"
+
+# A borrowed slot survives when another slot is replaced or its own
+# store is skipped. Exercise both outcomes with the same callee body.
+sed 's/ArraySet(items, 1,/ArraySet(items, 0,/' "$WORK_DIR/local_record_borrowed.pgy" \
+    > "$WORK_DIR/local_record_other_slot.pgy"
+sed '/^    ArraySet(items, 1,/s/^    \(.*\)$/    if values[0] == 3 { \1 }/' \
+    "$WORK_DIR/local_record_borrowed.pgy" > "$WORK_DIR/local_record_skipped.pgy"
+sed 's/\[11, 12\]/[3, 12]/' "$WORK_DIR/local_record_skipped.pgy" > "$WORK_DIR/local_record_taken.pgy"
+
+# Keep reading the old field after the store, and both names of the
+# donor after a whole-binding assignment. Each allocation has one owner.
+cat > "$WORK_DIR/local_array_holder.pgy" <<'PGY'
+struct Pack {
+    rows: Array<Int>;
+}
+func Main() -> Int {
+    var pack: Pack = Pack([4, 5]);
+    let held: Array<Int> = pack.rows;
+    pack.rows = [8, 9];
+    Log(held[0]);
+    Log(pack.rows[0]);
+    return 0;
+}
+PGY
+cat > "$WORK_DIR/local_array_donor.pgy" <<'PGY'
+func Main() -> Int {
+    var rows: Array<Int> = [4, 5];
+    let next: Array<Int> = [6, 7];
+    rows = next;
+    Log(next[0]);
+    Log(rows[0]);
+    return 0;
+}
+PGY
+for name in local_record_interleaved local_record_retained local_record_other_slot \
+        local_record_skipped local_record_taken local_array_holder local_array_donor; do
+    produce_mir "$name" "$WORK_REL/$name.pgy"
+    native_run "$name" "$WORK_REL/$name.pgy"
+    for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+done
+
+# A source request must reach the same artifact that passed the leak
+# check. A legacy reconstruction can have identical output and still leak.
+for name in local_record_other_slot local_record_skipped local_record_taken local_array_holder local_array_donor; do
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-c-artifact-verified "$WORK_REL/$name.pgy" "$WORK_REL/$name.source.c")
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$WORK_REL/$name.pgy" -o "$WORK_REL/$name.source.llvm")
+    for backend in c llvm; do
+        cmp "$WORK_DIR/$name.$backend" "$WORK_DIR/$name.source.$backend" ||
+            fail "$name: $backend source projection lost its verified lifetime plan"
+    done
+done
+
+name=direct_mir_owned_record_array_clone
+produce_mir "$name"
+native_run "$name"
+for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+
+# A write to the projected holder needs one inferred copy. Its read-only
+# twin shares the element. The explicit outer Clone is not an inferred copy.
+fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
+sed '/ArraySet(first, 1, 56);/d' "$fixture" > "$WORK_DIR/$name.read.pgy"
+produce_mir "$name.read" "$WORK_REL/$name.read.pgy"
+"$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name.read.mir.json" <<'PY'
+import json, sys
+for path, expected in zip(sys.argv[1:], (1, 0)):
+    with open(path, encoding="utf-8") as source:
+        main, = (r for r in json.load(source)["routines"] if r["name"] == "Main")
+    handoff = main["call_handoff"]
+    if handoff["complete"] is not True or handoff["clone_count"] != expected or len(handoff["clones"]) != expected:
+        raise SystemExit(f"{path} expected {expected} independent copies in the call handoff")
+PY
+
+# Copying an indexed holder for an element write must not grant permission
+# to grow it through a shallow aggregate copy while a loan remains live.
+loan=tests/cases/function_param_flow_summary/by_value_lend_then_shallow_clone_grown_invalid.pgy
+sed '/var grown: Array<Int> =/a\    ArraySet(grown, 1, 9);' "$ROOT_DIR/$loan" > "$WORK_DIR/write_before_growth.pgy"
+for source in "$loan" "$WORK_REL/write_before_growth.pgy"; do
+    output="$WORK_REL/${source##*/}.mir.json"
+    diagnostic="$ROOT_DIR/$output.log"
+    status=0
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$output") \
+        >"$diagnostic" 2>&1 || status=$?
+    [[ $status == 1 && ! -e "$ROOT_DIR/$output" ]] || fail "$source: expected refusal before MIR publication"
+    "$PYTHON_BIN" - "$ROOT_DIR/tests/backend" "$diagnostic" "$ROOT_DIR/$source" <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+from semantic_borrow_diagnostic import matches_borrow_error
+
+lines = Path(sys.argv[2]).read_text().splitlines()
+source = Path(sys.argv[3])
+first_push = next(i for i, line in enumerate(source.read_text().splitlines(), 1) if line.strip().startswith("ArrayPush("))
+if (not matches_borrow_error(lines, source.name, [
+            "- boundary: unproved_exclusive_member_mutation", "- type: Array<Int>", "- receiver: grown"]) or
+        not lines[7].startswith(f"Span: {source.name}:{first_push}:")):
+    raise SystemExit(f"{source.name}: expected a borrow refusal at the first growth, got {lines}")
+PY
+done
+
+# An extra reference-bearing field needs its own deep copy recipe.
+# A successful shallow projection would let the new owner retire borrowed text.
+sed -e 's/b: Array<Int>/b: Array<String>/' -e 's/\[21\]/["left"]/' -e 's/\[22\]/["right"]/' \
+    "$fixture" > "$WORK_DIR/$name.text.pgy"
+produce_mir "$name.text" "$WORK_REL/$name.text.pgy"
+for backend in c llvm; do
+    output="$WORK_REL/$name.text.$backend"
+    diagnostic="$WORK_DIR/$name.text.$backend.refusal"
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
+        "$WORK_REL/$name.text.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+        fail "$backend admitted a record array Clone with no child recipe for text"
+    fi
+    [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published a partial record array Clone"
+    grep -Fq 'stage=builtin-call' "$diagnostic" ||
+        { cat "$diagnostic" >&2; fail "$backend did not reach Clone admission"; }
+done
+
 name=direct_mir_owned_record_array_append
 produce_mir "$name"
 native_run "$name"
 for backend in c llvm; do project_and_run "$name" "$backend" 1; done
 
 fixture="$ROOT_DIR/tests/self_hosted/fixtures/$name.pgy"
-sed 's/return answer;/return answer + FirstDistance(distances);/' \
+sed 's/return answer;/return answer + FirstDistance(distances) - position;/' \
     "$fixture" > "$WORK_DIR/$name.retained.pgy"
 sed 's/let distances: Array<Int> = Distances(position, scratch);/let distances: Array<Int> = scratch;/' \
     "$fixture" > "$WORK_DIR/$name.borrowed.pgy"
-for invalid in "$name.retained" "$name.borrowed"; do
-    produce_mir "$invalid" "$WORK_REL/$invalid.pgy"
+# A local read after the append, and one that shares the caller's Array, each
+# give the element a copy of its own. Without that copy the append is refused.
+for shared in "$name.retained" "$name.borrowed"; do
+    produce_mir "$shared" "$WORK_REL/$shared.pgy"
+    "$PYTHON_BIN" - "$WORK_DIR/$name.mir.json" "$WORK_DIR/$shared.mir.json" \
+        "$WORK_DIR/$shared.uncopied.mir.json" <<'PY'
+import json
+import sys
+
+
+def append(document):
+    routine = next(row for row in document["routines"] if row["name"] == "Lookup")
+    return next(row for block in routine["blocks"] for row in block["instructions"]
+                if (row["expr0"] or "").startswith("ArrayPush(query.proofs, "))
+
+
+with open(sys.argv[1], encoding="utf-8") as moved, open(sys.argv[2], encoding="utf-8") as copied:
+    plain, document = json.load(moved), json.load(copied)
+if "Clone(distances)" not in append(document)["expr0"] or "Clone" in append(plain)["expr0"]:
+    raise SystemExit("the appended element does not hold the one copy")
+for key in ("expr0", "expr0_graph"):
+    append(document)[key] = append(plain)[key]
+with open(sys.argv[3], "w", encoding="utf-8") as output:
+    json.dump(document, output)
+PY
     for backend in c llvm; do
-        output="$WORK_REL/$invalid.$backend"
-        diagnostic="$WORK_DIR/$invalid.$backend.refusal"
+        output="$WORK_REL/$shared.uncopied.$backend"
+        diagnostic="$WORK_DIR/$shared.uncopied.$backend.refusal"
         if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" \
-            "$WORK_REL/$invalid.mir.json" -o "$output") > "$diagnostic" 2>&1; then
+            "$WORK_REL/$shared.uncopied.mir.json" -o "$output") > "$diagnostic" 2>&1; then
             fail "$backend admitted an append with no independent element"
         fi
-        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $invalid"
+        [[ ! -e "$ROOT_DIR/$output" ]] || fail "$backend published $shared"
         grep -Fq 'record Array append needs an independent element' "$diagnostic" ||
             { cat "$diagnostic" >&2; fail "$backend did not reach the append proof"; }
     done
 done
+native_run "$name.retained" "$WORK_REL/$name.retained.pgy"
+for backend in c llvm; do project_and_run "$name.retained" "$backend" 1; done
 
 name=direct_mir_mixed_array_string_return
 produce_mir "$name"

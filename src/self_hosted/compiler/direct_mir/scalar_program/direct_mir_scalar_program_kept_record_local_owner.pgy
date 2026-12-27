@@ -113,7 +113,7 @@ func DirectMirScalarProgramKeptStringObserved(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprSubIndexOfWithLen() || kind == DirectMirScalarProgramExprSubEqualsWithLen() ||
         kind == DirectMirScalarProgramExprSubContainsWithLen() || kind == DirectMirScalarProgramExprSubStartsWithLen() ||
         kind == DirectMirScalarProgramExprPrintString() || kind == DirectMirScalarProgramExprToIntString() || DirectMirScalarProgramReadingCallKind(kind) ||
-        DirectMirScalarProgramFreshStringExpressionKind(kind) || kind == DirectMirScalarProgramExprRegionConcatString();
+        DirectMirScalarProgramFreshStringExpressionKind(kind) || DirectMirScalarProgramRegionStringKind(kind);
 }
 
 // Whether one use of `child` by `parent` leaves kept storage alive.

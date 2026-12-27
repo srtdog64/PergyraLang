@@ -1,0 +1,11 @@
+// prints 1|0|2
+subject Flags { var bits: Array<Bool>; }
+func Main() -> Void {
+    let a: Flags = Flags([true]);
+    let b: Flags = Clone(a);
+    ArraySet(b.bits, 0, false);
+    ArrayPush(b.bits, true);
+    if a.bits[0] { Log(1); }
+    if !b.bits[0] { Log(0); }
+    Log(ArrayLength(b.bits));
+}

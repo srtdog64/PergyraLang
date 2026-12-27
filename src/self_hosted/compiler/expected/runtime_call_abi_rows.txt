@@ -1,5 +1,5 @@
 schema=pgy.selfhost.runtime-call-abi-row.v2
-count=316
+count=317
 0|collection|array-int.new|pgy_ai_new|function|generated_runtime_helper|returns_collection
 1|collection|array-int.push|pgy_ai_push|function|generated_runtime_helper|collection_value_to_void
 2|collection|array-int.set|pgy_ai_set|function|generated_runtime_helper|collection_index_value_to_void
@@ -316,6 +316,7 @@ count=316
 313|task|cancel|pgy_task_cancel_export|function|target_library|task_handle_to_bool
 314|task|pool-start|pgy_pool_init_export|function|target_library|size_to_void
 315|task|pool-stop|pgy_pool_shutdown_export|function|target_library|returns_void
+316|region|reset|pgy_region_reset_export|function|target_library|region_ptr_to_void
 constructed_probe=Vec2
 constructed_probe=Array<Int>
 constructed_probe=HashMap<String, Int>

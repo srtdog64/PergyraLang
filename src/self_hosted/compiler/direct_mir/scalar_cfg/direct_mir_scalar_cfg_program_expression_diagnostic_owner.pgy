@@ -12,7 +12,11 @@ func DirectMirScalarCfgProgramExpressionAdmissionRefusal(global_row: Int, source
     var stage: String = failure.stage;
     var node: Int = failure.node;
     if !failure.present { stage = "unknown"; node = -1; }
-    return Concat("direct MIR scalar CFG program expression admission is invalid: stage=", Concat(stage, Concat(" node=", Concat(ToString(node), Concat(" row=", Concat(ToString(global_row), Concat(" source=", source)))))));
+    let reason: String = "direct MIR scalar CFG program expression admission is invalid: stage=${stage} node=${node} row=${global_row} source=${source}";
+    if failure.present && failure.missing_default != "" {
+        return "${reason} shared field initializer is missing or unsupported: ${failure.missing_default}";
+    }
+    return reason;
 }
 func DirectMirScalarCfgProgramBranchTopologyAdmissionRefusal(routine_ordinal: Int, block: Int, global_row: Int, source: String) -> String {
     return Concat("direct MIR scalar CFG program branch topology is invalid: ordinal=",

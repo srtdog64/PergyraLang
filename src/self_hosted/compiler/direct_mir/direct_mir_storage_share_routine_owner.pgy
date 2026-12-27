@@ -216,7 +216,8 @@ func DirectMirStorageShareLendingLabel(kind: Int) -> Int {
 }
 
 func DirectMirStorageShareBirthKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprStringSplit() || kind == DirectMirScalarProgramExprProcessArgs() ||
+    return kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||
+        kind == DirectMirScalarProgramExprStringSplit() || kind == DirectMirScalarProgramExprProcessArgs() ||
         kind == DirectMirScalarProgramExprDirWalk() || kind == DirectMirScalarProgramExprSetNew() ||
         kind == DirectMirScalarProgramExprMapNew() ||
         kind == DirectMirScalarProgramExprListNew() || kind == DirectMirScalarProgramExprQueueNew();

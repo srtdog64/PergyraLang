@@ -181,6 +181,8 @@ llvm_declare_runtime_core_builtins(LLVMGenCtx *ctx)
               { ctx->type_i8ptr, ctx->type_i8ptr }, 2 },
             { "pgy_region_create_export", ctx->type_void,
               { LLVMPointerType(ctx->type_region, 0), ctx->type_i64 }, 2 },
+            { "pgy_region_reset_export", ctx->type_void,
+              { LLVMPointerType(ctx->type_region, 0) }, 1 },
             { "pgy_region_destroy_export", ctx->type_void,
               { LLVMPointerType(ctx->type_region, 0) }, 1 },
             { "pgy_region_string_concat_export", ctx->type_i8ptr,

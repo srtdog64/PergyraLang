@@ -1,0 +1,57 @@
+import "direct_mir_scalar_program_llvm_logical_record_array_literal_expression_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_clone_owner.pgy";
+import "direct_mir_scalar_program_llvm_slice_expression_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
+
+func DirectMirLlvmRecordArrayConstruction(kind: Int, result: String, array_type: String, source: String,
+    ref elements: Array<String>, ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref target: CompilerTargetProjectionFact) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind != DirectMirScalarProgramExprLogicalRecordArrayClone() {
+        return DirectMirScalarProgramLlvmLogicalRecordArrayLiteralExpressionAt(kind, result, array_type, elements, records, target);
+    }
+    let layout: DirectMirScalarProgramLogicalRecordArrayTarget =
+        DirectMirScalarProgramLogicalRecordArrayTargetFromType(records, array_type, target);
+    if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(layout, CompilerTargetCpuLlvmProjection()) ||
+        source == "" || ArrayLength(elements) != 0 {
+        return DirectMirScalarProgramLlvmStringExpression(true, false, "", "");
+    }
+    let code: String = "  ${result} = call ${layout.llvm_type_name} @pgy.scalar.logical.record.array.clone." +
+        ToString(layout.record_row) + "(${layout.llvm_type_name} ${source})\n";
+    return DirectMirScalarProgramLlvmStringExpression(true, true, code, result);
+}
+
+func DirectMirLlvmRecordArrayClone(ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref projected: DirectMirScalarProgramLogicalRecordArrayTarget, ref target: CompilerTargetProjectionFact) -> String {
+    let row: Int = projected.record_row;
+    if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(projected, CompilerTargetCpuLlvmProjection()) ||
+        DirectMirRecordArrayCloneElement(records, projected.array_type) != row {
+        Die("direct MIR record array copy lacks an LLVM element recipe");
+    }
+    let symbol: String = ToString(row);
+    let array: String = projected.llvm_type_name;
+    let item: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(records, projected.element_type);
+    var body: String = "define internal ${array} @pgy.scalar.logical.record.array.clone.${symbol}(${array} %source) {\nentry:\n" +
+        "  %result = alloca ${array}\n  store ${array} zeroinitializer, ptr %result\n" +
+        "  %data = extractvalue ${array} %source, 0\n  %len = extractvalue ${array} %source, 1\n  br label %test\n" +
+        "test:\n  %index = phi i64 [ 0, %entry ], [ %next, %copy ]\n  %more = icmp ult i64 %index, %len\n" +
+        "  br i1 %more, label %copy, label %exit\ncopy:\n  %slot = getelementptr ${item}, ptr %data, i64 %index\n" +
+        "  %original = load ${item}, ptr %slot\n";
+    let no_args: Array<String> = [];
+    var value: String = "%original";
+    var field: Int = 0;
+    while field < records.field_counts[row] {
+        if records.field_types[records.field_starts[row] + field] == CompilerAbiLayoutArrayIntTypeName() {
+            let index: String = ToString(field);
+            let copy: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(
+                DirectMirScalarProgramExprArrayClone(), "%copy." + index, CompilerAbiLayoutArrayIntTypeName(),
+                "%field." + index, CompilerAbiLayoutArrayIntTypeName(), "", "", no_args, no_args, None, target);
+            if !copy.matched || !copy.valid { Die("direct MIR record array field lacks an LLVM copy"); }
+            body = body + "  %field.${index} = extractvalue ${item} %original, ${index}\n" + copy.instructions +
+                "  %item.${index} = insertvalue ${item} ${value}, %pgy.array.int ${copy.value}, ${index}\n";
+            value = "%item." + index;
+        }
+        field = field + 1;
+    }
+    return body + "  call void @pgy.scalar.logical.record.array.push.${symbol}(ptr %result, ${item} ${value})\n" +
+        "  %next = add i64 %index, 1\n  br label %test\nexit:\n  %out = load ${array}, ptr %result\n  ret ${array} %out\n}\n\n";
+}

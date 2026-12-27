@@ -33,11 +33,6 @@ func DirectMirScalarProgramLlvmTextRelease(text: String) -> String {
     return "  call void @pgy.text.release(ptr " + text + ")\n";
 }
 
-func DirectMirScalarProgramLlvmTextReleaseWhen(retires: Bool, text: String) -> String {
-    if !retires { return ""; }
-    return DirectMirScalarProgramLlvmTextRelease(text);
-}
-
 // The runtime frees the text it is given, so it receives a null pointer in
 // place of static text.
 func DirectMirScalarProgramCHeapText(text: String) -> String {

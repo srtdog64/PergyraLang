@@ -1,0 +1,13 @@
+// prints L|R|L!R!|R|okR!|L|L!ok|ok
+func Mark(side: String) -> String {
+    Log(side);
+    return Concat(side, "!");
+}
+func Main() -> Void {
+    let empty: Option<String> = None;
+    let held: Option<String> = Some(Concat("o", "k"));
+    Log(Concat(empty ?? Mark("L"), empty ?? Mark("R")));
+    Log(Concat(held ?? Mark("L"), empty ?? Mark("R")));
+    Log(Concat(empty ?? Mark("L"), held ?? Mark("R")));
+    Log(UnwrapOption(held));
+}

@@ -28,7 +28,7 @@ func DirectMirOwnedLocalBorrowingNode(kind: Int) -> Bool {
         kind == DirectMirScalarProgramExprLessEqualString() ||
         kind == DirectMirScalarProgramExprGreaterString() ||
         kind == DirectMirScalarProgramExprGreaterEqualString() ||
-        DirectMirScalarProgramFreshStringExpressionKind(kind) || kind == DirectMirScalarProgramExprRegionConcatString() ||
+        DirectMirScalarProgramFreshStringExpressionKind(kind) || DirectMirScalarProgramRegionStringKind(kind) ||
         DirectMirScalarProgramExprFreshArrayStringResult(kind) ||
         kind == DirectMirScalarProgramExprStringIndexOf() ||
         kind == DirectMirScalarProgramExprCharCode() ||

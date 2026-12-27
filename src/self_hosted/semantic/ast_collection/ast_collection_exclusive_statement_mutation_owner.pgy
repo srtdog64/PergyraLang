@@ -3,25 +3,15 @@
 // ast_collection_exclusive_value_mutation_owner.pgy.
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_call_effect_fact_owner.pgy";
-import "ast_collection_exclusive_copy_family_owner.pgy";
+import "ast_collection_exclusive_copy_before_write_owner.pgy";
+import "ast_collection_exclusive_copy_site_projection_owner.pgy";
+import "ast_collection_exclusive_handed_storage_owner.pgy";
 import "ast_collection_exclusive_growth_definition_copy_owner.pgy";
 import "ast_collection_unshared_local_owner.pgy";
 
 struct SemanticAstCollectionExclusiveStatementMutationProof {
     ok: Bool;
     compiler_clone_storage_detached: Bool;
-}
-
-func SemanticAstCollectionExclusiveStatementMutationProofReady(
-    compiler_clone_storage_detached: Bool
-) -> SemanticAstCollectionExclusiveStatementMutationProof {
-    return SemanticAstCollectionExclusiveStatementMutationProof(
-        true, compiler_clone_storage_detached);
-}
-
-func SemanticAstCollectionExclusiveStatementMutationProofInvalid(
-) -> SemanticAstCollectionExclusiveStatementMutationProof {
-    return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
 }
 
 // A constructor escape no longer names the caller's storage only when every
@@ -104,202 +94,6 @@ func SemanticAstCollectionExclusiveCompilerClonesDetachStorageAt(
     return true;
 }
 
-// Select the exact earlier carrier when a later mutation would otherwise be
-// observed through a surviving copy.  Copy-site rows are produced beside the
-// structural copy edge; this source-order consumer never reconstructs them
-// from spelling or from a codegen type. With `earlier_only`, a copy the
-// mutating statement makes itself is not selected; `own_result` names the one
-// copy the mutating call itself returns (an ArraySort or ArrayReverse result,
-// formed after the call writes), which is never selected by that write.
-func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
-    ref artifact: AstTreeArtifact,
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    ref locals: SemanticAstLocalBindingFacts,
-    ref inferred_types: Array<String>,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    surface_starts: HashMap<String, Int>,
-    surface_ends: HashMap<String, Int>,
-    ref copies: HashMap<String, Int>,
-    inout compiler_clone_expression_node_ids: Array<Int>, function_id: Int,
-    syntax_id: Int, changed_binding: Int, earlier_only: Bool, own_result: Int
-) -> Bool {
-    let function_key: String = ToString(function_id);
-    if !MapHas(surface_starts, function_key) ||
-        !MapHas(surface_ends, function_key) ||
-        MapGet(surface_starts, function_key) < 0 { return false; }
-    let count: Int = SemanticAstCollectionExclusiveCopyCount(
-        copies, "copy_site_count");
-    let function_count: Int = SemanticAstCollectionExclusiveCopyCount(
-        copies, Concat("copy_site_function_count:", function_key));
-    let site_prefix: String = Concat("copy_site_function_site:", Concat(function_key, ":"));
-    let no_uses: Array<Int> = [];
-    var position: Int = 0;
-    while position < function_count {
-        let site_row: String = Concat(site_prefix, ToString(position));
-        if !MapHas(copies, site_row) { return false; }
-        let site: Int = MapGet(copies, site_row);
-        if site < 0 || site >= count { return false; }
-        let key: String = ToString(site);
-        let function_row: String = Concat("copy_site_function:", key);
-        let syntax_row: String = Concat("copy_site_syntax:", key);
-        let node_row: String = Concat("copy_site_node:", key);
-        let root_row: String = Concat("copy_site_root:", key);
-        let source_field_row: String = Concat(
-            "copy_site_source_field:", key);
-        let holder_row: String = Concat("copy_site_holder:", key);
-        let destination_field_row: String = Concat(
-            "copy_site_destination_field:", key);
-        if !MapHas(copies, function_row) || !MapHas(copies, syntax_row) ||
-            !MapHas(copies, node_row) || !MapHas(copies, root_row) ||
-            !MapHas(copies, source_field_row) || !MapHas(copies, holder_row) ||
-            !MapHas(copies, destination_field_row) { return false; }
-        if MapGet(copies, function_row) != function_id { return false; }
-        let copy_syntax: Int = MapGet(copies, syntax_row);
-        let returned_copy: Bool = copy_syntax == syntax_id && MapGet(copies, node_row) == own_result;
-        if !returned_copy && (copy_syntax < syntax_id || (!earlier_only && copy_syntax == syntax_id)) {
-            let root: Int = MapGet(copies, root_row);
-            let holder: Int = MapGet(copies, holder_row);
-            var other: Int = 0;
-            var other_part: Int = -1;
-            if root == changed_binding {
-                other = holder;
-                other_part = MapGet(copies, destination_field_row);
-            } else if holder == changed_binding {
-                other = root;
-                other_part = MapGet(copies, source_field_row);
-            }
-            // A binding further along the copy chain may read the storage
-            // too (ast_collection_exclusive_copy_family_owner.pgy).
-            if other > 0 &&
-                (!SemanticAstCollectionExclusiveBindingUnreadAfter(
-                    artifact, signatures, locals, inferred_types, surfaces,
-                    MapGet(surface_starts, function_key),
-                    MapGet(surface_ends, function_key), function_id,
-                    syntax_id, false, 0, no_uses, false, other) ||
-                SemanticAstCollectionExclusiveCopyFamilyReadAfter(
-                    artifact, signatures, locals, inferred_types, surfaces, copies,
-                    compiler_clone_expression_node_ids, MapGet(surface_starts, function_key),
-                    MapGet(surface_ends, function_key), function_id, syntax_id,
-                    earlier_only, own_result, changed_binding, other, other_part)) {
-                SemanticAstCollectionExclusiveSelectCompilerCloneNode(
-                    compiler_clone_expression_node_ids,
-                    MapGet(copies, node_row));
-            }
-        }
-        position = position + 1;
-    }
-    return true;
-}
-
-// A call-form in-place write in any lane of the statement at `syntax_id`
-// (ArraySet, ArraySort or ArrayReverse, decision
-// 2026-10-21_array_sort_permutes_in_place) changes the storage of the local
-// its first argument names, and a hand-off to an inout formal its callee
-// grows or writes in place changes the local handed: the copies of that local a later read sees are
-// selected as compiler Clones first, as for a statement-form ArraySet. For
-// the hand-off only copies taken in earlier statements are selected: a copy
-// the call statement makes (a callee result holding its inout argument) is
-// formed after the callee writes, and its node is the inout argument itself.
-// A write-back copy (a local defined from a member path and assigned back to
-// it) and a local the focus recovery owner holds at the statement keep the
-// sharing admitted before, as for a statement-form change of a member path
-// (the write-back gap is recorded at SemanticAstCollectionExclusiveWriteBackCopy).
-// An in-place call on a member path of a local changes that local's storage
-// as a statement-form ArraySet of the path does: the copies a later read sees
-// are selected first, and a copy no followed site holds refuses the write
-// (SemanticAstCollectionExclusivePlaceStatementRootReady). A receiver it
-// cannot place refuses. A formal root or a formal receiver is the formal
-// summary's (ast_collection_exclusive_value_growth_owner.pgy); a temporary
-// is named by nothing else.
-func SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
-    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    mutating: HashMap<String, Int>, ref focus: SemanticAstCollectionFocusRecoveryFacts,
-    ref assignments: SemanticAstAssignmentFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    ref surfaces: SemanticAstExpressionSurfaceFacts,
-    surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
-    ref copies: HashMap<String, Int>,
-    inout compiler_clone_expression_node_ids: Array<Int>, function_id: Int,
-    syntax_id: Int
-) -> Bool {
-    let function_key: String = ToString(function_id);
-    if !MapHas(surface_starts, function_key) || !MapHas(surface_ends, function_key) ||
-        MapGet(surface_starts, function_key) < 0 { return true; }
-    var surface: Int = MapGet(surface_starts, function_key);
-    while surface < MapGet(surface_ends, function_key) {
-        if surfaces.node_ids[surface] == syntax_id {
-            var lane: Int = 0;
-            while lane < 3 {
-                let slot: Int = surface * 3 + lane;
-                if slot < ArrayLength(surfaces.expression_graph.has_roots) && surfaces.expression_graph.has_roots[slot] {
-                    let root: Int = surfaces.expression_graph.roots[slot];
-                    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
-                    var node: Int = root + 1;
-                    if IsSome(start) { node = UnwrapOption(start); }
-                    while node <= root {
-                        if surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCallArgument() {
-                            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(
-                                surfaces.expression_graph, node);
-                            let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
-                                signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
-                            // An inout formal the callee grows or writes in place changes
-                            // the local handed to it (decision 2026-10-21 rule 2).
-                            let inout_writer: Bool = formal.ok &&
-                                signatures.param_modes[signatures.param_starts[formal.signature_row] + formal.ordinal] == 1 &&
-                                (MapHas(mutating, ToString(formal.syntax_id)) ||
-                                 MapHas(mutating, Concat("w:", ToString(formal.syntax_id))));
-                            let in_place: Bool = edge.ordinal == 0 &&
-                                SemanticAstCollectionStorageInPlaceWrite(surfaces.expression_graph, edge.call_node);
-                            if edge.ok && (inout_writer || in_place) {
-                                let written: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForArgument(
-                                    artifact, locals, inferred_types, surfaces, surface, edge.argument_node);
-                                if written.ok && !SemanticAstCollectionFocusRecoveryLocalActive(
-                                        artifact, focus, function_id, syntax_id, locals.node_ids[written.row]) &&
-                                    !SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals,
-                                        inferred_types, surfaces, assignments, function_id, locals.node_ids[written.row]) &&
-                                    !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
-                                        artifact, signatures, locals, inferred_types, surfaces,
-                                        surface_starts, surface_ends, copies,
-                                        compiler_clone_expression_node_ids, function_id, syntax_id,
-                                        locals.node_ids[written.row], !in_place, node) {
-                                    return false;
-                                }
-                                if !written.ok && in_place {
-                                    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-                                        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id,
-                                        edge.argument_node);
-                                    if !place.ok { return false; }
-                                    if !place.temporary && place.key >= 0 && ArrayLength(place.chain) > 0 {
-                                        let path_root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
-                                        if !SemanticAstCollectionFocusRecoveryLocalActive(
-                                                artifact, focus, function_id, syntax_id, path_root) &&
-                                            !SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals,
-                                                inferred_types, surfaces, assignments, function_id, path_root) &&
-                                            (SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures,
-                                                locals, inferred_types, surfaces, assignments, copies, surface_starts,
-                                                surface_ends, function_id, syntax_id, path_root) ||
-                                             !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
-                                                artifact, signatures, locals, inferred_types, surfaces,
-                                                surface_starts, surface_ends, copies,
-                                                compiler_clone_expression_node_ids, function_id, syntax_id,
-                                                path_root, false, node)) {
-                                            return false;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        node = node + 1;
-                    }
-                }
-                lane = lane + 1;
-            }
-        }
-        surface = surface + 1;
-    }
-    return true;
-}
-
 func SemanticAstCollectionExclusiveStatementMutationKind(
     ref statements: SemanticAstStatementFacts,
     ref assignments: SemanticAstAssignmentFacts, syntax_id: Int
@@ -340,7 +134,7 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         // still land its root's defining value below.
         let has_sites: Bool = MapHas(values.copies, Concat("copy_site_function_count:", function_key));
         if has_sites && !SemanticAstCollectionExclusiveSelectCopiesBeforeInPlaceCalls(
-                artifact, signatures, mutating, focus, assignments, locals, inferred_types, surfaces,
+                artifact, signatures, constructors, mutating, focus, assignments, locals, inferred_types, surfaces,
                 values.surface_starts, values.surface_ends, values.copies, clone_nodes, function_id, syntax_id) {
             return syntax_id;
         }
@@ -349,16 +143,27 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         let target: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForStatementTarget(
             artifact, locals, inferred_types, surfaces, function_id, syntax_id);
         var root: Int = 0;
+        var changed_field: Int = -1;
         if target.ok {
             root = locals.node_ids[target.row];
+            if inferred_types[target.row] == "Array<Int>" &&
+                SemanticAstCollectionExclusiveIndexedArrayFieldDefinition(surfaces, root) {
+                // The holder copy isolates element writes. It cannot discharge
+                // an outstanding loan through the indexed aggregate on growth.
+                if kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag() {
+                    return syntax_id;
+                }
+                SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
+                    constructors, locals, inferred_types, surfaces, clone_nodes, landed, root);
+            }
         } else {
             let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
                 artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id);
-            if !place.ok || place.temporary || place.key < 0 { continue; }
+            if !place.ok || place.temporary { continue; }
             root = SemanticAstCollectionExclusivePlaceRoot(locals, place);
-            if SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types,
-                    surfaces, assignments, function_id, root) ||
-                SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, root) { continue; }
+            if place.key >= 0 && (SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals,
+                    inferred_types, surfaces, assignments, function_id, root) ||
+                SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, root)) { continue; }
             // A growth through a member path of a local defined as a copy
             // grows a copy of its own (ast_collection_exclusive_growth_definition_copy_owner.pgy).
             var field: String = "*";
@@ -366,7 +171,19 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
                 let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
                 if IsSome(first) { field = UnwrapOption(first); }
             }
-            if (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
+            if field != "*" {
+                changed_field = SemanticAstCollectionExclusiveBindingFieldRow(
+                    signatures, constructors, locals, inferred_types, function_id, root, field);
+            }
+            // The result of a call that hands a formal's storage back shares it
+            // with the argument: the grown local keeps a copy of its own. A
+            // write in place takes one at the call's site below.
+            if place.key >= 0 && (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
+                SemanticAstCollectionExclusiveCallResultShares(
+                    surfaces, values.shared_results, values.paths, root, field) {
+                SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
+                    constructors, locals, inferred_types, surfaces, clone_nodes, landed, root);
+            } else if place.key >= 0 && (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
                 MapHas(values.copies, Concat("d:", ToString(root))) &&
                 !(field != "*" && SemanticAstCollectionExclusiveFieldArgumentLanded(
                     constructors, locals, surfaces, clone_nodes, root, field)) {
@@ -383,8 +200,10 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
         if has_sites && MapHas(values.surface_starts, function_key) && MapGet(values.surface_starts, function_key) >= 0 &&
             !SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
                 artifact, signatures, locals, inferred_types, surfaces, values.surface_starts, values.surface_ends,
-                values.copies, clone_nodes, function_id, syntax_id, root, false, -1) { return syntax_id; }
+                values.copies, clone_nodes, function_id, syntax_id, root, changed_field, false, -1) { return syntax_id; }
     }
+    SemanticAstCollectionExclusiveSelectOutputCopies(artifact, signatures, constructors, locals, inferred_types, surfaces,
+        values.surface_starts, values.surface_ends, values.copies, clone_nodes);
     // A local the mutating-formal summary counted as a copy instead of a move
     // of its formal (SemanticAstCollectionExclusiveLocalWriteCopied) has its
     // Clone selected by now; one that has not refuses at its definition.
@@ -421,23 +240,23 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
 ) -> SemanticAstCollectionExclusiveStatementMutationProof {
     let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveStatementTargetPlace(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id);
-    if !place.ok { return SemanticAstCollectionExclusiveStatementMutationProofInvalid(); }
-    if place.temporary { return SemanticAstCollectionExclusiveStatementMutationProofReady(false); }
+    if !place.ok { return SemanticAstCollectionExclusiveStatementMutationProof(false, false); }
+    if place.temporary { return SemanticAstCollectionExclusiveStatementMutationProof(true, false); }
     let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
     // A formal root grows the caller's argument: the mutating-formal summary
     // carries that to every call site, which copies or refuses there.
     if place.key < 0 || SemanticAstCollectionExclusiveWriteBackCopy(artifact, signatures, locals, inferred_types,
             surfaces, assignments, function_id, root) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     var field: String = "*";
     if ArrayLength(place.chain) > 0 {
         let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
-        if !IsSome(first) { return SemanticAstCollectionExclusiveStatementMutationProofInvalid(); }
+        if !IsSome(first) { return SemanticAstCollectionExclusiveStatementMutationProof(false, false); }
         field = UnwrapOption(first);
     }
     if place.key >= 0 && SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, root) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let key: String = ToString(function_id);
     if !MapHas(surface_starts, key) || !MapHas(surface_ends, key) || MapGet(surface_starts, key) < 0 {
@@ -448,9 +267,9 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
         if place.key >= 0 && SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures, locals,
                 inferred_types, surfaces, assignments, copies, surface_starts, surface_ends, function_id,
                 syntax_id, root) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let root_key: String = ToString(root);
     // A field whose defining constructor argument is a landed Clone owns a
@@ -458,13 +277,13 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
     let field_landed: Bool = field != "*" && SemanticAstCollectionExclusiveFieldArgumentLanded(
         constructors, locals, surfaces, compiler_clone_expression_node_ids, root, field);
     if place.key >= 0 && !field_landed && MapHas(copies, Concat("d:", root_key)) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     var copy_index: Int = 0;
     while copy_index < SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", root_key)) {
         let copied_at: Int = MapGet(copies, Concat("s_i:", Concat(root_key, Concat(":", ToString(copy_index)))));
         if copied_at <= syntax_id || SemanticAstCollectionExclusiveLoopCarries(artifact, root, syntax_id, copied_at) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         copy_index = copy_index + 1;
     }
@@ -473,7 +292,7 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
     // a landed field shares nothing, but a shared root value still refuses.
     if !SemanticAstCollectionExclusiveMemberRootReady(signatures, locals, shared_locals, function_id, root, field) &&
         (MapHas(shared_locals, root_key) || !field_landed) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     let no_uses: Array<Int> = [];
     let no_grown: Array<String> = [];
@@ -482,74 +301,6 @@ func SemanticAstCollectionExclusivePlaceStatementRootReady(
         copies, place, MapGet(surface_starts, key), MapGet(surface_ends, key), function_id, syntax_id,
         false, 0, no_uses, false, no_grown, no_sources);
     return SemanticAstCollectionExclusiveStatementMutationProof(ready, false);
-}
-
-// The binding a copy statement gives the copy to: a local's declaration, or
-// the whole local or formal an assignment rebinds; 0 for any other statement.
-func SemanticAstCollectionExclusiveCopyStatementHolder(
-    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
-    function_id: Int, statement: Int
-) -> Int {
-    if IsSome(SemanticAstLocalBindingIndexForNode(locals, statement)) { return statement; }
-    let assigned: Option<Int> = SemanticAstAssignmentIndexForNode(assignments, statement);
-    if !IsSome(assigned) || assignments.target_is_indexed[UnwrapOption(assigned)] != 0 { return 0; }
-    let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, statement, AstExpressionLaneAtom());
-    if !IsSome(target) { return 0; }
-    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-        artifact, signatures, locals, inferred_types, surfaces, function_id, statement, UnwrapOption(target));
-    if !place.ok || place.temporary || ArrayLength(place.chain) > 0 { return 0; }
-    return SemanticAstCollectionExclusivePlaceRoot(locals, place);
-}
-
-// An in-place write at `syntax_id` through the local `root` changes storage a
-// name the analysis does not follow reads later: a copy of the root made
-// before the write (or carried round a loop to it) went to an unfollowed
-// holder that is read from here on, or to no binding; or the root's own
-// definition copied another local's storage without following it, and that
-// local is read from here on. Native lands a copy at that copy; this front end
-// has no followed site there, so the write is refused. A root whose
-// definition is a call or constructor result (a Slice view among them) keeps
-// its earlier admission, as does a copy of a formal's storage.
-func SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(
-    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
-    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
-    ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
-    ref copies: HashMap<String, Int>, surface_starts: HashMap<String, Int>, surface_ends: HashMap<String, Int>,
-    function_id: Int, syntax_id: Int, root: Int
-) -> Bool {
-    let key: String = ToString(function_id);
-    let root_key: String = ToString(root);
-    let ordered: Bool = MapHas(surface_starts, key) && MapHas(surface_ends, key) &&
-        MapGet(surface_starts, key) >= 0;
-    let no_uses: Array<Int> = [];
-    var copy_index: Int = 0;
-    while copy_index < SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", root_key)) {
-        let copied_at: Int = MapGet(copies, Concat("s_i:", Concat(root_key, Concat(":", ToString(copy_index)))));
-        if copied_at <= syntax_id || SemanticAstCollectionExclusiveLoopCarries(artifact, root, syntax_id, copied_at) {
-            let holder: Int = SemanticAstCollectionExclusiveCopyStatementHolder(artifact, signatures, locals,
-                inferred_types, surfaces, assignments, function_id, copied_at);
-            if holder != root && (holder <= 0 || !ordered ||
-                    !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals, inferred_types,
-                        surfaces, MapGet(surface_starts, key), MapGet(surface_ends, key), function_id, syntax_id,
-                        false, 0, no_uses, false, holder)) {
-                return true;
-            }
-        }
-        copy_index = copy_index + 1;
-    }
-    if !MapHas(copies, Concat("d:", root_key)) { return false; }
-    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, root, AstExpressionLaneValue());
-    if !IsSome(value) { return false; }
-    let source: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-        artifact, signatures, locals, inferred_types, surfaces, function_id, root, UnwrapOption(value));
-    if !source.ok || source.temporary || source.key < 0 { return false; }
-    let from: Int = SemanticAstCollectionExclusivePlaceRoot(locals, source);
-    return from != root && (!ordered ||
-        !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals, inferred_types, surfaces,
-            MapGet(surface_starts, key), MapGet(surface_ends, key), function_id, syntax_id, false, 0, no_uses,
-            false, from));
 }
 
 // The local `root` is defined by a nominal constructor whose argument for
@@ -595,7 +346,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
 ) -> SemanticAstCollectionExclusiveStatementMutationProof {
     let kind: Int = SemanticAstCollectionExclusiveStatementMutationKind(statements, assignments, syntax_id);
     if kind < 0 {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     let target: SemanticAstLocalBindingIdentity = SemanticAstCollectionOwnershipLocalForStatementTarget(
         artifact, locals, inferred_types, surfaces, function_id, syntax_id);
@@ -614,7 +365,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
     let ordered: Bool = MapHas(surface_starts, function_key) && MapGet(surface_starts, function_key) >= 0;
     if !ordered && (kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag()) &&
         SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, locals.node_ids[target.row]) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     if !ordered || !MapHas(surface_ends, function_key) {
         return SemanticAstCollectionExclusiveStatementMutationProof(SemanticAstCollectionUnsharedLocal(artifact, signatures,
@@ -632,7 +383,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
             SemanticAstCollectionExclusiveInPlaceWriteUnfollowed(artifact, signatures, locals, inferred_types,
                 surfaces, assignments, copies, surface_starts, surface_ends, function_id, syntax_id,
                 locals.node_ids[target.row]) {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         var detached: Bool = false;
         if target.row < ArrayLength(current_definitions) {
@@ -642,13 +393,13 @@ func SemanticAstCollectionExclusiveStatementRootReady(
                 function_id, syntax_id,
                 compiler_clone_expression_node_ids);
         }
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(detached);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, detached);
     }
     if target.row >= ArrayLength(origins) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     if SemanticAstCollectionFocusRecoveryLocalActive(artifact, focus, function_id, syntax_id, locals.node_ids[target.row]) {
-        return SemanticAstCollectionExclusiveStatementMutationProofReady(false);
+        return SemanticAstCollectionExclusiveStatementMutationProof(true, false);
     }
     // A local that shares its buffer grows it under every other name: its
     // own definition names shared storage, a copy of it made before the
@@ -659,14 +410,14 @@ func SemanticAstCollectionExclusiveStatementRootReady(
         let local_key: String = ToString(locals.node_ids[target.row]);
         if MapHas(copies, Concat("d:", local_key)) || !MapHas(surface_starts, key) ||
             !MapHas(surface_ends, key) || MapGet(surface_starts, key) < 0 {
-            return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+            return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
         }
         var copy_index: Int = 0;
         while copy_index < SemanticAstCollectionExclusiveCopyCount(copies, Concat("s_n:", local_key)) {
             let copied_at: Int = MapGet(copies, Concat("s_i:", Concat(local_key, Concat(":", ToString(copy_index)))));
             if copied_at <= syntax_id ||
                 SemanticAstCollectionExclusiveLoopCarries(artifact, locals.node_ids[target.row], syntax_id, copied_at) {
-                return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+                return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
             }
             copy_index = copy_index + 1;
         }
@@ -684,7 +435,7 @@ func SemanticAstCollectionExclusiveStatementRootReady(
     }
     // The alias must have consumed its source: no later read sees the old buffer.
     if MapHas(shared_locals, ToString(locals.node_ids[target.row])) {
-        return SemanticAstCollectionExclusiveStatementMutationProofInvalid();
+        return SemanticAstCollectionExclusiveStatementMutationProof(false, false);
     }
     let ready: Bool = SemanticAstCollectionExclusiveMemberRootReady(signatures, locals, shared_locals, function_id,
         source_binding_syntax_ids[target.row], SemanticAstCollectionExclusiveAliasField(surfaces, locals,

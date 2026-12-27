@@ -74,3 +74,18 @@ func SemanticAstCollectionExclusiveLandDefinitionValueBeforeGrowth(
     }
     if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) { ArrayPush(landed, node); }
 }
+
+// A field read from an indexed element has no binding-rooted member path
+// for the copy-site walk. Its descriptor still aliases the element until
+// the holder gets a whole copy. Read-only holders need no such copy.
+func SemanticAstCollectionExclusiveIndexedArrayFieldDefinition(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, root: Int
+) -> Bool {
+    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, root, AstExpressionLaneValue());
+    if !IsSome(value) { return false; }
+    let member: SemanticMemberAccessView =
+        SemanticMemberAccessViewFromGraph(surfaces.expression_graph, UnwrapOption(value));
+    if !member.ok { return false; }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, member.receiver_node);
+    return IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeIndex();
+}

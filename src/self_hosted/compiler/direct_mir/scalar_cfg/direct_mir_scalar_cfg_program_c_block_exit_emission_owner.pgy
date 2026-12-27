@@ -48,7 +48,7 @@ func DirectMirScalarCfgProgramCBlockExit(
     if return_row == DirectMirScalarCfgVoidReturnExpressionRow() {
         TextBuilderAppend(output, deferred_text);
         if routine != plan.routines.entrypoint_ordinal {
-            TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
+            TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine, lifetime.text_copyouts, runtime.string_concat));
             TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyOut(
                 plan, routine, array_string_projection));
             TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyOut(
@@ -88,7 +88,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         TextBuilderAppend(output, ";\n");
         // The return value is computed before the deferred bodies run.
         TextBuilderAppend(output, deferred_text);
-        TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
+        TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine, lifetime.text_copyouts, runtime.string_concat));
         TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyOut(
                 plan, routine));
         TextBuilderAppend(output,

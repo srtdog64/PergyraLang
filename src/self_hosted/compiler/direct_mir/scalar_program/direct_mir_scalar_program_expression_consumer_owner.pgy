@@ -5,14 +5,22 @@ import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 func DirectMirExpressionUseCounts(
     ref expressions: DirectMirScalarProgramExpressionSet, start: Int, end: Int
 ) -> Array<Int> {
+    return DirectMirExpressionColumnUseCounts(expressions.node_kinds, expressions.node_lefts,
+        expressions.node_rights, expressions.nary_operands, start, end);
+}
+
+func DirectMirExpressionColumnUseCounts(
+    ref kinds: Array<Int>, ref lefts: Array<Int>, ref rights: Array<Int>,
+    ref nary: DirectMirScalarProgramNaryOperands, start: Int, end: Int
+) -> Array<Int> {
     var users: Array<Int> = [];
     var node: Int = start;
     while node < end {
-        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(expressions, node);
+        let operands: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromColumns(kinds, lefts, rights, nary, node);
         if !operands.valid { Die("temporary operand identity is invalid"); }
         var edge: Int = 0;
         while edge < operands.count {
-            let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, edge);
+            let child: Int = DirectMirScalarProgramOperandAt(nary, operands, edge);
             if child < start || child >= node { Die("temporary operand is outside its graph"); }
             users[child - start] = users[child - start] + 1;
             edge = edge + 1;

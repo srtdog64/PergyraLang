@@ -53,6 +53,18 @@ func DirectMirIdentityCellStoredValueReady(
     return true;
 }
 
+// A primitive buffer lives directly in its owner's frame. No zone handoff
+// or nested aggregate can take its address under this contract.
+func DirectMirIdentityCellBufferType(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutArrayIntTypeName() ||
+        type_name == CompilerAbiLayoutArrayBoolTypeName();
+}
+
+func DirectMirIdentityCellBufferOwner(ref cells: DirectMirIdentityCellFacts, cell: Int) -> Bool {
+    return cell >= 0 && cell < ArrayLength(cells.names) && cells.nominal_kinds[cell] == "subject" &&
+        !DirectMirIdentityCellCanOccupyZone(cells, cell);
+}
+
 // A subject that enters a zone hands each field over by value. A text inside
 // a record has no backing of its own there, so such a field is refused.
 func DirectMirIdentityCellValueFieldTypeReady(
@@ -60,6 +72,9 @@ func DirectMirIdentityCellValueFieldTypeReady(
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     cell: Int, type_name: String
 ) -> Bool {
+    if DirectMirIdentityCellBufferType(type_name) {
+        return DirectMirIdentityCellBufferOwner(records.identity_cells, cell);
+    }
     return type_name == CompilerAbiLayoutStringTypeName() ||
         DirectMirIdentityCellRow(records.identity_cells, type_name) >= 0 ||
         DirectMirScalarProgramPayloadEnumTypeReady(

@@ -1,0 +1,8 @@
+// refused direct MIR scalar CFG verified plan identity is invalid
+subject Bag { var ids: Array<Int>; }
+func Main() -> Void {
+    let ids: Array<Int> = [7];
+    let a: Bag = Bag(ids);
+    Log(a.ids[0]);
+    Log(ids[0]);
+}

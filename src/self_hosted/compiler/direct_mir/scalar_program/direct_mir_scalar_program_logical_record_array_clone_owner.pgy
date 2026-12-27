@@ -1,0 +1,56 @@
+// A record array has a three-field descriptor. Its element may contain
+// four-field Array<Int> values. Each gets an independent copy through the
+// existing scalar array projection. No other storage has a recipe here.
+import "direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+
+func DirectMirRecordArrayCloneElement(
+    ref records: DirectMirScalarProgramLogicalRecordFact, array_type: String
+) -> Int {
+    let element: Option<String> = DirectMirScalarProgramLogicalRecordArrayElementType(records, array_type);
+    if !IsSome(element) { return -1; }
+    let row: Int = DirectMirScalarProgramLogicalRecordRow(records, UnwrapOption(element));
+    if row < 0 { return -1; }
+    var field: Int = records.field_starts[row];
+    let end: Int = field + records.field_counts[row];
+    var copies: Bool = false;
+    while field < end {
+        let name: String = records.field_types[field];
+        if name == CompilerAbiLayoutArrayIntTypeName() { copies = true; }
+        else if !DirectMirScalarProgramLogicalRecordCloneByValue(records, name) { return -1; }
+        field = field + 1;
+    }
+    if !copies { return -1; }
+    return row;
+}
+
+func DirectMirRecordArrayCloneReached(ref expressions: DirectMirScalarProgramExpressionSet, array_type: String) -> Bool {
+    var node: Int = 0;
+    while node < ArrayLength(expressions.node_kinds) {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordArrayClone() &&
+            expressions.node_types[node] == array_type { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+func DirectMirRecordArraySourceReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    if facts.node_rights[node] != -1 || facts.node_local_rows[node] != -1 ||
+        facts.node_parameter_ordinals[node] != -1 || facts.node_member_ordinals[node] != -1 ||
+        facts.node_literals[node] != "" || facts.node_callable_rows[node] != -1 { return false; }
+    let source: Int = facts.node_lefts[node];
+    if facts.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() {
+        return facts.node_types[node] != "" && source == -1;
+    }
+    if facts.node_kinds[node] != DirectMirScalarProgramExprLogicalRecordArrayClone() { return false; }
+    return source >= 0 && source < node && facts.node_types[source] == facts.node_types[node] &&
+        facts.node_kinds[source] == DirectMirScalarProgramExprLogicalRecordMember() &&
+        DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node) < 0;
+}
+
+func DirectMirRecordArrayConstructionKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayEmptyLiteral() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral();
+}

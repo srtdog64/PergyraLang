@@ -43,6 +43,7 @@ PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
 NO_ROW="direct MIR Array<String> cleanup requires an admitted ownership row"
 GROWN="storage is reached through a name after its backing was grown"
+TWO_COPIES="MIR collection ownership receipt identity did not attach exactly once"
 NO_HANDOFF="direct MIR Array<String> constructor input has no hand-off fact"
 # The general route refuses the routine whose member move claims a hand-off:
 # its value-result ABI no longer seals (the same MIR without the forged
@@ -417,8 +418,10 @@ refuse() {
 
 refuse formal_alias --emit-c c "boundary: new_binding"
 refuse formal_alias --emit-llvm ll "boundary: new_binding"
-refuse alias_loop_rebind --emit-c c "boundary: unproved_exclusive_member_mutation"
-refuse alias_loop_rebind --emit-llvm ll "boundary: unproved_exclusive_member_mutation"
+# The formal is copied at both definitions of the alias. A local with two
+# copies has no single release receipt, written or not.
+refuse alias_loop_rebind --emit-c c "$TWO_COPIES"
+refuse alias_loop_rebind --emit-llvm ll "$TWO_COPIES"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"

@@ -1,5 +1,6 @@
 // C three-field Array<Record> type and value-result copy lifecycle.
 
+import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -9,6 +10,7 @@ import "direct_mir_scalar_program_c_logical_record_array_mutation_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
 import "../../../codegen/runtime_abi/collection_bounds_owner.pgy";
+import "direct_mir_scalar_program_c_logical_record_array_construction_owner.pgy";
 
 func DirectMirScalarProgramCLogicalRecordArrayDescriptors(
     ref fact: DirectMirScalarProgramLogicalRecordFact, ref used: Array<Bool>,
@@ -42,7 +44,8 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
     ref target: CompilerTargetProjectionFact
 ) -> String {
     let indexed: Bool = DirectMirScalarProgramExpressionContainsKind(
-        plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex());
+        plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayIndex()) ||
+        DirectMirScalarProgramLogicalRecordArraySetRequired(plan.operation_kinds);
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     var record: Int = 0;
@@ -74,6 +77,9 @@ func DirectMirScalarProgramCLogicalRecordArrayPreamble(
                     Concat("pgy_scalar_logical_record_array_set_",
                         ToString(projected.record_row)), projected.c_array_type,
                     projected.c_element_type));
+            }
+            if DirectMirRecordArrayCloneReached(plan.program.expressions, array_type) {
+                TextBuilderAppend(output, DirectMirCRecordArrayClone(plan.program.logical_record, projected));
             }
             if indexed {
                 TextBuilderAppend(output, CollectionRuntimeCGuardedAddress(projected.c_element_type,
@@ -132,4 +138,3 @@ func DirectMirScalarProgramCLogicalRecordArrayValueResultCopyOut(
     }
     return output;
 }
-

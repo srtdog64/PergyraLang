@@ -25,6 +25,14 @@ func DirectMirIdentityCellStoreHolder(ref plan: DirectMirScalarCfgGraphPlan, ope
         plan.program.expressions.node_types[plan.program.expressions.node_lefts[place]]);
 }
 
+// The field ordinal is not a local reference. A snapshot copies the
+// complete incoming value before the writer can release its own input.
+func DirectMirIdentityCellCopiesStore(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Bool {
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpIdentityCellStore() { return false; }
+    return DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum,
+        DirectMirIdentityCellStoreHolder(plan, operation), plan.operation_right_locals[operation]);
+}
+
 // The member of its own copy a value receiver's method writes, or -1.
 func DirectMirReceiverRecordStorePlace(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
     let target: Int = plan.program.operation_secondary_expression_rows[operation];
@@ -94,7 +102,8 @@ func DirectMirIdentityCellStoreReady(
     let member: Int = plan.operation_right_locals[operation];
     let field_type: String = DirectMirIdentityCellFieldType(plan.program.logical_record.identity_cells,
         plan.program.logical_record.identity_cells.names[cell], member);
-    if field_type == "" || plan.program.expressions.node_member_ordinals[place] != member ||
+    if field_type == "" || DirectMirIdentityCellBufferType(field_type) ||
+        plan.program.expressions.node_member_ordinals[place] != member ||
         (DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, field_type) >= 0 &&
          !DirectMirIdentityCellReplaceable(plan.program.logical_record.identity_cells, field_type)) ||
         DirectMirIdentityCellProjectionSlot(plan.program.logical_record.identity_cells.

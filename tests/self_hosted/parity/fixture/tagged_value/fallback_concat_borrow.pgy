@@ -1,0 +1,10 @@
+// prints kept!|!kept|kept|kept
+func Main() -> Void {
+    let name: String = Concat("ke", "pt");
+    let held: Option<String> = Some(name);
+    let empty: Option<String> = None;
+    Log(Concat(held ?? Concat("n", "o"), Concat("", "!")));
+    Log(Concat(Concat("!", ""), empty ?? name));
+    Log(UnwrapOption(held));
+    Log(name);
+}

@@ -1,5 +1,6 @@
 // Grounded result/storage proofs consume sealed use and collection facts.
 import "owned_withheld_release_owner.pgy";
+import "owned_record_array_copy_owner.pgy";
 import "owned_static_text_recipe_owner.pgy";
 import "owned_storage_parameter_recipe_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
@@ -20,17 +21,6 @@ func DirectMirOwnedLocalFreshOrigin(inout origins: Array<Int>, node: Int) -> Boo
 // A repeated origin inside one aggregate is an alias already covered by the
 // first field's retirement recipe. It is distinct from an unproved recipe.
 func DirectMirOwnedStorageRecipeAliasCovered() -> Int { return -2; }
-
-// A borrowed String return normalized to an owned copy calls the String
-// concat runtime, so the program must materialize it.
-func DirectMirOwnedStorageResultCloneReached(ref return_clones: Array<Bool>) -> Bool {
-    var graph: Int = 0;
-    while graph < ArrayLength(return_clones) {
-        if return_clones[graph] { return true; }
-        graph = graph + 1;
-    }
-    return false;
-}
 
 func DirectMirOwnedParameterOccursOnceInGraph(
     ref plan: DirectMirScalarCfgGraphPlan, node: Int, routine: Int,
@@ -249,6 +239,10 @@ func DirectMirOwnedStorageRecipe(ref plan: DirectMirScalarCfgGraphPlan,
             if field_type == CompilerAbiLayoutStringTypeName() &&
                 DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, input) {
                 child = DirectMirOwnedStorageReleaseAppendStaticText(release);
+            } else if DirectMirRecordArrayCloneElement(plan.program.logical_record, field_type) >= 0 {
+                if !DirectMirOwnedLocalFreshOrigin(origins, input) { return -1; }
+                child = DirectMirOwnedRecordArrayField(plan, routine, input, definitions, blocked, release);
+                if child < 0 { return -1; }
             } else if DirectMirOwnedLocalStorageMode(plan, field_type, 0) > 0 {
                 child = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes,
                     result_parameter_ordinals, moved_formals, routine, input, true, depth + 1, frames, origins, release);

@@ -1,0 +1,14 @@
+// refused direct MIR cell Clone backing has an unproved use outside its frame
+subject Label { var text: String; }
+func ReadInto(label: Label, inout target: String) -> Void {
+    target = label.text;
+}
+func Main() -> Void {
+    let label: Label = Label("v" + ToString(5));
+    var target: String = "";
+    ReadInto(label, target);
+    label.text = "new";
+    let held: String = target;
+    Log(held);
+    Log(label.text);
+}

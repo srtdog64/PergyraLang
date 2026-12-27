@@ -1,0 +1,19 @@
+// prints a0|a1|a2|ok|ok|ok|ok
+subject C {
+    var t: String;
+    func Put(self, v: String) -> Void { self.t = v; }
+}
+func Main() -> Void {
+    let c: C = C("i");
+    let a: Option<String> = None;
+    let b: Option<String> = Some(Concat("o", "k"));
+    for i in 0..3 {
+        c.Put(a ?? Concat("a", ToString(i)));
+        Log(c.t);
+    }
+    for j in 0..3 {
+        c.Put(b ?? Concat("b", ToString(j)));
+        Log(c.t);
+    }
+    Log(UnwrapOption(b));
+}

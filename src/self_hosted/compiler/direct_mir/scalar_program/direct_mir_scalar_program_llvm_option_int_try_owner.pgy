@@ -7,7 +7,7 @@ import "direct_mir_scalar_program_tagged_wrapper_expression_owner.pgy";
 import "direct_mir_scalar_program_option_int_try_admission_owner.pgy";
 
 func DirectMirScalarProgramLlvmOptionIntTryDefinition(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, regions: DirectMirScalarCfgRegions, routine: Int, operation: Int,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     array_int_projection: Option<DirectMirArrayIntAbiProjection>,
@@ -50,7 +50,7 @@ func DirectMirScalarProgramLlvmOptionIntTryDefinition(
     output = Concat(output, Concat("pgy.try.none.", Concat(suffix, ":\n")));
     output = output + DirectMirScalarProgramLlvmTaggedWrapperValue(plan.program.referenced_enum, wrapper, 1, none_name, "", "");
     // The early return is a routine exit: it frees the routine region.
-    output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(plan, routine, true), "  ret "));
+    output = Concat(output, Concat(DirectMirScalarCfgRegionExitCleanup(regions, true), "  ret "));
     output = Concat(output, wrapper_type);
     output = Concat(output, Concat(" ", Concat(none_name, "\n")));
     output = Concat(output, Concat("pgy.try.some.", Concat(suffix, ":\n")));

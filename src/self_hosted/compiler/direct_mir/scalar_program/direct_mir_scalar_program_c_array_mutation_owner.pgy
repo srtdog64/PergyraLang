@@ -1,4 +1,5 @@
 // C materialization and operation emission for typed array mutation targets.
+import "../../owned_local_lifetime_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_c_operand_owner.pgy";
 import "direct_mir_scalar_program_array_mutation_target_owner.pgy";
@@ -87,7 +88,7 @@ func DirectMirScalarProgramCLocalArraySetMaterialization(
     return Concat(output, "\n");
 }
 func DirectMirScalarProgramCArrayMutation(
-    ref plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
     routine: Int, operation: Int, index: String, value: String,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref target: CompilerTargetProjectionFact
@@ -122,6 +123,10 @@ func DirectMirScalarProgramCArrayMutation(
         target_array = DirectMirScalarProgramCParameterCurrentStorage(
             plan, routine, target_parameter);
     }
+    if member_count > 0 && target_local >= 0 &&
+        DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.local_types[target_local]) >= 0 {
+        target_array = "(*" + target_array + ")";
+    }
     var member: Int = 0;
     while member < member_count {
         let ordinal: Int = plan.program.operation_target_paths.member_ordinals[
@@ -132,7 +137,7 @@ func DirectMirScalarProgramCArrayMutation(
     }
     if record_array && !DirectMirScalarProgramArrayPopKind(kind) {
         return DirectMirScalarProgramCLogicalRecordArrayMutation(
-            plan.program.logical_record, record_target, target_array, index, value, target);
+            plan, lifetime, operation, record_target, target_array, index, value, target);
     }
     if DirectMirScalarProgramArrayPopKind(kind) {
         if kind == DirectMirScalarCfgOpArrayStringPop() { return DirectMirScalarProgramCArrayStringPop(plan.program.collection_ownership, operation, target_array); }
@@ -172,7 +177,7 @@ func DirectMirScalarProgramCArrayMutation(
     var output: String = Concat("    long long ", stem);
     output = Concat(output, "_index = (long long)(");
     output = Concat(output, Concat(index, ");\n    "));
-    let retire_source: Bool = DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(plan, operation);
+    let retire_source: Bool = DirectMirScalarProgramArrayStringOwnedSetRetiresFreshCopySource(plan, operation, lifetime.fresh_returns);
     var source_value: String = value;
     if retire_source {
         // Evaluate the fresh operand exactly once, then retain the set's

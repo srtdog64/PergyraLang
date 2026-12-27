@@ -1,0 +1,25 @@
+struct Part {
+    a: Array<Int>;
+    tag: Int;
+    b: Array<Int>;
+}
+struct Box {
+    rows: Array<Part>;
+}
+func Make() -> Box {
+    var rows: Array<Part> = [];
+    ArrayPush(rows, Part([11, 12], 9, [21]));
+    ArrayPush(rows, Part([13, 14], 4, [22]));
+    return Box(rows);
+}
+func Main() -> Int {
+    let base: Box = Make();
+    var copy: Box = Clone(base);
+    var first: Array<Int> = copy.rows[0].a;
+    ArraySet(first, 1, 56);
+    Log(first[1]);
+    Log(base.rows[0].a[1]);
+    Log(copy.rows[0].a[1]);
+    Log(copy.rows[1].b[0]);
+    return 0;
+}
