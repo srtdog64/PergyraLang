@@ -2139,6 +2139,26 @@ for name, valid in paired:
         if checked.returncode != 0 or '"pgy.mir.v1"' not in checked.stdout.decode(errors="replace"):
             sys.stderr.buffer.write(checked.stderr)
             raise SystemExit(f"physical-return positive {name} failed")
+        if name == "formal_string_store_landing_shadowed_struct_valid":
+            collect, = (r for r in json.loads(checked.stdout)["routines"] if r["name"] == "Collect")
+            rows = [i for b in collect["blocks"] for i in b["instructions"]]
+            push, = (i for i in rows if i["kind"] == "stmt" and i["arg0"] == "ArrayPush")
+            result, = (i for i in rows if i["kind"] == "return")
+            prefix = f"parameter:{collect['source_syntax_id']}:"
+            if push["local_ref"] != prefix + "1" or result["local_ref"] is not None:
+                raise SystemExit("Collect receiver identity drift")
+            # The member selector 'names' is not a use of parameter 1.
+            for instruction, ordinal in ((push, 0), (result, 1)):
+                param = collect["params"][ordinal]
+                graph = instruction["expr0_graph"]["nodes"]
+                index, = (n for n, node in enumerate(graph)
+                          if node["kind"] == "leaf" and node["text"] == param["name"])
+                leaf = graph[index]
+                if (leaf["binding_kind"] != "formal_parameter" or
+                        leaf["binding_ordinal"] != ordinal or
+                        leaf["binding_syntax_id"] != param["source_syntax_id"] or
+                        instruction["expr0_local_refs"] != [{"node": index, "ref": prefix + str(ordinal)}]):
+                    raise SystemExit(f"Collect formal {ordinal} missing or bound to a different owner")
         if name == "ref_default_constructor_result_loan_copied_valid":
             clones = []
             for routine in json.loads(checked.stdout).get("routines", []):

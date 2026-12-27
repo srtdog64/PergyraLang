@@ -367,6 +367,8 @@ typedef struct
     bool        crosses_block_boundary;
     bool        has_ast_reassignment;
     bool        reaches_cleanup;
+    /* Zero for a summary without a def/phi local result. */
+    uint32_t    result_binding_syntax_id;
 } MIRValueSummary;
 
 typedef struct

@@ -1,5 +1,4 @@
 #include "mir_json_expression_graph.h"
-#include "mir_json_expression_graph_materialize.h"
 #include "../mir.h"
 #include "mir_call_fact.h"
 #include "mir_json_dump_internal.h"
@@ -160,7 +159,8 @@ void
 mir_json_emit_instruction_expression_graph(FILE *out,
                                            const MIRRoutine *routine,
                                            const MIRInstruction *inst,
-                                           int lane)
+                                           int lane,
+                                           MIRJsonExpressionGraph *retain)
 {
     MIRJsonExpressionGraph graph = {0};
     ASTNode *expr = mir_json_instruction_expression(inst, lane);
@@ -218,5 +218,9 @@ mir_json_emit_instruction_expression_graph(FILE *out,
         fputc('}', out);
     }
     fputs("]}", out);
-    mir_json_expression_graph_dispose(&graph);
+    /* LocalRefs use these exact node indices after both lanes are written. */
+    if (retain != NULL)
+        *retain = graph;
+    else
+        mir_json_expression_graph_dispose(&graph);
 }

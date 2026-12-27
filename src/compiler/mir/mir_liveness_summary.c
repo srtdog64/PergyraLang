@@ -112,9 +112,13 @@ mir_build_value_summaries(MIRRoutine *routine)
                     return false;
                 {
                     int idx = mir_find_value_summary(routine, inst->result_name);
-                    if (idx >= 0 && routine->value_summaries[idx].slot_anchor == NULL)
-                        routine->value_summaries[idx].slot_anchor =
-                            mir_liveness_summary_slot_anchor(inst);
+                    if (idx < 0)
+                        return false;
+                    MIRValueSummary *summary = &routine->value_summaries[idx];
+                    if (summary->slot_anchor == NULL)
+                        summary->slot_anchor = mir_liveness_summary_slot_anchor(inst);
+                    if (inst->kind == MIR_INST_DEF || inst->kind == MIR_INST_PHI)
+                        summary->result_binding_syntax_id = inst->binding_syntax_id;
                 }
             }
             if (inst->kind == MIR_INST_DESTRUCTURE && inst->destructure_result_names != NULL) {

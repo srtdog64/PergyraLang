@@ -308,18 +308,21 @@ mir_json_emit_instruction(FILE *out, const MIRRoutine *routine,
     fputs(",\"expr0\":", out);
     mir_json_emit_expr_or_null(out, inst->expr0);
     fputs(",\"expr0_graph\":", out);
-    mir_json_emit_instruction_expression_graph(out, routine, inst, 0);
+    MIRJsonExpressionGraph lanes[2] = {0};
+    mir_json_emit_instruction_expression_graph(out, routine, inst, 0,
+        emit_local_refs ? &lanes[0] : NULL);
     fputs(",\"expr1\":", out);
     mir_json_emit_expr_or_null(out, mir_instruction_match_guard(inst) != NULL
         ? mir_instruction_match_guard(inst) : inst->expr1);
     fputs(",\"expr1_graph\":", out);
-    mir_json_emit_instruction_expression_graph(out, routine, inst, 1);
+    mir_json_emit_instruction_expression_graph(out, routine, inst, 1,
+        emit_local_refs ? &lanes[1] : NULL);
     if (inst->kind == MIR_INST_STMT && inst->arg0 != NULL
         && (strcmp(inst->arg0, "ArrayPush") == 0
             || strcmp(inst->arg0, "ArraySet") == 0
             || strcmp(inst->arg0, "ArrayPop") == 0)) {
         fputs(",\"collection_mutation_target_graph\":", out);
-        mir_json_emit_instruction_expression_graph(out, routine, inst, 2);
+        mir_json_emit_instruction_expression_graph(out, routine, inst, 2, NULL);
     }
     fputs(",\"collection_ownership_receipt\":", out);
     if (inst->has_collection_ownership_receipt) {
@@ -362,8 +365,11 @@ mir_json_emit_instruction(FILE *out, const MIRRoutine *routine,
         else fprintf(out, "%zu", inst->collection_cleanup_target);
         fputs("}", out);
     }
-    if (emit_local_refs)
-        mir_json_emit_instruction_local_ref(out, routine, inst);
+    if (emit_local_refs) {
+        mir_json_emit_instruction_local_ref(out, routine, inst, lanes);
+        mir_json_expression_graph_dispose(&lanes[0]);
+        mir_json_expression_graph_dispose(&lanes[1]);
+    }
     if (!mir_json_emit_instruction_runtime_abi(out, inst)
         && inst->text_builder_runtime_row != NULL) {
         const MIRTextBuilderRuntimeRow *row =

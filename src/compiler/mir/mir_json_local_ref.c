@@ -55,6 +55,12 @@ mir_json_routine_local_refs_required(const MIRRoutine *routine)
 }
 
 static void
+mir_json_emit_parameter_ref(FILE *out, const MIRRoutine *routine, size_t ordinal)
+{
+    fprintf(out, "\"parameter:%" PRIu32 ":%zu\"", routine->source_syntax_id, ordinal);
+}
+
+static void
 mir_json_emit_binding_local_ref(FILE *out, const MIRRoutine *routine,
                                 uint32_t binding_id)
 {
@@ -62,7 +68,7 @@ mir_json_emit_binding_local_ref(FILE *out, const MIRRoutine *routine,
         for (size_t p = 0; p < mir_routine_param_count(routine); p++) {
             FuncParam *param = mir_routine_param(routine, p);
             if (param != NULL && ast_func_param_stable_id(param) == binding_id) {
-                fprintf(out, "\"parameter:%" PRIu32 ":%zu\"", routine->source_syntax_id, p);
+                mir_json_emit_parameter_ref(out, routine, p);
                 return;
             }
         }
@@ -82,9 +88,48 @@ mir_json_emit_binding_local_ref(FILE *out, const MIRRoutine *routine,
     fputs("null", out);
 }
 
+/* A parameter entry use (.0) need not have an SSA local. Only a surviving
+ * result for this exact declaration gives the reader a versioned local. */
+static bool
+mir_json_formal_has_result(const MIRRoutine *routine, uint32_t binding_id)
+{
+    for (size_t i = 0; i < routine->value_summary_count; i++) {
+        if (routine->value_summaries[i].result_binding_syntax_id == binding_id)
+            return true;
+    }
+    return false;
+}
+
+static void
+mir_json_emit_expression_local_refs(FILE *out, const MIRRoutine *routine,
+                                    const MIRJsonExpressionGraph *graph, int lane)
+{
+    bool emitted = false;
+    for (size_t i = 0; i < graph->count; i++) {
+        const MIRJsonExpressionGraphNode *node = &graph->nodes[i];
+        if (node->binding_ordinal < 0 || node->binding_syntax_id == 0
+            || strcmp(node->binding_kind, "formal_parameter") != 0
+            || mir_json_formal_has_result(routine, node->binding_syntax_id))
+            continue;
+        if (!emitted)
+            fprintf(out, ",\"expr%d_local_refs\":[", lane);
+        else
+            fputc(',', out);
+        fprintf(out, "{\"node\":%zu,\"ref\":", i);
+        mir_json_emit_parameter_ref(out, routine, (size_t)node->binding_ordinal);
+        fputc('}', out);
+        emitted = true;
+    }
+    if (emitted)
+        fputc(']', out);
+    else if (lane == 0)
+        fputs(",\"expr0_local_refs\":[]", out);
+}
+
 void
 mir_json_emit_instruction_local_ref(FILE *out, const MIRRoutine *routine,
-                                    const MIRInstruction *inst)
+                                    const MIRInstruction *inst,
+                                    const MIRJsonExpressionGraph lanes[2])
 {
     uint32_t binding_id = inst->result_name != NULL ? inst->binding_syntax_id : 0;
     if (inst->kind == MIR_INST_STMT && inst->arg0 != NULL
@@ -96,6 +141,6 @@ mir_json_emit_instruction_local_ref(FILE *out, const MIRRoutine *routine,
     }
     fputs(",\"local_ref\":", out);
     mir_json_emit_binding_local_ref(out, routine, binding_id);
-    /* Scalar SSA reads already carry their exact use/version rows. */
-    fputs(",\"expr0_local_refs\":[]", out);
+    mir_json_emit_expression_local_refs(out, routine, &lanes[0], 0);
+    mir_json_emit_expression_local_refs(out, routine, &lanes[1], 1);
 }
