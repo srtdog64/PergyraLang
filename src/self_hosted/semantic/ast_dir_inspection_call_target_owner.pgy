@@ -1,0 +1,100 @@
+// DIR inspection binds Intent members to the admitted declarations before rendering.
+
+import "ast_artifact_verdict_owner.pgy";
+import "ast_expression/ast_expression_function_table_fact_owner.pgy";
+import "ast_intent_expression_environment_owner.pgy";
+import "ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "ast_expression/ast_expression_graph_call_view_owner.pgy";
+
+// The declared callable table stays read-only during lexical target resolution.
+func SemanticAstResolveIntentInspectionMemberTarget(
+    ref artifact: AstTreeArtifact,
+    ref analysis: SemanticAstArtifactAnalysis,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts,
+    surface_index: Int,
+    node_id: Int,
+    call_node: Int
+) -> SemanticExpressionCallTargetFact {
+    let intent_node: Option<Int> = SemanticAstExpressionIntentNodeAt(
+        analysis.expression_surfaces, analysis.intent_signatures, surface_index);
+    if !IsSome(intent_node) { return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0); }
+    var names: Array<String> = [];
+    var types: Array<String> = [];
+    var modes: Array<String> = [];
+    let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
+    if !SemanticAstExpressionSeedEnumValues(analysis.enums, names, types, modes) ||
+        !SemanticAstIntentExpressionSeedEnvironment(
+            artifact, analysis.signatures, analysis.intent_signatures,
+            analysis.intent_transitions, UnwrapOption(intent_node), node_id,
+            names, types, modes, no_enum_values) {
+        return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0);
+    }
+    return SemanticExpressionGraphResolvedCallTarget(
+        analysis.expression_surfaces.expression_graph, call_node,
+        analysis.constructors, names, types, function_tables.callables,
+        function_tables.returns, no_enum_values);
+}
+
+// Declaration inspection needs the Intent step calls from the same source graph.
+func SemanticAstBindIntentInspectionMemberCall(
+    ref artifact: AstTreeArtifact,
+    inout analysis: SemanticAstArtifactAnalysis,
+    surface_index: Int
+) -> Bool {
+    let node_id: Int = analysis.expression_surfaces.node_ids[surface_index];
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+        analysis.expression_surfaces, node_id, AstExpressionLaneAtom());
+    if !IsSome(root) { return false; }
+    let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
+        analysis.expression_surfaces.expression_graph, UnwrapOption(root));
+    if !call.ok { return false; }
+    let callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
+        analysis.expression_surfaces.expression_graph, call.callee_node);
+    if !IsSome(callee_kind) { return false; }
+    if UnwrapOption(callee_kind) != AstExpressionNodeMemberAccess() { return true; }
+
+    let target: SemanticExpressionCallTargetFact =
+        SemanticAstResolveIntentInspectionMemberTarget(
+            artifact, analysis, analysis.function_tables, surface_index, node_id, call.call_node);
+    if !target.ok || target.kind != SemanticCallTargetMember() { return false; }
+    let syntax_id: Result<Int> = SemanticExpressionDeclaredCallableSyntaxId(
+        analysis.signatures, analysis.intent_signatures, target.name);
+    if IsErr(syntax_id) || Unwrap(syntax_id) <= 0 { return false; }
+
+    let call_node: Int = call.call_node;
+    let carried_kind: Int =
+        analysis.expression_surfaces.expression_graph.arena.call_target_kinds[call_node];
+    let carried_name: String =
+        analysis.expression_surfaces.expression_graph.arena.call_target_names[call_node];
+    let carried_id: Int =
+        analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[call_node];
+    if carried_kind != SemanticCallTargetNone() || carried_name != "" || carried_id != 0 {
+        return carried_kind == target.kind && carried_name == target.name && carried_id == Unwrap(syntax_id);
+    }
+    analysis.expression_surfaces.expression_graph.arena.call_target_kinds[call_node] = target.kind;
+    analysis.expression_surfaces.expression_graph.arena.call_target_names[call_node] = target.name;
+    analysis.expression_surfaces.expression_graph.arena.identities.call_target_syntax_ids[call_node] = Unwrap(syntax_id);
+    return true;
+}
+
+func SemanticAstArtifactAnalyzeForDirInspection(artifact: AstTreeArtifact) -> SemanticAstArtifactAnalysis {
+    var analysis: SemanticAstArtifactAnalysis = SemanticAstArtifactAnalyzeFromExpressionSurfaces(
+        artifact, true, SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact), false,
+        SemanticArtifactAdmissionPurpose.SemanticAdmissionInspectsOnly);
+    if !SemanticAstArtifactAdmissionReady(artifact, analysis, true) ||
+        SemanticAstIntentSignatureCount(analysis.intent_signatures) == 0 { return analysis; }
+    var index: Int = 0;
+    while index < SemanticAstExpressionSurfaceCount(analysis.expression_surfaces) {
+        if analysis.expression_surfaces.intent_node_ids[index] >= 0 &&
+            TypedAstArenaNodeKindIs(artifact.arena, analysis.expression_surfaces.node_ids[index],
+                TypedAstKindIntentStepOnTag()) &&
+            !SemanticAstBindIntentInspectionMemberCall(artifact, analysis, index) {
+            analysis.verdict = SemanticAstArtifactVerdictError("ast_artifact_invalid",
+                "DIR inspection requires an exact Intent step call target", artifact.count,
+                artifact.identity_digest, analysis.verdict.main_count, true);
+            return analysis;
+        }
+        index = index + 1;
+    }
+    return analysis;
+}

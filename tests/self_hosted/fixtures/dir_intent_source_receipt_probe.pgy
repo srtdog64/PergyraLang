@@ -2,7 +2,7 @@
 // the admitted domain projection; it neither constructs AIR nor lowers MIR.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_artifact_verdict_owner.pgy";
-import "../../../src/self_hosted/semantic/ast_body_call_target_resolution_owner.pgy";
+import "../../../src/self_hosted/semantic/ast_dir_inspection_call_target_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_intent_action_call_fact_owner.pgy";
 import "../../../src/self_hosted/mir/program_domain_projection_owner.pgy";
 

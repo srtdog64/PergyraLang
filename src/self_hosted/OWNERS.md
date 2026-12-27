@@ -1254,6 +1254,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- versioned fixed-size admission receipt field order and schema identity.
 - `src/self_hosted/semantic/ast_body_call_target_resolution_owner.pgy` --
   body-fixpoint resolution of canonical expression call-target rows.
+- `src/self_hosted/semantic/ast_dir_inspection_call_target_owner.pgy` --
+  declaration inspection for DIR Intent step calls against the admitted callable table.
 - `src/self_hosted/semantic/ast_expression/ast_expression_call_return_type_owner.pgy` --
   one-time concrete call-result overlay derived from admitted signature and
   generic-specialization facts; empty rows are limited to compiler structural

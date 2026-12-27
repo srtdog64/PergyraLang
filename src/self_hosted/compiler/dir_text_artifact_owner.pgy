@@ -7,7 +7,7 @@ import "driver/driver_pipeline_owner.pgy";
 import "dir_intent_text_artifact_owner.pgy";
 import "dir_text_row_format_owner.pgy";
 import "../semantic/ast_artifact_verdict_owner.pgy";
-import "../semantic/ast_body_call_target_resolution_owner.pgy";
+import "../semantic/ast_dir_inspection_call_target_owner.pgy";
 import "../mir/artifact_lower_owner.pgy";
 import "../dir/domain_graph_inventory_owner.pgy";
 
