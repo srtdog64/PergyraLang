@@ -1,0 +1,8 @@
+func Main() -> Void {
+    var values: HashMap<String, Int> = MapNew();
+    MapSet(values, "owned", 1);
+    let map_alias: HashMap<String, Int> = values;
+    let keys: Array<String> = MapKeys(map_alias);
+    let alias: Array<String> = keys;
+    ArrayDropOwnedStrings(alias);
+}

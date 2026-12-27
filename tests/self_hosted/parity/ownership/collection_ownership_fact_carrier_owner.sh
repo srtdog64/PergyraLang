@@ -5,6 +5,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
+source "$ROOT_DIR/tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_refusal_protocol.sh"
 pgy_prepend_windows_runtime_paths
 
 LABEL="self-host-collection-ownership-carrier"
@@ -55,10 +56,22 @@ WORK_DIR="$(mktemp -d "$ROOT_DIR/.tmp/self_hosted/collection-ownership-carrier.X
 WORK_REL="${WORK_DIR#"$ROOT_DIR/"}"
 
 (cd "$ROOT_DIR" && "$PGY" --test-native-mir-json-oracle "$SOURCE") \
+    >"$WORK_DIR/native-legacy.json" 2>"$WORK_DIR/native-legacy.err" ||
+    fail "ordinary native V1 MIR producer rejected the valid ownership fixture"
+(cd "$ROOT_DIR" && "$PGY" --test-native-mir-json-map-storage-birth-oracle "$SOURCE") \
     >"$WORK_DIR/native.json" 2>"$WORK_DIR/native.err" ||
     fail "native MIR producer rejected the valid ownership fixture"
 grep -Fxq '0 error(s), 0 warning(s)' "$WORK_DIR/native.err" ||
     fail "native MIR producer emitted diagnostics"
+cmp -s "$WORK_DIR/native-legacy.err" "$WORK_DIR/native.err" || fail "native selector diagnostics differ"
+python3 - "$WORK_DIR/native-legacy.json" "$WORK_DIR/native.json" <<'PYMIR'
+import json,sys
+with open(sys.argv[1],encoding="utf-8") as f: before=json.load(f)
+with open(sys.argv[2],encoding="utf-8") as f: after=json.load(f)
+assert before["schema"]=="pgy.mir.v1" and "map_storage_birth_receipts" not in before
+assert after["schema"]=="pgy.mir.v1+map-storage-birth.1" and after["map_storage_birth_receipts"]
+assert {k:v for k,v in after.items() if k not in ("schema","map_storage_birth_receipts")} == {k:v for k,v in before.items() if k!="schema"}
+PYMIR
 (cd "$ROOT_DIR" && "$PGY" --test-native-mir-json-oracle "$EMPTY_SOURCE") \
     >"$WORK_DIR/native-empty.json" 2>"$WORK_DIR/native-empty.err" ||
     fail "native MIR producer rejected the empty-literal origin fixture"
@@ -333,6 +346,52 @@ PY
     tail -c 65536 "$WORK_DIR/probe-self.compile" >&2
     fail "installed self-host could not build the Pergyra carrier reader"
 }
+
+
+# Independent routine-reader controls with the two already-built readers.
+# Mutations are admitted/refused only; no malformed document is emitted/run.
+owned_collection_map_birth_refusal_selftest "$WORK_DIR" || fail "map birth diagnostic protocol selftest failed"
+MAP_BIRTH_SOURCE="$FIELD_FIXTURES/direct_owned_collection_retired_positive.pgy"
+MAP_BIRTH_MUTATOR="tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_execution_mutations.py"
+(cd "$ROOT_DIR" && timeout 120 "$PGY" --test-native-mir-json-map-storage-birth-oracle "$MAP_BIRTH_SOURCE") \
+    >"$WORK_DIR/map-birth-retired.json" 2>"$WORK_DIR/map-birth-retired.native.err" ||
+    fail "native map birth reader control producer rejected"
+grep -Fxq '0 error(s), 0 warning(s)' "$WORK_DIR/map-birth-retired.native.err" ||
+    fail "native map birth reader control producer diagnostics"
+python3 - "$WORK_DIR/map-birth-retired.json" <<'PYMIR'
+import json,sys
+with open(sys.argv[1],encoding="utf-8") as f: document=json.load(f)
+assert document["schema"]=="pgy.mir.v1+map-storage-birth.1" and document["map_storage_birth_receipts"]
+PYMIR
+(cd "$ROOT_DIR" && sha256sum "$SOURCE" "$MAP_BIRTH_SOURCE" "$MAP_BIRTH_MUTATOR" "$PROBE" tests/self_hosted/parity/direct_mir/direct_mir_owned_collection_refusal_protocol.sh "$PGY" "$DRIVER" "$WORK_DIR/probe-native.exe" "$WORK_DIR/probe-self.exe") >"$WORK_DIR/map-birth-inputs.sha256"
+sha256sum "$WORK_DIR/native-legacy.json" "$WORK_DIR/native.json" "$WORK_DIR/map-birth-retired.json" >"$WORK_DIR/typed-inputs.sha256"
+for consumer in native self; do
+    status=0
+    (cd "$ROOT_DIR" && timeout 30 "$WORK_DIR/probe-$consumer.exe" "$WORK_REL/native-legacy.json") \
+        >"$WORK_DIR/map-birth-$consumer-legacy-unproved.run" 2>"$WORK_DIR/map-birth-$consumer-legacy-unproved.err" || status=$?
+    owned_collection_map_birth_refusal_ready reader legacy-unproved "$status" \
+        "$WORK_DIR/map-birth-$consumer-legacy-unproved.run" "$WORK_DIR/map-birth-$consumer-legacy-unproved.err" ||
+        fail "$consumer reader did not reject the original unproved V1 map cleanup"
+    for mode in wrong-operand-type malformed-type-angle malformed-type-comma unknown-source-type unknown-map-value-type coherent-wrong-key-type coherent-wrong-value-type; do
+        (cd "$ROOT_DIR" && timeout 30 "$WORK_DIR/probe-$consumer.exe" "$WORK_REL/map-birth-retired.json") \
+            >"$WORK_DIR/map-birth-$consumer-$mode.baseline" 2>"$WORK_DIR/map-birth-$consumer-$mode.baseline.err" ||
+            fail "$consumer reader rejected the real typed baseline before $mode"
+        [[ -s "$WORK_DIR/map-birth-$consumer-$mode.baseline" && ! -s "$WORK_DIR/map-birth-$consumer-$mode.baseline.err" ]] ||
+            fail "$consumer reader did not carry the typed baseline before $mode"
+        tr -d '\r' <"$WORK_DIR/map-birth-$consumer-$mode.baseline" | grep -Eq ':map-keys-snapshot:retired:map-keys$' ||
+            fail "$consumer reader lost the exact MapKeys ownership meaning before $mode"
+        (cd "$ROOT_DIR" && python3 "$MAP_BIRTH_MUTATOR" "$WORK_DIR/map-birth-retired.json" "$mode" "$WORK_DIR/map-birth-$mode.json")
+        sha256sum "$WORK_DIR/map-birth-$mode.json" >>"$WORK_DIR/typed-inputs.sha256"
+        status=0
+        (cd "$ROOT_DIR" && timeout 30 "$WORK_DIR/probe-$consumer.exe" "$WORK_REL/map-birth-$mode.json") \
+            >"$WORK_DIR/map-birth-$consumer-$mode.run" 2>"$WORK_DIR/map-birth-$consumer-$mode.err" || status=$?
+        owned_collection_map_birth_refusal_ready reader "$mode" "$status" \
+            "$WORK_DIR/map-birth-$consumer-$mode.run" "$WORK_DIR/map-birth-$consumer-$mode.err" ||
+            fail "$consumer reader did not preserve the exact early typed refusal for $mode"
+    done
+done
+(cd "$ROOT_DIR" && sha256sum --quiet -c "$WORK_DIR/map-birth-inputs.sha256")
+sha256sum --quiet -c "$WORK_DIR/typed-inputs.sha256"
 
 for producer in native-call-result-owned self-call-result-owned; do
     for consumer in native self; do
@@ -1109,4 +1168,4 @@ done
 [[ "$mutation_count" -ge 47 ]] ||
     fail "mutation corpus is incomplete: $mutation_count"
 
-echo "[$LABEL] native/self-host producer-consumer parity and $mutation_count malformed-row refusals PASS"
+echo "[$LABEL] native/self-host producer-consumer parity and $mutation_count malformed-row refusals; 7 typed map mutations + original unproved V1 reader control per existing consumer PASS"

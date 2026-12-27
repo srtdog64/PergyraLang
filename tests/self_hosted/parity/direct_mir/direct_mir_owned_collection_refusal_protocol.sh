@@ -72,3 +72,68 @@ owned_collection_refusal_selftest() {
     printf '\nextra output\n' >>"$output"
     if owned_collection_refusal_ready delete-drop 1 "$output" "$errors"; then return 1; fi
 }
+
+# Separate extension-only diagnostic; old V1 reason policy above is unchanged.
+owned_collection_map_birth_type_mode() {
+    case "$1" in
+        wrong-operand-type|malformed-type-angle|malformed-type-comma|unknown-source-type|unknown-map-value-type|coherent-wrong-key-type|coherent-wrong-value-type) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+owned_collection_map_birth_refusal_reason() {
+    local scope="$1" mode="$2"
+    if [[ "$scope" == direct && "$mode" == legacy-crossing ]]; then
+        printf '%s' 'CODEGEN ERROR: map storage birth extension is required for this probe mode'
+    elif [[ "$scope" == reader && "$mode" == legacy-unproved ]]; then
+        printf '%s' 'collection ownership probe rejected collection_cleanup'
+    elif owned_collection_map_birth_type_mode "$mode"; then
+        case "$scope" in
+            direct) printf '%s' 'CODEGEN ERROR: direct MIR scalar program route rejected: owner=map-storage-birth-routine stage=collection_cleanup routine=0 name=Main parameter=-1 type= carriage=' ;;
+            reader) printf '%s' 'collection ownership probe rejected collection_cleanup' ;;
+            *) return 1 ;;
+        esac
+    else
+        return 1
+    fi
+}
+owned_collection_map_birth_refusal_ready() {
+    local scope="$1" mode="$2" status="$3" output="$4" errors="$5" expected
+    [[ -f "$output" && -f "$errors" && ! -s "$errors" && "$status" == 1 ]] || return 1
+    expected="$(owned_collection_map_birth_refusal_reason "$scope" "$mode")" || return 1
+    # Exact one line; unlike shell substitution this rejects extra blank lines.
+    cmp -s <(printf '%s\n' "$expected") <(sed 's/\r$//' "$output")
+}
+owned_collection_map_birth_refusal_selftest() {
+    local work="$1" scope mode output="$1/map-protocol.out" errors="$1/map-protocol.err" status
+    : >"$errors"
+    for scope in direct reader; do
+        for mode in wrong-operand-type malformed-type-angle malformed-type-comma unknown-source-type unknown-map-value-type coherent-wrong-key-type coherent-wrong-value-type; do
+            owned_collection_map_birth_refusal_reason "$scope" "$mode" >"$output"
+            printf '\n' >>"$output"
+            owned_collection_map_birth_refusal_ready "$scope" "$mode" 1 "$output" "$errors" || return 1
+        done
+    done
+    for scope in direct reader; do
+        mode=legacy-crossing; [[ "$scope" != reader ]] || mode=legacy-unproved
+        owned_collection_map_birth_refusal_reason "$scope" "$mode" >"$output"
+        printf '\n' >>"$output"
+        owned_collection_map_birth_refusal_ready "$scope" "$mode" 1 "$output" "$errors" || return 1
+    done
+    for status in 0 2 124 139; do
+        if owned_collection_map_birth_refusal_ready reader legacy-unproved "$status" "$output" "$errors"; then return 1; fi
+    done
+    if owned_collection_map_birth_refusal_ready direct unknown-mode 1 "$output" "$errors"; then return 1; fi
+    if owned_collection_map_birth_refusal_ready unknown wrong-operand-type 1 "$output" "$errors"; then return 1; fi
+    if owned_collection_map_birth_refusal_ready reader legacy-unproved 1 "$work/no-map-output" "$errors"; then return 1; fi
+    printf '\n' >>"$output"
+    if owned_collection_map_birth_refusal_ready reader legacy-unproved 1 "$output" "$errors"; then return 1; fi
+    printf '%s\n' 'unrelated failure' >"$output"
+    if owned_collection_map_birth_refusal_ready reader legacy-unproved 1 "$output" "$errors"; then return 1; fi
+    : >"$output"
+    if owned_collection_map_birth_refusal_ready reader legacy-unproved 1 "$output" "$errors"; then return 1; fi
+    owned_collection_map_birth_refusal_reason reader legacy-unproved >"$output"
+    printf '\n' >>"$output"
+    printf '%s\n' 'unexpected stderr' >"$errors"
+    if owned_collection_map_birth_refusal_ready reader legacy-unproved 1 "$output" "$errors"; then return 1; fi
+    : >"$errors"
+}
