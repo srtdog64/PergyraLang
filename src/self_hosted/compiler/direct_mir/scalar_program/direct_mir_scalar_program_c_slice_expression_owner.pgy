@@ -1,6 +1,7 @@
 // C projection for Slice expressions already sealed in the GraphPlan.
 
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_expression_kind_query_owner.pgy";
 import "direct_mir_scalar_program_array_string_abi_projection_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_array_c_materialization_owner.pgy";
 import "../../../codegen/runtime_abi/slice_runtime_owner.pgy";

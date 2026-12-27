@@ -4,6 +4,7 @@
 import "direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_nested_array_literal_operand_owner.pgy";
 
 func DirectMirRecordArrayCloneElement(
     ref records: DirectMirScalarProgramLogicalRecordFact, array_type: String
