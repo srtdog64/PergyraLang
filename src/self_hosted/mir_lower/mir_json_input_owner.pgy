@@ -5,6 +5,7 @@
 
 import "error_owner.pgy";
 import "json_fact_read.pgy";
+import "map_storage_birth_receipt_owner.pgy";
 import "domain_topology_fact_owner.pgy";
 import "parallel_capture_fact_owner.pgy";
 import "program_declaration_index_owner.pgy";
@@ -39,10 +40,10 @@ func MirJsonAdmitBorrowedTextObserved(
         MirLowerFailClosed("empty MIR-JSON text");
     }
     let document: MirDocumentFactIndex = BuildMirDocumentFactIndex(json);
-    if !document.valid || !JsonObjectFactStringFieldEquals(
-        document.root, "schema", "pgy.mir.v1"
-    ) {
-        MirLowerFailClosed("input is not a pgy.mir.v1 MIR-JSON document");
+    let schema_mode: Int = MirClassifyTextSchema(document);
+    if schema_mode == MirTextSchemaInvalid() ||
+        (schema_mode == MirTextSchemaMapStorageBirth() && !expression_graphs_required) {
+        MirLowerFailClosed("input is not an admitted MIR text schema");
     }
     MirJsonInputPressureStage(
         observe_pressure, "consumer:input:schema:done"
@@ -83,7 +84,7 @@ func MirJsonAdmitBorrowedTextObserved(
     if !IsSome(admitted_opt) {
         let failed_routines: MirProgramRoutineIndex =
             BuildMirProgramRoutineIndexFromTable(
-                document.routines, declarations, verify_sealed_reads
+                document.routines, declarations, verify_sealed_reads, BuildMirMapStorageBirthTable(document)
             );
         if failed_routines.valid &&
             !MirProgramInstructionIdentitiesReady(failed_routines) {

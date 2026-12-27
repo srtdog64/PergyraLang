@@ -1,0 +1,180 @@
+// Exact versioned numeric map storage birth receipt rows. The deterministic
+// origin digest catches stale fields; it is not authentication of raw JSON.
+import "map_storage_birth_schema_owner.pgy";
+import "../compiler/runtime_call_abi_scalar_map_release_owner.pgy";
+struct MirMapStorageBirthReceipt {
+    let routine_syntax_id: Int;
+    let binding_syntax_id: Int;
+    let definition_instruction_id: Int;
+    let definition_result: String;
+    let abi_type_name: String;
+    let origin: String;
+    let origin_call_syntax_id: Int;
+    let origin_arity: Int;
+    let source_binding_syntax_id: Int;
+    let expression_graph_root: Int;
+    let expression_graph_digest: Int;
+    let origin_identity_digest: Int;
+    let cleanup_block_id: Int;
+    let cleanup_instruction_id: Int;
+    let cleanup_target: Int; // -1 canonical JSON null
+    let cleanup_kind: Int;
+    let release_runtime_call_abi_id: Int;
+}
+struct MirMapStorageBirthTable {
+    let valid: Bool;
+    let mode: Int;
+    let row_starts: Array<Int>;
+    let row_ends: Array<Int>;
+    let routine_ids: Array<Int>;
+    let binding_ids: Array<Int>;
+    let cleanup_ids: Array<Int>;
+    let cleanup_blocks: Array<Int>;
+    let cleanup_targets: Array<Int>;
+}
+func MirMapStorageBirthInvalidTable() -> MirMapStorageBirthTable {
+    return MirMapStorageBirthTable(false, MirTextSchemaInvalid(), [],[],[],[],[],[],[]);
+}
+func MirMapStorageBirthNumber(ref table: JsonObjectFactTable, field: String) -> Option<Int> {
+    let text: Option<String> = MirObjectUniqueNumberFactAtBounds(table.json,table.json_extent,table.start,table.end,field);
+    if !IsSome(text) { return None; }
+    let n: Int = ToInt(UnwrapOption(text));
+    if n < 0 || ToString(n) != UnwrapOption(text) { return None; }
+    return Some(n);
+}
+func MirMapStorageBirthString(ref table: JsonObjectFactTable, field: String) -> Option<String> {
+    let value: Option<String> = MirObjectUniqueStringFactAtBounds(table.json,table.json_extent,table.start,table.end,field);
+    if !IsSome(value) || UnwrapOption(value) == "" { return None; }
+    return value;
+}
+func MirMapStorageBirthTarget(ref table: JsonObjectFactTable, field: String) -> Option<Int> {
+    if MirObjectFieldOccurrenceCountAtBounds(table.json,table.json_extent,table.start,table.end,field) != 1 { return None; }
+    var bounds: Array<Int> = [0,0];
+    if !JsonObjectFactValueBounds(table,field,bounds) { return None; }
+    if JsonValueKindAt(table.json,table.json_extent,bounds[0],bounds[1]) == "null" &&
+        JsonScalarToken(table.json,table.json_extent,bounds[0],bounds[1]) == "null" { return Some(-1); }
+    return MirMapStorageBirthNumber(table,field);
+}
+func MirMapStorageBirthOriginKind(origin: String) -> Int {
+    if origin == "map-new" { return 1; }
+    if origin == "map-keys-snapshot" { return 2; }
+    return 0;
+}
+func MirMapStorageBirthIdentityDigest(ref row: MirMapStorageBirthReceipt) -> Int {
+    let kind: Int = MirMapStorageBirthOriginKind(row.origin);
+    if kind == 0 { return 0; }
+    let nums: Array<Int> = [row.routine_syntax_id,row.binding_syntax_id,row.definition_instruction_id,
+        row.origin_call_syntax_id,row.origin_arity,row.source_binding_syntax_id,row.expression_graph_root,
+        row.expression_graph_digest,kind];
+    let modulus: Long = 268435456L;
+    var h: Long = 97L; var i: Int = 0;
+    while i < ArrayLength(nums) {
+        if nums[i] < 0 { return 0; }
+        h = (h * 131L + ((nums[i] as Long) % modulus)) % modulus;
+        i = i + 1;
+    }
+    return (1073741824L + h) as Int;
+}
+func MirMapStorageBirthReceiptReady(ref row: MirMapStorageBirthReceipt) -> Bool {
+    if row.routine_syntax_id <= 0 || row.binding_syntax_id <= 0 || row.definition_instruction_id <= 0 ||
+        row.definition_result == "" || row.origin_call_syntax_id <= 0 ||
+        row.expression_graph_root < 0 || row.expression_graph_digest <= 0 ||
+        row.cleanup_block_id < 0 || row.cleanup_instruction_id <= 0 || row.cleanup_target < -1 ||
+        row.origin_identity_digest <= 0 || row.origin_identity_digest != MirMapStorageBirthIdentityDigest(row) { return false; }
+    if row.origin == "map-new" {
+        let shape: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(row.abi_type_name);
+        return shape.valid && row.origin_arity == 0 && row.source_binding_syntax_id == 0 &&
+            row.cleanup_kind == 3 && row.release_runtime_call_abi_id > 0;
+    }
+    if row.origin == "map-keys-snapshot" {
+        return row.abi_type_name == "Array<String>" && row.origin_arity == 1 &&
+            row.source_binding_syntax_id > 0 && row.source_binding_syntax_id != row.binding_syntax_id &&
+            row.cleanup_kind == 2 && row.release_runtime_call_abi_id == 0;
+    }
+    return false;
+}
+func MirMapStorageBirthReceiptFromObject(ref table: JsonObjectFactTable) -> Option<MirMapStorageBirthReceipt> {
+    if !JsonObjectFactTableReady(table) || JsonObjectFactCount(table) != 17 { return None; }
+    let a: Option<Int> = MirMapStorageBirthNumber(table,"routine_syntax_id");
+    let b: Option<Int> = MirMapStorageBirthNumber(table,"binding_syntax_id");
+    let c: Option<Int> = MirMapStorageBirthNumber(table,"definition_instruction_id");
+    let d: Option<String> = MirMapStorageBirthString(table,"definition_result");
+    let e: Option<String> = MirMapStorageBirthString(table,"abi_type_name");
+    let f: Option<String> = MirMapStorageBirthString(table,"origin");
+    let g: Option<Int> = MirMapStorageBirthNumber(table,"origin_call_syntax_id");
+    let h: Option<Int> = MirMapStorageBirthNumber(table,"origin_arity");
+    let i: Option<Int> = MirMapStorageBirthNumber(table,"source_binding_syntax_id");
+    let j: Option<Int> = MirMapStorageBirthNumber(table,"expression_graph_root");
+    let k: Option<Int> = MirMapStorageBirthNumber(table,"expression_graph_digest");
+    let l: Option<Int> = MirMapStorageBirthNumber(table,"origin_identity_digest");
+    let m: Option<Int> = MirMapStorageBirthNumber(table,"cleanup_block_id");
+    let n: Option<Int> = MirMapStorageBirthNumber(table,"cleanup_instruction_id");
+    let o: Option<Int> = MirMapStorageBirthTarget(table,"cleanup_target");
+    let p: Option<Int> = MirMapStorageBirthNumber(table,"cleanup_kind");
+    let q: Option<Int> = MirMapStorageBirthNumber(table,"release_runtime_call_abi_id");
+    if !IsSome(a)||!IsSome(b)||!IsSome(c)||!IsSome(d)||!IsSome(e)||!IsSome(f)||!IsSome(g)||!IsSome(h)||
+        !IsSome(i)||!IsSome(j)||!IsSome(k)||!IsSome(l)||!IsSome(m)||!IsSome(n)||!IsSome(o)||!IsSome(p)||!IsSome(q) { return None; }
+    let row: MirMapStorageBirthReceipt = MirMapStorageBirthReceipt(
+        UnwrapOption(a),UnwrapOption(b),UnwrapOption(c),UnwrapOption(d),UnwrapOption(e),UnwrapOption(f),
+        UnwrapOption(g),UnwrapOption(h),UnwrapOption(i),UnwrapOption(j),UnwrapOption(k),UnwrapOption(l),
+        UnwrapOption(m),UnwrapOption(n),UnwrapOption(o),UnwrapOption(p),UnwrapOption(q));
+    if !MirMapStorageBirthReceiptReady(row) { return None; }
+    return Some(row);
+}
+func MirMapStorageBirthSameDefinition(ref a: MirMapStorageBirthReceipt, ref b: MirMapStorageBirthReceipt) -> Bool {
+    return a.definition_instruction_id == b.definition_instruction_id && a.definition_result == b.definition_result &&
+        a.abi_type_name == b.abi_type_name && a.origin == b.origin && a.origin_call_syntax_id == b.origin_call_syntax_id &&
+        a.origin_arity == b.origin_arity && a.source_binding_syntax_id == b.source_binding_syntax_id &&
+        a.expression_graph_root == b.expression_graph_root && a.expression_graph_digest == b.expression_graph_digest &&
+        a.origin_identity_digest == b.origin_identity_digest && a.cleanup_kind == b.cleanup_kind &&
+        a.release_runtime_call_abi_id == b.release_runtime_call_abi_id;
+}
+func BuildMirMapStorageBirthTable(ref document: MirDocumentFactIndex) -> MirMapStorageBirthTable {
+    let mode: Int = MirClassifyTextSchema(document);
+    if mode == MirTextSchemaInvalid() { return MirMapStorageBirthInvalidTable(); }
+    var starts: Array<Int> = []; var ends: Array<Int> = []; var routines: Array<Int> = [];
+    var bindings: Array<Int> = []; var cleanups: Array<Int> = []; var blocks: Array<Int> = []; var targets: Array<Int> = [];
+    if mode == MirTextSchemaLegacy() { return MirMapStorageBirthTable(true,mode,starts,ends,routines,bindings,cleanups,blocks,targets); }
+    let table: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(document.root,"map_storage_birth_receipts");
+    var cursor: Int = table.start + 1; var need_row: Bool = true; var seen: Bool = false;
+    while cursor < table.end {
+        cursor = JsonSkipWhitespaceWithin(table.json,table.json_extent,cursor,table.end);
+        if cursor >= table.end { return MirMapStorageBirthInvalidTable(); }
+        let ch: Int = JsonCharCodeAt(table.json,table.json_extent,table.end,cursor);
+        if ch == JsonAsciiCode("]") {
+            if cursor+1 != table.end || !seen || need_row { return MirMapStorageBirthInvalidTable(); }
+            return MirMapStorageBirthTable(true,mode,starts,ends,routines,bindings,cleanups,blocks,targets);
+        }
+        if !need_row {
+            if ch != JsonAsciiCode(",") { return MirMapStorageBirthInvalidTable(); }
+            need_row = true; cursor = cursor+1; continue;
+        }
+        if ch != JsonAsciiCode("{") { return MirMapStorageBirthInvalidTable(); }
+        let row_end: Option<Int> = JsonObjectEndWithin(table.json,table.json_extent,cursor,table.end);
+        if !IsSome(row_end) { return MirMapStorageBirthInvalidTable(); }
+        let row_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(table.json,table.json_extent,cursor,UnwrapOption(row_end));
+        let row_opt: Option<MirMapStorageBirthReceipt> = MirMapStorageBirthReceiptFromObject(row_table);
+        if !IsSome(row_opt) { return MirMapStorageBirthInvalidTable(); }
+        let row: MirMapStorageBirthReceipt = UnwrapOption(row_opt);
+        var prior: Int = 0;
+        while prior < ArrayLength(starts) {
+            if routines[prior] == row.routine_syntax_id {
+                if cleanups[prior] == row.cleanup_instruction_id { return MirMapStorageBirthInvalidTable(); }
+                if bindings[prior] == row.binding_syntax_id {
+                    if blocks[prior] == row.cleanup_block_id && targets[prior] == row.cleanup_target { return MirMapStorageBirthInvalidTable(); }
+                    let old_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(table.json,table.json_extent,starts[prior],ends[prior]);
+                    let old_opt: Option<MirMapStorageBirthReceipt> = MirMapStorageBirthReceiptFromObject(old_table);
+                    if !IsSome(old_opt) { return MirMapStorageBirthInvalidTable(); }
+                    let old_row: MirMapStorageBirthReceipt = UnwrapOption(old_opt);
+                    if !MirMapStorageBirthSameDefinition(old_row,row) { return MirMapStorageBirthInvalidTable(); }
+                }
+            }
+            prior = prior+1;
+        }
+        ArrayPush(starts,cursor); ArrayPush(ends,UnwrapOption(row_end)); ArrayPush(routines,row.routine_syntax_id);
+        ArrayPush(bindings,row.binding_syntax_id); ArrayPush(cleanups,row.cleanup_instruction_id);
+        ArrayPush(blocks,row.cleanup_block_id); ArrayPush(targets,row.cleanup_target);
+        cursor = UnwrapOption(row_end); need_row = false; seen = true;
+    }
+    return MirMapStorageBirthInvalidTable();
+}

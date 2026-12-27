@@ -1,0 +1,86 @@
+// Verify the actual canonical graph carried by the definition. The typed
+// producer origin receipt is authority; names are secondary consistency
+// checks, never an admission fallback. Recompute the existing graph digest.
+import "map_storage_birth_receipt_owner.pgy";
+import "expression_graph_persisted_node_read_owner.pgy";
+import "expression_graph_persisted_shape_owner.pgy";
+func MirMapStorageBirthGraphHashInt(h: Long, n: Int) -> Long {
+    return (h * 131L + (n as Long) + 2L) % 268435456L;
+}
+func MirMapStorageBirthGraphHashString(h: Long, s: String) -> Long {
+    let n: Int = StringLength(s);
+    var result: Long = (h * 131L + (n as Long)) % 268435456L;
+    var i: Int = 0;
+    while i < n {
+        result = (result * 131L + (CharCode(s,n,i) as Long)) % 268435456L;
+        i = i+1;
+    }
+    return result;
+}
+func MirMapStorageBirthNodeIdentityReady(ref node: MirExpressionGraphNodeCapture, source: Int) -> Bool {
+    return node.valid && node.call_target_syntax_id == 0 && node.runtime_call_abi_id == 0 &&
+        node.binding_syntax_id == 0 && node.binding_kind == SemanticExpressionBindingNone() &&
+        !node.has_binding_ordinal && IsSome(node.source_binding_syntax_id) &&
+        UnwrapOption(node.source_binding_syntax_id) == source;
+}
+func MirMapStorageBirthGraphReady(
+    ref graph: JsonObjectFactTable, ref row: MirMapStorageBirthReceipt, receiver_name: String
+) -> Bool {
+    if !MirMapStorageBirthReceiptReady(row) || !MirExpressionGraphPersistedSealedShapeReady(graph) { return false; }
+    let header: MirExpressionGraphHeaderCapture = MirExpressionGraphHeaderCaptureFromTable(graph);
+    let digest: Option<Int> = MirMapStorageBirthNumber(graph,"digest");
+    if !header.valid || !IsSome(digest) || UnwrapOption(digest) != row.expression_graph_digest ||
+        header.root != row.expression_graph_root { return false; }
+    let map_new: Bool = row.origin == "map-new";
+    var expected_count: Int = 4;
+    var builtin_name: String = "MapKeys";
+    if map_new { expected_count = 2; builtin_name = "MapNew"; }
+    if header.root != expected_count-1 || (map_new && receiver_name != "") ||
+        (!map_new && receiver_name == "") { return false; }
+    var cursor: Int = header.nodes_start+1;
+    var node_i: Int = 0;
+    var hash: Long = MirMapStorageBirthGraphHashInt(71L,header.root);
+    hash = MirMapStorageBirthGraphHashInt(hash,expected_count);
+    while node_i < expected_count {
+        cursor = JsonSkipWhitespaceWithin(graph.json,graph.json_extent,cursor,header.nodes_end);
+        if cursor >= header.nodes_end { return false; }
+        if node_i > 0 {
+            if JsonCharCodeAt(graph.json,graph.json_extent,header.nodes_end,cursor) != JsonAsciiCode(",") { return false; }
+            cursor = JsonSkipWhitespaceWithin(graph.json,graph.json_extent,cursor+1,header.nodes_end);
+        }
+        let node: MirExpressionGraphNodeCapture = MirExpressionGraphNodeCaptureWithin(
+            graph.json,graph.json_extent,cursor,header.nodes_end,true);
+        var kind: String = "leaf"; var target_kind: String = "none";
+        var left: Int = -1; var right: Int = -1;
+        var expected_source: Int = 0;
+        if node_i == 0 || node_i == 2 {
+            var text: String = builtin_name;
+            if node_i == 2 { expected_source = row.source_binding_syntax_id; text = receiver_name; }
+            if !MirMapStorageBirthNodeIdentityReady(node,expected_source) ||
+                node.kind != AstExpressionNodeLeaf() || node.target_kind != SemanticCallTargetNone() ||
+                node.target_name != "" || node.has_left || node.has_right || node.text != text { return false; }
+        } else if node_i == 1 {
+            kind = "call"; target_kind = "direct"; left = 0;
+            if !MirMapStorageBirthNodeIdentityReady(node,0) || node.kind != AstExpressionNodeCall() ||
+                !node.has_left || node.left != 0 || node.has_right ||
+                node.target_kind != SemanticCallTargetDirect() || node.target_name != builtin_name { return false; }
+        } else {
+            kind = "call_argument"; left = 1; right = 2;
+            if !MirMapStorageBirthNodeIdentityReady(node,0) || node.kind != AstExpressionNodeCallArgument() ||
+                !node.has_left || node.left != 1 || !node.has_right || node.right != 2 ||
+                node.target_kind != SemanticCallTargetNone() || node.target_name != "" { return false; }
+        }
+        hash = MirMapStorageBirthGraphHashString(hash,kind);
+        hash = MirMapStorageBirthGraphHashString(hash,node.text);
+        hash = MirMapStorageBirthGraphHashString(hash,target_kind);
+        hash = MirMapStorageBirthGraphHashString(hash,node.target_name);
+        hash = MirMapStorageBirthGraphHashInt(hash,node.runtime_call_abi_id);
+        hash = MirMapStorageBirthGraphHashInt(hash,left);
+        hash = MirMapStorageBirthGraphHashInt(hash,right);
+        cursor = node.end; node_i = node_i+1;
+    }
+    cursor = JsonSkipWhitespaceWithin(graph.json,graph.json_extent,cursor,header.nodes_end);
+    if cursor+1 != header.nodes_end ||
+        JsonCharCodeAt(graph.json,graph.json_extent,header.nodes_end,cursor) != JsonAsciiCode("]") { return false; }
+    return ((1073741824L + hash) as Int) == row.expression_graph_digest;
+}

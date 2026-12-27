@@ -13,6 +13,7 @@ import "program_sealed_member_read_owner.pgy";
 import "routine_instruction_fact_bundle_owner.pgy";
 import "collection_ownership_fact_owner.pgy";
 import "resource_runtime_abi_fact_owner.pgy";
+import "map_storage_birth_cleanup_join_owner.pgy";
 
 struct MirCollectionCleanupFacts {
     valid: Bool;
@@ -128,6 +129,7 @@ func BuildMirCollectionCleanupFacts(
     ref block_succ_true: Array<Int>,
     ref block_succ_false: Array<Int>
 ) -> MirCollectionCleanupFacts {
+    var birth_rows: Array<Int> = [];
     var rows: Array<Int> = [];
     var bindings: Array<Int> = [];
     var kinds: Array<Int> = [];
@@ -296,6 +298,29 @@ func BuildMirCollectionCleanupFacts(
                         binding, scalar.arg0, scalar_type
                     );
                 }
+                var birth_required: Bool = false;
+                if cleanup_kind == 3 {
+                    let map_shape: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(scalar_type);
+                    birth_required = map_shape.valid;
+                } else if cleanup_kind == 2 && ownership_row >= 0 &&
+                    ownership.origins[ownership_row] == "map-keys" {
+                    birth_required = true;
+                }
+                if birth_required {
+                    let joined: Int = MirMapStorageBirthCleanupJoin(routines,routine_row,block,global_row,
+                        binding,cleanup_kind,target,local_names,local_types,local_binding_syntax_ids,
+                        ownership,ownership_row,ownership_ready);
+                    definition_ready = joined >= 0;
+                    if joined >= 0 {
+                        var prior_birth: Int = 0;
+                        while prior_birth < ArrayLength(birth_rows) {
+                            if birth_rows[prior_birth] == joined { duplicate = true; }
+                            prior_birth = prior_birth+1;
+                        }
+                        ArrayPush(birth_rows,joined);
+                        if cleanup_kind == 2 { ownership_ready = true; }
+                    }
+                }
                 if !shape_ready || !ownership_ready || !exit_ready ||
                     binding <= 0 || !block_reachable[block_offset] ||
                     duplicate || !definition_ready {
@@ -311,6 +336,13 @@ func BuildMirCollectionCleanupFacts(
         }
         block_offset = block_offset + 1;
     }
+    var birth_check: Int = 0; var birth_count: Int = 0;
+    while birth_check < ArrayLength(routines.map_storage_births.row_starts) {
+        if routines.map_storage_births.routine_ids[birth_check] ==
+            ToInt(routines.source_syntax_ids[routine_row]) { birth_count = birth_count+1; }
+        birth_check = birth_check+1;
+    }
+    if birth_count != ArrayLength(birth_rows) { valid = false; }
     return MirCollectionCleanupFacts(
         valid, rows, bindings, kinds, targets);
 }

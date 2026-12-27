@@ -2,6 +2,7 @@
 // machine admission, and reconstruction consumers.
 
 import "json_fact_read.pgy";
+import "map_storage_birth_receipt_owner.pgy";
 import "program_declaration_index_owner.pgy";
 import "program_routine_block_fact_owner.pgy";
 import "program_routine_receiver_identity_owner.pgy";
@@ -59,12 +60,14 @@ struct MirProgramRoutineIndex {
     let routine_blocks_ends: Array<Int>;
     // Verification mode: every sealed jump is checked against the text.
     let verify_sealed_reads: Bool;
+    let map_storage_births: MirMapStorageBirthTable;
 }
 
 func BuildMirProgramRoutineIndexFromTable(
     ref routines: JsonArrayObjectFactTable,
     declarations: MirProgramDeclarationIndex,
-    verify_sealed_reads: Bool
+    verify_sealed_reads: Bool,
+    births: MirMapStorageBirthTable
 ) -> MirProgramRoutineIndex {
     let json: String = routines.json;
     var starts: Array<Int> = [];
@@ -110,7 +113,7 @@ func BuildMirProgramRoutineIndexFromTable(
     var expression_graph_bounds: Array<Int> =
         instruction_expressions.graph_bounds;
     var valid: Bool =
-        declarations.valid && declarations.field_identities.valid;
+        declarations.valid && declarations.field_identities.valid && births.valid;
     if !JsonArrayObjectFactTableReady(routines) {
         return MirProgramRoutineIndex(
             false, routines.json, routines.json_extent, StringLength(json), declarations,
@@ -129,7 +132,7 @@ func BuildMirProgramRoutineIndexFromTable(
             instruction_machine_contact_ends,
             instruction_machine_layer_starts,
             instruction_machine_layer_ends, instruction_expressions,
-            routine_blocks_starts, routine_blocks_ends, verify_sealed_reads
+            routine_blocks_starts, routine_blocks_ends, verify_sealed_reads, births
         );
     }
 
@@ -299,6 +302,11 @@ func BuildMirProgramRoutineIndexFromTable(
         expression_routing_bounds,
         expression_text_bounds, expression_graph_bounds
     );
+    var birth_row: Int = 0;
+    while birth_row < ArrayLength(births.row_starts) {
+        if !MapHas(prior_source_syntax_ids,ToString(births.routine_ids[birth_row])) { valid = false; }
+        birth_row = birth_row+1;
+    }
     return MirProgramRoutineIndex(
         valid, routines.json, routines.json_extent, StringLength(json), declarations,
         starts, ends, kinds, owners, names,
@@ -316,7 +324,7 @@ func BuildMirProgramRoutineIndexFromTable(
         instruction_machine_contact_ends,
         instruction_machine_layer_starts,
         instruction_machine_layer_ends, instruction_expressions,
-        routine_blocks_starts, routine_blocks_ends, verify_sealed_reads
+        routine_blocks_starts, routine_blocks_ends, verify_sealed_reads, births
     );
 }
 
@@ -325,7 +333,7 @@ func BuildMirProgramRoutineIndex(json: String) -> MirProgramRoutineIndex {
     let declarations: MirProgramDeclarationIndex =
         BuildMirProgramDeclarationIndexFromTable(document.declarations);
     return BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations, false
+        document.routines, declarations, false, BuildMirMapStorageBirthTable(document)
     );
 }
 

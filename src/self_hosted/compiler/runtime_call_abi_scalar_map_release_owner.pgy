@@ -1,0 +1,26 @@
+// Exact finite native map_releases inventory; constructed aggregate fallback
+// remains outside this projection. No arbitrary type or symbol derivation.
+struct CompilerScalarMapReleaseShape {
+    let valid: Bool;
+    let symbol: String;
+    let call_shape: String;
+}
+func CompilerRuntimeCallAbiScalarMapReleaseShape(type_name: String) -> CompilerScalarMapReleaseShape {
+    let keys: Array<String> = ["Int","Long","Bool","String"];
+    let values: Array<String> = ["Int","Long","Bool","Float","Double","Duration","String"];
+    let symbols: Array<String> = ["pgy_map_drop_int","pgy_map_drop_Long","pgy_map_drop_Bool","pgy_map_drop_Float","pgy_map_drop_Double","pgy_map_drop_Duration","pgy_map_drop_string"];
+    var k: Int = 0;
+    while k < ArrayLength(keys) {
+        var v: Int = 0;
+        while v < ArrayLength(values) {
+            if type_name == "HashMap<${keys[k]},${values[v]}>" {
+                var shape: String = "map_ptr_to_void";
+                if v == 6 { shape = "owned_string_map_ptr_to_void"; }
+                return CompilerScalarMapReleaseShape(true,symbols[v],shape);
+            }
+            v = v + 1;
+        }
+        k = k + 1;
+    }
+    return CompilerScalarMapReleaseShape(false,"","");
+}

@@ -1,0 +1,73 @@
+// Independent typed row joins: routine, local, exact SSA definition, graph,
+// cleanup instruction/use/target, and runtime/ownership owner facts.
+// The caller owns CFG exit/reachability and uniqueness of routine/local/DEF.
+import "map_storage_birth_graph_owner.pgy";
+import "../compiler/runtime_call_abi_structured_fact_owner.pgy";
+
+func MirMapStorageBirthNumberEquals(ref t: JsonObjectFactTable, field: String, expected: Int) -> Bool {
+    let value: Option<Int> = MirMapStorageBirthNumber(t,field);
+    return IsSome(value) && UnwrapOption(value) == expected;
+}
+func MirMapStorageBirthStringEquals(ref t: JsonObjectFactTable, field: String, expected: String) -> Bool {
+    let value: Option<String> = MirMapStorageBirthString(t,field);
+    return IsSome(value) && UnwrapOption(value) == expected;
+}
+func MirMapStorageBirthDefinitionRowReady(
+    ref def: JsonObjectFactTable, ref row: MirMapStorageBirthReceipt, local_name: String, receiver_name: String
+) -> Bool {
+    if !MirMapStorageBirthNumberEquals(def,"id",row.definition_instruction_id) ||
+        !MirMapStorageBirthNumberEquals(def,"binding_syntax_id",row.binding_syntax_id) ||
+        !MirMapStorageBirthStringEquals(def,"kind","def") ||
+        !MirMapStorageBirthStringEquals(def,"source_type","AST_LET_DECL") ||
+        !MirMapStorageBirthStringEquals(def,"abi_type_name",row.abi_type_name) ||
+        !MirMapStorageBirthStringEquals(def,"arg0",local_name) ||
+        !MirMapStorageBirthStringEquals(def,"result",row.definition_result) { return false; }
+    let graph: JsonObjectFactTable = JsonObjectFactObjectTable(def,"expr0_graph");
+    if MirObjectFieldOccurrenceCountAtBounds(def.json,def.json_extent,def.start,def.end,"expr0_graph") != 1 { return false; }
+    return MirMapStorageBirthGraphReady(graph,row,receiver_name);
+}
+func MirMapStorageBirthCleanupRowReady(
+    ref cleanup: JsonObjectFactTable, ref row: MirMapStorageBirthReceipt, runtime_ready: Bool
+) -> Bool {
+    if !MirMapStorageBirthNumberEquals(cleanup,"id",row.cleanup_instruction_id) ||
+        !MirMapStorageBirthNumberEquals(cleanup,"binding_syntax_id",row.binding_syntax_id) ||
+        !MirMapStorageBirthStringEquals(cleanup,"kind","cleanup") ||
+        !MirMapStorageBirthStringEquals(cleanup,"name","local-collection-retire") ||
+        !MirMapStorageBirthStringEquals(cleanup,"arg0",row.definition_result) { return false; }
+    let fact: JsonObjectFactTable = JsonObjectFactObjectTable(cleanup,"collection_cleanup");
+    if !JsonObjectFactTableReady(fact) || JsonObjectFactCount(fact) != 3 ||
+        MirObjectFieldOccurrenceCountAtBounds(cleanup.json,cleanup.json_extent,cleanup.start,cleanup.end,"collection_cleanup") != 1 ||
+        !MirMapStorageBirthNumberEquals(fact,"binding_syntax_id",row.binding_syntax_id) ||
+        !MirMapStorageBirthNumberEquals(fact,"kind",row.cleanup_kind) { return false; }
+    let target: Option<Int> = MirMapStorageBirthTarget(fact,"target");
+    if !IsSome(target) || UnwrapOption(target) != row.cleanup_target { return false; }
+    if MirObjectFieldOccurrenceCountAtBounds(cleanup.json,cleanup.json_extent,cleanup.start,cleanup.end,"uses") != 1 { return false; }
+    var use_bounds: Array<Int> = [0,0];
+    if !JsonObjectFactArrayBounds(cleanup,"uses",use_bounds) { return false; }
+    let uses: JsonArrayStringFact = JsonArrayStringFactWithin(cleanup.json,cleanup.json_extent,use_bounds[0],use_bounds[1],0);
+    if !uses.valid || uses.count != 1 || !uses.target_found || uses.target_value != row.definition_result { return false; }
+    let runtime_occurrences: Int = MirObjectFieldOccurrenceCountAtBounds(cleanup.json,cleanup.json_extent,cleanup.start,cleanup.end,"runtime_call_abi");
+    if row.cleanup_kind == 3 {
+        let runtime: JsonObjectFactTable = JsonObjectFactObjectTable(cleanup,"runtime_call_abi");
+        let expected: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiFactForNativeResource(row.abi_type_name,"ReleaseStorage");
+        return runtime_ready && runtime_occurrences == 1 && expected.ok &&
+            expected.runtime_call_abi_id == row.release_runtime_call_abi_id &&
+            (expected.call_shape == "map_ptr_to_void" || expected.call_shape == "owned_string_map_ptr_to_void") &&
+            MirMapStorageBirthNumberEquals(runtime,"id",row.release_runtime_call_abi_id);
+    }
+    return row.cleanup_kind == 2 && runtime_occurrences == 0 && row.release_runtime_call_abi_id == 0;
+}
+func MirMapStorageBirthLocalRowReady(ref local_row: JsonObjectFactTable, ref row: MirMapStorageBirthReceipt) -> Bool {
+    return MirMapStorageBirthNumberEquals(local_row,"binding_syntax_id",row.binding_syntax_id) &&
+        MirMapStorageBirthStringEquals(local_row,"type",row.abi_type_name);
+}
+func MirMapStorageBirthMapKeysOwnershipReady(ref fact: JsonObjectFactTable, ref row: MirMapStorageBirthReceipt) -> Bool {
+    return row.origin == "map-keys-snapshot" && row.cleanup_kind == 2 &&
+        MirMapStorageBirthNumberEquals(fact,"function_syntax_id",row.routine_syntax_id) &&
+        MirMapStorageBirthNumberEquals(fact,"binding_syntax_id",row.binding_syntax_id) &&
+        MirMapStorageBirthNumberEquals(fact,"origin_syntax_id",row.origin_call_syntax_id) &&
+        MirMapStorageBirthNumberEquals(fact,"source_binding_syntax_id",0) &&
+        MirMapStorageBirthStringEquals(fact,"origin","map-keys") &&
+        MirMapStorageBirthStringEquals(fact,"element_ownership","map-keys-snapshot") &&
+        MirMapStorageBirthStringEquals(fact,"disposition","live");
+}

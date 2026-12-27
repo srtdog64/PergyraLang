@@ -1,6 +1,7 @@
 // Structured self-host projection of native resource runtime-call ABI rows.
 
 import "runtime_call_abi_row_owner.pgy";
+import "runtime_call_abi_scalar_map_release_owner.pgy";
 
 struct CompilerRuntimeCallAbiFact {
     ok: Bool;
@@ -591,6 +592,12 @@ func CompilerRuntimeCallAbiFactForConstructedResource(
 
 func CompilerRuntimeCallAbiFactForNativeResource(type_name: String, operation: String) -> CompilerRuntimeCallAbiFact {
     if operation == "ReleaseStorage" {
+        let map: CompilerScalarMapReleaseShape = CompilerRuntimeCallAbiScalarMapReleaseShape(type_name);
+        if map.valid {
+            return CompilerRuntimeCallAbiFact(true, "native-resource", Concat(Concat(type_name, "."), operation),
+                map.symbol, "function", CompilerRuntimeCallAbiMaterialMirResourceRow(), map.call_shape,
+                CompilerRuntimeCallAbiRowId("native-resource", type_name, operation));
+        }
         var scalar_index: Int = 0;
         while scalar_index < 5 {
             let scalar: String = CompilerRuntimeCallAbiNativeScalarTypeAt(scalar_index);

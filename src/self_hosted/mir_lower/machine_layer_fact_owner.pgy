@@ -7,6 +7,7 @@
 // operation or infer a device contact from syntax payloads.
 
 import "json_fact_read.pgy";
+import "map_storage_birth_receipt_owner.pgy";
 import "../mir/required_map_backing_projection_schema_owner.pgy";
 import "../mir/returned_formal_origin_projection_schema_owner.pgy";
 import "../mir/current_projection_boundary_schema_fact_owner.pgy";
@@ -375,6 +376,9 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
     expression_graphs_required: Bool,
     verify_sealed_reads: Bool
 ) -> Option<MirMachineLayerAdmittedJsonInput> {
+    let schema_mode: Int = MirClassifyTextSchema(document);
+    if schema_mode == MirTextSchemaInvalid() ||
+        (schema_mode == MirTextSchemaMapStorageBirth() && !expression_graphs_required) { return None; }
     let domain_admission_opt: Option<MirDomainRuntimeAdmittedDocument> =
         MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(
             document, domain_topology, declarations
@@ -395,7 +399,7 @@ func MirMachineLayerAdmitDocumentWithTopologyAndDeclarationsObserved(
         observe_pressure, "consumer:input:machine-layer:routine-index:start"
     );
     let routines: MirProgramRoutineIndex = BuildMirProgramRoutineIndexFromTable(
-        document.routines, declarations, verify_sealed_reads
+        document.routines, declarations, verify_sealed_reads, BuildMirMapStorageBirthTable(document)
     );
     if !routines.valid {
         return None;

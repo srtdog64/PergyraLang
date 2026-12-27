@@ -14,6 +14,7 @@ struct MirExpressionGraphNodeCapture {
     let call_target_syntax_id: Int;
     let runtime_call_abi_id: Int;
     let binding_syntax_id: Int;
+    let source_binding_syntax_id: Option<Int>;
     let binding_kind: Int;
     let has_binding_ordinal: Bool;
     let binding_ordinal: Int;
@@ -26,7 +27,7 @@ struct MirExpressionGraphNodeCapture {
 func InvalidMirExpressionGraphNodeCapture(
 ) -> MirExpressionGraphNodeCapture {
     return MirExpressionGraphNodeCapture(
-        false, 0 - 1, 0 - 1, "", 0 - 1, "", 0, 0, 0,
+        false, 0 - 1, 0 - 1, "", 0 - 1, "", 0, 0, 0, None,
         SemanticExpressionBindingNone(), false, 0,
         false, 0, false, 0
     );
@@ -90,10 +91,12 @@ func MirExpressionGraphNodeCaptureWithin(
             ) {
                 return InvalidMirExpressionGraphNodeCapture();
             }
+            var captured_source: Option<Int> = None;
+            if source_binding_seen { captured_source = Some(source_binding); }
             return MirExpressionGraphNodeCapture(
                 true, i + 1, kind, text, target_kind, target_name,
                 call_target_syntax_id, runtime_call_abi_id,
-                binding_syntax_id, binding_kind,
+                binding_syntax_id, captured_source, binding_kind,
                 has_binding_ordinal, binding_ordinal,
                 has_left, left, has_right, right
             );

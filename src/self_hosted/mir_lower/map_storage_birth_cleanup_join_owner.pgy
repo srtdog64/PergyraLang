@@ -1,0 +1,105 @@
+// Routine-index consumer: match one exact native cleanup receipt to its
+// independent local and definition. The caller owns CFG exit/private-runtime
+// checks and consumes every receipt exactly once.
+import "map_storage_birth_join_owner.pgy";
+import "program_routine_index_owner.pgy";
+import "collection_ownership_fact_owner.pgy";
+func MirMapStorageBirthReceiverTypeReady(type_name: String) -> Bool {
+    let allowed: Array<String> = ["Int","Long","Bool","Float","Double","Duration","String"];
+    var i: Int = 0;
+    while i < ArrayLength(allowed) {
+        if type_name == "HashMap<String,${allowed[i]}>" { return true; }
+        i = i+1;
+    }
+    return false;
+}
+func MirMapStorageBirthCleanupJoin(
+    ref routines: MirProgramRoutineIndex, routine_row: Int, block: Int, global_row: Int,
+    binding: Int, kind: Int, target: Int,
+    ref local_names: Array<String>,ref local_types: Array<String>,ref local_ids: Array<Int>,
+    ref ownership: MirCollectionOwnershipFacts, ownership_row: Int, runtime_ready: Bool
+) -> Int {
+    if !routines.map_storage_births.valid ||
+        routines.map_storage_births.mode != MirTextSchemaMapStorageBirth() { return -1; }
+    let routine_id: Int = ToInt(routines.source_syntax_ids[routine_row]);
+    let cleanup: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+        routines.source_json,routines.source_json_extent,routines.instruction_starts[global_row],routines.instruction_ends[global_row]);
+    let cleanup_id: Option<Int> = MirMapStorageBirthNumber(cleanup,"id");
+    let block_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+        routines.source_json,routines.source_json_extent,routines.block_starts[block],routines.block_ends[block]);
+    let block_id: Option<Int> = MirMapStorageBirthNumber(block_table,"id");
+    if !IsSome(cleanup_id)||!IsSome(block_id) { return -1; }
+    var selected: Int = -1; var i: Int = 0;
+    while i < ArrayLength(routines.map_storage_births.row_starts) {
+        if routines.map_storage_births.routine_ids[i] == routine_id &&
+            routines.map_storage_births.cleanup_ids[i] == UnwrapOption(cleanup_id) {
+            if selected >= 0 || routines.map_storage_births.cleanup_blocks[i] != UnwrapOption(block_id) ||
+                routines.map_storage_births.binding_ids[i] != binding || routines.map_storage_births.cleanup_targets[i] != target { return -1; }
+            selected = i;
+        }
+        i = i+1;
+    }
+    if selected < 0 { return -1; }
+    let receipt_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(routines.source_json,
+        routines.source_json_extent,routines.map_storage_births.row_starts[selected],
+        routines.map_storage_births.row_ends[selected]);
+    let row_opt: Option<MirMapStorageBirthReceipt> = MirMapStorageBirthReceiptFromObject(receipt_table);
+    if !IsSome(row_opt) { return -1; }
+    let row: MirMapStorageBirthReceipt = UnwrapOption(row_opt);
+    if row.cleanup_kind != kind { return -1; }
+    let local_row: Int = MirCollectionOwnershipLocalRow(local_ids,binding);
+    if local_row < 0 || local_row >= ArrayLength(local_types) || local_row >= ArrayLength(local_names) ||
+        local_types[local_row] != row.abi_type_name { return -1; }
+    var receiver_name: String = "";
+    if kind == 2 {
+        if ownership_row < 0 || ownership.origins[ownership_row] != "map-keys" ||
+            ownership.element_ownerships[ownership_row] != "map-keys-snapshot" ||
+            ownership.dispositions[ownership_row] != "live" ||
+            ownership.origin_syntax_ids[ownership_row] != row.origin_call_syntax_id ||
+            ownership.source_binding_syntax_ids[ownership_row] != 0 ||
+            ownership.function_syntax_ids[ownership_row] != routine_id { return -1; }
+        let source_row: Int = MirCollectionOwnershipLocalRow(local_ids,row.source_binding_syntax_id);
+        if source_row < 0 || source_row >= ArrayLength(local_names) || source_row >= ArrayLength(local_types) ||
+            !MirMapStorageBirthReceiverTypeReady(local_types[source_row]) { return -1; }
+        receiver_name = local_names[source_row];
+        // This version's reader admits the independently retired source map
+        // lane only. No guessed origin for a source lacking a checked birth.
+        var source_birth: Bool = false; var k: Int = 0;
+        while k < ArrayLength(routines.map_storage_births.row_starts) {
+            if routines.map_storage_births.routine_ids[k] == routine_id &&
+                routines.map_storage_births.binding_ids[k] == row.source_binding_syntax_id {
+                let source_table: JsonObjectFactTable = JsonObjectFactTableFromBounds(routines.source_json,
+                    routines.source_json_extent,routines.map_storage_births.row_starts[k],routines.map_storage_births.row_ends[k]);
+                let source_opt: Option<MirMapStorageBirthReceipt> = MirMapStorageBirthReceiptFromObject(source_table);
+                if !IsSome(source_opt) { return -1; }
+                let source_receipt: MirMapStorageBirthReceipt = UnwrapOption(source_opt);
+                if source_receipt.origin != "map-new" ||
+                    source_receipt.abi_type_name != local_types[source_row] { return -1; }
+                source_birth = true;
+            }
+            k = k+1;
+        }
+        if !source_birth { return -1; }
+    }
+    if !MirMapStorageBirthCleanupRowReady(cleanup,row,runtime_ready) { return -1; }
+    var definitions: Int = 0; var b: Int = 0;
+    while b < routines.routine_block_counts[routine_row] {
+        let def_block: Int = routines.routine_block_starts[routine_row]+b;
+        var j: Int = 0;
+        while j < routines.block_instruction_counts[def_block] {
+            let index: Int = routines.block_instruction_starts[def_block]+j;
+            if routines.instruction_kinds[index] == "def" {
+                let def: JsonObjectFactTable = JsonObjectFactTableFromBounds(routines.source_json,
+                    routines.source_json_extent,routines.instruction_starts[index],routines.instruction_ends[index]);
+                if MirMapStorageBirthNumberEquals(def,"binding_syntax_id",binding) {
+                    if !MirMapStorageBirthDefinitionRowReady(def,row,local_names[local_row],receiver_name) { return -1; }
+                    definitions = definitions+1;
+                }
+            }
+            j = j+1;
+        }
+        b = b+1;
+    }
+    if definitions != 1 { return -1; }
+    return selected;
+}
