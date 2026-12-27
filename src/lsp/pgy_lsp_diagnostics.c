@@ -19,7 +19,6 @@
 #include "../compiler/rir.h"
 #include "../compiler/air.h"
 #include "../compiler/air/air_erasure_squiggle.h"
-#include "../compiler/driver_app.h"   /* hir_lower, rir_lower */
 
 static bool
 lsp_advance_json_offset(size_t *off, size_t buf_size, int written)
@@ -43,7 +42,7 @@ lsp_advance_json_offset(size_t *off, size_t buf_size, int written)
  * never lowers to AIR for diagnostics, so its cost stays here in the editor.
  */
 static void
-lsp_append_erasure_diagnostics(ASTNode *ast, char *diag_buf, size_t buf_size,
+lsp_append_erasure_diagnostics(const SemanticResult *sem, char *diag_buf, size_t buf_size,
                                size_t *off, size_t *emitted)
 {
     DIRProgram *dir = NULL;
@@ -54,16 +53,24 @@ lsp_append_erasure_diagnostics(ASTNode *ast, char *diag_buf, size_t buf_size,
     AIRErasureSquiggle sites[20];
     size_t site_count = 0;
 
-    if (ast == NULL)
+    if (sem == NULL || !sem->success || sem->annotated_ast == NULL)
         return;
 
-    dir = dir_lower(ast, &error);
-    hir = hir_lower(ast, &error);
-    rir = rir_lower(ast, &error);
-    if (hir != NULL && rir != NULL)
-        (void)rir_enrich_with_hir_flow(rir, hir, &error);
-    if (dir != NULL && hir != NULL && rir != NULL)
-        air = air_synthesize(hir, dir, rir, NULL, &error);
+    /* The editor consumes the same admitted semantic and HIR authorities as
+     * batch lowering. Failure suppresses this advisory, never rebuilds from
+     * the raw syntax or uses a partly enriched RIR. */
+    hir = hir_lower_with_semantic_facts(sem, NULL, &error);
+    if (hir == NULL)
+        goto cleanup;
+    dir = dir_lower_with_hir_facts(sem->annotated_ast, hir, &error);
+    if (dir == NULL || !dir_validate(dir, &error))
+        goto cleanup;
+    rir = rir_lower_with_hir_facts(sem->annotated_ast, hir, &error);
+    if (rir == NULL || !rir_enrich_with_hir_flow(rir, hir, &error)
+        || !rir_validate(rir, &error)
+        || !rir_validate_against_dir(rir, dir, &error))
+        goto cleanup;
+    air = air_synthesize(hir, dir, rir, NULL, &error);
     if (air != NULL)
         site_count = air_collect_erasure_squiggles(air, sites,
             sizeof(sites) / sizeof(sites[0]));
@@ -101,6 +108,7 @@ lsp_append_erasure_diagnostics(ASTNode *ast, char *diag_buf, size_t buf_size,
         (*emitted)++;
     }
 
+cleanup:
     air_destroy(air);
     rir_destroy(rir);
     hir_destroy(hir);
@@ -217,7 +225,7 @@ lsp_build_diagnostics_params(const char *uri, const char *source_text,
             /* BLUE erasure squiggles, only for a clean parse/analyze (docs/140
              * slice 5c). Incomplete editor buffers skip AIR lowering. */
             if (sem->success)
-                lsp_append_erasure_diagnostics(sem->annotated_ast, diag_buf,
+                lsp_append_erasure_diagnostics(sem, diag_buf,
                     sizeof(diag_buf), &off, &emitted);
         }
         semantic_result_destroy(sem);

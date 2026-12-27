@@ -31,10 +31,11 @@ func DirectMirScalarCfgIntentCallGraphAt(
     let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, actions[action_index].row);
     var offset: Int = 0;
     if actions[action_index].implicit_receiver { offset = 1; }
+    let placed: Bool = ArrayLength(step.placements) > 0;
     if !actions[action_index].valid || !sequence.ok || ArrayLength(sequence.roots) != 1 ||
         callee.param_count != ArrayLength(actions[action_index].argument_nodes) + offset ||
         ArrayLength(callee.parameters.type_names) != callee.param_count ||
-        (actions[action_index].receiver >= 0) == step.child { return false; }
+        (actions[action_index].receiver >= 0) != placed || (!placed && !step.child) { return false; }
     var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
     var operands: Array<Int> = [];
     var ordinal: Int = 0;
@@ -62,7 +63,7 @@ func DirectMirScalarCfgIntentCallGraphAt(
     ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
         DirectMirScalarProgramExprDirectCall(), Concat("", callee.return_type), -1, -1, -1, "", actions[action_index].callable, operands));
     ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(actions[action_index].row, nodes));
-    if !step.child {
+    if placed {
         let participant: Int = actions[action_index].receiver;
         ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(actions[action_index].row,
             [DirectMirScalarCfgIntentParameterNode(signature, participant)]));

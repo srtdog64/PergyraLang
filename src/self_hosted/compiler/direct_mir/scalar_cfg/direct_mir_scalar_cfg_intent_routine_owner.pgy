@@ -64,7 +64,10 @@ func DirectMirScalarCfgIntentAppendInvocations(
     ref step: DirectMirScalarCfgIntentStep, ref bindings: MirIntentBindingProjection,
     ref actions: Array<DirectMirScalarCfgIntentInvocation>, start: Int, value: Int, cleanup: Bool
 ) -> Void {
-    if step.child {
+    // Only an unplaced child uses the standalone invocation operation.
+    // A placed child stores its Bool result through the ordinary call,
+    // publishes its slot exactly once, then follows the child-verdict block.
+    if step.child && ArrayLength(step.placements) == 0 {
         operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
             operations, DirectMirScalarCfgOpIntentChildStep(), value, start, -1, step.name, step.actor_alias);
         return;

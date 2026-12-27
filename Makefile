@@ -1952,6 +1952,7 @@ ALL_DEP_FILES += $(RIR_PARAM_TEXT_ALLOC_OBJECTS:.o=.d) $(BUILD_DIR)/tests/rir_pa
 ALL_DEP_FILES += $(BUILD_DIR)/tests/native_option_registry_context.d $(BUILD_DIR)/tests/native_option_specialization_allocation_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/module_source_snapshot_unit.d
 ALL_DEP_FILES += $(BUILD_DIR)/tests/driver_diag_identity_unit.d
+ALL_DEP_FILES += $(BUILD_DIR)/tests/lsp_air_authority_probe.d
 ifeq ($(LLVM_ENABLED),1)
 ALL_DEP_FILES += $(BUILD_DIR)/tests/llvm_map_receiver_metadata_unit.d
 endif
@@ -2450,10 +2451,25 @@ $(HIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJ
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(call pgy_link,$(THREAD_LINK_LIB))
 
-# LSP server
-$(PGY_LSP): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS) $(MIR_CORE_OBJECTS) $(AIR_CORE_OBJECTS) $(BUILD_DIR)/compiler/compiler_process.o $(LSP_OBJECTS) | $(BIN_DIR)
+# LSP server: one shared native object closure for executable and owner probe.
+LSP_LINK_OBJECTS = $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJECTS) $(SEMANTIC_LINK_SUPPORT) $(DIR_CORE_OBJECTS) $(HIR_CORE_OBJECTS) $(RIR_CORE_OBJECTS) $(MIR_CORE_OBJECTS) $(AIR_CORE_OBJECTS) $(BUILD_DIR)/compiler/compiler_process.o $(LSP_OBJECTS)
+$(PGY_LSP): $(LSP_LINK_OBJECTS) | $(BIN_DIR)
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(call pgy_link,$(THREAD_LINK_LIB))
+
+# Required Linux GNU-linker fault probe. Other platforms retain the existing
+# diagnostic and tooling conformance tests; no optional pass/skip in this gate.
+$(BUILD_DIR)/tests/lsp_air_authority_probe.o: tests/registry/lsp_air_authority_probe.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -MF $(@:.o=.d) -I$(SRC_DIR) -c $< -o $@
+
+$(BIN_DIR)/lsp_air_authority_probe$(EXEEXT): $(filter-out $(BUILD_DIR)/lsp/pgy_lsp.o,$(LSP_LINK_OBJECTS)) $(BUILD_DIR)/tests/lsp_air_authority_probe.o | $(BIN_DIR)
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(call pgy_link,$(THREAD_LINK_LIB) -Wl,--wrap=rir_lower,--wrap=rir_enrich_with_hir_flow,--wrap=air_synthesize)
+
+.PHONY: lsp-air-canonical-authority-test-smoke
+lsp-air-canonical-authority-test-smoke: $(BIN_DIR)/lsp_air_authority_probe$(EXEEXT)
+	python3 tests/registry/lsp_air_authority_probe.py "$(abspath $(BIN_DIR)/lsp_air_authority_probe$(EXEEXT))"
 
 ifneq ($(abspath $(PGY_LSP)),$(abspath $(REPO_BIN_DIR)/pgy-lsp$(EXEEXT)))
 $(REPO_BIN_DIR)/pgy-lsp$(EXEEXT): $(PGY_LSP) | $(REPO_BIN_DIR)

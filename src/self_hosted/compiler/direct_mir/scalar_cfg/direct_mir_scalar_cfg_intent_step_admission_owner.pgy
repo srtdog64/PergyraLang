@@ -176,8 +176,11 @@ func DirectMirScalarCfgIntentResolveStep(
 
     var placements: Array<DirectMirIntentCellPlacement> = [];
     var authorities: Array<DirectMirIntentCellPlacement> = [];
+    // Placement and verdict are independent facts. A placed child follows
+    // the same authority/materialization/writeback schedule as a placed on.
+    let placed: Bool = intent_plan.steps.steps[step_row].placement.present;
     var i: Int = 0;
-    if !child {
+    if placed {
         while i < ArrayLength(intent_plan.steps.steps[step_row].participant_bindings) {
             let placement: DirectMirIntentCellPlacement = DirectMirIntentCellPlacementFromOwners(
                 intent_plan.steps.steps[step_row].participant_bindings[i], intent_plan.bindings, instances.identity_cells);
@@ -190,14 +193,16 @@ func DirectMirScalarCfgIntentResolveStep(
         if ArrayLength(placements) < 1 || intent_plan.steps.steps[step_row].authority_present != (ArrayLength(intent_plan.steps.steps[step_row].authority_bindings) > 0) ||
             !DirectMirIntentCellAuthoritiesReady(intent_plan.steps, step_row, intent_plan.bindings,
                 instances.identity_cells, placements[0].zone_row, placements[0].zone_parameter, authorities) { return invalid; }
-    } else if intent_plan.steps.steps[step_row].authority_present || ArrayLength(intent_plan.steps.steps[step_row].authority_bindings) != 0 { return invalid; }
+    } else if !child || intent_plan.steps.steps[step_row].authority_present ||
+        ArrayLength(intent_plan.steps.steps[step_row].authority_bindings) != 0 ||
+        ArrayLength(intent_plan.steps.steps[step_row].participant_bindings) != 0 { return invalid; }
     var actions: Array<DirectMirScalarCfgIntentInvocation> = [];
     var compensations: Array<DirectMirScalarCfgIntentInvocation> = [];
     i = 0;
     while i < count {
         let call: DirectMirScalarCfgIntentInvocation = DirectMirScalarCfgIntentInvocationAt(
             routines, intent_plan, intent_plan.steps.steps[step_row].actions[i].on_row, intent_plan.steps.steps[step_row].actions[i].action_syntax_id,
-            intent_plan.steps.steps[step_row].nested_target, !child, placements, instances, caller);
+            intent_plan.steps.steps[step_row].nested_target, placed, placements, instances, caller);
         if !call.valid || (!intent_plan.steps.steps[step_row].nested_target &&
             (intent_plan.steps.steps[step_row].actions[i].receiver_binding_row != call.receiver || intent_plan.steps.steps[step_row].actions[i].zone_method != (call.actor < 0))) { return invalid; }
         let callee: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, call.callable);

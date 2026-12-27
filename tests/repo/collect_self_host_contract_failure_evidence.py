@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Bounded failure receipts for the two self-host contract ownership gates."""
+"""Bounded failure receipts for selected self-host contract gates."""
 import argparse
 import hashlib
 import json
 import re
 from pathlib import Path
 
-DIRECTORIES = re.compile(r"(?:direct-owned-collection|collection-ownership-carrier)\.[A-Za-z0-9]+")
+DIRECTORIES = re.compile(r"(?:direct-owned-collection|collection-ownership-carrier|dir-intent-source-receipt)\.[A-Za-z0-9]+")
+DIR_INTENT_DIRECTORY = re.compile(r"dir-intent-source-receipt\.[A-Za-z0-9]+")
+# Only exact controlled receipt names; never archive AIR JSON, source or executables.
+DIR_INTENT_FILES = re.compile(
+    r"(?:typed-inputs\.sha256|failure\.run|"
+    r"(?:ordinary|domain|typed)\.(?:case\.run|air\.err|air\.check\.(?:err|out)|"
+    r"(?:c|llvm)\.(?:raw|err|out|install\.(?:err|out))))"
+)
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,180}")
 MAX_FILES = 768
 MAX_FILE_BYTES = 16384
@@ -32,14 +39,19 @@ def collect(source: Path, output: Path):
                     or not directory.is_dir()):
                 continue
             for path in directory.iterdir():
-                if (path.is_symlink() or not path.is_file() or not SAFE_NAME.fullmatch(path.name)
-                        or (path.name != "typed-inputs.sha256"
-                            and path.suffix not in (".err", ".out", ".run"))):
+                if path.is_symlink() or not path.is_file() or not SAFE_NAME.fullmatch(path.name):
+                    continue
+                dir_intent = DIR_INTENT_DIRECTORY.fullmatch(directory.name) is not None
+                if dir_intent:
+                    if not DIR_INTENT_FILES.fullmatch(path.name):
+                        continue
+                elif path.name != "typed-inputs.sha256" and path.suffix not in (".err", ".out", ".run"):
                     continue
                 stat = path.stat()
                 # Most recent nonempty stderr first, then other evidence and
                 # empty receipts. Pending failure should remain visible at cap.
-                priority = 0 if path.name == "typed-inputs.sha256" else (
+                priority = 0 if (path.name == "typed-inputs.sha256" or
+                                 (dir_intent and path.name == "failure.run")) else (
                     1 if stat.st_size and path.suffix == ".err" else
                     2 if stat.st_size else 3)
                 paths.append((priority, -stat.st_mtime_ns, directory.name, path.name, path))
