@@ -217,6 +217,12 @@ ast_program_private_decl_names_seal(ASTNode *program)
     if (program == NULL || program->type != AST_PROGRAM)
         return false;
     AstPrivateDeclNames *names = &program->data.program.private_decl_names;
+    if (!private_decl_names_shape(names))
+        return false;
+    /* Programmatic read-only ASTs need not carry mutable statement capacity.
+     * With no private source occurrences there is no authority to seal. */
+    if (names->count == 0)
+        return true;
     if (!private_decl_names_ready(program, names))
         return false;
     for (size_t i = 0; i < names->count; i++) {
