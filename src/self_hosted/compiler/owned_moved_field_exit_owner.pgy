@@ -28,7 +28,7 @@ func DirectMirOwnedMovedFieldGraphs(ref plan: DirectMirScalarCfgGraphPlan, ref d
         if local_row >= 0 && (return_clones[graph] || definitions[local_row] < 0 || DirectMirOwnedLocalStorageTakenTwice(
                 plan, definitions, result_parameter_ordinals, recipes, transferred, transferred, false,
                 plan.program.expressions.graph_roots[plan.program.operation_expression_rows[definitions[local_row]]],
-                definitions[local_row], 0) != 0) { local_row = -1; }
+                definitions[local_row], 0)) { local_row = -1; }
         if local_row >= 0 { returned[graph] = local_row; }
         ArrayPush(moved, local_row);
         graph = graph + 1;

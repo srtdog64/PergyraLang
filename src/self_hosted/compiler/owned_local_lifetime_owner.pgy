@@ -383,12 +383,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 // a part has an owner already, the parts keep the owners they
                 // have and the aggregate releases nothing. So does one whose
                 // part grows while the aggregate names the old backing.
-                let taken: Int = DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
-                    local_recipes, transferred, stale, stale[target], root, definitions[target], 0);
-                if taken == 2 {
-                    Die("owned local taken by a record or call result is taken again on each pass of a loop");
-                }
-                if taken == 1 {
+                if DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
+                    local_recipes, transferred, stale, stale[target], root, definitions[target], 0) {
                     ArraySet(transferred, target, true);
                     DirectMirOwnedStorageReturnClosure(plan, definitions, result_parameter_ordinals, root, shared_parts, 0);
                 } else {

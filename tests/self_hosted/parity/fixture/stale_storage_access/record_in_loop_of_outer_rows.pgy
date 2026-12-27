@@ -1,0 +1,14 @@
+// prints 14|2
+struct Bag { count: Int; held: Array<Int>; }
+func Room(ref bag: Bag) -> Int { return bag.count + ArrayLength(bag.held); }
+func Main() -> Void {
+    var rows: Array<Int> = [1, 2];
+    var pass: Int = 0;
+    var total: Int = 0;
+    while pass < 4 {
+        var bag: Bag = Bag(pass, rows);
+        total = total + Room(bag);
+        pass = pass + 1;
+    }
+    Log(total); Log(ArrayLength(rows));
+}

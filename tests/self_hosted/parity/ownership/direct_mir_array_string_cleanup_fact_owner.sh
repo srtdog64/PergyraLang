@@ -29,7 +29,7 @@
 # A record or call result is the only owner of the locals it takes, of any
 # collection type: no exit releases a local it takes that is also returned or
 # taken by another record. A local taken again on each pass of a loop that
-# defines it outside is refused (the old driver released that storage twice).
+# defines it outside keeps its own release, and the records release nothing.
 # Admitted programs run under glibc heap checks, so a second release aborts
 # them.
 set -euo pipefail
@@ -49,7 +49,6 @@ NO_HANDOFF="direct MIR Array<String> constructor input has no hand-off fact"
 # its value-result ABI no longer seals (the same MIR without the forged
 # hand-off runs above).
 FORGED_HANDOFF="scalar program route rejected: owner=scalar-program-route stage=array-int-value-result-abi"
-TAKEN_AGAIN="owned local taken by a record or call result is taken again on each pass of a loop"
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
 
@@ -359,8 +358,8 @@ func Main() -> Void {
     Log(ArrayLength(first.values) + ArrayLength(second.values));
 }
 EOF
-# A record in a loop takes a local defined before the loop on every pass; the
-# replaced record releases the storage the next pass takes again.
+# A record in a loop takes a local defined before the loop on every pass. A
+# record that released it would end storage the next pass takes again.
 cat >"$WORK_DIR/record_loop.pgy" <<'EOF'
 struct Rows { values: Array<Int>; }
 func Main() -> Void {
@@ -399,6 +398,7 @@ printf '6\n' >"$WORK_DIR/alias_read_after.expected"
 : >"$WORK_DIR/alias_owned_element.expected"
 printf '1\n1\n' >"$WORK_DIR/record_then_return.expected"
 printf '2\n' >"$WORK_DIR/record_twice.expected"
+printf '1\n1\n' >"$WORK_DIR/record_loop.expected"
 printf 'a\n' >"$WORK_DIR/lent_beside_inout.expected"
 
 refuse() {
@@ -425,7 +425,6 @@ refuse alias_loop_rebind --emit-llvm ll "$TWO_COPIES"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
-refuse record_loop --emit-llvm ll "$TAKEN_AGAIN"
 
 # Each admitted program runs on both legs with its stdout and exit status. The
 # default profile builds the LLVM artifact at -O0, which keeps a second free
@@ -465,6 +464,7 @@ for backend in c llvm; do
     run_admitted alias_owned_element "$backend" 0
     run_admitted record_then_return "$backend" 0
     run_admitted record_twice "$backend" 0
+    run_admitted record_loop "$backend" 0
     run_admitted lent_beside_inout "$backend" 0
 done
 
