@@ -967,6 +967,19 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   definitions (push, statement call, match), shares its source instead.
   A local declared at or after the use holds only copies made there or
   later, so it is no reader of the old storage.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_caller_storage_owner.pgy`
+  -- storage more than one binding names: a `ref` or `inout` formal, whose
+  storage the caller reads again, and each holder of a copy. A move of such
+  a holder stays a copy site, so a later write is followed to the source.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_handed_storage_owner.pgy`
+  -- copy sites of values the classification does not follow: member and
+  element stores, Some and Array literals, element reads, and calls whose
+  result shares an argument's storage. An `inout` output that takes such
+  storage gets its Clone at the store.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_before_write_owner.pgy`
+  -- the Clones a write needs: copies of the written storage that a later
+  read still sees, selected before a statement or an in-place call changes
+  it. A copy whose holder nothing follows refuses the write.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_consumption_owner.pgy`
   -- last-use proof for a consumed place: no later statement that runs after
   the use reads overlapping storage. The destination family and the fields
@@ -1882,9 +1895,21 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   instruction-row shape diagnostics consumed by the program verifier.
 - `src/self_hosted/mir/program_json_memory_projection.pgy` -- pure
   `pgy.mir.v1` projection generated from the sequential file schema owners
-  by `scripts/render_mir_json_memory_projection.py`; one flat owned output
-  buffer is joined and retired. Its five generated row dependencies own no
-  independent schema and cannot read AST provenance.
+  by `scripts/render_mir_json_memory_projection.py`. Routine and block rows
+  write directly into the program builder. Nested row writers return
+  `Option<String>` to distinguish omission from refusal. Finish transfers
+  the result. The five generated dependencies own no independent schema
+  and cannot read AST provenance.
+- `src/self_hosted/mir/member_windows_owner.pgy` -- boundaries captured by
+  the generated writer for source projections in one generation.
+- `src/self_hosted/compiler/driver/driver_source_mir_index_owner.pgy` --
+  constructs the machine-admitted C and LLVM view from verified routine,
+  block and instruction columns plus bounded member storage. The storage
+  carries metadata and graph fields for the remaining text readers.
+- `src/self_hosted/mir/binary_wire_owner.pgy` -- versioned PGYM framing,
+  symbol table, length and digest for interprocess MIR files. The decoded
+  content still requires the ordinary external MIR admission. Explicit JSON
+  inspection and canonicalization requests never infer an input format.
 - `src/self_hosted/mir/routine_param_json_projection_owner.pgy` -- the one
   routine-parameter JSON row shared by whole-string and streaming projection,
   including the complete physical ABI receipt when the type requires one.
@@ -2465,9 +2490,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 
 - `src/self_hosted/codegen/main.pgy` -- entrypoint only.
 - `src/self_hosted/codegen/input/ast_input_owner.pgy` -- AST path and read boundary.
-- `src/self_hosted/compiler/driver/driver_pipeline_owner.pgy` -- source-to-typed-AST
-  composition boundary consumed by the hard codegen run path; codegen does not
-  import parser implementation owners.
+- `src/self_hosted/compiler/driver/driver_source_tree_owner.pgy` -- source
+  identity and AST construction shared by the driver and projection consumers.
+- `src/self_hosted/compiler/driver/driver_source_verified_projection_owner.pgy`
+  -- semantic admission, body and MIR projection receipts shared by the
+  driver and writer probe. Neither demands a backend to construct the facts.
 - `src/self_hosted/codegen/input/ast_arena_codegen_view_owner.pgy` -- codegen-only fail-closed predicates over shared `AstArena` facts.
 - `src/self_hosted/parser/expression_graph_owner.pgy` -- owner of array-literal roots and ordered element edges consumed by hard codegen through the semantic expression graph view.
 - `src/self_hosted/hir/program_graph_owner.pgy` -- storage owner for the stable
@@ -3354,7 +3381,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   identity, then calls exactly one existing source-to-MIR payload owner. Its
   `io_read` payload action and `io_read, io_write` artifact action share that
   admission; only the latter owns one atomic commit. It owns no lexer, parser,
-  semantic, DIR, or MIR fact.
+  semantic, DIR, or MIR fact. The file request selects binary output for
+  package verification and the fixed point. JSON remains an explicit export.
 - `src/self_hosted/compiler/driver/driver_source_mir_stdout_execution_owner.pgy` --
   shared read-only last consumer for canonical source-MIR JSON and its human
   diagnostic projection. Both reuse one compiler-world payload receipt; only
@@ -4650,8 +4678,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/owned_text_formal_retention_owner.pgy` -- which
   String formals a callee neither keeps nor returns, one answer per formal
   sealed with the plan.
-- `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- which
-  fresh String arguments a call site frees, and that release on C and LLVM.
+- `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- fresh
+  String operands, including a selected fallback, and call-site retirement.
+  `owned_expression_temporary_owner.pgy` selects nonretaining observers.
+  `owned_selected_text_c_owner.pgy` scopes the conditional C release slot
+  through those reads. LLVM uses the existing selection at the join.
+- `src/self_hosted/compiler/owned_call_region_placement_owner.pgy` -- classifies
+  normalized nodes before their graph is handed off. Only sites consumed
+  once by a synchronous observer or Log get the shorter lifetime.
+  Other region-backed copies keep their function lifetime.
 - `src/self_hosted/compiler/owned_withheld_release_owner.pgy` -- the members a
   place keeps without owning, as paths, and a recipe without them.
 - `src/self_hosted/compiler/owned_inout_argument_owner.pgy` -- the places each

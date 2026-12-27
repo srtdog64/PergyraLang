@@ -1,42 +1,54 @@
-# Collection field cleanup · 2026-12-26 KST
+# Collection field cleanup · 2026-12-27 KST
 
-The [collection lane](../lanes/collection_field_cleanup.md) verified
-`fe1169f82` locally on the compiler from `9b3375d6a`.
-[Run, commands and limits](../evidence/2026-12-26_ownership_review.md).
-[Published CI](main.md) and [the integration blocker](blocker.md) are
-tracked separately.
+The [collection lane](../lanes/collection_field_cleanup.md) has applied the
+[earlier compiler work](../evidence/2026-12-27_driver_ownership_and_declarations.md),
+the [cell and alias follow-up](../evidence/2026-12-27_cell_and_alias_cleanup.md),
+the [buffer changes](../evidence/2026-12-27_main_cell_buffers_and_option.md),
+[selected String cleanup](../evidence/2026-12-27_option_text_observers.md)
+and [call storage and MIR output](../evidence/2026-12-27_call_regions_and_mir_output.md)
+to local main at `b0282a5ff895f20bd041d788198b69adb12d00fb`.
+The 226 paths include the previous 189 changes. All are uncommitted,
+with 185 tracked modifications and 41 new files. The installed binaries
+are unchanged. The last published lane checkpoint remains
+`bf74153a71e4f379f5e730938cba6c80eb8a1e24` on
+`codex/c-parity-record-cleanup-1226`.
 
-## What the gates now prove
+## Verified on 2026-12-27
 
-The [Stage 1 gate](../../../tests/backend/algorithm_ownership_lsan_gate.py)
-checks the handoff from `SemanticAstFormalElementCopyPlanPublish` through
-MIR to the captured constructor argument and the next owned replacement.
-An explicit `Clone` has its own control. The [stress judge](../../../tests/self_hosted/parity/ownership/ownership_cleanup_stress_verdict.py)
-protects prior borrow refusals and per-route leak limits, including when
-rewriting the baseline. A passing comparison still allows existing leaks.
+- The [working-tree replay](../evidence/2026-12-27_main_cell_buffers_and_option.md#results)
+  retires both buffers of the cloned subject and the two selected
+  String lifetimes. C and LLVM agree across the two entrypoints.
+- The [tests and limits](../evidence/2026-12-27_main_cell_buffers_and_option.md#checks-and-limits)
+  cover the prior alias cases, slot replacement, negative projections
+  and stress baseline. A separate merge preview preserved the remote
+  parallel join tests and local main preserved the zone factory results.
+- The [observer replay](../evidence/2026-12-27_option_text_observers.md#reproduction-and-results)
+  passed both concatenations, ordered effects, a named loan and a loop.
+  The [plan](../../agent_work_directives/driver_ownership_closure_2026-12-26.md#observing-a-selected-string-on-local-main)
+  links source C demand, GraphPlan and the final String reader.
+  The [default C comparison](../evidence/2026-12-27_option_text_observers.md#default-c-and-remaining-limits)
+  records the residual leaks and the 30-second node projection timeout.
+- The [additional inout gate](../evidence/2026-12-27_main_cell_buffers_and_option.md#extra-semantic-check)
+  is blocked on the native LLVM build of the shared semantic probe.
+  Repeat it with a valid shared receipt. The driver-level diagnostic
+  checks passed separately.
+- The [call storage tests](../evidence/2026-12-27_call_regions_and_mir_output.md#reproduction)
+  passed long loops, retained values and early exits. The final test
+  driver passed all four stress routes. The [full source requests](../evidence/2026-12-27_call_regions_and_mir_output.md#final-source-and-writer-control-flow)
+  on the intermediate general driver passed C syntax and LLVM verification.
+  The native writer probe build timed out. Nine fixtures passed on the
+  separate builds. Recheck the native build and the final tree at integration.
 
-## Next implementation after the scale check
+## Next boundary
 
-1. **Preserve cleanup on source C.** Start with the [written copy](../../../tests/self_hosted/parity/fixture/formal_element_copy_stage1/explicit.pgy)
-   in `CompileSourceToCVerified`. Trace the admitted ownership facts through
-   `DriverRung2ScalarCSubstitutionIfClaimed` to general C emission.
-   Cover declarations and unclaimed programs before removing their
-   MIR to AST round trip. Inventory all refusals on the same native corpus
-   before changing admission. Keep the distinction between zero and one
-   compiler copy. Never add a route keyed on this source or shape.
-2. **Check the full handoff.** The caller keeps the array after writeback.
-   Retire the replaced element once, keep the captured text through its
-   last read and release the final elements and storage at the owner exit.
-   Require native output and zero leaks on all five self-host routes
-   for the pair, then promote the written copy to the strict gate.
-   Recheck the 13 differing C pairs and preserve every prior admission.
-3. **Separate the remaining failures.** [s14](../../../tests/cases/ownership_cleanup_stress/programs/s14_shared_parts_clone.pgy)
-   needs record-element layout and independent nested copies before its
-   cleanup can be measured. For [s18](../../../tests/cases/ownership_cleanup_stress/programs/s18_mixed_result_copies.pgy)
-   follow [String result ownership](../../agent_work_directives/drv2_string_result_ownership_2026-12-13.md)
-   from the returned value to each insertion. Source binding 0 alone
-   gives no permission to retire an element.
+[Integration](main.md) still owns the full bootstrap, installed-driver
+replay and CI on one published revision. Preserve the terminal refusal
+of `cell_buffer_borrowed.pgy` and the selected-only effect in
+`fallback_cell_effects.pgy` on that build. The older release fixed point
+does not certify these sources.
 
-Keep the [Rocq model](../evidence/2026-12-14_string_return_rocq.md)
-and the production binding separate. No compiler admission rule or
-program annotation changed in this review.
+The next falsifiers are `fallback_let_then_none.pgy` and
+`fallback_let_then_some.pgy`. They still leak four and three bytes
+per general backend. A binding retains the selected value across reads.
+Prove the loan or transfer through the last use before assigning an exit
+recipe. Keep the borrowed and returned controls. V1 stays open.
