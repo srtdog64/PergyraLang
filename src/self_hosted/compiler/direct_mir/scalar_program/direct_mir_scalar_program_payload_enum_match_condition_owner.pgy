@@ -92,7 +92,7 @@ func DirectMirScalarProgramPayloadEnumMatchConditionFromInstruction(
         let identity: String = DirectMirScalarCfgMatchBindingIdentity(instruction.json,
                 instruction.json_extent, instruction.start, instruction.end,
                 binding);
-        let local_row: Int = DirectMirScalarCfgLocalIdentityRow(
+        let local_row: Int = DirectMirScalarCfgGraphValueRow(
             locals.local_ref_value_ids, identity);
         if local_row < 0 || local_row >= ArrayLength(locals.local_names) ||
             locals.local_names[local_row] != match_fact.bindings[binding] ||

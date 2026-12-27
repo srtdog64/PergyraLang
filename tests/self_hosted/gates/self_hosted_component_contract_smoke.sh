@@ -1293,7 +1293,6 @@ require_max_lines "tests/self_hosted/fixtures/direct_mir_array_int_readonly_ref.
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_array_int_readonly_ref_owner.sh" 110
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_array_int_readonly_ref_mutations.py" 90
 require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_array_value_parameter_storage_owner.pgy" 60
-require_max_lines "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_populated_literal_operand_admission_owner.pgy" 170
 require_max_lines "tests/self_hosted/parity/direct_mir/direct_mir_cfg_identity_digest_reference.py" 60
 
 require_max_lines "src/self_hosted/semantic/collection_mutation_policy_owner.pgy" 300
@@ -1568,8 +1567,6 @@ require_max_lines \
 require_max_lines \
     "tests/self_hosted/parity/direct_mir/direct_mir_scalar_void_process_exit_mutations.py" 50
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_populated_literal_operand_admission_owner.pgy" 170
-require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy" 110
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_populated_scalar_array_expression_owner.pgy" 32
@@ -1620,7 +1617,6 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/direct_mir_exact_json_array_cardinality_owner.pgy" 90
 for constructed_array_member_owner in \
-    direct_mir/direct_mir_constructed_member_specialization_pair_owner.pgy \
     direct_mir/direct_mir_array_storage_layout_contract_owner.pgy \
     direct_mir/direct_mir_array_storage_abi_projection_owner.pgy \
     direct_mir/direct_mir_array_storage_c_assertion_owner.pgy; do
@@ -1804,15 +1800,11 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_emission_owner.pgy" 180
 require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_collection_operation_fact_owner.pgy" 10
-require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_string_c_materialization_owner.pgy" 40
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_array_c_materialization_owner.pgy" 65
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_emission_owner.pgy" 260
-require_max_lines \
-    "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_collection_operation_fact_owner.pgy" 10
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_string_llvm_materialization_owner.pgy" 160
 require_max_lines \
@@ -2108,8 +2100,6 @@ for collection_owner_cap in \
     src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_projection_owner.pgy:85 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_role_schema_owner.pgy:120 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_role_projection_owner.pgy:176 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_literal_operand_schema_owner.pgy:40 \
-    src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_literal_operand_projection_owner.pgy:160 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy:370 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_moving_self_rebind_owner.pgy:135 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_field_pack_restoration_owner.pgy:400 \

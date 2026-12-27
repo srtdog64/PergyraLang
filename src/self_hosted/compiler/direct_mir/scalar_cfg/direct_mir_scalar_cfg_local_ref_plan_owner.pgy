@@ -130,7 +130,7 @@ func DirectMirScalarCfgLocalRefPlanFromOwners(ref admitted: MirMachineLayerAdmit
             }
             var local_row: Int = -1;
             if wire.required {
-                local_row = DirectMirScalarCfgLocalIdentityRow(
+                local_row = DirectMirScalarCfgGraphValueRow(
                     local_ref_value_ids, local_identity
                 );
             } else {

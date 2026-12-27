@@ -70,7 +70,7 @@ func DirectMirScalarCfgAppendMatchBindingLocals(
             admitted.routines.instruction_starts[global],
             admitted.routines.instruction_ends[global],
             index.match_binding_origins.binding_ordinals[row]);
-        if identity == "" || DirectMirScalarCfgLocalIdentityRow(
+        if identity == "" || DirectMirScalarCfgGraphValueRow(
                 local_ref_value_ids, identity) >= 0 {
             return false;
         }

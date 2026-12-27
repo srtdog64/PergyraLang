@@ -1,7 +1,7 @@
 // Intent participant/value bindings admitted independently of ordinary JSON formals.
 import "direct_mir_routine_parameter_set_fact_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_type_family_owner.pgy";
-import "direct_mir_intent_value_parameter_type_owner.pgy";
+import "../../mir_lower/program_routine_receiver_identity_owner.pgy";
 import "../../mir_lower/intent_carrier_projection_owner.pgy";
 
 func DirectMirRoutineIntentParameterSetReady(ref parameters: DirectMirRoutineParameterSetFact) -> Bool {
@@ -51,7 +51,9 @@ func DirectMirRoutineIntentParameterSetFromBindings(
             }
             pass_shape = "indirect";
         } else if carriage != "value" ||
-            !DirectMirRoutineIntentValueTypeReady(declarations, type_name) {
+            (!DirectMirScalarCfgScalarTypeSupported(type_name) &&
+             !CallableReceiverNominalKindUsesValue(MirProgramRoutineOwnerNominalKindAt(
+                declarations, MirProgramRoutineOwnerDeclarationRow(declarations, type_name)))) {
             // Aggregate value ABI must arrive from its owner, not a spelling guess.
             return DirectMirRoutineParameterSetFactInvalid();
         }

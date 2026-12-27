@@ -1,4 +1,0 @@
-// One admitted Int operand identity for a populated Array<Int> literal.
-
-import "direct_mir_scalar_program_array_int_literal_operand_schema_owner.pgy";
-import "direct_mir_scalar_program_array_int_literal_operand_projection_owner.pgy";

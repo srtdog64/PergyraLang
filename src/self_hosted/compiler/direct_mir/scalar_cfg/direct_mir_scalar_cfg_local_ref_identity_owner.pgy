@@ -21,18 +21,3 @@ func DirectMirScalarCfgDeclarationIdentity(
     if binding == 0 { Die("direct MIR ownership local declaration identity is missing"); }
     return SelfMirLocalRef("declaration", binding, 0);
 }
-
-func DirectMirScalarCfgLocalIdentityRow(
-    ref identities: Array<String>, wanted: String
-) -> Int {
-    var found: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(identities) {
-        if identities[row] == wanted {
-            if found >= 0 { return -1; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    return found;
-}

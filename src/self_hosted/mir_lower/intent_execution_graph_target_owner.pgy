@@ -17,11 +17,17 @@ struct MirIntentExecutionGraphTargetProjection {
 func MirIntentExecutionGraphTargetRoutineRow(
     ref routines: MirProgramRoutineIndex, syntax_id: Int
 ) -> Int {
+    let count: Int = ArrayLength(routines.names);
+    if syntax_id <= 0 || count != ArrayLength(routines.starts) ||
+        count != ArrayLength(routines.kinds) || count != ArrayLength(routines.source_syntax_ids) {
+        return 0 - 1;
+    }
+    let syntax_text: String = ToString(syntax_id);
     var found: Int = 0 - 1;
     var row: Int = 0;
-    while row < ArrayLength(routines.names) {
+    while row < count {
         if routines.kinds[row] == "intent" &&
-            routines.source_syntax_ids[row] == ToString(syntax_id) {
+            routines.source_syntax_ids[row] == syntax_text {
             if found >= 0 { return 0 - 1; }
             found = row;
         }

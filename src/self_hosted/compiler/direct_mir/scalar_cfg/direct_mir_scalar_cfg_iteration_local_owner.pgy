@@ -65,7 +65,7 @@ func DirectMirScalarCfgAppendIterationLocals(
                     fact.init_global_row - index.instruction_facts.global_start
                  ] != expected_ref || wire.primary_refs[
                     fact.branch_global_row - index.instruction_facts.global_start
-                 ] != expected_ref || DirectMirScalarCfgLocalIdentityRow(
+                 ] != expected_ref || DirectMirScalarCfgGraphValueRow(
                     local_ref_value_ids, expected_ref
                  ) >= 0)) {
             return false;

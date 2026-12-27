@@ -4339,12 +4339,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- the canonical raw-Int-literal constructor for the normalized expression
   arena. It owns row append only; instruction field admission remains with the
   instruction-expression owner.
-- `src/self_hosted/compiler/direct_mir/direct_mir_array_string_literal_fact_owner.pgy` and
-  `src/self_hosted/compiler/direct_mir/direct_mir_bounded_literal_index_owner.pgy` --
-  shared target-neutral typed
-  String-literal-array payload and fixed-cardinality index proof. The typed
-  program and older local indexed collection route consume these owners rather
-  than decoding parallel literal graphs.
+- `src/self_hosted/compiler/direct_mir/direct_mir_array_string_literal_fact_owner.pgy` --
+  shared target-neutral typed String-literal-array payload. The typed program
+  consumes this owner rather than decoding parallel literal graphs.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_nested_array_literal_seed_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_nested_literal_owner.pgy`,
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_admission_owner.pgy`,
@@ -4433,7 +4430,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   collection-index constructors. This rung does not authorize populated local
   storage or reuse the older shape-specific Array plan.
 - `src/self_hosted/compiler/direct_mir_scalar_program_array_int_populated_literal_admission_owner.pgy`,
-  `direct_mir_scalar_program_array_int_populated_literal_operand_admission_owner.pgy`,
   `direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy`, and
   their C/LLVM expression/materialization owners -- canonical populated
   `Array<Int>` literals whose one-or-more elements are ordered canonical Int

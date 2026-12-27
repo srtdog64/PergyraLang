@@ -437,7 +437,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     // formal at entry: its current value is there. An identity
                     // receiver keeps its current value in its cell.
                     let wanted: String = SelfMirLocalRef("parameter", signature.source_syntax_id, param);
-                    let parameter_local: Int = DirectMirScalarCfgLocalIdentityRow(locals.local_ref_value_ids, wanted);
+                    let parameter_local: Int = DirectMirScalarCfgGraphValueRow(locals.local_ref_value_ids, wanted);
                     if parameter_local >= 0 && signature.parameters.carriages[param] != "mutable-identity" {
                         kind = DirectMirScalarProgramExprLocal(); local_row = parameter_local + local_offset; param = -1;
                     } else { kind = DirectMirScalarProgramExprParameter(); }

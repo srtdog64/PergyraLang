@@ -7,38 +7,18 @@
 // expression graph.
 
 import "../../mir_lower/machine_layer_fact_owner.pgy";
-import "../../mir_lower/intent_execution_tree_projection_owner.pgy";
+import "../../mir_lower/intent_execution_graph_target_owner.pgy";
 import "../../mir_lower/expression_graph_semantic_occurrence_owner.pgy";
 import "../../codegen/input/intent_execution_codegen_view_owner.pgy";
 import "../../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
-
-func DirectMirIntentRoutineRowBySyntaxIdentity(
-    ref routines: MirProgramRoutineIndex,
-    syntax_id: Int,
-    expected_kind: String
-) -> Int {
-    if syntax_id <= 0 || expected_kind == "" { return 0 - 1; }
-    let syntax_text: String = ToString(syntax_id);
-    var found: Int = 0 - 1;
-    var row: Int = 0;
-    while row < ArrayLength(routines.starts) {
-        if routines.source_syntax_ids[row] == syntax_text &&
-            routines.kinds[row] == expected_kind {
-            if found >= 0 { return 0 - 1; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    return found;
-}
 
 func DirectMirIntentCanonicalRoutineId(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     canonical_routine_source_syntax_ids: Array<String>,
     producer_routine_syntax_id: Int
 ) -> Int {
-    let routine_row: Int = DirectMirIntentRoutineRowBySyntaxIdentity(
-        admitted.routines, producer_routine_syntax_id, "intent"
+    let routine_row: Int = MirIntentExecutionGraphTargetRoutineRow(
+        admitted.routines, producer_routine_syntax_id
     );
     if routine_row < 0 || routine_row >=
         ArrayLength(canonical_routine_source_syntax_ids) {
@@ -59,8 +39,8 @@ func DirectMirIntentSemanticRootForExactInstruction(
     block_id: Int,
     instruction_id: Int
 ) -> Int {
-    let routine_row: Int = DirectMirIntentRoutineRowBySyntaxIdentity(
-        admitted.routines, producer_routine_syntax_id, "intent"
+    let routine_row: Int = MirIntentExecutionGraphTargetRoutineRow(
+        admitted.routines, producer_routine_syntax_id
     );
     if routine_row < 0 { return 0 - 1; }
     let global_row: Int = MirIntentExecutionInstructionGlobalRow(
