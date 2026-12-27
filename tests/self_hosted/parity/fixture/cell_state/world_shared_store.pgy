@@ -1,5 +1,4 @@
 // prints 2|false|hall|7|true|hall!|9|x
-// leaves 6/1
 world Hall {
     shared count: Int; shared open: Bool; shared title: String;
     func Enter(self, n: Int) -> Int { count = count + n; open = count > 3; if open { title = title + "!"; } return count; }

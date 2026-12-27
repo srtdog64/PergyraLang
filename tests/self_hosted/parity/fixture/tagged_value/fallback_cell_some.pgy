@@ -1,5 +1,4 @@
 // prints k1|k1
-// leaves 6/2
 subject C {
     var t: String;
     func Put(self, v: String) -> Void { self.t = v; }

@@ -1,5 +1,4 @@
 // prints abcd|2|6
-// leaves 12/3
 subject Page {
     var title: String;
     var n: Int;

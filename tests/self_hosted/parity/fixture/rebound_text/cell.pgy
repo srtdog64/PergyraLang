@@ -1,5 +1,4 @@
 // prints g1|g1x|g4|g4x
-// leaves 14/4
 subject Lamp {
     var name: String;
     func Put(self, s: String) -> Void {

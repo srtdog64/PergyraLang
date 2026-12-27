@@ -1,4 +1,4 @@
-// refused direct MIR identity cell declaration inventory is invalid
+// prints 1|3
 subject Session { var ids: Array<Int>; }
 func Main() -> Void {
     let a: Session = Session([1]);

@@ -1,4 +1,4 @@
-// refused direct MIR storage is reached through a name after its backing was grown or released under another
+// prints 1 1|1
 struct Rows {
     var label: String;
     var held: Array<Int>;
