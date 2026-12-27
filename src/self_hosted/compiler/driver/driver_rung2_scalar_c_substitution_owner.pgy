@@ -7,6 +7,7 @@ import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_rout
 import "../direct_mir/scalar_program/direct_mir_scalar_program_local_storage_demand_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
+import "driver_rung2_intent_consumer_owner.pgy";
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 
@@ -60,7 +61,8 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         let projection_scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeFromAdmitted(admitted);
         if projection_scope.valid{return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);}
     }
-    let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted);
+    let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted) ||
+        DriverRung2IntentNeedsOrderedExecution(admitted);
     if route_required { return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target); }
     let declared: Bool = JsonArrayObjectFactCount(admitted.document.declarations) != 0;
     var local_storage: Bool = IsSome(admitted.current_returned_formal) &&

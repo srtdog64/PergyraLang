@@ -1,5 +1,4 @@
 // prints c1d|c3d
-// leaves 6/2
 func F(n: Int) -> Void {
     var xs: Array<String> = [];
     ArrayPush(xs, "a");

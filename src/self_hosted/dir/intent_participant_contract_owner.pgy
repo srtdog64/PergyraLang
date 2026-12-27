@@ -15,7 +15,18 @@ func SelfDirIntentParticipantIndex(ref aliases: Array<String>, start: Int, count
     return -1;
 }
 
+// A non-value participant can be a Zone. Only a Subject can occupy who.
+func SelfDirIntentParticipantIsSubject(
+    ref nominal_kinds: Array<String>, ref declarations: Array<Int>, participant: Int
+) -> Bool {
+    if participant < 0 || participant >= ArrayLength(declarations) { return false; }
+    let declaration: Int = declarations[participant];
+    return declaration >= 0 && declaration < ArrayLength(nominal_kinds) &&
+        nominal_kinds[declaration] == "subject";
+}
+
 func SelfDirIntentStepParticipantContractReady(
+    ref nominal_kinds: Array<String>,
     ref participants: SelfDirIntentParticipantFacts,
     participant_start: Int, participant_count: Int,
     ref steps: SelfDirIntentStepFacts, step_index: Int
@@ -24,6 +35,7 @@ func SelfDirIntentStepParticipantContractReady(
     let step_count: Int = ArrayLength(steps.node_ids);
     if participant_start < 0 || participant_count < 0 || participant_start > size ||
         participant_count > size - participant_start ||
+        ArrayLength(participants.declaration_indices) != size ||
         ArrayLength(participants.is_values) != size ||
         ArrayLength(participants.type_names) != size || step_index < 0 || step_index >= step_count ||
         ArrayLength(steps.target_kinds) != step_count ||
@@ -47,6 +59,14 @@ func SelfDirIntentStepParticipantContractReady(
         participants.aliases, participant_start, participant_count,
         steps.using_aliases[step_index]
     );
+    if steps.target_kinds[step_index] == "method" {
+        let receiver: Int = SelfDirIntentParticipantIndex(
+            participants.aliases, participant_start, participant_count, steps.receiver_aliases[step_index]);
+        if receiver < 0 || participants.is_values[receiver] || who_count == 0 || using_row < 0 { return false; }
+        let declaration: Int = participants.declaration_indices[receiver];
+        if declaration < 0 || declaration >= ArrayLength(nominal_kinds) ||
+            nominal_kinds[declaration] != "zone" { return false; }
+    }
     if (steps.target_kinds[step_index] == "action" || steps.using_aliases[step_index] != "") &&
         (using_row < 0 || participants.is_values[using_row] ||
          participants.type_names[using_row] != steps.where_zone_names[step_index]) { return false; }
@@ -59,7 +79,10 @@ func SelfDirIntentStepParticipantContractReady(
             participants.aliases, participant_start, participant_count,
             steps.who_names[who_start + name_i]
         );
-        if participant_row < 0 || participants.is_values[participant_row] { return false; }
+        if participant_row < 0 || participants.is_values[participant_row] ||
+            !SelfDirIntentParticipantIsSubject(nominal_kinds, participants.declaration_indices, participant_row) {
+            return false;
+        }
         name_i = name_i + 1;
     }
     name_i = 0;

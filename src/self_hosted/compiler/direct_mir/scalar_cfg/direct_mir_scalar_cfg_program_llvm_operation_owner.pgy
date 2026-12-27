@@ -32,7 +32,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
         kind == DirectMirScalarCfgOpIntentFailed() {
         return DirectMirScalarCfgIntentLlvmCompletion(plan, operation);
     }
-    if kind == DirectMirScalarCfgOpIntentStep() || kind == DirectMirScalarCfgOpIntentCompensate() {
+    if DirectMirScalarCfgIntentPlacedOperation(kind) || DirectMirScalarCfgIntentSlotOperation(kind) {
         return DirectMirScalarCfgIntentLlvmStep(plan, routine, operation, runtime,
             array_string_projection, array_int_projection, target);
     }

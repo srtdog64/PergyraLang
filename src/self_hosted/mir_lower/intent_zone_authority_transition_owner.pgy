@@ -36,12 +36,12 @@ func MirIntentZoneAuthorityTransitionAppendRoutine(
                 facts.routine_source_syntax_ids, plan.source_syntax_id
             );
             ArrayPush(facts.intent_names, plan.name);
-            ArrayPush(facts.step_names, step.name);
+            ArrayPush(facts.step_names, Concat("", step.name));
             ArrayPush(
                 facts.zone_aliases,
                 plan.bindings.aliases[binding.zone_binding_row]
             );
-            ArrayPush(facts.zone_type_names, step.zone_type_name);
+            ArrayPush(facts.zone_type_names, Concat("", step.zone_type_name));
             ArrayPush(
                 facts.zone_binding_kinds,
                 plan.bindings.kinds[binding.zone_binding_row]
@@ -54,10 +54,10 @@ func MirIntentZoneAuthorityTransitionAppendRoutine(
                 facts.actor_type_names,
                 plan.bindings.type_names[binding.actor_binding_row]
             );
-            ArrayPush(facts.actor_slot_names, binding.actor_slot_name);
+            ArrayPush(facts.actor_slot_names, Concat("", binding.actor_slot_name));
             ArrayPush(
                 facts.actor_slot_source_syntax_ids,
-                binding.actor_slot_source_syntax_id
+                Concat("", binding.actor_slot_source_syntax_id)
             );
             ArrayPush(facts.authority_present, binding.authority_present);
             if binding.authority_present {
@@ -76,11 +76,11 @@ func MirIntentZoneAuthorityTransitionAppendRoutine(
                 );
                 ArrayPush(
                     facts.authority_slot_names,
-                    binding.authority_slot_name
+                    Concat("", binding.authority_slot_name)
                 );
                 ArrayPush(
                     facts.authority_slot_source_syntax_ids,
-                    binding.authority_slot_source_syntax_id
+                    Concat("", binding.authority_slot_source_syntax_id)
                 );
             } else {
                 ArrayPush(facts.authority_aliases, "");

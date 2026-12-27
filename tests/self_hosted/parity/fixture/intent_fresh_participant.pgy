@@ -1,0 +1,37 @@
+// Fresh storage belongs to the caller. Each slot must retain its own state.
+subject Scout {
+    var score: Int;
+    action Raise(self, amount: Int) -> Void { score = score + amount; }
+}
+
+zone Watch {
+    subject slot first: Scout
+    subject slot second: Scout
+}
+
+intent Assemble(watch: Watch, first: Scout, second: Scout) {
+    exclusive;
+    priority: 1;
+    step arrive {
+        where: Watch;
+        using: watch;
+        who: second, first;
+        on: first.Raise(3);
+        on: second.Raise(5);
+        expect: watch.first.score == 14 && watch.second.score == 27;
+    }
+    success: true;
+    failure: false;
+}
+
+func Initial(score: Int) -> Int {
+    Log(score);
+    return score;
+}
+
+func Main() -> Void {
+    let watch = Watch(Scout(80), Scout(90));
+    Log(Assemble(watch, Scout(Initial(11)), Scout(Initial(22))));
+    Log(watch.first.score);
+    Log(watch.second.score);
+}

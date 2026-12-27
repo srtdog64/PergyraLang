@@ -44,24 +44,6 @@ func SemanticAstIntentActionCallFromText(
     intent_index: Int,
     text: String
 ) -> SemanticAstIntentActionCallFact {
-    // One readonly participant snapshot owns the three row columns and range.
-    // Full artifact admission stays upstream; this query validates its slice.
-    if !participants.ok || intent_index < 0 ||
-        intent_index >= ArrayLength(participants.param_starts) ||
-        intent_index >= ArrayLength(participants.param_counts) {
-        return SemanticAstIntentActionCallFact(false, "", "", -1, "");
-    }
-    let participant_start: Int = participants.param_starts[intent_index];
-    let participant_count: Int = participants.param_counts[intent_index];
-    if participant_start < 0 || participant_count < 0 ||
-        participant_start > ArrayLength(participants.param_names) ||
-        participant_count > ArrayLength(participants.param_names) - participant_start ||
-        participant_start > ArrayLength(participants.param_types) ||
-        participant_count > ArrayLength(participants.param_types) - participant_start ||
-        participant_start > ArrayLength(participants.param_is_values) ||
-        participant_count > ArrayLength(participants.param_is_values) - participant_start {
-        return SemanticAstIntentActionCallFact(false, "", "", -1, "");
-    }
     let dot: Int = StringIndexOf(text, ".");
     let open: Int = StringIndexOf(text, "(");
     if dot <= 0 || open <= dot + 1 {
@@ -71,24 +53,8 @@ func SemanticAstIntentActionCallFromText(
     let action: String = StringTrim(Substring(
         text, dot + 1, open - dot - 1
     ));
-    if !IsIdentifier(receiver) || !IsIdentifier(action) {
-        return SemanticAstIntentActionCallFact(false, "", "", -1, "");
-    }
-    var participant_row: Int = -1;
-    var i: Int = 0;
-    while i < participant_count {
-        let row: Int = participant_start + i;
-        if participants.param_names[row] == receiver {
-            if participant_row >= 0 {
-                return SemanticAstIntentActionCallFact(
-                    false, "", "", -1, ""
-                );
-            }
-            participant_row = row;
-        }
-        i = i + 1;
-    }
-    if participant_row < 0 || participants.param_is_values[participant_row] {
+    let participant_row: Int = SemanticAstIntentReceiverParticipantIndex(participants, intent_index, receiver);
+    if participant_row < 0 || !IsIdentifier(action) {
         return SemanticAstIntentActionCallFact(false, "", "", -1, "");
     }
     let signature_index: Int = SemanticAstIntentActionSignatureIndex(
@@ -102,6 +68,48 @@ func SemanticAstIntentActionCallFromText(
         true, receiver, action, signature_index,
         signatures.return_types[signature_index]
     );
+}
+
+func SemanticAstIntentReceiverParticipantIndex(
+    ref participants: SemanticAstIntentSignatureFacts, intent_index: Int, receiver: String
+) -> Int {
+    // One readonly participant snapshot owns the three row columns and range.
+    // Full artifact admission stays upstream; this query validates its slice.
+    if !participants.ok || intent_index < 0 ||
+        intent_index >= ArrayLength(participants.param_starts) ||
+        intent_index >= ArrayLength(participants.param_counts) {
+        return -1;
+    }
+    let participant_start: Int = participants.param_starts[intent_index];
+    let participant_count: Int = participants.param_counts[intent_index];
+    if participant_start < 0 || participant_count < 0 ||
+        participant_start > ArrayLength(participants.param_names) ||
+        participant_count > ArrayLength(participants.param_names) - participant_start ||
+        participant_start > ArrayLength(participants.param_types) ||
+        participant_count > ArrayLength(participants.param_types) - participant_start ||
+        participant_start > ArrayLength(participants.param_is_values) ||
+        participant_count > ArrayLength(participants.param_is_values) - participant_start {
+        return -1;
+    }
+    if !IsIdentifier(receiver) {
+        return -1;
+    }
+    var participant_row: Int = -1;
+    var i: Int = 0;
+    while i < participant_count {
+        let row: Int = participant_start + i;
+        if participants.param_names[row] == receiver {
+            if participant_row >= 0 {
+                return -1;
+            }
+            participant_row = row;
+        }
+        i = i + 1;
+    }
+    if participant_row < 0 || participants.param_is_values[participant_row] {
+        return -1;
+    }
+    return participant_row;
 }
 
 // A bound `on` call to a declared typed intent hands the step's purpose to that

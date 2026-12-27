@@ -31,6 +31,11 @@ pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
 command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
 mkdir -p "$WORK_DIR"
 rm -rf "${WORK_DIR:?}"/*
+
+source "$ROOT_DIR/tests/ownership/sanitizer_liveness_controls.bash"
+
+pgy_lsan_calibrate "$WORK_DIR" llvm "$CLANG" detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=0 0 -fsanitize=address || fail "LLVM sanitizer liveness calibration failed"
+
 runtime_object="$WORK_DIR/pgy-runtime-lib.o"
 "$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$runtime_object" >"$WORK_DIR/runtime.log" 2>&1 ||
@@ -88,8 +93,8 @@ admitted() {
         { cat "$WORK_DIR/$name.err" >&2; fail "$source failed under ASan"; }
     ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.err" ||
         { cat "$WORK_DIR/$name.err" >&2; fail "$source reported a memory error"; }
-    leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$name.err" |
-        sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
+    leak="$(pgy_lsan_exact_summary "$WORK_DIR/$name.err")" ||
+        { cat "$WORK_DIR/$name.err" >&2; fail "invalid sanitizer report"; }
     [[ "$leak" == "$expected_leak" ]] || fail "$source leak '$leak' differs from the listed '$expected_leak'"
     cmp -s "$WORK_DIR/$name.expected" "$WORK_DIR/$name.run" || fail "$source output differs from native"
 }

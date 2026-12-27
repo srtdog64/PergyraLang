@@ -5,6 +5,7 @@
 // into the reconstructed AST epoch without graph or source-text fallback.
 
 import "../../mir_lower/machine_layer_fact_owner.pgy";
+import "../../mir_lower/intent_routine_plan_owner.pgy";
 import "../../mir_lower/program_lower.pgy";
 import "../../mir_lower/expression_graph_semantic_occurrence_owner.pgy";
 import "../../codegen/text/text_owner.pgy";
@@ -36,4 +37,30 @@ func DriverRung2IntentExpressionOccurrencesOrDie(
         Die("MIR expression occurrence identity epoch remap is invalid");
     }
     return occurrences;
+}
+
+// The legacy C transition carries one receiver and one call per step.
+// If any verified identity would disappear there, only the shared CFG
+// can consume this program. A CFG refusal must remain a refusal.
+func DriverRung2IntentNeedsOrderedExecution(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
+    var routine: Int = 0;
+    while routine < MirProgramRoutineIndexCount(admitted.routines) {
+        if admitted.routines.kinds[routine] == "intent" {
+            let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, routine);
+            let plan: MirIntentRoutinePlan = MirIntentRoutinePlanFromOwners(
+                admitted.routines, index, routine, admitted.intent_execution_plan);
+            var i: Int = 0;
+            while i < ArrayLength(plan.steps.steps) {
+                let step: MirIntentRoutineStepFact = plan.steps.steps[i];
+                if ArrayLength(step.actions) != 1 || step.actions[0].zone_method ||
+                    ArrayLength(step.participant_bindings) > 1 ||
+                    ArrayLength(step.authority_bindings) > 1 {
+                    return true;
+                }
+                i = i + 1;
+            }
+        }
+        routine = routine + 1;
+    }
+    return false;
 }

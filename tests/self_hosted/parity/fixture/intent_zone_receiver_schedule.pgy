@@ -1,0 +1,58 @@
+// The payout caller and the placement zone are independent participants.
+subject Member {
+    var points: Int;
+}
+
+zone Purse {
+    subject slot member: Member
+    shared paid: Int = 0
+    func Pay(self, amount: Int) -> Void { paid = paid + amount; }
+    func Revert(self, amount: Int) -> Void { paid = paid - amount; }
+}
+
+zone Lobby {
+    subject slot member: Member
+    shared rewards: Int = 0
+    func Award(self, amount: Int) -> Void {
+        rewards = rewards + amount;
+        member.points = member.points + amount;
+    }
+    func Revoke(self, amount: Int) -> Void {
+        rewards = rewards - amount;
+        member.points = member.points - amount;
+    }
+}
+
+intent Payout(lobby: Lobby, purse: Purse, member: Member, amount: Int, keep: Bool) {
+    exclusive;
+    priority: 1;
+    step pay {
+        where: Lobby;
+        using: lobby;
+        who: member;
+        on: purse.Pay(amount);
+        on: lobby.Award(amount);
+        compensate: purse.Revert(amount);
+        compensate: lobby.Revoke(amount);
+        expect: keep;
+    }
+    success: purse.paid == lobby.rewards;
+    failure: false;
+}
+
+func Attempt(keep: Bool) -> Void {
+    let member = Member(3);
+    let lobby = Lobby(Member(99));
+    let purse = Purse(Member(80));
+    Log(Payout(lobby, purse, member, 7, keep));
+    Log(purse.paid);
+    Log(lobby.rewards);
+    Log(member.points);
+    Log(lobby.member.points);
+    Log(purse.member.points);
+}
+
+func Main() -> Void {
+    Attempt(true);
+    Attempt(false);
+}

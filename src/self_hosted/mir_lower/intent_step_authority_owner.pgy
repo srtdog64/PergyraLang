@@ -1,0 +1,70 @@
+// Recheck the semantic Zone capability edge on imported MIR. A role for a
+// different subject cannot discharge a selected authority slot's requirement.
+import "intent_step_placement_binding_owner.pgy";
+
+func MirIntentAuthorityRoleReady(
+    ref routines: MirProgramRoutineIndex, subject_type: String, required: String
+) -> Bool {
+    var implemented: Bool = false;
+    var declarations: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(routines.declarations.names) {
+        if routines.declarations.kinds[row] == "ability" &&
+            routines.declarations.names[row] == required {
+            declarations = declarations + 1;
+        }
+        if routines.declarations.kinds[row] == "role" {
+            let declaration: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+                routines.source_json, routines.source_json_extent,
+                routines.declarations.starts[row], routines.declarations.ends[row]);
+            let target: Option<String> = JsonObjectFactStringFieldOpt(declaration, "for_type");
+            if IsSome(target) && UnwrapOption(target) == subject_type {
+                let impls: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(declaration, "impls");
+                if !JsonArrayObjectFactTableReady(impls) { return false; }
+                var index: Int = 0;
+                while index < JsonArrayObjectFactCount(impls) {
+                    let implementation: JsonObjectFactTable = JsonArrayObjectFactAt(impls, index);
+                    let ability_ref: JsonObjectFactTable = JsonObjectFactObjectTable(implementation, "ability");
+                    if MirProgramZoneAuthorityAbilityType(ability_ref) == required { implemented = true; }
+                    index = index + 1;
+                }
+            }
+        }
+        row = row + 1;
+    }
+    return implemented && declarations == 1;
+}
+
+func MirIntentStepAuthorityRolesReady(
+    ref routines: MirProgramRoutineIndex, ref authorities: Array<MirIntentStepPlacementBinding>
+) -> Bool {
+    var index: Int = 0;
+    while index < ArrayLength(authorities) {
+        let zone: Int = authorities[index].zone_declaration_row;
+        let subject_row: Int = authorities[index].authority_declaration_row;
+        let subject_type: String = routines.declarations.names[subject_row];
+        var row: Int = routines.declarations.zone_authorities.declaration_starts[zone];
+        let end: Int = row + routines.declarations.zone_authorities.declaration_counts[zone];
+        var found: Bool = false;
+        while row < end {
+            if routines.declarations.zone_authorities.subject_slot_names[row] ==
+                authorities[index].authority_slot_name {
+                if found { return false; }
+                found = true;
+                var item: Int = routines.declarations.zone_authorities.required_ability_starts[row];
+                let limit: Int = item + routines.declarations.zone_authorities.required_ability_counts[row];
+                while item < limit {
+                    if !MirIntentAuthorityRoleReady(routines, subject_type,
+                        routines.declarations.zone_authorities.required_ability_names[item]) {
+                        return false;
+                    }
+                    item = item + 1;
+                }
+            }
+            row = row + 1;
+        }
+        if !found { return false; }
+        index = index + 1;
+    }
+    return true;
+}

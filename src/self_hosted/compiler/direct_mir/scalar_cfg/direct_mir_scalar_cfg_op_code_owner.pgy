@@ -62,13 +62,28 @@ func DirectMirScalarCfgOpIntentAccepted() -> Int { return 56; }
 func DirectMirScalarCfgOpIntentFailed() -> Int { return 57; }
 func DirectMirScalarCfgOpIntentCompensate() -> Int { return 58; }
 func DirectMirScalarCfgOpIntentChildStep() -> Int { return 59; }
+func DirectMirScalarCfgOpIntentPlace() -> Int { return 60; }
+func DirectMirScalarCfgOpIntentWriteback() -> Int { return 61; }
+func DirectMirScalarCfgOpIntentRestore() -> Int { return 62; }
+func DirectMirScalarCfgOpIntentAuthorize() -> Int { return 63; }
+func DirectMirScalarCfgIntentSlotOperation(kind: Int) -> Bool {
+    return kind >= DirectMirScalarCfgOpIntentPlace() && kind <= DirectMirScalarCfgOpIntentAuthorize();
+}
+func DirectMirScalarCfgIntentTransferOperation(kind: Int) -> Bool {
+    return kind >= DirectMirScalarCfgOpIntentPlace() && kind <= DirectMirScalarCfgOpIntentRestore();
+}
 func DirectMirScalarCfgOpIsIntent(kind: Int) -> Bool {
-    return kind >= DirectMirScalarCfgOpIntentEnter() && kind <= DirectMirScalarCfgOpIntentChildStep();
+    return kind >= DirectMirScalarCfgOpIntentEnter() && kind <= DirectMirScalarCfgOpIntentAuthorize();
 }
 // Literal operands: a step names itself and its participant, a failure its
 // phase, Enter only an optional `concurrent`. Leave has none.
 func DirectMirScalarCfgIntentOperationShapeReady(kind: Int, result: Int, left_count: Int, right_count: Int) -> Bool {
     if kind == DirectMirScalarCfgOpIntentEnter() { return result >= 0 && left_count <= 1 && right_count == 0; }
+    if DirectMirScalarCfgIntentSlotOperation(kind) {
+        return left_count == 1 && right_count == 1 &&
+            ((kind == DirectMirScalarCfgOpIntentAuthorize() && result >= 0) ||
+                (DirectMirScalarCfgIntentTransferOperation(kind) && result == -1));
+    }
     if kind == DirectMirScalarCfgOpIntentStep() { return left_count == 1 && right_count == 1; }
     if kind == DirectMirScalarCfgOpIntentChildStep() { return result >= 0 && left_count == 1 && right_count == 1; }
     if kind == DirectMirScalarCfgOpIntentFailed() { return result == -1 && left_count == 1 && right_count == 1; }

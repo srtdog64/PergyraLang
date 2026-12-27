@@ -111,6 +111,7 @@ func SemanticAstIntentExpressionSeedOutcome(
     }
     var outcome_name: String = "";
     var on_text: String = "";
+    var on_count: Int = 0;
     var child_index: Int = 0;
     var child: Option<Int> = TypedAstArenaChildAt(
         artifact.arena, UnwrapOption(step), child_index
@@ -132,9 +133,10 @@ func SemanticAstIntentExpressionSeedOutcome(
             let atom: Option<String> = TypedAstArenaAtomText(
                 artifact.arena, child_id
             );
-            if on_text != "" || !IsSome(atom) || UnwrapOption(atom) == "" {
+            if !IsSome(atom) || UnwrapOption(atom) == "" {
                 return false;
             }
+            on_count = on_count + 1;
             on_text = UnwrapOption(atom);
         }
         child_index = child_index + 1;
@@ -143,7 +145,7 @@ func SemanticAstIntentExpressionSeedOutcome(
         );
     }
     if outcome_name == "" { return true; }
-    if on_text == "" || EnvValueContainsName(names, enum_values, outcome_name) { return false; }
+    if on_count != 1 || EnvValueContainsName(names, enum_values, outcome_name) { return false; }
     var intent_index: Int = -1;
     var i: Int = 0;
     while i < SemanticAstIntentSignatureCount(facts) {

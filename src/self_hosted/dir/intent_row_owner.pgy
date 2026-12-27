@@ -32,6 +32,9 @@ struct SelfDirIntentStepFacts {
     outcome_names: Array<String>;
     outcome_type_names: Array<String>;
     target_expression_node_ids: Array<Int>;
+    on_starts: Array<Int>;
+    on_counts: Array<Int>;
+    on_node_ids: Array<Int>;
     guard_node_ids: Array<Int>;
     post_node_ids: Array<Int>;
     expect_node_ids: Array<Int>;
@@ -70,10 +73,9 @@ func SelfDirIntentStepFactsEmpty() -> SelfDirIntentStepFacts {
     let bools: Array<Bool> = [];
     return SelfDirIntentStepFacts(
         ints, strings, strings, ints, strings, strings, strings, strings,
-        strings, ints,
-        strings, bools, ints, ints, strings, strings, ints, ints, strings, strings,
+        strings, ints, strings, bools, ints, ints, strings, strings, ints, ints, strings, strings,
+        ints, ints, ints,
         ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, ints, strings, ints,
         ints, ints, strings, ints, ints, strings, ints, ints, ints, strings,
-        SelfDirIntentStepProvenanceFactsEmpty()
-    );
+        SelfDirIntentStepProvenanceFactsEmpty());
 }

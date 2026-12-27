@@ -5,8 +5,7 @@ import "../hir/ast_text_arena_projection_owner.pgy";
 struct SelfDirIntentStepClauseFacts {
     ok: Bool;
     diagnostic_message: String;
-    on_text: String;
-    on_node_id: Int;
+    on_node_ids: Array<Int>;
     intent_text: String;
     intent_node_id: Int;
     outcome_node_id: Int;
@@ -30,7 +29,7 @@ struct SelfDirIntentStepClauseFacts {
 func SelfDirIntentStepClauseFactsError(message: String) -> SelfDirIntentStepClauseFacts {
     let ints: Array<Int> = [];
     let strings: Array<String> = [];
-    return SelfDirIntentStepClauseFacts(false, message, "", -1, "", -1, -1, "", -1, -1, -1, -1, -1,
+    return SelfDirIntentStepClauseFacts(false, message, ints, "", -1, -1, "", -1, -1, -1, -1, -1,
         ints, "", "", "", strings, strings, strings, "", 0);
 }
 
@@ -54,8 +53,7 @@ func SelfDirIntentStepClauseAppendUniqueNames(payload: String, inout names: Arra
 
 func SelfDirIntentStepClauseFactsFromArtifact(ref artifact: AstTreeArtifact, step_node_id: Int
 ) -> SelfDirIntentStepClauseFacts {
-    var on_text: String = "";
-    var on_node_id: Int = -1;
+    var on_node_ids: Array<Int> = [];
     var intent_text: String = "";
     var intent_node_id: Int = -1;
     var outcome_node_id: Int = -1;
@@ -93,13 +91,12 @@ func SelfDirIntentStepClauseFactsFromArtifact(ref artifact: AstTreeArtifact, ste
         let kind: Int = UnwrapOption(kind_opt);
         let payload: String = UnwrapOption(payload_opt);
         if kind == TypedAstKindIntentStepOnTag() {
-            if on_node_id >= 0 || payload == "" {
+            if payload == "" {
                 return SelfDirIntentStepClauseFactsError(
-                    "self-host DIR intent step has duplicate on rows"
+                    "self-host DIR intent step has an empty on row"
                 );
             }
-            on_text = payload;
-            on_node_id = row_id;
+            ArrayPush(on_node_ids, row_id);
         } else if kind == TypedAstKindIntentStepIntentTag() {
             if intent_node_id >= 0 || payload == "" {
                 return SelfDirIntentStepClauseFactsError(
@@ -230,7 +227,7 @@ func SelfDirIntentStepClauseFactsFromArtifact(ref artifact: AstTreeArtifact, ste
         );
     }
     return SelfDirIntentStepClauseFacts(
-        true, "", on_text, on_node_id, intent_text, intent_node_id,
+        true, "", on_node_ids, intent_text, intent_node_id,
         outcome_node_id, outcome_name,
         expect_node_id, guard_node_id, post_node_id, pre_node_id,
         invariant_node_id, compensate_node_ids,

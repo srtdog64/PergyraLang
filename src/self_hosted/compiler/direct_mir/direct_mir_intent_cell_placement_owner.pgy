@@ -40,9 +40,48 @@ func DirectMirIntentCellPlacementFromOwners(
     ref parameters: MirIntentBindingProjection,
     ref cells: DirectMirIdentityCellFacts
 ) -> DirectMirIntentCellPlacement {
+    return DirectMirIntentCellSubjectFromOwners(
+        binding, parameters, cells, binding.actor_binding_row, binding.actor_declaration_row,
+        binding.actor_alias, binding.actor_slot_name, binding.actor_slot_source_syntax_id);
+}
+
+func DirectMirIntentCellAuthorityFromOwners(
+    ref binding: MirIntentStepPlacementBinding, ref parameters: MirIntentBindingProjection,
+    ref cells: DirectMirIdentityCellFacts
+) -> DirectMirIntentCellPlacement {
+    if !binding.authority_present { return DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1); }
+    return DirectMirIntentCellSubjectFromOwners(
+        binding, parameters, cells, binding.authority_binding_row, binding.authority_declaration_row,
+        binding.authority_alias, binding.authority_slot_name, binding.authority_slot_source_syntax_id);
+}
+
+// An authority can be involved without being materialized as a participant
+// of the step. Its declared slot is still checked against the same Zone.
+func DirectMirIntentCellAuthoritiesReady(
+    ref authorities: Array<MirIntentStepPlacementBinding>, ref parameters: MirIntentBindingProjection,
+    ref cells: DirectMirIdentityCellFacts, ref placement: DirectMirIntentCellPlacement,
+    inout selections: Array<DirectMirIntentCellPlacement>
+) -> Bool {
+    var index: Int = 0;
+    while index < ArrayLength(authorities) {
+        let selected: DirectMirIntentCellPlacement = DirectMirIntentCellAuthorityFromOwners(
+            authorities[index], parameters, cells);
+        if !selected.valid || selected.zone_row != placement.zone_row ||
+            selected.zone_parameter != placement.zone_parameter ||
+            !IsIdentifier(parameters.aliases[selected.subject_parameter]) { return false; }
+        ArrayPush(selections, selected);
+        index = index + 1;
+    }
+    return true;
+}
+
+func DirectMirIntentCellSubjectFromOwners(
+    ref binding: MirIntentStepPlacementBinding, ref parameters: MirIntentBindingProjection,
+    ref cells: DirectMirIdentityCellFacts, subject_parameter: Int, declaration: Int,
+    alias: String, slot_name: String, slot_source_id: String
+) -> DirectMirIntentCellPlacement {
     let invalid: DirectMirIntentCellPlacement = DirectMirIntentCellPlacement(false, 0, -1, -1, -1, 0, -1, -1);
     let zone_parameter: Int = binding.zone_binding_row;
-    let subject_parameter: Int = binding.actor_binding_row;
     let count: Int = ArrayLength(parameters.aliases);
     if !binding.present || !parameters.ok || !DirectMirIdentityCellFactsReady(cells) ||
         count != ArrayLength(parameters.type_names) || count != ArrayLength(parameters.kinds) ||
@@ -51,9 +90,8 @@ func DirectMirIntentCellPlacementFromOwners(
         zone_parameter >= count || subject_parameter >= count || zone_parameter == subject_parameter ||
         parameters.source_syntax_ids[zone_parameter] <= 0 || parameters.source_syntax_ids[subject_parameter] <= 0 ||
         parameters.kinds[zone_parameter] != "participant" || parameters.kinds[subject_parameter] != "participant" ||
-        !MirProgramDeclarationFieldIdentityPositiveDecimal(
-            binding.actor_slot_source_syntax_id
-        ) {
+        alias == "" || alias != parameters.aliases[subject_parameter] ||
+        !MirProgramDeclarationFieldIdentityPositiveDecimal(slot_source_id) {
         return invalid;
     }
     var zone: Int = -1;
@@ -61,7 +99,7 @@ func DirectMirIntentCellPlacementFromOwners(
     var row: Int = 0;
     while row < ArrayLength(cells.names) {
         if cells.declaration_rows[row] == binding.zone_declaration_row { zone = row; }
-        if cells.declaration_rows[row] == binding.actor_declaration_row {
+        if cells.declaration_rows[row] == declaration {
             subject_cell = row;
         }
         row = row + 1;
@@ -69,12 +107,12 @@ func DirectMirIntentCellPlacementFromOwners(
     if zone < 0 || subject_cell < 0 ||
         cells.names[zone] != parameters.type_names[zone_parameter] ||
         cells.names[subject_cell] != parameters.type_names[subject_parameter] { return invalid; }
-    let slot_id: Int = ToInt(binding.actor_slot_source_syntax_id);
+    let slot_id: Int = ToInt(slot_source_id);
     var ordinal: Int = 0;
     while ordinal < cells.field_counts[zone] {
         let field: Int = cells.field_starts[zone] + ordinal;
         if cells.field_source_syntax_ids[field] == slot_id {
-            if cells.field_names[field] != binding.actor_slot_name {
+            if cells.field_names[field] != slot_name {
                 return invalid;
             }
             let placement: DirectMirIntentCellPlacement = DirectMirIntentCellPlacement(

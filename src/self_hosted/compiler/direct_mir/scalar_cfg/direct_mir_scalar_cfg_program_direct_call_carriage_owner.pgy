@@ -37,8 +37,9 @@ func DirectMirScalarCfgProgramDirectCallCarriageReady(ref plan: DirectMirScalarC
     let owned_string_temporary: Bool = DirectMirScalarProgramOwnedStringTemporaryArgumentReady(plan,
         facts, argument_node, graph_start, routine, node, ordinal,
         carriage, plan.routines.parameter_types[parameter_row]);
-    let fresh_identity: Bool = carriage == "mutable-identity" &&
-        argument_kind == DirectMirScalarProgramExprIdentityCellConstructor();
+    let fresh_identity: Bool = argument_kind == DirectMirScalarProgramExprIdentityCellConstructor() &&
+        (carriage == "mutable-identity" || (carriage == "participant" &&
+            DirectMirIdentityCellFreshParticipantReady(plan, facts, graph_start, argument_node, node, ordinal)));
     let scoped_slot: Bool = argument_kind == DirectMirScalarProgramExprIdentityCellMember() &&
         DirectMirIdentityCellSlotCallReady(plan, routine, node, argument_node, ordinal);
     if carriage != "value" && argument_kind != DirectMirScalarProgramExprLocal() &&

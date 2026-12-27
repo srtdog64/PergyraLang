@@ -30,20 +30,19 @@ func SelfDirIntentStepOutcomeContractReady(
     }
     if owner_intent < 0 { return false; }
     var exact_return_type: String = "";
-    if steps.target_kinds[step_index] == "action" {
+    if steps.target_kinds[step_index] == "action" || steps.target_kinds[step_index] == "method" {
         let exact_receiver_row: Int = SelfDirIntentParticipantIndex(
             participants.aliases, participant_starts[owner_intent],
-            participant_counts[owner_intent], steps.receiver_aliases[step_index]
-        );
-        if exact_receiver_row < 0 { return false; }
-        let exact_action_index: Int = SemanticAstIntentActionSignatureIndex(
-            signatures, participants.type_names[exact_receiver_row],
-            steps.action_names[step_index]
-        );
-        if exact_action_index != steps.action_signature_indices[step_index] {
-            return false;
-        }
-        exact_return_type = signatures.return_types[exact_action_index];
+            participant_counts[owner_intent], steps.receiver_aliases[step_index]);
+        let index: Int = steps.target_indices[step_index];
+        if exact_receiver_row < 0 || index < 0 || index >= SemanticAstFunctionSignatureCount(signatures) ||
+            participants.type_names[exact_receiver_row] != signatures.owner_names[index] ||
+            signatures.function_node_ids[index] != steps.target_declaration_node_ids[step_index] ||
+            signatures.names[index] != steps.target_names[step_index] { return false; }
+        if steps.target_kinds[step_index] == "action" && (steps.action_signature_indices[step_index] != index ||
+            index != SemanticAstIntentActionSignatureIndex(signatures, participants.type_names[exact_receiver_row],
+                steps.action_names[step_index])) { return false; }
+        exact_return_type = signatures.return_types[index];
     } else if steps.target_kinds[step_index] == "intent" {
         let exact_intent_index: Int = steps.target_indices[step_index];
         if exact_intent_index < 0 || exact_intent_index >=

@@ -1,0 +1,43 @@
+subject Recruit {
+    var affinity: Int;
+    action Toast(self, desired: Int) -> Bool {
+        affinity = affinity + 1;
+        return affinity > desired;
+    }
+}
+
+zone Tavern {
+    subject slot rogue: Recruit
+}
+
+intent Welcome(tavern: Tavern, rogue: Recruit, minimum: Int, desired: Int, finalLimit: Int) {
+    exclusive;
+    priority: 5;
+
+    step toast {
+        where: Tavern;
+        using: tavern;
+        who: rogue;
+        on toasted: rogue.Toast(desired);
+        guard: tavern.rogue.affinity > minimum;
+        expect: toasted;
+        post: tavern.rogue.affinity > finalLimit;
+    }
+    success: tavern.rogue.affinity == 1;
+    failure: false;
+}
+
+func Visit(minimum: Int, desired: Int, finalLimit: Int) -> Void {
+    let rogue = Recruit(0);
+    let tavern = Tavern(Clone(rogue));
+    Log(Welcome(tavern, rogue, minimum, desired, finalLimit));
+    Log("failure=" + IntentLastFailure());
+    Log(rogue.affinity);
+}
+
+func Main() -> Void {
+    Visit(0, 0, 0);
+    Visit(1, 1, 1);
+    Visit(0, 1, 1);
+    Visit(0, 0, 1);
+}

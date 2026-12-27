@@ -21,6 +21,7 @@ func SelfDirIntentStepCarriageShapeReady(ref steps: SelfDirIntentStepFacts) -> B
         ArrayLength(steps.outcome_node_ids) == count && ArrayLength(steps.outcome_names) == count &&
         ArrayLength(steps.outcome_type_names) == count &&
         ArrayLength(steps.target_expression_node_ids) == count &&
+        ArrayLength(steps.on_starts) == count && ArrayLength(steps.on_counts) == count &&
         ArrayLength(steps.guard_node_ids) == count && ArrayLength(steps.post_node_ids) == count &&
         ArrayLength(steps.expect_node_ids) == count && ArrayLength(steps.pre_node_ids) == count &&
         ArrayLength(steps.invariant_node_ids) == count &&
@@ -44,32 +45,36 @@ func SelfDirIntentStepCarriageReady(
 ) -> Bool {
     if !SelfDirIntentStepCarriageShapeReady(steps) { return false; }
     var expected_compensate_start: Int = 0;
+    var next_on: Int = 0;
     var i: Int = 0;
     while i < ArrayLength(steps.node_ids) {
+        let nested: Bool = steps.target_kinds[i] == "intent";
+        if !nested && steps.target_kinds[i] != "action" && steps.target_kinds[i] != "method" { return false; }
+        if steps.child_success_required[i] && !nested { return false; }
+        let start: Int = steps.on_starts[i];
+        let count: Int = steps.on_counts[i];
+        if start != next_on || count < 1 || count > ArrayLength(steps.on_node_ids) - start ||
+            (count > 1 && (nested || steps.outcome_node_ids[i] >= 0)) ||
+            steps.on_node_ids[start] != steps.target_expression_node_ids[i] { return false; }
         var child_count: Int = 0;
-        var child: Option<Int> = TypedAstArenaChildAt(
-            artifact.arena, steps.node_ids[i], child_count
-        );
+        var child: Option<Int> = TypedAstArenaChildAt(artifact.arena, steps.node_ids[i], child_count);
         while IsSome(child) {
+            let row: Int = UnwrapOption(child);
+            let is_intent: Bool = TypedAstArenaNodeKindIs(artifact.arena, row, TypedAstKindIntentStepIntentTag());
+            if is_intent || TypedAstArenaNodeKindIs(artifact.arena, row, TypedAstKindIntentStepOnTag()) {
+                if is_intent != steps.child_success_required[i] || next_on >= start + count ||
+                    steps.on_node_ids[next_on] != row { return false; }
+                next_on = next_on + 1;
+            }
             child_count = child_count + 1;
-            child = TypedAstArenaChildAt(
-                artifact.arena, steps.node_ids[i], child_count
-            );
+            child = TypedAstArenaChildAt(artifact.arena, steps.node_ids[i], child_count);
         }
         let compensate_start: Int = steps.compensate_starts[i];
         let compensate_count: Int = steps.compensate_counts[i];
-        let node: Int = steps.target_expression_node_ids[i];
-        let nested: Bool = steps.target_kinds[i] == "intent";
-        if !nested && steps.target_kinds[i] != "action" { return false; }
-        var target_ready: Bool = TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindIntentStepOnTag());
-        if steps.child_success_required[i] {
-            target_ready = nested &&
-                TypedAstArenaNodeKindIs(artifact.arena, node, TypedAstKindIntentStepIntentTag());
-        }
         if steps.names[i] == "" || steps.child_counts[i] != child_count ||
             !TypedAstArenaNodeKindIs(
                 artifact.arena, steps.node_ids[i], TypedAstKindIntentStepTag()
-            ) || !target_ready || (steps.guard_node_ids[i] >= 0 &&
+            ) || next_on != start + count || (steps.guard_node_ids[i] >= 0 &&
                 !TypedAstArenaNodeKindIs(
                     artifact.arena, steps.guard_node_ids[i],
                     TypedAstKindIntentStepGuardTag()
@@ -109,6 +114,6 @@ func SelfDirIntentStepCarriageReady(
             expected_compensate_start + compensate_count;
         i = i + 1;
     }
-    return expected_compensate_start ==
-        ArrayLength(steps.compensate_node_ids);
+    return next_on == ArrayLength(steps.on_node_ids) &&
+        expected_compensate_start == ArrayLength(steps.compensate_node_ids);
 }

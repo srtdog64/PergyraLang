@@ -10,6 +10,10 @@ func IntentRuntimeCExitFn() -> String {
     return "pgy_intent_exit_export";
 }
 
+func IntentRuntimeCAuthorityValidateFn() -> String {
+    return "pgy_zone_authority_validate_flags_export";
+}
+
 func IntentRuntimeCTraceStepFn() -> String {
     return "pgy_intent_trace_step_export";
 }

@@ -53,7 +53,7 @@ func MirDeclarationMethodContractEmpty(
 }
 
 func MirDeclarationMethodContractContains(
-    names: Array<String>, name: String
+    ref names: Array<String>, name: String
 ) -> Bool {
     var i: Int = 0;
     while i < ArrayLength(names) {

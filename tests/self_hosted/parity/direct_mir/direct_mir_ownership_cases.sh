@@ -29,6 +29,55 @@ pgy_require_runnable_binary_here "$LABEL" "$DRIVER" || exit 1
 mkdir -p "$WORK_DIR"
 rm -rf "${WORK_DIR:?}"/*
 
+# This gate allows known leak totals, so LSan intentionally exits zero.
+# Prove the detector is live in each actual compiler runtime instead of
+# interpreting an absent summary as zero when the detector failed.
+sanitizer_runtime_failure() {
+    grep -Eq 'ERROR: AddressSanitizer|runtime error:|AddressSanitizer:DEADLYSIGNAL|LeakSanitizer has encountered a fatal error|LeakSanitizer does not work under ptrace|Sanitizer.*CHECK failed' "$1"
+}
+
+cat >"$WORK_DIR/lsan-calibration.c" <<'C'
+#include <stdlib.h>
+int main(int argc, char **argv) {
+    (void)argv;
+    unsigned char *p = malloc(17);
+    if (p == NULL) return 2;
+    ((volatile unsigned char *)p)[0] = 1;
+    if (argc == 1) free(p);
+    return 0;
+}
+C
+
+calibrate_sanitizer() {
+    local label="$1" compiler="$2" status left kind
+    shift 2
+    "$compiler" -std=c11 -O0 -g -fno-omit-frame-pointer "$@" \
+        "$WORK_DIR/lsan-calibration.c" -o "$WORK_DIR/lsan-calibration-$label.exe" \
+        >"$WORK_DIR/lsan-calibration-$label.build" 2>&1 ||
+        { cat "$WORK_DIR/lsan-calibration-$label.build" >&2; fail "$label LSan calibration did not compile"; }
+    for kind in clean leak; do
+        local args=()
+        [[ "$kind" != leak ]] || args=(leak)
+        status=0
+        ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+            "$WORK_DIR/lsan-calibration-$label.exe" "${args[@]}" \
+            >"$WORK_DIR/lsan-calibration-$label-$kind.out" 2>"$WORK_DIR/lsan-calibration-$label-$kind.err" || status=$?
+        local err="$WORK_DIR/lsan-calibration-$label-$kind.err"
+        if [[ "$status" != 0 || -s "$WORK_DIR/lsan-calibration-$label-$kind.out" ]] || sanitizer_runtime_failure "$err"; then
+            cat "$err" >&2; fail "$label LSan $kind calibration failed"
+        fi
+        left="$(sed -n -E 's,^SUMMARY: AddressSanitizer: ([0-9]+) byte\(s\) leaked in ([0-9]+) allocation\(s\)\.$,\1/\2,p' "$err")"
+        if [[ "$kind" == clean ]]; then
+            [[ ! -s "$err" && -z "$left" ]] || { cat "$err" >&2; fail "$label LSan clean calibration was not clean"; }
+        else
+            [[ "$left" == 17/1 ]] && grep -Fq 'LeakSanitizer: detected memory leaks' "$err" ||
+                { cat "$err" >&2; fail "$label LSan calibration did not report the known 17-byte leak"; }
+        fi
+    done
+}
+calibrate_sanitizer c "$CC" -fsanitize=address,undefined
+calibrate_sanitizer llvm "$CLANG" -fsanitize=address
+
 "$CLANG" -g -O0 -fsanitize=address -DPGY_LLVM_ENABLED -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE \
     -std=c11 -pthread -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" 2>"$WORK_DIR/runtime.log" ||
@@ -77,7 +126,7 @@ runs() { # runs NAME PRINTS LEAVES
         status=0
         ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
             "$WORK_DIR/$name-$backend.exe" <"$WORK_DIR/$name.stdin" >"$WORK_DIR/$name.$backend.raw" 2>"$WORK_DIR/$name.$backend.err" || status=$?
-        [[ "$status" == "$ends" ]] && ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$name.$backend.err" ||
+        [[ "$status" == "$ends" ]] && ! sanitizer_runtime_failure "$WORK_DIR/$name.$backend.err" ||
             { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend run ended with status $status, not $ends"; }
         [[ -z "$stops" ]] || grep -Fq "$stops" "$WORK_DIR/$name.$backend.err" ||
             { cat "$WORK_DIR/$name.$backend.err" >&2; fail "$name: $backend stopped for another reason"; }

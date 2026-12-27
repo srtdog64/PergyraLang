@@ -35,6 +35,15 @@ command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
 
 mkdir -p "$WORK_DIR"
 rm -rf "${WORK_DIR:?}"/*
+
+source "$ROOT_DIR/tests/ownership/sanitizer_liveness_controls.bash"
+
+pgy_lsan_calibrate "$WORK_DIR" c "$CC" detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=0 0 -fsanitize=address,undefined || fail "C sanitizer liveness calibration failed"
+pgy_lsan_calibrate "$WORK_DIR" llvm "$CLANG" detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=0 0 -fsanitize=address || fail "LLVM sanitizer liveness calibration failed"
+# The separate push-frame check retains its original sanitizer environment.
+pgy_lsan_calibrate "$WORK_DIR" c-push-frame "$CC" detect_leaks=1 "${LSAN_OPTIONS-}" reported -fsanitize=address,undefined ||
+    fail "C push-frame sanitizer liveness calibration failed"
+
 runtime_object="$WORK_DIR/pgy-runtime-lib.o"
 "$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" \
     -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
@@ -87,8 +96,8 @@ for name in direct_mir_record_array_literal direct_mir_record_array_literal_rele
             { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "$name: $backend run reported a memory error"; }
         # Known open leaks are listed by program with their exact size; any
         # other leak, or a change in a listed one, fails.
-        leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$name.$backend.run.err" |
-            sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
+        leak="$(pgy_lsan_exact_summary "$WORK_DIR/$name.$backend.run.err")" ||
+            { cat "$WORK_DIR/$name.$backend.run.err" >&2; fail "invalid sanitizer report"; }
         case "$name" in
             direct_mir_record_array_literal_storage) expected_leak='172 byte(s) leaked in 3 allocation(s).' ;;
             direct_mir_record_array_shared_phi) expected_leak='32 byte(s) leaked in 2 allocation(s).' ;;
@@ -107,8 +116,13 @@ done
 # may report the ToString text (native leaks it too) but no allocation of the
 # record array's push helper. (A literal handed to a by-value parameter is
 # not released yet: neither side has the callee's borrow-or-move fact.)
+push_frame_status=0
 ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/direct_mir_record_array_literal_release-c.exe" \
-    >/dev/null 2>"$WORK_DIR/leaks.txt" || true
+    >/dev/null 2>"$WORK_DIR/leaks.txt" || push_frame_status=$?
+push_frame_leak="$(pgy_lsan_exact_summary "$WORK_DIR/leaks.txt")" ||
+    { cat "$WORK_DIR/leaks.txt" >&2; fail "invalid push-frame sanitizer report"; }
+[[ "$push_frame_status" == 0 || ( "$push_frame_status" -lt 124 && -n "$push_frame_leak" ) ]] ||
+    { cat "$WORK_DIR/leaks.txt" >&2; fail "push-frame execution failed without a valid leak report"; }
 if grep -q "pgy_scalar_logical_record_array_push_" "$WORK_DIR/leaks.txt"; then
     cat "$WORK_DIR/leaks.txt" >&2
     fail "a storage-free Array<struct> literal was not released"

@@ -148,37 +148,3 @@ func DirectMirScalarCfgIntentClauseAt(
     }
     return DirectMirScalarCfgIntentClause(true, DirectMirScalarCfgIntentExpressionGraph(row, nodes));
 }
-
-// A nested step's call: each written argument is a clause whose type is the
-// callee's formal type. `call` is the call node of the `on` row graph and
-// `arguments` its argument rows.
-func DirectMirScalarCfgIntentChildCallAt(
-    ref routines: MirProgramRoutineIndex, row: Int, arguments: Array<Int>,
-    ref bindings: MirIntentBindingProjection, ref signature: DirectMirRoutineSignatureFact,
-    ref callee: DirectMirRoutineSignatureFact, callable: Int,
-    ref records: DirectMirScalarProgramLogicalRecordFact
-) -> DirectMirScalarCfgIntentClause {
-    let rejected: DirectMirScalarCfgIntentClause =
-        DirectMirScalarCfgIntentClause(false, DirectMirScalarCfgIntentExpressionGraph(row, []));
-    let count: Int = ArrayLength(arguments);
-    if callable <= 0 || callee.param_count != count ||
-        ArrayLength(callee.parameters.type_names) != count { return rejected; }
-    let sequence: MirExpressionGraphSequence = DirectMirScalarCfgIntentExpressionAt(routines, row);
-    if !sequence.ok { return rejected; }
-    var nodes: Array<DirectMirScalarCfgIntentExpressionNode> = [];
-    var operands: Array<Int> = [];
-    var argument: Int = 0;
-    while argument < count {
-        let operand: Int = DirectMirScalarCfgIntentClauseAppend(
-            sequence, arguments[argument], bindings, signature, "", -1, records, nodes);
-        if operand < 0 || nodes[operand].type_name != callee.parameters.type_names[argument] {
-            return rejected;
-        }
-        ArrayPush(operands, operand);
-        argument = argument + 1;
-    }
-    ArrayPush(nodes, DirectMirScalarCfgIntentExpressionNode(
-        DirectMirScalarProgramExprDirectCall(), CompilerAbiLayoutBoolTypeName(),
-        -1, -1, -1, "", callable, operands));
-    return DirectMirScalarCfgIntentClause(true, DirectMirScalarCfgIntentExpressionGraph(row, nodes));
-}

@@ -651,6 +651,7 @@ src/self_hosted/compiler/direct_mir/direct_mir_nominal_declaration_abi_fact_owne
 src/self_hosted/compiler/direct_mir/direct_mir_routine_param_fact_owner.pgy | DirectMirRoutineParamFact | mir.execution_graph | projection
 src/self_hosted/compiler/direct_mir/direct_mir_routine_parameter_set_fact_owner.pgy | DirectMirRoutineParameterSetFact | mir.execution_graph | projection
 src/self_hosted/compiler/direct_mir/direct_mir_routine_signature_fact_owner.pgy | direct_mir_routine_signature_schema_owner.pgy | mir.generic_specialization | bridge
+src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_canonical_cleanup_edge_fact_owner.pgy | DirectMirCanonicalCleanupEdges | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_collection_operation_fact_owner.pgy | DirectMirScalarCfgCCollectionOperationEmission | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_current_backing_fact_owner.pgy | DirectMirCurrentBackingPlanFacts | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy | DirectMirScalarCfgGraphPlan | projection.direct_mir_scalar_cfg_graph_plan | projection
@@ -685,6 +686,14 @@ src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_landing_fa
 src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy | SemanticAstCollectionListElementReleaseFacts | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_owned_string_literal_ownership_fact_owner.pgy | SemanticAstOwnedStringLiteralTransferFacts | semantic.hashmap_collection_ownership | projection
 <!-- END sot-derived-fact-registry -->
+
+The canonical collection-cleanup edge carrier is a derived projection of
+`projection.direct_mir_scalar_cfg_graph_plan`: its routine fold accepts only
+already-admitted cleanup rows and rebases their exact SSA/storage/ABI
+coordinates. Its readiness and flow-state checks do not issue a second
+cleanup authority or infer an uncarried lifetime. C and LLVM consume the same
+plan; this classification does not close general collection-ownership or
+self-host coverage.
 
 The 2026-08-10 scalar-route diagnostic closure makes
 `DirectMirScalarProgramRouteAdmission` the single consumer-facing result of

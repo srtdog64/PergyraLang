@@ -1,0 +1,112 @@
+// Inherit a step contract only when each call has the same declaration
+// and receiver. Occurrence identity and argument order come from the graph.
+import "../semantic/ast_intent_call_fact_owner.pgy";
+import "../semantic/ast_intent_action_call_fact_owner.pgy";
+import "../semantic/ast_signature_fact_owner.pgy";
+import "../semantic/ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
+import "intent_participant_contract_owner.pgy";
+
+struct SelfDirIntentActionOccurrences {
+    ok: Bool;
+    diagnostic_message: String;
+    can_inherit: Bool;
+    has_method: Bool;
+    within_zone_name: String;
+}
+
+func SelfDirIntentActionOccurrenceError(message: String) -> SelfDirIntentActionOccurrences {
+    return SelfDirIntentActionOccurrences(false, message, false, false, "");
+}
+
+func SelfDirIntentOccurrenceAuthorityAlias(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    node: Int, index: Int, receiver: String, binding: String
+) -> String {
+    if binding == "self" { return receiver; }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, node, AstExpressionLaneAtom());
+    if !IsSome(root) { return ""; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(root));
+    if !call.ok || ArrayLength(call.argument_nodes) + 1 != signatures.param_counts[index] { return ""; }
+    let start: Int = signatures.param_starts[index] + 1;
+    let row: Int = SelfDirIntentParticipantIndex(signatures.param_names, start, ArrayLength(call.argument_nodes), binding);
+    if row < 0 { return ""; }
+    let argument: Int = call.argument_nodes[row - start];
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, argument);
+    let alias: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, argument);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() || !IsSome(alias) { return ""; }
+    return UnwrapOption(alias);
+}
+
+func SelfDirIntentActionOccurrencesFromGraph(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref contracts: SemanticAstActionContractFacts,
+    ref intents: SemanticAstIntentSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    intent_index: Int, ref nodes: Array<Int>, first: SemanticAstIntentMemberCallFact,
+    ref who_names: Array<String>, ref requires_names: Array<String>,
+    ref authorized_names: Array<String>, causes_name: String, allow_methods: Bool
+) -> SelfDirIntentActionOccurrences {
+    if !first.ok { return SelfDirIntentActionOccurrences(true, "", false, false, ""); }
+    var within_zone: String = Concat("", contracts.within_zone_names[first.signature_index]);
+    if first.is_action && ArrayLength(nodes) == 1 && ArrayLength(authorized_names) <= 1 {
+        return SelfDirIntentActionOccurrences(true, "", true, false, within_zone);
+    }
+    var can_inherit: Bool = true;
+    var has_method: Bool = false;
+    var covered: Bool = true;
+    var i: Int = 0;
+    while i < ArrayLength(nodes) {
+        var occurrence: SemanticAstIntentMemberCallFact = first;
+        if i > 0 {
+            occurrence = SemanticAstIntentMemberCallFromGraph(signatures, intents, surfaces, intent_index, nodes[i]);
+        }
+        if !occurrence.ok {
+            return SelfDirIntentActionOccurrenceError("self-host DIR intent requires exact subject actions or zone methods");
+        }
+        if !occurrence.is_action {
+            if !allow_methods {
+                return SelfDirIntentActionOccurrenceError("self-host DIR zone method requires an unbound step with explicit who and using");
+            }
+            can_inherit = false;
+            has_method = true;
+            i = i + 1;
+            continue;
+        }
+        let index: Int = occurrence.signature_index;
+        let receiver: String = occurrence.receiver_alias;
+        if receiver != first.receiver_alias || index != first.signature_index { can_inherit = false; }
+        if (ArrayLength(who_names) == 0 && receiver != first.receiver_alias) ||
+            (ArrayLength(who_names) > 0 && SelfDirIntentParticipantIndex(
+                who_names, 0, ArrayLength(who_names), receiver) < 0) {
+            return SelfDirIntentActionOccurrenceError("self-host DIR intent action receiver is missing from who");
+        }
+        let zone_name: String = Concat("", contracts.within_zone_names[index]);
+        if within_zone == "" { within_zone = zone_name; }
+        if zone_name != "" && zone_name != within_zone {
+            return SelfDirIntentActionOccurrenceError("self-host DIR intent action step zones disagree");
+        }
+        var item: Int = 0;
+        while item < contracts.authorized_by_counts[index] {
+            let binding: String = Concat("", contracts.authorized_by_names[contracts.authorized_by_starts[index] + item]);
+            let alias: String = SelfDirIntentOccurrenceAuthorityAlias(signatures, surfaces, nodes[i], index, receiver, binding);
+            if alias == "" || (binding != "self" && ArrayLength(authorized_names) == 0) ||
+                (ArrayLength(authorized_names) > 0 && SelfDirIntentParticipantIndex(
+                    authorized_names, 0, ArrayLength(authorized_names), alias) < 0) {
+                return SelfDirIntentActionOccurrenceError("self-host DIR intent action authority is unresolved");
+            }
+            if ArrayLength(authorized_names) == 0 { covered = false; }
+            item = item + 1;
+        }
+        item = 0;
+        while item < contracts.requires_counts[index] {
+            let name: String = Concat("", contracts.requires_names[contracts.requires_starts[index] + item]);
+            if SelfDirIntentParticipantIndex(requires_names, 0, ArrayLength(requires_names), name) < 0 { covered = false; }
+            item = item + 1;
+        }
+        if contracts.causes_names[index] != "" && contracts.causes_names[index] != causes_name { covered = false; }
+        i = i + 1;
+    }
+    if !can_inherit && !covered {
+        return SelfDirIntentActionOccurrenceError("self-host DIR distinct actions require explicit covering contracts");
+    }
+    return SelfDirIntentActionOccurrences(true, "", can_inherit, has_method, within_zone);
+}

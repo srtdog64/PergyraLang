@@ -245,19 +245,27 @@ func SelfMirIntentRoutineBuild(
             );
         }
         if !build.ok { return build; }
+        let on_start: Int = intents.steps.on_starts[step_row];
+        let on_count: Int = intents.steps.on_counts[step_row];
+        if on_start < 0 || on_count < 1 ||
+            on_start > ArrayLength(intents.steps.on_node_ids) - on_count ||
+            intents.steps.on_node_ids[on_start] != intents.steps.target_expression_node_ids[step_row] ||
+            ((on_count > 1 || intents.steps.target_kinds[step_row] == "method") &&
+                (intents.result_modes[intent_index] != "legacy_bool" ||
+                (intents.steps.target_kinds[step_row] != "action" &&
+                 intents.steps.target_kinds[step_row] != "method") ||
+                intents.steps.outcome_node_ids[step_row] >= 0 || intents.steps.child_success_required[step_row])) {
+            return SelfMirRoutineBuildError(build, "MIR intent on range is invalid");
+        }
         // Typed evaluations belong exclusively to their execution blocks.
         // The entry block retains placement/check carriers, not an on fallback.
         if intents.result_modes[intent_index] == "typed_enum" {
             step_i = step_i + 1;
             continue;
         }
-        let target_expression_node_id: Int =
-            intents.steps.target_expression_node_ids[step_row];
         let outcome_name: String = intents.steps.outcome_names[step_row];
-        let outcome_type_name: String =
-            intents.steps.outcome_type_names[step_row];
-        let target_declaration_node_id: Int =
-            intents.steps.target_declaration_node_ids[step_row];
+        let outcome_type_name: String = intents.steps.outcome_type_names[step_row];
+        let target_declaration_node_id: Int = intents.steps.target_declaration_node_ids[step_row];
         if intents.steps.outcome_node_ids[step_row] >= 0 {
             if outcome_name == "" || outcome_type_name == "" ||
                 outcome_type_name == "Unknown" || outcome_type_name == "Void" ||
@@ -273,16 +281,19 @@ func SelfMirIntentRoutineBuild(
                 outcome_type_name, SelfMirNoUses()
             );
         } else if outcome_name != "" || outcome_type_name != "" {
-            return SelfMirRoutineBuildError(
-                build, "MIR intent outcome binding is invalid"
-            );
+            return SelfMirRoutineBuildError(build, "MIR intent outcome binding is invalid");
         }
         var phase: String = "on";
         if intents.steps.child_success_required[step_row] { phase = SelfMirIntentChildVerdictPhase(); }
-        build = SelfMirIntentAppendPhaseCarrier(
-            build, input, target_expression_node_id, phase, step_name,
-            outcome_name, outcome_type_name
-        );
+        var on_i: Int = 0;
+        while on_i < on_count {
+            build = SelfMirIntentAppendPhaseCarrier(
+                build, input, intents.steps.on_node_ids[on_start + on_i], phase,
+                step_name, outcome_name, outcome_type_name
+            );
+            if !build.ok { return build; }
+            on_i = on_i + 1;
+        }
         var compensate_i: Int = 0;
         while compensate_i < intents.steps.compensate_counts[step_row] {
             let compensate_row: Int =

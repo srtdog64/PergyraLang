@@ -1,11 +1,12 @@
 // One admitted intent phase plan derived from native-compatible MIR carriers.
 // This owner validates phase vocabulary, exact step attachment, scalar shape,
-// expression-graph presence, singleton cardinality, and ordered compensation.
+// expression-graph presence, ordered evaluations and compensation.
 // It never reads source or AST text.
 import "routine_fact_index_owner.pgy";
 import "intent_routine_carrier_projection_schema_owner.pgy";
 import "intent_expression_carrier_contract_owner.pgy";
 import "../mir/intent_phase_contract_owner.pgy";
+import "intent_phase_action_owner.pgy";
 struct MirIntentPhaseProjection {
     ok: Bool;
     diagnostic_message: String;
@@ -31,6 +32,7 @@ struct MirIntentPhaseProjection {
     compensate_texts: Array<String>;
     compensate_rows: Array<Int>;
     on_phases: Array<String>;
+    on_actions: Array<MirIntentStepEvaluations>;
 }
 func MirIntentPhaseProjectionError(projection: MirIntentPhaseProjection, message: String
 ) -> MirIntentPhaseProjection {
@@ -44,10 +46,12 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
     ref carriers: MirIntentRoutineCarrierProjection) -> MirIntentPhaseProjection {
     let strings: Array<String> = [];
     let ints: Array<Int> = [];
+    let empty: Array<MirIntentStepEvaluations> = [];
+    var on_actions: Array<MirIntentStepEvaluations> = [];
     let projection: MirIntentPhaseProjection = MirIntentPhaseProjection(
         true, "", "", -1, strings, strings, strings, ints, strings, ints,
         strings, ints, strings, ints, strings, ints, strings, ints, ints,
-        ints, ints, strings, ints, strings);
+        ints, ints, strings, ints, strings, empty);
     var on_texts: Array<String> = [];
     var on_results: Array<String> = [];
     var on_type_names: Array<String> = [];
@@ -138,11 +142,6 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
     while step_i < ArrayLength(step_names) {
         ArrayPush(compensate_starts, ArrayLength(compensate_texts));
         var compensate_count: Int = 0;
-        var on_text: String = "";
-        var on_result: String = "";
-        var on_type_name: String = "";
-        var on_row: Int = -1;
-        var on_phase: String = "";
         var guard_text: String = "";
         var guard_row: Int = -1;
         var expect_text: String = "";
@@ -163,17 +162,7 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
                 // owned String arrays before the last phase comparison, so
                 // retain one independent scalar snapshot for this row.
                 let phase: String = Concat("", carriers.carrier_arg0s[row]);
-                if name == "IntentEval" && (phase == "on" || phase == SelfMirIntentChildVerdictPhase()) {
-                    if on_row >= 0 {
-                        return MirIntentPhaseProjectionError(
-                            projection, "MIR intent on phase cardinality is invalid");
-                    }
-                    on_text = Concat("", carriers.carrier_expr0s[row]);
-                    on_result = Concat("", carriers.carrier_results[row]);
-                    on_type_name = Concat("", carriers.carrier_abi_type_names[row]);
-                    on_row = carriers.carrier_rows[row];
-                    on_phase = Concat("", phase);
-                } else if name == "IntentCheck" && phase == "guard" {
+                if name == "IntentCheck" && phase == "guard" {
                     if guard_row >= 0 {
                         return MirIntentPhaseProjectionError(
                             projection, "MIR intent guard phase cardinality is invalid");
@@ -227,7 +216,9 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
             }
             row = row + 1;
         }
-        if on_row < 0 {
+        let evaluations: MirIntentStepEvaluations = MirIntentStepEvaluationsFromCarriers(
+            routines, routine_row, carriers, step_names[step_i], typed_execution);
+        if !evaluations.valid {
             return MirIntentPhaseProjectionError(
                 projection, "MIR intent on phase cardinality is invalid"
             );
@@ -238,11 +229,12 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
             return MirIntentPhaseProjectionError(projection,
                 "MIR intent invariant pre/post graphs do not share one expression");
         }
-        ArrayPushOwnedString(on_texts, on_text);
-        ArrayPushOwnedString(on_results, on_result);
-        ArrayPushOwnedString(on_type_names, on_type_name);
-        ArrayPush(on_rows, on_row);
-        ArrayPushOwnedString(on_phases, on_phase);
+        ArrayPushOwnedString(on_texts, Concat("", evaluations.texts[0]));
+        ArrayPushOwnedString(on_results, Concat("", evaluations.result));
+        ArrayPushOwnedString(on_type_names, Concat("", evaluations.type_name));
+        ArrayPush(on_rows, evaluations.rows[0]);
+        ArrayPushOwnedString(on_phases, Concat("", evaluations.phase));
+        ArrayPush(on_actions, evaluations);
         ArrayPushOwnedString(guard_texts, guard_text);
         ArrayPush(guard_rows, guard_row);
         ArrayPushOwnedString(expect_texts, expect_text);
@@ -262,6 +254,6 @@ func MirIntentPhaseProjectionFromCarriers(ref routines: MirProgramRoutineIndex,
         guard_texts, guard_rows, expect_texts, expect_rows,
         post_texts, post_rows, pre_texts, pre_rows, invariant_texts,
         invariant_pre_rows, invariant_post_rows, compensate_starts, compensate_counts,
-        compensate_texts, compensate_rows, on_phases
+        compensate_texts, compensate_rows, on_phases, on_actions
     );
 }

@@ -6,6 +6,10 @@ import "ast_expression/ast_expression_graph_call_view_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_expression/ast_expression_surface_fact_owner.pgy";
 import "ast_intent_signature_fact_owner.pgy";
+import "ast_intent_action_call_fact_owner.pgy";
+import "callable_resolution_owner.pgy";
+import "ast_expression/ast_expression_graph_member_view_owner.pgy";
+import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 
 struct SemanticAstIntentCallFact {
     ok: Bool;
@@ -75,4 +79,65 @@ func SemanticAstIntentCallFromGraph(
         true, found, facts.intent_node_ids[found], name,
         facts.return_type_names[found], actual_count
     );
+}
+
+struct SemanticAstIntentMemberCallFact {
+    ok: Bool;
+    is_action: Bool;
+    receiver_alias: String;
+    member_name: String;
+    signature_index: Int;
+}
+
+// Resolve each member from its declaration identity. A Zone receiver is
+// independent of both the placed Zone and the step's Subject participants.
+func SemanticAstIntentMemberCallFromGraph(
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref intents: SemanticAstIntentSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    intent_index: Int, node_id: Int
+) -> SemanticAstIntentMemberCallFact {
+    let invalid: SemanticAstIntentMemberCallFact = SemanticAstIntentMemberCallFact(false, false, "", "", -1);
+    if !signatures.ok || !surfaces.ok || !intents.ok || intents.artifact_node_count != surfaces.artifact_node_count {
+        return invalid;
+    }
+    let root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, node_id, AstExpressionLaneAtom());
+    if !IsSome(root) { return invalid; }
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, UnwrapOption(root));
+    if !call.ok || ArrayLength(call.generic_actual_type_names) != 0 { return invalid; }
+    let target: Option<Int> = SemanticExpressionGraphCallTargetKind(surfaces.expression_graph, call.call_node);
+    if !IsSome(target) || UnwrapOption(target) != SemanticCallTargetMember() { return invalid; }
+    let access: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, call.callee_node);
+    if !access.ok { return invalid; }
+    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, access.receiver_node);
+    if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeLeaf() { return invalid; }
+    let receiver: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, access.receiver_node);
+    let member: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, access.member_node);
+    if !IsSome(receiver) || !IsSome(member) { return invalid; }
+    let syntax_id: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph, call.call_node);
+    if !IsSome(syntax_id) || UnwrapOption(syntax_id) <= 0 { return invalid; }
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, UnwrapOption(syntax_id));
+    if !IsSome(signature) { return invalid; }
+    let index: Int = UnwrapOption(signature);
+    let participant: Int = SemanticAstIntentReceiverParticipantIndex(intents, intent_index, UnwrapOption(receiver));
+    let name: Option<String> = SemanticExpressionGraphCallTargetName(surfaces.expression_graph, call.call_node);
+    if participant < 0 || signatures.owner_names[index] != intents.param_types[participant] ||
+        signatures.names[index] != UnwrapOption(member) ||
+        signatures.param_counts[index] != ArrayLength(call.argument_nodes) + 1 ||
+        !IsSome(name) || !SemanticCallableCanonicalDeclaredNameEquals(
+            signatures.owner_names[index], signatures.names[index], UnwrapOption(name)) { return invalid; }
+    let is_action: Bool = signatures.action_contracts.is_actions[index];
+    if !SemanticAstIntentMemberDeclarationReady(signatures, index, is_action) { return invalid; }
+    return SemanticAstIntentMemberCallFact(true, is_action, UnwrapOption(receiver), UnwrapOption(member), index);
+}
+
+func SemanticAstIntentMemberDeclarationReady(
+    ref signatures: SemanticAstFunctionSignatureFacts, index: Int, is_action: Bool
+) -> Bool {
+    if index < 0 || index >= SemanticAstFunctionSignatureCount(signatures) ||
+        signatures.action_contracts.is_actions[index] != is_action ||
+        signatures.receiver_source_param_offsets[index] != 1 { return false; }
+    let subkind: Int = signatures.action_contracts.owner_nominal_subkinds[index];
+    if is_action { return subkind == TypedAstNominalSubkindSubject(); }
+    return subkind == TypedAstNominalSubkindZone();
 }

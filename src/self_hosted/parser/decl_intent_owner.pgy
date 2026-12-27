@@ -242,26 +242,23 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             var s_where: String = "";
             var s_using: String = "";
             var s_who: String = "";
-            var s_on: String = "";
+            var s_ons: Array<String> = [];
             var s_outcome: String = "";
             var s_success_pattern: String = "";
             var s_failure_pattern: String = "";
-            var s_on_seen: Bool = false;
             var s_guard: String = "";
-            var s_guard_seen: Bool = false;
+            var single_clauses: Array<String> = [];
             var s_pre: String = "";
             var s_invariant: String = "";
             var s_expect: String = "";
-            var s_expect_seen: Bool = false;
             var s_requires: String = "";
             var s_auth: String = "";
             var s_causes: String = "";
             var s_transfer: String = "";
             var s_compensates: Array<String> = [];
             var s_post: String = "";
-            var s_post_seen: Bool = false;
             var s_intent: String = "";
-            var s_on_fact: ParserExpressionFact = ParserExpressionInvalid();
+            var s_on_graphs: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
             var s_guard_fact: ParserExpressionFact = ParserExpressionInvalid();
             var s_pre_fact: ParserExpressionFact = ParserExpressionInvalid();
             var s_invariant_fact: ParserExpressionFact = ParserExpressionInvalid();
@@ -289,6 +286,30 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 // check (docs/173 INT-2); without that check here, accepting it would be a gap.
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordIrreversible) {
                     ParseRefuse(location_context, clause_start, "surface_not_covered", "surface", "intent step irreversible clause", "construct", "intent_step");
+                }
+                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordAuthorized) {
+                    let peek_by: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+                    if MatchLanguageWordWithin(content, n, peek_by, LanguageWordId.WordBy) {
+                        i = LanguageWordEnd(peek_by, LanguageWordId.WordBy);
+                        clause = "authorized by";
+                    }
+                }
+                // Count explicit clauses before any value can replace an earlier one.
+                // on and compensate have their own occurrence and binding rules.
+                if !MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) &&
+                    !MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordCompensate) {
+                    var key: String = clause;
+                    if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordMove) {
+                        key = LanguageWordSpelling(LanguageWordId.WordTransfer);
+                    }
+                    var prior: Int = 0;
+                    while prior < ArrayLength(single_clauses) {
+                        if single_clauses[prior] == key {
+                            ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
+                        }
+                        prior = prior + 1;
+                    }
+                    ArrayPush(single_clauses, Concat("", key));
                 }
                 var is_transfer: Bool = false;
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordMove) {
@@ -320,10 +341,6 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     if intent_return_type == "" {
                         ParseRefuse(location_context, clause_start, "intent_shape_invalid", "rule", "a step of an untyped intent declares no outcome patterns", "construct", "intent_step");
                     }
-                    if (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordSuccess) && s_success_pattern != "") ||
-                        (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordFailure) && s_failure_pattern != "") {
-                        ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
-                    }
                     i = ParseExpectInWithin(location_context, content, n, i, ":", "intent_step_outcome");
                     ArraySet(cursor_out, 0, i);
                     let pattern: ParserIntentVariantBinding = ParseIntentVariantBinding(location_context, content, i, cursor_out);
@@ -335,38 +352,23 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     }
                     continue;
                 }
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordAuthorized) {
-                    let peek_by: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    if MatchLanguageWordWithin(content, n, peek_by, LanguageWordId.WordBy) {
-                        i = LanguageWordEnd(peek_by, LanguageWordId.WordBy);
-                        clause = "authorized by";
-                    }
-                }
-                var repeated: Bool = (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPre) && s_pre != "") || (MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordInvariant) && s_invariant != "");
-                let who_clause: Bool = MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho);
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordGuard) { repeated = s_guard_seen; s_guard_seen = true; }
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPost) { repeated = s_post_seen; s_post_seen = true; }
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordExpect) { repeated = s_expect_seen; s_expect_seen = true; }
-                if repeated || (who_clause && s_who != "") {
-                    ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", clause, "construct", "intent_step");
-                }
-                if who_clause {
-                    let participants: ParserIntentDefaultClause = ParserIntentWhoListFromSource(location_context, content, n, i);
-                    s_who = participants.who_names;
+                if clause == "authorized by" || MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordWho) {
+                    var list_kind: String = "intent_who";
+                    if clause == "authorized by" { list_kind = "intent_authorized_by"; }
+                    let participants: ParserIntentDefaultClause = ParserIntentParticipantListFromSource(location_context, content, n, i, list_kind);
+                    if clause == "authorized by" { s_auth = participants.who_names; } else { s_who = participants.who_names; }
                     i = participants.next;
                     continue;
                 }
                 if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) {
                     let on_head: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                     let binds_outcome: Bool = !ParserByteIsWithin(content, n, on_head, ":");
-                    // Native binds one outcome but keeps every `on:` expression; this parser carries one.
-                    if s_on_seen && binds_outcome && s_outcome != "" {
+                    if binds_outcome && s_outcome != "" {
                         ParseRefuse(location_context, clause_start, "declaration_clause_duplicate", "clause", "on outcome binding", "construct", "intent_step");
                     }
-                    if s_on_seen {
-                        ParseRefuse(location_context, clause_start, "surface_not_covered", "surface", "repeated intent step on clause", "construct", "intent_step");
+                    if ArrayLength(s_ons) > 0 && (binds_outcome || s_outcome != "") {
+                        ParseRefuse(location_context, clause_start, "intent_shape_invalid", "rule", "an outcome binding requires exactly one on call", "construct", "intent_step");
                     }
-                    s_on_seen = true;
                     if binds_outcome {
                         if on_head >= n || !SourceByteIsAlpha(SourceByteAt(content, n, n, on_head)) {
                             ParseRefuse(location_context, on_head, "expected_token", "expected", "outcome binding or :", "construct", "intent_step_on");
@@ -391,7 +393,10 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     ArraySet(cursor_out, 0, i);
                     let val_fact: ParserExpressionFact = ParseExprFactIn(location_context, content, n, i, cursor_out);
                     val = val_fact.text;
-                    if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) { s_on_fact = val_fact; }
+                    if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) {
+                        s_on_graphs = ParserExpressionGraphsAppend(s_on_graphs,
+                            TypedAstKindIntentStepOnTag(), AstExpressionLaneAtom(), val_fact);
+                    }
                     if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordGuard) { s_guard_fact = val_fact; }
                     if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPre) { s_pre_fact = val_fact; }
                     if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordInvariant) { s_invariant_fact = val_fact; }
@@ -410,7 +415,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordUsing) {
                     s_using = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordOn) {
-                    s_on = val;
+                    ArrayPush(s_ons, Concat("", val));
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordGuard) {
                     s_guard = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordPre) {
@@ -421,8 +426,6 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                     s_expect = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordRequires) {
                     s_requires = val;
-                } else if clause == "authorized by" {
-                    s_auth = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordCauses) {
                     s_causes = val;
                 } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordCompensate) {
@@ -473,8 +476,10 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             if StringLength(s_outcome) > 0 {
                 step_out = AppendLine(step_out, Concat("      Outcome: ", s_outcome));
             }
-            if StringLength(s_on) > 0 {
-                step_out = AppendLine(step_out, Concat("      On: ", s_on));
+            var on_i: Int = 0;
+            while on_i < ArrayLength(s_ons) {
+                step_out = AppendLine(step_out, Concat("      On: ", s_ons[on_i]));
+                on_i = on_i + 1;
             }
             if StringLength(s_success_pattern) > 0 {
                 step_out = AppendLine(step_out, Concat("      IntentStepSuccess: ", s_success_pattern));
@@ -514,10 +519,7 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             if defaults.provenance_text != "" {
                 step_out = AppendLine(step_out, Concat("      ContractProvenance: ", defaults.provenance_text));
             }
-            if StringLength(s_on) > 0 {
-                ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepOnTag(),
-                    AstExpressionLaneAtom(), s_on_fact);
-            }
+            ParserExpressionGraphsAppendRowsInto(intent_expression_graphs, s_on_graphs);
             if StringLength(s_intent) > 0 {
                 ParserExpressionGraphsAppendInto(
                     intent_expression_graphs, TypedAstKindIntentStepIntentTag(), AstExpressionLaneAtom(), s_intent_fact

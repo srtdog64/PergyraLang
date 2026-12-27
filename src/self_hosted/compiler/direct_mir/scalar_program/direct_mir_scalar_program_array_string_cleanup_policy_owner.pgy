@@ -255,8 +255,15 @@ func DirectMirScalarProgramArrayStringExitRule(
         Die(Concat("direct MIR Array<String> constructor input has no hand-off fact: routine=",
             Concat(ToString(routine), Concat(" local=", ToString(local_row)))));
     }
-    if (mode > 0 || by_exit) && DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, transfer_operation, -1, false) {
-        return skip;
+    if mode > 0 || by_exit {
+        var storage_shared: Bool = true;
+        if mode == 6 && state == DirectMirCollectionOwnershipStateOwned() &&
+            !by_exit && transfer_operation < 0 {
+            storage_shared = DirectMirScalarProgramLocalArrayStorageSharedAtFinalExit(plan, routine, local_row, preserving);
+        } else {
+            storage_shared = DirectMirScalarProgramLocalArrayStorageShared(plan, routine, local_row, preserving, transfer_operation, -1, false);
+        }
+        if storage_shared { return skip; }
     }
     if by_exit { return DirectMirLocalArrayExitRule(local_row, 0, transition, -1); }
     if state == DirectMirCollectionOwnershipStateBorrowed() && transfer_operation < 0 &&

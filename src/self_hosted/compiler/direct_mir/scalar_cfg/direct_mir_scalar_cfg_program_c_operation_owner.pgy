@@ -30,7 +30,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
         kind == DirectMirScalarCfgOpIntentFailed() {
         return DirectMirScalarCfgIntentCCompletion(plan, operation);
     }
-    if kind == DirectMirScalarCfgOpIntentStep() || kind == DirectMirScalarCfgOpIntentCompensate() {
+    if DirectMirScalarCfgIntentPlacedOperation(kind) || DirectMirScalarCfgIntentSlotOperation(kind) {
         return DirectMirScalarCfgIntentCStep(plan, routine, operation, runtime, array_string_projection, target);
     }
     if kind == DirectMirScalarCfgOpIntentChildStep() {

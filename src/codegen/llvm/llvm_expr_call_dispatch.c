@@ -2,6 +2,8 @@
 #include "llvm_string_result.h"
 #include "../../compiler/mir/mir_string_result.h"
 #include "llvm_expr_call_dispatch.h"
+#include "../codegen_subject_argument_policy.h"
+#include "llvm_inventory_internal.h"
 #include "llvm_expr_call_builtin_families.h"
 #include "llvm_expr_array_calls.h"
 #include "llvm_expr_clone_value.h"
@@ -215,6 +217,7 @@ emit_declared_callable:;
             for (size_t i = 0; i < argc; i++) {
                 const char *type_name = NULL;
                 bool participant_binding = false;
+                bool fresh_subject = false;
                 bool pointer_self = false;
                 ASTNode *arg_node = ast_call_argument(node, i);
 
@@ -310,7 +313,12 @@ emit_declared_callable:;
                     } else if (arg_node != NULL && arg_node->type == AST_MEMBER_ACCESS) {
                         args[i] = llvm_emit_member_lvalue_ptr(arg_node, ctx, NULL);
                     }
-                    if (args[i] == NULL
+                    /* Constructors have no existing address. A call through
+                     * a value binding must never manufacture one by copying. */
+                    fresh_subject = args[i] == NULL && type_name != NULL
+                        && pgy_codegen_is_subject_constructor(
+                            llvm_active_mir_identity(ctx), arg_node);
+                    if (args[i] == NULL && !fresh_subject
                         && !llvm_intent_call_arg_can_take_subject_address(
                             arg_node)) {
                         llvm_set_error_at_with_hints(ctx, arg_node,
@@ -338,7 +346,10 @@ emit_declared_callable:;
                         goto cleanup;
                     }
                     args[i] = llvm_emit_expression(arg_node, ctx);
-                    if (!participant_binding && type_name != NULL) {
+                    if (fresh_subject) {
+                        args[i] = llvm_materialize_call_argument(ctx, args[i],
+                            pergyra_type_to_llvm(ctx, type_name));
+                    } else if (!participant_binding && type_name != NULL) {
                         LLVMTypeRef parameter_type = pergyra_type_to_llvm(ctx,
                             type_name);
                         args[i] = llvm_mir_coerce_value_for_store(ctx, args[i],

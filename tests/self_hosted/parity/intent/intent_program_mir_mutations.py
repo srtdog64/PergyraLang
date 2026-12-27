@@ -1,6 +1,6 @@
 """Refusal-only mutations of admitted Intent program MIR.
 
-usage: intent_program_mir_mutations.py legacy|composite|nested SOURCE OUTPUT_DIR
+usage: intent_program_mir_mutations.py legacy|composite|nested|guard|schedule|fresh SOURCE OUTPUT_DIR
 
 Each mutation leaves MIR that no backend may emit. The shell gate asserts a
 controlled failure without an artifact; no mutated program is run. Removing a
@@ -269,4 +269,94 @@ def nested():
         write(name, mutation)
 
 
-{"legacy": legacy, "composite": composite, "nested": nested}[family]()
+def guard():
+    def check(document, phase):
+        rows = [row for row in intent_rows(document) if row.get("name") == "IntentCheck"
+                and row.get("arg0") == phase and row.get("arg1") == "toast"]
+        if len(rows) != 1:
+            raise SystemExit(f"expected one toast {phase} check")
+        return rows[0]
+
+    def wrong_type(document):
+        # Keep the text mirror and change only the executable comparison.
+        nodes = check(document, "guard")["expr0_graph"]["nodes"]
+        next(node for node in nodes if node["kind"] == "greater")["kind"] = "add"
+
+    def premature_outcome(document):
+        # A valid Bool result in expect is still out of scope for guard.
+        outcome = check(document, "expect")
+        check(document, "guard").update(expr0=outcome["expr0"], expr0_graph=outcome["expr0_graph"])
+
+    write("guard-current-outcome", premature_outcome)
+    write("guard-non-bool", wrong_type)
+    write("duplicate-guard", lambda document: check(document, "expect").update(arg0="guard"))
+
+
+def fresh():
+    def actuals(document):
+        main = next(r for r in document["routines"] if r["name"] == "Main")
+        call = next(i for b in main["blocks"] for i in b["instructions"]
+                    if (i.get("expr0") or "").startswith("Log(Assemble("))
+        nodes = call["expr0_graph"]["nodes"]
+        return [n for n in nodes if n["kind"] == "call_argument" and
+                n["text"].startswith("Assemble(") and nodes[n["right"]]["text"].startswith("Scout(")]
+
+    def share_storage(document):
+        first, second = actuals(document)
+        if first["right"] == second["right"]:
+            raise SystemExit("fresh participants lost distinct storage")
+        second["right"] = first["right"]
+
+    write("shared-fresh-argument", share_storage)
+
+
+def schedule():
+    def phase(document, name, step):
+        return [r for r in intent_rows(document) if r.get("name") == name
+                and r.get("arg1") == step and (name != "IntentEval" or r["arg0"] == "on")]
+
+    def actions(document):
+        return phase(document, "IntentEval", "start")
+
+    def participants(document):
+        return phase(document, "IntentWho", "start")
+
+    def target(row):
+        return next(n for n in row["expr0_graph"]["nodes"] if n.get("call_target_syntax_id", 0) > 0)
+
+    if [r["arg0"] for r in participants(baseline)] != ["ally", "extra", "lead"]:
+        raise SystemExit("participant order changed")
+    if [target(r)["call_target_name"] for r in actions(baseline)] != [
+            "Runner_Mark", "Runner_Mark", "Runner_Finish"]:
+        raise SystemExit("repeated call identities drifted")
+
+    def reversed_ids(document):
+        a, b, _ = actions(document)
+        a["id"], b["id"] = b["id"], a["id"]
+
+    def wrong_target(document):
+        _, second, third = actions(document)
+        target(second)["call_target_syntax_id"] = target(third)["call_target_syntax_id"]
+
+    def authorities(document):
+        return phase(document, "IntentAuthorizedBy", "start")
+
+    def role(document):
+        return next(d for d in document["decls"] if d.get("kind") == "role" and d["name"] == "RunnerLicense")
+
+    if [r["arg0"] for r in authorities(baseline)] != ["lead", "ally"] or role(baseline)["for_type"] != "Runner":
+        raise SystemExit("authority or role identity changed")
+
+    write("role-on-zone", lambda d: role(d).update(for_type="Course"))
+    write("duplicate-authority", lambda d: authorities(d)[1].update(arg0="lead"))
+    write("unlicensed-slot", lambda d: authorities(d)[1].update(arg0="extra"))
+    write("duplicate-who", lambda d: participants(d)[1].update(arg0="ally"))
+    write("zone-in-who", lambda d: participants(d)[0].update(arg0="course"))
+    write("crossed-step", lambda d: actions(d)[1].update(slot_anchor="finish"))
+    write("duplicate-action-id", lambda d: actions(d)[1].update(id=actions(d)[0]["id"]))
+    write("reordered-action-ids", reversed_ids)
+    write("crossed-action-target", wrong_target)
+
+
+{"legacy": legacy, "composite": composite, "nested": nested,
+ "guard": guard, "schedule": schedule, "fresh": fresh}[family]()

@@ -1,0 +1,232 @@
+// A bounded terminal Array<String> retirement exception. The Slice is a
+// non-owning local view of one current backing; only checked copied/measured
+// text reads are allowed. No authority for transfers or earlier replacements.
+import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../direct_mir_expression_graph_routine_owner.pgy";
+import "../direct_mir_array_storage_release_path_owner.pgy";
+import "../direct_mir_storage_binding_use_owner.pgy";
+import "direct_mir_scalar_program_slice_expression_readiness_owner.pgy";
+import "direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
+import "direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
+import "direct_mir_scalar_program_array_mutation_kind_owner.pgy";
+import "direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_string_core_expression_kind_owner.pgy";
+import "../../../mir/local_ref_identity_owner.pgy";
+
+func DirectMirClosedSliceReadEnds(ref expressions: DirectMirScalarProgramExpressionSet,
+    graph: Int, leaf: Int) -> Bool {
+    var ordinal: Int = -1;
+    let read: Int = DirectMirExpressionSingleConsumer(expressions, graph, leaf, ordinal);
+    if read < 0 || ordinal != 0 ||
+        expressions.node_kinds[read] != DirectMirScalarProgramExprSliceStringIndex() { return false; }
+    let ready: Option<Bool> = DirectMirScalarProgramSliceExpressionNodeReady(expressions, read);
+    if !IsSome(ready) || !UnwrapOption(ready) { return false; }
+    let reader: Int = DirectMirExpressionSingleConsumer(expressions, graph, read, ordinal);
+    if reader < 0 || !DirectMirStringLoanEndsAt(expressions, reader, ordinal) { return false; }
+    let kind: Int = expressions.node_kinds[reader];
+    let ty: String = expressions.node_types[reader];
+    // A deliberately small independent-copy/observation family. In
+    // particular ToString(String) is not a copy, and no arbitrary call,
+    // store, return or alias is an owner grant.
+    return (kind == DirectMirScalarProgramExprConcatString() &&
+            DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind) && ty == CompilerAbiLayoutStringTypeName()) ||
+        (kind == DirectMirScalarProgramExprStringLength() && ty == CompilerAbiLayoutIntTypeName()) ||
+        ((kind == DirectMirScalarProgramExprEqualString() || kind == DirectMirScalarProgramExprNotEqualString()) &&
+            ty == CompilerAbiLayoutBoolTypeName());
+}
+
+func DirectMirClosedSliceLocalDefinition(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    let result: Int = plan.operation_result_values[operation];
+    if result < 0 || result >= ArrayLength(plan.value_local_rows) { return -1; }
+    return plan.value_local_rows[result];
+}
+
+func DirectMirClosedSliceExactView(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, local_row: Int) -> Bool {
+    return local_row >= 0 && local_row < ArrayLength(plan.local_types) &&
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) == routine &&
+        plan.local_types[local_row] == CompilerAbiLayoutSliceStringTypeName() &&
+        plan.local_ref_kinds[local_row] == DirectMirScalarCfgLocalRefValue() &&
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row],
+            plan.routines.source_syntax_ids[routine]) < 0;
+}
+
+func DirectMirClosedSliceValueNames(ref plan: DirectMirScalarCfgGraphPlan, value: Int, row: Int) -> Bool {
+    return value >= 0 && (value >= ArrayLength(plan.value_local_rows) || plan.value_local_rows[value] == row);
+}
+
+// Return the one Slice root whose receiver may be excluded from the final
+// exit's sharing scan. A negative result preserves the old refusal.
+func DirectMirClosedSliceLoanForFinalExit(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, array: Int) -> Int {
+    if !plan.valid || routine < 0 || routine >= ArrayLength(plan.routines.roles) || array < 0 || array >= ArrayLength(plan.local_types) ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, array) != routine ||
+        plan.local_types[array] != CompilerAbiLayoutArrayStringTypeName() ||
+        plan.local_ref_kinds[array] != DirectMirScalarCfgLocalRefValue() { return -1; }
+    let transition: Int = DirectMirScalarProgramCollectionOwnershipTransitionRow(plan.program.collection_ownership, routine, array);
+    if transition < 0 || plan.program.collection_ownership.terminal_states[transition] != DirectMirCollectionOwnershipStateOwned() ||
+        plan.program.collection_ownership.handed_off[transition] != 0 { return -1; }
+    let start: Int = plan.routines.operation_starts[routine];
+    let end: Int = start + plan.routines.operation_counts[routine];
+    var birth: Int = -1;
+    var slice_op: Int = -1;
+    var slice_node: Int = -1;
+    var slice_graph: Int = -1;
+    var slice_receiver: Int = -1;
+    var view: Int = -1;
+    var operation: Int = start;
+    while operation < end {
+        let local_row: Int = DirectMirClosedSliceLocalDefinition(plan, operation);
+        let kind: Int = plan.operation_kinds[operation];
+        if local_row == array {
+            if birth >= 0 || kind != DirectMirScalarCfgOpExpressionDefinition() { return -1; }
+            let birth_graph: Int = plan.program.operation_expression_rows[operation];
+            if birth_graph < 0 { return -1; }
+            let birth_root: Int = plan.program.expressions.graph_roots[birth_graph];
+            let birth_args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, birth_root);
+            if plan.program.expressions.node_kinds[birth_root] != DirectMirScalarProgramExprArrayStringLiteral() ||
+                plan.program.expressions.node_types[birth_root] != CompilerAbiLayoutArrayStringTypeName() ||
+                !birth_args.valid || birth_args.count != 0 { return -1; }
+            birth = operation;
+        }
+        let graph: Int = plan.program.operation_expression_rows[operation];
+        if graph >= 0 {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprArraySlice() {
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+                if !args.valid || args.count != 3 { return -1; }
+                let receiver: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0);
+                if receiver < 0 || receiver >= root { return -1; }
+                if plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprLocal() &&
+                    plan.program.expressions.node_local_rows[receiver] == array {
+                    let ready: Option<Bool> = DirectMirScalarProgramSliceExpressionNodeReady(plan.program.expressions, root);
+                    if slice_op >= 0 || kind != DirectMirScalarCfgOpExpressionDefinition() ||
+                        plan.program.operation_secondary_expression_rows[operation] >= 0 ||
+                        !IsSome(ready) || !UnwrapOption(ready) ||
+                        !DirectMirClosedSliceExactView(plan, routine, local_row) { return -1; }
+                    slice_op = operation; slice_node = root; slice_graph = graph; slice_receiver = receiver; view = local_row;
+                }
+            }
+        }
+        operation = operation + 1;
+    }
+    if birth < 0 || slice_op <= birth || view < 0 || slice_graph < 0 { return -1; }
+    // The exact graph occurrence is consumed only by this definition. A
+    // reused condition/return/other operation cannot inherit its exception.
+    var uses: Int = 0;
+    var site: Int = 0;
+    while site < ArrayLength(plan.operation_kinds) {
+        if plan.program.operation_expression_rows[site] == slice_graph {
+            if site != slice_op { return -1; }
+            uses = uses + 1;
+        }
+        if plan.program.operation_secondary_expression_rows[site] == slice_graph { return -1; }
+        site = site + 1;
+    }
+    site = 0;
+    while site < ArrayLength(plan.block_operation_starts) {
+        if plan.program.block_condition_expression_rows[site] == slice_graph ||
+            plan.program.block_return_expression_rows[site] == slice_graph { return -1; }
+        site = site + 1;
+    }
+    if uses != 1 { return -1; }
+    let birth_block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(plan.block_operation_starts, plan.block_operation_counts, birth);
+    let view_block: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(plan.block_operation_starts, plan.block_operation_counts, slice_op);
+    let block_start: Int = plan.routines.block_starts[routine];
+    let block_count: Int = plan.routines.block_counts[routine];
+    if birth_block != view_block || birth_block != block_start || birth_block >= block_start + block_count { return -1; }
+    let reaches: Array<Bool> = DirectMirArrayStorageBlocksReachingRelease(plan, routine, birth_block);
+    if ArrayLength(reaches) != block_count || reaches[birth_block - block_start] { return -1; }
+    // Deferred/range uses are carried in other lanes; this initial proof
+    // does not admit them. Canonical explicit cleanup is a separate owner.
+    var boundary_index: Int = 0;
+    while boundary_index < ArrayLength(plan.deferred_operations.operations) {
+        let deferred_op: Int = plan.deferred_operations.operations[boundary_index];
+        if deferred_op >= start && deferred_op < end { return -1; }
+        boundary_index = boundary_index + 1;
+    }
+    boundary_index = 0;
+    while boundary_index < ArrayLength(plan.range_iterations.init_blocks) {
+        let range_block: Int = plan.range_iterations.init_blocks[boundary_index];
+        if range_block >= block_start && range_block < block_start + block_count { return -1; }
+        boundary_index = boundary_index + 1;
+    }
+    boundary_index = 0;
+    while boundary_index < ArrayLength(plan.canonical_cleanup_edges.local_rows) {
+        let cleanup_row: Int = plan.canonical_cleanup_edges.local_rows[boundary_index];
+        if cleanup_row == array || cleanup_row == view { return -1; }
+        boundary_index = boundary_index + 1;
+    }
+    boundary_index = 0;
+    while boundary_index < ArrayLength(plan.phi_incoming_values) {
+        let incoming: Int = plan.phi_incoming_values[boundary_index];
+        if DirectMirClosedSliceValueNames(plan, incoming, view) || DirectMirClosedSliceValueNames(plan, incoming, array) { return -1; }
+        boundary_index = boundary_index + 1;
+    }
+    var block: Int = block_start;
+    while block < block_start + block_count {
+        if plan.block_condition_left_locals[block] == view || plan.block_condition_right_locals[block] == view ||
+            plan.block_condition_left_locals[block] == array || plan.block_condition_right_locals[block] == array ||
+            DirectMirClosedSliceValueNames(plan, plan.block_condition_left_values[block], array) ||
+            DirectMirClosedSliceValueNames(plan, plan.block_condition_right_values[block], array) ||
+            DirectMirClosedSliceValueNames(plan, plan.block_condition_left_values[block], view) ||
+            DirectMirClosedSliceValueNames(plan, plan.block_condition_right_values[block], view) { return -1; }
+        block = block + 1;
+    }
+    operation = start;
+    while operation < end {
+        if DirectMirClosedSliceLocalDefinition(plan, operation) == view && operation != slice_op { return -1; }
+        if plan.operation_left_locals[operation] == view || plan.operation_right_locals[operation] == view ||
+            DirectMirClosedSliceValueNames(plan, plan.operation_left_values[operation], view) ||
+            DirectMirClosedSliceValueNames(plan, plan.operation_right_values[operation], view) ||
+            plan.operation_right_locals[operation] == array ||
+            DirectMirClosedSliceValueNames(plan, plan.operation_right_values[operation], array) ||
+            (DirectMirClosedSliceValueNames(plan, plan.operation_left_values[operation], array) &&
+                plan.operation_left_locals[operation] != array) ||
+            (operation < slice_op && DirectMirStorageOperationUses(plan, operation, view, false)) { return -1; }
+        if plan.operation_left_locals[operation] == array && operation != birth {
+            let kind: Int = plan.operation_kinds[operation];
+            let operation_effect: Int = DirectMirScalarProgramCollectionOwnershipOperationEffect(plan.program.collection_ownership, operation);
+            if !((kind == DirectMirScalarCfgOpLocalArrayStringPush() && operation_effect == 1) ||
+                (kind == DirectMirScalarCfgOpArrayStringSet() && operation_effect == 4) ||
+                (kind == DirectMirScalarCfgOpArrayStringPop() && operation_effect == 5)) { return -1; }
+            if !DirectMirArrayStorageAfterDropReady(plan, operation, view, false, routine, slice_op) { return -1; }
+        }
+        operation = operation + 1;
+    }
+    var owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
+    var graph: Int = 0;
+    var array_reads: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        var node: Int = plan.program.expressions.graph_starts[graph];
+        let graph_end: Int = node + plan.program.expressions.graph_counts[graph];
+        if graph != slice_graph && slice_node >= node && slice_node < graph_end { return -1; }
+        while node < graph_end {
+            let kind: Int = plan.program.expressions.node_kinds[node];
+            // No other Array value read, element loan, alias, or unknown
+            // array consumer belongs to this initial slice-specific proof.
+            // Admitted direct-local mutations are carried in operation rows.
+            if kind == DirectMirScalarProgramExprLocal() && plan.program.expressions.node_local_rows[node] == array {
+                if graph != slice_graph || node != slice_receiver || owners[graph] != routine { return -1; }
+                array_reads = array_reads + 1;
+            }
+            if kind == DirectMirScalarProgramExprLocal() && plan.program.expressions.node_local_rows[node] == view {
+                if owners[graph] != routine || plan.program.expressions.node_types[node] != CompilerAbiLayoutSliceStringTypeName() ||
+                    !DirectMirClosedSliceReadEnds(plan.program.expressions, graph, node) { return -1; }
+            }
+            // Expression-root push/drop paths are not part of the exact
+            // direct-local mutation operation proof above. Keep them closed.
+            if owners[graph] == routine &&
+                (kind == DirectMirScalarProgramExprArrayStringPushOwned() || kind == DirectMirScalarProgramExprArrayStringDropOwned()) {
+                let receiver: Int = plan.program.expressions.node_lefts[node];
+                if receiver >= 0 && plan.program.expressions.node_kinds[receiver] == DirectMirScalarProgramExprLocal() &&
+                    plan.program.expressions.node_local_rows[receiver] == array { return -1; }
+            }
+            node = node + 1;
+        }
+        graph = graph + 1;
+    }
+    if array_reads != 1 { return -1; }
+    return slice_node;
+}

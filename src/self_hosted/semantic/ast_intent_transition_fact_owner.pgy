@@ -251,7 +251,7 @@ func SemanticAstIntentTransitionFactsFromArtifact(
                 } else if TypedAstArenaNodeKindIs(
                     artifact.arena, row_node_id, TypedAstKindIntentStepOnTag()
                 ) {
-                    if on_text != "" || !IsSome(row_atom) {
+                    if (typed && on_text != "") || !IsSome(row_atom) || UnwrapOption(row_atom) == "" {
                         return SemanticAstIntentTransitionFactsError(
                             "typed intent action expression is duplicated",
                             artifact.count

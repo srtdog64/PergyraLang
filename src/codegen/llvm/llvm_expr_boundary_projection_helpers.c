@@ -17,6 +17,20 @@
 #include "llvm_mir_signature.h"
 #include "llvm_mir_store_coercion.h"
 
+LLVMValueRef
+llvm_materialize_call_argument(LLVMGenCtx *ctx, LLVMValueRef value,
+                               LLVMTypeRef expected_ty)
+{
+    if (value == NULL || expected_ty == NULL || LLVMTypeOf(value) != expected_ty)
+        return NULL;
+    LLVMValueRef temporary = llvm_create_entry_alloca(ctx, expected_ty,
+        "call.argument");
+    if (temporary == NULL)
+        return NULL;
+    LLVMBuildStore(ctx->builder, value, temporary);
+    return temporary;
+}
+
 static LLVMValueRef
 llvm_boundary_slot_runtime_arg(LLVMGenCtx *ctx, LLVMVarEntry *slot_var)
 {
@@ -392,10 +406,7 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
             }
             if (value != NULL && pointer_self) {
                 if (LLVMTypeOf(value) == expected_ty) {
-                    LLVMValueRef temporary = llvm_create_entry_alloca(
-                        ctx, expected_ty, "call.argument");
-                    LLVMBuildStore(ctx->builder, value, temporary);
-                    value = temporary;
+                    value = llvm_materialize_call_argument(ctx, value, expected_ty);
                 } else if (LLVMGetTypeKind(LLVMTypeOf(value)) != LLVMPointerTypeKind) {
                     ctx->current_ret_type = saved_ret;
                     return llvm_boundary_args_error(ctx, arg_node,

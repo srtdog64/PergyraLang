@@ -221,9 +221,22 @@ func SemanticAstIntentExactVariantSeal(
         }
         row = row + 1;
     }
-    return SemanticAstIntentVariantSeal(
-        enum_matches == 1 && variant_matches == 1 &&
-            variant_index >= 0 && payload_type_name != "",
-        enum_node_id, variant_index, payload_type_name
-    );
+    let resolved: Bool = enum_matches == 1 && variant_matches == 1 &&
+        variant_index >= 0 && payload_type_name != "";
+    return SemanticAstIntentVariantSeal(resolved, enum_node_id, variant_index, payload_type_name);
+}
+
+// A missing using clause can select only one participant of this type.
+func SemanticAstIntentUniqueParticipantForType(ref aliases: Array<String>, ref types: Array<String>,
+    start: Int, count: Int, type_name: String) -> String {
+    var found: String = "";
+    var row: Int = start;
+    while row < start + count {
+        if types[row] == type_name {
+            if found != "" { return ""; }
+            found = Concat("", aliases[row]);
+        }
+        row = row + 1;
+    }
+    return found;
 }

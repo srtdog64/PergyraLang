@@ -28,8 +28,11 @@ suffix=""
 
 (cd "$ROOT_DIR" && "$PYTHON_BIN" tests/self_hosted/parity/intent/intent_step_participants.py "$PGY" "$DRIVER" "$WORK_REL")
 LEGACY_SOURCE="tests/self_hosted/parity/fixture/direct_mir_legacy_intent_program_llvm.pgy"
-for family in legacy composite nested; do
+for family in legacy composite nested guard schedule fresh; do
     case "$family" in
+        fresh) source_rel="tests/self_hosted/parity/fixture/intent_fresh_participant.pgy" ;;
+        schedule) source_rel="tests/self_hosted/parity/fixture/intent_step_schedule.pgy" ;;
+        guard) source_rel="tests/self_hosted/parity/fixture/intent_guard_order.pgy" ;;
         legacy) source_rel="$LEGACY_SOURCE" ;;
         composite) source_rel="examples/composite_intent_orchestration/main.pgy" ;;
         nested) source_rel="tests/self_hosted/parity/fixture/intent_priority_nested_observability.pgy" ;;
@@ -107,4 +110,4 @@ for mutation in missing-binding-id zero-binding-id string-binding-id \
     checks=$((checks + 1))
 done
 
-echo "[$LABEL] three admitted baselines on C and LLVM + $checks refusal checks: PASS"
+echo "[$LABEL] six admitted baselines on C and LLVM + $checks refusal checks: PASS"

@@ -8,6 +8,17 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_m
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_mutation_target_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 
+// One fresh storage leaf may be retired independently of a borrowed sibling.
+// The caller still must prove the exact single consumer and typed field.
+func DirectMirOwnedRecordArrayFreshField(kind: Int, field_type: String) -> Bool {
+    if field_type == CompilerAbiLayoutStringTypeName() {
+        return DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind);
+    }
+    return field_type == CompilerAbiLayoutArrayIntTypeName() &&
+        (kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
+         kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() || kind == DirectMirScalarProgramExprArrayClone());
+}
+
 func DirectMirOwnedRecordArrayFreshAppend(ref plan: DirectMirScalarCfgGraphPlan,
     element: Int, graph: Int) -> Bool {
     if graph < 0 { return false; }
@@ -26,11 +37,7 @@ func DirectMirOwnedRecordArrayFreshAppend(ref plan: DirectMirScalarCfgGraphPlan,
                 DirectMirExpressionSingleConsumer(plan.program.expressions, graph, child, position) != root ||
                 position != field { return false; }
             let kind: Int = plan.program.expressions.node_kinds[child];
-            if field_type == "String" {
-                if !DirectMirScalarProgramConcatBackedFreshStringExpressionKind(kind) { return false; }
-            } else if kind != DirectMirScalarProgramExprArrayIntPopulatedLiteral() &&
-                kind != DirectMirScalarProgramExprArrayIntEmptyLiteral() &&
-                kind != DirectMirScalarProgramExprArrayClone() { return false; }
+            if !DirectMirOwnedRecordArrayFreshField(kind, field_type) { return false; }
         } else if !DirectMirOwnedParameterPassiveType(plan, field_type) &&
             !DirectMirScalarProgramLogicalRecordCloneByValue(plan.program.logical_record, field_type) { return false; }
         field = field + 1;

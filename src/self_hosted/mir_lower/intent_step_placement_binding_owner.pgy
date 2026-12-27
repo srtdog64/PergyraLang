@@ -20,6 +20,8 @@ struct MirIntentStepPlacementBinding {
     actor_slot_name: String;
     authority_slot_name: String;
     authority_present: Bool;
+    actor_alias: String;
+    authority_alias: String;
 }
 
 func MirIntentStepPlacementBindingFromOwners(
@@ -36,7 +38,7 @@ func MirIntentStepPlacementBindingFromOwners(
         }
         return MirIntentStepPlacementBinding(
             false, -1, -1, -1, -1, -1, -1, -1, -1,
-            "", "", "", "", false
+            "", "", "", "", false, "", ""
         );
     }
     if !declarations.valid || !bindings.ok ||
@@ -87,6 +89,6 @@ func MirIntentStepPlacementBindingFromOwners(
         actor_binding.slot_source_syntax_id,
         authority_binding.slot_source_syntax_id,
         actor_binding.slot_name, authority_binding.slot_name,
-        authority_present
+        authority_present, Concat("", bindings.aliases[actor]), Concat("", authority_alias)
     );
 }

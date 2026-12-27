@@ -25,7 +25,8 @@ func MirIntentRoutineStepTreeLines(
             tree = MirIntentTreeAppendLine(
                 tree, Concat("    IntentStep: ", plan.steps[step_index].name));
             tree = MirIntentTreeAppendLine(
-                tree, Concat("      Who: ", plan.steps[step_index].who_name));
+                tree, Concat("      Who: ", MirIntentStepWhoText(
+                    plan.steps[step_index].participant_bindings, plan.steps[step_index].who_name)));
         }
         if plan.steps[step_index].placement.present {
             tree = MirIntentTreeAppendLine(
@@ -33,7 +34,8 @@ func MirIntentRoutineStepTreeLines(
         }
         if !plan.typed_execution && plan.steps[step_index].authority_present {
             tree = MirIntentTreeAppendLine(
-                tree, Concat("      AuthorizedBy: ", plan.steps[step_index].authority_name));
+                tree, Concat("      AuthorizedBy: ", MirIntentStepAuthorityText(
+                    plan.steps[step_index].authority_bindings, plan.steps[step_index].authority_name)));
         }
         if plan.steps[step_index].outcome_name != "" {
             tree = MirIntentTreeAppendLine(

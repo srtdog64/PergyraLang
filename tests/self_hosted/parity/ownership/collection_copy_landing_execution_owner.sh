@@ -31,6 +31,12 @@ command -v "$CC" >/dev/null 2>&1 || fail "missing C compiler: $CC"
 command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
 mkdir -p "$WORK_DIR"
 rm -rf "${WORK_DIR:?}"/*
+
+source "$ROOT_DIR/tests/ownership/sanitizer_liveness_controls.bash"
+
+pgy_lsan_calibrate "$WORK_DIR" c "$CC" detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=0 0 -fsanitize=address,undefined || fail "C sanitizer liveness calibration failed"
+pgy_lsan_calibrate "$WORK_DIR" llvm "$CLANG" detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=0 0 -fsanitize=address || fail "LLVM sanitizer liveness calibration failed"
+
 runtime_object="$WORK_DIR/pgy-runtime-lib.o"
 "$CLANG" "${PGY_SELFHOST_RUNTIME_C_COMPILE_FLAGS[@]}" -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$runtime_object" >"$WORK_DIR/runtime.log" 2>&1 ||
@@ -68,8 +74,8 @@ run_sanitized() {
     printf '%s\n' "$status" >"$WORK_DIR/$leg.status"
     ! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/$leg.err" ||
         { cat "$WORK_DIR/$leg.err" >&2; fail "$leg reported a memory error"; }
-    leak="$(grep -E '^SUMMARY: AddressSanitizer: [0-9]+ byte' "$WORK_DIR/$leg.err" |
-        sed -E 's/^SUMMARY: AddressSanitizer: //' || true)"
+    leak="$(pgy_lsan_exact_summary "$WORK_DIR/$leg.err")" ||
+        { cat "$WORK_DIR/$leg.err" >&2; fail "invalid sanitizer report"; }
     [[ -n "$leak" ]] || leak=-
     [[ "$leak" == "$expected_leak" ]] || fail "$leg leak '$leak' differs from the listed '$expected_leak'"
 }

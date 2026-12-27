@@ -213,7 +213,10 @@ func DirectMirOwnedLocalRecordArrays(
         let fields: DirectMirOwnedParameterStorageRecipeFact =
             DirectMirOwnedParameterRecordRecipe(plan, element, UnwrapOption(item), release);
         if !fields.valid || !fields.has_storage { continue; }
-        let children: Array<Int> = [fields.recipe];
+        var children: Array<Int> = [fields.recipe];
+        // The first child is the uniform exit. The optional second is only
+        // the displaced loan, after all of those writes were proved.
+        if facts.loan_recipes[owner] >= 0 { ArrayPush(children, facts.loan_recipes[owner]); }
         recipes[owner] = DirectMirOwnedStorageReleaseAppend(
             release, DirectMirOwnedStorageRecordArrayRecipe(), type_name, children);
         modes[owner] = DirectMirOwnedStorageRecordArrayRecipe();

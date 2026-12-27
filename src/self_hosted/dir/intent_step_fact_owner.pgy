@@ -3,7 +3,6 @@
 
 import "../hir/ast_text_arena_projection_owner.pgy";
 import "../semantic/ast_signature_fact_owner.pgy";
-import "../semantic/ast_intent_action_call_fact_owner.pgy";
 import "../semantic/ast_intent_call_fact_owner.pgy";
 import "../semantic/ast_intent_signature_fact_owner.pgy";
 import "../semantic/ast_intent_transition_row_owner.pgy";
@@ -13,6 +12,7 @@ import "domain_topology_row_owner.pgy";
 import "intent_step_clause_fact_owner.pgy";
 import "intent_step_provenance_fact_owner.pgy";
 import "intent_participant_contract_owner.pgy";
+import "intent_action_occurrence_owner.pgy";
 
 struct SelfDirIntentResolvedStep {
     ok: Bool;
@@ -38,6 +38,7 @@ struct SelfDirIntentResolvedStep {
     outcome_name: String;
     outcome_type_name: String;
     target_expression_node_id: Int;
+    on_node_ids: Array<Int>;
     guard_node_id: Int;
     post_node_id: Int;
     expect_node_id: Int;
@@ -64,24 +65,9 @@ func SelfDirIntentResolvedStepError(message: String) -> SelfDirIntentResolvedSte
     let compensate_node_ids: Array<Int> = [];
     return SelfDirIntentResolvedStep(false, message, -1, "", "", -1, "", "", "", "", "", -1,
         "", false, -1, -1, "", "", -1, -1, "", "",
-        -1, -1, -1, -1, -1, -1, compensate_node_ids, 0, -1, "", -1,
+        -1, compensate_node_ids, -1, -1, -1, -1, -1, compensate_node_ids, 0, -1, "", -1,
         who_names, requires_names, requires_indices, authorized_names,
         SelfDirIntentStepProvenanceRowEmpty(), 0);
-}
-
-func SelfDirIntentUniqueParticipantForType(aliases: Array<String>, type_names: Array<String>,
-    start: Int, count: Int, type_name: String) -> String {
-    var found: String = "";
-    var i: Int = 0;
-    while i < count {
-        let row: Int = start + i;
-        if type_names[row] == type_name {
-            if found != "" { return ""; }
-            found = Concat("", aliases[row]);
-        }
-        i = i + 1;
-    }
-    return found;
 }
 
 func SelfDirIntentStepAppendActionContractRange(
@@ -116,6 +102,7 @@ func SelfDirIntentStepFromArtifact(
     participant_aliases: Array<String>,
     participant_type_names: Array<String>,
     participant_is_values: Array<Bool>,
+    ref participant_declarations: Array<Int>,
     participant_start: Int,
     participant_count: Int,
     local_step_index: Int,
@@ -152,9 +139,8 @@ func SelfDirIntentStepFromArtifact(
         );
     }
     let step_name: String = header.name;
-    let on_text: String = clauses.on_text;
-    let on_node_id: Int = clauses.on_node_id;
-    if on_text != "" && clauses.intent_text != "" {
+    var on_node_ids: Array<Int> = Clone(clauses.on_node_ids);
+    if ArrayLength(on_node_ids) > 0 && clauses.intent_node_id >= 0 {
         return SelfDirIntentResolvedStepError(
             "self-host DIR intent step has both on and intent target rows"
         );
@@ -194,27 +180,27 @@ func SelfDirIntentStepFromArtifact(
     let explicit_requires: Bool = ArrayLength(requires_names) > 0;
     let explicit_authorized: Bool = ArrayLength(authorized_names) > 0;
 
-    let action_call: SemanticAstIntentActionCallFact =
-        SemanticAstIntentActionCallFromText(
-            signatures, intent_signatures, source_intent_index, on_text
-        );
-    var intent_call: SemanticAstIntentCallFact =
-        SemanticAstIntentCallFactInvalid();
-    var intent_expression_node_id: Int = on_node_id;
-    if clauses.intent_node_id >= 0 {
-        intent_expression_node_id = clauses.intent_node_id;
+    if clauses.intent_node_id >= 0 { ArrayPush(on_node_ids, clauses.intent_node_id); }
+    if ArrayLength(on_node_ids) == 0 {
+        return SelfDirIntentResolvedStepError("self-host DIR intent step is missing a target");
     }
-    intent_call = SemanticAstIntentCallFromGraph(
-        intent_signatures, expression_surfaces, intent_expression_node_id
-    );
-    if action_call.ok && intent_call.ok {
+    let intent_expression_node_id: Int = on_node_ids[0];
+    let member_call: SemanticAstIntentMemberCallFact = SemanticAstIntentMemberCallFromGraph(
+        signatures, intent_signatures, expression_surfaces, source_intent_index, intent_expression_node_id);
+    let intent_call: SemanticAstIntentCallFact = SemanticAstIntentCallFromGraph(
+        intent_signatures, expression_surfaces, intent_expression_node_id);
+    if (ArrayLength(on_node_ids) > 1 && (!member_call.ok || outcome_node_id >= 0 || typed_transition)) ||
+        (clauses.intent_node_id >= 0 && !intent_call.ok) {
+        return SelfDirIntentResolvedStepError("self-host DIR intent step requires unbound member calls or one exact target");
+    }
+    if member_call.ok && intent_call.ok {
         return SelfDirIntentResolvedStepError(
             "self-host DIR intent step target identity is ambiguous"
         );
     }
-    if !action_call.ok && !intent_call.ok {
+    if !member_call.ok && !intent_call.ok {
         return SelfDirIntentResolvedStepError(
-            "self-host DIR intent step target is neither an exact action nor intent call"
+            "self-host DIR intent step requires an exact subject action, zone method or intent call"
         );
     }
     var target_kind: String = "intent";
@@ -226,37 +212,19 @@ func SelfDirIntentStepFromArtifact(
     var receiver_alias: String = "";
     var action_name: String = "";
     var action_index: Int = -1;
-    if action_call.ok {
-        target_kind = "action";
-        receiver_alias = action_call.receiver_alias;
-        action_name = action_call.action_name;
-        action_index = action_call.signature_index;
-        if action_index < 0 || action_index >=
-            SemanticAstFunctionSignatureCount(signatures) {
-            return SelfDirIntentResolvedStepError(
-                "self-host DIR intent action contract is unresolved"
-            );
+    if member_call.ok {
+        target_kind = "method";
+        receiver_alias = member_call.receiver_alias;
+        target_index = member_call.signature_index;
+        target_name = member_call.member_name;
+        if member_call.is_action {
+            target_kind = "action";
+            action_name = target_name;
+            action_index = target_index;
         }
-        let receiver_row: Int = SelfDirIntentParticipantIndex(
-            participant_aliases, participant_start, participant_count,
-            receiver_alias
-        );
-        if receiver_row < 0 || participant_is_values[receiver_row] {
-            return SelfDirIntentResolvedStepError(
-                "self-host DIR intent action receiver is not a subject participant"
-            );
-        }
-        target_declaration_node_id =
-            signatures.function_node_ids[action_index];
-        target_index = action_index;
-        target_name = action_name;
-        target_return_type_name = signatures.return_types[action_index];
-        target_param_count = signatures.param_counts[action_index] - 1;
-        if target_declaration_node_id < 0 || target_param_count < 0 {
-            return SelfDirIntentResolvedStepError(
-                "self-host DIR intent action target identity is invalid"
-            );
-        }
+        target_declaration_node_id = signatures.function_node_ids[target_index];
+        target_return_type_name = signatures.return_types[target_index];
+        target_param_count = signatures.param_counts[target_index] - 1;
     }
     var outcome_type_name: String = "";
     if outcome_node_id >= 0 {
@@ -273,17 +241,16 @@ func SelfDirIntentStepFromArtifact(
         }
         outcome_type_name = target_return_type_name;
     }
+    let actions: SelfDirIntentActionOccurrences = SelfDirIntentActionOccurrencesFromGraph(
+        signatures, contracts, intent_signatures, expression_surfaces, source_intent_index,
+        on_node_ids, member_call, who_names, requires_names, authorized_names, explicit_causes,
+        explicit_who && explicit_using != "" && !typed_transition && outcome_node_id < 0);
+    if !actions.ok { return SelfDirIntentResolvedStepError(actions.diagnostic_message); }
     var where_zone: String = header.where_zone_name;
     var action_where_default: Bool = false;
-    if action_call.ok && where_zone == "" {
-        where_zone = contracts.within_zone_names[action_index];
+    if member_call.is_action && !actions.has_method && where_zone == "" {
+        where_zone = actions.within_zone_name;
         action_where_default = where_zone != "";
-    } else if action_call.ok &&
-        contracts.within_zone_names[action_index] != "" &&
-        contracts.within_zone_names[action_index] != where_zone {
-        return SelfDirIntentResolvedStepError(
-            "self-host DIR intent explicit and action step zones disagree"
-        );
     }
     var where_from_transfer: Bool = false;
     var using_from_transfer: Bool = false;
@@ -329,8 +296,8 @@ func SelfDirIntentStepFromArtifact(
     if header.transfer_to_alias != "" && using_alias == "" {
         using_alias = header.transfer_to_alias;
         using_from_transfer = true;
-    } else if action_call.ok && using_alias == "" {
-        using_alias = SelfDirIntentUniqueParticipantForType(
+    } else if member_call.is_action && using_alias == "" {
+        using_alias = SemanticAstIntentUniqueParticipantForType(
             participant_aliases, participant_type_names,
             participant_start, participant_count, where_zone
         );
@@ -344,18 +311,23 @@ func SelfDirIntentStepFromArtifact(
         where_zone = Concat("", participant_type_names[using_row]);
         where_from_using = true;
     }
+    if actions.within_zone_name != "" && actions.within_zone_name != where_zone {
+        return SelfDirIntentResolvedStepError(
+            "self-host DIR intent explicit and action step zones disagree"
+        );
+    }
     var where_index: Int = -1;
     if where_zone != "" {
         where_index = SelfDirDeclarationIndexForName(rows, where_zone);
     }
-    if (action_call.ok && where_zone == "") ||
+    if (member_call.ok && where_zone == "") ||
         (where_zone != "" && (where_index < 0 ||
         rows.nominal_kinds[where_index] != "zone")) {
         return SelfDirIntentResolvedStepError(
             "self-host DIR intent step zone is unresolved"
         );
     }
-    if action_call.ok && (using_alias == "" || using_row < 0 ||
+    if member_call.ok && (using_alias == "" || using_row < 0 ||
         participant_is_values[using_row] ||
         participant_type_names[using_row] != where_zone) {
         var using_type: String = "<missing>";
@@ -373,7 +345,7 @@ func SelfDirIntentStepFromArtifact(
             diagnostic
         );
     }
-    if action_call.ok && ArrayLength(who_names) == 0 {
+    if member_call.is_action && ArrayLength(who_names) == 0 {
         ArrayPush(who_names, receiver_alias);
     }
     var who_from_single_participant: Bool = false;
@@ -383,12 +355,8 @@ func SelfDirIntentStepFromArtifact(
         var participant_i: Int = 0;
         while participant_i < participant_count {
             let participant_row: Int = participant_start + participant_i;
-            let declaration_index: Int = SelfDirDeclarationIndexForName(
-                rows, Concat("", participant_type_names[participant_row])
-            );
             if !participant_is_values[participant_row] &&
-                declaration_index >= 0 &&
-                rows.nominal_kinds[declaration_index] == "subject" {
+                SelfDirIntentParticipantIsSubject(rows.nominal_kinds, participant_declarations, participant_row) {
                 subject_alias = Concat("", participant_aliases[participant_row]);
                 subject_count = subject_count + 1;
             }
@@ -414,7 +382,7 @@ func SelfDirIntentStepFromArtifact(
         // carry it explicitly; codegen must not infer it from attribution.
         receiver_alias = who_names[0];
     }
-    if action_call.ok && ArrayLength(requires_names) == 0 &&
+    if actions.can_inherit && ArrayLength(requires_names) == 0 &&
         !SelfDirIntentStepAppendActionContractRange(
             contracts.requires_names, contracts.requires_starts[action_index],
             contracts.requires_counts[action_index], receiver_alias,
@@ -424,7 +392,7 @@ func SelfDirIntentStepFromArtifact(
             "self-host DIR intent inherited requires row is invalid"
         );
     }
-    if action_call.ok && ArrayLength(authorized_names) == 0 &&
+    if actions.can_inherit && ArrayLength(authorized_names) == 0 &&
         !SelfDirIntentStepAppendActionContractRange(
             contracts.authorized_by_names,
             contracts.authorized_by_starts[action_index],
@@ -436,7 +404,7 @@ func SelfDirIntentStepFromArtifact(
         );
     }
     var cause_name: String = explicit_causes;
-    if action_call.ok && cause_name == "" {
+    if actions.can_inherit && cause_name == "" {
         cause_name = contracts.causes_names[action_index];
     }
     var cause_index: Int = -1;
@@ -457,6 +425,11 @@ func SelfDirIntentStepFromArtifact(
         if who_row < 0 || participant_is_values[who_row] {
             return SelfDirIntentResolvedStepError(
                 "self-host DIR intent who participant is unresolved"
+            );
+        }
+        if !SelfDirIntentParticipantIsSubject(rows.nominal_kinds, participant_declarations, who_row) {
+            return SelfDirIntentResolvedStepError(
+                "self-host DIR intent who participant must bind to a subject"
             );
         }
         i = i + 1;
@@ -500,7 +473,7 @@ func SelfDirIntentStepFromArtifact(
         SelfDirIntentStepResolvedProvenance(
             inherited.who_from_intent, inherited.where_from_intent,
             who_from_single_participant,
-            action_call.ok, explicit_who, action_where_default,
+            member_call.is_action, explicit_who, action_where_default,
             where_from_using, where_from_transfer,
             explicit_using != "", using_alias != "", using_from_transfer,
             explicit_requires, ArrayLength(requires_names) > 0,
@@ -514,7 +487,7 @@ func SelfDirIntentStepFromArtifact(
         target_kind, clauses.intent_node_id >= 0, target_declaration_node_id, target_index, target_name,
         target_return_type_name, target_param_count,
         outcome_node_id, outcome_name, outcome_type_name,
-        intent_expression_node_id, clauses.guard_node_id, clauses.post_node_id,
+        intent_expression_node_id, on_node_ids, clauses.guard_node_id, clauses.post_node_id,
         expect_node_id, clauses.pre_node_id, clauses.invariant_node_id,
         clauses.compensate_node_ids, clauses.child_count,
         predecessor, cause_name, cause_index,

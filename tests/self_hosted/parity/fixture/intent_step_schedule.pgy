@@ -1,0 +1,82 @@
+// Three participants, two authorities and repeated calls use independent orders.
+subject Runner {
+    var trail: Int;
+
+    action Mark(self, digit: Int) -> Void {
+        trail = trail * 10 + digit;
+    }
+
+    action Finish(self) -> Void {
+        trail = trail * 10 + 3;
+    }
+}
+
+ability Licensed {
+    func CanRun() -> Bool;
+}
+
+role RunnerLicense for Runner {
+    impl ability Licensed {
+        func CanRun() -> Bool { return true; }
+    }
+}
+
+zone Course {
+    subject slot extra: Runner
+    subject slot lead: Runner
+    subject slot ally: Runner
+    authority lead requires Licensed
+    authority ally requires Licensed
+}
+
+intent Relay(course: Course, lead: Runner, ally: Runner, extra: Runner, permit: Bool, keep: Bool) {
+    exclusive;
+    priority: 2;
+    step start {
+        where: Course;
+        using: course;
+        who: ally, extra, lead;
+        authorized by: lead, ally;
+        on: lead.Mark(1);
+        on: ally.Mark(2);
+        on: lead.Finish();
+        compensate: lead.Mark(9);
+        expect: course.lead.trail == 13 && course.ally.trail == 42;
+    }
+    step finish {
+        where: Course;
+        using: course;
+        who: lead, ally, extra;
+        authorized by: ally, lead;
+        pre: permit;
+        invariant: ally.trail > 0;
+        on: ally.Finish();
+        on: lead.Mark(4);
+        compensate: lead.Mark(5);
+        compensate: ally.Mark(6);
+        compensate: lead.Mark(7);
+        guard: keep;
+    }
+    success: course.lead.trail == 134 && course.ally.trail == 423 && course.extra.trail == 6;
+    failure: false;
+}
+
+func RunRelay(permit: Bool, keep: Bool) -> Void {
+    let lead = Runner(0);
+    let ally = Runner(4);
+    let course = Course(Runner(93), Runner(91), Runner(92));
+    let extra = Runner(6);
+    Log(Relay(course, lead, ally, extra, permit, keep));
+    Log("failure=" + IntentLastFailure());
+    Log(lead.trail);
+    Log(ally.trail);
+    Log(course.lead.trail);
+    Log(course.ally.trail);
+    Log(IntentLastStepCount());
+}
+
+func Main() -> Void {
+    RunRelay(true, true);
+    RunRelay(false, true);
+    RunRelay(true, false);
+}

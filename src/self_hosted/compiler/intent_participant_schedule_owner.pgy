@@ -1,0 +1,245 @@
+// Validate one ordered participant schedule before either target emits.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_intent_operation_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_state_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_call_owner.pgy";
+
+func DirectMirScalarCfgIntentSlotOperationReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> Bool {
+    if !DirectMirScalarCfgIntentSlotOperation(plan.operation_kinds[operation]) ||
+        !IsIdentifier(plan.operation_left_literals[operation]) ||
+        !IsIdentifier(plan.operation_right_literals[operation]) { return false; }
+    let entry: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+    if !entry.valid || (DirectMirScalarCfgIntentTransferOperation(plan.operation_kinds[operation]) &&
+        !DirectMirIdentityCellStateReady(plan.program.logical_record, plan.program.referenced_enum,
+            entry.placement.subject_row)) { return false; }
+    let name: String = plan.program.logical_record.identity_cells.names[entry.placement.subject_row];
+    return DirectMirScalarCfgProgramExpressionRowReady(
+            plan, plan.program.operation_expression_rows[operation], name, routine) &&
+        DirectMirScalarCfgProgramExpressionRowReady(
+            plan, plan.program.operation_secondary_expression_rows[operation], name, routine);
+}
+
+func DirectMirScalarCfgIntentSameParticipant(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, placed: Int, other: Int
+) -> Bool {
+    if plan.operation_left_literals[placed] != plan.operation_left_literals[other] { return false; }
+    if plan.operation_kinds[other] == DirectMirScalarCfgOpIntentCompensate() {
+        if plan.operation_right_literals[other] != "" { return false; }
+    }
+    let a: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, placed, routine);
+    let b: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, other, routine);
+    if !a.valid || !b.valid { return false; }
+    return (plan.operation_kinds[other] == DirectMirScalarCfgOpIntentCompensate() ||
+            plan.operation_right_literals[placed] == plan.operation_right_literals[other]) &&
+        a.placement.zone_row == b.placement.zone_row && a.placement.zone_parameter == b.placement.zone_parameter &&
+        a.placement.subject_row == b.placement.subject_row && a.placement.subject_parameter == b.placement.subject_parameter &&
+        a.placement.slot_ordinal == b.placement.slot_ordinal &&
+        a.placement.slot_source_syntax_id == b.placement.slot_source_syntax_id;
+}
+
+func DirectMirScalarCfgIntentParticipantDistinct(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, first: Int, current: Int
+) -> Bool {
+    let entry: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, current, routine);
+    if !entry.valid || plan.operation_left_literals[current] != plan.operation_left_literals[first] { return false; }
+    var row: Int = first;
+    while row < current {
+        let prior: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, row, routine);
+        if !prior.valid || prior.placement.zone_row != entry.placement.zone_row ||
+            prior.placement.zone_parameter != entry.placement.zone_parameter ||
+            prior.placement.subject_parameter == entry.placement.subject_parameter ||
+            prior.placement.slot_ordinal == entry.placement.slot_ordinal ||
+            prior.placement.slot_source_syntax_id == entry.placement.slot_source_syntax_id ||
+            plan.operation_right_literals[row] == plan.operation_right_literals[current] { return false; }
+        row = row + 1;
+    }
+    return true;
+}
+
+// Cleanup restores the complete group from the forward step, in order.
+func DirectMirScalarCfgIntentRestoreReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, first: Int, count: Int
+) -> Bool {
+    var row: Int = plan.routines.operation_starts[routine];
+    while row < first {
+        if plan.operation_kinds[row] == DirectMirScalarCfgOpIntentPlace() {
+            let start: Int = row;
+            while row < first && plan.operation_kinds[row] == DirectMirScalarCfgOpIntentPlace() {
+                row = row + 1;
+            }
+            if row - start == count && plan.operation_left_literals[start] == plan.operation_left_literals[first] {
+                var index: Int = 0;
+                while index < count {
+                    if !DirectMirScalarCfgIntentSameParticipant(plan, routine, start + index, first + index) {
+                        return false;
+                    }
+                    index = index + 1;
+                }
+                return true;
+            }
+        } else { row = row + 1; }
+    }
+    return false;
+}
+
+// Only preconditions and invariants can separate placement from invocation.
+// Their false paths leave via the failure block without executing the calls.
+func DirectMirScalarCfgIntentParticipantBlocksReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, first: Int, call: Int, after: Int
+) -> Bool {
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end && plan.block_operation_starts[block] + plan.block_operation_counts[block] <= first {
+        block = block + 1;
+    }
+    if block >= end || plan.block_operation_starts[block] > first ||
+        plan.block_operation_starts[block] + plan.block_operation_counts[block] < call { return false; }
+    if plan.operation_kinds[first] == DirectMirScalarCfgOpIntentRestore() {
+        return plan.operation_kinds[plan.block_operation_starts[block]] == DirectMirScalarCfgOpIntentFailed() &&
+            after <= plan.block_operation_starts[block] + plan.block_operation_counts[block];
+    }
+    while block < end && plan.block_operation_starts[block] + plan.block_operation_counts[block] == call {
+        let failed: Int = plan.block_succ_false[block];
+        if plan.block_succ_true[block] != block + 1 || failed <= block + 1 || failed >= end ||
+            plan.block_operation_counts[failed] < 2 ||
+            plan.block_succ_true[failed] != -1 || plan.block_succ_false[failed] != -1 { return false; }
+        let failure: Int = plan.block_operation_starts[failed];
+        if plan.operation_kinds[failure] != DirectMirScalarCfgOpIntentFailed() ||
+            plan.operation_left_literals[failure] != plan.operation_left_literals[first] { return false; }
+        block = block + 1;
+    }
+    return block < end && plan.block_operation_starts[block] <= call &&
+        after <= plan.block_operation_starts[block] + plan.block_operation_counts[block];
+}
+
+// Each successful authorization leads to the next alias or to placement.
+// A failed one reaches cleanup without touching this step's slots.
+func DirectMirScalarCfgIntentAuthorityBlockReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
+) -> Bool {
+    let entry: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
+    if !entry.valid || entry.result < 0 { return false; }
+    var block: Int = plan.routines.block_starts[routine];
+    let end: Int = block + plan.routines.block_counts[routine];
+    while block < end && plan.block_operation_starts[block] + plan.block_operation_counts[block] <= operation {
+        block = block + 1;
+    }
+    if block + 1 >= end || plan.block_operation_starts[block] != operation ||
+        plan.block_operation_counts[block] != 1 || plan.block_succ_true[block] != block + 1 ||
+        plan.block_operation_counts[block + 1] == 0 || plan.block_operation_starts[block + 1] != operation + 1 {
+        return false;
+    }
+    let failed: Int = plan.block_succ_false[block];
+    let condition: Int = plan.program.block_condition_expression_rows[block];
+    if failed <= block + 1 || failed >= end || plan.block_operation_counts[failed] < 2 ||
+        plan.block_succ_true[failed] != -1 || plan.block_succ_false[failed] != -1 ||
+        condition < 0 || condition >= ArrayLength(plan.program.expressions.graph_roots) ||
+        plan.program.expressions.graph_counts[condition] != 1 { return false; }
+    let failure: Int = plan.block_operation_starts[failed];
+    let predicate: Int = plan.program.expressions.graph_roots[condition];
+    return plan.program.expressions.node_kinds[predicate] == DirectMirScalarProgramExprLocal() &&
+        plan.program.expressions.node_local_rows[predicate] == plan.value_local_rows[entry.result] &&
+        plan.operation_kinds[failure] == DirectMirScalarCfgOpIntentFailed() &&
+        plan.operation_left_literals[failure] == plan.operation_left_literals[operation] &&
+        plan.operation_right_literals[failure] == "authority";
+}
+
+func DirectMirScalarCfgIntentAuthorityZoneReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, start: Int, placed: Int, call: Int
+) -> Bool {
+    var index: Int = start;
+    while index < placed {
+        let entry: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, index, routine);
+        if !entry.valid || plan.operation_left_literals[index] != plan.operation_left_literals[placed] {
+            return false;
+        }
+        var row: Int = placed;
+        while row < call {
+            let actor: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, row, routine);
+            let same: Bool = actor.placement.subject_parameter == entry.placement.subject_parameter;
+            if !actor.valid || actor.placement.zone_parameter != entry.placement.zone_parameter ||
+                same != (actor.placement.slot_ordinal == entry.placement.slot_ordinal) ||
+                same != (actor.placement.slot_source_syntax_id == entry.placement.slot_source_syntax_id) ||
+                same != (plan.operation_right_literals[index] == plan.operation_right_literals[row]) { return false; }
+            row = row + 1;
+        }
+        index = index + 1;
+    }
+    return true;
+}
+
+// Calls on a separate involved Zone use that Zone's own method receiver.
+// This does not materialize or grant authority over any additional slot.
+func DirectMirScalarCfgIntentInvocationReady(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, first: Int, call: Int, row: Int
+) -> Bool {
+    let entry: DirectMirScalarCfgIntentOperation = DirectMirScalarCfgIntentOperationFromPlan(plan, row, routine);
+    if !entry.valid || plan.operation_left_literals[first] != plan.operation_left_literals[row] { return false; }
+    if entry.zone_receiver >= 0 {
+        let graph: Int = plan.program.operation_expression_rows[row];
+        let root: Int = plan.program.expressions.graph_roots[graph];
+        return (plan.operation_kinds[row] != DirectMirScalarCfgOpIntentCompensate() ||
+            plan.operation_right_literals[row] == "") &&
+            DirectMirIdentityCellReceiverParameterReady(plan, plan.program.expressions.node_callable_rows[root], 0);
+    }
+    var member: Int = first;
+    while member < call {
+        if DirectMirScalarCfgIntentSameParticipant(plan, routine, member, row) { return true; }
+        member = member + 1;
+    }
+    return false;
+}
+
+// Each placed receiver must match its own slot, even when later calls
+// address a different participant. Every occupied slot is published once.
+func DirectMirScalarCfgIntentScheduleReady(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
+    var row: Int = plan.routines.operation_starts[routine];
+    let end: Int = row + plan.routines.operation_counts[routine];
+    while row < end {
+        let auth_start: Int = row;
+        while row < end && plan.operation_kinds[row] == DirectMirScalarCfgOpIntentAuthorize() {
+            if !DirectMirScalarCfgIntentParticipantDistinct(plan, routine, auth_start, row) ||
+                !DirectMirScalarCfgIntentAuthorityBlockReady(plan, routine, row) { return false; }
+            row = row + 1;
+        }
+        if row >= end || (row > auth_start && plan.operation_kinds[row] != DirectMirScalarCfgOpIntentPlace()) {
+            return false;
+        }
+        let kind: Int = plan.operation_kinds[row];
+        if kind != DirectMirScalarCfgOpIntentPlace() && kind != DirectMirScalarCfgOpIntentRestore() {
+            if DirectMirScalarCfgIntentPlacedOperation(kind) ||
+                kind == DirectMirScalarCfgOpIntentWriteback() { return false; }
+            row = row + 1;
+            continue;
+        }
+        let first: Int = row;
+        while row < end && plan.operation_kinds[row] == kind {
+            if !DirectMirScalarCfgIntentParticipantDistinct(plan, routine, first, row) { return false; }
+            row = row + 1;
+        }
+        if !DirectMirScalarCfgIntentAuthorityZoneReady(plan, routine, auth_start, first, row) { return false; }
+        let count: Int = row - first;
+        var invoke: Int = DirectMirScalarCfgOpIntentStep();
+        if kind == DirectMirScalarCfgOpIntentRestore() {
+            if !DirectMirScalarCfgIntentRestoreReady(plan, routine, first, count) { return false; }
+            invoke = DirectMirScalarCfgOpIntentCompensate();
+        }
+        let call: Int = row;
+        while row < end && plan.operation_kinds[row] == invoke {
+            if !DirectMirScalarCfgIntentInvocationReady(plan, routine, first, call, row) { return false; }
+            row = row + 1;
+        }
+        if row == call || row + count > end ||
+            !DirectMirScalarCfgIntentParticipantBlocksReady(plan, routine, first, call, row + count) { return false; }
+        var index: Int = 0;
+        while index < count {
+            if plan.operation_kinds[row] != DirectMirScalarCfgOpIntentWriteback() ||
+                !DirectMirScalarCfgIntentSameParticipant(plan, routine, first + index, row) { return false; }
+            index = index + 1;
+            row = row + 1;
+        }
+    }
+    return true;
+}

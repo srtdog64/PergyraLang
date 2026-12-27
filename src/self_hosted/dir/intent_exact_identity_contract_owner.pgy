@@ -84,6 +84,7 @@ func SelfDirIntentReceiptRangesReady(
     var requires_end: Int = 0;
     var authorized_end: Int = 0;
     var compensate_end: Int = 0;
+    var on_end: Int = 0;
     var intent_row: Int = 0;
     while intent_row < ArrayLength(facts.intent_node_ids) {
         if facts.participant_starts[intent_row] != participant_end ||
@@ -112,6 +113,10 @@ func SelfDirIntentReceiptRangesReady(
             facts.steps.requires_counts[step_row] < 0 ||
             facts.steps.authorized_starts[step_row] != authorized_end ||
             facts.steps.authorized_counts[step_row] < 0 ||
+            facts.steps.on_starts[step_row] != on_end ||
+            facts.steps.on_counts[step_row] <= 0 ||
+            facts.steps.on_counts[step_row] > ArrayLength(facts.steps.on_node_ids) - on_end ||
+            facts.steps.on_node_ids[on_end] != facts.steps.target_expression_node_ids[step_row] ||
             facts.steps.compensate_starts[step_row] != compensate_end ||
             facts.steps.compensate_counts[step_row] < 0 {
             return false;
@@ -120,6 +125,7 @@ func SelfDirIntentReceiptRangesReady(
         requires_end = requires_end + facts.steps.requires_counts[step_row];
         authorized_end = authorized_end +
             facts.steps.authorized_counts[step_row];
+        on_end = on_end + facts.steps.on_counts[step_row];
         compensate_end = compensate_end +
             facts.steps.compensate_counts[step_row];
         step_row = step_row + 1;
@@ -132,6 +138,7 @@ func SelfDirIntentReceiptRangesReady(
         requires_end == ArrayLength(
             facts.steps.requires_declaration_indices
         ) && authorized_end == ArrayLength(facts.steps.authorized_names) &&
+        on_end == ArrayLength(facts.steps.on_node_ids) &&
         compensate_end == ArrayLength(facts.steps.compensate_node_ids);
 }
 
@@ -187,6 +194,12 @@ func SelfDirIntentReceiptHashStep(
     item = facts.steps.authorized_starts[row];
     while item < facts.steps.authorized_starts[row] + facts.steps.authorized_counts[row] {
         hash = SelfDirIntentReceiptHashString(hash, facts.steps.authorized_names[item]);
+        item = item + 1;
+    }
+    hash = SelfDirIntentReceiptHashInt(hash, facts.steps.on_counts[row]);
+    item = facts.steps.on_starts[row];
+    while item < facts.steps.on_starts[row] + facts.steps.on_counts[row] {
+        hash = SelfDirIntentReceiptHashInt(hash, facts.steps.on_node_ids[item]);
         item = item + 1;
     }
     hash = SelfDirIntentReceiptHashInt(hash, facts.steps.compensate_counts[row]);
@@ -421,6 +434,7 @@ func SelfDirIntentReceiptEmptyReady(
         ArrayLength(facts.intent_node_ids) == 0 &&
         ArrayLength(facts.participants.node_ids) == 0 &&
         ArrayLength(facts.steps.node_ids) == 0 &&
+        ArrayLength(facts.steps.on_node_ids) == 0 &&
         ArrayLength(facts.steps.compensate_node_ids) == 0 &&
         ArrayLength(facts.steps.who_names) == 0 &&
         ArrayLength(facts.steps.requires_names) == 0 &&

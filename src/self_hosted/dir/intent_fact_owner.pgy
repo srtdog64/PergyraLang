@@ -119,6 +119,9 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
     var step_outcome_names: Array<String> = [];
     var step_outcome_type_names: Array<String> = [];
     var step_target_expression_node_ids: Array<Int> = [];
+    var step_on_starts: Array<Int> = [];
+    var step_on_counts: Array<Int> = [];
+    var step_on_node_ids: Array<Int> = [];
     var step_guard_node_ids: Array<Int> = [];
     var step_post_node_ids: Array<Int> = [];
     var step_expect_node_ids: Array<Int> = [];
@@ -208,14 +211,13 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
                 }
                 success_expression_node_id = child_id;
             } else if UnwrapOption(kind_opt) == TypedAstKindIntentStepTag() {
-                let local_step_index: Int =
-                    ArrayLength(step_node_ids) - step_start;
+                let local_step_index: Int = ArrayLength(step_node_ids) - step_start;
                 let resolved: SelfDirIntentResolvedStep =
                     SelfDirIntentStepFromArtifact(
                         artifact, rows, signatures, signatures.action_contracts, signature_facts,
                         expression_surfaces, intent_index, child_id,
                         participant_aliases, participant_type_names,
-                        participant_is_values, participant_start,
+                        participant_is_values, participant_declaration_indices, participant_start,
                         participant_count, local_step_index,
                         signature_facts.result_modes[intent_index] ==
                             "typed_enum"
@@ -245,14 +247,10 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
                     ArrayPush(authorized_names, resolved.authorized_names[i]);
                     i = i + 1;
                 }
-                let compensate_start: Int =
-                    ArrayLength(step_compensate_node_ids);
-                i = 0;
-                while i < ArrayLength(resolved.compensate_node_ids) {
-                    ArrayPush(step_compensate_node_ids,
-                        resolved.compensate_node_ids[i]);
-                    i = i + 1;
-                }
+                SelfDirIntentAppendExpressionRange(resolved.on_node_ids,
+                    step_on_starts, step_on_counts, step_on_node_ids);
+                SelfDirIntentAppendExpressionRange(resolved.compensate_node_ids,
+                    step_compensate_starts, step_compensate_counts, step_compensate_node_ids);
                 ArrayPush(step_node_ids, resolved.node_id);
                 ArrayPush(step_names, resolved.name);
                 ArrayPush(step_where_zone_names, resolved.where_zone_name);
@@ -286,23 +284,15 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
                 );
                 ArrayPush(step_outcome_node_ids, resolved.outcome_node_id);
                 ArrayPush(step_outcome_names, resolved.outcome_name);
-                ArrayPush(step_outcome_type_names,
-                    resolved.outcome_type_name);
-                ArrayPush(
-                    step_target_expression_node_ids,
-                    resolved.target_expression_node_id
-                );
+                ArrayPush(step_outcome_type_names, resolved.outcome_type_name);
+                ArrayPush(step_target_expression_node_ids, resolved.target_expression_node_id);
                 ArrayPush(step_guard_node_ids, resolved.guard_node_id);
                 ArrayPush(step_post_node_ids, resolved.post_node_id);
                 ArrayPush(step_expect_node_ids, resolved.expect_node_id);
                 ArrayPush(step_pre_node_ids, resolved.pre_node_id);
                 ArrayPush(step_invariant_node_ids, resolved.invariant_node_id);
-                ArrayPush(step_compensate_starts, compensate_start);
-                ArrayPush(step_compensate_counts,
-                    ArrayLength(resolved.compensate_node_ids));
                 ArrayPush(step_child_counts, resolved.child_count);
-                ArrayPush(step_predecessor_indices,
-                    resolved.predecessor_step_index);
+                ArrayPush(step_predecessor_indices, resolved.predecessor_step_index);
                 ArrayPush(step_causes_names, resolved.causes_name);
                 ArrayPush(step_causes_declaration_indices,
                     resolved.causes_declaration_index);
@@ -374,7 +364,7 @@ func SelfDirIntentFactsFromArtifact(artifact: AstTreeArtifact, ref rows: SelfMir
             step_target_names, step_target_return_type_names,
             step_target_param_counts, step_outcome_node_ids,
             step_outcome_names, step_outcome_type_names,
-            step_target_expression_node_ids,
+            step_target_expression_node_ids, step_on_starts, step_on_counts, step_on_node_ids,
             step_guard_node_ids, step_post_node_ids, step_expect_node_ids,
             step_pre_node_ids, step_invariant_node_ids,
             step_compensate_starts, step_compensate_counts,
@@ -461,7 +451,7 @@ func SelfDirIntentFactsReady(
             if facts.steps.predecessor_step_indices[step_row] !=
                     expected_predecessor ||
                 who_start != expected_who_start || who_count < 0 ||
-                (facts.steps.target_kinds[step_row] == "action" &&
+                (facts.steps.target_kinds[step_row] != "intent" &&
                  who_count == 0) ||
                 who_start + who_count > ArrayLength(facts.steps.who_names) ||
                 requires_start != expected_requires_start ||
@@ -475,7 +465,7 @@ func SelfDirIntentFactsReady(
                 return false;
             }
             if !SelfDirIntentStepParticipantContractReady(
-                facts.participants, p_start, p_count, facts.steps, step_row
+                rows.nominal_kinds, facts.participants, p_start, p_count, facts.steps, step_row
             ) {
                 return false;
             }
@@ -591,4 +581,16 @@ func SelfDirIntentFactsReady(
         i = i + 1;
     }
     return expected_edges == facts.edge_count;
+}
+
+
+func SelfDirIntentAppendExpressionRange(ref source: Array<Int>,
+    inout starts: Array<Int>, inout counts: Array<Int>, inout nodes: Array<Int>) -> Void {
+    ArrayPush(starts, ArrayLength(nodes));
+    ArrayPush(counts, ArrayLength(source));
+    var index: Int = 0;
+    while index < ArrayLength(source) {
+        ArrayPush(nodes, source[index]);
+        index = index + 1;
+    }
 }

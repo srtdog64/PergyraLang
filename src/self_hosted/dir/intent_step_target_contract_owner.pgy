@@ -1,6 +1,7 @@
-// Exact action-or-intent target identity validation for one DIR intent step.
+// Exact member or nested intent target identity validation for one DIR intent step.
 
 import "../semantic/ast_intent_signature_fact_owner.pgy";
+import "../semantic/ast_intent_call_fact_owner.pgy";
 import "../semantic/ast_signature_fact_owner.pgy";
 import "intent_row_owner.pgy";
 import "intent_step_carriage_contract_owner.pgy";
@@ -15,21 +16,22 @@ func SelfDirIntentStepTargetContractReady(
         step_index >= ArrayLength(steps.node_ids) {
         return false;
     }
-    if steps.target_kinds[step_index] == "action" {
-        let action_index: Int =
-            steps.action_signature_indices[step_index];
-        return steps.receiver_aliases[step_index] != "" &&
-            steps.action_names[step_index] != "" && action_index >= 0 &&
-            action_index < SemanticAstFunctionSignatureCount(signatures) &&
-            steps.target_indices[step_index] == action_index &&
-            steps.target_names[step_index] ==
-                steps.action_names[step_index] &&
-            steps.target_declaration_node_ids[step_index] ==
-                signatures.function_node_ids[action_index] &&
-            steps.target_return_type_names[step_index] ==
-                signatures.return_types[action_index] &&
-            steps.target_param_counts[step_index] ==
-                signatures.param_counts[action_index] - 1;
+    let is_action: Bool = steps.target_kinds[step_index] == "action";
+    if is_action || steps.target_kinds[step_index] == "method" {
+        let index: Int = steps.target_indices[step_index];
+        if !SemanticAstIntentMemberDeclarationReady(signatures, index, is_action) { return false; }
+        if is_action {
+            if steps.action_signature_indices[step_index] != index ||
+                steps.action_names[step_index] != signatures.names[index] { return false; }
+        } else if steps.action_signature_indices[step_index] != -1 ||
+            steps.action_names[step_index] != "" || steps.outcome_node_ids[step_index] >= 0 {
+            return false;
+        }
+        return steps.receiver_aliases[step_index] != "" && steps.target_names[step_index] != "" &&
+            steps.target_names[step_index] == signatures.names[index] &&
+            steps.target_declaration_node_ids[step_index] == signatures.function_node_ids[index] &&
+            steps.target_return_type_names[step_index] == signatures.return_types[index] &&
+            steps.target_param_counts[step_index] == signatures.param_counts[index] - 1;
     }
     if steps.target_kinds[step_index] == "intent" {
         let intent_index: Int = steps.target_indices[step_index];
@@ -63,7 +65,7 @@ func SelfDirIntentStepPlacementReceiverReady(
             steps.where_zone_names[step_index] == "" &&
             steps.authorized_counts[step_index] == 0;
     }
-    if steps.target_kinds[step_index] != "action" &&
+    if steps.target_kinds[step_index] != "action" && steps.target_kinds[step_index] != "method" &&
         steps.target_kinds[step_index] != "intent" {
         return false;
     }

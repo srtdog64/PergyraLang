@@ -1,0 +1,103 @@
+// Native IntentEval occurrences are ordered instructions, even when the same
+// receiver and target repeat. Child verdicts and result bindings stay unary.
+import "program_routine_index_owner.pgy";
+import "intent_routine_carrier_projection_schema_owner.pgy";
+import "intent_execution_json_decode_owner.pgy";
+import "../mir/intent_phase_contract_owner.pgy";
+
+struct MirIntentStepEvaluations {
+    valid: Bool;
+    phase: String;
+    result: String;
+    type_name: String;
+    rows: Array<Int>;
+    texts: Array<String>;
+}
+
+func MirIntentEvaluationInstructionId(ref routines: MirProgramRoutineIndex, row: Int) -> Int {
+    if row < 0 || row >= ArrayLength(routines.instruction_starts) ||
+        row >= ArrayLength(routines.instruction_ends) { return -1; }
+    let id: MirIntentExecutionIntValue = MirIntentExecutionUniqueIntField(
+        routines.source_json, routines.source_json_extent,
+        routines.instruction_starts[row], routines.instruction_ends[row], "id");
+    if !id.valid { return -1; }
+    return id.value;
+}
+
+func MirIntentEvaluationRunReady(
+    ref routines: MirProgramRoutineIndex, routine_row: Int, ref rows: Array<Int>
+) -> Bool {
+    let first: Int = rows[0];
+    let last: Int = rows[ArrayLength(rows) - 1];
+    let first_id: Int = MirIntentEvaluationInstructionId(routines, first);
+    if first_id < 0 { return false; }
+    var index: Int = 1;
+    while index < ArrayLength(rows) {
+        let id: Int = MirIntentEvaluationInstructionId(routines, rows[index]);
+        if rows[index] - first != index || id < first_id || id - first_id != index {
+            return false;
+        }
+        index = index + 1;
+    }
+    var same_block: Bool = false;
+    var block_i: Int = 0;
+    while block_i < routines.routine_block_counts[routine_row] {
+        let block: Int = routines.routine_block_starts[routine_row] + block_i;
+        let start: Int = routines.block_instruction_starts[block];
+        let end: Int = start + routines.block_instruction_counts[block];
+        if first >= start && last < end { same_block = true; }
+        // A copied occurrence must not steal the identity of another instruction.
+        var row: Int = start;
+        while row < end {
+            if row < first || row > last {
+                let other_id: Int = MirIntentEvaluationInstructionId(routines, row);
+                if other_id >= first_id && other_id - first_id < ArrayLength(rows) {
+                    return false;
+                }
+            }
+            row = row + 1;
+        }
+        block_i = block_i + 1;
+    }
+    return same_block;
+}
+
+func MirIntentStepEvaluationsFromCarriers(
+    ref routines: MirProgramRoutineIndex, routine_row: Int,
+    ref carriers: MirIntentRoutineCarrierProjection, step_name: String, typed_execution: Bool
+) -> MirIntentStepEvaluations {
+    var rows: Array<Int> = [];
+    var texts: Array<String> = [];
+    var phase: String = "";
+    var result: String = "";
+    var type_name: String = "";
+    var valid: Bool = true;
+    var anchored: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(carriers.carrier_names) {
+        let name: String = carriers.carrier_names[row];
+        if name == "IntentStep" {
+            anchored = carriers.carrier_arg0s[row] == step_name &&
+                carriers.carrier_arg1s[row] == step_name && carriers.carrier_slots[row] == step_name;
+        }
+        if name == "IntentEval" && carriers.carrier_arg1s[row] == step_name &&
+            (carriers.carrier_arg0s[row] == "on" ||
+             carriers.carrier_arg0s[row] == SelfMirIntentChildVerdictPhase()) {
+            if ArrayLength(rows) == 0 {
+                phase = Concat("", carriers.carrier_arg0s[row]);
+                result = Concat("", carriers.carrier_results[row]);
+                type_name = Concat("", carriers.carrier_abi_type_names[row]);
+            } else if typed_execution || phase != "on" || carriers.carrier_arg0s[row] != "on" ||
+                result != "" || type_name != "" || carriers.carrier_results[row] != "" ||
+                carriers.carrier_abi_type_names[row] != "" || !anchored {
+                valid = false;
+            }
+            ArrayPush(rows, carriers.carrier_rows[row]);
+            ArrayPushOwnedString(texts, Concat("", carriers.carrier_expr0s[row]));
+        }
+        row = row + 1;
+    }
+    if ArrayLength(rows) == 0 || (ArrayLength(rows) > 1 &&
+        !MirIntentEvaluationRunReady(routines, routine_row, rows)) { valid = false; }
+    return MirIntentStepEvaluations(valid, phase, result, type_name, rows, texts);
+}

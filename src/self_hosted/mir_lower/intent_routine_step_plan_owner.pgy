@@ -7,6 +7,9 @@ import "intent_action_contract_owner.pgy";
 import "intent_step_placement_contract_owner.pgy";
 import "intent_step_placement_binding_owner.pgy";
 import "intent_phase_projection_owner.pgy";
+import "intent_step_participants_owner.pgy";
+import "intent_step_action_owner.pgy";
+import "intent_step_authority_owner.pgy";
 
 struct MirIntentRoutineStepFact {
     name: String;
@@ -25,6 +28,9 @@ struct MirIntentRoutineStepFact {
     on_row: Int;
     nested_target: Bool;
     placement_binding: MirIntentStepPlacementBinding;
+    participant_bindings: Array<MirIntentStepPlacementBinding>;
+    actions: Array<MirIntentStepActionFact>;
+    authority_bindings: Array<MirIntentStepPlacementBinding>;
 }
 struct MirIntentRoutineStepPlan {
     purpose_syntax_id: Int;
@@ -48,6 +54,7 @@ func MirIntentRoutineStepPlanFromOwners(
         !binding_projection.ok || !phase_projection.ok ||
         binding_projection.intent_source_syntax_id != routine_syntax_id ||
         count == 0 || ArrayLength(phase_projection.on_rows) != count ||
+        ArrayLength(phase_projection.on_actions) != count ||
         ArrayLength(phase_projection.on_phases) != count ||
         ArrayLength(phase_projection.on_texts) != count ||
         ArrayLength(phase_projection.on_results) != count ||
@@ -62,20 +69,23 @@ func MirIntentRoutineStepPlanFromOwners(
         routine_carriers.carrier_names, "IntentOutcomeBinding"
     );
     var outcome_result_names: Array<String> = [];
+    var matched_who_count: Int = 0;
+    var matched_authority_count: Int = 0;
     var step_index: Int = 0;
     while step_index < ArrayLength(step_names) {
         let step_name: String = Concat("", step_names[step_index]);
         var zone_name: String = "";
         var zone_alias: String = "";
         var who_name: String = "";
+        var who_aliases: Array<String> = [];
         var authority_name: String = "";
+        var authority_aliases: Array<String> = [];
         let eval_text: String = phase_projection.on_texts[step_index];
         var outcome_name: String = "";
         var outcome_type_name: String = "";
         var outcome_action_syntax_id: String = "";
         let eval_result: String = phase_projection.on_results[step_index];
-        let eval_type_name: String =
-            phase_projection.on_type_names[step_index];
+        let eval_type_name: String = phase_projection.on_type_names[step_index];
         let eval_row: Int = phase_projection.on_rows[step_index];
         var typed_step_row: Int = 0 - 1;
         var zone_count: Int = 0;
@@ -107,9 +117,11 @@ func MirIntentRoutineStepPlanFromOwners(
                 } else if carrier_name == "IntentWho" {
                     who_count = who_count + 1;
                     who_name = routine_carriers.carrier_arg0s[carrier_row];
+                    ArrayPushOwnedString(who_aliases, Concat("", who_name));
                 } else if carrier_name == "IntentAuthorizedBy" {
+                    if authority_count == 0 { authority_name = routine_carriers.carrier_arg0s[carrier_row]; }
+                    ArrayPushOwnedString(authority_aliases, Concat("", routine_carriers.carrier_arg0s[carrier_row]));
                     authority_count = authority_count + 1;
-                    authority_name = routine_carriers.carrier_arg0s[carrier_row];
                 } else if carrier_name == "IntentCauses" {
                     cause_count = cause_count + 1;
                 } else if carrier_name == "IntentOutcomeBinding" {
@@ -143,10 +155,8 @@ func MirIntentRoutineStepPlanFromOwners(
             }
             carrier_row = carrier_row + 1;
         }
-        let eval_action: MirIntentActionGraphFact =
-            MirIntentActionGraphFromInstruction(
-                routines, eval_row, eval_text
-            );
+        let eval_action: MirIntentActionGraphFact = MirIntentActionGraphFromInstruction(
+            routines, eval_row, eval_text);
         var direct_target_syntax_id: String = "";
         if eval_action.ok && eval_action.receiver_alias == "" &&
             eval_action.action_name == eval_action.call_target_name {
@@ -162,8 +172,13 @@ func MirIntentRoutineStepPlanFromOwners(
                 direct_intent_target, zone_count, alias_count,
                 invalidation_count, zone_name, zone_alias);
         // A typed child-intent step names no participant (docs/34 9.2.1).
-        let who_ready: Bool = (who_count == 1 && who_name != "") || (typed_child_target && who_count == 0);
-        if !placement.ok || !who_ready || authority_count > 1 ||
+        matched_who_count = matched_who_count + who_count;
+        let who_ready: Bool = (who_count >= 1 && who_name != "" &&
+            (who_count == 1 || (!typed_execution && !direct_intent_target && placement.present))) ||
+            (typed_child_target && who_count == 0);
+        matched_authority_count = matched_authority_count + authority_count;
+        if !placement.ok || !who_ready || (authority_count > 1 &&
+            (typed_execution || direct_intent_target || !placement.present)) ||
             cause_count > 1 || eval_text == "" || eval_row < 0 {
             MirLowerFailClosed("MIR intent step semantic carriers are incomplete");
         }
@@ -197,8 +212,6 @@ func MirIntentRoutineStepPlanFromOwners(
         }
         var read_count: Int = 0;
         var authorize_count: Int = 0;
-        var authorize_name: String = "";
-        var authorize_slot: String = "";
         var resource_row: Int = 0;
         while resource_row < ArrayLength(routine_carriers.resource_names) {
             if routine_carriers.resource_names[resource_row] == "Read" &&
@@ -209,25 +222,22 @@ func MirIntentRoutineStepPlanFromOwners(
             }
             if routine_carriers.resource_names[resource_row] == "Authorize" &&
                 routine_carriers.resource_arg1s[resource_row] == step_name {
+                if authorize_count >= authority_count ||
+                    routine_carriers.resource_arg0s[resource_row] != authority_aliases[authorize_count] ||
+                    routine_carriers.resource_slots[resource_row] != authority_aliases[authorize_count] {
+                    MirLowerFailClosed("MIR intent step resource carrier is incomplete");
+                }
                 authorize_count = authorize_count + 1;
-                authorize_name = routine_carriers.resource_arg0s[resource_row];
-                authorize_slot = routine_carriers.resource_slots[resource_row];
             }
             resource_row = resource_row + 1;
         }
-        if !MirIntentStepPlacementReadReady(placement, read_count) || authorize_count > 1 ||
-            authorize_count != authority_count ||
-            (authorize_count == 1 &&
-                (authorize_name != authority_name ||
-                 authorize_slot != authority_name)) {
+        if !MirIntentStepPlacementReadReady(placement, read_count) || authorize_count != authority_count {
             MirLowerFailClosed("MIR intent step resource carrier is incomplete");
         }
         // IntentEval is the executable occurrence selected by its step/phase,
         // never by looking for a matching statement string in the routine body.
         if !eval_action.ok {
-            MirLowerFailClosed(
-                "MIR intent action expression graph identity is invalid"
-            );
+            MirLowerFailClosed("MIR intent action expression graph identity is invalid");
         }
         var target_kind: String = "action";
         if eval_action.receiver_alias == "" { target_kind = "intent"; }
@@ -238,6 +248,13 @@ func MirIntentRoutineStepPlanFromOwners(
         }
         let receiver_binding_row: Int = MirIntentBindingRowForAlias(
             binding_projection, eval_action.receiver_alias);
+        let zone_method: Bool = MirIntentStepZoneReceiver(routines, binding_projection, receiver_binding_row);
+        if zone_method {
+            if typed_execution || outcome_count != 0 || !placement.present || who_count < 1 {
+                MirLowerFailClosed("MIR intent Zone method placement is invalid");
+            }
+            who_name = Concat("", who_aliases[0]);
+        } else if who_count > 1 { who_name = Concat("", eval_action.receiver_alias); }
         var action_syntax_id: String = "";
         if outcome_count == 1 && MirIntentBindingRowForAlias(binding_projection, outcome_name) >= 0 {
             MirLowerFailClosed("MIR intent outcome binding collides with a participant");
@@ -249,44 +266,15 @@ func MirIntentRoutineStepPlanFromOwners(
                     placement, authority_count, authority_name, who_name) ||
                 action_syntax_id == "" || eval_action.action_name !=
                     eval_action.call_target_name {
-                MirLowerFailClosed(
-                    "MIR intent direct target is not one legacy intent"
-                );
+                MirLowerFailClosed("MIR intent direct target is not one legacy intent");
             }
-        } else if receiver_binding_row < 0 ||
-            binding_projection.kinds[receiver_binding_row] != "participant" {
-            MirLowerFailClosed(
-                "MIR intent action receiver binding is invalid"
-            );
         } else {
-            let receiver_type: String =
-                binding_projection.type_names[receiver_binding_row];
-            let action_contract: MirIntentActionContractFact =
-                MirIntentActionContract(
-                    routines, receiver_type, eval_action.action_name
-                );
-            let canonical_target: String = Concat(
-                receiver_type, Concat("_", eval_action.action_name)
-            );
-            let target_ready: Bool = eval_action.call_target_name ==
-                eval_action.action_name ||
-                eval_action.call_target_name == canonical_target;
-            if !target_ready || !action_contract.ok ||
-                !MirIntentActionAuthorityCarrierReady(
-                    action_contract, authority_count, authority_name, who_name
-                ) ||
-                (outcome_count == 1 && action_contract.return_type_name !=
-                    outcome_type_name) ||
-                (outcome_count == 1 && action_contract.action_syntax_id !=
-                    outcome_action_syntax_id) {
-                MirLowerFailClosed("MIR intent action contract is invalid");
-            }
-            action_syntax_id = action_contract.action_syntax_id;
+            action_syntax_id = MirIntentMemberActionIdentity(
+                routines, binding_projection, eval_action, receiver_binding_row, zone_method,
+                authority_aliases, outcome_count, outcome_type_name, outcome_action_syntax_id);
         }
         if action_syntax_id == "" {
-            MirLowerFailClosed(
-                "MIR intent callable syntax identity is missing"
-            );
+            MirLowerFailClosed("MIR intent callable syntax identity is missing");
         }
         if ToString(eval_action.call_target_syntax_id) != action_syntax_id {
             MirLowerFailClosed("MIR intent call target syntax identity is inconsistent");
@@ -307,24 +295,40 @@ func MirIntentRoutineStepPlanFromOwners(
             }
         }
         var placement_receiver: Int = receiver_binding_row;
-        if direct_intent_target && placement.present {
+        if (direct_intent_target || zone_method) && placement.present {
             placement_receiver = MirIntentBindingRowForAlias(binding_projection, who_name);
         }
         let placement_binding: MirIntentStepPlacementBinding = MirIntentStepPlacementBindingFromOwners(
             routines.declarations, binding_projection,
             placement.present, zone_name, zone_alias, placement_receiver,
-            authority_count == 1, authority_name);
+            authority_count > 0, authority_name);
+        let participant_bindings: Array<MirIntentStepPlacementBinding> = MirIntentStepParticipantsFromOwners(
+            routines.declarations, binding_projection, placement_binding, who_aliases);
+        let authority_bindings: Array<MirIntentStepPlacementBinding> = MirIntentStepAuthoritiesFromOwners(
+            routines.declarations, binding_projection, placement_binding, authority_aliases, participant_bindings);
+        if !MirIntentStepAuthorityRolesReady(routines, authority_bindings) {
+            MirLowerFailClosed("MIR intent authority role evidence is invalid");
+        }
+        let actions: Array<MirIntentStepActionFact> = MirIntentStepActionsFromOwners(
+            routines, binding_projection, phase_projection.on_actions[step_index],
+            participant_bindings, receiver_binding_row, action_syntax_id, zone_method, authority_aliases);
         ArrayPush(steps, MirIntentRoutineStepFact(
             step_name, placement, zone_name, zone_alias, who_name,
-            authority_count == 1, authority_name, cause_count != 0, outcome_name,
+            authority_count > 0, authority_name, cause_count != 0, outcome_name,
             outcome_type_name, receiver_binding_row, action_syntax_id,
-            typed_step_row, eval_row, direct_intent_target, placement_binding));
+            typed_step_row, eval_row, direct_intent_target, placement_binding,
+            participant_bindings, actions, authority_bindings));
         step_index = step_index + 1;
     }
+    if matched_authority_count != MirIntentCarrierCount(routine_carriers.carrier_names, "IntentAuthorizedBy") ||
+        matched_authority_count != MirIntentCarrierCount(routine_carriers.resource_names, "Authorize") {
+        MirLowerFailClosed("MIR intent authority carrier step identity is invalid");
+    }
+    if matched_who_count != MirIntentCarrierCount(routine_carriers.carrier_names, "IntentWho") {
+        MirLowerFailClosed("MIR intent who carrier step identity is invalid");
+    }
     if ArrayLength(outcome_result_names) != total_outcome_carrier_count {
-        MirLowerFailClosed(
-            "MIR intent outcome carrier step identity is invalid"
-        );
+        MirLowerFailClosed("MIR intent outcome carrier step identity is invalid");
     }
     return MirIntentRoutineStepPlan(routine_syntax_id, typed_execution, steps);
 }

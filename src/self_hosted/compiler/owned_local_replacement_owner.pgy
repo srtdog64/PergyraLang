@@ -284,11 +284,11 @@ func DirectMirOwnedDisplacedRecipes(
                 } else { recipe = -1; }
             }
         }
-        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() && !overwrites[operation] {
+        if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultSet() {
             let graph: Int = plan.program.operation_expression_rows[operation];
             if graph < 0 { Die("record array set lacks its element"); }
             recipe = DirectMirOwnedRecordArrayReplacement(plan, operation,
-                plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]], modes, recipes, release);
+                plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]], overwrites[operation], modes, recipes, release);
         }
         ArrayPush(displaced, recipe);
         operation = operation + 1;
@@ -299,7 +299,7 @@ func DirectMirOwnedDisplacedRecipes(
 // Both emitters consume the *final* recipe, after the held-release veto.
 // Permission for a member or a formal never transfers to a local slot.
 func DirectMirOwnedRecordArrayReplacement(
-    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, element_type: String,
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, element_type: String, borrowed: Bool,
     ref modes: Array<Int>, ref recipes: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan
 ) -> Int {
     let owner: Int = plan.operation_left_locals[operation];
@@ -309,10 +309,13 @@ func DirectMirOwnedRecordArrayReplacement(
         modes[owner] != DirectMirOwnedStorageRecordArrayRecipe() { return -1; }
     let recipe: Int = recipes[owner];
     if recipe < 0 || recipe >= ArrayLength(release.modes) || release.modes[recipe] != modes[owner] ||
-        release.types[recipe] != plan.local_types[owner] || release.child_counts[recipe] != 1 {
+        release.types[recipe] != plan.local_types[owner] || release.child_counts[recipe] < 1 ||
+        release.child_counts[recipe] > 2 || (borrowed && release.child_counts[recipe] != 2) {
         Die("direct MIR record array replacement lacks its array recipe");
     }
-    let child: Int = release.children[release.child_starts[recipe]];
+    var offset: Int = release.child_starts[recipe];
+    if borrowed { offset = offset + 1; }
+    let child: Int = release.children[offset];
     if child < 0 || child >= ArrayLength(release.modes) ||
         release.modes[child] != 4 || release.types[child] != element_type {
         Die("direct MIR record array replacement lacks its element recipe");

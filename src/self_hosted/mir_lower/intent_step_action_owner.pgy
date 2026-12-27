@@ -1,0 +1,88 @@
+// Join each invocation to a declared subject action or plain Zone method.
+import "intent_action_contract_owner.pgy";
+import "intent_step_placement_binding_owner.pgy";
+import "intent_phase_action_owner.pgy";
+
+struct MirIntentStepActionFact {
+    on_row: Int;
+    receiver_binding_row: Int;
+    action_syntax_id: String;
+    zone_method: Bool;
+}
+
+// A Zone callable operates on its own receiver. It grants no participation
+// or authority and need not name the Zone used for participant placement.
+func MirIntentStepZoneReceiver(
+    ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection, receiver: Int
+) -> Bool {
+    if receiver < 0 || receiver >= ArrayLength(bindings.aliases) { return false; }
+    let declaration: Int = MirProgramRoutineOwnerDeclarationRow(
+        routines.declarations, bindings.type_names[receiver]);
+    return declaration >= 0 && routines.declarations.nominal_kinds[declaration] == "zone";
+}
+
+func MirIntentMemberActionIdentity(
+    ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
+    ref graph: MirIntentActionGraphFact, receiver: Int, zone_method: Bool,
+    ref authority_aliases: Array<String>,
+    outcome_count: Int, outcome_type: String, outcome_id: String
+) -> String {
+    if receiver < 0 || graph.receiver_syntax_id < 0 || bindings.kinds[receiver] != "participant" ||
+        bindings.source_syntax_ids[receiver] <= 0 || bindings.aliases[receiver] != graph.receiver_alias ||
+        (graph.receiver_syntax_id > 0 && graph.receiver_syntax_id != bindings.source_syntax_ids[receiver]) {
+        MirLowerFailClosed("MIR intent action receiver binding is invalid");
+    }
+    let receiver_type: String = bindings.type_names[receiver];
+    let contract: MirIntentActionContractFact =
+        MirIntentActionContract(routines, receiver_type, graph.action_name, zone_method);
+    let canonical_target: String = Concat(receiver_type, Concat("_", graph.action_name));
+    if (graph.call_target_name != graph.action_name && graph.call_target_name != canonical_target) ||
+        !contract.ok || !MirIntentActionAuthorityCarrierReady(
+            routines, bindings, contract, graph, authority_aliases) ||
+        (outcome_count == 1 && (contract.return_type_name != outcome_type ||
+            contract.action_syntax_id != outcome_id)) {
+        MirLowerFailClosed("MIR intent action contract is invalid");
+    }
+    if ToString(graph.call_target_syntax_id) != contract.action_syntax_id {
+        MirLowerFailClosed("MIR intent call target syntax identity is inconsistent");
+    }
+    return contract.action_syntax_id;
+}
+
+func MirIntentStepActionsFromOwners(
+    ref routines: MirProgramRoutineIndex, ref bindings: MirIntentBindingProjection,
+    ref evaluations: MirIntentStepEvaluations,
+    ref participants: Array<MirIntentStepPlacementBinding>,
+    first_receiver: Int, first_id: String, first_zone_method: Bool, ref authority_aliases: Array<String>
+) -> Array<MirIntentStepActionFact> {
+    var actions: Array<MirIntentStepActionFact> = [];
+    if !evaluations.valid || ArrayLength(evaluations.rows) == 0 ||
+        ArrayLength(evaluations.rows) != ArrayLength(evaluations.texts) ||
+        (ArrayLength(evaluations.rows) > 1 && first_receiver < 0) {
+        MirLowerFailClosed("MIR intent on phase cardinality is invalid");
+    }
+    ArrayPush(actions, MirIntentStepActionFact(evaluations.rows[0], first_receiver, first_id, first_zone_method));
+    var index: Int = 1;
+    while index < ArrayLength(evaluations.rows) {
+        let row: Int = evaluations.rows[index];
+        let graph: MirIntentActionGraphFact =
+            MirIntentActionGraphFromInstruction(routines, row, evaluations.texts[index]);
+        if !graph.ok || graph.receiver_alias == "" {
+            MirLowerFailClosed("MIR intent action expression graph identity is invalid");
+        }
+        let receiver: Int = MirIntentBindingRowForAlias(bindings, graph.receiver_alias);
+        let zone_method: Bool = MirIntentStepZoneReceiver(routines, bindings, receiver);
+        var matched: Bool = zone_method;
+        var p: Int = 0;
+        while p < ArrayLength(participants) {
+            if participants[p].actor_binding_row == receiver { matched = true; }
+            p = p + 1;
+        }
+        if !matched { MirLowerFailClosed("MIR intent actor is missing from who"); }
+        let identity: String = MirIntentMemberActionIdentity(
+            routines, bindings, graph, receiver, zone_method, authority_aliases, 0, "", "");
+        ArrayPush(actions, MirIntentStepActionFact(row, receiver, identity, zone_method));
+        index = index + 1;
+    }
+    return actions;
+}

@@ -11,6 +11,7 @@
 // row, so the refusal's span resolves to the enclosing intent declaration.
 import "ast_body_verdict_owner.pgy";
 import "ast_intent_call_fact_owner.pgy";
+import "ast_intent_transition_row_owner.pgy";
 import "ast_kind_surface_fact_owner.pgy";
 
 func SemanticAstIntentStepClauseAdmissionFromFacts(
@@ -28,6 +29,18 @@ func SemanticAstIntentStepClauseAdmissionFromFacts(
     var edge_children: Array<Int> = [];
     var row: Int = 0;
     while row < ArrayLength(kinds.kind_tags) {
+        if kinds.kind_tags[row] == TypedAstKindIntentStepTag() {
+            let header: SemanticAstIntentStepHeaderRow = SemanticAstIntentStepHeaderFromArtifact(artifact, row);
+            let owner: Int = SemanticAstIntentOwnerIndex(artifact, intents, row);
+            if header.ok && owner >= 0 && header.where_zone_name != "" &&
+                header.using_alias == "" && header.transfer_to_alias == "" &&
+                SemanticAstIntentUniqueParticipantForType(intents.param_names, intents.param_types,
+                    intents.param_starts[owner], intents.param_counts[owner], header.where_zone_name) == "" {
+                return SemanticAstBodyVerdictError("intent_signature_invalid",
+                    SemanticError2("intent_signature_invalid", "step", header.name,
+                        "missing_fact", "unique placement participant for " + header.where_zone_name), row);
+            }
+        }
         var child_edge: Bool = kinds.kind_tags[row] == TypedAstKindIntentStepIntentTag();
         if kinds.kind_tags[row] == TypedAstKindIntentStepIntentTag() {
             let call: SemanticAstIntentCallFact =

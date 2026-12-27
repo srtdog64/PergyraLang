@@ -3,6 +3,12 @@
 
 #include "llvm_internal.h"
 
+/* Store an already evaluated value only after the caller established
+ * that the argument may take fresh frame storage. */
+LLVMValueRef
+llvm_materialize_call_argument(LLVMGenCtx *ctx, LLVMValueRef value,
+                               LLVMTypeRef expected_ty);
+
 /* Non-NULL entries in evaluated_values are already evaluated value operands.
  * They are consumed exactly once and cannot replace indirect storage. Ordinary
  * calls pass NULL; operator dispatch may supply a resolved primitive operand. */

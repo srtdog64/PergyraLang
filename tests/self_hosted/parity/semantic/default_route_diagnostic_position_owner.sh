@@ -277,7 +277,7 @@ done
 # The full relation program next reaches a native-only builtin.
 # case|expected line in main.pgy|code|required text
 NATIVE_SURFACE_BOUNDARY_CASES=(
-    "intent_decl_overlay|51|surface_not_covered|- surface: repeated intent step on clause"
+    "intent_decl_overlay|41|intent_signature_invalid|- missing_fact: unique placement participant for JourneyZone"
     "zone_layer_projection_state_alias|30|surface_not_covered|- surface: zone apply of a state"
     "reflect_type_name|14|surface_not_covered|"
     "relation_effect_projection_sync|15|builtin_native_pipeline_only|- func: HasProjection"

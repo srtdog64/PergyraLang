@@ -201,7 +201,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         }
         operation = operation + 1;
     }
-    let loans: DirectMirOwnedRecordArrayLoans = DirectMirOwnedArrayLoanFacts(plan, definitions, return_clones, preserving);
+    let loans: DirectMirOwnedRecordArrayLoans = DirectMirOwnedArrayLoanFacts(plan, definitions, return_clones, preserving, release);
     DirectMirOwnedClonedResultRetireAlias(plan, return_clones, result_parameter_ordinals);
     let moved_fields: Array<Int> = DirectMirOwnedMovedFieldGraphs(plan, definitions, result_parameter_ordinals, return_clones, returned_strings);
     var block_row: Int = 0;

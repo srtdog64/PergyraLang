@@ -3,7 +3,8 @@
 // is available to the outgoing predicate only after that operation finishes.
 // Each failed check traces its phase, compensates the completed steps from the
 // last to the first, then leaves; entry refusal leaves without a trace.
-import "direct_mir_scalar_cfg_intent_clause_expression_owner.pgy";
+import "../../intent_call_graph_owner.pgy";
+import "../../intent_participant_schedule_owner.pgy";
 import "direct_mir_scalar_cfg_program_value_storage_owner.pgy";
 import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
@@ -21,6 +22,7 @@ struct DirectMirScalarCfgIntentCheck {
     let phase: String;
     let graph: Int;
     let occurrence: Int;
+    let completed: Int;
 }
 
 func DirectMirScalarCfgIntentAppendBoolLocal(
@@ -39,6 +41,47 @@ func DirectMirScalarCfgIntentAppendBoolLocal(
     let type_plan: DirectMirScalarCfgValueTypePlan =
         DirectMirScalarCfgValueTypePlan(true, types, types);
     return DirectMirScalarCfgProgramValuesAppendRoutine(storage, locals, type_plan, block);
+}
+
+// Participant order is shared by entry, writeback and cleanup.
+func DirectMirScalarCfgIntentAppendTransfers(
+    inout operations: DirectMirScalarCfgProgramOperationStorage,
+    ref step: DirectMirScalarCfgIntentStep, ref bindings: MirIntentBindingProjection,
+    kind: Int, start: Int
+) -> Void {
+    var actor: Int = 0;
+    while actor < ArrayLength(step.placements) {
+        let graph: Int = start + 2 * actor;
+        operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+            operations, kind, -1, graph, graph + 1, step.name,
+            Concat("", bindings.aliases[step.placements[actor].subject_parameter]));
+        actor = actor + 1;
+    }
+}
+
+func DirectMirScalarCfgIntentAppendInvocations(
+    inout operations: DirectMirScalarCfgProgramOperationStorage,
+    ref step: DirectMirScalarCfgIntentStep, ref bindings: MirIntentBindingProjection,
+    ref actions: Array<DirectMirScalarCfgIntentInvocation>, start: Int, value: Int, cleanup: Bool
+) -> Void {
+    if step.child {
+        operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+            operations, DirectMirScalarCfgOpIntentChildStep(), value, start, -1, step.name, step.actor_alias);
+        return;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(actions) {
+        let graph: Int = start + i * 2;
+        let actor: Int = actions[i].receiver;
+        var label: String = Concat("", bindings.aliases[actor]);
+        var kind: Int = DirectMirScalarCfgOpIntentStep();
+        if cleanup { label = ""; kind = DirectMirScalarCfgOpIntentCompensate(); }
+        operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+            operations, kind, value, graph, graph + 1, step.name, label);
+        i = i + 1;
+    }
+    DirectMirScalarCfgIntentAppendTransfers(operations, step, bindings,
+        DirectMirScalarCfgOpIntentWriteback(), start + 2 * ArrayLength(actions));
 }
 
 func DirectMirScalarCfgIntentAppendRoutine(
@@ -89,6 +132,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
     var steps: Array<DirectMirScalarCfgIntentStep> = [];
     var calls: Array<Int> = [];
     var outcome_locals: Array<Int> = [];
+    var before_counts: Array<Int> = [];
     var check_counts: Array<Int> = [];
     var checks: Array<DirectMirScalarCfgIntentCheck> = [];
     var next_local: Int = local_start + 1;
@@ -101,46 +145,63 @@ func DirectMirScalarCfgIntentAppendRoutine(
                 "intent_step", routine, -1, intent_plan.steps.steps[ordinal].on_row, signature.name);
             break;
         }
-        if !step.child && !DirectMirIdentityCellStateReady(records, enums, step.placement.subject_row) {
-            refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-                "intent_state_retirement", routine, -1, step.on_row, signature.name);
-            break;
+        var actor: Int = 0;
+        while actor < ArrayLength(step.placements) {
+            if !DirectMirIdentityCellStateReady(records, enums, step.placements[actor].subject_row) {
+                refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                    "intent_state_retirement", routine, -1, step.on_row, signature.name);
+                break;
+            }
+            actor = actor + 1;
+        }
+        if refusal != "" { break; }
+        // Authorize each involved alias before materializing any participant.
+        // The predicate follows its two slot graphs in occurrence order.
+        var authority: Int = 0;
+        while authority < ArrayLength(step.authorities) {
+            DirectMirScalarCfgIntentSlotGraphs(signature, step.on_row, step.authorities[authority], graphs);
+            ArrayPush(checks, DirectMirScalarCfgIntentCheck(
+                ordinal, "authority", ArrayLength(graphs), step.on_row, ordinal - 1));
+            ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(step.on_row, next_local, ""));
+            next_local = next_local + 1;
+            authority = authority + 1;
         }
         var outcome_local: Int = -1;
         if step.outcome_name != "" || step.child {
             outcome_local = next_local;
             next_local = next_local + 1;
         }
-        let callee: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, step.callable);
         let first_check: Int = ArrayLength(checks);
-        if step.child {
-            let child: DirectMirScalarCfgIntentClause = DirectMirScalarCfgIntentChildCallAt(
-                admitted.routines, step.on_row, step.child_arguments, intent_plan.bindings, signature,
-                callee, step.callable, records);
-            if !child.valid {
-                refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
-                    "intent_step", routine, -1, step.on_row, signature.name);
-                break;
-            }
-            ArrayPush(calls, ArrayLength(graphs));
-            ArrayPush(graphs, child.graph);
-            ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, "intent", ArrayLength(graphs), step.on_row));
-            ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(step.on_row, outcome_local, ""));
-        } else {
-            ArrayPush(calls, ArrayLength(graphs));
-            ArrayPush(graphs, DirectMirScalarCfgIntentPlacedCallGraph(
-                step.on_row, step.callable, step.arguments, step.placement, signature, callee.return_type));
-            ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(step.on_row,
-                [DirectMirScalarCfgIntentParameterNode(signature, step.placement.subject_parameter)]));
+        ArrayPush(calls, ArrayLength(graphs));
+        DirectMirScalarCfgIntentTransferGraphs(signature, step, graphs);
+        if !DirectMirScalarCfgIntentCallGraphs(
+            admitted.routines, intent_plan.bindings, signature, instances, records, step, step.actions, graphs) {
+            refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                "intent_step", routine, -1, step.on_row, signature.name);
+            break;
         }
-        // A child's verdict local is not a source name its clauses can read.
-        var clause_local: Int = outcome_local;
-        if step.child { clause_local = -1; }
+        DirectMirScalarCfgIntentTransferGraphs(signature, step, graphs);
+        // Entry checks run after placement. Their rejection compensates
+        // only earlier steps. Only expect and post can use this result.
+        var before: Int = 0;
         var phase: Int = 0;
-        while phase < 2 {
-            var row: Int = step.check_row;
-            var name: String = "expect";
-            if phase == 1 { row = step.post_row; name = "post"; }
+        while phase < 7 {
+            var row: Int = -1;
+            var name: String = "";
+            var clause_local: Int = -1;
+            var completed: Int = ordinal;
+            if phase < 2 { completed = ordinal - 1; }
+            if phase == 0 { row = intent_plan.phases.pre_rows[ordinal]; name = "pre"; }
+            if phase == 1 { row = intent_plan.phases.invariant_pre_rows[ordinal]; name = "invariant-pre"; }
+            if phase == 2 && step.child {
+                ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, "intent", ArrayLength(graphs), step.on_row, ordinal));
+                ArrayPush(graphs, DirectMirScalarCfgIntentBoolGraph(step.on_row, outcome_local, ""));
+            }
+            if phase == 3 { row = intent_plan.phases.guard_rows[ordinal]; name = "guard"; }
+            if phase == 4 { row = intent_plan.phases.expect_rows[ordinal]; name = "expect"; }
+            if phase == 5 { row = intent_plan.phases.post_rows[ordinal]; name = "post"; }
+            if phase == 6 { row = intent_plan.phases.invariant_post_rows[ordinal]; name = "invariant-post"; }
+            if (phase == 4 || phase == 5) && !step.child { clause_local = outcome_local; }
             if row >= 0 {
                 let clause: DirectMirScalarCfgIntentClause = DirectMirScalarCfgIntentClauseAt(
                     admitted.routines, row, intent_plan.bindings, signature, step.outcome_name, clause_local,
@@ -150,12 +211,15 @@ func DirectMirScalarCfgIntentAppendRoutine(
                         "intent_check", routine, -1, row, signature.name);
                     break;
                 }
-                ArrayPush(checks, DirectMirScalarCfgIntentCheck(ordinal, name, ArrayLength(graphs), clause.graph.occurrence));
+                if phase < 2 { before = before + 1; }
+                ArrayPush(checks, DirectMirScalarCfgIntentCheck(
+                    ordinal, name, ArrayLength(graphs), clause.graph.occurrence, completed));
                 ArrayPush(graphs, clause.graph);
             }
             phase = phase + 1;
         }
-        ArrayPush(check_counts, ArrayLength(checks) - first_check);
+        ArrayPush(before_counts, before);
+        ArrayPush(check_counts, ArrayLength(checks) - first_check - before);
         ArrayPush(outcome_locals, outcome_local);
         ArrayPush(steps, step);
         ordinal = ordinal + 1;
@@ -175,7 +239,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
     var step_blocks: Int = 0;
     ordinal = 0;
     while ordinal < count {
-        step_blocks = step_blocks + 2;
+        step_blocks = step_blocks + ArrayLength(steps[ordinal].authorities) + before_counts[ordinal] + 2;
         if check_counts[ordinal] > 1 { step_blocks = step_blocks + check_counts[ordinal] - 1; }
         ordinal = ordinal + 1;
     }
@@ -196,6 +260,22 @@ func DirectMirScalarCfgIntentAppendRoutine(
     ordinal = 0;
     while ordinal < count {
         let step: DirectMirScalarCfgIntentStep = steps[ordinal];
+        var authority: Int = 0;
+        while authority < ArrayLength(step.authorities) {
+            let predicate: Int = expression_start + checks[check].graph;
+            let first: Int = ArrayLength(operations.kinds);
+            let verdict: Int = ArrayLength(values.value_names);
+            values = DirectMirScalarCfgIntentAppendBoolLocal(values, "_pgy_authority_ok_" + ToString(check),
+                signature.source_syntax_id, count + check + 1, block);
+            operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
+                operations, DirectMirScalarCfgOpIntentAuthorize(), verdict, predicate - 2, predicate - 1,
+                step.name, Concat("", intent_plan.bindings.aliases[step.authorities[authority].subject_parameter]));
+            blocks = DirectMirScalarCfgProgramBlocksAppend(
+                blocks, block + 1, rejection_block + check, first, 1, predicate, -1);
+            block = block + 1;
+            check = check + 1;
+            authority = authority + 1;
+        }
         var result: Int = -1;
         if step.outcome_name != "" || step.child {
             var result_name: String = step.outcome_name;
@@ -205,19 +285,26 @@ func DirectMirScalarCfgIntentAppendRoutine(
             }
             result = ArrayLength(values.value_names);
             values = DirectMirScalarCfgIntentAppendBoolLocal(
-                values, result_name, signature.source_syntax_id, ordinal + 1, block);
+                values, result_name, signature.source_syntax_id, ordinal + 1, block + before_counts[ordinal]);
         }
-        let call_graph: Int = expression_start + calls[ordinal];
-        var participant: Int = -1;
-        var kind: Int = DirectMirScalarCfgOpIntentChildStep();
-        if !step.child {
-            kind = DirectMirScalarCfgOpIntentStep();
-            participant = call_graph + 1;
-        }
+        let place_start: Int = expression_start + calls[ordinal];
         var condition_start: Int = ArrayLength(operations.kinds);
-        var condition_ops: Int = 1;
-        operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
-            operations, kind, result, call_graph, participant, step.name, step.actor_alias);
+        DirectMirScalarCfgIntentAppendTransfers(
+            operations, step, intent_plan.bindings, DirectMirScalarCfgOpIntentPlace(), place_start);
+        var before: Int = before_counts[ordinal];
+        while before > 0 {
+            blocks = DirectMirScalarCfgProgramBlocksAppend(
+                blocks, block + 1, rejection_block + check, condition_start,
+                ArrayLength(operations.kinds) - condition_start, expression_start + checks[check].graph, -1);
+            block = block + 1;
+            condition_start = ArrayLength(operations.kinds);
+            check = check + 1;
+            before = before - 1;
+        }
+        DirectMirScalarCfgIntentAppendInvocations(
+            operations, step, intent_plan.bindings, step.actions,
+            place_start + 2 * ArrayLength(step.placements), result, false);
+        var condition_ops: Int = ArrayLength(operations.kinds) - condition_start;
         var remaining: Int = check_counts[ordinal];
         while remaining > 0 {
             let predicate: Int = expression_start + checks[check].graph;
@@ -231,7 +318,7 @@ func DirectMirScalarCfgIntentAppendRoutine(
             remaining = remaining - 1;
         }
         if check_counts[ordinal] == 0 {
-            blocks = DirectMirScalarCfgProgramBlocksAppend(blocks, block + 1, -1, condition_start, 1, -1, -1);
+            blocks = DirectMirScalarCfgProgramBlocksAppend(blocks, block + 1, -1, condition_start, condition_ops, -1, -1);
             block = block + 1;
         }
         let accepted: Int = ArrayLength(operations.kinds);
@@ -260,19 +347,26 @@ func DirectMirScalarCfgIntentAppendRoutine(
         let first: Int = ArrayLength(operations.kinds);
         operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
             operations, DirectMirScalarCfgOpIntentFailed(), -1, -1, -1, failed.name, checks[check].phase);
-        var completed: Int = checks[check].step;
+        var completed: Int = checks[check].completed;
         while completed >= 0 {
-            if steps[completed].compensation.valid {
-                let row: Int = intent_plan.phases.compensate_rows[intent_plan.phases.compensate_starts[completed]];
+            let undo: DirectMirScalarCfgIntentStep = steps[completed];
+            if ArrayLength(undo.compensations) > 0 {
+                let restore: Int = expression_start + ArrayLength(graphs);
+                DirectMirScalarCfgIntentTransferGraphs(signature, undo, graphs);
+                DirectMirScalarCfgIntentAppendTransfers(
+                    operations, undo, intent_plan.bindings, DirectMirScalarCfgOpIntentRestore(), restore);
                 let compensation: Int = expression_start + ArrayLength(graphs);
-                ArrayPush(graphs, DirectMirScalarCfgIntentPlacedCallGraph(
-                    row, steps[completed].compensation.callable, steps[completed].compensation.parameters,
-                    steps[completed].placement, signature, "Void"));
-                ArrayPush(graphs, DirectMirScalarCfgIntentExpressionGraph(row,
-                    [DirectMirScalarCfgIntentParameterNode(signature, steps[completed].placement.subject_parameter)]));
-                operations = DirectMirScalarCfgProgramOperationsAppendLabeledExpression(
-                    operations, DirectMirScalarCfgOpIntentCompensate(), -1, compensation, compensation + 1,
-                    steps[completed].name, "");
+                if !DirectMirScalarCfgIntentCallGraphs(
+                    admitted.routines, intent_plan.bindings, signature, instances, records,
+                    undo, undo.compensations, graphs) {
+                    refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                        "intent_compensation", routine, -1, undo.on_row, signature.name);
+                    return DirectMirScalarCfgProgramRoutineAdmission(
+                        false, storage, expressions, ranges, deferred, collection_ownership);
+                }
+                DirectMirScalarCfgIntentTransferGraphs(signature, undo, graphs);
+                DirectMirScalarCfgIntentAppendInvocations(
+                    operations, undo, intent_plan.bindings, undo.compensations, compensation, -1, true);
             }
             completed = completed - 1;
         }
@@ -306,6 +400,9 @@ func DirectMirScalarCfgIntentOperationReady(
     let label: String = plan.operation_left_literals[operation];
     let right: String = plan.operation_right_literals[operation];
     let result: Int = plan.operation_result_values[operation];
+    if DirectMirScalarCfgIntentSlotOperation(kind) {
+        return DirectMirScalarCfgIntentSlotOperationReady(plan, routine, operation);
+    }
     if DirectMirScalarCfgIntentPlacedOperation(kind) {
         let step: DirectMirScalarCfgIntentOperation =
             DirectMirScalarCfgIntentOperationFromPlan(plan, operation, routine);
@@ -315,7 +412,7 @@ func DirectMirScalarCfgIntentOperationReady(
         return DirectMirScalarCfgProgramExpressionRowReady(
                 plan, expression, plan.program.expressions.node_types[root], routine) &&
             DirectMirScalarCfgProgramExpressionRowReady(
-                plan, participant, plan.program.logical_record.identity_cells.names[step.placement.subject_row],
+                plan, participant, plan.program.expressions.node_types[plan.program.expressions.graph_roots[participant]],
                 routine);
     }
     if kind == DirectMirScalarCfgOpIntentChildStep() {
@@ -329,6 +426,7 @@ func DirectMirScalarCfgIntentOperationReady(
     }
     if kind == DirectMirScalarCfgOpIntentEnter() {
         return operation == plan.routines.operation_starts[routine] && participant == -1 &&
+            DirectMirScalarCfgIntentScheduleReady(plan, routine) &&
             result >= 0 && plan.value_types[result] == "Bool" && right == "" &&
             (label == "" || label == "concurrent") &&
             (expression == -1 || DirectMirScalarCfgProgramExpressionRowReady(
@@ -337,7 +435,8 @@ func DirectMirScalarCfgIntentOperationReady(
     if expression != -1 || participant != -1 { return false; }
     if kind == DirectMirScalarCfgOpIntentAccepted() { return IsIdentifier(label); }
     if kind == DirectMirScalarCfgOpIntentFailed() {
-        return IsIdentifier(label) && (right == "expect" || right == "intent" || right == "post");
+        return IsIdentifier(label) && (right == "authority" || right == "pre" || right == "invariant-pre" ||
+            right == "invariant-post" || right == "intent" || right == "guard" || right == "expect" || right == "post");
     }
     return kind == DirectMirScalarCfgOpIntentLeave() && label == "" && right == "";
 }

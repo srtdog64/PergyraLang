@@ -55,8 +55,19 @@ FIXTURE="tests/self_hosted/parity/fixture"
 printf 'active.count=2\nactive.0.name=OuterPriority\nactive.0.priority=1\nactive.0.concurrent=false\nactive.1.name=InnerPriority\nactive.1.priority=9\nactive.1.concurrent=true\nouter.ok=true\ncaptures=1\n' \
     >"$WORK_DIR/nested.expected"
 printf 'hit=1 depth=2 innermost=Child\nhit=2 depth=1 innermost=PlacedChild\nplaced.ok=true\nhit=3 depth=2 innermost=Child\nverdict.ok=false\nhits=3\n' >"$WORK_DIR/child_forms.expected"
+# Each visit toasts once. Each failing visit exposes the earliest failed check.
+printf 'true\nfailure=\n1\nfalse\nfailure=guard:toast\n1\nfalse\nfailure=expect:toast\n1\nfalse\nfailure=post:toast\n1\n' >"$WORK_DIR/guard.expected"
+# A failed pre skips this step. A failed guard undoes marks 7, 6, 5, then 9.
+printf 'true\nfailure=\n134\n423\n134\n423\n2\nfalse\nfailure=pre:finish\n139\n42\n139\n42\n2\nfalse\nfailure=guard:finish\n134759\n4236\n134759\n4236\n2\n' >"$WORK_DIR/schedule.expected"
+printf 'true\n7\n7\n10\n10\n80\nfalse\n0\n0\n3\n3\n80\n' >"$WORK_DIR/zone_receiver.expected"
+printf '11\n22\ntrue\n14\n27\n' >"$WORK_DIR/fresh.expected"
 # name|source|exact expected observation ("" when lines are checked below)
 CASES="legacy|$FIXTURE/direct_mir_legacy_intent_program_llvm.pgy|true
+guard|$FIXTURE/intent_guard_order.pgy|@guard.expected
+participants|$FIXTURE/intent_step_participants.pgy|true
+fresh|$FIXTURE/intent_fresh_participant.pgy|@fresh.expected
+schedule|$FIXTURE/intent_step_schedule.pgy|@schedule.expected
+zone_receiver|$FIXTURE/intent_zone_receiver_schedule.pgy|@zone_receiver.expected
 order|$FIXTURE/direct_mir_legacy_intent_binding_order.pgy|true
 names|$FIXTURE/direct_mir_legacy_intent_binding_names.pgy|false
 spelling|$FIXTURE/intent_carrier_spelling_local.pgy|6
@@ -137,4 +148,4 @@ require_line composite_completion '[Intent] ProcessOrder=false'
 require_line composite_completion '[Runtime] name=ProcessOrder steps=1 failed=false'
 require_line composite_completion '[CanonicalClerk] reserved=1 charged=1 shipped=1'
 
-echo "[$LABEL] eleven Intent programs, $legs self-host legs equal to native LLVM and to independent observations: PASS"
+echo "[$LABEL] sixteen Intent programs, $legs comparisons equal to native LLVM and to independent observations: PASS"

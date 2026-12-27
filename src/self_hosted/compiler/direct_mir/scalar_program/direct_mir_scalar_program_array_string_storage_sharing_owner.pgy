@@ -24,6 +24,7 @@ import "direct_mir_scalar_program_array_string_replacement_owner.pgy";
 import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
+import "direct_mir_scalar_program_closed_slice_loan_owner.pgy";
 
 func DirectMirScalarProgramArrayStringLocalNode(
     ref expressions: DirectMirScalarProgramExpressionSet, node: Int, target_local: Int
@@ -41,9 +42,9 @@ func DirectMirScalarProgramArrayStringLocalNode(
 }
 
 // Whether this graph gives the local's storage to another holder.
-func DirectMirScalarProgramArrayStringGraphShares(
+func DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, target_local: Int,
-    root_shares: Bool, ref preserving: HashMap<String, Int>, exclusive_exit: Bool
+    root_shares: Bool, ref preserving: HashMap<String, Int>, exclusive_exit: Bool, closed_slice_node: Int
 ) -> Bool {
     if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
     if root_shares && DirectMirScalarProgramArrayStringLocalNode(
@@ -62,6 +63,14 @@ func DirectMirScalarProgramArrayStringGraphShares(
                 ordinal < arguments.count {
             if DirectMirScalarProgramArrayStringLocalNode(plan.program.expressions,
                     DirectMirScalarProgramArgumentViewAt(plan.program.expressions, arguments, ordinal), target_local) {
+                // Only the exact proved local view definition may be omitted
+                // from the final exit's sharing check. All other arguments and
+                // all other graphs still take the original conservative path.
+                if node == closed_slice_node && ordinal == 0 && arguments.nary && arguments.count == 3 &&
+                    kind == DirectMirScalarProgramExprArraySlice() &&
+                    plan.program.expressions.graph_roots[graph] == node && !exclusive_exit {
+                    ordinal = ordinal + 1; continue;
+                }
                 // A call can keep the backing or return a loan of an element.
                 if exclusive_exit { return true; }
                 let target: Int = plan.program.expressions.node_callable_rows[node];
@@ -94,13 +103,21 @@ func DirectMirScalarProgramArrayStringGraphShares(
     return false;
 }
 
+func DirectMirScalarProgramArrayStringGraphShares(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, target_local: Int,
+    root_shares: Bool, ref preserving: HashMap<String, Int>, exclusive_exit: Bool
+) -> Bool {
+    return DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(plan, routine, graph, target_local,
+        root_shares, preserving, exclusive_exit, -1);
+}
+
 // Whether any graph of the routine does. A definition of another local, a
 // member store or an identity store takes the whole local at its root; a
 // return root is the lifetime owner's transfer.
-func DirectMirScalarProgramLocalArrayStorageShared(
+func DirectMirScalarProgramLocalArrayStorageSharedWithClosedSlice(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
     ref preserving: HashMap<String, Int>, transfer_operation: Int,
-    return_transfer: Int, retires_elements: Bool
+    return_transfer: Int, retires_elements: Bool, closed_slice_node: Int
 ) -> Bool {
     if routine < 0 || routine >= ArrayLength(plan.routines.operation_starts) ||
         routine >= ArrayLength(plan.routines.block_starts) { return true; }
@@ -121,10 +138,10 @@ func DirectMirScalarProgramLocalArrayStorageShared(
         while lane < 2 {
             var graph: Int = plan.program.operation_expression_rows[operation];
             if lane == 1 { graph = plan.program.operation_secondary_expression_rows[operation]; }
-            let found: Bool = DirectMirScalarProgramArrayStringGraphShares(
+            let found: Bool = DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(
                 plan, routine, graph, target_local,
                 root_shares && lane == 0 && operation != transfer_operation,
-                preserving, return_transfer >= 0 || retires_elements);
+                preserving, return_transfer >= 0 || retires_elements, closed_slice_node);
             let observed_root: Bool = lane == 0 &&
                 (kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement());
             // An owned push that copies its value ends the element loan there.
@@ -146,12 +163,12 @@ func DirectMirScalarProgramLocalArrayStorageShared(
                 graph = -1;
                 if block != return_transfer { graph = plan.program.block_return_expression_rows[block]; }
             }
-            let found: Bool = DirectMirScalarProgramArrayStringGraphShares(
+            let found: Bool = DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(
                 plan, routine, graph, target_local,
                 lane == 1 && graph >= 0 &&
                     DirectMirScalarProgramArrayTransformKind(plan.program.expressions.node_kinds[
                         plan.program.expressions.graph_roots[graph]]),
-                preserving, return_transfer >= 0 || retires_elements);
+                preserving, return_transfer >= 0 || retires_elements, closed_slice_node);
             if retires_elements && DirectMirArrayStringElementLoanLeavesStatement(
                     plan.program.expressions, graph, target_local, false, lane == 0) { return true; }
             if found { return true; }
@@ -160,6 +177,30 @@ func DirectMirScalarProgramLocalArrayStorageShared(
         block = block + 1;
     }
     return false;
+}
+
+func DirectMirScalarProgramLocalArrayStorageShared(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
+    ref preserving: HashMap<String, Int>, transfer_operation: Int,
+    return_transfer: Int, retires_elements: Bool
+) -> Bool {
+    return DirectMirScalarProgramLocalArrayStorageSharedWithClosedSlice(plan, routine, target_local, preserving,
+        transfer_operation, return_transfer, retires_elements, -1);
+}
+
+// Only terminal owned Array<String> retirement calls this entry. The
+// transient exact view proof cannot authorize a move or repeated replacement.
+func DirectMirScalarProgramLocalArrayStorageSharedAtFinalExit(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, target_local: Int,
+    ref preserving: HashMap<String, Int>
+) -> Bool {
+    if !DirectMirScalarProgramLocalArrayStorageShared(plan, routine, target_local, preserving, -1, -1, false) {
+        return false;
+    }
+    let closed_slice: Int = DirectMirClosedSliceLoanForFinalExit(plan, routine, target_local);
+    if closed_slice < 0 { return true; }
+    return DirectMirScalarProgramLocalArrayStorageSharedWithClosedSlice(plan, routine, target_local, preserving,
+        -1, -1, false, closed_slice);
 }
 
 // Whether a constructor in this routine takes the local whole, in either

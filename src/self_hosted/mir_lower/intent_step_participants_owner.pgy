@@ -1,0 +1,121 @@
+// IntentWho declares attribution order. The invocation receiver is a separate
+// binding, so it need not come first. Resolve each occupied slot exactly once.
+import "intent_step_placement_binding_owner.pgy";
+
+func MirIntentStepParticipantsFromOwners(
+    ref declarations: MirProgramDeclarationIndex,
+    ref bindings: MirIntentBindingProjection,
+    ref receiver: MirIntentStepPlacementBinding,
+    ref aliases: Array<String>
+) -> Array<MirIntentStepPlacementBinding> {
+    var placements: Array<MirIntentStepPlacementBinding> = [];
+    if !receiver.present { return placements; }
+    let zone: Int = receiver.zone_binding_row;
+    if zone < 0 || zone >= ArrayLength(bindings.aliases) ||
+        (bindings.kinds[zone] != "participant" && bindings.kinds[zone] != "value") ||
+        ArrayLength(aliases) == 0 {
+        MirLowerFailClosed("MIR intent participant placement is missing");
+    }
+    var found: Bool = false;
+    var index: Int = 0;
+    while index < ArrayLength(aliases) {
+        let row: Int = MirIntentBindingRowForAlias(bindings, aliases[index]);
+        if row < 0 || row == zone || bindings.kinds[row] != "participant" ||
+            bindings.source_syntax_ids[row] <= 0 {
+            MirLowerFailClosed("MIR intent who participant binding is invalid");
+        }
+        var authority: String = "";
+        if row == receiver.actor_binding_row {
+            found = true;
+            authority = Concat("", receiver.authority_alias);
+        }
+        let binding: MirIntentStepPlacementBinding = MirIntentStepPlacementBindingFromOwners(
+            declarations, bindings, true, bindings.type_names[zone], bindings.aliases[zone],
+            row, authority != "", authority);
+        var prior: Int = 0;
+        while prior < ArrayLength(placements) {
+            if placements[prior].actor_binding_row == row ||
+                placements[prior].actor_slot_field_row == binding.actor_slot_field_row ||
+                placements[prior].actor_slot_source_syntax_id == binding.actor_slot_source_syntax_id {
+                MirLowerFailClosed("MIR intent who participant or slot is duplicated");
+            }
+            prior = prior + 1;
+        }
+        ArrayPush(placements, binding);
+        index = index + 1;
+    }
+    if !found { MirLowerFailClosed("MIR intent actor is missing from who"); }
+    return placements;
+}
+
+// Authority may name an involved subject outside who. If both refer to the
+// same slot, the subject identity must also agree.
+func MirIntentStepAuthoritiesFromOwners(
+    ref declarations: MirProgramDeclarationIndex, ref bindings: MirIntentBindingProjection,
+    ref receiver: MirIntentStepPlacementBinding, ref aliases: Array<String>,
+    ref participants: Array<MirIntentStepPlacementBinding>
+) -> Array<MirIntentStepPlacementBinding> {
+    var authorities: Array<MirIntentStepPlacementBinding> = [];
+    if receiver.authority_present != (ArrayLength(aliases) > 0) ||
+        (receiver.authority_present && (!receiver.present || receiver.authority_alias != aliases[0])) {
+        MirLowerFailClosed("MIR intent authority placement is inconsistent");
+    }
+    var index: Int = 0;
+    while index < ArrayLength(aliases) {
+        let zone: Int = receiver.zone_binding_row;
+        let binding: MirIntentStepPlacementBinding = MirIntentStepPlacementBindingFromOwners(
+            declarations, bindings, true, bindings.type_names[zone], bindings.aliases[zone],
+            receiver.actor_binding_row, true, aliases[index]);
+        let row: Int = binding.authority_binding_row;
+        if bindings.source_syntax_ids[row] <= 0 { MirLowerFailClosed("MIR intent authority identity is invalid"); }
+        var prior: Int = 0;
+        while prior < ArrayLength(authorities) {
+            if authorities[prior].authority_binding_row == row ||
+                authorities[prior].authority_slot_field_row == binding.authority_slot_field_row ||
+                authorities[prior].authority_slot_source_syntax_id == binding.authority_slot_source_syntax_id {
+                MirLowerFailClosed("MIR intent authority or slot is duplicated");
+            }
+            prior = prior + 1;
+        }
+        var actor: Int = 0;
+        while actor < ArrayLength(participants) {
+            let same: Bool = participants[actor].actor_binding_row == row;
+            if same != (participants[actor].actor_slot_field_row == binding.authority_slot_field_row) ||
+                same != (participants[actor].actor_slot_source_syntax_id == binding.authority_slot_source_syntax_id) {
+                MirLowerFailClosed("MIR intent authority and who slot identities conflict");
+            }
+            actor = actor + 1;
+        }
+        ArrayPush(authorities, binding);
+        index = index + 1;
+    }
+    return authorities;
+}
+
+func MirIntentStepAuthorityText(
+    ref placements: Array<MirIntentStepPlacementBinding>, unplaced_alias: String
+) -> String {
+    if ArrayLength(placements) == 0 { return unplaced_alias; }
+    var text: String = "";
+    var index: Int = 0;
+    while index < ArrayLength(placements) {
+        if index > 0 { text = Concat(text, ", "); }
+        text = Concat(text, placements[index].authority_alias);
+        index = index + 1;
+    }
+    return text;
+}
+
+func MirIntentStepWhoText(
+    ref placements: Array<MirIntentStepPlacementBinding>, unplaced_alias: String
+) -> String {
+    if ArrayLength(placements) == 0 { return unplaced_alias; }
+    var text: String = "";
+    var index: Int = 0;
+    while index < ArrayLength(placements) {
+        if index > 0 { text = Concat(text, ", "); }
+        text = Concat(text, placements[index].actor_alias);
+        index = index + 1;
+    }
+    return text;
+}
