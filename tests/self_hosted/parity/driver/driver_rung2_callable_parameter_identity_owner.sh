@@ -132,6 +132,33 @@ SHADOW_LLVM="$ROOT_DIR/$SHADOW_LLVM_REL"
 cmp -s "$WORK_DIR/shadow.expected" "$WORK_DIR/shadow.llvm.run" ||
     fail "builtin-shadow LLVM runtime output drifted"
 
+# A nominal constructor may share a spelling with a builtin. Exercise the
+# default C route too, since it can take a different path from MIR replay.
+"$CLANG" -std=c11 -O0 -DPGY_LLVM_ENABLED -D_POSIX_C_SOURCE=200809L \
+    -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+    -pthread -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o"
+
+check_constructor() {
+    local name="$1" expected="$2" src="tests/cases/function_param_flow_summary/$1.pgy"
+    local out="$WORK_DIR/$name" backend
+    (cd "$ROOT_DIR" && "$DRIVER" "$src") >"$out.c" || fail "$name C projection failed"
+    "$CC" -std=c11 -O0 -fwrapv -fno-strict-aliasing -D_POSIX_C_SOURCE=200809L \
+        -D_XOPEN_SOURCE=700 -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
+        -pthread "$out.c" -lm -o "$out-c.exe" || fail "$name C compilation failed"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$src" \
+        -o "$WORK_REL/$name.ll") || fail "$name LLVM projection failed"
+    "$CLANG" -x ir "$out.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
+        -o "$out-llvm.exe" || fail "$name LLVM compilation failed"
+    printf '%b' "$expected" >"$out.expected"
+    for backend in c llvm; do
+        "$out-$backend.exe" | tr -d '\r' >"$out-$backend.run"
+        cmp "$out.expected" "$out-$backend.run" || fail "$name $backend output drifted"
+    done
+}
+check_constructor source_callable_class_tostring_constructor_valid '7\n'
+check_constructor source_callable_enum_tostring_payload_valid '9\n'
+check_constructor formal_string_store_landing_shadowed_struct_valid '1a7'
+
 mutations=(
     formal-missing-binding-id
     formal-target-zero

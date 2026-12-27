@@ -59,3 +59,21 @@ func RewriteSemanticIdentityBoundCall(
         call_symbol, graph, view, modes, param_types, 0, "", -1, env,
         owned_fragments);
 }
+
+// The semantic declaration determines the lane. Only the C layout and
+// argument order remain to be projected from the enum environment.
+func RewriteSemanticVariantCall(
+    ref graph: SemanticExpressionGraphFacts, view: SemanticCallSpineView,
+    name: String, env: CodegenTypeEnv, inout owned_fragments: Array<String>
+) -> String {
+    let symbol: String = LookupKindType(env, name, "call");
+    let owner: String = LookupKindType(env, name, "etype");
+    let result: Option<String> = SemanticExpressionGraphCallReturnTypeName(graph, view.call_node);
+    if symbol == "" || owner == "" || !IsSome(result) || UnwrapOption(result) != owner ||
+        LookupKindType(env, symbol, "f") != owner {
+        Die("semantic enum constructor C binding is missing or stale");
+    }
+    return RewriteSemanticOrderedCall(
+        symbol, graph, view, LookupKindType(env, symbol, "pm"),
+        LookupKindType(env, symbol, "pt"), 0, "", -1, env, owned_fragments);
+}

@@ -32,6 +32,21 @@ func SemanticCallTargetUsesArgumentDependentBuiltin(
         SemanticConstructorTargetSyntaxId(table.constructor_targets, name) == 0;
 }
 
+// Body admission has already joined this ID to the declaration table.
+// A constructor has a declaration target but no callable value binding.
+func SemanticExpressionGraphSealedConstructor(
+    ref graph: SemanticExpressionGraphFacts, call: Int, callee: Int
+) -> Bool {
+    let binding: SemanticExpressionBindingIdentityFact =
+        SemanticExpressionGraphBindingIdentity(graph, callee);
+    let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(graph, call);
+    return binding.ok && binding.kind == SemanticExpressionBindingNone() &&
+        binding.syntax_id == 0 && !binding.has_ordinal &&
+        IsSome(target) && UnwrapOption(target) > 0 &&
+        graph.arena.call_target_kinds[call] == SemanticCallTargetDirect() &&
+        graph.arena.identities.runtime_call_abi_ids[call] == 0;
+}
+
 func SemanticExpressionGraphCallTargetKind(
     ref graph: SemanticExpressionGraphFacts,
     node_id: Int

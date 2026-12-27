@@ -77,28 +77,9 @@ func RewriteSemanticCallArgumentWithReadonlyStringTemporary(
         // arbitrary value-returning call.
         let call: SemanticCallSpineHead =
             SemanticCallSpineHeadFromGraph(graph, node_id);
-        var fresh_constructor: Bool = false;
-        if call.ok && carried_place_kind == SemanticExpressionPlaceValue() {
-            let target_kind: Option<Int> =
-                SemanticExpressionGraphCallTargetKind(graph, call.call_node);
-            let target_id: Option<Int> =
-                SemanticExpressionGraphCallTargetSyntaxId(
-                    graph, call.call_node);
-            let runtime_id: Option<Int> =
-                SemanticExpressionGraphRuntimeCallAbiId(
-                    graph, call.call_node);
-            if IsSome(target_kind) &&
-            UnwrapOption(target_kind) == SemanticCallTargetDirect() &&
-            IsSome(target_id) && UnwrapOption(target_id) == 0 &&
-            IsSome(runtime_id) && UnwrapOption(runtime_id) == 0 {
-                let binding: SemanticExpressionBindingIdentityFact =
-                    SemanticExpressionGraphBindingIdentity(
-                        graph, call.callee_node);
-                fresh_constructor = binding.ok &&
-                    binding.kind == SemanticExpressionBindingNone() &&
-                    binding.syntax_id == 0;
-            }
-        }
+        let fresh_constructor: Bool = call.ok &&
+            carried_place_kind == SemanticExpressionPlaceValue() &&
+            SemanticExpressionGraphSealedConstructor(graph, call.call_node, call.callee_node);
         if !addressable && !fresh_constructor {
             Die(Concat("identity argument is not addressable: ", source));
         }

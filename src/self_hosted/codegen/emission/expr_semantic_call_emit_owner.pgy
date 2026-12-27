@@ -271,43 +271,10 @@ func RewriteSemanticOwnedStringArrayCall(
     Die("unsupported owned String array call");
     return "";
 }
-func RewriteSemanticDirectCall(
-    ref graph: SemanticExpressionGraphFacts,
-    root_id: Int,
-    env: CodegenTypeEnv,
-    inout owned_fragments: Array<String>
+func RewriteSemanticIntrinsicCall(
+    ref graph: SemanticExpressionGraphFacts, root_id: Int, view: SemanticCallSpineView,
+    source_name: String, env: CodegenTypeEnv, inout owned_fragments: Array<String>
 ) -> String {
-    let view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
-        graph, root_id
-    );
-    if !view.ok {
-        Die("semantic direct-call spine is missing or malformed");
-    }
-    let target_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(
-        graph, view.call_node
-    );
-    let target_name: Option<String> = SemanticExpressionGraphCallTargetName(
-        graph, view.call_node
-    );
-    if !IsSome(target_kind) || !IsSome(target_name) ||
-        UnwrapOption(target_kind) != SemanticCallTargetDirect() ||
-        UnwrapOption(target_name) == "" {
-        Die("semantic direct-call target fact is missing");
-    }
-    let source_name: String = UnwrapOption(target_name);
-    let callee_binding_kind: Option<Int> =
-        SemanticExpressionGraphBindingKind(graph, view.callee_node);
-    if !IsSome(callee_binding_kind) {
-        Die("semantic direct-call callee identity fact is missing");
-    }
-    if UnwrapOption(callee_binding_kind) ==
-            SemanticExpressionBindingFormalParameter() ||
-        UnwrapOption(callee_binding_kind) ==
-            SemanticExpressionBindingDeclaredCallable() {
-        return RewriteSemanticIdentityBoundCall(
-            graph, view, UnwrapOption(callee_binding_kind),
-            env, owned_fragments);
-    }
     let domain_query: SemanticAstDomainQueryProtocol =
         SemanticAstDomainQueryProtocolFromName(source_name);
     if domain_query.applies {
@@ -368,9 +335,6 @@ func RewriteSemanticDirectCall(
             UnwrapOption(clone_type),
             RewriteSemanticCallArgument(graph, view.argument_nodes[0],
                 UnwrapOption(clone_type), "default", env), env);
-    }
-    if LookupKindType(env, source_name, "s") == "struct" {
-        return RewriteSemanticStructCall(graph, view, source_name, env);
     }
     let float_constant: Option<String> =
         MathRuntimeCFloatConstantLiteral(source_name);
@@ -568,20 +532,31 @@ func RewriteSemanticCallTracked(
         Die("semantic direct-call target fact is missing");
     }
     let source_name: String = UnwrapOption(target_name);
-    let result: String = RewriteSemanticDirectCall(
-        graph, root_id, env, owned_fragments
-    );
-    // A builtin Float constant is static literal text, not an owned
-    // fragment; a program function spelled E or PI returns an owned call.
-    let callee_binding: Option<Int> =
-        SemanticExpressionGraphBindingKind(graph, view.callee_node);
-    let builtin_callee: Bool = IsSome(callee_binding) &&
-        UnwrapOption(callee_binding) !=
-            SemanticExpressionBindingDeclaredCallable() &&
-        UnwrapOption(callee_binding) !=
-            SemanticExpressionBindingFormalParameter();
-    if source_name == "Clone" || (builtin_callee &&
-        IsSome(MathRuntimeCFloatConstantLiteral(source_name))) {
+    let binding: SemanticExpressionBindingIdentityFact =
+        SemanticExpressionGraphBindingIdentity(graph, view.callee_node);
+    if !binding.ok || graph.arena.call_target_kinds[view.call_node] != SemanticCallTargetDirect() {
+        Die("semantic direct-call identity is invalid");
+    }
+    if binding.kind == SemanticExpressionBindingFormalParameter() ||
+        binding.kind == SemanticExpressionBindingDeclaredCallable() {
+        return CodegenCExpressionTextOwned(owned_fragments, RewriteSemanticIdentityBoundCall(
+            graph, view, binding.kind, env, owned_fragments));
+    }
+    if SemanticExpressionGraphSealedConstructor(graph, view.call_node, view.callee_node) {
+        if LookupKindType(env, source_name, "s") == "struct" {
+            return CodegenCExpressionTextOwned(owned_fragments,
+                RewriteSemanticStructCall(graph, view, source_name, env));
+        }
+        return CodegenCExpressionTextOwned(owned_fragments, RewriteSemanticVariantCall(
+            graph, view, source_name, env, owned_fragments));
+    }
+    if graph.arena.identities.call_target_syntax_ids[view.call_node] != 0 ||
+            binding.kind != SemanticExpressionBindingNone() || binding.syntax_id != 0 {
+        Die("semantic intrinsic call has a conflicting declaration");
+    }
+    let result: String = RewriteSemanticIntrinsicCall(
+        graph, root_id, view, source_name, env, owned_fragments);
+    if source_name == "Clone" || IsSome(MathRuntimeCFloatConstantLiteral(source_name)) {
         return CodegenCExpressionTextBorrowed(result);
     }
     if source_name == "ToString" && ArrayLength(view.argument_nodes) == 1 {

@@ -23,6 +23,9 @@ func CodegenExpressionCallTypeFromGraph(
         graph, node_id
     );
     if !call.ok { return None; }
+    if SemanticExpressionGraphSealedConstructor(graph, call.call_node, call.callee_node) {
+        return SemanticExpressionGraphCallReturnTypeName(graph, call.call_node);
+    }
     let hashmap_protocol: SemanticExpressionGraphCollectionCallProtocolFact = CodegenHashMapCallProtocol(graph, call);
     if hashmap_protocol.applies {
         return CodegenHashMapCallReturnTypeFromGraph(graph, call, hashmap_protocol, env);
