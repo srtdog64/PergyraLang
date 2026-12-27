@@ -423,6 +423,7 @@ jobs:
           path: bin
 
       - name: Test the installed fixed-point driver on both source routes
+        id: installed_source_routes
         env:
           PGY_SELF_HOST_COMPILER_ADMITTED: '1'
         run: |
@@ -434,6 +435,57 @@ jobs:
             self-host-installed-driver-cli-mode-test-smoke
           PGY_BIN="$PWD/bin/pgy" PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver" \
             bash tests/self_hosted/parity/direct_mir/direct_mir_record_field_array_abi_owner.sh
+
+      - name: Trace an aborted installed LLVM source request
+        if: ${{ failure() && steps.installed_source_routes.outcome == 'failure' }}
+        timeout-minutes: 32
+        env:
+          PGY_SELF_HOST_COMPILER_ADMITTED: '1'
+        run: |
+          shopt -s nullglob
+          receipts=(.tmp/self_hosted/installed-source.*/ll.process.json)
+          if (( ${#receipts[@]} != 1 )); then
+            echo '[installed-source] missing a unique LLVM source process receipt'
+            exit 0
+          fi
+          if ! python3 - "${receipts[0]}" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          record = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          sys.exit(0 if (
+              record.get('schema') == 'pgy.full-mir-process-boundary.v1'
+              and record.get('memory_limit_kind') == 'RLIMIT_AS'
+              and record.get('memory_limit_bytes') == 14 * 1024**3
+              and record.get('timeout_seconds') == 1800
+              and record.get('process_group_drained') is True
+              and record.get('exit_code') == 134
+              and record.get('reason') == 'child_failed'
+          ) else 1)
+          PY
+          then
+            echo '[installed-source] LLVM source did not abort under the required process boundary'
+            exit 0
+          fi
+          if ! command -v gdb >/dev/null; then
+            sudo apt-get install -y gdb
+          fi
+          out="$(dirname -- "${receipts[0]}")"
+          src=src/self_hosted/compiler/driver/driver_rung2_main.pgy
+          git rev-parse HEAD
+          sha256sum bin/pgy-self-driver bin/pgy-self-driver.machine-layer-manifest.json "$src"
+          status=0
+          python3 tests/self_hosted/parity/mir/full_mir_phase_process_owner.py \
+            --receipt "$out/ll.gdb.process.json" -- \
+            gdb --nx --batch --return-child-result -iex 'set auto-load off' \
+              -ex 'set startup-with-shell off' -ex 'set disable-randomization off' \
+              -ex 'handle SIGABRT stop print pass' -ex 'set print frame-arguments none' \
+              -ex run -ex 'bt 32' -ex 'info proc status' -ex continue \
+              --args bin/pgy-self-driver --emit-source-llvm-ir-verified "$src" -o "$out/driver.gdb.ll" \
+            || status=$?
+          cat "$out/ll.gdb.process.json"
+          exit "$status"
 
   self-host-native-oracle-linux:
     # The native oracle emission of the canonical driver, beside the seed
