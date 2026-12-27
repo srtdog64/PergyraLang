@@ -646,6 +646,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   Rejects explicit deep drop after an exact forwarded owned-set sink whose
   concrete incoming actual proof is absent; never issues ownership.
 - `src/self_hosted/semantic/ast_collection/ast_collection_ownership_verdict_owner.pgy` --
+  Caller preparation wrapper owns literal/store landing selection and formal
+  effects before delegating to the verdict implementation.
+- `src/self_hosted/semantic/ast_collection/ast_collection_ownership_formal_effect_verdict_owner.pgy` --
   admission/preparation and caller-owned scratch lifetime boundary. It delegates
   once to the ordered scan, then retires indexed-borrow scratch and continuing-
   retention flags before returning the typed success/failure verdict. The
