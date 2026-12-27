@@ -43,6 +43,9 @@ type_check_function_symbol_call(ASTNode *expr, Symbol *sym,
     ASTNode *callable_decl = NULL;
 
     if (sym == NULL) {
+        if (semantic_report_hidden_call_diagnostic(ctx, expr,
+                display_name, display_name))
+            return TYPE_UNKNOWN;
         if (name_looks_qualified(display_name)) {
             semantic_error_with_hints(ctx, PGY_CODE_SEM_UNDEFINED_SYMBOL, PGY_CAUSE_SYMBOL_UNDEFINED, PGY_FIX_IMPORT_OR_DECLARE_SYMBOL, expr,
                 "Undefined function '%s' (expected a callable symbol). "

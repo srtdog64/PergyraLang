@@ -46,4 +46,21 @@ bool explicit_type_reference_allowed(ASTNode *decl,
                                      const ASTNode *site,
                                      SemanticContext *ctx);
 
+/* Error-only source occurrence queries. They never return a declaration,
+ * Symbol, Type, selected callee, or any permission to admit a reference. */
+typedef enum {
+    SEM_HIDDEN_DECL_NONE,
+    SEM_HIDDEN_DECL_CONSTRUCTOR,
+    SEM_HIDDEN_DECL_CALLABLE,
+    SEM_HIDDEN_DECL_KIND,
+    SEM_HIDDEN_DECL_AMBIGUOUS
+} SemanticHiddenDeclDiagnostic;
+SemanticHiddenDeclDiagnostic
+semantic_hidden_decl_kind_diagnostic(SemanticContext *ctx, const ASTNode *site,
+                                     const char *name, ASTNodeType kind);
+bool semantic_report_hidden_call_diagnostic(SemanticContext *ctx, ASTNode *site,
+                                           const char *source_lookup_name,
+                                           const char *display_name);
+const char *semantic_decl_diagnostic_display_name(SemanticContext *ctx,
+                                                 const ASTNode *decl);
 #endif /* PGY_TYPE_CHECKER_VISIBILITY_H */

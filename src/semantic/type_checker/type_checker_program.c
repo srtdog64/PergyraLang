@@ -184,6 +184,10 @@ type_check_program(ASTNode *program, SemanticContext *ctx)
     }
 
     ctx->program_root = program;
+    if (!ast_program_private_decl_names_seal(program)) {
+        semantic_error(ctx, program, "Private declaration source identity is invalid");
+        return false;
+    }
     if (!semantic_collection_owned_element_requirements_begin(program, ctx))
         return false;
     if (!semantic_string_window_extent_begin(ctx))

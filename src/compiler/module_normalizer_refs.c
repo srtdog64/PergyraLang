@@ -21,6 +21,59 @@ module_rename_scope_lookup(const ModuleRenameScope *scope, const char *name)
     return NULL;
 }
 
+/* Contract names are declaration-category references, not arbitrary value
+ * names. The nearest lexical spelling must identify exactly one declaration
+ * of the expected kind. Never select a hidden foreign declaration here. */
+static bool
+contract_rename_lookup(ModuleRenameScope *scope, const char *name,
+                       ASTNodeType kind, const char **replacement)
+{
+    *replacement = NULL;
+    if (name == NULL)
+        return true;
+    for (ModuleRenameScope *s = scope; s != NULL; s = s->parent) {
+        const ASTNode *found = NULL;
+        const char *renamed = NULL;
+        for (size_t i = 0; i < s->count; i++) {
+            const ModuleRenameEntry *e = &s->entries[i];
+            if (strcmp(e->old_name, name) != 0)
+                continue;
+            if (found != NULL)
+                return true; /* ambiguous: preserve source for semantic diagnostics */
+            found = e->decl;
+            renamed = e->new_name;
+        }
+        /* Unchanged lexical declarations have their original spelling in
+         * the live AST. A renamed declaration's generated spelling is not
+         * a source occurrence: skip by exact declaration identity. */
+        for (size_t i = 0; i < s->lexical_count; i++) {
+            const ASTNode *decl = s->lexical_statements[i];
+            const char *spelling = ast_declaration_name(decl);
+            if (spelling == NULL || strcmp(spelling, name) != 0)
+                continue;
+            bool generated = false;
+            for (size_t j = 0; j < s->count; j++)
+                if (s->entries[j].decl == decl) {
+                    generated = true;
+                    break;
+                }
+            if (generated)
+                continue;
+            if (found != NULL)
+                return true;
+            found = decl;
+            renamed = NULL;
+        }
+        if (found != NULL) {
+            if (found->type != kind)
+                return true; /* wrong category: no rewrite, semantic owner decides */
+            *replacement = renamed;
+            return true;
+        }
+    }
+    return true;
+}
+
 static void
 normalize_generic_params(GenericParams *params,
                          ModuleRenameScope *scope,
@@ -32,8 +85,12 @@ normalize_generic_params(GenericParams *params,
     size_t param_count = ast_generic_param_count(params);
     for (size_t i = 0; i < param_count; i++) {
         GenericParam *param = ast_generic_param_at(params, i);
-        if (ast_generic_param_name(param) != NULL)
-            module_shadow_push(shadow, ast_generic_param_name(param));
+        if (ast_generic_param_name(param) != NULL &&
+            !module_shadow_push(shadow, ast_generic_param_name(param))) {
+            scope->failed = true;
+            module_shadow_pop_to(shadow, saved);
+            return;
+        }
     }
     for (size_t i = 0; i < param_count; i++) {
         GenericParam *param = ast_generic_param_at(params, i);
@@ -48,26 +105,10 @@ normalize_generic_params(GenericParams *params,
 }
 
 static void
-normalize_type_node(ASTNode *node,
-                    ModuleRenameScope *scope,
-                    ModuleShadowNames *shadow)
+normalize_type_arguments(ASTNode *node, ModuleRenameScope *scope,
+                         ModuleShadowNames *shadow)
 {
-    const char *type_name;
     GenericParams *generic_args;
-
-    if (node == NULL || node->type != AST_TYPE)
-        return;
-
-    type_name = ast_type_name(node);
-    if (type_name != NULL
-        && !module_shadow_contains(shadow, type_name)) {
-        const char *replacement =
-            module_rename_scope_lookup(scope, type_name);
-        if (replacement != NULL && strcmp(type_name, replacement) != 0) {
-            (void)ast_replace_type_name_copy(node, replacement);
-        }
-    }
-
     generic_args = ast_type_generic_args(node);
     if (generic_args != NULL) {
         size_t generic_count = ast_generic_param_count(generic_args);
@@ -81,6 +122,67 @@ normalize_type_node(ASTNode *node,
                                                   scope, shadow);
         }
     }
+}
+
+static void
+normalize_type_node(ASTNode *node,
+                    ModuleRenameScope *scope,
+                    ModuleShadowNames *shadow)
+{
+    const char *type_name;
+
+    if (node == NULL || node->type != AST_TYPE)
+        return;
+
+    type_name = ast_type_name(node);
+    if (type_name != NULL
+        && !module_shadow_contains(shadow, type_name)) {
+        const char *replacement =
+            module_rename_scope_lookup(scope, type_name);
+        if (replacement != NULL && strcmp(type_name, replacement) != 0) {
+            if (!ast_replace_type_name_copy(node, replacement))
+                scope->failed = true;
+        }
+    }
+
+    normalize_type_arguments(node, scope, shadow);
+}
+
+static void
+normalize_ability_contract(ASTNode *ref, ModuleRenameScope *scope,
+                           ModuleShadowNames *shadow)
+{
+    if (ref == NULL || ref->type != AST_TYPE)
+        return; /* parser/semantic contract validator owns malformed input */
+    const char *name = ast_type_name(ref);
+    const char *replacement = NULL;
+    if (name != NULL && !module_shadow_contains(shadow, name)) {
+        if (!contract_rename_lookup(scope, name, AST_ABILITY_DECL, &replacement)
+            || (replacement != NULL && !ast_replace_type_name_copy(ref, replacement))) {
+            scope->failed = true;
+            return;
+        }
+    }
+    normalize_type_arguments(ref, scope, shadow);
+}
+
+static void
+normalize_action_contract(ASTNode *node, ModuleRenameScope *scope,
+                          ModuleShadowNames *shadow)
+{
+    const char *replacement = NULL;
+    for (size_t i = 0; i < ast_func_required_ability_count(node); i++)
+        normalize_ability_contract(ast_func_required_ability(node, i), scope, shadow);
+    if (!contract_rename_lookup(scope, ast_func_within_zone(node),
+                                AST_ZONE_DECL, &replacement)
+        || (replacement != NULL && !ast_func_set_within_zone_copy(node, replacement))) {
+        scope->failed = true;
+        return;
+    }
+    if (!contract_rename_lookup(scope, ast_func_causes_effect(node),
+                                AST_EFFECT_DECL, &replacement)
+        || (replacement != NULL && !ast_func_set_causes_effect_copy(node, replacement)))
+        scope->failed = true;
 }
 
 static void
@@ -98,7 +200,7 @@ module_normalizer_normalize_node_refs(ASTNode *node,
                                       ModuleRenameScope *scope,
                                       ModuleShadowNames *shadow)
 {
-    if (node == NULL)
+    if (node == NULL || scope == NULL || scope->failed)
         return;
 
     if (module_normalizer_normalize_domain_ref_node(node, scope, shadow))
@@ -168,12 +270,23 @@ module_normalizer_normalize_node_refs(ASTNode *node,
             GenericParams *generic_params =
                 ast_declaration_generic_params(node);
             normalize_generic_params(generic_params, scope, shadow);
+            if (scope->failed)
+                return;
             size_t saved = shadow->count;
             size_t generic_count = ast_generic_param_count(generic_params);
             for (size_t i = 0; i < generic_count; i++) {
                 GenericParam *gp = ast_generic_param_at(generic_params, i);
-                if (ast_generic_param_name(gp) != NULL)
-                    module_shadow_push(shadow, ast_generic_param_name(gp));
+                if (ast_generic_param_name(gp) != NULL &&
+                    !module_shadow_push(shadow, ast_generic_param_name(gp))) {
+                    scope->failed = true;
+                    module_shadow_pop_to(shadow, saved);
+                    return;
+                }
+            }
+            normalize_action_contract(node, scope, shadow);
+            if (scope->failed) {
+                module_shadow_pop_to(shadow, saved);
+                return;
             }
             for (size_t i = 0; i < ast_func_param_count(node); i++) {
                 FuncParam *param = ast_func_param(node, i);
@@ -181,7 +294,11 @@ module_normalizer_normalize_node_refs(ASTNode *node,
                     continue;
                 module_normalizer_normalize_node_refs(param->type, scope, shadow);
                 module_normalizer_normalize_node_refs(param->default_value, scope, shadow);
-                module_shadow_push(shadow, param->name);
+                if (!module_shadow_push(shadow, param->name)) {
+                    scope->failed = true;
+                    module_shadow_pop_to(shadow, saved);
+                    return;
+                }
             }
             module_normalizer_normalize_node_refs(ast_func_return_type(node), scope, shadow);
             module_normalizer_normalize_node_refs(ast_func_body(node), scope, shadow);

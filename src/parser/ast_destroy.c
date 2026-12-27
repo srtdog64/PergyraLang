@@ -4,6 +4,7 @@
  */
 
 #include "ast.h"
+#include "ast_api.h"
 #include "ast_destroy_internal.h"
 #include <stdlib.h>
 
@@ -69,6 +70,7 @@ void ast_destroy(ASTNode* node) {
     
     switch (node->type) {
         case AST_PROGRAM:
+            ast_private_decl_names_destroy(&node->data.program.private_decl_names);
             for (size_t i = 0; i < node->data.program.count; i++) {
                 ast_destroy(node->data.program.statements[i]);
             }

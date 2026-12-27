@@ -89,12 +89,14 @@ semantic_validate_action_func_contract(ASTNode *node,
         }
         if (within_zone != NULL) {
             ASTNode *zone_decl = within_zone_decl;
+            const char *zone_display = semantic_decl_diagnostic_display_name(ctx, zone_decl);
+            if (zone_display == NULL) zone_display = within_zone;
             if (zone_decl != NULL
                 && !explicit_type_reference_allowed(zone_decl, node, ctx)) {
                 semantic_error_with_hints(ctx, PGY_CODE_SEM_ACTION_CONTRACT_INVALID, PGY_CAUSE_ACTION_CONTRACT, PGY_FIX_ALIGN_ACTION_SURFACE_WITH_ZONE, node,
                     "action '%s' cannot reference non-exported zone '%s' from another module",
                     name != NULL ? name : "<anonymous>",
-                    within_zone);
+                    zone_display);
             }
             if (zone_decl != NULL
                 && !zone_decl->is_exported
@@ -102,7 +104,7 @@ semantic_validate_action_func_contract(ASTNode *node,
                 semantic_error_with_hints(ctx, PGY_CODE_SEM_ACTION_CONTRACT_INVALID, PGY_CAUSE_ACTION_CONTRACT, PGY_FIX_ALIGN_ACTION_SURFACE_WITH_ZONE, node,
                     "action '%s' cannot reference non-exported zone '%s' in an externally visible contract",
                     name != NULL ? name : "<anonymous>",
-                    within_zone);
+                    zone_display);
             }
         }
 
@@ -114,12 +116,14 @@ semantic_validate_action_func_contract(ASTNode *node,
         }
         if (causes_effect != NULL) {
             ASTNode *effect_decl = causes_effect_decl;
+            const char *effect_display = semantic_decl_diagnostic_display_name(ctx, effect_decl);
+            if (effect_display == NULL) effect_display = causes_effect;
             if (effect_decl != NULL
                 && !explicit_type_reference_allowed(effect_decl, node, ctx)) {
                 semantic_error_with_hints(ctx, PGY_CODE_SEM_ACTION_CONTRACT_INVALID, PGY_CAUSE_ACTION_CONTRACT, PGY_FIX_ALIGN_ACTION_SURFACE_WITH_ZONE, node,
                     "action '%s' cannot reference non-exported effect '%s' from another module",
                     name != NULL ? name : "<anonymous>",
-                    causes_effect);
+                    effect_display);
             }
             if (effect_decl != NULL
                 && !effect_decl->is_exported
@@ -127,7 +131,7 @@ semantic_validate_action_func_contract(ASTNode *node,
                 semantic_error_with_hints(ctx, PGY_CODE_SEM_ACTION_CONTRACT_INVALID, PGY_CAUSE_ACTION_CONTRACT, PGY_FIX_ALIGN_ACTION_SURFACE_WITH_ZONE, node,
                     "action '%s' cannot reference non-exported effect '%s' in an externally visible contract",
                     name != NULL ? name : "<anonymous>",
-                    causes_effect);
+                    effect_display);
             }
         }
 

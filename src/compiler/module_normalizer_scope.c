@@ -9,12 +9,13 @@
 bool
 module_rename_scope_add(ModuleRenameScope *scope,
                         const char *old_name,
-                        const char *new_name)
+                        const char *new_name,
+                        const ASTNode *decl)
 {
     char *owned_old_name;
     char *owned_new_name;
 
-    if (scope == NULL || old_name == NULL || new_name == NULL)
+    if (scope == NULL || old_name == NULL || new_name == NULL || decl == NULL)
         return false;
 
     if (scope->count == scope->capacity) {
@@ -42,6 +43,7 @@ module_rename_scope_add(ModuleRenameScope *scope,
     }
     scope->entries[scope->count].old_name = owned_old_name;
     scope->entries[scope->count].new_name = owned_new_name;
+    scope->entries[scope->count].decl = decl;
     scope->count++;
     return true;
 }

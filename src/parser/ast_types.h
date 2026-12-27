@@ -12,6 +12,8 @@
 
 /* Forward declarations */
 typedef struct ASTNode ASTNode;
+struct AstPrivateDeclNames;
+typedef struct AstPrivateDeclNames AstPrivateDeclNames;
 typedef struct GenericParams GenericParams;
 typedef struct GenericParam GenericParam;
 typedef struct WhereClause WhereClause;

@@ -11,6 +11,21 @@
 #include "ast_domain_data.h"
 #include "ast_module_data.h"
 #include "../lexer/lexer.h"
+
+/* Original source spelling owns only diagnostic identity. The declaration
+ * and its origin_path are borrowed from the current owning program. */
+typedef struct {
+    ASTNode *decl;
+    char *source_qualified_name;
+    const char *origin_path;
+    ASTNodeType kind;
+    uint32_t line, column, sealed_decl_id;
+} AstPrivateDeclName;
+struct AstPrivateDeclNames {
+    AstPrivateDeclName *rows;
+    size_t count, capacity;
+};
+
 struct ASTNode
 {
     ASTNodeType type;
@@ -31,6 +46,7 @@ struct ASTNode
             ASTNode** statements;
             size_t    count;
             size_t    capacity;
+            AstPrivateDeclNames private_decl_names;
         } program;
         
         /* Function declaration */

@@ -253,9 +253,19 @@ type_check_role_decl(ASTNode *node, SemanticContext *ctx)
             if (ability_name != NULL) {
                 Symbol *ab = scope_lookup(ctx->scope,
                     ability_name);
-                if (ability_decl != NULL
+                SemanticHiddenDeclDiagnostic hidden =
+                    ability_decl == NULL && ab == NULL
+                        ? semantic_hidden_decl_kind_diagnostic(ctx, node,
+                                                   ability_name, AST_ABILITY_DECL)
+                        : SEM_HIDDEN_DECL_NONE;
+                if (hidden == SEM_HIDDEN_DECL_AMBIGUOUS) {
+                    semantic_error_with_hints(ctx, PGY_CODE_SEM_VISIBILITY_BOUNDARY,
+                        PGY_CAUSE_VISIBILITY_BOUNDARY_CROSS, PGY_FIX_WIDEN_VISIBILITY_OR_MOVE_CALLER,
+                        impl, "Implemented ability '%s' refers to multiple inaccessible declarations",
+                        ability_name);
+                } else if (hidden == SEM_HIDDEN_DECL_KIND || (ability_decl != NULL
                            && ability_decl->type == AST_ABILITY_DECL
-                           && !explicit_type_reference_allowed(ability_decl, node, ctx)) {
+                           && !explicit_type_reference_allowed(ability_decl, node, ctx))) {
                     semantic_error_with_hints(ctx, PGY_CODE_SEM_ROLE_CONTRACT_INVALID, PGY_CAUSE_ROLE_CONTRACT, PGY_FIX_ALIGN_ROLE_IMPL_WITH_ABILITY, impl,
                         "Role '%s' cannot implement non-exported ability '%s' from another module.\n"
                         "Reason:\n"

@@ -130,14 +130,13 @@ semantic_preload_stdlib_uses(ASTNode *ast, SemanticContext *ctx)
                     || imported_stmt->access == ACCESS_PROTECTED);
             imported_stmt->is_exported = !explicit_private;
 
-            if (!ast_program_append_statement(ast, imported_stmt)) {
+            if (!ast_program_move_statement_take(ast, loaded, j)) {
                 semantic_error_with_hints(ctx, NULL,
                     PGY_CAUSE_MODULE_LOAD_STDLIB_USE_UNRESOLVED, NULL, stmt,
                     "cannot append stdlib module '%s'",
                     ast_use_module_name(stmt));
                 break;
             }
-            (void)ast_program_detach_statement(loaded, j);
         }
 
         ast_destroy(loaded);

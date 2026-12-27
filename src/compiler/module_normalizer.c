@@ -120,9 +120,11 @@ normalize_statement_list(ASTNode **statements,
                          bool has_explicit_exports,
                          bool inherited_export,
                          ModuleRenameScope *parent_scope,
-                         ASTVec *flat)
+                         ASTVec *flat, ASTVec *namespace_shells,
+                         AstPrivateDeclNames *private_names)
 {
-    ModuleRenameScope scope = { .parent = parent_scope };
+    ModuleRenameScope scope = { .parent = parent_scope,
+        .lexical_statements = statements, .lexical_count = count };
     ModuleShadowNames shadow = {0};
 
     for (size_t i = 0; i < count; i++) {
@@ -161,8 +163,17 @@ normalize_statement_list(ASTNode **statements,
             return false;
         }
 
+        if (imported && explicit_private && strcmp(public_name, final_name) != 0
+            && !ast_private_decl_names_add_take(private_names, stmt, &public_name)) {
+            free(public_name);
+            free(final_name);
+            module_rename_scope_destroy(&scope);
+            module_shadow_destroy(&shadow);
+            return false;
+        }
+
         if (strcmp(name, final_name) != 0) {
-            if (!module_rename_scope_add(&scope, name, final_name)
+            if (!module_rename_scope_add(&scope, name, final_name, stmt)
                 || !ast_replace_declaration_name_copy(stmt, final_name)) {
                 free(public_name);
                 free(final_name);
@@ -198,19 +209,26 @@ normalize_statement_list(ASTNode **statements,
                                              has_explicit_exports,
                                              child_export,
                                              &scope,
-                                             flat)) {
+                                             flat, namespace_shells, private_names)) {
                 free(child_prefix);
                 module_rename_scope_destroy(&scope);
                 module_shadow_destroy(&shadow);
                 return false;
             }
             free(child_prefix);
-            ast_destroy_namespace_shell_only(stmt);
+            /* The original root still owns the unflattened graph until
+             * final statement replacement succeeds. Defer shell destruction
+             * so later allocation failure cannot leave a dangling root. */
+            if (!astvec_push(namespace_shells, stmt)) {
+                module_rename_scope_destroy(&scope);
+                module_shadow_destroy(&shadow);
+                return false;
+            }
             continue;
         }
 
         module_normalizer_normalize_node_refs(stmt, &scope, &shadow);
-        if (!astvec_push(flat, stmt)) {
+        if (scope.failed || !astvec_push(flat, stmt)) {
             module_rename_scope_destroy(&scope);
             module_shadow_destroy(&shadow);
             return false;
@@ -229,6 +247,8 @@ module_normalize_ast(ASTNode *program, bool imported, const char *private_prefix
         return false;
 
     ASTVec flat = {0};
+    ASTVec namespace_shells = {0};
+    AstPrivateDeclNames private_names = {0};
     bool has_explicit = imported && module_has_explicit_exports(program);
     size_t statement_count = 0;
     ASTNode **statements = ast_program_statements(program, &statement_count);
@@ -240,9 +260,11 @@ module_normalize_ast(ASTNode *program, bool imported, const char *private_prefix
                                        has_explicit,
                                        false,
                                        NULL,
-                                       &flat);
+                                       &flat, &namespace_shells, &private_names);
     if (!ok) {
         free(flat.items);
+        free(namespace_shells.items);
+        ast_private_decl_names_destroy(&private_names);
         return false;
     }
 
@@ -251,6 +273,18 @@ module_normalize_ast(ASTNode *program, bool imported, const char *private_prefix
                                         flat.count,
                                         flat.capacity)) {
         free(flat.items);
+        free(namespace_shells.items);
+        ast_private_decl_names_destroy(&private_names);
+        return false;
+    }
+    /* Statement replacement is now the sole ownership commit. Shells
+     * were collected postorder; shell-only destruction never touches the
+     * transferred declaration children. */
+    for (size_t i = 0; i < namespace_shells.count; i++)
+        ast_destroy_namespace_shell_only(namespace_shells.items[i]);
+    free(namespace_shells.items);
+    if (!ast_program_private_decl_names_install_take(program, &private_names)) {
+        ast_private_decl_names_destroy(&private_names);
         return false;
     }
     return true;

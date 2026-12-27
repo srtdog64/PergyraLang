@@ -332,6 +332,19 @@ ast_func_causes_effect(const ASTNode *node)
     return node->data.func_decl.causes_effect;
 }
 
+bool
+ast_func_set_causes_effect_copy(ASTNode *node, const char *causes_effect)
+{
+    if (node == NULL || node->type != AST_FUNC_DECL || node->is_async_decl)
+        return false;
+    char *copy = causes_effect != NULL ? pergyra_strdup(causes_effect) : NULL;
+    if (causes_effect != NULL && copy == NULL)
+        return false;
+    free(node->data.func_decl.causes_effect);
+    node->data.func_decl.causes_effect = copy;
+    return true;
+}
+
 size_t
 ast_func_authorized_by_count(const ASTNode *node)
 {

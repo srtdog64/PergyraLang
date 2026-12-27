@@ -253,11 +253,7 @@ import_resolver_compose_io_error_enum(ASTNode *program,
         /* detach leaves a NULL slot behind, so walk the indices. */
         ok = true;
         for (size_t i = 0; ok && i < ast_program_statement_count(decls); i++) {
-            ASTNode *statement = ast_program_detach_statement(decls, i);
-            ok = statement != NULL
-                && ast_program_append_statement(program, statement);
-            if (!ok)
-                ast_destroy(statement);
+            ok = ast_program_move_statement_take(program, decls, i);
         }
         if (!ok)
             import_resolver_set_error(failure, "could not append the builtin IoError declaration");

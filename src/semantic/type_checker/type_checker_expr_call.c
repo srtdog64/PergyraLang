@@ -376,8 +376,13 @@ type_check_call(ASTNode *expr, SemanticContext *ctx)
                     return TYPE_UNKNOWN;
                 }
             }
-            Type *result = type_check_function_symbol_call(
-                expr, sym, display_name != NULL ? display_name : "<member>", ctx);
+            Type *result;
+            if (sym == NULL && semantic_report_hidden_call_diagnostic(ctx, expr,
+                    flat_name, display_name != NULL ? display_name : "<member>"))
+                result = TYPE_UNKNOWN;
+            else
+                result = type_check_function_symbol_call(
+                    expr, sym, display_name != NULL ? display_name : "<member>", ctx);
             free(flat_name);
             free(display_name);
             return result;

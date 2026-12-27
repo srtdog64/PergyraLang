@@ -47,6 +47,15 @@ bool ast_program_replace_statements(ASTNode* node,
                                     ASTNode** statements,
                                     size_t count,
                                     size_t capacity);
+bool ast_private_decl_names_add_take(AstPrivateDeclNames *names,
+                                     ASTNode *decl, char **source_name);
+void ast_private_decl_names_destroy(AstPrivateDeclNames *names);
+bool ast_program_private_decl_names_install_take(ASTNode *program,
+                                                AstPrivateDeclNames *names);
+const AstPrivateDeclNames *ast_program_private_decl_names(const ASTNode *program);
+/* Called once per current semantic root after finalized AST IDs. */
+bool ast_program_private_decl_names_seal(ASTNode *program);
+bool ast_program_move_statement_take(ASTNode *dst, ASTNode *src, size_t index);
 const char* ast_declaration_name(const ASTNode* node);
 GenericParams* ast_declaration_generic_params(const ASTNode* node);
 bool ast_replace_declaration_name_copy(ASTNode* node, const char* name);
@@ -79,6 +88,7 @@ ASTNode* ast_func_required_ability(const ASTNode* node, size_t index);
 const char* ast_func_within_zone(const ASTNode* node);
 bool ast_func_set_within_zone_copy(ASTNode* node, const char* within_zone);
 const char* ast_func_causes_effect(const ASTNode* node);
+bool ast_func_set_causes_effect_copy(ASTNode* node, const char* causes_effect);
 size_t ast_func_authorized_by_count(const ASTNode* node);
 const char* ast_func_authorized_by(const ASTNode* node, size_t index);
 ASTNode* ast_create_class(const char* name);
