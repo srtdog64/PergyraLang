@@ -16,5 +16,5 @@ func CompileAdmittedDirectMirScalarProgramForTargetObserved(
     observe_pressure: Bool
 ) -> CodegenRoutePayload {
     let scope: DirectMirProjectionNormalizationScope=DirectMirProjectionNormalizationScopeEmpty();
-    return CompileAdmittedDirectMirScalarProgramForTargetWithScope(admitted,route,target_projection,observe_pressure,scope);
+    return CompileAdmittedDirectMirScalarProgramForTargetWithScope(admitted,route,target_projection,observe_pressure,scope,false);
 }

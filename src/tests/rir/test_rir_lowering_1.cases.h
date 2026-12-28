@@ -292,7 +292,36 @@ test_rir_lowering(void)
                && flow != NULL
                && flow->flow_block_count > 0
                && flow->has_flow_sensitive_merge
-               && found_join_merge);
+               && found_join_merge
+               && rir_validate_hir_flow_coverage(rir, hir, NULL));
+        rir_destroy(rir);
+        hir_destroy(hir);
+    }
+
+    TEST("RIR coverage retains unreachable blocks from a constant branch");
+    {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        const char *src =
+            "func Main() -> Void { if true { Log(1); } else { Log(2); } }\n";
+        bool ok = lower_rir_from_source(src, &hir, &rir);
+        bool ready = ok && rir->scope_count == 1
+            && rir_validate_hir_flow_coverage(rir, hir, NULL);
+        EXPECT(ready);
+        bool found = false;
+        if (ready) {
+            RIRScope *flow = &rir->scopes[0];
+            for (size_t i = 0; i < flow->flow_block_count; i++) {
+                if (flow->flow_blocks[i].is_reachable) continue;
+                found = true;
+                flow->flow_blocks[i].is_reachable = true;
+                EXPECT(!rir_validate_hir_flow_coverage(rir, hir, NULL));
+                flow->flow_blocks[i].is_reachable = false;
+                EXPECT(rir_validate_hir_flow_coverage(rir, hir, NULL));
+                break;
+            }
+        }
+        EXPECT(found);
         rir_destroy(rir);
         hir_destroy(hir);
     }

@@ -141,6 +141,69 @@
             EXPECT(rir_validate(rirs[0], NULL) && rir_validate(rirs[1], NULL) &&
                 rir_scope_for_hir_routine(rirs[0], a) == scope &&
                 rir_scope_for_hir_routine(rirs[1], b) == &rirs[1]->scopes[0]);
+            EXPECT(rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL)
+                && rir_validate_hir_flow_coverage(rirs[1], hirs[1], NULL));
+            EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[1], NULL));
+            size_t scope_count = rirs[0]->scope_count;
+            size_t scope_capacity = rirs[0]->scope_capacity;
+            RIRScope *scope_storage = rirs[0]->scopes;
+            RIRScope duplicate_scopes[2] = {*scope, *scope};
+            rirs[0]->scope_count = 0;
+            EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            rirs[0]->scope_count = scope_count;
+            rirs[0]->scope_capacity = 0;
+            EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            rirs[0]->scope_capacity = scope_capacity;
+            rirs[0]->scopes = NULL;
+            EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            rirs[0]->scopes = duplicate_scopes;
+            rirs[0]->scope_count = 2;
+            rirs[0]->scope_capacity = 2;
+            EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            rirs[0]->scopes = scope_storage;
+            rirs[0]->scope_count = scope_count;
+            rirs[0]->scope_capacity = scope_capacity;
+            EXPECT(rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            EXPECT(a->has_cfg && scope->flow_block_count > 0
+                && scope->flow_blocks != NULL);
+            if (a->has_cfg && scope->flow_block_count > 0
+                && scope->flow_blocks != NULL) {
+                size_t count = scope->flow_block_count;
+                RIRFlowBlock *blocks = scope->flow_blocks;
+                RIRFlowBlock *first = &blocks[0];
+                size_t id = first->block_id;
+                scope->flow_block_count = 0;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                scope->flow_block_count = count + 1;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                scope->flow_block_count = count;
+                scope->flow_blocks = NULL;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                scope->flow_blocks = blocks;
+                first->block_id = count;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                first->block_id = id;
+                first->is_reachable = !first->is_reachable;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                first->is_reachable = !first->is_reachable;
+                first->is_join = !first->is_join;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                first->is_join = !first->is_join;
+                EXPECT(rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                HIRBasicBlock *hir_first = &a->cfg.blocks[0];
+                hir_first->is_reachable = !hir_first->is_reachable;
+                first->is_reachable = hir_first->is_reachable;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                hir_first->is_reachable = !hir_first->is_reachable;
+                first->is_reachable = hir_first->is_reachable;
+                size_t predecessors = hir_first->predecessor_count;
+                hir_first->predecessor_count = predecessors > 1 ? 0 : 2;
+                first->is_join = hir_first->predecessor_count > 1;
+                EXPECT(!rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+                hir_first->predecessor_count = predecessors;
+                first->is_join = predecessors > 1;
+                EXPECT(rir_validate_hir_flow_coverage(rirs[0], hirs[0], NULL));
+            }
             EXPECT(!rir_enrich_with_hir_flow(rirs[0], hirs[1], NULL) &&
                 !rir_enrich_with_hir_flow(rirs[1], hirs[0], NULL) &&
                 rir_scope_for_hir_routine(rirs[0], b) == NULL &&

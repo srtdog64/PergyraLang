@@ -505,6 +505,95 @@ func Main() -> Void {
 }
 PGY
 
+# A direct source result can be consumed in an eager initializer and the
+# routine can continue with a scalar result. No final-call naming convention.
+cat >"$WORK_DIR/renamed_own_argument_initializer.pgy" <<'PGY'
+func MakeLabels() -> Array<String> {
+    var labels: Array<String> = [];
+    ArrayPushOwnedString(labels, Concat("new", " words"));
+    return labels;
+}
+func ConsumeLabels(own input: Array<String>) -> Int {
+    ArrayDropOwnedStrings(input);
+    return 12;
+}
+func NextNumber(value: Int) -> Int { return value + 1; }
+func Main() -> Void {
+    let keeper: Array<String> = MakeLabels();
+    let amount: Int = NextNumber(ConsumeLabels(keeper));
+    Log(amount);
+}
+PGY
+# An exact ref formal is an observation, not caller ownership transfer.
+cat >"$WORK_DIR/renamed_ref_argument_initializer.pgy" <<'PGY'
+func MakeLabels() -> Array<String> {
+    var labels: Array<String> = [];
+    ArrayPushOwnedString(labels, Concat("new", " words"));
+    return labels;
+}
+func ObserveLabels(ref input: Array<String>) -> Int { return StringLength(input[0]); }
+func Main() -> Void {
+    let keeper: Array<String> = MakeLabels();
+    let amount: Int = ObserveLabels(keeper);
+    Log(amount);
+}
+PGY
+
+# The true branch consumes its binding; the false branch keeps a live
+# generation. The source must not publish an unconditional retired row.
+cat >"$WORK_DIR/renamed_own_argument_branch.pgy" <<'PGY'
+func MakeLabels() -> Array<String> {
+    var labels: Array<String> = [];
+    ArrayPushOwnedString(labels, Concat("new", " words"));
+    return labels;
+}
+func ConsumeLabels(own input: Array<String>) -> Int {
+    ArrayDropOwnedStrings(input);
+    return 12;
+}
+func Choose(flag: Bool) -> Int {
+    let keeper: Array<String> = MakeLabels();
+    if flag { return ConsumeLabels(keeper); }
+    return ArrayLength(keeper);
+}
+func Main() -> Void { Log(Choose(false)); }
+PGY
+
+# A lazy call and a rebound generation are not the unconditional producer
+# proof. Keep their current source disposition rather than granting retirement.
+cat >"$WORK_DIR/renamed_own_short_circuit.pgy" <<'PGY'
+func MakeLabels() -> Array<String> {
+    var labels: Array<String> = [];
+    ArrayPushOwnedString(labels, Concat("new", " words"));
+    return labels;
+}
+func ConsumeFlag(own input: Array<String>) -> Bool {
+    ArrayDropOwnedStrings(input);
+    return true;
+}
+func Choose(flag: Bool) -> Bool {
+    let keeper: Array<String> = MakeLabels();
+    return flag && ConsumeFlag(keeper);
+}
+func Main() -> Void { Log(Choose(false)); }
+PGY
+cat >"$WORK_DIR/renamed_own_rebound_generation.pgy" <<'PGY'
+func MakeLabels() -> Array<String> {
+    var labels: Array<String> = [];
+    ArrayPushOwnedString(labels, Concat("new", " words"));
+    return labels;
+}
+func ConsumeLabels(own input: Array<String>) -> Int {
+    ArrayDropOwnedStrings(input);
+    return 12;
+}
+func Main() -> Void {
+    var keeper: Array<String> = MakeLabels();
+    keeper = MakeLabels();
+    Log(ConsumeLabels(keeper));
+}
+PGY
+
 # A `for` binding over an Array<String> local borrows the element it reads
 # (decision 2026-11-20_foreach_string_binding_lends_its_element). Pushed into
 # another Array, the loan goes with it; the owned set frees the element, and
@@ -1032,6 +1121,56 @@ front_end_admitted foreach_use_before_set $'3\n70'
 front_end_admitted foreach_other_array_set $'3\n70'
 front_end_admitted foreach_set_then_break $'1\n70'
 copied_where_taken copied_argument_before_release '75'
+copied_where_taken renamed_own_argument_initializer '13'
+copied_where_taken renamed_ref_argument_initializer '9'
+front_end_admitted renamed_own_argument_branch '1'
+front_end_admitted renamed_own_short_circuit 'false'
+# An assigned owned-result generation has an existing source activation
+# limit. Whether that limit still refuses or a live row is emitted, the
+# new single-generation projection must never claim unconditional retirement.
+if (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/renamed_own_rebound_generation.pgy" \
+        -o "$WORK_REL/renamed_own_rebound_generation.mir.json") >"$WORK_DIR/renamed_own_rebound_generation.mir.log" 2>&1; then
+    python3 - "$WORK_DIR/renamed_own_rebound_generation.mir.json" <<'PYMIXEDGEN'
+import json
+import sys
+document = json.load(open(sys.argv[1], encoding="utf-8"))
+main = [routine for routine in document["routines"] if routine["name"] == "Main"]
+assert len(main) == 1
+routine = main[0]
+bindings = [row["binding_syntax_id"] for row in routine["source_locals"] if row["name"] == "keeper"]
+assert len(bindings) == 1
+facts = [row for row in routine["collection_ownership_facts"] if row["binding_syntax_id"] == bindings[0]]
+assert len(facts) == 1 and facts[0]["disposition"] != "retired", facts
+PYMIXEDGEN
+else
+    [[ ! -e "$WORK_DIR/renamed_own_rebound_generation.mir.json" ]] ||
+        fail "rebound own generation published refused MIR"
+    tr -d '\r' <"$WORK_DIR/renamed_own_rebound_generation.mir.log" | grep -Fxq 'Code: ast_artifact_invalid' &&
+        grep -Fq 'collection_owned_result_activation' "$WORK_DIR/renamed_own_rebound_generation.mir.log" ||
+        { cat "$WORK_DIR/renamed_own_rebound_generation.mir.log" >&2; fail "unexpected rebound generation refusal"; }
+fi
+python3 - "$WORK_DIR" <<'PYOWNRETIRE'
+import json
+import pathlib
+import sys
+work = pathlib.Path(sys.argv[1])
+for name, routine_name, binding, disposition in (
+    ("copied_argument_before_release", "Main", "rows", "retired"),
+    ("renamed_own_argument_initializer", "Main", "keeper", "retired"),
+    ("renamed_ref_argument_initializer", "Main", "keeper", "live"),
+    ("renamed_own_argument_branch", "Choose", "keeper", "live"),
+    ("renamed_own_short_circuit", "Choose", "keeper", "live"),
+):
+    document = json.loads((work / (name + ".mir.json")).read_text(encoding="utf-8"))
+    main = [routine for routine in document["routines"] if routine["name"] == routine_name]
+    assert len(main) == 1, name
+    routine = main[0]
+    bindings = [row["binding_syntax_id"] for row in routine["source_locals"] if row["name"] == binding]
+    assert len(bindings) == 1, (name, binding)
+    facts = [row for row in routine["collection_ownership_facts"] if row["binding_syntax_id"] == bindings[0]]
+    assert len(facts) == 1 and facts[0]["function_syntax_id"] == routine["source_syntax_id"], (name, facts)
+    assert facts[0]["origin"] == "call-result" and facts[0]["disposition"] == disposition, (name, facts)
+PYOWNRETIRE
 copied_where_taken list_let_remove_read $'5\n77'
 copied_where_taken list_let_field_then_set $'5\n77'
 copied_where_taken list_callee_remove $'5\n77\n1'

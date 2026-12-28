@@ -1066,6 +1066,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   definitions remain with the scan's caller and retirement scratch with the scan; there is
   no second event walk or replacement current-definition array. Element
   ownership is not promoted or rejudged from final state.
+- `src/self_hosted/semantic/ast_collection/ast_collection_owned_argument_terminal_generation_owner.pgy`
+  -- terminal disposition eligibility for an already admitted own argument
+  event. Joins the exact source generation, selected nonretaining formal
+  and eager occurrence to the existing all-exit control-flow facts. The
+  ordered scan owns publication; this owner grants no new event, alias or
+  element ownership and performs no backend inference.
 - `src/self_hosted/semantic/ast_collection/ast_collection_argument_event_order_owner.pgy`
   -- pure scalar left/right completion steps from the admitted graph.
   Physical argument edges follow their argument reads, including non-numeric
@@ -3671,6 +3677,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy`
   -- normalized typed expression-DAG arena shared by every program routine,
   including String concat/equality/inequality and routine-qualified calls.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_value_widening_owner.pgy` --
+  shared scalar widening cast materialization; only unique call argument value edges
+  joined to canonical parameter or passive record field types grant normalization.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy`
   -- graph/use/LocalRef normalization for literals, logical operators, Int
   arithmetic, String comparison, registry builtins, and zero-or-more-argument
@@ -4100,13 +4109,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   A by-value write never authorizes caller copyout. Non-record assignments are
   outside this owner. Target/source spelling, generic assignment-type guessing, a
   second record compiler, and backend MIR rereads are forbidden.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy`
-  and `direct_mir_scalar_program_llvm_array_bool_value_result_owner.pgy` --
-  the backend copy of an `Array<Bool>` value-result in and out on every
-  explicit return. LLVM materializes a mutable parameter-local carrier only
-  when the shared operation inventory targets that parameter, then copies the
-  latest aggregate back. Copied layouts, partial return handling and backend
-  MIR rereads are forbidden.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_scalar_value_result_owner.pgy` --
+  shared primitive and primitive-array value-result copy-in/out. Int/Bool
+  array membership comes from the existing sealed per-family ABI facts, and
+  the common current formal identity selects storage. C and LLVM preserve
+  descriptor types, Int-before-Bool order and every explicit return. Target
+  spelling, copied layout, per-shape ownership and backend MIR rereads cannot
+  grant a new formal.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy`,
   `direct_mir_scalar_program_logical_record_array_value_result_target_owner.pgy`,
   `direct_mir_scalar_program_logical_record_array_target_owner.pgy`,

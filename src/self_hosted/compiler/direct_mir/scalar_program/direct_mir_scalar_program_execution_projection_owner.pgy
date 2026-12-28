@@ -14,12 +14,13 @@ import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 import "../../owned_kept_record_storage_owner.pgy";
 import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
 import "../direct_mir_projection_execution_plan_owner.pgy";
+import "../../domain_topology_graph_plan_consumer_owner.pgy";
 
 func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
     ref admitted: MirMachineLayerAdmittedJsonInput,
     own route: DirectMirScalarProgramRouteFact,
     target_projection: CompilerTargetProjectionFact, observe_pressure: Bool,
-    ref scope: DirectMirProjectionNormalizationScope
+    ref scope: DirectMirProjectionNormalizationScope, attach_domain_topology: Bool
 ) -> CodegenRoutePayload {
     let is_c: Bool = CompilerTargetProjectionFactReadyFor(target_projection, CompilerTargetCpuCProjection());
     let is_llvm: Bool = CompilerTargetProjectionFactReadyFor(target_projection, CompilerTargetCpuLlvmProjection());
@@ -68,18 +69,31 @@ func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
     plan.member_modes = lifetime.members.modes;
     plan.fresh_enum_borrows = DirectMirFreshEnumBorrowPlanFromLifetime(plan, lifetime);
     if !DirectMirFreshEnumBorrowPlanReady(plan) { Die("fresh enum borrow retirement receipt is invalid"); }
+    // Materialize the already admitted topology prefix once, before either
+    // final artifact builder starts. Standalone graph probes keep their old
+    // unprefixed route; no second topology decision or late module copy.
+    var topology_prefix: String = "";
+    if attach_domain_topology {
+        let receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
+            MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);
+        if is_llvm {
+            topology_prefix = MirDomainTopologyGraphPlanLlvmProjection(receipt, admitted.domain_topology_plan);
+        } else {
+            topology_prefix = MirDomainTopologyGraphPlanCProjection(receipt, admitted.domain_topology_plan);
+        }
+    }
     var payload: String = "";
     if is_llvm {
         payload = DirectMirScalarCfgEmitLlvm(
             plan, lifetime, formatted_print, process_exit,
             int_line_format,
-            string_line_format, target_projection,execution
+            string_line_format, target_projection,execution,topology_prefix
         );
     } else {
         payload = DirectMirScalarCfgEmitC(
             plan, lifetime, formatted_print, process_exit,
             int_line_format, string_line_format,
-            CompilerAbiLayoutIntCValueType(), target_projection,execution
+            CompilerAbiLayoutIntCValueType(), target_projection,execution,topology_prefix
         );
     }
     DirectMirPressureStage(observe_pressure, "emission:done");

@@ -373,3 +373,63 @@ rir_enrich_with_hir_flow(RIRProgram *rir, const HIRProgram *hir, char **error_me
 
     return true;
 }
+
+/* A copied block table cannot certify its own completeness.  Compare its
+ * topology with the checked, source-bound HIR routine inventory. */
+bool
+rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
+                               char **error_message)
+{
+    HIRRoutineInventory inventory;
+
+    if (error_message != NULL)
+        *error_message = NULL;
+    if (rir == NULL || hir == NULL || rir->program_root == NULL
+        || !hir_cfg_program_execution_current(hir, rir->program_root)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup(
+                "RIR and HIR have no current source-program identity");
+        return false;
+    }
+    if (rir->scope_count > rir->scope_capacity
+        || (rir->scope_count != 0 && rir->scopes == NULL)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("invalid RIR scope inventory");
+        return false;
+    }
+    hir_routine_inventory_from_program(hir, &inventory);
+    for (size_t i = 0; i < inventory.count; i++) {
+        const HIRRoutine *routine = hir_routine_inventory_get(&inventory, i);
+        const RIRScope *scope = rir_scope_for_hir_routine(rir, routine);
+        size_t count;
+        if (routine == NULL || scope == NULL) {
+            if (error_message != NULL)
+                *error_message = pergyra_strdup(
+                    "RIR has no source-identity scope for HIR routine");
+            return false;
+        }
+        count = routine->has_cfg ? routine->cfg.block_count : 0;
+        if (scope->flow_block_count != count
+            || (count != 0
+                && (scope->flow_blocks == NULL || routine->cfg.blocks == NULL))
+            || (!routine->has_cfg && scope->flow_blocks != NULL)) {
+            if (error_message != NULL)
+                *error_message = pergyra_strdup(
+                    "RIR flow block coverage differs from checked HIR CFG");
+            return false;
+        }
+        for (size_t j = 0; j < count; j++) {
+            const HIRBasicBlock *block = &routine->cfg.blocks[j];
+            const RIRFlowBlock *flow = &scope->flow_blocks[j];
+            if (flow->block_id != j
+                || flow->is_reachable != block->is_reachable
+                || flow->is_join != (block->predecessor_count > 1)) {
+                if (error_message != NULL)
+                    *error_message = pergyra_strdup(
+                        "RIR flow block topology differs from checked HIR CFG");
+                return false;
+            }
+        }
+    }
+    return true;
+}

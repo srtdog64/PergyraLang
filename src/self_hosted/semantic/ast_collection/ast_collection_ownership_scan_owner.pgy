@@ -22,6 +22,7 @@ import "ast_collection_builtin_transition_owner.pgy";
 import "ast_collection_definition_transition_owner.pgy";
 import "ast_collection_owned_result_return_owner.pgy";
 import "ast_collection_ownership_argument_transfer_owner.pgy";
+import "ast_collection_owned_argument_terminal_generation_owner.pgy";
 import "ast_collection_ownership_member_restoration_owner.pgy";
 import "ast_collection_aggregate_release_element_borrow_owner.pgy";
 import "ast_collection_call_effect_owner.pgy";
@@ -272,6 +273,17 @@ func SemanticAstCollectionOwnershipScanIntoVerdict(
                     }
                     if exact_use.retirement_source > 0 {
                         MapSet(retired_arguments, ToString(exact_use.retirement_source), exact_use.retirement_site);
+                        let moved_row: Int = SemanticAstCollectionOwnArgumentTerminalLocal(
+                            artifact, signatures, locals, surfaces, definitions, statements,
+                            body_termination, call_effects, current_definitions, origins, ownership, dispositions,
+                            compiler_clone_expression_node_ids,
+                            root_slot, node, exact_use);
+                        // The call-result generation keeps its entry element
+                        // provenance even when its descriptor has been consumed.
+                        if moved_row >= 0 {
+                            dispositions[moved_row] = SemanticAstCollectionDispositionRetired();
+                            transition_states[moved_row] = SemanticAstCollectionTransitionRetired();
+                        }
                     }
                 }
                 if step.completed_call >= 0 {

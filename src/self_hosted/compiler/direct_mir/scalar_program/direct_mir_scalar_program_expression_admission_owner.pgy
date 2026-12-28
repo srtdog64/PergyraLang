@@ -247,6 +247,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                 consumed_calls[exit_call] = true;
                 ArrayPush(source_rows, UnwrapOption(exit)); node = node + 1; continue;
             }
+            if !DirectMirScalarProgramCallArgumentWideningAppend(kinds, types, lefts, rights, local_rows, params,
+                member_ordinals, literals, callable_rows, runtime_call_abi_ids, source_rows, start, node,
+                sequence, callables, signature, logical_record, routine_instances) { failed_stage = "call-value-widening"; failed_node = node; break; }
             let constructor: DirectMirScalarProgramLogicalRecordExpressionFact =
                     DirectMirScalarProgramLogicalRecordConstructorFromGraph(
                         sequence, node, source_rows, types, logical_record);

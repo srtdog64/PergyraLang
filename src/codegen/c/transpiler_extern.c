@@ -6,10 +6,12 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "../../parser/ast_api.h"
 
 #include "transpiler_extern.h"
+#include "transpiler_type_declarator.h"
 #include "transpiler_type_require.h"
 #include "transpiler_type_render.h"
 
@@ -45,6 +47,22 @@ emit_extern_block(ASTNode *node, TranspilerCtx *ctx)
 
         for (size_t j = 0; j < ast_func_param_count(decl); j++) {
             FuncParam *p = ast_func_param(decl, j);
+            /* A default-mode function-valued parameter owns a C declarator,
+             * not a raw C type spelling. Other parameter modes and nested
+             * unsupported types retain their existing refusal path. */
+            if (p != NULL && p->name != NULL && p->type != NULL
+                && p->mode == PARAM_MODE_DEFAULT
+                && p->type->type == AST_EVENT_HANDLER_TYPE) {
+                char *param_decl = pergyra_ast_typed_declarator_in_ctx(
+                    ctx, p->type, p->name);
+                if (param_decl == NULL)
+                    return;
+                if (j > 0)
+                    codebuf_write(ctx->out, ", ");
+                codebuf_write(ctx->out, "%s", param_decl);
+                free(param_decl);
+                continue;
+            }
             const char *pt = NULL;
             char pt_buf[256];
             char surface_desc[256];

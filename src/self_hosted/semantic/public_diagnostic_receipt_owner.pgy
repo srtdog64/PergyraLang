@@ -278,6 +278,9 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
             "align-arg-type"
         );
     }
+    if code == "enum_payload_field_invalid" {
+        return SemanticPublicDiagnosticIdentity(true, "semantic:symbol:undefined", "select-declared-enum-payload-field");
+    }
     if code == "enum_payload_variant_unproven" {
         return SemanticPublicDiagnosticIdentity(
             true,

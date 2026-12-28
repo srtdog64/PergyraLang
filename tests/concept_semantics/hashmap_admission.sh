@@ -16,6 +16,47 @@ echo "[hashmap-admission] evidence: $WORK"
 sha256sum "$PGY" "$DRIVER" >"$WORK/inputs.sha256"
 checks=0
 failures=0
+
+# Failure-only evidence survives an unuploaded temporary directory.
+failure_evidence() {
+    local stem="$1" phase="$2" status="$3" artifact="$4"
+    shift 4
+    local path size digest
+    printf '[hashmap-admission] EVIDENCE %s phase=%s status=%s\n' "$stem" "$phase" "$status" >&2
+    if [[ -n "$artifact" && -f "$artifact" ]]; then
+        size="$(wc -c <"$artifact")"
+        digest="$(sha256sum "$artifact")"
+        printf '[hashmap-admission] artifact bytes=%s sha256=%s\n' "$size" "$digest" >&2
+    else
+        printf '[hashmap-admission] artifact absent: %s\n' "$artifact" >&2
+    fi
+    for path in "$@"; do
+        [[ -f "$path" ]] || continue
+        size="$(wc -c <"$path")"
+        digest="$(sha256sum "$path")"
+        printf '[hashmap-admission] log bytes=%s sha256=%s first4096:\n' "$size" "$digest" >&2
+        head -c 4096 "$path" >&2
+        printf '\n[hashmap-admission] end log\n' >&2
+    done
+    return 0
+}
+
+# An artifact-only diagnostic distinguishes codegen from linking. Never
+# substitute its exit status for the original failure or execute the output.
+diagnostic_emit() {
+    local name="$1" origin="$2" backend="$3" stem="$4" original_status="$5"
+    if (( original_status <= 0 || original_status >= 124 )); then return 0; fi
+    local suffix=c status=0
+    if [[ "$backend" == llvm ]]; then suffix=ll; fi
+    local artifact="$WORK/$stem.diagnostic.$suffix"
+    local command=("$PGY" "tests/concept_semantics/hashmap/$name.pgy"
+        "--emit-$backend" --opt=dev -o "$artifact")
+    [[ "$origin" == native ]] && command+=(--native-pipeline)
+    env -u PGY_NATIVE_PIPELINE PGY_DEBUG_PIPELINE_TIMING=1 PGY_SELF_DRIVER_BIN="$DRIVER" \
+        timeout 15 "${command[@]}" >"$WORK/$stem.emit.out" 2>"$WORK/$stem.emit.err" || status=$?
+    failure_evidence "$stem" diagnostic-emit "$status" "$artifact" "$WORK/$stem.emit.out" "$WORK/$stem.emit.err"
+}
+
 while IFS='|' read -r name native_code self_code anchor; do
     source="tests/concept_semantics/hashmap/$name.pgy"
     sha256sum "$source" >>"$WORK/inputs.sha256"
@@ -34,12 +75,14 @@ while IFS='|' read -r name native_code self_code anchor; do
                 echo "[hashmap-admission] PASS $name/$origin admission"
             else
                 echo "[hashmap-admission] FAIL $name/$origin valid source refused (status $status)" >&2
+                failure_evidence "$name/$origin" admission "$status" "" "$WORK/$name.$origin.out" "$WORK/$name.$origin.err"
                 failures=$((failures + 1))
             fi
         elif [[ "$status" != 1 ]] || grep -Fq '"pgy.mir.v1"' "$WORK/$name.$origin.out" ||
             ! grep -Fq "$diagnostic" "$WORK/$name.$origin.out" "$WORK/$name.$origin.err" ||
             { [[ "$origin" == self ]] && ! grep -Fq "$anchor" "$WORK/$name.$origin.out" "$WORK/$name.$origin.err"; }; then
             echo "[hashmap-admission] FAIL $name/$origin owned refusal absent (status $status)" >&2
+            failure_evidence "$name/$origin" owned-refusal "$status" "" "$WORK/$name.$origin.out" "$WORK/$name.$origin.err"
             failures=$((failures + 1))
         else
             echo "[hashmap-admission] PASS $name/$origin owned refusal"
@@ -58,6 +101,7 @@ while IFS='|' read -r name native_code self_code anchor; do
                 ! grep -Fq "$anchor" "$WORK/$stem.reject" ||
                 grep -Fq '[pipeline timing]' "$WORK/$stem.reject"; then
                 echo "[hashmap-admission] FAIL $stem refusal before publication absent (status $status)" >&2
+                failure_evidence "$stem" refusal-before-publication "$status" "$WORK/$stem.exe" "$WORK/$stem.reject"
                 failures=$((failures + 1))
             else
                 echo "[hashmap-admission] PASS $stem refusal before publication"
@@ -94,22 +138,31 @@ while IFS='|' read -r name expected; do
             command=("$PGY" "tests/concept_semantics/hashmap/$name.pgy"
                 "--backend=$backend" --opt=dev -o "$WORK/$stem.exe")
             [[ "$origin" == native ]] && command+=(--native-pipeline)
-            if ! env -u PGY_NATIVE_PIPELINE PGY_DEBUG_PIPELINE_TIMING=1 PGY_SELF_DRIVER_BIN="$DRIVER" \
-                timeout 45 "${command[@]}" >"$WORK/$stem.compile" 2>&1; then
+            status=0
+            env -u PGY_NATIVE_PIPELINE PGY_DEBUG_PIPELINE_TIMING=1 PGY_SELF_DRIVER_BIN="$DRIVER" \
+                timeout 45 "${command[@]}" >"$WORK/$stem.compile.out" 2>"$WORK/$stem.compile.err" || status=$?
+            if [[ "$status" != 0 ]]; then
                 echo "[hashmap-admission] FAIL $stem valid source refused" >&2
+                failure_evidence "$stem" compile "$status" "$WORK/$stem.exe" "$WORK/$stem.compile.out" "$WORK/$stem.compile.err"
+                diagnostic_emit "$name" "$origin" "$backend" "$stem" "$status"
                 failures=$((failures + 1)); continue
             fi
-            if [[ "$origin" == public ]] && grep -Fq '[pipeline timing]' "$WORK/$stem.compile"; then
+            if [[ "$origin" == public ]] && grep -Fq '[pipeline timing]' "$WORK/$stem.compile.out" "$WORK/$stem.compile.err"; then
                 echo "[hashmap-admission] FAIL $stem native fallback" >&2
+                failure_evidence "$stem" native-fallback "$status" "$WORK/$stem.exe" "$WORK/$stem.compile.out" "$WORK/$stem.compile.err"
                 failures=$((failures + 1)); continue
             fi
-            if ! timeout 10 "$WORK/$stem.exe" >"$WORK/$stem.raw" 2>"$WORK/$stem.err"; then
+            status=0
+            timeout 10 "$WORK/$stem.exe" >"$WORK/$stem.raw" 2>"$WORK/$stem.err" || status=$?
+            if [[ "$status" != 0 ]]; then
                 echo "[hashmap-admission] FAIL $stem valid execution failed" >&2
+                failure_evidence "$stem" execute "$status" "$WORK/$stem.exe" "$WORK/$stem.raw" "$WORK/$stem.err"
                 failures=$((failures + 1)); continue
             fi
             tr -d '\r' <"$WORK/$stem.raw" >"$WORK/$stem.actual"
             if [[ -s "$WORK/$stem.err" ]] || ! cmp -s "$WORK/$name.expected" "$WORK/$stem.actual"; then
                 echo "[hashmap-admission] FAIL $stem observable result differs" >&2
+                failure_evidence "$stem" output-compare "$status" "$WORK/$stem.exe" "$WORK/$name.expected" "$WORK/$stem.raw" "$WORK/$stem.err"
                 failures=$((failures + 1))
             else
                 echo "[hashmap-admission] PASS $stem exact $expected execution"

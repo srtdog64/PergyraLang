@@ -48,9 +48,12 @@ subject DriverSourceLlvmIntentExecution {
         }
         let projection: DriverRung2MirProjection = DriverSourceMirProjectionFromAdmittedRequest(
             source_path, machine_declaration, source_request, true);
+        let observe_pressure: Bool = DriverSourceMirRequestObservesPressure(source_request);
+        DriverRung2PressureStage(observe_pressure, "source-llvm-admission:start");
         let admitted: MirMachineLayerAdmittedJsonInput = DriverSourceMirAdmitProjection(projection, machine_declaration);
+        DriverRung2PressureStage(observe_pressure, "source-llvm-admission:done");
         let publication: DriverLlvmPayloadPublicationOutcome = DriverRung2PublishAdmittedLlvmArtifact(
-            direct_execution.identity, admitted, output_path);
+            direct_execution.identity, admitted, output_path, observe_pressure);
         match publication {
             case DriverLlvmPayloadPublished(receipt):
                 self.outcome = Some(

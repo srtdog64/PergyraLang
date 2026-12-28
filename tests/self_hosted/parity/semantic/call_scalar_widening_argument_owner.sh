@@ -9,9 +9,7 @@
 #   - an Int variable, expression or call result passed to a Long parameter,
 #     method parameter or struct field, and a Float literal or variable
 #     passed to a Double parameter, compile and print the same
-#     output on native C/LLVM and default C. Default LLVM has no general
-#     emitter row for Long or Double values yet; it must refuse such a
-#     program at codegen (CODEGEN ERROR), or print native's output;
+#     output on native C/LLVM and default C/LLVM;
 #   - a narrowing (Long to Int, Double to Float) and an incompatible value
 #     stay refused, naming the argument's type, as native refuses them.
 set -euo pipefail
@@ -84,6 +82,16 @@ func Main() -> Void {
     Log(Gap(5.5, 2.25) == gap);
 }
 PGY
+cat > "$WORK_DIR/mixed_arguments.pgy" <<'PGY'
+func Mixed(a: Long, b: Int, c: Double) -> Bool {
+    return a == -2147483648L && b == (-2147483647 - 1) && c == 2.5;
+}
+func Main() -> Void {
+    let n: Int = -2147483647 - 1;
+    let f: Float = 2.5;
+    Log(Mixed(n, n, f));
+}
+PGY
 cat > "$WORK_DIR/long_to_int.pgy" <<'PGY'
 func Echo(value: Int) -> Int {
     return value;
@@ -143,22 +151,14 @@ runs_equal() {
 }
 
 # admitted NAME LINES: compiles and prints LINES lines of `true` on native
-# C/LLVM and default C; default LLVM prints the same or refuses at codegen.
+# C/LLVM and default C/LLVM.
 admitted() {
     local name="$1" lines="$2" leg
     printf 'true\n%.0s' $(seq "$lines") >"$WORK_DIR/$name.expected"
-    for leg in native-c native-llvm default-c; do
+    for leg in native-c native-llvm default-c default-llvm; do
         build "$name" "$leg" || { cat "$WORK_DIR/$name-$leg.log" >&2; fail "$leg refused $name"; }
         runs_equal "$name" "$leg"
     done
-    if build "$name" default-llvm; then
-        runs_equal "$name" default-llvm
-        return
-    fi
-    [[ ! -e "$WORK_DIR/$name-default-llvm.exe" ]] ||
-        fail "default-llvm published an artifact for refused $name"
-    tr -d '\r' <"$WORK_DIR/$name-default-llvm.log" | grep -q '^CODEGEN ERROR: ' ||
-        { cat "$WORK_DIR/$name-default-llvm.log" >&2; fail "default-llvm refused $name before codegen"; }
 }
 
 # refused NAME ACTUAL: refused on native C and on default C and LLVM, the
@@ -176,10 +176,21 @@ refused() {
     done
 }
 
+# Exercise the same production authority on unique/shared/invalid DAG edges.
+printf 'true\n%.0s' $(seq 5) >"$WORK_DIR/edge.expected"
+for leg in native-c native-llvm; do
+    flags_for "$leg"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" \
+        "$PGY" "tests/self_hosted/fixtures/scalar_call_value_widening_edge_probe.pgy" \
+        "${flags[@]}" -o "$WORK_REL/edge-$leg.exe") >"$WORK_DIR/edge-$leg.log" 2>&1 ||
+        { cat "$WORK_DIR/edge-$leg.log" >&2; fail "$leg argument edge probe refused"; }
+    runs_equal edge "$leg"
+done
 admitted long_arguments 6
 admitted double_arguments 3
+admitted mixed_arguments 1
 refused long_to_int Long
 refused double_to_float_field Double
 refused string_to_long String
 
-echo "[$LABEL] 2 widening programs admitted on native C/LLVM and default C (default LLVM equal or refused at codegen), 3 narrowing or incompatible programs refused on native C and default C/LLVM: PASS"
+echo "[$LABEL] 3 widening programs admitted on native and default C/LLVM, 3 narrowing or incompatible programs refused on native C and default C/LLVM: PASS"

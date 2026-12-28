@@ -295,6 +295,8 @@ RIRProgram *rir_lower_with_hir_facts(ASTNode *annotated_ast,
                                      const HIRProgram *hir, char **error_message);
 bool        rir_enrich_with_hir_flow(RIRProgram *rir, const HIRProgram *hir, char **error_message);
 bool        rir_validate(const RIRProgram *rir, char **error_message);
+bool        rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
+                                           char **error_message);
 bool        rir_validate_against_dir(const RIRProgram *rir, const DIRProgram *dir, char **error_message);
 void        rir_destroy(RIRProgram *rir);
 void        rir_dump(const RIRProgram *rir, FILE *out);

@@ -16,7 +16,6 @@ import "../../runtime_value_representation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_tagged_wrapper_reach_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_int_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_string_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_unwrap_panic_owner.pgy";
@@ -42,9 +41,11 @@ func DirectMirScalarCfgEmitProgramC(
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
-    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan) -> String {
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan,
+    topology_prefix: String) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
+    if topology_prefix != "" { TextBuilderAppend(output, topology_prefix); }
     TextBuilderAppend(output,
         "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n");
     TextBuilderAppend(output, DirectMirScalarProgramCStaticTextPreamble(plan.program.expressions));

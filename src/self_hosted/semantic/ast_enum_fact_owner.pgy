@@ -314,6 +314,10 @@ func SemanticAstEnumNestedPayloadContractReady() -> Bool {
         )) && UnwrapOption(SemanticAstEnumVariantPayloadTypeAt(
             facts, "Shape", "Rect", 1
         )) == "Int" &&
+        !IsSome(SemanticAstEnumVariantPayloadTypeAt(facts, "Shape", "Circle", 1)) &&
+        !IsSome(SemanticAstEnumVariantPayloadTypeAt(facts, "Shape", "Missing", 0)) &&
+        !IsSome(SemanticAstEnumVariantPayloadTypeAt(facts, "Shape", "None", 0)) &&
+        !IsSome(SemanticAstEnumVariantPayloadTypeAt(facts, "Shape", "Circle", -1)) &&
         !SemanticAstPayloadFreeEnumValueAssignableToInt(
             facts, "Int", "Shape", "Shape.None"
         ) &&
@@ -505,29 +509,45 @@ func SemanticAstEnumVariantParamCountAt(
     return Some(facts.variant_param_counts[UnwrapOption(row)]);
 }
 
+// Select the declaration-owned variant once; all payload and provenance
+// queries below consume the same row rather than repeating a name scan.
+func SemanticAstEnumVariantRowForName(
+    ref facts: SemanticAstEnumFacts,
+    enum_name: String,
+    variant_name: String
+) -> Option<Int> {
+    if !facts.ok || ArrayLength(facts.variant_enum_names) != ArrayLength(facts.variant_names) { return None; }
+    var row: Int = 0;
+    while row < ArrayLength(facts.variant_names) {
+        if facts.variant_enum_names[row] == enum_name &&
+            facts.variant_names[row] == variant_name { return Some(row); }
+        row = row + 1;
+    }
+    return None;
+}
+
+func SemanticAstEnumVariantPayloadTypeAtRow(
+    ref facts: SemanticAstEnumFacts, row: Int, payload_index: Int
+) -> Option<String> {
+    if !facts.ok || row < 0 || row >= ArrayLength(facts.variant_names) ||
+        row >= ArrayLength(facts.variant_param_counts) || row >= ArrayLength(facts.variant_param_starts) ||
+        payload_index < 0 || payload_index >= facts.variant_param_counts[row] { return None; }
+    let start: Int = facts.variant_param_starts[row];
+    if start < 0 || start >= ArrayLength(facts.variant_param_type_names) ||
+        payload_index >= ArrayLength(facts.variant_param_type_names) - start { return None; }
+    return Some(facts.variant_param_type_names[start + payload_index]);
+}
+
 func SemanticAstEnumVariantPayloadTypeAt(
     ref facts: SemanticAstEnumFacts,
     enum_name: String,
     variant_name: String,
     payload_index: Int
 ) -> Option<String> {
-    if !SemanticAstEnumRowsReady(facts) || payload_index < 0 {
-        return None;
-    }
-    var row: Int = 0;
-    while row < ArrayLength(facts.variant_names) {
-        if facts.variant_enum_names[row] == enum_name &&
-            facts.variant_names[row] == variant_name {
-            if payload_index >= facts.variant_param_counts[row] {
-                return None;
-            }
-            return Some(facts.variant_param_type_names[
-                facts.variant_param_starts[row] + payload_index
-            ]);
-        }
-        row = row + 1;
-    }
-    return None;
+    if !SemanticAstEnumRowsReady(facts) || payload_index < 0 { return None; }
+    let row: Option<Int> = SemanticAstEnumVariantRowForName(facts, enum_name, variant_name);
+    if !IsSome(row) { return None; }
+    return SemanticAstEnumVariantPayloadTypeAtRow(facts, UnwrapOption(row), payload_index);
 }
 
 func SemanticAstEnumFactsMatchArtifact(

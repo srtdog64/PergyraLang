@@ -25,6 +25,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
+source "$ROOT_DIR/tests/ownership/sanitizer_liveness_controls.bash"
 pgy_prepend_windows_runtime_paths
 
 LABEL="self-host-shared-storage-copy-landing"
@@ -375,16 +376,20 @@ PY
     -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/member_copy_grown.c" \
     -lm -o "$WORK_DIR/member-copy-asan.exe" >"$WORK_DIR/member_copy.compile.log" 2>&1 ||
     { cat "$WORK_DIR/member_copy.compile.log" >&2; fail "member Clone C artifact did not compile"; }
-# Round-trip C still lacks exit retirement for these two buffers. Leak
-# detection is on and that open leak is listed with its exact size.
-ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+# The current general C route has a measured clean member Clone. Calibrate
+# every run with the same sanitizer runtime and a strict leak exit policy.
+pgy_lsan_calibrate "$WORK_DIR" member-copy-c "${PGY_SELFHOST_CLANG:-clang}" \
+    detect_leaks=1:halt_on_error=1 use_stacks=0:use_registers=0:exitcode=86 86 \
+    -fsanitize=address,undefined -pthread ||
+    fail "member Clone C sanitizer liveness calibration failed"
+printf '[%s] member Clone C sanitizer controls: clean 0; intentional 17 B exit 86\n' "$LABEL"
+member_status=0
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86 \
     timeout 30 "$WORK_DIR/member-copy-asan.exe" >"$WORK_DIR/member_copy.run" 2>"$WORK_DIR/member_copy.err" ||
-    fail "member Clone did not preserve the original storage"
-! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/member_copy.err" ||
-    { cat "$WORK_DIR/member_copy.err" >&2; fail "member Clone reported a memory error"; }
-if ! grep -Fxq 'SUMMARY: AddressSanitizer: 48 byte(s) leaked in 2 allocation(s).' "$WORK_DIR/member_copy.err"; then
-    # The process completed, but an absent summary alone cannot establish zero.
-    # Preserve the listed oracle; record the exact output and detector evidence.
+    member_status=$?
+if [[ "$member_status" != 0 || -s "$WORK_DIR/member_copy.err" ]] ||
+    ! cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy.run"; then
+    # Preserve bounded exact artifact/output receipts on a strict failure.
     python3 - "$WORK_DIR" <<'PYMEMBER' >&2 || true
 import filecmp
 import hashlib
@@ -414,46 +419,9 @@ for name in ("member_copy_grown.pgy", "member_copy.mir.json", "member_copy_grown
 print("member-copy diagnostic output_matches=" +
       str(filecmp.cmp(work / "member_copy.run", work / "member_copy_grown.expected", shallow=False)))
 PYMEMBER
-    # Failure-path-only diagnostic with the same compiler/sanitizer flags.
-    cat >"$WORK_DIR/member-copy-lsan-control.c" <<'CMEMBER'
-#include <stdlib.h>
-int main(int argc, char **argv) {
-    (void)argv;
-    unsigned char *p = malloc(17);
-    if (!p) return 2;
-    p[0] = 1;
-    if (argc == 1) free(p);
-    return 0;
-}
-CMEMBER
-    if "${PGY_SELFHOST_CLANG:-clang}" -x c -std=c11 -g -O0 -fsanitize=address,undefined -pthread \
-        "$WORK_DIR/member-copy-lsan-control.c" -lm -o "$WORK_DIR/member-copy-lsan-control.exe" \
-        >"$WORK_DIR/member-copy-lsan-control.compile.log" 2>&1; then
-        for kind in clean leak; do
-            control_args=(); [[ "$kind" != leak ]] || control_args=(leak)
-            status=0
-            ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86 \
-                timeout 30 "$WORK_DIR/member-copy-lsan-control.exe" "${control_args[@]}" \
-                >"$WORK_DIR/member-copy-lsan-$kind.out" 2>"$WORK_DIR/member-copy-lsan-$kind.err" || status=$?
-            err="$WORK_DIR/member-copy-lsan-$kind.err"
-            ready=no
-            if [[ "$kind" == clean ]]; then
-                if [[ "$status" == 0 && ! -s "$err" ]]; then ready=yes; fi
-            else
-                if [[ "$status" == 86 ]] && \
-                    grep -Fxq 'SUMMARY: AddressSanitizer: 17 byte(s) leaked in 1 allocation(s).' "$err"; then ready=yes; fi
-            fi
-            printf 'member-copy diagnostic LSan control=%s rc=%s ready=%s stderr_bytes=%s\n' "$kind" "$status" "$ready" "$(wc -c <"$err")" >&2
-            head -c 4096 "$err" >&2
-        done
-    else
-        printf 'member-copy diagnostic LSan control build failed\n' >&2
-        head -c 4096 "$WORK_DIR/member-copy-lsan-control.compile.log" >&2
-    fi
-    fail "member Clone leak differs from the listed 48 bytes in 2 allocations"
+    fail "member Clone C strict zero-leak/output gate failed (exit $member_status)"
 fi
-cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy.run" ||
-    fail "member Clone output differs from the independent source and copy"
+
 run member_copy_grown llvm
 for flag in --emit-c --emit-llvm; do
     extension=c

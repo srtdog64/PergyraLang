@@ -1,0 +1,22 @@
+// Direct unit contract on the actual shared argument-edge authority.
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_value_widening_owner.pgy";
+
+func Main() -> Void {
+    var graph: MirExpressionGraphSequence = MirExpressionGraphSequenceEmpty();
+    graph.ready_node_count = 5;
+    graph.arena.topology.node_kinds = [
+        AstExpressionNodeLeaf(), AstExpressionNodeCall(), AstExpressionNodeLeaf(),
+        AstExpressionNodeCallArgument(), AstExpressionNodeAdd()];
+    graph.arena.topology.left_children = [0, 0, 0, 1, 3];
+    graph.arena.topology.right_children = [0, 0, 0, 2, 1];
+    Log(DirectMirScalarProgramUniqueCallArgumentEdge(graph, 2, 3));
+    graph.arena.topology.right_children[4] = 2;
+    Log(!DirectMirScalarProgramUniqueCallArgumentEdge(graph, 2, 3));
+    graph.arena.topology.right_children[4] = 1;
+    graph.arena.topology.left_children[4] = 2;
+    Log(!DirectMirScalarProgramUniqueCallArgumentEdge(graph, 2, 3));
+    graph.arena.topology.left_children[4] = 3;
+    Log(!DirectMirScalarProgramUniqueCallArgumentEdge(graph, 2, 4));
+    graph.ready_node_count = 6;
+    Log(!DirectMirScalarProgramUniqueCallArgumentEdge(graph, 2, 3));
+}

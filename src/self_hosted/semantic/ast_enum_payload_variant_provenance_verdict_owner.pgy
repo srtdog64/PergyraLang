@@ -271,22 +271,6 @@ func SemanticAstEnumPayloadBindingForGraphLeaf(
     );
 }
 
-func SemanticAstEnumPayloadVariantRowForName(
-    ref enums: SemanticAstEnumFacts,
-    enum_name: String,
-    variant_name: String
-) -> Option<Int> {
-    var row: Int = 0;
-    while row < ArrayLength(enums.variant_names) {
-        if enums.variant_enum_names[row] == enum_name &&
-            enums.variant_names[row] == variant_name {
-            return Some(row);
-        }
-        row = row + 1;
-    }
-    return None;
-}
-
 func SemanticAstEnumPayloadIfThenEntryState(
     ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -319,7 +303,7 @@ func SemanticAstEnumPayloadIfThenEntryState(
     if !SemanticAstEnumPayloadBindingIdentityEqual(condition_binding, key) {
         return current;
     }
-    let variant: Option<Int> = SemanticAstEnumPayloadVariantRowForName(
+    let variant: Option<Int> = SemanticAstEnumVariantRowForName(
         enums, key.type_name, equality.variant_name
     );
     if !IsSome(variant) {
@@ -355,7 +339,7 @@ func SemanticAstEnumPayloadConstructorVariant(
         return SemanticAstEnumPayloadVariantUnproven();
     }
     let target_name: String = graph.arena.call_target_names[call.call_node];
-    var variant: Option<Int> = SemanticAstEnumPayloadVariantRowForName(enums, enum_name, target_name);
+    var variant: Option<Int> = SemanticAstEnumVariantRowForName(enums, enum_name, target_name);
     // `Enum.Variant(..)` is a Namespace call to the variant's canonical declared name.
     var row: Int = 0;
     while graph.arena.call_target_kinds[call.call_node] == SemanticCallTargetNamespace() &&
@@ -935,7 +919,7 @@ func SemanticAstEnumPayloadMatchArmEntryState(
         pattern.variant == "None" {
         return SemanticAstEnumPayloadVariantUnproven();
     }
-    let variant: Option<Int> = SemanticAstEnumPayloadVariantRowForName(
+    let variant: Option<Int> = SemanticAstEnumVariantRowForName(
         enums, key.type_name, pattern.variant
     );
     if !IsSome(variant) {
@@ -1392,14 +1376,23 @@ func SemanticAstEnumPayloadVariantProvenanceVerdictFromAdmittedFacts(
                                     );
                                 }
                                 let required: Option<Int> =
-                                    SemanticAstEnumPayloadVariantRowForName(
+                                    SemanticAstEnumVariantRowForName(
                                         enums, enum_name, shape.variant_name
                                     );
-                                let payload_type: Option<String> =
-                                    SemanticAstEnumVariantPayloadTypeAt(
-                                        enums, enum_name, shape.variant_name,
-                                        shape.payload_index
-                                    );
+                                var payload_type: Option<String> = None;
+                                if IsSome(required) {
+                                    payload_type = SemanticAstEnumVariantPayloadTypeAtRow(enums, UnwrapOption(required), shape.payload_index);
+                                }
+                                if (!IsSome(required) || !IsSome(payload_type)) &&
+                                    (IsSome(required) || IsSome(SemanticAstEnumIndexForName(enums, enum_name))) {
+                                    var reason: String = "ordinal_out_of_range";
+                                    if !IsSome(required) { reason = "unknown_variant"; }
+                                    return SemanticAstEnumPayloadVariantProvenanceVerdict(
+                                        false, "enum_payload_field_invalid",
+                                        SemanticError2("enum_payload_field_invalid", "field",
+                                            enum_name + "$" + shape.variant_name + "._" + ToString(shape.payload_index),
+                                            "detail", reason), surfaces.node_ids[surface_index]);
+                                }
                                 if IsSome(required) && IsSome(payload_type) {
                                     var active:
                                         SemanticAstEnumPayloadVariantFact =

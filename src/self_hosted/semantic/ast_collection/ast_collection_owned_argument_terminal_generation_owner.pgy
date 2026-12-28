@@ -1,0 +1,131 @@
+// Terminal generation projection after exact admitted argument consumption.
+// Event identity stays with argument transfer; the caller scan applies the
+// resulting source disposition. No event walk or storage inference is added.
+import "ast_collection_ownership_argument_transfer_owner.pgy";
+import "ast_collection_exclusive_value_control_flow_owner.pgy";
+import "ast_collection_exclusive_compiler_clone_owner.pgy";
+import "../ast_body_flow_calculus_owner.pgy";
+import "ast_collection_formal_descriptor_retention_owner.pgy";
+import "../ast_expression/ast_expression_graph_core_fact_owner.pgy";
+import "ast_collection_ownership_state_owner.pgy";
+
+// An ordered argument event can retire a generation on every path that owns
+// it only when the existing body/exit proof covers that event. A lazy or
+// suspending expression is outside this eager occurrence proof.
+func SemanticAstCollectionOwnRetirementRootReady(
+    ref graph: SemanticExpressionGraphFacts, root: Int, event_root: Bool
+) -> Bool {
+    let first: Option<Int> = SemanticExpressionGraphSubtreeStart(graph, root);
+    if !IsSome(first) { return false; }
+    var node: Int = UnwrapOption(first);
+    while node <= root {
+        let kind: Int = graph.arena.topology.node_kinds[node];
+        if kind == AstExpressionNodeTry() || kind == AstExpressionNodeAwait() ||
+            kind == AstExpressionNodeSpawn() || kind == AstExpressionNodeReceive() ||
+            (event_root && (kind == AstExpressionNodeLogicalAnd() || kind == AstExpressionNodeLogicalOr() ||
+                kind == AstExpressionNodeCoalesce())) { return false; }
+        node = node + 1;
+    }
+    return true;
+}
+
+// Publish the exact already-admitted move only when the source generation
+// dominates this eager event and every reachable exit after birth is covered.
+// The continuing-path and exit facts own the control proof; branch-local or
+// repeated generations need their own all-exit receipt rather than this join.
+func SemanticAstCollectionOwnArgumentTerminalLocal(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref definitions: SemanticAstCollectionDefinitionFacts, ref statements: SemanticAstStatementFacts,
+    ref termination: SemanticAstBodyTerminationFacts, ref effects: SemanticAstCollectionCallEffectFacts,
+    ref current: Array<Int>, ref origins: Array<Int>, ref ownership: Array<Int>, ref dispositions: Array<Int>,
+    ref clones: Array<Int>, root_slot: Int, event_node: Int,
+    ref admitted_use: SemanticAstCollectionOwnedArgumentUse
+) -> Int {
+    if admitted_use.found || admitted_use.retirement_source <= 0 || root_slot < 0 ||
+        root_slot >= ArrayLength(surfaces.expression_graph.roots) ||
+        !surfaces.expression_graph.has_roots[root_slot] ||
+        !SemanticAstBodyTerminationFactsReady(artifact, signatures, termination) { return -1; }
+    let surface: Int = root_slot / 3;
+    let site: Int = surfaces.node_ids[surface];
+    let fn: Int = surfaces.function_node_ids[surface];
+    if fn < 0 || fn >= ArrayLength(artifact.arena.modes) ||
+        !TypedAstArenaNodeKindIs(artifact.arena, fn, TypedAstKindFuncDeclTag()) ||
+        artifact.arena.modes[fn] < 0 || artifact.arena.modes[fn] == TypedAstModeCallableAsync() { return -1; }
+    if admitted_use.retirement_site != site || SemanticAstCollectionCallRetirementSite(artifact, site) != site ||
+        !SemanticAstBodyStatementReachable(artifact, signatures, termination, fn, site) { return -1; }
+    let root: Int = surfaces.expression_graph.roots[root_slot];
+    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+    if !IsSome(start) || event_node < UnwrapOption(start) || event_node > root ||
+        !SemanticAstCollectionOwnRetirementRootReady(surfaces.expression_graph, root, true) { return -1; }
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, event_node);
+    if !edge.ok { return -1; }
+    let formal: Int = SemanticAstCollectionOwnStringArrayParameterNode(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if formal <= 0 || SemanticAstCollectionFormalRetainsDescriptor(effects.formal_descriptor_retention, formal) ||
+        SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clones, edge.argument_node) { return -1; }
+    let indexed: Option<Int> = SemanticAstLocalBindingIndexForNode(locals, admitted_use.retirement_source);
+    if !IsSome(indexed) { return -1; }
+    let row: Int = UnwrapOption(indexed);
+    if row < 0 || row >= ArrayLength(current) || row >= ArrayLength(locals.scope_node_ids) ||
+        row >= ArrayLength(origins) || row >= ArrayLength(ownership) || row >= ArrayLength(dispositions) ||
+        origins[row] != SemanticAstCollectionOriginCallResult() ||
+        ownership[row] != SemanticAstCollectionOwnershipOwnedElements() ||
+        dispositions[row] != SemanticAstCollectionDispositionLive() ||
+        locals.function_node_ids[row] != fn || admitted_use.retirement_source >= site ||
+        !SemanticAstBodyStatementReachable(artifact, signatures, termination, fn, admitted_use.retirement_source) { return -1; }
+    let definition: Int = current[row];
+    if definition < 0 || definition >= ArrayLength(definitions.syntax_ids) ||
+        definition >= ArrayLength(definitions.binding_rows) || definition >= ArrayLength(definitions.fresh) ||
+        definitions.binding_rows[definition] != row || definitions.syntax_ids[definition] != admitted_use.retirement_source ||
+        !definitions.fresh[definition] { return -1; }
+    var count: Int = 0; var at: Int = 0;
+    while at < ArrayLength(definitions.binding_rows) {
+        if definitions.binding_rows[at] == row { count = count + 1; }
+        at = at + 1;
+    }
+    if count != 1 { return -1; }
+    let action: Option<Int> = SemanticAstActionContractIndexForNode(signatures.action_contracts, fn);
+    if !IsSome(action) || !signatures.action_contracts.ok ||
+        UnwrapOption(action) >= ArrayLength(signatures.action_contracts.body_node_ids) ||
+        UnwrapOption(action) >= ArrayLength(signatures.action_contracts.is_actions) ||
+        signatures.action_contracts.is_actions[UnwrapOption(action)] { return -1; }
+    let body: Option<Int> = SemanticAstBodyFlowBlockChild(artifact, signatures.action_contracts.body_node_ids[UnwrapOption(action)]);
+    if !IsSome(body) || locals.scope_node_ids[row] != UnwrapOption(body) ||
+        artifact.arena.parents[site] != UnwrapOption(body) ||
+        !SemanticAstCollectionExclusiveRunsAfter(artifact, admitted_use.retirement_source, site) ||
+        !SemanticAstCollectionExclusiveBlockJumpFree(artifact, UnwrapOption(body), admitted_use.retirement_source, artifact.count) {
+        return -1;
+    }
+    let writes: Array<Int> = [site];
+    at = 0;
+    while at < ArrayLength(statements.node_ids) {
+        let statement: Int = statements.node_ids[at];
+        if statements.function_node_ids[at] == fn && statement >= admitted_use.retirement_source &&
+            SemanticAstBodyStatementReachable(artifact, signatures, termination, fn, statement) {
+            if statement != site && SemanticAstCollectionEffectSiteTerminatesFlow(artifact, statement) &&
+                !SemanticAstCollectionExclusiveWriteCoversExit(artifact, writes, statement) { return -1; }
+            if statement < site && (artifact.arena.kinds[statement] == TypedAstKindDeferStmtTag() ||
+                artifact.arena.kinds[statement] == TypedAstKindParallelBlockTag() ||
+                artifact.arena.kinds[statement] == TypedAstKindAsyncBlockTag()) { return -1; }
+        }
+        at = at + 1;
+    }
+    // A nested try/async operation can leave or reorder a value before the
+    // statement-level exit proof sees it. Keep that generation unprojected.
+    at = 0;
+    while at < ArrayLength(surfaces.node_ids) {
+        if surfaces.function_node_ids[at] == fn && surfaces.node_ids[at] >= admitted_use.retirement_source &&
+            surfaces.node_ids[at] <= site {
+            var lane: Int = at * 3;
+            while lane < at * 3 + 3 {
+                if surfaces.expression_graph.has_roots[lane] &&
+                    !SemanticAstCollectionOwnRetirementRootReady(
+                        surfaces.expression_graph, surfaces.expression_graph.roots[lane], lane == root_slot) { return -1; }
+                lane = lane + 1;
+            }
+        }
+        at = at + 1;
+    }
+    return row;
+}

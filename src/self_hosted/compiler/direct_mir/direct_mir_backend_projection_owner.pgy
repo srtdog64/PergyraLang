@@ -43,7 +43,7 @@ func CompileAdmittedDirectMirForTargetObserved(
     let routine_count: Int = MirProgramRoutineIndexCount(admitted.routines);
     if routine_count > 1 {
         let routed: CodegenRoutePayload = CompileAdmittedDirectMirMultiRoutineForTargetObserved(
-            admitted, target_projection, observe_pressure, generic_calls, generic_instances);
+            admitted, target_projection, observe_pressure, generic_calls, generic_instances, true);
         match routed {
             case CodegenRoutePayloadEmitted(text): payload = text;
             case CodegenRoutePayloadRefused(refusal): return CompilerEmissionRouteRefused(refusal);
@@ -62,9 +62,10 @@ func CompileAdmittedDirectMirForTargetObserved(
         let scalar_program_route: DirectMirScalarProgramRouteFact =
             scalar_program_admission.route;
         if scalar_program_route.claimed {
+            let scope: DirectMirProjectionNormalizationScope = DirectMirProjectionNormalizationScopeEmpty();
             let scalar_payload: CodegenRoutePayload =
-                CompileAdmittedDirectMirScalarProgramForTarget(
-                    admitted, scalar_program_route, target_projection);
+                CompileAdmittedDirectMirScalarProgramForTargetWithScope(
+                    admitted, scalar_program_route, target_projection, false, scope, true);
             match scalar_payload {
                 case CodegenRoutePayloadEmitted(text): payload = text;
                 case CodegenRoutePayloadRefused(refusal): return CompilerEmissionRouteRefused(refusal);
@@ -75,15 +76,6 @@ func CompileAdmittedDirectMirForTargetObserved(
         }
     } else {
         Die("direct MIR backend projection rejected missing routines");
-    }
-    if is_llvm {
-        payload = MirDomainTopologyGraphPlanAttachAdmittedToLlvm(
-            admitted, payload
-        );
-    } else {
-        payload = MirDomainTopologyGraphPlanAttachAdmittedToC(
-            admitted, payload
-        );
     }
     let artifact: CompilerEmissionArtifact = CompilerEmissionArtifact(
         kind,

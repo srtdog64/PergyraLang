@@ -88,8 +88,9 @@ set -e
 [[ ! -e "$WORK_DIR/rejected-public$suffix" &&
     ! -e "$WORK_DIR/rejected-native$suffix" ]] ||
     fail "invalid payload ordinal published an artifact"
-if ! grep -Fq 'missing semantic statement result type' \
-    "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err"; then
+if ! grep -Fq 'enum_payload_field_invalid' "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err" ||
+    ! grep -Fq 'Shape$Circle._1' "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err" ||
+    ! grep -Fq 'ordinal_out_of_range' "$WORK_DIR/rejected-public.out" "$WORK_DIR/rejected-public.err"; then
     printf '[%s] rejection diagnostic mismatch: public_rc=%s native_rc=%s\n' \
         "$LABEL" "$public_rc" "$native_rc" >&2
     for stream in rejected-public.out rejected-public.err \
@@ -100,12 +101,53 @@ if ! grep -Fq 'missing semantic statement result type' \
         head -c 16384 "$WORK_DIR/$stream" >&2
         printf '\n[%s] end %s\n' "$LABEL" "$stream" >&2
     done
-    fail "installed rejection escaped the statement type consumer"
+    fail "installed rejection escaped the checked enum payload field owner"
 fi
-grep -Fq 'Unknown enum payload field' \
+grep -Fq "Unknown enum payload field 'Shape\$Circle._1'" \
     "$WORK_DIR/rejected-native.out" "$WORK_DIR/rejected-native.err" ||
     fail "native oracle no longer rejects the invalid ordinal"
 ! grep -Fq '[pipeline timing]' "$WORK_DIR/rejected-public.out" \
     "$WORK_DIR/rejected-public.err" || fail "public rejection retried native"
 
-echo "[$LABEL] installed/native C 10+4+5+7, adjacent enum, and ordinal negative: PASS"
+# Require the same owned semantic receipt on direct and public MIR/C/LLVM;
+# a later backend refusal or native fallback is not an equivalent result.
+set +e
+(cd "$ROOT_DIR" && "$SELF_DRIVER" --emit-mir-json-diagnostic-verified "$NEGATIVE_REL") \
+    >"$WORK_DIR/rejected-direct.out" 2>"$WORK_DIR/rejected-direct.err"
+direct_rc=$?
+set -e
+[[ "$direct_rc" -ne 0 && ! -s "$WORK_DIR/rejected-direct.err" ]] ||
+    fail "invalid ordinal did not produce an owned direct diagnostic"
+grep -Fxq 'pgy.selfhost.public-diagnostic.v1' "$WORK_DIR/rejected-direct.out" ||
+    fail "invalid ordinal lost the public diagnostic marker"
+tail -n +2 "$WORK_DIR/rejected-direct.out" >"$WORK_DIR/rejected.expected.json"
+for fact in '"stage":"semantic"' '"layer":"type"' '"code":"PGY_SEM_UNDEFINED_SYMBOL"' \
+    '"cause_ir":"semantic:symbol:undefined"' '"fix_source":"select-declared-enum-payload-field"' \
+    'Shape$Circle._1' 'ordinal_out_of_range'; do
+    grep -Fq "$fact" "$WORK_DIR/rejected.expected.json" || fail "missing checked ordinal receipt: $fact"
+done
+for mode in mir c llvm; do
+    artifact=""
+    args=("$NEGATIVE_REL" --error-format=json)
+    if [[ "$mode" == mir ]]; then
+        args+=(--mir)
+    else
+        artifact="$WORK_REL/rejected-$mode.json.bin"
+        args+=("--backend=$mode" -o "$artifact")
+    fi
+    set +e
+    (cd "$ROOT_DIR" && unset PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN &&
+        PGY_DEBUG_PIPELINE_TIMING=1 "$PGY" "${args[@]}") \
+        >"$WORK_DIR/rejected-$mode.json.out" 2>"$WORK_DIR/rejected-$mode.json.err"
+    rc=$?
+    set -e
+    [[ "$rc" -ne 0 && ! -s "$WORK_DIR/rejected-$mode.json.out" ]] ||
+        fail "invalid ordinal $mode published output"
+    cmp -s "$WORK_DIR/rejected.expected.json" "$WORK_DIR/rejected-$mode.json.err" ||
+        fail "invalid ordinal $mode did not relay exact owned receipt"
+    [[ -z "$artifact" || ! -e "$ROOT_DIR/$artifact" ]] || fail "invalid ordinal $mode published artifact"
+    ! grep -Fq '[pipeline timing]' "$WORK_DIR/rejected-$mode.json.err" ||
+        fail "invalid ordinal $mode retried native"
+done
+
+echo "[$LABEL] installed/native C 10+4+5+7, adjacent enum, and exact ordinal rejection: PASS"

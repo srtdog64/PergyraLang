@@ -26,6 +26,8 @@ typedef struct {
     const ASTNode *transaction_owner, *transaction_fail;
     uint32_t transaction_owner_id, transaction_fail_id;
     size_t transaction_rollback, transaction_continuation;
+    bool is_reachable;
+    size_t predecessor_count;
 } HIRExecutionBlock;
 
 typedef struct {
@@ -354,7 +356,8 @@ static bool hir_cfg_execution_seal(HIRRoutine *routine)
             ast_node_stable_id(block->source_transaction_owner),
             ast_node_stable_id(block->source_transaction_fail),
             block->source_transaction_rollback_block,
-            block->source_transaction_continuation_block};
+            block->source_transaction_continuation_block,
+            block->is_reachable, block->predecessor_count};
         for (size_t s = 0; s < block->statement_count; s++) {
             w->statements[at++] = (HIRExecutionStatement){block->statements[s], ast_node_stable_id(block->statements[s])};
         }
@@ -406,6 +409,8 @@ bool hir_cfg_execution_current(const HIRRoutine *routine)
         const HIRExecutionBlock *saved = &w->blocks[b];
         if (at > w->statement_count || saved->id != b || block->id != saved->id || saved->statement_start != at ||
             saved->statement_count != block->statement_count || block->statement_count > w->statement_count - at ||
+            saved->is_reachable != block->is_reachable ||
+            saved->predecessor_count != block->predecessor_count ||
             block->statement_count > block->statement_capacity ||
             (block->statement_count != 0 && block->statements == NULL) ||
             saved->kind != block->terminator_kind || saved->condition != block->terminator_condition ||

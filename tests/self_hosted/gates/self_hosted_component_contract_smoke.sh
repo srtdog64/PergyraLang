@@ -2004,6 +2004,7 @@ for collection_owner_cap in \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_element_escape_projection_owner.pgy:420 \
     src/self_hosted/semantic/ast_collection/ast_collection_aggregate_release_element_borrow_owner.pgy:32 \
     src/self_hosted/semantic/ast_collection/ast_collection_ownership_argument_transfer_owner.pgy:180 \
+    src/self_hosted/semantic/ast_collection/ast_collection_owned_argument_terminal_generation_owner.pgy:140 \
     src/self_hosted/semantic/ast_collection/ast_collection_argument_event_order_owner.pgy:80 \
     src/self_hosted/semantic/ast_collection/ast_collection_lifetime_event_order_owner.pgy:80 \
     src/self_hosted/semantic/ast_collection/ast_collection_builtin_transition_owner.pgy:300 \

@@ -16,7 +16,6 @@ import "../scalar_program/direct_mir_scalar_program_llvm_array_int_value_result_
 import "../scalar_program/direct_mir_scalar_program_llvm_array_value_parameter_storage_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_array_bool_materialization_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_expression_kind_query_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_llvm_array_bool_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_array_string_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_owned_array_string_parameter_binding_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_llvm_logical_record_owner.pgy";
@@ -66,8 +65,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmLogicalRecordValueParameterAddressableCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarParameterCopyIn(plan, routine));
-    TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayIntValueResultCopyIn(plan, routine));
-    TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayBoolValueResultCopyIn(plan, routine));
+    TextBuilderAppend(output, DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyIn(plan, routine));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmOwnedArrayStringParameterCopyIn(
             plan, routine, array_string_projection));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayStringValueResultCopyIn(
@@ -132,12 +130,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 TextBuilderAppend(output,
                     DirectMirScalarProgramLlvmArrayStringValueResultCopyOut(
                         plan, routine, block, array_string_projection));
-                TextBuilderAppend(output,
-                    DirectMirScalarProgramLlvmArrayIntValueResultCopyOut(
-                        plan, routine, block));
-                TextBuilderAppend(output,
-                    DirectMirScalarProgramLlvmArrayBoolValueResultCopyOut(
-                        plan, routine, block));
+                TextBuilderAppend(output, DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyOut(plan, routine, block));
                 TextBuilderAppend(output,
                     DirectMirScalarProgramLlvmLogicalRecordValueResultCopyOut(
                         plan, routine, block));
@@ -169,12 +162,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             // The return value is computed before the deferred bodies run.
             TextBuilderAppend(output, deferred_text);
             TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block));
-            TextBuilderAppend(output,
-                DirectMirScalarProgramLlvmArrayIntValueResultCopyOut(
-                    plan, routine, block));
-            TextBuilderAppend(output,
-                DirectMirScalarProgramLlvmArrayBoolValueResultCopyOut(
-                    plan, routine, block));
+            TextBuilderAppend(output, DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyOut(plan, routine, block));
             TextBuilderAppend(output,
                 DirectMirScalarProgramLlvmArrayStringValueResultCopyOut(
                     plan, routine, block, array_string_projection));

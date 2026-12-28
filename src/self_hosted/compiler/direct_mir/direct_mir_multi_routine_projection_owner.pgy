@@ -9,12 +9,12 @@ func CompileAdmittedDirectMirMultiRoutineForTarget(
     if !calls.valid { Die("MIR generic call occurrences are missing or invalid"); }
     let instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
     if !instances.valid { Die(instances.diagnostic); }
-    return CompileAdmittedDirectMirMultiRoutineForTargetObserved(admitted, target_projection, false, calls, instances);
+    return CompileAdmittedDirectMirMultiRoutineForTargetObserved(admitted, target_projection, false, calls, instances, false);
 }
 func CompileAdmittedDirectMirMultiRoutineForTargetObserved(
     ref admitted: MirMachineLayerAdmittedJsonInput, target_projection: CompilerTargetProjectionFact,
     observe_pressure: Bool, generic_calls: MirGenericCallOccurrenceIndex,
-    generic_instances: GenericInstanceClosure) -> CodegenRoutePayload {
+    generic_instances: GenericInstanceClosure, attach_domain_topology: Bool) -> CodegenRoutePayload {
     let is_c: Bool = CompilerTargetProjectionFactReadyFor(
         target_projection, CompilerTargetCpuCProjection());
     let is_llvm: Bool = CompilerTargetProjectionFactReadyFor(
@@ -34,7 +34,7 @@ func CompileAdmittedDirectMirMultiRoutineForTargetObserved(
     if scalar_program_route.claimed {
         return CompileAdmittedDirectMirScalarProgramForTargetWithScope(
             admitted, scalar_program_route, target_projection,
-            observe_pressure,scope
+            observe_pressure,scope,attach_domain_topology
         );
     }
     // The general route declined the program: it is refused with the

@@ -16,7 +16,6 @@ import "direct_mir_scalar_cfg_program_c_signature_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_int_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_bool_materialization_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_c_array_bool_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_array_string_value_result_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_logical_record_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_c_payload_enum_owner.pgy";
@@ -52,10 +51,7 @@ func DirectMirScalarCfgProgramCBlockExit(
             TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
             TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyOut(
                 plan, routine, array_string_projection));
-            TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyOut(
-                    plan, routine));
-            TextBuilderAppend(output, DirectMirScalarProgramCArrayBoolValueResultCopyOut(
-                    plan, routine));
+            TextBuilderAppend(output, DirectMirScalarProgramCPrimitiveArrayValueResultCopyOut(plan, routine));
             TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordValueResultCopyOut(
                     plan, routine));
             TextBuilderAppend(output, DirectMirScalarProgramCLogicalRecordArrayValueResultCopyOut(plan, routine));
@@ -90,11 +86,7 @@ func DirectMirScalarCfgProgramCBlockExit(
         // The return value is computed before the deferred bodies run.
         TextBuilderAppend(output, deferred_text);
         TextBuilderAppend(output, DirectMirScalarProgramCScalarValueResultCopyOut(plan, routine));
-        TextBuilderAppend(output, DirectMirScalarProgramCArrayIntValueResultCopyOut(
-                plan, routine));
-        TextBuilderAppend(output,
-            DirectMirScalarProgramCArrayBoolValueResultCopyOut(
-                plan, routine));
+        TextBuilderAppend(output, DirectMirScalarProgramCPrimitiveArrayValueResultCopyOut(plan, routine));
         TextBuilderAppend(output, DirectMirScalarProgramCArrayStringValueResultCopyOut(
             plan, routine, array_string_projection));
         TextBuilderAppend(output,

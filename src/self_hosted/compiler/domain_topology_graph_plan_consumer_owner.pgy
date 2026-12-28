@@ -203,35 +203,3 @@ func MirDomainTopologyGraphPlanAttachToC(
         MirDomainTopologyGraphPlanCProjection(receipt, plan), payload
     );
 }
-
-func MirDomainTopologyGraphPlanAttachToLlvm(
-    ref receipt: MirDomainTopologyGraphPlanConsumptionReceipt,
-    ref plan: MirDomainTopologyGraphPlan,
-    payload: String
-) -> String {
-    return Concat(
-        MirDomainTopologyGraphPlanLlvmProjection(receipt, plan), payload
-    );
-}
-
-func MirDomainTopologyGraphPlanAttachAdmittedToC(
-    ref admitted: MirMachineLayerAdmittedJsonInput,
-    payload: String
-) -> String {
-    let receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
-        MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);
-    return MirDomainTopologyGraphPlanAttachToC(
-        receipt, admitted.domain_topology_plan, payload
-    );
-}
-
-func MirDomainTopologyGraphPlanAttachAdmittedToLlvm(
-    ref admitted: MirMachineLayerAdmittedJsonInput,
-    payload: String
-) -> String {
-    let receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
-        MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);
-    return MirDomainTopologyGraphPlanAttachToLlvm(
-        receipt, admitted.domain_topology_plan, payload
-    );
-}

@@ -1726,6 +1726,10 @@ func Main() -> Void {
 EOF
 run_case "extern_fn" "$TMPDIR/extern_fn.pgy" "1"
 
+# External callback ABI requires real native C and LLVM link/runtime parity.
+"$(command -v bash)" "$ROOT_DIR/tests/backend/extern_callback_abi_smoke.sh" \
+    "$PGY" "$TMPDIR/extern-callback-abi"
+
 cat > "$TMPDIR/extern_spawn.pgy" <<'EOF'
 extern "c" {
     func pgy_checked_div_i32_export(lhs: Int, rhs: Int) -> Int;

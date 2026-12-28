@@ -16,7 +16,8 @@ func DirectMirScalarCfgEmitProgramLlvm(
     process_exit: CompilerRuntimeCallAbiFact,
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String,
-    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan,
+    topology_prefix: String
 ) -> String {
     let int_size: Int = DirectMirScalarLlvmFormatByteCount(int_line_format);
     let string_size: Int =
@@ -146,6 +147,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
     AllocatorDestroy(output_allocator);
     let program_allocator: Allocator = AllocatorResult();
     let program_output: TextBuilder = TextBuilderNew(4096);
+    if topology_prefix != "" { TextBuilderAppend(program_output, topology_prefix); }
     TextBuilderAppend(program_output, DirectMirLlvmEntryBlockStorage(preamble));
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {

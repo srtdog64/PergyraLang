@@ -81,3 +81,109 @@ func DirectMirScalarProgramLlvmScalarValueResultCopyOut(
     }
     return output;
 }
+
+// Primitive array descriptors share one copy boundary. The admitted family
+// fact owns membership; target spelling is not a source ownership test.
+// Preserve the existing Int-family then Bool-family ordering.
+func DirectMirScalarProgramPrimitiveArrayValueResultAt(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, ordinal: Int,
+    bool_family: Bool
+) -> Bool {
+    if bool_family {
+        return DirectMirScalarProgramArrayBoolValueResultAt(
+            plan.program.array_bool_abi, routine, ordinal);
+    }
+    return DirectMirScalarProgramArrayIntValueResultAt(
+        plan.program.array_int_value_result, routine, ordinal);
+}
+
+func DirectMirScalarProgramCPrimitiveArrayValueResultCopyIn(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int
+) -> String {
+    var output: String = "";
+    var family_index: Int = 0;
+    while family_index < 2 {
+        let bool_family: Bool = family_index == 1;
+        var c_type: String = "pgy_ai";
+        if bool_family { c_type = "pgy_ab"; }
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            if DirectMirScalarProgramPrimitiveArrayValueResultAt(plan, routine, ordinal, bool_family) {
+                output = output + "    ${c_type} pgy_param_${ordinal} = *pgy_param_${ordinal}_mutref;\n";
+            }
+            ordinal = ordinal + 1;
+        }
+        family_index = family_index + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramCPrimitiveArrayValueResultCopyOut(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int
+) -> String {
+    var output: String = "";
+    var family_index: Int = 0;
+    while family_index < 2 {
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            if DirectMirScalarProgramPrimitiveArrayValueResultAt(plan, routine, ordinal, family_index == 1) {
+                let local_row: Int = DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, ordinal);
+                var storage: String = "pgy_param_${ordinal}";
+                if local_row >= 0 { storage = "pgy_local_${local_row}"; }
+                output = output + "    *pgy_param_${ordinal}_mutref = ${storage};\n";
+            }
+            ordinal = ordinal + 1;
+        }
+        family_index = family_index + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyIn(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int
+) -> String {
+    var output: String = "";
+    var family_index: Int = 0;
+    while family_index < 2 {
+        let bool_family: Bool = family_index == 1;
+        var llvm_type: String = "%pgy.array.int";
+        if bool_family { llvm_type = "%pgy.array.bool"; }
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            if DirectMirScalarProgramPrimitiveArrayValueResultAt(plan, routine, ordinal, bool_family) {
+                output = output + "  %pgy.param.${ordinal}.local = alloca ${llvm_type}, align 8\n";
+                output = output + "  %pgy.param.${ordinal} = load ${llvm_type}, ptr %pgy.param.${ordinal}.mutref, align 8\n";
+                output = output + "  store ${llvm_type} %pgy.param.${ordinal}, ptr %pgy.param.${ordinal}.local, align 8\n";
+            }
+            ordinal = ordinal + 1;
+        }
+        family_index = family_index + 1;
+    }
+    return output;
+}
+
+func DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyOut(
+    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, block: Int
+) -> String {
+    var output: String = "";
+    var family_index: Int = 0;
+    while family_index < 2 {
+        let bool_family: Bool = family_index == 1;
+        var llvm_type: String = "%pgy.array.int";
+        if bool_family { llvm_type = "%pgy.array.bool"; }
+        var ordinal: Int = 0;
+        while ordinal < plan.routines.parameter_counts[routine] {
+            if DirectMirScalarProgramPrimitiveArrayValueResultAt(plan, routine, ordinal, bool_family) {
+                let local_row: Int = DirectMirScalarProgramParameterValueResultLocalRow(plan, routine, ordinal);
+                var storage: String = "%pgy.param.${ordinal}.local";
+                if local_row >= 0 { storage = "%pgy.local.${local_row}"; }
+                let value: String = "%pgy.param.${ordinal}.copyout.${block}";
+                output = output + "  ${value} = load ${llvm_type}, ptr ${storage}, align 8\n";
+                output = output + "  store ${llvm_type} ${value}, ptr %pgy.param.${ordinal}.mutref, align 8\n";
+            }
+            ordinal = ordinal + 1;
+        }
+        family_index = family_index + 1;
+    }
+    return output;
+}

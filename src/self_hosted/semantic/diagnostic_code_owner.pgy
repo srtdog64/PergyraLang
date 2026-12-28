@@ -30,6 +30,7 @@ func SemanticDiagnosticCodes() -> Array<String> {
         "call_arg_type_mismatch",
         "member_call_arg_type_mismatch",
         "enum_payload_variant_unproven",
+        "enum_payload_field_invalid",
         "string_window_extent_unproven",
         "match_pattern_invalid",
         "named_value_boundary_argument_required",
@@ -192,7 +193,7 @@ func SemanticDiagnosticOracleCode(code: String) -> String {
     if code == "entrypoint_result_type" { return "PGY_SEM_TYPE_MISMATCH"; }
     if code == "generic_constraint_unsatisfied" { return "PGY_SEM_CLASS_CONTRACT_INVALID"; }
     if code == "zone_contract_invalid" { return "PGY_SEM_ZONE_CONTRACT_INVALID"; }
-    if code == "undefined_symbol" {
+    if code == "undefined_symbol" || code == "enum_payload_field_invalid" {
         return "PGY_SEM_UNDEFINED_SYMBOL";
     }
     if code == "logical_operand_not_bool" {

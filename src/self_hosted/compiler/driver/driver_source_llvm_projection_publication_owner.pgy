@@ -6,7 +6,8 @@ import "driver_rung2_execution_owner.pgy";
 import "driver_source_llvm_intent_protocol_owner.pgy";
 
 func DriverRung2PublishAdmittedLlvmArtifact(
-    execution_identity: String, ref admitted: MirMachineLayerAdmittedJsonInput, output_path: String
+    execution_identity: String, ref admitted: MirMachineLayerAdmittedJsonInput,
+    output_path: String, observe_pressure: Bool
 ) -> DriverLlvmPayloadPublicationOutcome with caps io_write {
     if execution_identity != DriverRung2ExecutionOwnerIdentity() {
         return DriverLlvmPayloadPublicationRejected(
@@ -38,15 +39,17 @@ func DriverRung2PublishAdmittedLlvmArtifact(
         );
     }
     let emission: CompilerEmissionOutcome =
-        CompileAdmittedDirectMirForTargetObserved(admitted, target_projection, false);
+        CompileAdmittedDirectMirForTargetObserved(admitted, target_projection, observe_pressure);
     match emission {
         case CompilerEmissionRouteRefused(refusal):
             return DriverLlvmPayloadRouteRefused(refusal);
         case CompilerEmissionProduced(artifact):
+            DriverRung2PressureStage(observe_pressure, "source-llvm-commit:start");
             let committed: DriverRung2ExecutionOutcome =
                 DriverRung2CommitArtifactForTarget(
                     artifact, target_projection, output_path
                 );
+            DriverRung2PressureStage(observe_pressure, "source-llvm-commit:done");
             match committed {
                 case DriverRung2Executed(receipt):
                     return DriverLlvmPayloadPublished(receipt);

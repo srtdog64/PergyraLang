@@ -11,7 +11,8 @@ func DirectMirScalarCfgEmitLlvm(
     process_exit: CompilerRuntimeCallAbiFact,
     int_line_format: String,
     string_line_format: String,
-    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan
+    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan,
+    topology_prefix: String
 ) -> String {
     if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) || !plan.program.valid ||
         !formatted_print.ok ||
@@ -29,6 +30,6 @@ func DirectMirScalarCfgEmitLlvm(
     }
     return DirectMirScalarCfgEmitProgramLlvm(
         plan, lifetime, formatted_print, process_exit, runtime, int_line_format,
-        string_line_format, target,execution
+        string_line_format, target,execution,topology_prefix
     );
 }
