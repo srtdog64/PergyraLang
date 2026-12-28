@@ -1,0 +1,24 @@
+// A Clone of a record holds new storage for its Array of numbers, also when
+// another field is an Array of records, whose elements it copies by value.
+struct Item { weights: Array<Int>; tag: Int; }
+struct Bag { items: Array<Item>; counts: Array<Int>; }
+struct View { bag: Bag; counts: Array<Int>; }
+
+func Made() -> Bag
+{
+    return Bag([Item([3], 4)], [1]);
+}
+
+func Main() -> Void
+{
+    let bag: Bag = Made();
+    var view: View = View(Clone(bag), bag.counts);
+    view.counts[0] = 8;
+    Log(view.bag.counts[0]);
+    Log(view.counts[0]);
+    let other: Bag = Clone(bag);
+    var held: View = View(other, bag.counts);
+    held.bag.counts[0] = 9;
+    Log(held.counts[0]);
+    Log(held.bag.items[0].tag);
+}

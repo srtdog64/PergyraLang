@@ -29,6 +29,7 @@ CASES=(
     "stored_in_map_and_returned_valid|1 5"
     "stored_in_field_and_returned_valid|4 9"
     "one_value_in_two_places_valid|2 3"
+    "clone_beside_its_parts_valid|1 8 1 4"
     "coalesced_value_changed_valid|1 9"
     "middle_holder_replaced_valid|1 3 4 5"
     "new_value_holds_old_storage_valid|1 2"

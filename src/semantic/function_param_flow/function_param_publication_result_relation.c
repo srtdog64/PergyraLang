@@ -4,6 +4,7 @@
 #include "../type_checker/type_checker_call_constructor_internal.h"
 #include "../../parser/ast_api.h"
 #include "../../common/string_compat.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -58,6 +59,39 @@ static bool clone_copies_deeply(SemanticContext *ctx, const Type *type, int dept
 bool semantic_param_publication_clone_independent(SemanticContext *ctx, const Type *type)
 {
     return clone_copies_deeply(ctx, type, 0);
+}
+
+static bool clone_shared_parts(SemanticContext *ctx, const Type *type, int depth, char *path, size_t size,
+    bool (*visit)(void *data, const char *path), void *data)
+{
+    if (clone_copies_deeply(ctx, type, depth)) return true;
+    size_t base = strlen(path);
+    ASTNode *decl = type != NULL && type->kind == TYPE_KIND_CLASS ? semantic_host_decl_for_type(ctx, type) : NULL;
+    NominalDeclKind kind = decl != NULL && decl->type == AST_CLASS_DECL ? ast_class_nominal_kind(decl) : NOMINAL_DECL_OBJECT;
+    if (depth > 16 || (kind != NOMINAL_DECL_STRUCT && kind != NOMINAL_DECL_CLASS)) return visit(data, path);
+    for (size_t i = 0;; i++) {
+        const char *name = NULL;
+        Type *field = constructor_decl_field_resolved_type_at(decl, i, &name, ctx);
+        if (name == NULL) return true;
+        if ((size_t)snprintf(path + base, size - base, ".%s", name) >= size - base) return false;
+        bool visited = clone_shared_parts(ctx, field, depth + 1, path, size, visit, data);
+        path[base] = '\0';
+        if (!visited) return false;
+    }
+}
+
+bool semantic_param_publication_clone_shared_parts(SemanticContext *ctx, const Type *type,
+    bool (*visit)(void *data, const char *path), void *data)
+{
+    char path[512] = "";
+    return clone_shared_parts(ctx, type, 0, path, sizeof(path), visit, data);
+}
+
+/* The built-in Clone of one value. */
+bool publication_clone(const PublishedNode *row)
+{
+    return row != NULL && row->declaration == 0 && row->value_binding == 0 && row->argument_count == 1 &&
+        row->target_name != NULL && strcmp(row->target_name, "Clone") == 0;
 }
 
 /* ArraySort and ArrayReverse permute their Array's elements in place and

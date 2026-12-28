@@ -137,6 +137,52 @@ static ASTNode *unnamed_value_read(MoveWalk *walk, ASTNode *read)
     return from;
 }
 
+typedef struct {
+    MoveWalk *walk;
+    MoveState *state;
+    uint32_t binding;
+    uint32_t carrier;
+    ASTNode *cloned;
+    char fields[512];
+    char carrier_fields[512];
+} CloneRow;
+
+static bool clone_part_record(void *data, const char *path)
+{
+    CloneRow *row = data;
+    char fields[512], carrier_fields[512];
+    if ((size_t)snprintf(fields, sizeof(fields), "%s%s", row->fields, path) >= sizeof(fields) ||
+        (size_t)snprintf(carrier_fields, sizeof(carrier_fields), "%s%s", row->carrier_fields, path) >=
+            sizeof(carrier_fields)) return false;
+    return move_walk_state_add(row->walk, row->state, row->binding, fields, NULL, NULL, NULL,
+        row->cloned, row->carrier, carrier_fields, NULL, false, false);
+}
+
+/* A Clone of `argument` shares only the parts that it copies by value: the
+ * rows from `first` on that say the whole value do so for each such part. */
+static void clone_record_parts(MoveWalk *walk, MoveState *state, ASTNode *argument, size_t first,
+    uint32_t carrier, const char *carrier_fields)
+{
+    SemanticPublishedValue cloned = semantic_param_publication_value(walk->ctx, argument);
+    size_t end = state->count;
+    for (size_t i = first; cloned.ok && i < end && !walk->failed;) {
+        const MovedPath *whole = &state->rows[i];
+        CloneRow row = {.walk = walk, .state = state, .binding = whole->binding, .carrier = carrier, .cloned = argument};
+        if (whole->carrier != carrier || whole->lending_call != argument ||
+            strcmp(whole->carrier_fields, carrier_fields != NULL ? carrier_fields : "") != 0) { i++; continue; }
+        if ((size_t)snprintf(row.fields, sizeof(row.fields), "%s", whole->fields) >= sizeof(row.fields) ||
+            (size_t)snprintf(row.carrier_fields, sizeof(row.carrier_fields), "%s", whole->carrier_fields) >=
+                sizeof(row.carrier_fields)) {
+            walk->failed = true;
+            return;
+        }
+        state_remove_at(state, i);
+        end--;
+        if (!semantic_param_publication_clone_shared_parts(walk->ctx, cloned.type, clone_part_record, &row))
+            walk->failed = true;
+    }
+}
+
 /* `made_at` is the expression a copy landing would clone: the value itself,
  * or the call whose result shares the value's storage. */
 static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value, ASTNode *made_at,
@@ -273,9 +319,13 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
             continue;
         }
         if (callee == NULL &&
-            semantic_param_publication_checked_result_relation(walk->ctx, value, p, &depends, &retains) && depends)
+            semantic_param_publication_checked_result_relation(walk->ctx, value, p, &depends, &retains) && depends) {
+            size_t first = state->count;
             copy_record_made_at(walk, state, argument, permutation && p == 0 ? value : argument,
                 carrier, carrier_fields);
+            if (publication_clone(published))
+                clone_record_parts(walk, state, argument, first, carrier, carrier_fields);
+        }
     }
 }
 
