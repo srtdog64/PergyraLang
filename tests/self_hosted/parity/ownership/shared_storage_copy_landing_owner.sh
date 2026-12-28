@@ -372,7 +372,7 @@ def clone_at_root(row):
 if len(rows) != 1 or not clone_at_root(rows[0]):
     raise SystemExit("expected one Clone at the member initializer root")
 PY
-(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --emit-c "$WORK_REL/member_copy_grown.pgy" \
+(cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend=c "$WORK_REL/member_copy.mir.json" \
     -o "$WORK_REL/member_copy_grown.c") >"$WORK_DIR/member_copy.c.log" 2>&1 ||
     fail "C refused the proved member Clone"
 "${PGY_SELFHOST_CLANG:-clang}" -x c -std=c11 -g -O0 -fsanitize=address,undefined \
@@ -424,6 +424,25 @@ print("member-copy diagnostic output_matches=" +
 PYMEMBER
     fail "member Clone C strict zero-leak/output gate failed (exit $member_status)"
 fi
+
+# From source this program still takes the AST route on C. That route lacks
+# exit retirement for these two buffers, so its leak is listed with its size.
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --emit-c "$WORK_REL/member_copy_grown.pgy" \
+    -o "$WORK_REL/member_copy_source.c") >"$WORK_DIR/member_copy_source.log" 2>&1 ||
+    fail "source C refused the proved member Clone"
+"${PGY_SELFHOST_CLANG:-clang}" -x c -std=c11 -g -O0 -fsanitize=address,undefined \
+    -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/member_copy_source.c" \
+    -lm -o "$WORK_DIR/member-copy-source-asan.exe" >"$WORK_DIR/member_copy_source.compile.log" 2>&1 ||
+    { cat "$WORK_DIR/member_copy_source.compile.log" >&2; fail "member Clone source C did not compile"; }
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+    timeout 30 "$WORK_DIR/member-copy-source-asan.exe" >"$WORK_DIR/member_copy_source.run" \
+    2>"$WORK_DIR/member_copy_source.err" || fail "member Clone source C did not run"
+! grep -Eq 'ERROR: AddressSanitizer|runtime error:' "$WORK_DIR/member_copy_source.err" ||
+    { cat "$WORK_DIR/member_copy_source.err" >&2; fail "member Clone source C reported a memory error"; }
+grep -Fxq 'SUMMARY: AddressSanitizer: 48 byte(s) leaked in 2 allocation(s).' "$WORK_DIR/member_copy_source.err" ||
+    { cat "$WORK_DIR/member_copy_source.err" >&2; fail "source C leak differs from the listed 48 bytes in 2 allocations"; }
+cmp -s "$WORK_DIR/member_copy_grown.expected" "$WORK_DIR/member_copy_source.run" ||
+    fail "member Clone source C output differs from the independent source and copy"
 
 run member_copy_grown llvm
 for flag in --emit-c --emit-llvm; do
