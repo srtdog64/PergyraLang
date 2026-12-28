@@ -60,3 +60,18 @@ func SemanticExpressionGraphFactsEqual(
         left.arena.identities, right.arena.identities);
 }
 
+// Caller has checked both raw and semantic graph readiness and equal widths.
+func SemanticExpressionInitialGraphRowMatchesAstRows(
+    ref arena: SemanticExpressionGraphArena, ref rows: AstExpressionGraphRows, i: Int
+) -> Bool {
+    return arena.topology.node_kinds[i] == rows.arena.node_kinds[i] &&
+        arena.topology.node_texts[i] == rows.arena.node_texts[i] &&
+        arena.topology.left_children[i] == rows.arena.left_children[i] &&
+        arena.topology.right_children[i] == rows.arena.right_children[i] &&
+        arena.node_texts[i] == SemanticStripOuterParens(rows.arena.node_texts[i]) &&
+        arena.call_target_kinds[i] == SemanticCallTargetNone() &&
+        arena.call_target_names[i] == "" &&
+        arena.call_return_type_names[i] == "" &&
+        SemanticExpressionIdentityRowMatchesUnknown(arena.identities, i) &&
+        arena.place_kinds[i] == SemanticExpressionPlaceUnknown();
+}

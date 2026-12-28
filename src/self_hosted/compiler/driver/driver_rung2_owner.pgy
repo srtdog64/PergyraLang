@@ -92,8 +92,11 @@ func CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(
     // The MIR carries the compiler Clone sites; the direct route copies each
     // one or refuses the program.
     let scalar_c: Option<CompilerEmissionArtifact> = DriverRung2ScalarCSubstitutionIfClaimed(
-        admitted, target_projection);
-    if IsSome(scalar_c) { return UnwrapOption(scalar_c); }
+        admitted, target_projection, observe_pressure);
+    if IsSome(scalar_c) {
+        DriverRung2PressureStage(observe_pressure, "consumer:direct-substitution:claimed");
+        return UnwrapOption(scalar_c);
+    }
     let json: String = admitted.routines.source_json;
     let topology_receipt: MirDomainTopologyGraphPlanConsumptionReceipt =
         MirDomainTopologyGraphPlanConsumptionFromAdmitted(admitted);

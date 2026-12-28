@@ -1480,6 +1480,8 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_member_plan_readiness_owner.pgy" 115
 require_max_lines \
+    "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_reaching_definition_owner.pgy" 210
+require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy" 240
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_leaf_operand_latest_value_readiness_owner.pgy" 45
@@ -2065,6 +2067,7 @@ for collection_owner_cap in \
     src/self_hosted/compiler/driver/driver_source_formal_named_explicit_scope_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_source_formal_element_copy_canonical_owner.pgy:110 \
     src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy:100 \
+    src/self_hosted/compiler/driver/driver_rung2_legacy_mir_c_diagnostic_owner.pgy:45 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy:225 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_provenance_derivation_owner.pgy:165 \
     src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_string_result_leaf_kind_owner.pgy:100 \

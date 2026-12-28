@@ -130,6 +130,10 @@ grep -Fq '#include' "$WORK_DIR/mir.c" ||
     fail "MIR-C artifact mode emitted no artifact"
 [[ ! -s "$WORK_DIR/mir-artifact.out" ]] ||
     fail "MIR-C artifact mode leaked payload to stdout"
+if grep -Eq -- '\[driver-pressure-stage\] (legacy-direct-substitution:declined:|consumer:direct-substitution:claimed)' \
+    "$WORK_DIR/mir.c" "$WORK_DIR/mir.err" "$WORK_DIR/mir-artifact.out" "$WORK_DIR/mir-artifact.err"; then
+    fail "ordinary MIR-C mode logged a requested-only route diagnostic"
+fi
 tr -d '\r' <"$WORK_DIR/mir.c" >"$WORK_DIR/mir.stdout.normalized.c"
 tr -d '\r' <"$WORK_DIR/mir.artifact.c" >"$WORK_DIR/mir.artifact.normalized.c"
 cmp -s "$WORK_DIR/mir.stdout.normalized.c" \
@@ -145,6 +149,20 @@ tr -d '\r' <"$WORK_DIR/mir.observed.c" >"$WORK_DIR/mir.observed.normalized.c"
 cmp -s "$WORK_DIR/mir.stdout.normalized.c" \
     "$WORK_DIR/mir.observed.normalized.c" ||
     fail "pressure observation changed the MIR-C artifact payload"
+tr -d '\r' <"$WORK_DIR/mir-observed.out" >"$WORK_DIR/mir-observed.normalized.out"
+tr -d '\r' <"$WORK_DIR/mir-observed.err" >"$WORK_DIR/mir-observed.normalized.err"
+route_logs=("$WORK_DIR/mir-observed.normalized.out" "$WORK_DIR/mir-observed.normalized.err")
+legacy_decline_count="$(awk '/^\[driver-pressure-stage\] legacy-direct-substitution:declined:/ { n++ } END { print n+0 }' "${route_logs[@]}")"
+legacy_start_count="$(awk '/^\[driver-pressure-stage\] consumer:mir-to-ast:start$/ { n++ } END { print n+0 }' "${route_logs[@]}")"
+direct_claim_count="$(awk '/^\[driver-pressure-stage\] consumer:direct-substitution:claimed$/ { n++ } END { print n+0 }' "${route_logs[@]}")"
+if [[ "$legacy_start_count" == 1 && "$direct_claim_count" == 0 && "$legacy_decline_count" == 1 ]]; then
+    grep -Eq -- '^\[driver-pressure-stage\] legacy-direct-substitution:declined:(target-projection|declaration-table|declared-current-formal-missing|declared-storage-declarations|declared-routine-storage-demand:routine-row=[0-9]+|final-routine-route-unclaimed|final-no-identity-or-destructure)$' \
+        "${route_logs[@]}" || fail "pressure-observed legacy route reported an unbounded or unknown decline"
+elif [[ "$legacy_start_count" == 0 && "$direct_claim_count" == 1 && "$legacy_decline_count" == 0 ]]; then
+    : # The existing direct route produced the artifact, without a legacy decline.
+else
+    fail "pressure-observed MIR-C route lacks a unique matching claim or decline"
+fi
 for stage in 'consumer:input:start' 'consumer:input:done' \
     'consumer:c-emission:start' 'consumer:c-emission:done'; do
     grep -Fq -- "[driver-pressure-stage] $stage" \

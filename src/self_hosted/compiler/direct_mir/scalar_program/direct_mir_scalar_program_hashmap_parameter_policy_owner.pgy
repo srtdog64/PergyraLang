@@ -21,16 +21,3 @@ func DirectMirScalarProgramHashMapParameterCarriageReady(
         (carriage == "value" || carriage == "readonly-ref" ||
          carriage == "value-result" || carriage == "owner-handle");
 }
-
-func DirectMirScalarProgramHashMapParameterReady(
-    ref signature: DirectMirRoutineSignatureFact, ordinal: Int
-) -> Bool {
-    return ordinal >= 0 && ordinal < signature.param_count &&
-        DirectMirScalarProgramHashMapParameterCarriageReady(
-            signature.parameters.type_names[ordinal],
-            signature.parameters.carriages[ordinal]) &&
-        signature.parameters.resources[ordinal] == "none" &&
-        signature.parameters.pass_shapes[ordinal] == "direct" &&
-        !signature.parameters.abi_required[ordinal] &&
-        signature.parameters.abi_layout_ids[ordinal] == 0;
-}

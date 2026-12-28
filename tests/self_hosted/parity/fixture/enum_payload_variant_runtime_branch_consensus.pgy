@@ -1,0 +1,19 @@
+enum VexaTag {
+    Aster(Int),
+    Brume(Int)
+}
+
+func InspectRuntimeBranch(flag: Bool) -> Void {
+    var value: VexaTag = Brume(1);
+    if flag {
+        value = Aster(31);
+    } else {
+        value = Aster(32);
+    }
+    Log(value.Aster._0);
+}
+
+func Main() -> Void {
+    InspectRuntimeBranch(true);
+    InspectRuntimeBranch(false);
+}

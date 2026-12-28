@@ -70,7 +70,7 @@ evidence.
 | `concurrent` | contextual | native+self_host | 1 | 2 | 0 | 1 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `continue` | reserved | native+self_host | 2 | 1 | 0 | 25 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `continuous` | contextual | 0 | 0 | 0 | 0 | 0 | none | no-parser-selector |
-| `current` | soft | native | 1 | 1 | 0 | 27 | none | native+selfhost-typed |
+| `current` | soft | native | 1 | 1 | 0 | 28 | none | native+selfhost-typed |
 | `deactivate` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
 | `default` | reserved | native+self_host | 4 | 5 | 0 | 74 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `defer` | reserved | native+self_host | 1 | 1 | 0 | 247 | TextMate:keyword.control.pergyra | native+selfhost-typed |
@@ -78,8 +78,8 @@ evidence.
 | `dyn` | reserved | native+self_host | 1 | 1 | 0 | 7 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `effect` | reserved | native+self_host | 7 | 4 | 0 | 39 | TextMate:storage.type.pergyra | native+selfhost-typed |
 | `effects` | contextual | native+self_host | 2 | 2 | 0 | 16 | hover | native+selfhost-typed |
-| `else` | reserved | native+self_host | 2 | 1 | 0 | 173 | TextMate:keyword.control.pergyra | native+selfhost-typed |
-| `enum` | reserved | native+self_host | 2 | 1 | 1 | 354 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
+| `else` | reserved | native+self_host | 2 | 1 | 0 | 175 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `enum` | reserved | native+self_host | 2 | 1 | 1 | 355 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `event` | reserved | native+self_host | 5 | 2 | 0 | 19 | TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `every` | contextual | 0 | 0 | 0 | 0 | 1 | none | no-parser-selector |
 | `exclusive` | contextual | native+self_host | 1 | 1 | 0 | 25 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
@@ -89,22 +89,22 @@ evidence.
 | `extern` | reserved | native+self_host | 3 | 1 | 0 | 10 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `fail` | reserved | native+self_host | 1 | 1 | 0 | 16 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `failure` | contextual | native+self_host | 2 | 2 | 0 | 42 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
-| `false` | reserved | native+self_host | 1 | 1 | 0 | 428 | TextMate:constant.language.pergyra | native+selfhost-typed |
+| `false` | reserved | native+self_host | 1 | 1 | 0 | 431 | TextMate:constant.language.pergyra | native+selfhost-typed |
 | `fields` | contextual | native+self_host | 1 | 1 | 0 | 19 | none | native+selfhost-typed |
 | `for` | reserved | native+self_host | 7 | 5 | 0 | 415 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `forbids` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
 | `from` | contextual | native+self_host | 2 | 2 | 0 | 87 | none | native+selfhost-typed |
 | `full` | soft | native | 1 | 1 | 0 | 4 | none | native+selfhost-typed |
-| `func` | reserved | native+self_host | 21 | 13 | 1 | 4668 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
+| `func` | reserved | native+self_host | 21 | 13 | 1 | 4671 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `give` | contextual | native | 1 | 2 | 0 | 63 | none | native+selfhost-typed |
 | `guard` | contextual | native+self_host | 1 | 2 | 0 | 9 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
-| `if` | reserved | native+self_host | 4 | 3 | 0 | 1292 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `if` | reserved | native+self_host | 4 | 3 | 0 | 1295 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `impl` | reserved | native+self_host | 3 | 3 | 0 | 35 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
-| `import` | reserved | native+self_host | 2 | 1 | 0 | 239 | hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
+| `import` | reserved | native+self_host | 2 | 1 | 0 | 241 | hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `in` | reserved | native+self_host | 3 | 2 | 0 | 429 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `include` | reserved | native+self_host | 1 | 1 | 0 | 4 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `innate` | reserved | native+self_host | 4 | 3 | 1 | 2 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
-| `inout` | contextual | native+self_host | 2 | 1 | 0 | 845 | none | native+selfhost-typed |
+| `inout` | contextual | native+self_host | 2 | 1 | 0 | 846 | none | native+selfhost-typed |
 | `intent` | reserved | native+self_host | 8 | 4 | 1 | 66 | completion, TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `invariant` | contextual | native | 1 | 2 | 0 | 2 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `involves` | contextual | native | 1 | 1 | 0 | 0 | TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
@@ -112,14 +112,14 @@ evidence.
 | `is` | contextual | native | 1 | 1 | 0 | 16 | none | native+selfhost-typed |
 | `join` | contextual | native+self_host | 2 | 1 | 0 | 69 | none | native+selfhost-typed |
 | `layer` | contextual | native | 1 | 1 | 0 | 1 | none | native+selfhost-typed |
-| `let` | reserved | native+self_host | 7 | 3 | 0 | 3529 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
+| `let` | reserved | native+self_host | 7 | 3 | 0 | 3531 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `lifecycle` | contextual | native | 1 | 1 | 0 | 3 | none | native+selfhost-typed |
 | `link` | contextual | native+self_host | 1 | 1 | 0 | 6 | none | native+selfhost-typed |
 | `local` | reserved | native+self_host | 1 | 1 | 0 | 21 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `loop` | contextual | native+self_host | 1 | 1 | 0 | 7 | none | native+selfhost-typed |
 | `maintain` | contextual | native | 2 | 2 | 0 | 1 | none | native+selfhost-typed |
 | `map` | contextual | native+self_host | 1 | 1 | 0 | 30 | none | native+selfhost-typed |
-| `match` | reserved | native+self_host | 1 | 1 | 0 | 398 | hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `match` | reserved | native+self_host | 1 | 1 | 0 | 399 | hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `max` | contextual | native | 1 | 1 | 0 | 11 | none | native+selfhost-typed |
 | `min` | contextual | native | 1 | 2 | 0 | 3 | none | native+selfhost-typed |
 | `move` | contextual | native+self_host | 1 | 2 | 0 | 6 | none | native+selfhost-typed |
@@ -152,7 +152,7 @@ evidence.
 | `remote` | reserved | native+self_host | 1 | 1 | 0 | 4 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `requires` | contextual | native+self_host | 4 | 3 | 0 | 32 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `retry` | contextual | 0 | 1 | 1 | 0 | 3 | none | native+selfhost-typed |
-| `return` | reserved | native+self_host | 2 | 1 | 0 | 3016 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `return` | reserved | native+self_host | 2 | 1 | 0 | 3018 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `role` | reserved | native+self_host | 6 | 4 | 0 | 42 | completion, TextMate:storage.type.pergyra | native+selfhost-typed |
 | `rollback` | contextual | native | 1 | 1 | 0 | 2 | none | native+selfhost-typed |
 | `roster` | reserved | native+self_host | 7 | 5 | 1 | 3 | completion, hover, TextMate:storage.type.pergyra | native+selfhost-typed |
@@ -174,16 +174,16 @@ evidence.
 | `tobjects` | contextual | native | 1 | 1 | 0 | 0 | none | native+selfhost-typed |
 | `transaction` | reserved | native+self_host | 1 | 1 | 0 | 14 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `transfer` | contextual | native+self_host | 1 | 3 | 0 | 5 | completion, hover | native+selfhost-typed |
-| `true` | reserved | native+self_host | 1 | 1 | 0 | 642 | TextMate:constant.language.pergyra | native+selfhost-typed |
+| `true` | reserved | native+self_host | 1 | 1 | 0 | 644 | TextMate:constant.language.pergyra | native+selfhost-typed |
 | `type` | reserved | native+self_host | 3 | 1 | 1 | 22 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `unlink` | contextual | native | 1 | 1 | 0 | 0 | none | native+selfhost-typed |
 | `unsafe` | reserved | native+self_host | 3 | 3 | 0 | 7 | TextMate:storage.modifier.pergyra | native+selfhost-typed |
 | `use` | reserved | native+self_host | 1 | 1 | 0 | 7 | TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `using` | contextual | native+self_host | 2 | 1 | 0 | 47 | completion, hover | native+selfhost-typed |
-| `var` | reserved | native+self_host | 6 | 2 | 0 | 2593 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
+| `var` | reserved | native+self_host | 6 | 2 | 0 | 2596 | completion, hover, TextMate:keyword.declaration.pergyra | native+selfhost-typed |
 | `vessel` | reserved | native+self_host | 10 | 6 | 1 | 31 | TextMate:storage.type.pergyra | native+selfhost-typed |
 | `where` | reserved | native+self_host | 6 | 5 | 0 | 42 | completion, hover, TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
-| `while` | reserved | native+self_host | 3 | 1 | 0 | 675 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `while` | reserved | native+self_host | 3 | 1 | 0 | 677 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `who` | contextual | native+self_host | 2 | 2 | 0 | 39 | completion, hover, TextMate:keyword.other.intent.pergyra | native+selfhost-typed |
 | `with` | reserved | native+self_host | 13 | 5 | 0 | 153 | completion, hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `within` | contextual | native+self_host | 5 | 2 | 0 | 27 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |

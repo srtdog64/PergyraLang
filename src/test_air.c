@@ -438,6 +438,9 @@ main(void)
 {
     printf("=== AIR Test ===\n");
 
+    TEST("spawn lane lookup requires current unique runnable site");
+    EXPECT(test_spawn_lane_plan_lookup_requires_exact_legal_site());
+
     TEST("AIR synthesis creates intent and boundary nodes");
     EXPECT(test_air_synthesizes_intent_and_boundary());
 

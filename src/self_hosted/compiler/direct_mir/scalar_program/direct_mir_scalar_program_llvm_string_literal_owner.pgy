@@ -2,6 +2,7 @@
 
 import "../../../codegen/text/text_owner.pgy";
 import "../../../lib/string_window_within.pgy";
+import "../direct_mir_llvm_text_format_owner.pgy";
 
 func DirectMirScalarProgramLlvmStringLiteralPayload(
     value: String
@@ -14,15 +15,15 @@ func DirectMirScalarProgramLlvmStringLiteralPayload(
     var index: Int = 0;
     while index < length {
         let code: Int = CharCode(value, length, index);
+        if !DirectMirScalarProgramLlvmStringLiteralByteReady(code) {
+            Die("direct MIR scalar LLVM string literal byte is invalid");
+        }
         if code >= 32 && code <= 126 && code != 34 && code != 92 {
             TextBuilderAppend(payload, CharAtN(value, length, index));
-        } else if code == 9 || code == 10 || code == 13 ||
-                code == 34 || code == 92 || (code >= 128 && code <= 255) {
+        } else {
             TextBuilderAppend(payload, "\\");
             TextBuilderAppend(payload, StringWindowCharAt(digits, digits_extent, 16, code / 16));
             TextBuilderAppend(payload, StringWindowCharAt(digits, digits_extent, 16, code % 16));
-        } else {
-            Die("direct MIR scalar LLVM string literal byte is invalid");
         }
         index = index + 1;
     }

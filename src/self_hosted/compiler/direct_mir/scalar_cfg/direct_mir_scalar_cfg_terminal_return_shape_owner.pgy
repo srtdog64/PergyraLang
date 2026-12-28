@@ -18,14 +18,6 @@ func DirectMirScalarCfgTerminalReturnShapeReadyAtLogicalCount(
         capture.result == "" && capture.arg0 == "" && capture.arg1 == "";
 }
 
-func DirectMirScalarCfgTerminalReturnShapeReady(
-    ref index: MirRoutineFactIndex, ref capture: MirRoutineInstructionScalarCapture,
-    block: Int, instruction_row: Int
-) -> Bool {
-    if block < 0 || block >= ArrayLength(index.block_instruction_counts) { return false; }
-    return DirectMirScalarCfgTerminalReturnShapeReadyAtLogicalCount(index,capture,block,instruction_row,index.block_instruction_counts[block]);
-}
-
 // Only the program routine owner may pass this already-validated suffix.
 // It must retain all sparse edge rows for later lifetime/emission checks.
 func DirectMirScalarCfgCanonicalCleanupLogicalCount(

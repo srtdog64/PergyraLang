@@ -181,6 +181,25 @@ check_leg() {
 # ruling. The literal may be normalized by a checked compiler copy, or the
 # program may fail closed; an admitted lane must be clean and print the
 # same value. Compare native and default C/LLVM, not one preferred route.
+# Exact native public rendering of PGY_CODE_SEM_BORROW_ESCAPE from the
+# owned-element mix branch, only for these five generated literal variants.
+# The existing named-mixed control retains its independent refusal oracle.
+metamorphic_native_literal_uniform_refusal() {
+    local name="$1" lane="$2" status="$3" log="$4" line
+    [[ "$lane" == native && "$status" == 1 ]] || return 1
+    case "$name" in
+        base|bag-suffix|grow-suffix) line=3 ;;
+        bag-prefix|grow-prefix) line=4 ;;
+        *) return 1 ;;
+    esac
+    local expected="[ERROR] $line:15 - ArrayPushOwnedString cannot mix an owned String into 'ns' without uniform element ownership."
+    awk -v expected="$expected" '
+        { sub(/\r$/, "") }
+        /^\[ERROR\]/ { ++errors; if ($0 == expected) ++matches; }
+        END { exit !(errors == 1 && matches == 1); }
+    ' "$log"
+}
+
 metamorphic_leg() {
     local name="$1" source="$2" lane="$3" backend="$4" required="$5"
     local leg="metamorphic-$name-$lane-$backend" extension flag status=0 summary
@@ -202,9 +221,12 @@ metamorphic_leg() {
     if [[ "$status" != 0 ]]; then
         [[ "$status" -lt 124 && ! -e "$artifact" ]] ||
             { head -c 4096 "$WORK_DIR/$leg.compile.log" >&2; fail "$leg crashed, timed out or published a refused artifact"; }
-        grep -Eq 'borrow_boundary_escape|An independent String push has no current owned-Array element proof|stage=collection_ownership_transition|direct MIR Array<String> (cleanup requires an admitted ownership row|exit cleanup lacks an ownership transfer proof|replacement requires its admitted ownership row)' \
-            "$WORK_DIR/$leg.compile.log" ||
-            { head -c 4096 "$WORK_DIR/$leg.compile.log" >&2; fail "$leg refused without an element-ownership diagnostic"; }
+        if ! grep -Eq 'borrow_boundary_escape|An independent String push has no current owned-Array element proof|stage=collection_ownership_transition|direct MIR Array<String> (cleanup requires an admitted ownership row|exit cleanup lacks an ownership transfer proof|replacement requires its admitted ownership row)' \
+            "$WORK_DIR/$leg.compile.log" &&
+            ! metamorphic_native_literal_uniform_refusal "$name" "$lane" "$status" "$WORK_DIR/$leg.compile.log"; then
+            head -c 4096 "$WORK_DIR/$leg.compile.log" >&2
+            fail "$leg refused without an element-ownership diagnostic"
+        fi
         printf 'refused\n' >"$WORK_DIR/$leg.decision"
         printf '[%s] %s: refused, status=%s, no artifact\n' "$LABEL" "$leg" "$status"
         return 0

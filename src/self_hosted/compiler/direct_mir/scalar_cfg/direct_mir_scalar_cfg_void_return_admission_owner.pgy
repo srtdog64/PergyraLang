@@ -33,14 +33,3 @@ func DirectMirScalarCfgVoidReturnReadyAtLogicalCount(
         IsSome(graph1) && UnwrapOption(graph1) == "null" &&
         MirRoutineInstructionUseCountAtGlobal(uses, global_row) == 0;
 }
-
-func DirectMirScalarCfgVoidReturnReady(
-    ref index: MirRoutineFactIndex, ref uses: MirRoutineInstructionUseFacts,
-    ref instruction: JsonObjectFactTable, ref capture: MirRoutineInstructionScalarCapture,
-    global_row: Int, block: Int, instruction_row: Int,
-    source: String, return_type: String
-) -> Bool {
-    if block < 0 || block >= ArrayLength(index.block_instruction_counts) { return false; }
-    return DirectMirScalarCfgVoidReturnReadyAtLogicalCount(index,uses,instruction,capture,global_row,
-        block,instruction_row,source,return_type,index.block_instruction_counts[block]);
-}

@@ -73,11 +73,12 @@ struct SpawnLanePlanOutcome {
     verified: Bool;
     refused_reject: Bool;
     refused_conflict: Bool;
+    revision: Int;
     row_count: Int;
-    row0_source_stable_id: Int;
-    row0_lane: Int;
-    row1_source_stable_id: Int;
-    row1_lane: Int;
+    row0: SpawnLaneBoundary;
+    row1: SpawnLaneBoundary;
+    row2: SpawnLaneBoundary;
+    row3: SpawnLaneBoundary;
 }
 
 func SpawnLaneBoundaryEmpty() -> SpawnLaneBoundary {
@@ -98,9 +99,8 @@ func SpawnLaneBoundaryAt(
 }
 
 func SpawnLanePlanRefusal(reject: Bool, conflict: Bool) -> SpawnLanePlanOutcome {
-    return SpawnLanePlanOutcome(false, reject, conflict, 0,
-        SpawnLanePlanNoSite(), ParallelLaneReject(),
-        SpawnLanePlanNoSite(), ParallelLaneReject());
+    let empty: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
+    return SpawnLanePlanOutcome(false, reject, conflict, 0, 0, empty, empty, empty, empty);
 }
 
 // The produce algorithm, rule for rule with pgy_verified_spawn_lane_plan_
@@ -112,68 +112,63 @@ func SpawnLanePlanProduce(
     b2: SpawnLaneBoundary,
     b3: SpawnLaneBoundary
 ) -> SpawnLanePlanOutcome {
-    var row0_source_stable_id: Int = SpawnLanePlanNoSite();
-    var row0_lane: Int = ParallelLaneReject();
-    var row1_source_stable_id: Int = SpawnLanePlanNoSite();
-    var row1_lane: Int = ParallelLaneReject();
+    var row0: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
+    var row1: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
+    var row2: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
+    var row3: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
     var row_count: Int = 0;
     var index: Int = 0;
     while index < 4 {
         let boundary: SpawnLaneBoundary = SpawnLaneBoundaryAt(b0, b1, b2, b3, index);
         index = index + 1;
-        if !boundary.used { continue; }
-        if !boundary.is_spawn { continue; }
-        if boundary.lane == ParallelLaneReject() {
+        if !boundary.used || !boundary.is_spawn { continue; }
+        if !SpawnLanePlanRowLaneLegal(boundary.lane) || boundary.source_stable_id <= 0 {
             return SpawnLanePlanRefusal(true, false);
         }
-        if boundary.source_stable_id == SpawnLanePlanNoSite() {
-            return SpawnLanePlanRefusal(true, false);
-        }
-        if row_count > 0 && row0_source_stable_id == boundary.source_stable_id {
-            if row0_lane != boundary.lane {
-                return SpawnLanePlanRefusal(false, true);
+        var prior: Int = 0;
+        var duplicate: Bool = false;
+        while prior < row_count {
+            let row: SpawnLaneBoundary = SpawnLaneBoundaryAt(row0, row1, row2, row3, prior);
+            if row.source_stable_id == boundary.source_stable_id {
+                if row.lane != boundary.lane { return SpawnLanePlanRefusal(false, true); }
+                duplicate = true;
             }
-            continue;
+            prior = prior + 1;
         }
-        if row_count > 1 && row1_source_stable_id == boundary.source_stable_id {
-            if row1_lane != boundary.lane {
-                return SpawnLanePlanRefusal(false, true);
-            }
-            continue;
-        }
-        if row_count == 0 {
-            row0_source_stable_id = boundary.source_stable_id;
-            row0_lane = boundary.lane;
-        }
-        if row_count == 1 {
-            row1_source_stable_id = boundary.source_stable_id;
-            row1_lane = boundary.lane;
-        }
+        if duplicate { continue; }
+        if row_count == 0 { row0 = boundary; }
+        if row_count == 1 { row1 = boundary; }
+        if row_count == 2 { row2 = boundary; }
+        if row_count == 3 { row3 = boundary; }
         row_count = row_count + 1;
     }
-    return SpawnLanePlanOutcome(true, false, false, row_count,
-        row0_source_stable_id, row0_lane,
-        row1_source_stable_id, row1_lane);
+    return SpawnLanePlanOutcome(true, false, false, SpawnLanePlanRevision(), row_count,
+        row0, row1, row2, row3);
 }
 
-// Per-site fail-closed lookup: an unverified plan answers nothing, and a
-// missing source identity is a MISS the emitter must refuse -- never a default lane.
-func SpawnLanePlanLookupFound(outcome: SpawnLanePlanOutcome, source_stable_id: Int) -> Bool {
-    if !outcome.verified { return false; }
-    if source_stable_id == SpawnLanePlanNoSite() { return false; }
-    if outcome.row_count > 0 && outcome.row0_source_stable_id == source_stable_id { return true; }
-    if outcome.row_count > 1 && outcome.row1_source_stable_id == source_stable_id { return true; }
-    return false;
-}
-
+// This bounded model stores all four input rows; the native plan has no such
+// cap. Like the native lookup, do not answer a malformed requested site.
 func SpawnLanePlanLookupLane(outcome: SpawnLanePlanOutcome, source_stable_id: Int) -> Int {
-    if outcome.row_count > 0 && outcome.row0_source_stable_id == source_stable_id {
-        return outcome.row0_lane;
+    if !outcome.verified || outcome.refused_reject || outcome.refused_conflict ||
+        outcome.revision != SpawnLanePlanRevision() ||
+        source_stable_id <= 0 || outcome.row_count < 0 || outcome.row_count > 4 { return ParallelLaneReject(); }
+    var found: Int = ParallelLaneReject();
+    var at: Int = 0;
+    while at < outcome.row_count {
+        let row: SpawnLaneBoundary = SpawnLaneBoundaryAt(outcome.row0, outcome.row1, outcome.row2, outcome.row3, at);
+        if !row.used || !row.is_spawn || row.source_stable_id <= 0 ||
+            !SpawnLanePlanRowLaneLegal(row.lane) { return ParallelLaneReject(); }
+        if row.source_stable_id == source_stable_id {
+            if found != ParallelLaneReject() { return ParallelLaneReject(); }
+            found = row.lane;
+        }
+        at = at + 1;
     }
-    if outcome.row_count > 1 && outcome.row1_source_stable_id == source_stable_id {
-        return outcome.row1_lane;
-    }
-    return ParallelLaneReject();
+    return found;
+}
+
+func SpawnLanePlanLookupFound(outcome: SpawnLanePlanOutcome, source_stable_id: Int) -> Bool {
+    return SpawnLanePlanRowLaneLegal(SpawnLanePlanLookupLane(outcome, source_stable_id));
 }
 
 // ---- in-language invariant witnesses -----------------------------------
@@ -211,7 +206,7 @@ func SpawnLanePlanDuplicateCollapses() -> Bool {
     let outcome: SpawnLanePlanOutcome = SpawnLanePlanProduce(
         fact, fact, SpawnLaneBoundaryEmpty(), SpawnLaneBoundaryEmpty());
     return outcome.verified && outcome.row_count == 1 &&
-        outcome.row0_lane == ParallelLaneBlockingPool();
+        outcome.row0.lane == ParallelLaneBlockingPool();
 }
 
 // Non-spawn boundaries (zone, channel, await) never become plan rows, even
@@ -224,7 +219,7 @@ func SpawnLanePlanSkipsNonSpawnBoundaries() -> Bool {
     let outcome: SpawnLanePlanOutcome = SpawnLanePlanProduce(
         zone_like, spawn_like, SpawnLaneBoundaryEmpty(), SpawnLaneBoundaryEmpty());
     return outcome.verified && outcome.row_count == 1 &&
-        outcome.row0_source_stable_id == 42;
+        outcome.row0.source_stable_id == 42;
 }
 
 // A program with no spawn site produces an EMPTY verified plan -- absence of
@@ -261,6 +256,47 @@ func SpawnLanePlanRowLanesAreBounded() -> Bool {
         SpawnLanePlanRowLaneLegal(ParallelLaneMovableScheduler()) &&
         !SpawnLanePlanRowLaneLegal(ParallelLaneReject()) &&
         !SpawnLanePlanRowLaneLegal(ParallelLaneInline());
+}
+
+func SpawnLanePlanAllFourInputsRetained() -> Bool {
+    let a: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 61, ParallelLaneLocalAsync());
+    let b: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 62, ParallelLaneWorkerPool());
+    let c: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 63, ParallelLaneBlockingPool());
+    let e: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 64, ParallelLaneMovableScheduler());
+    let full: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, b, c, e);
+    let duplicate: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, b, c, c);
+    let conflict: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, b, c,
+        SpawnLaneBoundary(true, true, 63, ParallelLaneWorkerPool()));
+    return full.verified && full.row_count == 4 &&
+        SpawnLanePlanLookupLane(full, 61) == a.lane && SpawnLanePlanLookupLane(full, 62) == b.lane &&
+        SpawnLanePlanLookupLane(full, 63) == c.lane && SpawnLanePlanLookupLane(full, 64) == e.lane &&
+        duplicate.verified && duplicate.row_count == 3 &&
+        SpawnLanePlanLookupLane(duplicate, 63) == c.lane &&
+        !conflict.verified && conflict.refused_conflict;
+}
+
+func SpawnLanePlanMalformedReceiptsRefused() -> Bool {
+    let empty: SpawnLaneBoundary = SpawnLaneBoundaryEmpty();
+    let a: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 71, ParallelLaneWorkerPool());
+    let inline_lane: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 72, ParallelLaneInline());
+    let unknown_lane: SpawnLaneBoundary = SpawnLaneBoundary(true, true, 72, ParallelLaneCount());
+    let negative_id: SpawnLaneBoundary = SpawnLaneBoundary(true, true, -1, ParallelLaneWorkerPool());
+    let bad_inline: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, inline_lane, empty, empty);
+    let bad_unknown: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, unknown_lane, empty, empty);
+    let bad_id: SpawnLanePlanOutcome = SpawnLanePlanProduce(a, negative_id, empty, empty);
+    let old: SpawnLanePlanOutcome = SpawnLanePlanOutcome(true, false, false, 0, 1, a, empty, empty, empty);
+    let duplicate: SpawnLanePlanOutcome = SpawnLanePlanOutcome(true, false, false, SpawnLanePlanRevision(), 2, a, a, empty, empty);
+    let illegal: SpawnLanePlanOutcome = SpawnLanePlanOutcome(true, false, false, SpawnLanePlanRevision(), 2, a, inline_lane, empty, empty);
+    let rejected: SpawnLanePlanOutcome = SpawnLanePlanOutcome(true, true, false, SpawnLanePlanRevision(), 1, a, empty, empty, empty);
+    let conflicted: SpawnLanePlanOutcome = SpawnLanePlanOutcome(true, false, true, SpawnLanePlanRevision(), 1, a, empty, empty, empty);
+    return !bad_inline.verified && !bad_unknown.verified && !bad_id.verified &&
+        !SpawnLanePlanLookupFound(old, 71) && !SpawnLanePlanLookupFound(duplicate, 71) &&
+        !SpawnLanePlanLookupFound(illegal, 71) &&
+        !SpawnLanePlanLookupFound(rejected, 71) && !SpawnLanePlanLookupFound(conflicted, 71) &&
+        SpawnLanePlanLookupLane(rejected, 71) == ParallelLaneReject() &&
+        SpawnLanePlanLookupLane(conflicted, 71) == ParallelLaneReject() &&
+        SpawnLanePlanLookupLane(old, 71) == ParallelLaneReject() &&
+        SpawnLanePlanLookupLane(duplicate, 71) == ParallelLaneReject();
 }
 
 // ---- required-term pins -------------------------------------------------
@@ -360,6 +396,8 @@ func SpawnLanePlanReady() -> Bool {
         SpawnLanePlanEmptyIsVerified() &&
         SpawnLanePlanLookupFailsClosed() &&
         SpawnLanePlanRowLanesAreBounded() &&
+        SpawnLanePlanAllFourInputsRetained() &&
+        SpawnLanePlanMalformedReceiptsRefused() &&
         SpawnLanePlanRequiredCount() == 12 &&
         SpawnLanePlanForbiddenCount() == 2 &&
         SpawnLanePlanRequiredPathAt(0) == SpawnLanePlanHeaderPath() &&

@@ -45,23 +45,6 @@ func DirectMirCollectionOwnershipOperationRequiresValueCopy(
         expressions, operation_expression_rows[operation]));
 }
 
-func DirectMirCollectionOwnershipValueCopyReached(
-    ref ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact,
-    ref operation_expression_rows: Array<Int>,
-    ref expressions: DirectMirScalarProgramExpressionSet
-) -> Bool {
-    var operation: Int = 0;
-    while operation < ArrayLength(operation_expression_rows) {
-        if DirectMirCollectionOwnershipOperationRequiresValueCopy(
-                ownership, operation_expression_rows, expressions,
-                operation) {
-            return true;
-        }
-        operation = operation + 1;
-    }
-    return false;
-}
-
 func DirectMirCollectionOwnershipReceiptSourceReady(
     receipt_present: Bool,
     receipt_effect_kind: Int,

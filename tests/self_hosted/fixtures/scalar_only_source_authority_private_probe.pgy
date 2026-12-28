@@ -2,6 +2,7 @@ import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
 import "../../../src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy";
 import "../../../src/self_hosted/compiler/driver/driver_source_returned_formal_receipt_owner.pgy";
 import "../../../src/self_hosted/mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
+import "o4_current_source_comparison_test_owner.pgy";
 func ScalarProbeCopy(ref values: Array<Int>) -> Array<Int> {
     var copied: Array<Int> = [];
     var at: Int = 0;
@@ -61,8 +62,11 @@ func Main() -> Int with caps env,io_read {
         }
         if !DriverSourceScalarOnlyClaimed(admitted,scope){return 12;}
     }
+    if ArrayLength(packet.origins.rows) > 0 &&
+        !O4ProductionSourcePairReady(json, machine, admitted, ToInt(args[5])) { return 13; }
     Log("SCALAR_SOURCE_RAW_PAIR_OK");
     Log(expected);
     Log(ArrayLength(packet.origins.rows));
+    if ArrayLength(packet.origins.rows) > 0 { Log("O4_CURRENT_PRODUCTION_GLOBAL_ORIGINS_OK"); }
     return 0;
 }

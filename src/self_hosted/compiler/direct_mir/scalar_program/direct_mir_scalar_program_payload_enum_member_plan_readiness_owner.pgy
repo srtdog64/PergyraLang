@@ -71,7 +71,7 @@ func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
     if local_row < 0 || enum_row < 0 || variant < 0 || block < 0 {
         return false;
     }
-    let candidate: Int = DirectMirScalarCfgLatestLocalDefinitionBefore(plan, block, operation, local_row);
+    let candidate: Int = DirectMirScalarCfgLocalReachingDefinitionForRead(plan, operation, receiver, member, local_row);
     if candidate < 0 { return false; }
     let ordinal: Int = variant - plan.program.referenced_enum.variant_starts[enum_row];
     if plan.operation_kinds[candidate] != DirectMirScalarCfgOpPhiValue() {

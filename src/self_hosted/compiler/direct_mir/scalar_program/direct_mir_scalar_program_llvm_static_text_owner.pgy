@@ -4,30 +4,47 @@
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_literal_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
+import "../direct_mir_llvm_text_format_owner.pgy";
+
+func DirectMirScalarProgramLlvmStringLiteralLengthChecked(value: String) -> Int {
+    let length: Int = StringLength(value);
+    var index: Int = 0;
+    while index < length {
+        if !DirectMirScalarProgramLlvmStringLiteralByteReady(CharCode(value, length, index)) {
+            Die("direct MIR scalar LLVM string literal byte is invalid");
+        }
+        index = index + 1;
+    }
+    return length;
+}
 
 func DirectMirScalarProgramLlvmStaticTexts(ref expressions: DirectMirScalarProgramExpressionSet) -> String {
-    let first: HashMap<String, Int> = DirectMirScalarProgramFirstLiteralNodes(expressions);
+    // One literal identity map owns both uniqueness and the byte offset.
+    // Keep only the primitive first-occurrence order, not a second String-key
+    // inventory or a finished copy of every escaped literal.
     var offsets: HashMap<String, Int> = MapNew();
-    let allocator: Allocator = AllocatorResult();
-    let bytes: TextBuilder = TextBuilderNew(4096);
+    MapSet(offsets, "", 0);
+    var unique_nodes: Array<Int> = [];
     var length: Int = 1;
     var node: Int = 0;
     while node < ArrayLength(expressions.node_kinds) {
         if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() &&
-            MapGet(first, expressions.node_literals[node]) == node {
+            !MapHas(offsets, expressions.node_literals[node]) {
             MapSet(offsets, expressions.node_literals[node], length);
-            TextBuilderAppend(bytes, DirectMirScalarProgramLlvmStringLiteralPayload(expressions.node_literals[node]));
-            TextBuilderAppend(bytes, "\\00");
-            length = length + StringLength(expressions.node_literals[node]) + 1;
+            ArrayPush(unique_nodes, node);
+            let literal_length: Int = DirectMirScalarProgramLlvmStringLiteralLengthChecked(expressions.node_literals[node]);
+            length = length + literal_length + 1;
         }
         node = node + 1;
     }
-    let texts_bytes: String = TextBuilderFinish(bytes, allocator);
+    let allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, "@pgy.texts = internal constant [" + ToString(length) + " x i8] c\"\\00");
-    TextBuilderAppend(output, texts_bytes);
+    for literal_node in unique_nodes {
+        TextBuilderAppend(output, DirectMirScalarProgramLlvmStringLiteralPayload(expressions.node_literals[literal_node]));
+            TextBuilderAppend(output, "\\00");
+    }
     TextBuilderAppend(output, "\"\n");
-    MapSet(offsets, "", 0);
     node = 0;
     while node < ArrayLength(expressions.node_kinds) {
         if expressions.node_kinds[node] == DirectMirScalarProgramExprStringLiteral() {

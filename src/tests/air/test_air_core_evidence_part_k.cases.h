@@ -509,3 +509,52 @@ test_air_rejects_rir_boundary_authority_counter_mismatch(void)
     free(error);
     return ok;
 }
+
+/* A receipt lookup is static compiler validation, not executor dispatch. */
+static bool
+test_spawn_lane_plan_lookup_requires_exact_legal_site(void)
+{
+    PgySpawnLaneFactRow rows[] = {
+        { 11, PGY_LANE_PINNED_ZONE }, { 22, PGY_LANE_BLOCKING_POOL },
+        { 33, PGY_LANE_LOCAL_ASYNC }, { 44, PGY_LANE_WORKER_POOL },
+        { 55, PGY_LANE_MOVABLE_SCHEDULER },
+    };
+    PgySpawnLanePlan plan = { PGY_SPAWN_LANE_PLAN_REVISION, rows, 5, true };
+    PgyExecutionLane found = PGY_LANE_INLINE;
+    for (size_t i = 0; i < 5; i++) {
+        if (!pgy_verified_spawn_lane_plan_lookup(&plan, rows[i].source_stable_id, &found)
+            || found != rows[i].lane) return false;
+    }
+    if (!pgy_verified_spawn_lane_plan_lookup(&plan, 55, NULL)) return false;
+    const PgySpawnLanePlan wrong_revision = { 0, rows, 5, true };
+    const PgySpawnLanePlan unverified = { PGY_SPAWN_LANE_PLAN_REVISION, rows, 5, false };
+    const PgySpawnLanePlan missing_storage = { PGY_SPAWN_LANE_PLAN_REVISION, NULL, 5, true };
+    const PgySpawnLanePlan empty = { PGY_SPAWN_LANE_PLAN_REVISION, NULL, 0, true };
+    found = PGY_LANE_INLINE;
+    if (pgy_verified_spawn_lane_plan_lookup(&wrong_revision, 11, &found)
+        || pgy_verified_spawn_lane_plan_lookup(&unverified, 11, &found)
+        || pgy_verified_spawn_lane_plan_lookup(&missing_storage, 11, &found)
+        || pgy_verified_spawn_lane_plan_lookup(&empty, 11, &found)
+        || pgy_verified_spawn_lane_plan_lookup(NULL, 11, &found)
+        || pgy_verified_spawn_lane_plan_lookup(&plan, 0, &found)
+        || pgy_verified_spawn_lane_plan_lookup(&plan, 99, &found)
+        || found != PGY_LANE_INLINE) return false;
+    const PgyExecutionLane invalid[] = { PGY_LANE_REJECT, PGY_LANE_INLINE, (PgyExecutionLane)99 };
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        rows[4].lane = invalid[i];
+        if (pgy_verified_spawn_lane_plan_lookup(&plan, 55, &found)
+            || found != PGY_LANE_INLINE
+            || pgy_verified_spawn_lane_plan_lookup(&plan, 44, &found)
+            || found != PGY_LANE_INLINE) return false;
+    }
+    rows[4].source_stable_id = 44;
+    rows[4].lane = PGY_LANE_WORKER_POOL;
+    if (pgy_verified_spawn_lane_plan_lookup(&plan, 44, &found) || found != PGY_LANE_INLINE)
+        return false;
+    rows[4].lane = PGY_LANE_LOCAL_ASYNC;
+    if (pgy_verified_spawn_lane_plan_lookup(&plan, 44, &found) || found != PGY_LANE_INLINE)
+        return false;
+    rows[4].source_stable_id = 0;
+    return !pgy_verified_spawn_lane_plan_lookup(&plan, 44, &found)
+        && found == PGY_LANE_INLINE;
+}

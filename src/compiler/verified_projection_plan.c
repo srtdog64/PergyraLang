@@ -279,6 +279,14 @@ spawn_lane_boundary_is_spawn_site(const AIRBoundaryNode *boundary)
         && boundary->ast->type == AST_SPAWN_EXPR;
 }
 
+static bool
+spawn_lane_runnable(PgyExecutionLane lane)
+{
+    return lane == PGY_LANE_PINNED_ZONE || lane == PGY_LANE_BLOCKING_POOL
+        || lane == PGY_LANE_LOCAL_ASYNC || lane == PGY_LANE_WORKER_POOL
+        || lane == PGY_LANE_MOVABLE_SCHEDULER;
+}
+
 bool
 pgy_verified_spawn_lane_plan_from_air(const PgyAirVerification *air,
                                       PgySpawnLanePlan *plan_out,
@@ -333,11 +341,12 @@ pgy_verified_spawn_lane_plan_from_air(const PgyAirVerification *air,
         /* A rejected lane means contradictory evidence (e.g. a pinned capture
            on a movable executor).  It must fail the compile here, observably,
            not surface as a runtime null-handle panic. */
-        if (boundary->execution_lane == PGY_LANE_REJECT) {
+        if (!spawn_lane_runnable(boundary->execution_lane)) {
             pgy_verified_spawn_lane_plan_dispose(plan_out);
             if (error_out != NULL)
-                *error_out =
-                    "verified spawn-lane plan: a spawn boundary classifies to the rejected lane (contradictory capture/movability evidence)";
+                *error_out = boundary->execution_lane == PGY_LANE_REJECT
+                    ? "verified spawn-lane plan: a spawn boundary classifies to the rejected lane (contradictory capture/movability evidence)"
+                    : "verified spawn-lane plan: spawn boundary has a non-runnable lane";
             return false;
         }
         for (size_t j = 0; j < plan_out->row_count; j++) {
@@ -379,14 +388,24 @@ pgy_verified_spawn_lane_plan_lookup(const PgySpawnLanePlan *plan,
                                     uint32_t source_stable_id,
                                     PgyExecutionLane *lane_out)
 {
-    if (plan == NULL || !plan->verified || source_stable_id == 0)
+    if (plan == NULL || !plan->verified || source_stable_id == 0
+        || plan->revision != PGY_SPAWN_LANE_PLAN_REVISION
+        || (plan->row_count != 0 && plan->rows == NULL))
         return false;
+    PgyExecutionLane found = PGY_LANE_REJECT;
     for (size_t i = 0; i < plan->row_count; i++) {
-        if (plan->rows[i].source_stable_id == source_stable_id) {
-            if (lane_out != NULL)
-                *lane_out = plan->rows[i].lane;
-            return true;
-        }
+        const PgySpawnLaneFactRow *row = &plan->rows[i];
+        if (row->source_stable_id == 0 || !spawn_lane_runnable(row->lane))
+            return false;
+        if (row->source_stable_id != source_stable_id)
+            continue;
+        if (found != PGY_LANE_REJECT)
+            return false; /* A consumed site must have exactly one row. */
+        found = row->lane;
     }
-    return false;
+    if (found == PGY_LANE_REJECT)
+        return false;
+    if (lane_out != NULL)
+        *lane_out = found;
+    return true;
 }

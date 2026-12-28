@@ -62,6 +62,10 @@ func Main() -> Void {
         "lookup_fails_closed", SpawnLanePlanLookupFailsClosed()));
     Log(SpawnLanePlanInvariantRow(
         "row_lanes_are_bounded", SpawnLanePlanRowLanesAreBounded()));
+    Log(SpawnLanePlanInvariantRow(
+        "all_four_inputs_retained", SpawnLanePlanAllFourInputsRetained()));
+    Log(SpawnLanePlanInvariantRow(
+        "malformed_receipts_refused", SpawnLanePlanMalformedReceiptsRefused()));
 
     var required_index: Int = 0;
     while required_index < SpawnLanePlanRequiredCount() {

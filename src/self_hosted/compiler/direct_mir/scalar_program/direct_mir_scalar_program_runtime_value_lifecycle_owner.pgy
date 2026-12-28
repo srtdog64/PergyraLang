@@ -16,11 +16,6 @@ struct DirectMirScalarProgramRuntimeValueUsePoint {
     let position: Int;
 }
 
-func DirectMirScalarProgramRuntimeValueUsePointMissing(
-) -> DirectMirScalarProgramRuntimeValueUsePoint {
-    return DirectMirScalarProgramRuntimeValueUsePoint(false, -1, -1, -1);
-}
-
 func DirectMirScalarProgramRuntimeValueOperationBlock(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
 ) -> Int {

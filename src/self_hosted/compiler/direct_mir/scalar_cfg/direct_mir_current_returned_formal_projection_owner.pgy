@@ -4,7 +4,6 @@ import "direct_mir_scalar_cfg_graph_readiness_owner.pgy";
 import "direct_mir_current_returned_formal_schema_owner.pgy";
 import "../../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../owned_return_parameter_origin_owner.pgy";
-import "../../owned_formal_rebind_owner.pgy";
 
 func DirectMirReturnedFormalCurrentCapture(ref packet: DirectMirReturnedFormalCurrentPayload,
     ref admitted: MirMachineLayerAdmittedJsonInput,
@@ -52,12 +51,6 @@ func DirectMirReturnedFormalCurrentPlanFromSeal(ref packet: DirectMirReturnedFor
         (ArrayLength(packet.origins.rows) > 0 && packet.mir_digest != plan.mir_digest) ||
         (ArrayLength(packet.origins.rows) > 0 && !DirectMirScalarCfgGraphPlanReady(plan)) ||
         ArrayLength(identities.rows) != ArrayLength(packet.origins.rows) { return None; }
-    var legacy: Array<Int> = [];
-    if ArrayLength(packet.origins.rows) > 0 {
-        var empty_exits: Array<Int> = [];
-        legacy = DirectMirOwnedResultParameterOrdinals(plan, empty_exits);
-        DirectMirOwnedFormalRebindResults(plan, legacy);
-    }
     var rows: Array<DirectMirReturnedFormalCurrentRow> = [];
     var i: Int = 0;
     while i < ArrayLength(packet.origins.rows) {
@@ -92,7 +85,12 @@ func DirectMirReturnedFormalCurrentPlanFromSeal(ref packet: DirectMirReturnedFor
             plan.program.expressions.node_types[node] != "Array<Int>" ||
             plan.program.expressions.node_parameter_ordinals[node] != row.ordinal ||
             plan.program.expressions.node_lefts[node] != -1 || plan.program.expressions.node_rights[node] != -1 ||
-            DirectMirOwnedResultParameterOrdinal(plan, r) != row.ordinal || legacy[r] != row.ordinal { return None; }
+            row.ordinal < 0 ||
+            DirectMirOwnedResultParameterOrdinal(plan, r) != row.ordinal { return None; }
+        // The global result-origin pass initializes this exact local answer.
+        // With zero owned operations neither member-growth pass can target r;
+        // formal rebind only fills negative answers. The full pre-clone row
+        // is therefore unchanged, without rerunning unrelated lifetime work.
         ArrayPush(rows, DirectMirReturnedFormalCurrentRow(r, row.routine_id, row.formal_id, flat, row.ordinal,
             row.mode, row.return_site, row.source_leaf, row.canonical_instruction, global, row.graph_digest,
             graph, node, sig));

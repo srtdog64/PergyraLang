@@ -36,6 +36,7 @@ positives=(
     enum_payload_variant_reassignment_latest
     enum_payload_variant_branch_consensus
     enum_payload_variant_nested_branch_consensus
+    enum_payload_variant_runtime_branch_consensus
     enum_payload_variant_match_refined
     enum_payload_variant_direct_constructor
 )
@@ -69,6 +70,7 @@ expected_runtime() {
         enum_payload_variant_reassignment_latest) printf '%s\n' 22 ;;
         enum_payload_variant_branch_consensus) printf '%s\n' 31 ;;
         enum_payload_variant_nested_branch_consensus) printf '%s\n' 63 ;;
+        enum_payload_variant_runtime_branch_consensus) printf '%s\n' 31 32 ;;
         enum_payload_variant_match_refined) printf '%s\n' 41 ;;
         enum_payload_variant_direct_constructor) printf '%s\n' 58 ;;
         *) return 1 ;;
@@ -102,7 +104,8 @@ for stem in "${positives[@]}"; do
     cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.run" ||
         fail "$stem runtime output drifted"
     if [[ "$stem" == enum_payload_variant_branch_consensus ||
-          "$stem" == enum_payload_variant_nested_branch_consensus ]]; then
+          "$stem" == enum_payload_variant_nested_branch_consensus ||
+          "$stem" == enum_payload_variant_runtime_branch_consensus ]]; then
         llvm_rel="$WORK_REL/$stem-llvm$suffix"
         (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
             PGY_SELF_DRIVER_BIN="$SELF_DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 \
@@ -118,6 +121,40 @@ for stem in "${positives[@]}"; do
             fail "$stem LLVM runtime output drifted"
     fi
     if [[ "$stem" == enum_payload_variant_branch_consensus ]]; then
+        python3 - "$WORK_DIR/$stem.mir.json" "$WORK_DIR/folded-wrong-member.mir.json" "$ROOT_DIR" <<'FOLDED_MUTATION'
+import json
+from pathlib import Path
+import runpy
+import sys
+source, output, root = map(Path, sys.argv[1:])
+graph_digest = runpy.run_path(str(root / "tests/self_hosted/parity/direct_mir/direct_mir_general_emitter_builtin_rows_mutations.py"))["graph_digest"]
+data = json.loads(source.read_text(encoding="utf-8"))
+rows = [r for routine in data["routines"] for block in routine["blocks"] for r in block["instructions"]]
+assert not any(r.get("kind") == "phi" and r.get("name") == "value" for r in rows)
+target = next(r for r in rows if r.get("expr0") == "Log(value.Aster._0)")
+graph = target["expr0_graph"]
+assert graph_digest(graph) == graph["digest"]
+assert sum(n.get("text") == "Aster" for n in graph["nodes"]) == 1
+for node in graph["nodes"]:
+    node["text"] = node["text"].replace("Aster", "Brume")
+target["expr0"] = "Log(value.Brume._0)"
+graph["digest"] = graph_digest(graph)
+output.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
+FOLDED_MUTATION
+        for backend in c llvm; do
+            artifact="$WORK_REL/rejected-folded-member.$backend"
+            rm -f "$ROOT_DIR/$artifact"
+            if (cd "$ROOT_DIR" && "$SELF_DRIVER" "--mir-json-backend=$backend" \
+                "$WORK_REL/folded-wrong-member.mir.json" -o "$artifact") \
+                >"$ROOT_DIR/$artifact.out" 2>"$ROOT_DIR/$artifact.err"; then
+                fail "$backend accepted folded wrong variant"
+            fi
+            [[ ! -e "$ROOT_DIR/$artifact" ]] || fail "$backend published folded wrong variant"
+            grep -Fq 'program_readiness=24 failed=program-extension' "$ROOT_DIR/$artifact.out" "$ROOT_DIR/$artifact.err" ||
+                fail "$backend folded mutation did not reach payload variant plan readiness"
+        done
+    fi
+    if [[ "$stem" == enum_payload_variant_runtime_branch_consensus ]]; then
         python3 - "$WORK_DIR/$stem.mir.json" "$WORK_DIR" "$ROOT_DIR" <<'BRANCH_MUTATIONS'
 import copy
 import json

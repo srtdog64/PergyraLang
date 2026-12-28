@@ -2,6 +2,7 @@
 // which may not be evaluated.
 import "direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
+import "../../../codegen/text/text_owner.pgy";
 struct DirectMirScalarProgramLlvmShortCircuit {
     let matched: Bool;
     let valid: Bool;
@@ -12,7 +13,7 @@ func DirectMirScalarProgramLlvmExpressionChunksJoin(
 ) -> String {
     if ArrayLength(chunks) == 0 { return ""; }
     let allocator: Allocator = AllocatorResult();
-    let output: TextBuilder = TextBuilderNew(1);
+    let output: TextBuilder = TextBuilderNew(CodegenTextChunkCapacityHint(chunks, 0, ArrayLength(chunks)));
     var row: Int = 0;
     while row < ArrayLength(chunks) {
         TextBuilderAppend(output, chunks[row]);
@@ -124,7 +125,7 @@ func DirectMirScalarProgramLlvmRightWhenNeeded(
     let right_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "right");
     let merge_label: String = DirectMirScalarProgramLlvmShortLabel(expression_row, node, "merge");
     let right_allocator: Allocator = AllocatorResult();
-    let right_output: TextBuilder = TextBuilderNew(1);
+    let right_output: TextBuilder = TextBuilderNew(CodegenTextChunkCapacityHint(chunks, right_start - graph_start, right_node - graph_start + 1));
     var right_exit_label: String = right_label;
     var row: Int = right_start;
     while row <= right_node {

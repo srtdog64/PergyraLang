@@ -5,7 +5,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_routine_partition_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
-import "../scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_local_reaching_definition_owner.pgy";
 
 func DirectMirScalarProgramReturnExpressionLocalUseAbsent(
     ref expressions: DirectMirScalarProgramExpressionSet,

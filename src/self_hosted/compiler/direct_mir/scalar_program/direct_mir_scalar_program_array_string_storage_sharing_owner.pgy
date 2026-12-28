@@ -103,14 +103,6 @@ func DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(
     return false;
 }
 
-func DirectMirScalarProgramArrayStringGraphShares(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, graph: Int, target_local: Int,
-    root_shares: Bool, ref preserving: HashMap<String, Int>, exclusive_exit: Bool
-) -> Bool {
-    return DirectMirScalarProgramArrayStringGraphSharesWithClosedSlice(plan, routine, graph, target_local,
-        root_shares, preserving, exclusive_exit, -1);
-}
-
 // Whether any graph of the routine does. A definition of another local, a
 // member store or an identity store takes the whole local at its root; a
 // return root is the lifetime owner's transfer.

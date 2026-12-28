@@ -215,8 +215,3 @@ func DirectMirScalarProgramIndexedAssignmentFactAtGlobal(
         facts.element_types[found], facts.index_roots[found],
         facts.index_literals[found], facts.use_prefix_counts[found]);
 }
-func DirectMirScalarProgramIndexedAssignmentOwnsDefinition(ref facts:
-    DirectMirScalarProgramIndexedAssignmentFactSet, global: Int) -> Bool {
-    return DirectMirScalarProgramIndexedAssignmentFactAtGlobal(
-        facts, global).valid;
-}

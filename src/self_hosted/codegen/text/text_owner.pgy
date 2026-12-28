@@ -5,6 +5,22 @@
 import "../../hir/ast_text_scan_owner.pgy";
 import "../../lib/string_window_within.pgy";
 
+// Capacity hint for an already selected range of valid text chunks. The
+// hint never changes append or overflow semantics: an unrepresentable range
+// leaves the original growable builder path in charge.
+func CodegenTextChunkCapacityHint(ref chunks: Array<String>, start: Int, end: Int) -> Int {
+    if start < 0 || end < start || end > ArrayLength(chunks) { return 1; }
+    var capacity: Int = 1;
+    var row: Int = start;
+    while row < end {
+        let bytes: Int = StringLength(chunks[row]);
+        if bytes < 0 || bytes > 2147483647 - capacity { return 1; }
+        capacity = capacity + bytes;
+        row = row + 1;
+    }
+    return capacity;
+}
+
 func Die(msg: String) -> Never {
     Log(Concat("CODEGEN ERROR: ", msg));
     Exit(1);

@@ -1,0 +1,85 @@
+// Test-only common O4 production comparison. No target execution or lifetime grant.
+import "../../../src/self_hosted/compiler/driver/driver_rung2_owner.pgy";
+import "../../../src/self_hosted/compiler/driver/driver_source_returned_formal_receipt_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_current_returned_formal_projection_owner.pgy";
+import "../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_route_admission_owner.pgy";
+import "../../../src/self_hosted/compiler/owned_formal_rebind_owner.pgy";
+
+func O4ProductionPlan(ref admitted: MirMachineLayerAdmittedJsonInput,
+    inout joined: Option<DirectMirReturnedFormalCurrentPlan>) -> DirectMirScalarCfgGraphPlan {
+    let calls: MirGenericCallOccurrenceIndex = MirGenericCallOccurrenceIndexFromDocument(admitted.document, admitted.routines);
+    let instances: GenericInstanceClosure = MirGenericInstanceClosureFromOccurrences(calls);
+    if !calls.valid || !instances.valid { Die("O4 probe generic inventory refused"); }
+    let admission: DirectMirScalarProgramRouteAdmission = DirectMirScalarProgramRouteAdmissionFromAdmitted(admitted, calls, instances);
+    if !DirectMirScalarProgramRouteAdmissionReady(admission) || !admission.route.claimed { Die("O4 probe route refused"); }
+    let identities: Option<DirectMirReturnedFormalCurrentIdentities> =
+        DirectMirReturnedFormalCurrentCaptureOrDie(admitted, admission.route.routine_instances);
+    let plan: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgProgramGraphPlanFromAdmitted(admitted, admission.route);
+    joined = DirectMirReturnedFormalCurrentProofOrDie(plan, admitted, identities);
+    if IsSome(identities) && IsSome(admitted.current_returned_formal) {
+        let captured: DirectMirReturnedFormalCurrentIdentities = UnwrapOption(identities);
+        let packet: DirectMirReturnedFormalCurrentPayload = UnwrapOption(admitted.current_returned_formal);
+        if ArrayLength(captured.rows) > 0 {
+            var wrong_rows: Array<DirectMirReturnedFormalCurrentIdentity> = [];
+            let first: DirectMirReturnedFormalCurrentIdentity = captured.rows[0];
+            // Keep the admitted packet and shape, but substitute a different
+            // in-range routine occurrence in the same sealed plan.
+            if first.routine_ordinal == plan.routines.entrypoint_ordinal { Die("O4 source proof selected entrypoint"); }
+            ArrayPush(wrong_rows, DirectMirReturnedFormalCurrentIdentity(
+                plan.routines.entrypoint_ordinal, first.source_row, first.signature_digest, first.global_row));
+            var i: Int = 1;
+            while i < ArrayLength(captured.rows) { ArrayPush(wrong_rows, captured.rows[i]); i = i + 1; }
+            let wrong: DirectMirReturnedFormalCurrentIdentities = DirectMirReturnedFormalCurrentIdentities(wrong_rows);
+            if IsSome(DirectMirReturnedFormalCurrentPlanFromSeal(packet, wrong, admitted, plan)) {
+                Die("O4 source proof accepted a foreign routine occurrence");
+            }
+        }
+    }
+    return plan;
+}
+func O4ProductionOriginsCompare(ref raw_plan: DirectMirScalarCfgGraphPlan,
+    ref plan: DirectMirScalarCfgGraphPlan, ref joined: DirectMirReturnedFormalCurrentPlan) -> Int {
+    var raw_exits: Array<Int> = []; var current_exits: Array<Int> = [];
+    var legacy: Array<Int> = DirectMirOwnedResultParameterOrdinals(raw_plan, raw_exits);
+    var current: Array<Int> = DirectMirOwnedResultParameterOrdinals(plan, current_exits);
+    DirectMirOwnedFormalRebindResults(raw_plan, legacy); DirectMirOwnedFormalRebindResults(plan, current);
+    if ArrayLength(legacy) != ArrayLength(current) || ArrayLength(raw_exits) != ArrayLength(current_exits) { return 12; }
+    var i: Int = 0;
+    while i < ArrayLength(legacy) {
+        if legacy[i] != current[i] { return 13; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(raw_exits) {
+        if raw_exits[i] != current_exits[i] { return 14; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(joined.rows) {
+        let r: Int = joined.rows[i].routine_ordinal;
+        // Exercise the exact local-vs-complete global derivation invariance
+        // on both raw and current producer-sealed plans.
+        if r < 0 || r >= ArrayLength(legacy) || r >= ArrayLength(current) ||
+            legacy[r] != joined.rows[i].ordinal || current[r] != joined.rows[i].ordinal { return 17; }
+        i = i + 1;
+    }
+    return 0;
+}
+
+func O4ProductionSourcePairReady(json: String, machine: SelfHostMachineLayerDeclaration,
+    ref admitted: MirMachineLayerAdmittedJsonInput, expected: Int) -> Bool {
+    let raw_opt: Option<MirMachineLayerAdmittedJsonInput> = MirMachineLayerAdmitJsonInput(json, machine);
+    if expected <= 0 || !IsSome(raw_opt) || !IsSome(admitted.current_returned_formal) { return false; }
+    let raw: MirMachineLayerAdmittedJsonInput = UnwrapOption(raw_opt);
+    if IsSome(raw.current_returned_formal) { return false; }
+    var raw_joined: Option<DirectMirReturnedFormalCurrentPlan> = None;
+    let raw_plan: DirectMirScalarCfgGraphPlan = O4ProductionPlan(raw, raw_joined);
+    if IsSome(raw_joined) { return false; }
+    var current_joined: Option<DirectMirReturnedFormalCurrentPlan> = None;
+    let plan: DirectMirScalarCfgGraphPlan = O4ProductionPlan(admitted, current_joined);
+    if !IsSome(current_joined) { return false; }
+    let joined: DirectMirReturnedFormalCurrentPlan = UnwrapOption(current_joined);
+    return joined.plan_digest == plan.digest && joined.mir_digest == raw_plan.mir_digest &&
+        ArrayLength(joined.rows) == expected && O4ProductionOriginsCompare(raw_plan, plan, joined) == 0;
+}

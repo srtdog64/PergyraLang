@@ -38,15 +38,6 @@ func DirectMirScalarProgramResourceSlotBuiltinNameAt(index: Int) -> String {
     return DirectMirScalarProgramResourceSlotOperationAt(index);
 }
 
-func DirectMirScalarProgramResourceSlotOperationIndex(operation: String) -> Int {
-    var index: Int = 0;
-    while index < DirectMirScalarProgramResourceSlotOperationCount() {
-        if DirectMirScalarProgramResourceSlotOperationAt(index) == operation { return index; }
-        index = index + 1;
-    }
-    return -1;
-}
-
 // The registry row of one operation on a slot type; missing when the type
 // has no such row or the row's call shape is not the plain one.
 func DirectMirScalarProgramResourceSlotRuntimeFact(

@@ -123,11 +123,3 @@ func DirectMirRoutineValueParameterOrdinalAtName(
     if ordinal < 0 || fact.carriages[ordinal] != "value" { return -1; }
     return ordinal;
 }
-
-func DirectMirRoutineValueParameterTypeAtName(
-    ref fact: DirectMirRoutineParameterSetFact, name: String
-) -> String {
-    let ordinal: Int = DirectMirRoutineValueParameterOrdinalAtName(fact, name);
-    if ordinal >= 0 { return fact.type_names[ordinal]; }
-    return "";
-}

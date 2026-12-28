@@ -330,6 +330,17 @@ bool function_param_flow_value_backing_formal_current(SemanticContext *ctx,
 bool function_param_flow_value_borrows_ref_formal_current(SemanticContext *ctx,
     ASTNode *routine, const ASTNode *value)
 {
+    /* A negative answer needs no backing replay when the declared
+     * signature cannot supply a ref origin. A candidate still needs
+     * uniqueness across every formal, including non-ref formals. */
+    if (routine == NULL || routine->type != AST_FUNC_DECL) return false;
+    size_t count = ast_func_param_count(routine);
+    size_t i = 0;
+    for (; i < count; i++) {
+        const FuncParam *formal = ast_func_param(routine, i);
+        if (formal != NULL && formal->mode == PARAM_MODE_REF) break;
+    }
+    if (i == count) return false;
     size_t formal_ordinal = SIZE_MAX;
     return function_param_flow_value_backing_formal_current(ctx, routine,
             value, &formal_ordinal) &&

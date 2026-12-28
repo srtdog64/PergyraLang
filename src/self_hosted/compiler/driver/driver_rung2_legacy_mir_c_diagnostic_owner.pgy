@@ -1,0 +1,35 @@
+// Opt-in observation of an already selected legacy MIR-C fallback.
+// The route owner supplies only a fixed reason and optional routine ordinal.
+import "driver_pipeline_owner.pgy";
+import "driver_rung2_mir_projection_owner.pgy";
+
+func DriverRung2LegacyMirCDeclined(
+    observe_pressure: Bool, reason: String, routine_row: Int
+) -> Option<CompilerEmissionArtifact> {
+    if observe_pressure {
+        var stage: String = Concat("legacy-direct-substitution:declined:", reason);
+        if routine_row >= 0 {
+            stage = Concat(stage, Concat(":routine-row=", ToString(routine_row)));
+        }
+        DriverRung2PressureStage(true, stage);
+    }
+    return None;
+}
+
+func DriverRung2LegacyMirCDeclaredDeclined(
+    observe_pressure: Bool, current_formal: Bool
+) -> Option<CompilerEmissionArtifact> {
+    if current_formal {
+        return DriverRung2LegacyMirCDeclined(observe_pressure, "declared-storage-declarations", -1);
+    }
+    return DriverRung2LegacyMirCDeclined(observe_pressure, "declared-current-formal-missing", -1);
+}
+
+func DriverRung2LegacyMirCFinalDeclined(
+    observe_pressure: Bool, identity_or_destructure: Bool
+) -> Option<CompilerEmissionArtifact> {
+    if identity_or_destructure {
+        return DriverRung2LegacyMirCDeclined(observe_pressure, "final-routine-route-unclaimed", -1);
+    }
+    return DriverRung2LegacyMirCDeclined(observe_pressure, "final-no-identity-or-destructure", -1);
+}

@@ -22,7 +22,7 @@ case "$MANIFEST" in
     /*) fail "machine manifest must be within the source tree" ;;
     *) MANIFEST_REL="$MANIFEST" ;;
 esac
-sha256sum "$PROBE" "$SEED" "$DRIVER" "$NATIVE" "$MANIFEST" > "$WORK/inputs.sha256"
+sha256sum "$PROBE" tests/self_hosted/fixtures/o4_current_source_comparison_test_owner.pgy "$SEED" "$DRIVER" "$NATIVE" "$MANIFEST" > "$WORK/inputs.sha256"
 "$SEED" --source "$PROBE" >"$WORK/probe.raw.c" 2>"$WORK/probe.emit.stderr" || fail "seed probe emission failed"
 tr -d '\r' <"$WORK/probe.raw.c" >"$WORK/probe.c"
 [[ -s "$WORK/probe.c" ]] || fail "empty probe C"
@@ -45,6 +45,7 @@ run_case() {
     local expected=false
     if [[ "$claim" == 1 ]]; then expected=true; fi
     printf 'SCALAR_SOURCE_RAW_PAIR_OK\n%s\n%s\n' "$expected" "$count" >"$WORK/$label.expected"
+    if [[ "$count" -gt 0 ]]; then printf 'O4_CURRENT_PRODUCTION_GLOBAL_ORIGINS_OK\n' >>"$WORK/$label.expected"; fi
     [[ ! -s "$WORK/$label.stderr" ]] && cmp -s "$WORK/$label.expected" "$WORK/$label.stdout" || fail "$label authority witness mismatch"
     printf '%s PASS claim=%s o4=%s\n' "$label" "$claim" "$count" >>"$WORK/receipt.txt"
 }

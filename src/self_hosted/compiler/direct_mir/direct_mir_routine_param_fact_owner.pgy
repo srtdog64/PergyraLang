@@ -170,9 +170,3 @@ func DirectMirRoutineParamFactWithReceiverFromBounds(
     }
     return verified;
 }
-
-func DirectMirRoutineParamFactFromBounds(
-    json: String, json_extent: Int, start: Int, end: Int
-) -> DirectMirRoutineParamFact {
-    return DirectMirRoutineParamFactWithReceiverFromBounds(json, json_extent, start, end, "");
-}

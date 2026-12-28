@@ -1,9 +1,15 @@
-// LLVM text encoding for runtime line-format facts shared by direct emitters.
+// LLVM text encoding and decoded literal byte admission shared by direct emitters.
 
 // This owner is checked as a standalone real-source root. Die is owned by the
 // codegen text boundary, so this edge must not depend on a larger emitter's
 // transitive import graph.
 import "../../codegen/text/text_owner.pgy";
+
+// One canonical byte admission rule for preflight and payload rendering.
+func DirectMirScalarProgramLlvmStringLiteralByteReady(code: Int) -> Bool {
+    return (code >= 32 && code <= 126) || code == 9 || code == 10 ||
+        code == 13 || (code >= 128 && code <= 255);
+}
 
 func DirectMirScalarLlvmFormatPayload(line_format: String) -> String {
     var payload: String = "";

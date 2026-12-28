@@ -14,6 +14,8 @@ invariant|non_spawn_boundaries_skipped|ok
 invariant|empty_plan_is_verified|ok
 invariant|lookup_fails_closed|ok
 invariant|row_lanes_are_bounded|ok
+invariant|all_four_inputs_retained|ok
+invariant|malformed_receipts_refused|ok
 require|src/compiler/verified_projection_plan.h|typedef struct PgySpawnLanePlan {
 require|src/compiler/verified_projection_plan.h|#define PGY_SPAWN_LANE_PLAN_REVISION UINT32_C(1)
 require|src/compiler/verified_projection_plan.h|bool pgy_verified_spawn_lane_plan_from_air(

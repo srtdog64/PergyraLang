@@ -7,6 +7,7 @@ import "../direct_mir/scalar_program/direct_mir_scalar_program_control_flow_rout
 import "../direct_mir/scalar_program/direct_mir_scalar_program_local_storage_demand_owner.pgy";
 import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy";
 import "driver_pipeline_owner.pgy";
+import "driver_rung2_legacy_mir_c_diagnostic_owner.pgy";
 import "driver_rung2_intent_consumer_owner.pgy";
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
@@ -50,11 +51,11 @@ func DriverRung2ScalarCSubstitutionEmitClaimed(
 
 func DriverRung2ScalarCSubstitutionIfClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput,
-    target: CompilerTargetProjectionFact
+    target: CompilerTargetProjectionFact, observe_pressure: Bool
 ) -> Option<CompilerEmissionArtifact> {
     // An admitted lifetime must reach GraphPlan without an AST round trip.
-    if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) ||
-        !JsonArrayObjectFactTableReady(admitted.document.declarations) { return None; }
+    if !CompilerTargetProjectionFactReadyFor(target, CompilerTargetCpuCProjection()) { return DriverRung2LegacyMirCDeclined(observe_pressure, "target-projection", -1); }
+    if !JsonArrayObjectFactTableReady(admitted.document.declarations) { return DriverRung2LegacyMirCDeclined(observe_pressure, "declaration-table", -1); }
     // Only the current-source sidecar can issue this scoped claim. The shared
     // route replays normalization and the execution plan; refusal never retries.
     if admitted.current_projection_boundary.present {
@@ -65,9 +66,10 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         DriverRung2IntentNeedsOrderedExecution(admitted);
     if route_required { return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target); }
     let declared: Bool = JsonArrayObjectFactCount(admitted.document.declarations) != 0;
-    var local_storage: Bool = IsSome(admitted.current_returned_formal) &&
+    let current_formal: Bool = IsSome(admitted.current_returned_formal);
+    var local_storage: Bool = current_formal &&
         DirectMirScalarStorageDeclarationsReady(admitted.domain_runtime_admission.declarations);
-    if declared && !local_storage { return None; }
+    if declared && !local_storage { return DriverRung2LegacyMirCDeclaredDeclined(observe_pressure, current_formal); }
     var identity_required: Bool = false; var ownership_required: Bool = false;
     var storage_required: Bool = false;
     var every_routine_claimed: Bool = true;
@@ -82,7 +84,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
             if demand < 0 { local_storage = false; }
             if demand > 0 { storage_required = true; }
         }
-        if declared && !local_storage { return None; }
+        if declared && !local_storage { return DriverRung2LegacyMirCDeclined(observe_pressure, "declared-routine-storage-demand", row); }
         if !declared && !DirectMirScalarControlFlowRoutineRouteClaimed(
                 admitted, signature, index) {
             every_routine_claimed = false;
@@ -101,7 +103,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     }
     if !(local_storage && storage_required) && !ownership_required &&
         (!(identity_required || destructure_temporary) || !every_routine_claimed) {
-        return None;
+        return DriverRung2LegacyMirCFinalDeclined(observe_pressure, identity_required || destructure_temporary);
     }
     return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);
 }

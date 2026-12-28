@@ -104,6 +104,44 @@ func SemanticImplicitReceiverCallees(
     return callees;
 }
 
+// Compare the admitted initial graph to parser rows without constructing an
+// owning arena. Root slots are the present flags in their canonical order.
+func SemanticExpressionInitialGraphMatchesAstRows(
+    ref graph: SemanticExpressionGraphFacts, ref rows: AstExpressionGraphRows
+) -> Bool {
+    let slot_count: Int = ArrayLength(graph.roots);
+    if !AstExpressionGraphRowsReady(rows) ||
+        !SemanticExpressionGraphFactsReady(graph, slot_count) ||
+        (graph.arena.shape_ready &&
+         !SemanticExpressionGraphArenaShapeReady(graph.arena, 0)) ||
+        SemanticExpressionGraphArenaNodeCount(graph.arena) !=
+            AstExpressionArenaNodeCount(rows.arena) {
+        return false;
+    }
+    var raw_root: Int = 0;
+    var slot: Int = 0;
+    while slot < slot_count {
+        if graph.has_roots[slot] {
+            if raw_root >= ArrayLength(rows.roots) ||
+                graph.roots[slot] != rows.roots[raw_root] { return false; }
+            raw_root = raw_root + 1;
+        } else if graph.roots[slot] != 0 { return false; }
+        slot = slot + 1;
+    }
+    if raw_root != ArrayLength(rows.roots) ||
+        !SemanticExpressionIdentityRetentionMatchesUnknown(graph.arena.identities) {
+        return false;
+    }
+    var i: Int = 0;
+    while i < SemanticExpressionGraphArenaNodeCount(graph.arena) {
+        if !SemanticExpressionInitialGraphRowMatchesAstRows(graph.arena, rows, i) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
 func SemanticInitialReceiverGraph(
     ref artifact: AstTreeArtifact, ref callees: Array<Int>, graph: SemanticExpressionGraphFacts
 ) -> SemanticExpressionGraphFacts {
@@ -116,9 +154,7 @@ func SemanticInitialReceiverGraph(
         if graph.has_roots[root_slot] { ArrayPush(slots, root_slot); }
         root_slot = root_slot + 1;
     }
-    let original: SemanticExpressionGraphFacts = SemanticExpressionGraphFactsFromAstRows(
-        artifact.expression_graphs, slots, ArrayLength(graph.roots));
-    if !SemanticExpressionGraphFactsEqual(graph, original) {
+    if !SemanticExpressionInitialGraphMatchesAstRows(graph, artifact.expression_graphs) {
         var invalid: SemanticExpressionGraphFacts = graph;
         invalid.ok = false;
         return invalid;

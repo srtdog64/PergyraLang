@@ -14792,7 +14792,9 @@ static void checked_aggregate_outward_lend_classification(void)
         "struct Text { value:String; }"
         "func Observe(inout value:Text)->Int{return StringLength(value.value);}"
         "func Carry(value:Text)->Text{Observe(value);return value;}"
-        "func Probe(ref value:Text)->Text{let held:Text=Text(value.value);return held;}");
+        "func Probe(ref value:Text)->Text{let held:Text=Text(value.value);return held;}"
+        "func NoRef(value:Text)->Text{let held:Text=Text(value.value);return held;}"
+        "func Mixed(ref value:Text, spare:Text)->Text{Observe(spare);let held:Text=Text(value.value);return held;}");
     Parser *parser = parser_create(lexer);
     ASTNode *program = parser_parse_program(parser);
     SemanticContext *ctx = semantic_context_create();
@@ -14844,6 +14846,29 @@ static void checked_aggregate_outward_lend_classification(void)
     const ASTNode *initializer = ast_let_initializer(definition);
     CHECK(function_param_flow_local_ref_carrier_copy_source_current(
         ctx, probe, use) == initializer);
+
+    /* No ref formal can own this backing. The bool query must remain negative
+     * without materializing a new index or visiting additional statements. */
+    ASTNode *no_ref = ast_program_statement(program, 4);
+    ASTNode *no_ref_use = ast_return_value(ast_block_statement(ast_func_body(no_ref), 1));
+    size_t indexes_before = store->program_point_index_count;
+    size_t visits_before = store->indexed_statement_visits;
+    CHECK(!function_param_flow_value_borrows_ref_formal_current(ctx, no_ref, no_ref_use));
+    CHECK(store->program_point_index_count == indexes_before &&
+          store->indexed_statement_visits == visits_before);
+    /* The early false is specific to the ref predicate, not backing discovery. */
+    size_t no_ref_ordinal = SIZE_MAX;
+    CHECK(function_param_flow_value_backing_formal_current(
+        ctx, no_ref, no_ref_use, &no_ref_ordinal) && no_ref_ordinal == 0);
+
+    /* An unrelated non-ref formal is still scanned by the backing proof. */
+    ASTNode *mixed = ast_program_statement(program, 5);
+    ASTNode *mixed_use = ast_return_value(ast_block_statement(ast_func_body(mixed), 2));
+    size_t mixed_ordinal = SIZE_MAX;
+    CHECK(function_param_flow_value_backing_formal_current(
+        ctx, mixed, mixed_use, &mixed_ordinal) && mixed_ordinal == 0);
+    CHECK(function_param_flow_value_borrows_ref_formal_current(ctx, mixed, mixed_use));
+
     size_t selected_copies = ctx->loan_copy_landing_selected_count;
     FunctionParamFlowLoanEscapes copies = {0};
     CHECK(function_param_flow_local_ref_copy_cut_current(ctx, probe, use, &copies));

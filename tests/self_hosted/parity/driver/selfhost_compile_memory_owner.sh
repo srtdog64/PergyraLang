@@ -49,14 +49,27 @@ case "$source_peak" in ''|*[!0-9]*) fail "source-to-C peak RSS was not measured"
     -o "$REL/source-mir.json" >"$WORK/source-mir.log" 2>&1 || {
         tail -n 30 "$WORK/source-mir.log" >&2; fail "the complete MIR-lower JSON input was refused";
     }
+legacy_mir_observe=()
+if [[ "${PGY_SELFHOST_ROUTE_DIAGNOSTIC:-}" == 1 ]]; then
+    legacy_mir_observe=(--observe-mir-consumer-stages)
+fi
 "$PYTHON" "$BOUNDARY" --receipt "$WORK/source-mir-c.receipt.json" -- \
-    "$DRIVER" --mir-json "$REL/source-mir.json" -o "$REL/source-mir.c" \
+    "$DRIVER" --mir-json "$REL/source-mir.json" "${legacy_mir_observe[@]}" -o "$REL/source-mir.c" \
     >"$WORK/source-mir-c.log" 2>&1 || {
         tail -n 30 "$WORK/source-mir-c.log" >&2; fail "the complete MIR-lower JSON consumer failed";
     }
 "$PYTHON" "$BOUNDARY" --validate-receipt "$WORK/source-mir.receipt.json"
 "$PYTHON" "$BOUNDARY" --validate-receipt "$WORK/source-mir-c.receipt.json"
 if ! cmp "$WORK/source-c.c" "$WORK/source-mir.c"; then
+    if [[ "${PGY_SELFHOST_ROUTE_DIAGNOSTIC:-}" == 1 ]]; then
+        route_reason="$(tr -d '\r' <"$WORK/source-mir-c.log" |
+            grep -E '^\[driver-pressure-stage\] legacy-direct-substitution:declined:(target-projection|declaration-table|declared-current-formal-missing|declared-storage-declarations|declared-routine-storage-demand:routine-row=[0-9]+|final-routine-route-unclaimed|final-no-identity-or-destructure)$' | head -n 1 || true)"
+        if [[ -n "$route_reason" ]]; then
+            printf '%s\n' "$route_reason" >&2
+        else
+            echo "[selfhost-compile-memory] observed legacy decline marker unavailable" >&2
+        fi
+    fi
     for output in "$WORK/source-c.c" "$WORK/source-mir.c"; do
         echo "[selfhost-compile-memory] output bytes=$(wc -c <"$output")"
         sha256sum "$output"

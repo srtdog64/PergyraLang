@@ -3588,10 +3588,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_operand_shape_owner.pgy` --
   the flat GraphPlan row operand-cardinality invariant. Readiness consumers use
   this owner instead of recreating value/local/literal exclusivity checks.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_reaching_definition_owner.pgy` --
+  shared exact latest-local definition, local use and checked unconditional
+  single-predecessor reaching query. It consumes typed GraphPlan SSA and
+  rejects intervening local use or unproved transit, without a variant rule.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy` --
-  shared exact latest-local definition and acyclic phi predecessor reaching rows;
-  the derived traversal reuses the GraphPlan's SSA and rejects unproved transit
-  values and intervening local use. The payload consumer owns variant checks.
+  acyclic phi predecessor reaching rows from the shared local-definition query;
+  the payload consumer owns variant checks.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_readiness_owner.pgy` --
   sealed plan cardinality, operand exclusivity, target identity, phi, and range
   topology readiness plus the repaired-digest negative.
@@ -5001,6 +5004,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   the sealed MIR plan or fail closed; it cannot return to AST reconstruction.
   The exact current-source projection normalization scope claims before legacy
   declaration filtering; both C and LLVM consume the same executable plan.
+- `src/self_hosted/compiler/driver/driver_rung2_legacy_mir_c_diagnostic_owner.pgy` --
+  opt-in fixed route decline reason and routine ordinal. It observes the existing
+  substitution decision; it neither admits a route nor retries emission.
 - `src/self_hosted/compiler/driver/driver_rung2_enum_payload_variant_admission_owner.pgy`
   -- distinguishes a source-produced MIR whose source-semantic active-variant
   proof was consumed from external MIR that must be re-proved after semantic

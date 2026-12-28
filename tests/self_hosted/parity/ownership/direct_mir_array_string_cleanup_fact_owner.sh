@@ -468,11 +468,32 @@ printf 'a\n' >"$WORK_DIR/lent_beside_inout.expected"
 refuse() {
     local name="$1" flag="$2" extension="$3" message="$4" rc
     local artifact="$WORK_REL/$name.$extension"
+    local observe=()
+    if [[ "$name" == record_loop_compound_source && "$flag" == --emit-c ]]; then
+        observe=(PGY_DEBUG_PIPELINE_TIMING=1)
+    fi
     set +e
-    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" "$flag" "$WORK_REL/$name.pgy" -o "$artifact") \
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "${observe[@]}" "$PGY" "$flag" "$WORK_REL/$name.pgy" -o "$artifact") \
         >"$WORK_DIR/$name.$extension.out" 2>"$WORK_DIR/$name.$extension.err"
     rc=$?
     set -e
+    if [[ "$rc" -eq 0 && "$name" == record_loop_compound_source && "$flag" == --emit-c ]]; then
+        # Failure-only receipt. These are matching line counts, not typed
+        # release or route proof; no second compile or execution.
+        local artifact_path="$ROOT_DIR/$artifact"
+        local timing_rows
+        timing_rows="$(grep -hFc "[pipeline timing]" "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err" || true)"
+        printf '[%s] unexpected admission receipt rc=%s pipeline_timing_lines_stdout_stderr=%s\n' \
+            "$LABEL" "$rc" "${timing_rows//$'\n'/,}" >&2
+        if [[ -f "$artifact_path" ]]; then
+            printf '[%s] artifact bytes=%s sha256=%s free_matching_lines=%s retire_matching_lines=%s\n' \
+                "$LABEL" "$(wc -c <"$artifact_path")" "$(sha256sum "$artifact_path" | cut -d' ' -f1)" \
+                "$(grep -Ec '(^|[^[:alnum:]_])(free|pgy_[[:alnum:]_]*free)[[:space:]]*\(' "$artifact_path" || true)" \
+                "$(grep -Ec '(pgy_[[:alnum:]_]*(retire|drop)|@free)' "$artifact_path" || true)" >&2
+        else
+            printf '[%s] no artifact after rc0\n' "$LABEL" >&2
+        fi
+    fi
     [[ "$rc" -ne 0 ]] || fail "$name $flag cleaned up storage it does not own"
     [[ ! -e "$ROOT_DIR/$artifact" ]] || fail "$name $flag published an artifact"
     # The driver prints its CODEGEN ERROR on stdout; pgy adds its own line on stderr.

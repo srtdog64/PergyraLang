@@ -96,6 +96,25 @@ func SemanticExpressionIdentityRowsUnknown(
         retention_calls, false, 0);
 }
 
+// The zero-overlay identity contract used by the initial graph constructor.
+func SemanticExpressionIdentityRowMatchesUnknown(
+    ref rows: SemanticExpressionIdentityRows, row: Int
+) -> Bool {
+    return rows.call_target_syntax_ids[row] == 0 &&
+        rows.runtime_call_abi_ids[row] == 0 &&
+        rows.binding_syntax_ids[row] == 0 &&
+        rows.binding_kinds[row] == SemanticExpressionBindingNone() &&
+        rows.binding_ordinals[row] == SemanticExpressionBindingOrdinalAbsent();
+}
+
+func SemanticExpressionIdentityRetentionMatchesUnknown(
+    ref rows: SemanticExpressionIdentityRows
+) -> Bool {
+    return !rows.builtin_argument_retention_calls_sealed &&
+        rows.builtin_argument_retention_call_sealed_count == 0 &&
+        ArrayLength(rows.builtin_argument_retention_calls) == 0;
+}
+
 func SemanticExpressionIdentityRowsHeaderReady(
     ref rows: SemanticExpressionIdentityRows, count: Int
 ) -> Bool {

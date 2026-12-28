@@ -62,11 +62,3 @@ func DirectMirScalarProgramCallCalleeNodeReady(
         (node == callee || sequence.arena.topology.left_children[callee] == node ||
          sequence.arena.topology.right_children[callee] == node);
 }
-
-
-func DirectMirScalarProgramBuiltinCalleeLeafReady(
-    ref sequence: MirExpressionGraphSequence, node: Int
-) -> Bool {
-    return DirectMirScalarProgramCallCalleeLeafReady(sequence, node) &&
-        DirectMirScalarProgramBuiltinCallMarkerReady(sequence, node + 1);
-}

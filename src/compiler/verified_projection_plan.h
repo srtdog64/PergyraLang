@@ -143,7 +143,9 @@ typedef struct PgySpawnLanePlan {
 #define PGY_SPAWN_LANE_PLAN_REVISION UINT32_C(1)
 
 /* Fail-closed producer: requires a certified AIR verification, refuses a
- * rejected-lane spawn boundary, and refuses conflicting lanes for one site. */
+ * non-runnable spawn lane, and refuses conflicting lanes for one site.
+ * Lookup requires the current revision and exactly one legal row at the
+ * requested site. On failure, a non-null lane_out is left untouched. */
 bool pgy_verified_spawn_lane_plan_from_air(
     const PgyAirVerification *air,
     PgySpawnLanePlan *plan_out,
