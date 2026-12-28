@@ -1,0 +1,17 @@
+struct Pair { left: Array<Int>; right: Array<Int>; }
+
+func Main() -> Void
+{
+    var pair: Pair = Pair([1], [2]);
+    var before: Pair = pair;
+    pair = Pair(pair.right, pair.left);
+    before.left[0] = 8;
+    before.right[0] = 9;
+    Log(pair.left[0]);
+    Log(pair.right[0]);
+    pair.left = pair.right;
+    let kept: Array<Int> = pair.right;
+    pair.right = [3];
+    pair.left[0] = 7;
+    Log(kept[0]);
+}

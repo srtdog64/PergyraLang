@@ -76,6 +76,25 @@ bool semantic_param_publication_checked_array_permutation(const SemanticContext 
     return publication_array_permutation(publication_result_current(ctx, call));
 }
 
+/* MapGet and ListGet return the stored value as it stands: a struct or
+ * collection result shares its storage with the container's element. The
+ * names are reserved: no program declaration can take one. */
+bool publication_container_read(const PublishedNode *row)
+{
+    return row != NULL && row->argument_count == 2 && row->target_name != NULL &&
+        (strcmp(row->target_name, "MapGet") == 0 || strcmp(row->target_name, "ListGet") == 0);
+}
+
+/* The result is what argument `ordinal` holds, or its default. */
+bool publication_payload_read(const PublishedNode *row, size_t ordinal)
+{
+    if (row == NULL || !row->stdlib || row->declaration != 0 || row->value_binding != 0 || row->target_name == NULL)
+        return false;
+    return row->argument_count == 2 ? strcmp(row->target_name, "UnwrapOr") == 0
+        : row->argument_count == 1 && ordinal == 0 && (strcmp(row->target_name, "Unwrap") == 0 ||
+              strcmp(row->target_name, "UnwrapErr") == 0 || strcmp(row->target_name, "QueuePop") == 0);
+}
+
 /* A checked ArrayPop shortens its receiver in place and returns nothing:
  * it keeps no part of the receiver after the call. */
 bool semantic_param_publication_checked_array_pop(const SemanticContext *ctx, const ASTNode *call)

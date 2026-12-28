@@ -1,0 +1,74 @@
+// Reading an element, changing it and storing it back at the same place.
+struct Unit { hp: Int; xs: Array<Int>; }
+
+func GrownMapValue() -> Int
+{
+    var m: HashMap<String, Array<Int>> = MapNew();
+    MapSet(m, "a", [1]);
+    var i: Int = 0;
+    while i < 50 {
+        i = i + 1;
+        var xs: Array<Int> = [0];
+        xs = MapGet(m, "a");
+        ArrayPush(xs, i);
+        MapSet(m, "a", xs);
+    }
+    let last: Array<Int> = MapGet(m, "a");
+    return ArrayLength(last);
+}
+
+func ScalarFieldOfElements() -> Int
+{
+    var rows: Array<Unit> = [Unit(9, [1]), Unit(8, [2])];
+    var i: Int = 0;
+    while i < 2 {
+        var e: Unit = rows[i];
+        e.hp = e.hp - 1;
+        rows[i] = e;
+        i = i + 1;
+    }
+    return rows[0].hp + rows[1].hp;
+}
+
+func GrownFieldOfElements() -> Int
+{
+    var rows: Array<Unit> = [Unit(9, [1]), Unit(8, [2])];
+    var i: Int = 0;
+    while i < 2 {
+        var e: Unit = rows[i];
+        ArrayPush(e.xs, 5);
+        rows[i] = e;
+        i = i + 1;
+    }
+    return ArrayLength(rows[0].xs) + ArrayLength(rows[1].xs);
+}
+
+func Exchanged() -> Int
+{
+    var rows: Array<Unit> = [Unit(9, [1]), Unit(8, [2])];
+    let first: Unit = rows[0];
+    rows[0] = rows[1];
+    rows[1] = first;
+    return rows[0].hp * 10 + rows[1].hp;
+}
+
+func RebuiltInPlace() -> Int
+{
+    var rows: Array<Unit> = [Unit(9, [1]), Unit(8, [2])];
+    var i: Int = 0;
+    while i < 2 {
+        rows[i].hp = rows[i].hp - 1;
+        rows[i] = Unit(rows[i].hp, rows[i].xs);
+        i = i + 1;
+    }
+    return rows[0].hp * 10 + rows[1].hp;
+}
+
+func Main() -> Void
+{
+    Log(GrownMapValue());
+    Log(ScalarFieldOfElements());
+    Log(GrownFieldOfElements());
+    Log(Exchanged());
+    Log(RebuiltInPlace());
+}

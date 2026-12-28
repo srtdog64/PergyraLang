@@ -11,7 +11,7 @@
  * copies the path where it was copied. A side not used after the change
  * needs nothing. */
 
-#include "default_aggregate_move_internal.h"
+#include "default_aggregate_move_owner_shared.h"
 #include "default_aggregate_move_rule.h"
 
 #include <stdio.h>
@@ -96,6 +96,47 @@ bool move_walk_copy_next(MoveCopyTraversal *traversal, MoveCopyReach *reach)
     return false;
 }
 
+bool move_walk_copy_inside_next(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,
+    size_t *row, char *other, size_t size)
+{
+    size_t whole = strlen(fields);
+    for (; *row < state->count && !walk->failed; (*row)++) {
+        MovedPath stored = state->rows[*row];
+        if (stored.carrier != binding || stored.lending_call == NULL || strlen(stored.carrier_fields) <= whole ||
+            !move_walk_path_contains(fields, stored.carrier_fields)) continue;
+        MoveCopyTraversal traversal;
+        MoveCopyReach reach;
+        bool found = false;
+        state->rows[*row].carrier = 0;
+        if (!move_walk_copy_begin(walk, state, stored.binding, stored.fields, &traversal)) return false;
+        while (!found && move_walk_copy_next(&traversal, &reach))
+            found = reach.binding == binding && move_walk_path_contains(fields, reach.fields) &&
+                !move_walk_path_contains(reach.fields, stored.carrier_fields) &&
+                !move_walk_path_contains(stored.carrier_fields, reach.fields);
+        if (found && (size_t)snprintf(other, size, "%s", reach.fields) >= size) walk->failed = true;
+        move_walk_copy_end(&traversal);
+        state->rows[*row].carrier = stored.carrier;
+        if (found) return !walk->failed;
+    }
+    return false;
+}
+
+/* What reading a member or element of a value no binding names reads: a
+ * constructor's argument for the member, else the value it is read from. */
+static ASTNode *unnamed_value_read(MoveWalk *walk, ASTNode *read)
+{
+    ASTNode *from = read->type == AST_MEMBER_ACCESS ? ast_member_object(read) : ast_array_access_array(read);
+    if (from != NULL && (from->type == AST_MEMBER_ACCESS || from->type == AST_ARRAY_ACCESS))
+        from = unnamed_value_read(walk, from);
+    PublishedNode *made = from != NULL && from->type == AST_CALL ? publication_result_current(walk->ctx, from) : NULL;
+    const SemanticNominalResultSnapshot *fields = made != NULL ? made->nominal_result : NULL;
+    for (size_t p = 0; read->type == AST_MEMBER_ACCESS && fields != NULL && p < fields->field_count &&
+             fields->field_count == ast_call_arg_count(from); p++)
+        if (fields->fields[p].field_name != NULL && strcmp(fields->fields[p].field_name, ast_member_name(read)) == 0)
+            return ast_call_argument(from, p);
+    return from;
+}
+
 /* `made_at` is the expression a copy landing would clone: the value itself,
  * or the call whose result shares the value's storage. */
 static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value, ASTNode *made_at,
@@ -127,8 +168,26 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
                 outward_cause.param, made_at, 0, NULL,
                 outward_cause.argument, false, true))
             return;
+        /* Parts of the value that share storage share it in the copy too. */
+        char other[512], left[512], right[512];
+        for (size_t i = 0; !walk->landing_only && move_walk_copy_inside_next(walk, state, binding, fields, &i,
+                 other, sizeof(other)); i++) {
+            const MovedPath *row = &state->rows[i];
+            const char *into = carrier_fields != NULL ? carrier_fields : "";
+            if ((size_t)snprintf(left, sizeof(left), "%s%s", into, other + strlen(fields)) >= sizeof(left) ||
+                (size_t)snprintf(right, sizeof(right), "%s%s", into, row->carrier_fields + strlen(fields)) >= sizeof(right)) {
+                walk->failed = true;
+                return;
+            }
+            if (!move_walk_state_add(walk, state, carrier, left, NULL, NULL, NULL, row->lending_call,
+                    carrier, right, NULL, false, false)) return;
+        }
         (void)move_walk_state_add(walk, state, binding, fields, NULL, NULL,
             NULL, made_at, carrier, carrier_fields, NULL, false, false);
+        return;
+    }
+    if (value->type == AST_MEMBER_ACCESS || value->type == AST_ARRAY_ACCESS) {
+        copy_record_made_at(walk, state, unnamed_value_read(walk, value), made_at, carrier, carrier_fields);
         return;
     }
     if (value->type == AST_ARRAY_LITERAL || value->type == AST_TUPLE_LITERAL) {
@@ -172,6 +231,17 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
         }
         return;
     }
+    /* An element read shares the container's storage and `a ?? b` that of
+     * the side it takes. A copy landing clones the read value. */
+    if (publication_container_read(published)) {
+        copy_record_made_at(walk, state, ast_call_argument(value, 0), made_at, carrier, carrier_fields);
+        return;
+    }
+    if (value->type == AST_BINARY && ast_binary_operator(value).type == TOKEN_COALESCE) {
+        copy_record_made_at(walk, state, ast_binary_left(value), made_at, carrier, carrier_fields);
+        copy_record_made_at(walk, state, ast_binary_right(value), made_at, carrier, carrier_fields);
+        return;
+    }
     /* A constructor, an Option wrap or a Clone that copies only by value
      * returns its argument's storage. An Array sort or reverse returns the
      * storage of its receiver place, which it rewrote in place and the
@@ -181,7 +251,28 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
     for (size_t p = 0; value->type == AST_CALL && p < ast_call_arg_count(value); p++) {
         bool depends = false, retains = false;
         ASTNode *argument = ast_call_argument(value, p);
-        if (semantic_param_publication_callee(walk->ctx, value, p) == NULL &&
+        if (publication_payload_read(published, p)) {
+            copy_record_made_at(walk, state, argument, made_at, carrier, carrier_fields);
+            continue;
+        }
+        /* A call that lends an argument no binding names returns the
+         * storage it reads; the move owner tracks a named one's loan. */
+        ASTNode *callee = semantic_param_publication_callee(walk->ctx, value, p);
+        char path[512];
+        uint32_t named = 0;
+        size_t formal = 0;
+        bool settled = false;
+        SemanticPublishedValue read = semantic_param_publication_value(walk->ctx, argument);
+        if (callee != NULL && !walk->landing_only && read.ok &&
+            semantic_default_aggregate_value(walk->ctx, read.type) &&
+            !move_walk_access_path(argument, &named, path, sizeof(path)) &&
+            semantic_param_publication_formal_for_actual(walk->ctx, value, p, &formal) &&
+            semantic_default_aggregate_formal_moves_settled(walk->ctx, callee, formal, &settled) && settled &&
+            semantic_default_aggregate_formal_lends(walk->ctx, callee, formal)) {
+            copy_record_made_at(walk, state, argument, argument, carrier, carrier_fields);
+            continue;
+        }
+        if (callee == NULL &&
             semantic_param_publication_checked_result_relation(walk->ctx, value, p, &depends, &retains) && depends)
             copy_record_made_at(walk, state, argument, permutation && p == 0 ? value : argument,
                 carrier, carrier_fields);
@@ -198,13 +289,16 @@ void move_walk_copy_record(MoveWalk *walk, MoveState *state, ASTNode *value, uin
  * from that path still holds the storage, and no later use of the path
  * need follow to refuse it: the loan's owner changed, so the change is
  * refused now and the next analysis copies the loan where it is made
- * (2026-10-22_copy_changed_under_a_loan_is_copied). */
+ * (2026-10-22_copy_changed_under_a_loan_is_copied). The result of the call
+ * that makes the change is no such loan: storage the callee reads through
+ * two by-value arguments was copied for one of them. */
 static void copy_changed_under_loan(MoveWalk *walk, const MoveState *state, const ASTNode *path,
     const MovedPath *copy, uint32_t binding, const char *fields)
 {
     for (size_t l = 0; l < state->count; l++) {
         const MovedPath *loan = &state->rows[l];
         if (loan->carrier != 0 || loan->callee == NULL || loan->lending_call == NULL || loan->binding != binding ||
+            loan->lending_call == walk->changing_call ||
             !(move_walk_path_contains(loan->fields, fields) || move_walk_path_contains(fields, loan->fields))) continue;
         if (!semantic_loan_copy_landing_select(walk->ctx, loan->lending_call)) walk->failed = true;
         const ASTNode *root = path;
@@ -341,109 +435,108 @@ void move_walk_copy_inout_at_exit(MoveWalk *walk, const MoveState *state, ASTNod
     }
 }
 
-enum { PART_SOURCES = 32 };
-typedef struct { size_t count; bool overflow; uint32_t binding[PART_SOURCES]; char *fields[PART_SOURCES]; } PartStorage;
-
-static ASTNode *value_part(ASTNode *value, size_t i)
+/* One side of a copy row, `at` a path of the value being replaced, and the
+ * other side. */
+typedef struct { const char *at, *far; uint32_t far_binding; bool source; } CopySide;
+/* Which sides of `row` reach into `fields` of `binding`; how many. */
+static size_t copy_sides(const MovedPath *row, uint32_t binding, const char *fields, CopySide sides[2])
 {
-    return value->type == AST_ARRAY_LITERAL ? ast_array_literal_element(value, i)
-        : value->type == AST_TUPLE_LITERAL ? ast_tuple_literal_element(value, i) : ast_call_argument(value, i);
+    size_t count = 0;
+    if (row->carrier == 0) return 0;
+    if (row->binding == binding && (move_walk_path_contains(fields, row->fields) ||
+        move_walk_path_contains(row->fields, fields)))
+        sides[count++] = (CopySide){row->fields, row->carrier_fields, row->carrier, true};
+    if (row->carrier == binding && (move_walk_path_contains(fields, row->carrier_fields) ||
+        move_walk_path_contains(row->carrier_fields, fields)))
+        sides[count++] = (CopySide){row->carrier_fields, row->fields, row->binding, false};
+    return count;
 }
 
-static bool part_storage_add(MoveWalk *walk, PartStorage *storage, uint32_t binding, const char *fields)
+/* Rows `i` and `k`, `i` the older, meet in the replaced value at `a` and `b`:
+ * their other sides share storage through it. */
+static void copy_join(MoveWalk *walk, MoveState *state, size_t i, size_t k, CopySide a, CopySide b)
 {
-    for (size_t i = 0; i < storage->count; i++)
-        if (storage->binding[i] == binding && strcmp(storage->fields[i], fields) == 0) return false;
-    if (storage->count == PART_SOURCES) { storage->overflow = true; return false; }
-    char *copy = pergyra_strdup(fields);
-    if (copy == NULL) { walk->failed = true; return false; }
-    storage->binding[storage->count] = binding;
-    storage->fields[storage->count++] = copy;
-    return true;
+    /* Two values it was copied from, as in two branches, do not share. */
+    if (!a.source && !b.source) return;
+    bool below = move_walk_path_contains(a.at, b.at);
+    if (!below && !move_walk_path_contains(b.at, a.at)) return;
+    char left[512], right[512];
+    if ((size_t)snprintf(left, sizeof(left), "%s%s", a.far, below ? b.at + strlen(a.at) : "") >= sizeof(left) ||
+        (size_t)snprintf(right, sizeof(right), "%s%s", b.far, below ? "" : a.at + strlen(b.at)) >= sizeof(right)) {
+        walk->failed = true;
+        return;
+    }
+    if (a.far_binding == b.far_binding && strcmp(left, right) == 0) return;
+    /* The later copy is where one stands: the copy out of the value, or the
+     * second of two. */
+    ASTNode *made_at = state->rows[a.source && !b.source ? i : k].lending_call;
+    (void)move_walk_state_add(walk, state, a.far_binding, left, NULL, NULL, NULL, made_at,
+        b.far_binding, right, NULL, false, false);
 }
 
-/* The storage a part of a value names: its own path and, through each copy
- * row whose holder it names, the path it was copied from, extended by the
- * part's path below what was copied. Empty when the part names no storage. */
-static void part_storage_collect(MoveWalk *walk, const MoveState *state, ASTNode *part, PartStorage *storage)
+void move_walk_copy_join_rows(MoveWalk *walk, MoveState *state, size_t i, size_t k)
 {
-    char path[512];
-    uint32_t binding = 0;
-    /* This analysis is already unusable when a landing is selected.  For the
-     * next landed analysis, that exact part is an independent Clone and owns
-     * no storage in common with another part of the constructed value. */
-    if (semantic_loan_copy_landing_selected(walk->ctx, part)) return;
-    SemanticPublishedValue value = semantic_param_publication_value(walk->ctx, part);
-    if (!value.ok || value.meta || !semantic_default_aggregate_value(walk->ctx, value.type) ||
-        !move_walk_access_path(part, &binding, path, sizeof(path))) return;
-    (void)part_storage_add(walk, storage, binding, path);
-    for (size_t w = 0; w < storage->count && !walk->failed && !storage->overflow; w++)
-        for (size_t i = 0; i < state->count; i++) {
-            const MovedPath *row = &state->rows[i];
-            const char *held = row->carrier_fields, *named = storage->fields[w];
-            if (row->carrier == 0 || row->carrier != storage->binding[w] || held == NULL) continue;
-            if (move_walk_path_contains(held, named)) {
-                if ((size_t)snprintf(path, sizeof(path), "%s%s", row->fields, named + strlen(held)) >= sizeof(path)) {
-                    storage->overflow = true;
-                    return;
-                }
-                (void)part_storage_add(walk, storage, row->binding, path);
-            } else if (move_walk_path_contains(named, held)) {
-                (void)part_storage_add(walk, storage, row->binding, row->fields);
+    CopySide a[2], b[2];
+    uint32_t binding = state->rows[i].binding;
+    const char *fields = state->rows[i].fields;
+    for (size_t side = 0; side < copy_sides(&state->rows[k], binding, fields, b); side++) {
+        (void)copy_sides(&state->rows[i], binding, fields, a);
+        if (k < i) copy_join(walk, state, k, i, b[side], a[0]);
+        else copy_join(walk, state, i, k, a[0], b[side]);
+    }
+}
+
+void move_walk_copy_join_past(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields)
+{
+    CopySide a[2], b[2];
+    size_t rows = state->count;
+    /* A row between two parts of the value passes on what meets either; each
+     * is taken once, since a part can hold the whole. */
+    for (size_t i = 0; i < rows; i++) {
+        if (copy_sides(&state->rows[i], binding, fields, a) != 2) continue;
+        for (size_t k = 0, known = state->count; k < known && !walk->failed; k++) {
+            if (copy_sides(&state->rows[k], binding, fields, b) != 1) continue;
+            for (size_t side = 0; side < 2; side++) {
+                (void)copy_sides(&state->rows[i], binding, fields, a);
+                (void)copy_sides(&state->rows[k], binding, fields, b);
+                if (k < i) copy_join(walk, state, k, i, b[0], a[side]);
+                else copy_join(walk, state, i, k, a[side], b[0]);
             }
         }
-}
-
-static bool part_storage_overlaps(const PartStorage *a, const PartStorage *b)
-{
-    if (a->count == 0 || b->count == 0) return false;
-    if (a->overflow || b->overflow) return true;
-    for (size_t i = 0; i < a->count; i++)
-        for (size_t j = 0; j < b->count; j++)
-            if (a->binding[i] == b->binding[j] && (move_walk_path_contains(a->fields[i], b->fields[j]) ||
-                    move_walk_path_contains(b->fields[j], a->fields[i]))) return true;
-    return false;
-}
-
-/* Two parts of one value, a nominal constructor's or an Array or tuple
- * literal's, that name the same storage, directly or through a local copy,
- * would leave the value's parts sharing storage that no holder of the value
- * sees. Each part that shares storage with a later one is refused, and
- * copied where the value takes it when Clone copies it whole
- * (2026-10-23_one_storage_in_two_parts_of_a_value_is_copied). */
-void move_walk_copy_parts_distinct(MoveWalk *walk, const MoveState *state, ASTNode *value)
-{
-    PublishedNode *published = value->type == AST_CALL ? publication_result_current(walk->ctx, value) : NULL;
-    size_t count = value->type == AST_ARRAY_LITERAL ? ast_array_literal_count(value)
-        : value->type == AST_TUPLE_LITERAL ? ast_tuple_literal_count(value)
-        : published != NULL && published->nominal_result != NULL ? ast_call_arg_count(value) : 0;
-    if (count < 2 || walk->failed) return;
-    PartStorage *parts = calloc(count, sizeof(*parts));
-    if (parts == NULL) { walk->failed = true; return; }
-    for (size_t i = 0; i < count && !walk->failed; i++) part_storage_collect(walk, state, value_part(value, i), &parts[i]);
-    for (size_t p = 0; p + 1 < count && !walk->failed; p++)
-        for (size_t q = p + 1; q < count; q++) {
-            if (!part_storage_overlaps(&parts[p], &parts[q])) continue;
-            if (!semantic_loan_copy_landing_select_carrier(walk->ctx, value_part(value, p))) walk->failed = true;
-            if (move_walk_reported_once(walk, value_part(value, q)))
-                semantic_error_with_hints(walk->ctx, PGY_CODE_SEM_MOVE_FROM_RELEASED, PGY_CAUSE_MOVE_FROM_RELEASED,
-                    PGY_FIX_RECLAIM_OR_TRACE_EARLIER_MOVE, value_part(value, q),
-                    "Two parts of the value made on line %u share one storage.\n"
-                    "Reason:\n"
-                    "- each part of a struct or collection value owns the storage it holds\n"
-                    "- a holder of the value that changes one part would change or free the other\n"
-                    "Fix:\n"
-                    "- pass a copy, as Clone(x), to one of them\n"
-                    "- or build each part from a fresh value",
-                    value->line);
-            break;
+    }
+    rows = state->count;
+    for (size_t i = 0; i < rows; i++) {
+        if (copy_sides(&state->rows[i], binding, fields, a) != 1) continue;
+        for (size_t k = i + 1; k < rows && !walk->failed; k++) {
+            if (copy_sides(&state->rows[i], binding, fields, a) != 1 ||
+                copy_sides(&state->rows[k], binding, fields, b) != 1) continue;
+            copy_join(walk, state, i, k, a[0], b[0]);
         }
-    for (size_t i = 0; i < count; i++)
-        for (size_t k = 0; k < parts[i].count; k++) free(parts[i].fields[k]);
-    free(parts);
+    }
 }
 
-void move_walk_copy_rebound(MoveState *state, uint32_t binding)
+void move_walk_copy_hold(MoveWalk *walk, MoveState *state, uint32_t holder, const char *fields)
+{
+    for (size_t i = 0; i < state->count && !walk->failed;) {
+        MovedPath row = state->rows[i];
+        bool to = row.carrier == MOVE_NEW_VALUE_HOLDER;
+        if (!to && row.binding != MOVE_NEW_VALUE_HOLDER) {
+            i++;
+            continue;
+        }
+        char held[512];
+        if ((size_t)snprintf(held, sizeof(held), "%s%s", fields, to ? row.carrier_fields : row.fields) >= sizeof(held)) {
+            walk->failed = true;
+            return;
+        }
+        if (!move_walk_state_add(walk, state, to ? row.binding : holder, to ? row.fields : held,
+            row.callee, row.callee_decl, row.param, row.lending_call, to ? holder : row.carrier,
+            to ? held : row.carrier_fields, row.argument, row.copy_on_reuse, row.outward_borrow_escape)) return;
+        state_remove_at(state, i);
+    }
+}
+
+void move_walk_copy_forget(MoveState *state, uint32_t binding)
 {
     size_t kept = 0;
     for (size_t i = 0; i < state->count; i++) {
@@ -458,4 +551,10 @@ void move_walk_copy_rebound(MoveState *state, uint32_t binding)
         state->rows[kept++] = *row;
     }
     state->count = kept;
+}
+
+void move_walk_copy_rebound(MoveWalk *walk, MoveState *state, uint32_t binding)
+{
+    move_walk_copy_join_past(walk, state, binding, "");
+    move_walk_copy_forget(state, binding);
 }

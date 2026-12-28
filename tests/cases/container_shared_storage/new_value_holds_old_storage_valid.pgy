@@ -1,0 +1,16 @@
+struct Box { n: Int; xs: Array<Int>; }
+
+func Main() -> Void
+{
+    var box: Box = Box(1, [1]);
+    var xs: Array<Int> = box.xs;
+    box = Box(2, box.xs);
+    xs[0] = 9;
+    Log(box.xs[0]);
+    var maybe: Option<Array<Int>> = Some([2]);
+    var ys: Array<Int> = maybe ?? [0];
+    maybe = Some(maybe ?? [3]);
+    ys[0] = 8;
+    let kept: Array<Int> = maybe ?? [0];
+    Log(kept[0]);
+}

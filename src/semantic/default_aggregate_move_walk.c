@@ -20,6 +20,11 @@ static void reinitialize(MoveWalk *walk, MoveState *state, ASTNode *target)
         }
         i++;
     }
+    if (fields[0] == '\0') {
+        move_walk_copy_rebound(walk, state, binding);
+        return;
+    }
+    move_walk_copy_join_past(walk, state, binding, fields);
     size_t kept = 0;
     for (size_t i = 0; i < state->count; i++) {
         MovedPath *moved = &state->rows[i];
@@ -33,7 +38,6 @@ static void reinitialize(MoveWalk *walk, MoveState *state, ASTNode *target)
         state->rows[kept++] = *moved;
     }
     state->count = kept;
-    if (fields[0] == '\0') move_walk_copy_rebound(state, binding);
 }
 
 /* Uses inside a nested expression, then the index expressions of a path. */
@@ -118,6 +122,7 @@ static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *condition, ASTN
     walk->loop_exits = &exits;
     bool ok = true;
     for (int pass = 0; pass < 2 && ok; pass++) {
+        if (pass > 0) move_walk_keys_end_with_pass(state, &entry);
         ok = walk_expression(walk, state, condition);
         bool terminated = false;
         if (ok && body != NULL) ok = walk_node(walk, state, body, &terminated);
@@ -157,26 +162,36 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         if (!move_walk_note_copied_argument(walk, node)) return false;
         if (callee != NULL && callee->type == AST_MEMBER_ACCESS && !walk_expression(walk, state, ast_member_object(callee)))
             return false;
+        walk->part_depth++;
         for (size_t p = 0; p < ast_call_arg_count(node); p++) {
             size_t moves_before = state->count;
+            const ASTNode *outer_store = walk->put_back_store;
             walk->argument_call = node;
             walk->argument_ordinal = p;
+            walk->put_back_store = p == 0 && !walk->landing_only ? node : NULL;
             bool walked = walk_expression(walk, state, ast_call_argument(node, p));
+            walk->put_back_store = outer_store;
             walk->argument_call = NULL;
             if (!walked) return false;
             if (!walk->landing_only && p > 0
                 && !move_walk_reject_argument_moved_by_later(walk, state, node, p, moves_before))
                 return false;
+            move_walk_part_read(walk, state, node, p);
         }
+        move_walk_parts_read_end(walk, state);
+        walk->part_depth--;
         if (!walk->landing_only) {
             move_walk_check_assignment_loan_call(walk, state, node);
-            move_walk_copy_parts_distinct(walk, state, node);
             if (walk->failed
                 || !move_walk_reject_overlapping_moving_arguments(
                     walk, node))
                 return false;
+            move_walk_copy_parts_distinct(walk, state, node);
+            if (walk->failed) return false;
         }
         move_walk_apply_call_moves(walk, state, node);
+        walk->changing_call = NULL;
+        move_walk_call_changes_keys(walk, state, node);
         move_walk_apply_constructor_moves(walk, state, node);
         /* An Array push, set, sort or reverse, an owned String push, a slot
          * write and a HashMap, Set, List or Queue set, removal or push change
@@ -188,6 +203,11 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         bool store = receiver != NULL && (semantic_param_publication_checked_array_store(walk->ctx, node, &stored) ||
             semantic_param_publication_checked_collection_change(walk->ctx, node, &stored));
         if (!walk->landing_only) {
+            bool stores = store && stored != 0
+                && move_walk_access_path(receiver, &holder, fields, sizeof(fields));
+            if (stores)
+                move_walk_copy_element(walk, state, node,
+                    ast_call_argument(node, stored), holder, fields);
             if (store || (receiver != NULL
                     && (semantic_param_publication_checked_slot_write(
                             walk->ctx, node)
@@ -197,11 +217,7 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
                             && kind == (uint32_t)
                                 BUILTIN_ARRAY_PUSH_OWNED_STRING))))
                 move_walk_copy_changed(walk, state, receiver, false);
-            if (store && stored != 0
-                && move_walk_access_path(
-                    receiver, &holder, fields, sizeof(fields)))
-                move_walk_copy_record(walk, state,
-                    ast_call_argument(node, stored), holder, fields);
+            if (stores) move_walk_copy_hold(walk, state, holder, fields);
         }
         /* A call that never returns ends this path, as a return does: what
          * it moved is never used after it. */
@@ -236,7 +252,10 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
             ASTNode *part = stack[i - 1];
             if (part->type != AST_ARRAY_ACCESS) continue;
             ASTNode *receiver = ast_array_access_array(part);
+            const ASTNode *outer_store = walk->put_back_store;
+            walk->put_back_store = walk->landing_only ? NULL : node;
             check_use(walk, state, receiver);
+            walk->put_back_store = outer_store;
             if (!loan_started) {
                 if (move_walk_access_path(receiver, &loan.binding, loan.fields, sizeof(loan.fields))) {
                     loan.receiver = receiver;
@@ -279,14 +298,23 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
                 walk, conflict, target);
         if (loan_started) walk->assignment_loan = loan.previous;
         if (walk->failed) return false;
-        /* An element store writes the storage its Array shares. */
-        if (element && !walk->landing_only)
-            move_walk_copy_changed(walk, state, target, false);
-        reinitialize(walk, state, target);
         char fields[512];
         uint32_t holder = 0;
-        if (move_walk_access_path(target, &holder, fields, sizeof(fields)))
-            move_walk_copy_record(walk, state, ast_assignment_value(node), holder, fields);
+        bool held = move_walk_access_path(target, &holder, fields, sizeof(fields));
+        /* An element store writes the storage its Array shares. */
+        if (element && !walk->landing_only) {
+            if (held)
+                move_walk_copy_element(walk, state, node, ast_assignment_value(node), holder, fields);
+            move_walk_copy_changed(walk, state, target, false);
+        }
+        if (held && target->type == AST_IDENTIFIER) move_walk_key_changed(state, holder);
+        if (held && element && !walk->landing_only) {
+            move_walk_copy_hold(walk, state, holder, fields);
+            return !walk->failed;
+        }
+        if (held) move_walk_copy_record(walk, state, ast_assignment_value(node), MOVE_NEW_VALUE_HOLDER, "");
+        reinitialize(walk, state, target);
+        if (held) move_walk_copy_hold(walk, state, holder, fields);
         return !walk->failed;
     }
     case AST_LET_DECL: {
@@ -298,14 +326,16 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         }
         walk->outward_copy_source = previous_copy_source;
         /* Each run of a let binds a fresh value. */
-        move_walk_copy_rebound(state, ast_node_stable_id(node));
+        move_walk_copy_rebound(walk, state, ast_node_stable_id(node));
         move_walk_copy_record(walk, state, ast_let_initializer(node), ast_node_stable_id(node), "");
         return !walk->failed;
     }
     case AST_RETURN:
         if (!walk_expression(walk, state, ast_return_value(node))) return false;
-        if (!walk->landing_only)
+        if (!walk->landing_only) {
             move_walk_copy_inout_at_exit(walk, state, node);
+            move_walk_copy_places_distinct_at_exit(walk, state, node, ast_return_value(node));
+        }
         *terminated = true;
         return true;
     case AST_BREAK: case AST_CONTINUE: case AST_FAIL_STMT:
@@ -345,7 +375,15 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
     case AST_FUNC_DECL: case AST_CLASS_DECL: case AST_ENUM_DECL: case AST_TYPE:
         return true;
     case AST_ARRAY_LITERAL: case AST_TUPLE_LITERAL:
-        if (!walk_children(walk, state, node, terminated)) return false;
+        walk->part_depth++;
+        for (size_t i = 0; i < (node->type == AST_ARRAY_LITERAL ? ast_array_literal_count(node)
+                 : ast_tuple_literal_count(node)); i++) {
+            if (!walk_node(walk, state, node->type == AST_ARRAY_LITERAL ? ast_array_literal_element(node, i)
+                    : ast_tuple_literal_element(node, i), terminated)) return false;
+            move_walk_part_read(walk, state, node, i);
+        }
+        move_walk_parts_read_end(walk, state);
+        walk->part_depth--;
         if (!walk->landing_only)
             move_walk_copy_parts_distinct(walk, state, node);
         return !walk->failed;
@@ -387,8 +425,10 @@ static bool semantic_default_aggregate_move_run(
         MoveState state = {.arena_paths = true};
         bool terminated = false;
         (void)walk_node(&walk, &state, ast_func_body(row->decl), &terminated);
-        if (!landing_only && !terminated)
+        if (!landing_only && !terminated) {
             move_walk_copy_inout_at_exit(&walk, &state, row->decl);
+            move_walk_copy_places_distinct_at_exit(&walk, &state, row->decl, NULL);
+        }
         state_free(&state);
         pgy_arena_destroy(&walk.path_arena);
     }

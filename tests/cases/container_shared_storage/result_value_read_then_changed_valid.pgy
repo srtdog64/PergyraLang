@@ -1,0 +1,21 @@
+// A value read out of a Result is independent of the Result, wherever the
+// read is stored.
+struct Bag { n: Int; xs: Array<Int>; }
+
+func Main() -> Void
+{
+    let xs: Array<Int> = [1];
+    let r: Result<Array<Int>, String> = Ok(xs);
+    var all: Array<Array<Int>> = [];
+    ArrayPush(all, Unwrap(r));
+    all[0][0] = 9;
+    var m: HashMap<String, Array<Int>> = MapNew();
+    MapSet(m, "a", UnwrapOr(r, [4]));
+    var b: Bag = Bag(1, Unwrap(r));
+    b.xs[0] = 7;
+    let kept: Array<Int> = MapGet(m, "a");
+    let again: Array<Int> = Unwrap(r);
+    Log(kept[0]);
+    Log(again[0]);
+    Log(b.xs[0]);
+}

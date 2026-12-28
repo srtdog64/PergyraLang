@@ -38,7 +38,7 @@ bool move_walk_state_add(MoveWalk *walk, MoveState *state, uint32_t binding, con
                 || outward_borrow_escape;
             *row = (MovedPath){binding, row->fields, callee, callee_decl,
                 param, NULL, 0,
-                NULL, argument, can_copy, borrow_escape};
+                NULL, argument, can_copy, borrow_escape, false};
             moved = true;
         }
         else if (row->lending_call == NULL || row->lending_call == lending_call) return true;
@@ -66,21 +66,14 @@ bool move_walk_state_add(MoveWalk *walk, MoveState *state, uint32_t binding, con
     }
     state->rows[state->count++] = (MovedPath){binding, copy, callee,
         callee_decl, param, lending_call, carrier, held, argument,
-        copy_on_reuse, outward_borrow_escape};
+        copy_on_reuse, outward_borrow_escape, false};
     return true;
 }
 
 bool state_copy(MoveWalk *walk, MoveState *out, const MoveState *in)
 {
     *out = (MoveState){.arena_paths = in->arena_paths};
-    for (size_t i = 0; i < in->count; i++)
-        if (!move_walk_state_add(walk, out, in->rows[i].binding, in->rows[i].fields,
-                in->rows[i].callee, in->rows[i].callee_decl,
-                in->rows[i].param, in->rows[i].lending_call, in->rows[i].carrier,
-                in->rows[i].carrier_fields, in->rows[i].argument,
-                in->rows[i].copy_on_reuse,
-                in->rows[i].outward_borrow_escape)) return false;
-    return true;
+    return state_union(walk, out, in);
 }
 
 bool state_union(MoveWalk *walk, MoveState *into, const MoveState *from)
@@ -92,6 +85,12 @@ bool state_union(MoveWalk *walk, MoveState *into, const MoveState *from)
                 from->rows[i].carrier_fields, from->rows[i].argument,
                 from->rows[i].copy_on_reuse,
                 from->rows[i].outward_borrow_escape)) return false;
+        else if (from->rows[i].key_changed)
+            for (size_t k = 0; k < into->count; k++) {
+                MovedPath *row = &into->rows[k];
+                if (row->binding == from->rows[i].binding && row->carrier == from->rows[i].carrier &&
+                    row->lending_call == from->rows[i].lending_call) row->key_changed = true;
+            }
     return true;
 }
 
@@ -133,9 +132,15 @@ bool move_walk_access_path(const ASTNode *node, uint32_t *binding, char *buf, si
     return true;
 }
 
+bool move_walk_reported(const MoveWalk *walk, const ASTNode *node)
+{
+    for (size_t i = 0; i < walk->reported_count; i++) if (walk->reported[i] == node) return true;
+    return false;
+}
+
 bool move_walk_reported_once(MoveWalk *walk, const ASTNode *node)
 {
-    for (size_t i = 0; i < walk->reported_count; i++) if (walk->reported[i] == node) return false;
+    if (move_walk_reported(walk, node)) return false;
     if (walk->reported_count == walk->reported_capacity) {
         size_t capacity = walk->reported_capacity == 0 ? 8 : walk->reported_capacity * 2;
         const ASTNode **grown = realloc(walk->reported, capacity * sizeof(*grown));
@@ -406,7 +411,8 @@ void check_use(MoveWalk *walk, MoveState *state, const ASTNode *node)
     for (size_t i = 0; i < state->count;) {
         const MovedPath *moved = &state->rows[i];
         if (moved->carrier == 0 && moved->binding == binding &&
-            (move_walk_path_contains(moved->fields, fields) || move_walk_path_contains(fields, moved->fields))) {
+            (move_walk_path_contains(moved->fields, fields) || move_walk_path_contains(fields, moved->fields)) &&
+            !move_walk_put_back_ends(walk, walk->put_back_store, moved)) {
             /* A copy changed below an inout formal's value a call takes is
              * used there only if the callee reads that part
              * (function_param_read_path_owner.c). The change reaches the

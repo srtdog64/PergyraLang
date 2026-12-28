@@ -1,0 +1,88 @@
+// The parts of one value hold storage of their own at every depth, also when
+// a part was read from an unnamed value, a map or `a ?? b`.
+struct Bag { n: Int; xs: Array<Int>; }
+struct Two { a: Bag; b: Bag; }
+
+func Grow(inout xs: Array<Int>) -> Void
+{
+    xs[0] = 9;
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+}
+
+func GrowBag(inout b: Bag) -> Void
+{
+    b.xs[0] = 9;
+    ArrayPush(b.xs, 7);
+    ArrayPush(b.xs, 7);
+    ArrayPush(b.xs, 7);
+    ArrayPush(b.xs, 7);
+}
+
+func Seen(xs: Array<Int>) -> Int
+{
+    return ArrayLength(xs) * 10 + xs[0];
+}
+
+func RecordsInAnArray(xs: Array<Int>) -> Int
+{
+    var all: Array<Bag> = [Bag(1, xs), Bag(2, xs)];
+    var e: Bag = all[0];
+    GrowBag(e);
+    all[0] = e;
+    let other: Bag = all[1];
+    return Seen(other.xs);
+}
+
+func RecordsInARecord(xs: Array<Int>) -> Int
+{
+    var t: Two = Two(Bag(1, xs), Bag(2, xs));
+    var h: Bag = t.a;
+    GrowBag(h);
+    t.a = h;
+    return Seen(t.b.xs);
+}
+
+func CoalescedPart(xs: Array<Int>) -> Int
+{
+    var o: Option<Array<Int>> = Some(xs);
+    var all: Array<Array<Int>> = [xs, o ?? [3]];
+    var e: Array<Int> = all[0];
+    Grow(e);
+    all[0] = e;
+    let other: Array<Int> = all[1];
+    return Seen(other);
+}
+
+func MemberOfAnUnnamedValue(xs: Array<Int>) -> Int
+{
+    var all: Array<Array<Int>> = [Bag(1, xs).xs, xs];
+    var e: Array<Int> = all[0];
+    Grow(e);
+    all[0] = e;
+    let other: Array<Int> = all[1];
+    return Seen(other);
+}
+
+func OneMapValueTwice(xs: Array<Int>) -> Int
+{
+    var m: HashMap<String, Array<Int>> = MapNew();
+    MapSet(m, "a", xs);
+    var all: Array<Array<Int>> = [MapGet(m, "a"), MapGet(m, "a")];
+    var e: Array<Int> = all[0];
+    Grow(e);
+    all[0] = e;
+    let other: Array<Int> = all[1];
+    return Seen(other);
+}
+
+func Main() -> Void
+{
+    Log(RecordsInAnArray([1]));
+    Log(RecordsInARecord([2]));
+    Log(CoalescedPart([3]));
+    Log(MemberOfAnUnnamedValue([4]));
+    Log(OneMapValueTwice([5]));
+}

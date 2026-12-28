@@ -23,6 +23,9 @@ bool semantic_default_aggregate_formal_class_settled(SemanticContext *ctx,
 /* An own formal consumes its aggregate; a default formal moves when its
  * final flow summary changes, keeps, returns or releases shared storage. */
 bool semantic_default_aggregate_formal_moves(SemanticContext *ctx, ASTNode *callee, size_t formal);
+/* The same without starting an analysis; an unsettled class counts as moving. */
+bool semantic_default_aggregate_formal_moves_settled(SemanticContext *ctx,
+    ASTNode *callee, size_t formal, bool *settled);
 /* A borrowed caller may hand storage through this default formal, but the
  * parameter-flow owner must carry the escape to the caller; this is not a
  * mutation/return/release that the move owner may repair with a copy. */

@@ -35,6 +35,9 @@ typedef struct {
      * Copying the caller's descriptor cannot recover teardown authority; a
      * later use remains a borrow escape rather than an ordinary move. */
     bool outward_borrow_escape;
+    /* `lending_call` reads an element at a key whose names were assigned
+     * since: the same spelling now names another element. */
+    bool key_changed;
 } MovedPath;
 
 typedef struct {
@@ -119,6 +122,12 @@ typedef struct {
     MoveAssignmentBackingLoan *assignment_loan;
     /* The innermost loop's break and continue states. */
     MoveState *loop_exits;
+    /* How many calls and literals the walk is inside of. */
+    uint32_t part_depth;
+    /* The element store whose container is being evaluated, if any. */
+    const ASTNode *put_back_store;
+    /* The call whose by-value argument is being marked changed. */
+    const ASTNode *changing_call;
 } MoveWalk;
 
 bool move_walk_state_add(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,
@@ -140,6 +149,41 @@ void move_walk_copy_end(MoveCopyTraversal *traversal);
  * shares storage with the path `carrier_fields` of `carrier`. */
 void move_walk_copy_record(MoveWalk *walk, MoveState *state, ASTNode *value, uint32_t carrier,
     const char *carrier_fields);
+/* As move_walk_copy_record, under MOVE_NEW_VALUE_HOLDER, for an element that
+ * `store` puts beside those the container at `carrier_fields` already holds:
+ * a value one of the others may share is refused, and copied where the
+ * container takes it. */
+void move_walk_copy_element(MoveWalk *walk, MoveState *state, const ASTNode *store, ASTNode *value,
+    uint32_t carrier, const char *carrier_fields);
+/* The value at `fields` of `binding` goes where its parts are no longer told
+ * apart: a routine that changes or keeps it, or an element. A part that
+ * shares storage with another was stored by a row whose value is refused, and
+ * copied where it was stored. */
+void move_walk_copy_inside_distinct(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,
+    const ASTNode *site);
+/* From row `*row` on, the next one that stored a part of the value at
+ * `fields` of `binding` in storage another part of it holds, at `other`. */
+bool move_walk_copy_inside_next(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,
+    size_t *row, char *other, size_t size);
+/* What rows `i` and `k` join through `i`'s source shares storage directly. */
+void move_walk_copy_join_rows(MoveWalk *walk, MoveState *state, size_t i, size_t k);
+/* Part `index` of the call or literal `value` was read. Until
+ * move_walk_parts_read_end a change of the storage it shares, made by a
+ * later part, refuses it and copies it where it was read. The holder of
+ * depth n is MOVE_READ_PART_HOLDER - n. */
+#define MOVE_READ_PART_HOLDER (UINT32_MAX - 2)
+void move_walk_part_read(MoveWalk *walk, MoveState *state, ASTNode *value, size_t index);
+void move_walk_parts_read_end(MoveWalk *walk, MoveState *state);
+/* `binding` (0 for any) takes another value: an element read whose key names
+ * it no longer names the place it read. */
+void move_walk_key_changed(MoveState *state, uint32_t binding);
+void move_walk_keys_end_with_pass(MoveState *state, const MoveState *entry);
+void move_walk_call_changes_keys(MoveWalk *walk, MoveState *state, const ASTNode *call);
+/* `mark` refuses the container only for the place `store` assigns. The store
+ * ends such marks on `binding`, and what was read from the place no longer
+ * shares storage with the container. */
+bool move_walk_put_back_ends(const MoveWalk *walk, const ASTNode *store, const MovedPath *mark);
+void move_walk_put_back(MoveWalk *walk, MoveState *state, const ASTNode *store, uint32_t binding);
 /* The storage `path` names changes in place: every other side of a copy
  * that shares it, directly or through other copies, is refused at its next
  * use. */
@@ -157,14 +201,30 @@ void move_walk_copy_inout_changed(MoveWalk *walk, MoveState *state, const ASTNod
     size_t formal);
 /* Two parts of the value `value` builds name one storage: the earlier one
  * is refused and copied where the value takes it. */
-void move_walk_copy_parts_distinct(MoveWalk *walk, const MoveState *state, ASTNode *value);
+void move_walk_copy_parts_distinct(MoveWalk *walk, MoveState *state, ASTNode *value);
 /* True the first time `node` is reported: loops are walked twice. */
+bool move_walk_reported(const MoveWalk *walk, const ASTNode *node);
 bool move_walk_reported_once(MoveWalk *walk, const ASTNode *node);
+/* The value at `fields` of `binding` is replaced: what its copy rows joined
+ * still share the old storage, and are joined directly. Call it before
+ * those rows end. */
+void move_walk_copy_join_past(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields);
+/* The holder of an assigned value until the value it replaces has ended: the
+ * two may share storage, as in `b = Bag(b.xs)`. move_walk_copy_hold then
+ * gives its rows to the assigned place. */
+#define MOVE_NEW_VALUE_HOLDER (UINT32_MAX - 1)
+void move_walk_copy_hold(MoveWalk *walk, MoveState *state, uint32_t holder, const char *fields);
+/* Ends every copy row of `binding`; what they joined is not joined past it. */
+void move_walk_copy_forget(MoveState *state, uint32_t binding);
 /* `binding` takes a fresh value: its copies and the rows on it end. */
-void move_walk_copy_rebound(MoveState *state, uint32_t binding);
+void move_walk_copy_rebound(MoveWalk *walk, MoveState *state, uint32_t binding);
 /* At an exit of the routine, an inout formal's path that shares storage
  * with a copy changed since is refused. */
 void move_walk_copy_inout_at_exit(MoveWalk *walk, const MoveState *state, ASTNode *exit);
+/* At an exit that returns `result` (NULL for none), no two of the result
+ * and the inout formals' places share one storage. Ends `state`. */
+void move_walk_copy_places_distinct_at_exit(MoveWalk *walk, MoveState *state, ASTNode *exit,
+    ASTNode *result);
 
 /* Call and indexed-assignment effects are a separate responsibility from
  * control-flow joining, but consume the same per-routine move state. */

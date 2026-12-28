@@ -1,0 +1,101 @@
+// Replacing an element ends what the container shared with values read from
+// it, never what those values share with each other.
+struct Unit { hp: Int; xs: Array<Int>; }
+
+func Grow(inout e: Unit) -> Void
+{
+    ArrayPush(e.xs, 7);
+    ArrayPush(e.xs, 7);
+    ArrayPush(e.xs, 7);
+    ArrayPush(e.xs, 7);
+}
+
+func Rows() -> Array<Unit>
+{
+    return [Unit(9, [1]), Unit(8, [2])];
+}
+
+func ReadTwice() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var t: Unit = rows[0];
+    var u: Unit = rows[0];
+    rows[0] = Unit(1, [5]);
+    Grow(t);
+    return ArrayLength(t.xs) * 100 + ArrayLength(u.xs) * 10 + u.xs[0];
+}
+
+func StoredThenRead() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var y: Unit = Unit(3, [6]);
+    rows[0] = y;
+    var t: Unit = rows[0];
+    rows[0] = Unit(1, [5]);
+    Grow(t);
+    return ArrayLength(t.xs) * 100 + ArrayLength(y.xs) * 10 + y.xs[0];
+}
+
+func FieldPutBack() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var t: Unit = rows[0];
+    let v: Array<Int> = rows[0].xs;
+    rows[0] = Unit(4, v);
+    Grow(t);
+    let w: Unit = rows[0];
+    return ArrayLength(t.xs) * 100 + ArrayLength(w.xs) * 10 + w.xs[0];
+}
+
+func ExchangedThenGrown() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var a: Unit = rows[0];
+    var b: Unit = rows[1];
+    rows[0] = b;
+    rows[1] = a;
+    Grow(a);
+    let w: Unit = rows[0];
+    let z: Unit = rows[1];
+    return ArrayLength(a.xs) * 100 + w.xs[0] * 10 + ArrayLength(z.xs);
+}
+
+func IndexChanged() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var k: Int = 0;
+    var t: Unit = rows[k];
+    k = 1;
+    rows[k] = t;
+    Grow(t);
+    let w: Unit = rows[0];
+    let z: Unit = rows[1];
+    return ArrayLength(w.xs) * 100 + ArrayLength(z.xs) * 10 + ArrayLength(t.xs);
+}
+
+func LastOfALoop() -> Int
+{
+    var rows: Array<Unit> = Rows();
+    var i: Int = 0;
+    var last: Unit = Unit(0, [0]);
+    while i < 2 {
+        var e: Unit = rows[i];
+        Grow(e);
+        rows[i] = e;
+        last = e;
+        i = i + 1;
+    }
+    Grow(last);
+    let w: Unit = rows[1];
+    return ArrayLength(w.xs) * 10 + ArrayLength(last.xs);
+}
+
+func Main() -> Void
+{
+    Log(ReadTwice());
+    Log(StoredThenRead());
+    Log(FieldPutBack());
+    Log(ExchangedThenGrown());
+    Log(IndexChanged());
+    Log(LastOfALoop());
+}

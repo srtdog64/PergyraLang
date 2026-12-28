@@ -1,0 +1,41 @@
+// Two arguments of one call share a field. A callee that reads the field
+// through both receives a copy; one that never reads it through the first
+// needs none.
+struct Graph { rows: Array<Int>; more: Array<Int>; }
+struct Facts { ids: Array<Int>; graph: Graph; }
+
+func Made() -> Facts
+{
+    return Facts([1], Graph([2], [3]));
+}
+
+func Attach(facts: Facts, graph: Graph) -> Facts
+{
+    var next: Graph = graph;
+    ArrayPush(next.rows, 7);
+    return Facts(facts.ids, next);
+}
+
+func Compare(facts: Facts, graph: Graph) -> Facts
+{
+    var next: Graph = graph;
+    next.rows[0] = 9;
+    Log(facts.graph.rows[0]);
+    return Facts(facts.ids, next);
+}
+
+func Seen(facts: Facts) -> Int
+{
+    return ArrayLength(facts.graph.rows) * 100 + facts.graph.rows[0] * 10 + facts.ids[0];
+}
+
+func Main() -> Void
+{
+    var facts: Facts = Made();
+    let attached: Facts = Attach(facts, Graph(facts.graph.rows, facts.graph.more));
+    facts = attached;
+    Log(Seen(facts));
+    let compared: Facts = Compare(facts, Graph(facts.graph.rows, facts.graph.more));
+    facts = compared;
+    Log(Seen(facts));
+}

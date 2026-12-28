@@ -1,5 +1,39 @@
 #include "default_aggregate_call_move_owner_shared.h"
 
+/* An argument no binding names may still read storage a binding holds, as
+ * MapGet(m, k) or Bag(1, xs) does. A callee that keeps, changes or releases
+ * it does so to that binding's storage: the binding is refused at its next
+ * use, and the next analysis copies the argument. */
+static void
+unnamed_argument_moves(MoveWalk *walk, MoveState *state, ASTNode *call,
+                       size_t ordinal)
+{
+    ASTNode *callee = NULL;
+    ASTNode *argument = ast_call_argument(call, ordinal);
+    size_t formal = 0;
+    bool body_call = false, settled = false;
+    SemanticPublishedValue value = semantic_param_publication_value(
+        walk->ctx, argument);
+    if (walk->landing_only || !value.ok || value.meta
+        || !semantic_default_aggregate_value(walk->ctx, value.type)
+        || !semantic_param_publication_body_actual_current(walk->ctx,
+            walk->routine, call, ordinal, &body_call, &callee, &formal)
+        || !body_call
+        || !semantic_default_aggregate_formal_moves_settled(walk->ctx,
+            callee, formal, &settled))
+        return;
+    walk->changing_call = ast_func_param(callee, formal)->mode
+        == PARAM_MODE_DEFAULT ? call : NULL;
+    move_walk_copy_record(walk, state, argument, MOVE_NEW_VALUE_HOLDER, "");
+    move_walk_copy_inside_distinct(walk, state, MOVE_NEW_VALUE_HOLDER, "",
+        call);
+    if (!settled
+        || !semantic_default_aggregate_formal_lends(walk->ctx, callee, formal))
+        move_walk_copy_changed_at(walk, state, argument,
+            MOVE_NEW_VALUE_HOLDER, "", false);
+    move_walk_copy_forget(state, MOVE_NEW_VALUE_HOLDER);
+}
+
 void
 move_walk_apply_call_moves(MoveWalk *walk, MoveState *state, ASTNode *call)
 {
@@ -7,8 +41,10 @@ move_walk_apply_call_moves(MoveWalk *walk, MoveState *state, ASTNode *call)
         ASTNode *arg = ast_call_argument(call, p);
         char fields[512];
         uint32_t binding = 0;
-        if (!move_walk_access_path(arg, &binding, fields, sizeof(fields)))
+        if (!move_walk_access_path(arg, &binding, fields, sizeof(fields))) {
+            unnamed_argument_moves(walk, state, call, p);
             continue;
+        }
         SemanticPublishedValue value = semantic_param_publication_value(
             walk->ctx, arg);
         /* A value of a type parameter may hold storage at every instance,
@@ -69,6 +105,16 @@ move_walk_apply_call_moves(MoveWalk *walk, MoveState *state, ASTNode *call)
                     || prepublication_inout_move
                     || !parameter)))
             continue;
+        walk->changing_call = param->mode == PARAM_MODE_DEFAULT ? call : NULL;
+        /* The callee tells the parts of what it may change or keep apart. */
+        if (!walk->landing_only
+            && (param->mode == PARAM_MODE_MUT_REF
+                ? function_param_flow_array_preservation_failures(
+                    walk->ctx, callee, formal) != 0
+                : semantic_default_aggregate_formal_moves(
+                    walk->ctx, callee, formal)))
+            move_walk_copy_inside_distinct(walk, state, binding, fields,
+                call);
         /* An inout aggregate changes only the fields its summary says it
          * writes.  Preserve sibling fields instead of turning a field-local
          * mutation into a whole-value storage change. */

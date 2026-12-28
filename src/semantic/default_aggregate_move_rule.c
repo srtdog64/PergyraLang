@@ -114,6 +114,20 @@ bool semantic_default_aggregate_formal_moves(SemanticContext *ctx, ASTNode *call
         != PGY_CALL_HANDOFF_ACTION_LEND_FOR_CALL;
 }
 
+/* The same without starting an analysis, for an argument no binding names:
+ * a formal whose class is not settled counts as moving what it receives. */
+bool semantic_default_aggregate_formal_moves_settled(SemanticContext *ctx,
+    ASTNode *callee, size_t formal, bool *settled)
+{
+    unsigned members = 0u;
+    *settled = semantic_default_aggregate_formal_class_settled(
+        ctx, callee, formal, &members);
+    return !*settled || pgy_call_handoff_action_any_use(
+            pgy_call_handoff_kind(members), PGY_CALL_HANDOFF_CONTEXT_SYNC,
+            PGY_CALL_HANDOFF_ELEMENTS_AS_GIVEN)
+        != PGY_CALL_HANDOFF_ACTION_LEND_FOR_CALL;
+}
+
 /* The class of a formal from the outward facet of its summary: the escapes
  * its backing frame publishes. Internal carrier moves contribute CALL to the
  * public access mask, and only the backing frame can distinguish that

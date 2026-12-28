@@ -1,0 +1,18 @@
+struct Box { n: Int; xs: Array<Int>; }
+
+func Fill(inout box: Box, n: Int) -> Array<Int>
+{
+    let xs: Array<Int> = [n, 2];
+    box.xs = xs;
+    return xs;
+}
+
+func Main() -> Void
+{
+    var box: Box = Box(1, [0]);
+    var xs: Array<Int> = [3];
+    xs = Fill(box, 4);
+    xs[0] = 9;
+    Log(box.xs[0]);
+    Log(xs[0]);
+}

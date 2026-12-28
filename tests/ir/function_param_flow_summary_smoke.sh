@@ -389,6 +389,12 @@ landed_clones = {
     # Detaching and retiring an inout aggregate's fields moves the caller's
     # original value; its later-used shallow alias becomes independent.
     "array_field_detach_caller_alias_landed_valid": {"Main": 1},
+    # One field read into two locals that are released apart: each is copied.
+    "array_field_detach_duplicate_alias_own_landed_valid": {"Retire": 2},
+    # An alias of the whole value read after the field was released.
+    "array_field_detach_live_root_alias_own_landed_valid": {"Retire": 1},
+    # Two rows built from one Array: the first row takes a copy of it.
+    "returned_alias_lends_formal_valid": {"Main": 1},
     # One storage in two parts of a value: the earlier part is copied.
     "one_storage_in_two_constructor_parts_returned_landed_valid": {"Make": 1},
     "one_storage_through_alias_in_two_parts_landed_valid": {"Make": 1},
@@ -557,7 +563,7 @@ landing_rounds = {
     "moved_argument_two_branches_landed_valid": 1,
     "moved_argument_chain_batch_landed_valid": 1,
     "by_value_getter_lend_into_own_formal_landed_valid": 1,
-    "returned_alias_lends_formal_valid": 0,
+    "returned_alias_lends_formal_valid": 1,
     "loan_carrier_unchanged_by_call_before_loan_valid": 0,
     "loan_owner_read_by_constructor_valid": 0,
     "loan_read_last_before_owner_changed_valid": 0,
@@ -585,6 +591,8 @@ landing_rounds = {
     "array_kept_by_earlier_call_and_two_formals_landed_valid": 1,
     "array_field_detach_two_own_valid": 0,
     "array_field_detach_caller_alias_landed_valid": 1,
+    "array_field_detach_duplicate_alias_own_landed_valid": 1,
+    "array_field_detach_live_root_alias_own_landed_valid": 1,
     "array_field_detach_later_declared_own_valid": 0,
     "one_storage_in_two_constructor_parts_returned_landed_valid": 1,
     "one_storage_through_alias_in_two_parts_landed_valid": 1,
@@ -929,13 +937,14 @@ release_lifetime_refusals = {
         (*released_refusal, 34, 33), (*released_refusal, 38, 34), (*released_refusal, 39, 26)],
     "loan_kept_by_inout_callee_outside_its_loop_invalid": [
         (*released_refusal, 33, 33), (*released_refusal, 37, 34), (*released_refusal, 38, 26)],
-    "loan_read_in_the_statement_that_moves_its_owner_invalid": [(*released_refusal, 36, 47)],
+    "loan_read_in_the_statement_that_moves_its_owner_invalid": [
+        (*released_refusal, 36, 47), (*released_refusal, 36, 37)],
     # A constructor reads a loan's owner, but a value it builds from the
     # owner's fields shares their storage: changed under the loan, written by
     # a callee or returned, it refuses. An in-place permutation is no constructor.
     "loan_owner_constructor_copy_changed_invalid": [(*released_refusal, 31, 21)],
     "loan_owner_constructor_copy_written_by_callee_invalid": [
-        (*released_refusal, 35, 44), (*released_refusal, 35, 55), (*released_refusal, 35, 67),
+        (*released_refusal, 35, 30), (*released_refusal, 35, 44), (*released_refusal, 35, 55), (*released_refusal, 35, 67),
         (*released_refusal, 36, 51)],
     "loan_owner_constructor_copy_returned_invalid": [
         (*released_refusal, 34, 31), (*released_refusal, 34, 42), (*released_refusal, 34, 54),
@@ -1260,10 +1269,11 @@ paired = (
     ("array_alias_index_read_own_invalid", False),
     ("array_alias_two_hop_own_invalid", False),
     ("array_field_detach_wrong_field_own_invalid", False),
-    ("array_field_detach_duplicate_alias_own_invalid", False),
+    # Each name that shares the detached field's storage gets its own copy.
+    ("array_field_detach_duplicate_alias_own_landed_valid", True),
     ("array_field_detach_partial_branch_own_invalid", False),
     ("array_field_detach_opaque_hold_own_invalid", False),
-    ("array_field_detach_live_root_alias_own_invalid", False),
+    ("array_field_detach_live_root_alias_own_landed_valid", True),
     ("array_field_detach_later_declared_nonrelease_invalid", False),
     ("array_field_detach_two_own_valid", True),
     ("array_field_detach_caller_alias_landed_valid", True),
@@ -2469,7 +2479,6 @@ for name, valid in paired:
             "array_field_detach_wrong_field_own_invalid": (12, 20),
             "array_field_detach_partial_branch_own_invalid": (14, 20),
             "array_field_detach_opaque_hold_own_invalid": (15, 20),
-            "array_field_detach_live_root_alias_own_invalid": (13, 20),
             "array_field_detach_later_declared_nonrelease_invalid": (9, 13),
             "array_alias_then_numeric_cast_invalid": (12, 17),
             "array_string_member_live_root_own_invalid": (13, 17),
@@ -2502,10 +2511,6 @@ for name, valid in paired:
             "array_release_inout_retaining_reader_invalid": {(12, 26), (22, 27)},
             "array_result_owned_retain_before_deepdrop_invalid": {(19, 27)},
             "array_result_owned_named_inout_index_assign_invalid": {(17, 27)},
-            # The earlier extraction is independently cloned when the field is
-            # read again.  The final shallow carrier still lacks a release
-            # boundary and must remain refused at the second own handoff.
-            "array_field_detach_duplicate_alias_own_invalid": {(13, 35)},
             # A move of elements nothing proves owned needs only the
             # descriptor (c7c9c9153); the deep drop of the literal they
             # hold stays refused.
@@ -3135,6 +3140,8 @@ for name, expected in (
     ("array_kept_by_earlier_call_and_two_formals_landed_valid", "4"),
     ("array_field_detach_two_own_valid", "1\n1\n0\n0\n"),
     ("array_field_detach_caller_alias_landed_valid", "1110"),
+    ("array_field_detach_duplicate_alias_own_landed_valid", "2\n"),
+    ("array_field_detach_live_root_alias_own_landed_valid", "2\n"),
     ("array_field_detach_later_declared_own_valid", "2\n0\n"),
     ("one_storage_in_two_constructor_parts_returned_landed_valid", "211"),
     ("one_storage_through_alias_in_two_parts_landed_valid", "211"),

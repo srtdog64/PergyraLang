@@ -1,0 +1,65 @@
+// Every element of a container holds storage of its own.
+func Put(inout all: Array<Array<Int>>, xs: Array<Int>) -> Void
+{
+    ArrayPush(all, xs);
+    ArrayPush(all, xs);
+}
+
+func PushedTwice() -> Int
+{
+    var all: Array<Array<Int>> = [];
+    Put(all, [1]);
+    all[0][0] = 9;
+    return all[1][0];
+}
+
+func ElementStoredInAnother() -> Int
+{
+    var all: Array<Array<Int>> = [[1], [2]];
+    all[0] = all[1];
+    all[0][0] = 9;
+    return all[1][0];
+}
+
+func PushedInALoop() -> Int
+{
+    var all: Array<Array<Int>> = [];
+    let xs: Array<Int> = [3];
+    var i: Int = 0;
+    while i < 2 {
+        ArrayPush(all, xs);
+        i = i + 1;
+    }
+    all[0][0] = 9;
+    return all[1][0];
+}
+
+func CopiedByWalk() -> Int
+{
+    var rows: Array<Array<Int>> = [[4], [5]];
+    var copied: Array<Array<Int>> = [];
+    for row in rows {
+        ArrayPush(copied, row);
+    }
+    copied[0][0] = 9;
+    return rows[0][0] * 10 + copied[1][0];
+}
+
+func OneElementPushedTwice() -> Int
+{
+    var rows: Array<Array<Int>> = [[6], [2]];
+    var copied: Array<Array<Int>> = [];
+    ArrayPush(copied, rows[0]);
+    ArrayPush(copied, rows[0]);
+    copied[0][0] = 9;
+    return copied[1][0] * 10 + rows[0][0];
+}
+
+func Main() -> Void
+{
+    Log(PushedTwice());
+    Log(ElementStoredInAnother());
+    Log(PushedInALoop());
+    Log(CopiedByWalk());
+    Log(OneElementPushedTwice());
+}

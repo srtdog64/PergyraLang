@@ -110,6 +110,11 @@ call_argument_changes_assignment_backing(MoveWalk *walk,
         || semantic_classify_ownership_type(argument.type, walk->ctx)
             == OWNERSHIP_TYPE_COPY_ONLY)
         return false;
+    /* A struct constructor reads its arguments into the value it makes. */
+    if (semantic_param_publication_nominal_result_complete(walk->ctx, call)
+        && semantic_classify_ownership_type(argument.type, walk->ctx)
+            != OWNERSHIP_TYPE_MOVE_ONLY)
+        return false;
     uint32_t kind = 0;
     if (ast_call_semantic_callee_builtin_kind(call, &kind)
         && kind == BUILTIN_CLONE)
