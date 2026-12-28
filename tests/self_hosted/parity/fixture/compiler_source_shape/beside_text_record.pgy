@@ -1,5 +1,4 @@
 // prints ab|ab|2
-// leaves 8/4
 struct Name {
     let first: String;
     let last: String;

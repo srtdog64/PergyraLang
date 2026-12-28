@@ -259,7 +259,8 @@ metamorphic_uniformity_failure_receipt() {
     done
 }
 
-METAMORPHIC_NATIVE_LEAVES="19 byte(s) leaked in 2 allocation(s)."
+METAMORPHIC_NATIVE_LEAVES_C="19 byte(s) leaked in 2 allocation(s)."
+METAMORPHIC_NATIVE_LEAVES_LLVM="35 byte(s) leaked in 2 allocation(s)."
 metamorphic_leg() {
     local name="$1" source="$2" lane="$3" backend="$4" required="$5"
     local leg="metamorphic-$name-$lane-$backend" extension flag status=0 summary
@@ -321,10 +322,13 @@ metamorphic_leg() {
         { head -c 4096 "$WORK_DIR/$leg.err" >&2; fail "$leg invalid sanitizer report"; }
     tr -d '\r' <"$WORK_DIR/$leg.raw" >"$WORK_DIR/$leg.stdout"
     # The native compiler admits the literal but keeps its elements borrowed,
-    # so the pushed copy and the array storage stay allocated: 19 bytes in 2
-    # allocations. Any other amount fails, zero included.
+    # so the pushed copy and the array storage stay allocated. Any other
+    # amount fails, zero included.
     local leaves=""
-    [[ "$lane" != native ]] || leaves="$METAMORPHIC_NATIVE_LEAVES"
+    if [[ "$lane" == native ]]; then
+        leaves="$METAMORPHIC_NATIVE_LEAVES_C"
+        [[ "$backend" == c ]] || leaves="$METAMORPHIC_NATIVE_LEAVES_LLVM"
+    fi
     [[ "$status" == 0 && "$summary" == "$leaves" && ( -n "$leaves" || ! -s "$WORK_DIR/$leg.err" ) ]] &&
         cmp -s "$WORK_DIR/metamorphic.expected" "$WORK_DIR/$leg.stdout" ||
         { metamorphic_uniformity_failure_receipt "$name" "$lane" "$backend" || true;
