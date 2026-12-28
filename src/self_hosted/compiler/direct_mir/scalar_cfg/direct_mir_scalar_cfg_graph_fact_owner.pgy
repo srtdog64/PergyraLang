@@ -10,51 +10,11 @@ import "direct_mir_scalar_cfg_hash_owner.pgy";
 import "direct_mir_scalar_cfg_current_backing_fact_owner.pgy";
 import "direct_mir_scalar_cfg_program_extension_fact_owner.pgy";
 import "direct_mir_scalar_cfg_routine_partition_fact_owner.pgy";
+import "direct_mir_scalar_cfg_derived_lifetime_fact_owner.pgy";
 import "direct_mir_scalar_cfg_op_code_owner.pgy";
 import "direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_string_result_provenance_fact_owner.pgy";
 
-// Backend-private state derived from this admitted GraphPlan.
-struct DirectMirOwnedMemberModePlan {
-    let plan_digest: Int;
-    let parameters: Array<Bool>;
-    let initial_local_modes: Array<Int>;
-}
-
-func DirectMirOwnedMemberModePlanEmpty() -> DirectMirOwnedMemberModePlan {
-    return DirectMirOwnedMemberModePlan(0, [], []);
-}
-
-struct DirectMirFreshEnumBorrowReceipt {
-    let plan_digest: Int; let caller: Int;
-    let graph: Int; let call_node: Int;
-    let target_formal: Int; let constructor: Int;
-    let enum_row: Int;
-    let variant_ordinal: Int;
-    let payload: Int;
-}
-
-struct DirectMirFreshEnumBorrowPlan {
-    let plan_digest: Int;
-    let receipt_digest: Int;
-    let rows: Array<DirectMirFreshEnumBorrowReceipt>;
-}
-func DirectMirFreshEnumBorrowPlanEmpty() -> DirectMirFreshEnumBorrowPlan {
-    return DirectMirFreshEnumBorrowPlan(0, 0, []);
-}
-// A value `operand` gives that `consumer` reads and then releases; `text` is
-// the release for the target being emitted.
-struct DirectMirOwnedOperandRetirement {
-    let consumer: Int; let operand: Int;
-    let recipe: Int; let text: String;
-}
-struct DirectMirOwnedOperandRetirementPlan {
-    let plan_digest: Int;
-    let rows: Array<DirectMirOwnedOperandRetirement>;
-}
-func DirectMirOwnedOperandRetirementPlanEmpty() -> DirectMirOwnedOperandRetirementPlan {
-    return DirectMirOwnedOperandRetirementPlan(0, []);
-}
 struct DirectMirScalarCfgGraphPlan {
     let valid: Bool;
     let schema: String;

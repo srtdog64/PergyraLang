@@ -3574,6 +3574,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   a derived plan payload, not a second plan or backend reader.
 - `src/self_hosted/compiler/direct_mir/direct_mir_llvm_text_format_owner.pgy` -- shared
   LLVM line-format byte encoding used by scalar and CFG text emitters.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_derived_lifetime_fact_owner.pgy` --
+  schemas of the lifetime rows a backend derives from an admitted GraphPlan
+  (member modes, fresh enum borrows, operand retirements), each with the
+  digest it was derived from.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy` --
   immutable target-neutral scalar CFG graph facts carrying local storage,
   ValueIds/LocalRefs, blocks, conditions, operations, predecessor-bound phi
@@ -5039,6 +5043,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/driver/driver_source_map_copy_canonical_owner.pgy` --
   Joins the current source map loan witness to the typed canonical graph and
   existing terminal direct C plan, without allowing legacy fallback.
+- `src/self_hosted/compiler/driver/driver_rung2_unrepresented_program_owner.pgy` --
+  which programs hold a channel local or run parallel tasks. The MIR to AST
+  round trip has no form for them, so they take the general MIR route.
 - `src/self_hosted/compiler/driver/driver_rung2_scalar_c_substitution_owner.pgy` --
   terminal C substitution claim owner for direct scalar GraphPlan programs.
   Any admitted collection-ownership row forces this owner to either emit from

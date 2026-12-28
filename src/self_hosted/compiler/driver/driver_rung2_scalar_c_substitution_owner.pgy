@@ -9,32 +9,8 @@ import "../direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy"
 import "driver_pipeline_owner.pgy";
 import "driver_rung2_legacy_mir_c_diagnostic_owner.pgy";
 import "driver_rung2_intent_consumer_owner.pgy";
-import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
+import "driver_rung2_unrepresented_program_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
-
-func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
-    // The type's text comes first, so other programs build no routine facts.
-    if !StringContains(admitted.routines.source_json, "Channel<") { return false; }
-    var row: Int = 0;
-    while row < MirProgramRoutineIndexCount(admitted.routines) {
-        let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(admitted.routines, row);
-        var at: Int = 0;
-        while at < ArrayLength(index.source_local_types) {
-            if CollectionChannelRuntimeTypeReady(index.source_local_types[at]) { return true; }
-            at = at + 1;
-        }
-        row = row + 1;
-    }
-    return false;
-}
-
-// Whether the program runs the arms of a `parallel` block or the body of a
-// join, which have no form in the round trip either.
-func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
-    return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"") ||
-        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Each\"") ||
-        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_First\"");
-}
 
 func DriverRung2ScalarCSubstitutionEmitClaimed(
     ref admitted: MirMachineLayerAdmittedJsonInput, target: CompilerTargetProjectionFact
