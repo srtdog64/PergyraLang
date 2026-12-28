@@ -1,0 +1,11 @@
+// prints 7|19
+class Box {
+    let value: Int;
+    func Value(self) -> Int { return self.value; }
+    func Sum(self, other: Int) -> Int { return self.value + other; }
+}
+func Main() -> Void {
+    let box: Box = Box(7);
+    Log(Box_Value(box));
+    Log(Box_Sum(box, 5) + box.Value());
+}

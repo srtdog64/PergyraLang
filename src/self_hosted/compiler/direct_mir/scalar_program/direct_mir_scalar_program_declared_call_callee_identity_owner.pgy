@@ -1,6 +1,7 @@
 // Declared-call admission sealed by carried callee and target SyntaxNodeIds.
 
 import "direct_mir_scalar_program_call_callee_identity_owner.pgy";
+import "direct_mir_scalar_program_callable_inventory_owner.pgy";
 
 func DirectMirScalarProgramDeclaredCallCalleeIdentityReady(
     ref sequence: MirExpressionGraphSequence, node: Int
@@ -20,4 +21,11 @@ func DirectMirScalarProgramDeclaredCallCalleeIdentityReady(
         sequence.arena.identities.binding_ordinals[callee] == -1 &&
         sequence.arena.identities.binding_syntax_ids[callee] ==
             sequence.arena.identities.call_target_syntax_ids[node];
+}
+
+// A call spells a function by its source name, or a method by the name of the
+// function it is: `Box_Value(box)`. The syntax id has already selected it.
+func DirectMirScalarProgramCallableSpelled(
+    ref inventory: DirectMirScalarCfgProgramCallableInventory, ordinal: Int, name: String) -> Bool {
+    return name == inventory.source_names[ordinal - 1] || name == inventory.names[ordinal - 1];
 }

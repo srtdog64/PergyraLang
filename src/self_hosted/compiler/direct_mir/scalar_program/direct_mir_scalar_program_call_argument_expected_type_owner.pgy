@@ -80,7 +80,7 @@ func DirectMirScalarProgramDirectCallArgumentExpectedType(ref sequence:
                 DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, left);
             if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(
                     callables, callable_ordinal) ||
-                sequence.arena.call_target_names[left] != callables.source_names[callable_ordinal - 1] {
+                !DirectMirScalarProgramCallableSpelled(callables, callable_ordinal, sequence.arena.call_target_names[left]) {
                 return "";
             }
             return DirectMirScalarCfgProgramCallableParameterTypeAtOrdinal(

@@ -58,8 +58,9 @@ func SemanticAstFunctionOwnerFactFromArena(ref arena: AstArena, function_node_id
     var remaining: Int = TypedAstArenaNodeCount(arena);
     while IsSome(parent) && remaining > 0 {
         let parent_id: Int = UnwrapOption(parent);
-        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindNominalDeclTag()
-        ) || TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
+        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindNominalDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindEnumDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
             let name: Option<String> = TypedAstArenaAtomText(arena, parent_id);
             // A role body's self is the role's `for` target (docs/206 section 1).
             var receiver: Option<String> = name;

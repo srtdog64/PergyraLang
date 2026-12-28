@@ -1,0 +1,5 @@
+// prints 1
+enum Light { Red, Green
+    func Next(self) -> Int { return 1; }
+}
+func Main() -> Void { Log(Light_Next(Red)); }
