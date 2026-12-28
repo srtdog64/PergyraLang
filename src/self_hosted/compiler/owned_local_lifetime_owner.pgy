@@ -34,6 +34,7 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup
 import "owned_record_storage_sharing_owner.pgy";
 import "owned_record_member_growth_owner.pgy";
 import "owned_primitive_member_mutation_owner.pgy";
+import "mir_compound_assignment_readiness_owner.pgy";
 import "owned_collection_field_lifetime_owner.pgy";
 import "owned_stale_storage_access_owner.pgy";
 import "owned_moved_field_exit_owner.pgy";
@@ -133,9 +134,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                 DirectMirOwnedFormalRebindRequire(plan, result_parameter_ordinals, preserving, operation, local_row);
                 if definitions[local_row] == -1 && operation_kind == DirectMirScalarCfgOpExpressionDefinition() {
                     definitions[local_row] = operation;
-                } else if operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
+                } else if !(definitions[local_row] >= 0 &&
+                    MirCompoundAssignmentPreservesPlainArrayBinding(plan, operation, local_row)) &&
+                    (operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
                     !SemanticAstCollectionAggregateStorageFreeScalarField(
-                        plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) {
+                        plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]])) {
                     sibling_borrow = operation_kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() && graph >= 0 &&
                         DirectMirOwnedMemberBorrowWithheld(plan, operation, local_row, definitions[local_row], release);
                     if !sibling_borrow { definitions[local_row] = -2; }

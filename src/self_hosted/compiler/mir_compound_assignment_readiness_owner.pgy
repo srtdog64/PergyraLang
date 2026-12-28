@@ -1,5 +1,6 @@
 import "mir_compound_assignment_admission_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
 func MirCompoundAssignmentReady(ref plan: DirectMirScalarCfgGraphPlan,
     operation: Int, routine: Int) -> Bool {
@@ -51,4 +52,38 @@ func MirCompoundAssignmentIndexedElement(ref plan: DirectMirScalarCfgGraphPlan, 
     let root: Int = plan.program.expressions.graph_roots[row];
     if !MirCompoundAssignmentIndexedKind(plan.program.expressions.node_kinds[root]) { return ""; }
     return plan.program.expressions.node_types[root];
+}
+
+// A scalar element update changes the SSA value version, not its backing
+// generation. Only a direct local integer array with effect-free index and
+// RHS may retain its already established storage birth.
+func MirCompoundAssignmentPreservesPlainArrayBinding(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, local_row: Int
+) -> Bool {
+    if operation < 0 || operation >= ArrayLength(plan.operation_kinds) ||
+        local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]) < 1 ||
+        plan.local_types[local_row] != CompilerAbiLayoutArrayIntTypeName() ||
+        plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() { return false; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+    if routine < 0 || DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[local_row],
+            plan.routines.source_syntax_ids[routine]) >= 0 ||
+        !MirCompoundAssignmentReady(plan, operation, routine) { return false; }
+    let result: Int = plan.operation_result_values[operation];
+    if result < 0 || result >= ArrayLength(plan.value_local_rows) ||
+        plan.value_local_rows[result] != local_row ||
+        plan.value_types[result] != plan.local_types[local_row] { return false; }
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    let root: Int = plan.program.expressions.graph_roots[target];
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprArrayIntIndex() { return false; }
+    let receiver: Int = plan.program.expressions.node_lefts[root];
+    let index: Int = plan.program.expressions.node_rights[root];
+    if receiver != MirCompoundAssignmentPlaceRoot(plan.program.expressions, target) ||
+        plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_local_rows[receiver] != local_row ||
+        plan.program.expressions.node_types[receiver] != plan.local_types[local_row] { return false; }
+    let rhs: Int = plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]];
+    return DirectMirScalarProgramExpressionNoEffectNoFail(plan.program.expressions, index, 0) &&
+        DirectMirScalarProgramExpressionNoEffectNoFail(plan.program.expressions, rhs, 0);
 }

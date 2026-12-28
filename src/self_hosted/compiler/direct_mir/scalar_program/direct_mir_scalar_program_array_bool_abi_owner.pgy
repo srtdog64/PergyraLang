@@ -78,12 +78,8 @@ func DirectMirScalarProgramArrayBoolAbiFactReady(
     let layout: DirectMirArrayStorageLayoutContract =
         DirectMirArrayStorageLayoutContractFact();
     if fact.layout_id <= 0 ||
-        !DirectMirArrayStorageLayoutContractReady(layout) ||
-        fact.size != layout.size || fact.align != layout.align ||
-        fact.data_offset != layout.data_offset ||
-        fact.length_offset != layout.length_offset ||
-        fact.capacity_offset != layout.capacity_offset ||
-        fact.allocator_offset != layout.allocator_offset { return false; }
+        !DirectMirArrayStorageLayoutReceiptReady(layout, fact.size, fact.align,
+            fact.data_offset, fact.length_offset, fact.capacity_offset, fact.allocator_offset) { return false; }
     var row: Int = 0;
     while row < count {
         if fact.value_result_routine_ordinals[row] <= 0 ||

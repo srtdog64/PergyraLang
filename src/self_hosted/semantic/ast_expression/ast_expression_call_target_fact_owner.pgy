@@ -21,6 +21,8 @@ struct SemanticExpressionCallTargetFact {
     kind: Int;
     name: String;
     parameter_offset: Int;
+    // Only the direct lookup whose input is exactly the returned canonical name.
+    exact_direct_table_row: Int;
 }
 
 // Before identity sealing, a constructor already has a result row. Its
@@ -100,7 +102,7 @@ func SemanticExpressionGraphResolvedCallTarget(
 ) -> SemanticExpressionCallTargetFact {
     if ArrayLength(function_names.names) != ArrayLength(function_returns) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     }
     // A spine view forms only from a call or a call argument row; any other
@@ -109,7 +111,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     if !IsSome(root_kind) || (UnwrapOption(root_kind) != AstExpressionNodeCall() &&
         UnwrapOption(root_kind) != AstExpressionNodeCallArgument()) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     }
     let call: SemanticCallSpineHead = SemanticCallSpineHeadFromGraph(
@@ -117,7 +119,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     );
     if !call.ok {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     }
     let callee_kind: Option<Int> = SemanticExpressionGraphNodeKind(
@@ -125,7 +127,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     );
     if !IsSome(callee_kind) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     }
     if UnwrapOption(callee_kind) == AstExpressionNodeLeaf() {
@@ -134,7 +136,7 @@ func SemanticExpressionGraphResolvedCallTarget(
         );
         if !IsSome(callee_text) {
             return SemanticExpressionCallTargetFact(
-                false, SemanticCallTargetNone(), "", 0
+                false, SemanticCallTargetNone(), "", 0, -1
             );
         }
         let callee_name: String = UnwrapOption(callee_text);
@@ -144,12 +146,12 @@ func SemanticExpressionGraphResolvedCallTarget(
             );
         if local_callable.ok {
             return SemanticExpressionCallTargetFact(
-                true, SemanticCallTargetDirect(), Concat("", callee_name), 0
+                true, SemanticCallTargetDirect(), Concat("", callee_name), 0, -1
             );
         }
         // A lexical value owns the spelling even when it cannot be called.
         if EnvRowForName(names, callee_name) >= 0 {
-            return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0);
+            return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0, -1);
         }
         let direct: Option<Int> = SemanticCallableIndexInTable(
             function_names, callee_name
@@ -162,23 +164,26 @@ func SemanticExpressionGraphResolvedCallTarget(
             if protocol.applies {
                 return SemanticExpressionCallTargetFact(
                     true, SemanticCallTargetDirect(),
-                    Concat("", protocol.name), 0
+                    Concat("", protocol.name), 0, -1
                 );
             }
             return SemanticExpressionCallTargetFact(
-                false, SemanticCallTargetNone(), "", 0
+                false, SemanticCallTargetNone(), "", 0, -1
             );
         }
+        let direct_row: Int = UnwrapOption(direct);
+        var exact_direct_row: Int = -1;
+        if function_names.names[direct_row] == callee_name { exact_direct_row = direct_row; }
         return SemanticExpressionCallTargetFact(
             true, SemanticCallTargetDirect(),
-            Concat("", function_names.names[UnwrapOption(direct)]), 0
+            Concat("", function_names.names[direct_row]), 0, exact_direct_row
         );
     }
     let member: SemanticMemberAccessView =
         SemanticMemberAccessViewFromGraph(graph, call.callee_node);
     if !member.ok {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     }
     let qualified_name: Option<String> = SemanticExpressionGraphNodeText(
@@ -186,7 +191,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     );
     if !IsSome(qualified_name) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNamespace(), "", 0
+            false, SemanticCallTargetNamespace(), "", 0, -1
         );
     }
     let namespace_target: Option<Int> = SemanticCallableIndexInTable(
@@ -195,7 +200,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     if IsSome(namespace_target) && !SemanticExpressionGraphSelfMember(graph, call.callee_node) {
         return SemanticExpressionCallTargetFact(
             true, SemanticCallTargetNamespace(),
-            Concat("", function_names.names[UnwrapOption(namespace_target)]), 0
+            Concat("", function_names.names[UnwrapOption(namespace_target)]), 0, -1
         );
     }
     let member_name: Option<String> = SemanticExpressionGraphNodeText(
@@ -203,7 +208,7 @@ func SemanticExpressionGraphResolvedCallTarget(
     );
     if !IsSome(member_name) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetMember(), "", 1
+            false, SemanticCallTargetMember(), "", 1, -1
         );
     }
     let carried_kind: Option<Int> = SemanticExpressionGraphCallTargetKind(
@@ -225,7 +230,7 @@ func SemanticExpressionGraphResolvedCallTarget(
         ) {
         return SemanticExpressionCallTargetFact(
             true, SemanticCallTargetMember(),
-            Concat("", UnwrapOption(carried_name)), 1
+            Concat("", UnwrapOption(carried_name)), 1, -1
         );
     }
     let receiver_type: Option<String> =
@@ -235,7 +240,7 @@ func SemanticExpressionGraphResolvedCallTarget(
         );
     if !IsSome(receiver_type) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetMember(), "", 1
+            false, SemanticCallTargetMember(), "", 1, -1
         );
     }
     let receiver_type_fact: SemanticCanonicalTypeNameFact =
@@ -249,12 +254,12 @@ func SemanticExpressionGraphResolvedCallTarget(
     );
     if !IsSome(method) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetMember(), "", 1
+            false, SemanticCallTargetMember(), "", 1, -1
         );
     }
     return SemanticExpressionCallTargetFact(
         true, SemanticCallTargetMember(),
-        Concat("", function_names.names[UnwrapOption(method)]), 1
+        Concat("", function_names.names[UnwrapOption(method)]), 1, -1
     );
 }
 

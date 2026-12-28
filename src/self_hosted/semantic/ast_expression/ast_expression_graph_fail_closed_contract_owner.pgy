@@ -40,7 +40,8 @@ func SemanticAstExpressionGraphTypeFailClosedContractReady() -> Bool {
         StringIndexOf(
             verdict.diagnostic_message,
             "- owner: expression_graph_type"
-        ) >= 0;
+        ) >= 0 && SemanticAstExpressionExactDirectSignatureContractReady(
+            analysis.constructors, analysis.signatures);
 }
 
 func SemanticAstExpressionGraphNominalCallComparisonContractReady() -> Bool {
@@ -171,4 +172,67 @@ func SemanticAstExpressionGraphPayloadEnumTagComparisonContractReady() -> Bool {
         );
     return valid.ok && valid.inferred_type_name == "Bool" &&
         inverse.ok && inverse.inferred_type_name == "Bool" && !invalid.ok;
+}
+
+func SemanticAstExpressionExactDirectSignatureCase(
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    expression: String,
+    table_names: Array<String>, table_returns: Array<String>, table_params: Array<String>,
+    names: Array<String>, types: Array<String>,
+    target_ok: Bool, found: Bool, exact_row: Int, expected_signature: String
+) -> Bool {
+    let cursor: Array<Int> = [0];
+    let fact: ParserExpressionFact = ParseExprFact(
+        expression, StringLength(expression), 0, cursor);
+    if !fact.ok || cursor[0] != StringLength(expression) { return false; }
+    let graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFactsFromAstRows(
+        AstExpressionGraphRows(true, [TypedAstKindLogStmtTag()], [AstExpressionLaneAtom()],
+            [fact.root], fact.arena), [0], 1);
+    let table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(table_names);
+    let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
+    if !graph.ok { return false; }
+    let resolved: SemanticExpressionGraphResolvedCallArgumentFacts =
+        SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
+            graph, fact.root, constructors, signatures, names, types,
+            table, table_returns, table_params, no_enum_values);
+    var expected_count: Int = 0;
+    if found { expected_count = 1; }
+    return resolved.target.ok == target_ok && resolved.signature_found == found &&
+        resolved.target.exact_direct_table_row == exact_row &&
+        resolved.signature == expected_signature && resolved.signature_count == expected_count;
+}
+
+func SemanticAstExpressionExactDirectSignatureContractReady(
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts
+) -> Bool {
+    // An exact source name wins over a same-suffix name, without a second selection.
+    if !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "ExactProbe(1)", ["Other_ExactProbe", "ExactProbe"], ["Int", "Int"], ["String", "Int"],
+        [], [], true, true, 1, "Int") { return false; }
+    // A lexical callable owns the spelling, and a noncallable lexical binding refuses.
+    if !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "ExactProbe(1)", ["ExactProbe"], ["Int"], ["Int"],
+        ["ExactProbe"], ["func(Long) -> Int"], true, true, -1, "Long") ||
+        !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "ExactProbe(1)", ["ExactProbe"], ["Int"], ["Int"],
+        ["ExactProbe"], ["Int"], false, false, -1, "") { return false; }
+    // Suffix and namespace resolution retain their distinct original signature paths.
+    if !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "AliasProbe(1)", ["Owner_AliasProbe"], ["Int"], ["Long"],
+        [], [], true, true, -1, "Long") ||
+        !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "Owner.AliasProbe(1)", ["Owner_AliasProbe"], ["Int"], ["Long"],
+        [], [], true, true, -1, "Long") { return false; }
+    // Exact/suffix ambiguity and an invalid canonical source name cannot acquire a row.
+    return SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "ExactProbe(1)", ["ExactProbe", "ExactProbe"], ["Int", "Int"], ["Int", "Long"],
+        [], [], false, false, -1, "") &&
+        SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "AliasProbe(1)", ["A_AliasProbe", "B_AliasProbe"], ["Int", "Int"], ["Int", "Long"],
+        [], [], false, false, -1, "") &&
+        SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
+        "AliasProbe(1)", ["Bad!_AliasProbe"], ["Int"], ["Long"],
+        [], [], true, false, -1, "");
 }

@@ -16,7 +16,7 @@ func SemanticExpressionBuiltinMemberCallTargetExpected(
         SemanticMemberAccessViewFromGraph(graph, callee_node);
     if !IsSome(builtin) || !member.ok {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetMember(), "", 1);
+            false, SemanticCallTargetMember(), "", 1, -1);
     }
     let source_member_name: Option<String> =
         SemanticExpressionGraphNodeText(graph, member.member_node);
@@ -26,10 +26,10 @@ func SemanticExpressionBuiltinMemberCallTargetExpected(
         !SemanticBuiltinMemberCallableMatches(
             "Array_Slice", UnwrapOption(source_member_name)) {
         return SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetMember(), "", 1);
+            false, SemanticCallTargetMember(), "", 1, -1);
     }
     return SemanticExpressionCallTargetFact(
-        true, SemanticCallTargetMember(), "Array_Slice", 1
+        true, SemanticCallTargetMember(), "Array_Slice", 1, -1
     );
 }
 

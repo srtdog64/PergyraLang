@@ -348,7 +348,36 @@ for source in "${ZERO_EXIT[@]}"; do check "$source" zero; done
 [[ "$(run_leg "$WORK_REL/wrong_default.pgy" default-c zero --backend=c)" == refused ]] ||
     fail "unsupported shared initializer became a zero field"
 grep -Fq 'shared field initializer is missing or unsupported: Count.current' "$WORK_DIR/wrong_default-default-c.compile.log" ||
-    fail "unsupported shared initializer lost its field identity"
+    { wrong_default_log="$WORK_DIR/wrong_default-default-c.compile.log"
+      printf '%s\n' "[$LABEL] synthetic wrong_default compiler diagnostic: bytes, SHA256, fixed markers/coordinates" >&2
+      wc -c <"$wrong_default_log" >&2 || true
+      sha256sum <"$wrong_default_log" >&2 || true
+      python3 - "$wrong_default_log" >&2 <<'SHARED_INITIALIZER_DIAGNOSTIC' || true
+import re
+import sys
+
+MARKERS = re.compile(
+    rb"CODEGEN ERROR: direct MIR scalar CFG program (?:expression admission is invalid|routine admission stage is invalid)"
+    rb"|CODEGEN ERROR: direct MIR scalar CFG verified plan identity is invalid"
+    rb"|(?<![^ \t\r\n,;(\[])(?:stage=cell-operand|source=AST_CALL)(?=[ \t\r\n,;)\]]|$)|(?<![^ \t\r\n,;(\[\x22])PGY_SEM_UNDEFINED_SYMBOL(?=[ \t\r\n,;)\]\x22]|$)"
+    rb"|\[ERROR\](?: [0-9]{1,10}:[0-9]{1,10}(?=[ \t\r\n,;)\]]|$))?"
+    rb"|(?<![^ \t\r\n,;(\[])(?:node|row|program_readiness)=[0-9]{1,10}(?=[ \t\r\n,;)\]]|$)"
+)
+
+def markers(raw):
+    prefix = raw[:8192]
+    complete = prefix[:prefix.rfind(b"\n") + 1]
+    return [match.group().decode("ascii") for match in MARKERS.finditer(complete)]
+
+if __name__ == "__main__":
+    try:
+        with open(sys.argv[1], "rb") as stream:
+            for marker in markers(stream.read(8192)):
+                print(marker)
+    except OSError:
+        print("bounded diagnostic unavailable")
+SHARED_INITIALIZER_DIAGNOSTIC
+      fail "unsupported shared initializer lost its field identity"; }
 for source in "${MUST_EQUAL[@]}"; do check "$source" 1; done
 for source in "${EQUAL_OR_REFUSED[@]}"; do check "$source" 0; done
 echo "[$LABEL] PASS: ${#ZERO_EXIT[@]} require exit zero, ${#MUST_EQUAL[@]} equal on both default routes, ${#EQUAL_OR_REFUSED[@]} equal or refused"

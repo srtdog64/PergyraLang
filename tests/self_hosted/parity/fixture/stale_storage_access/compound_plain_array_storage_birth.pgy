@@ -1,0 +1,12 @@
+// prints 7|2
+func Main() -> Void {
+    var values: Array<Int> = [1, 2];
+    let index: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        values[index + 0] += i + 1;
+        i = i + 1;
+    }
+    Log(values[0]);
+    Log(values[1]);
+}

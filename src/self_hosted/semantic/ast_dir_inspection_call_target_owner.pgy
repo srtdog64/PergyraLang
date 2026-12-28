@@ -17,7 +17,7 @@ func SemanticAstResolveIntentInspectionMemberTarget(
 ) -> SemanticExpressionCallTargetFact {
     let intent_node: Option<Int> = SemanticAstExpressionIntentNodeAt(
         analysis.expression_surfaces, analysis.intent_signatures, surface_index);
-    if !IsSome(intent_node) { return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0); }
+    if !IsSome(intent_node) { return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0, -1); }
     var names: Array<String> = [];
     var types: Array<String> = [];
     var modes: Array<String> = [];
@@ -27,7 +27,7 @@ func SemanticAstResolveIntentInspectionMemberTarget(
             artifact, analysis.signatures, analysis.intent_signatures,
             analysis.intent_transitions, UnwrapOption(intent_node), node_id,
             names, types, modes, no_enum_values) {
-        return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0);
+        return SemanticExpressionCallTargetFact(false, SemanticCallTargetNone(), "", 0, -1);
     }
     return SemanticExpressionGraphResolvedCallTarget(
         analysis.expression_surfaces.expression_graph, call_node,

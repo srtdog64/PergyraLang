@@ -318,7 +318,7 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
     );
     let empty_target: SemanticExpressionCallTargetFact =
         SemanticExpressionCallTargetFact(
-            false, SemanticCallTargetNone(), "", 0
+            false, SemanticCallTargetNone(), "", 0, -1
         );
     let empty_starts: Array<Int> = [];
     let empty_lengths: Array<Int> = [];
@@ -350,9 +350,13 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
             local_callable
         );
     } else {
-        let target: Option<Int> = SemanticCallableIndexInTable(
-            function_names, target_fact.name
-        );
+        // This exact-key result was selected from this same table by the call target owner.
+        var target: Option<Int> = None;
+        if target_fact.exact_direct_table_row >= 0 {
+            target = Some(target_fact.exact_direct_table_row);
+        } else {
+            target = SemanticCallableIndexInTable(function_names, target_fact.name);
+        }
         if !IsSome(target) {
             return SemanticExpressionGraphResolvedCallArgumentFacts(
                 call, target_fact, false, "", empty_ranges, 0
@@ -400,7 +404,7 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
     let resolved_target: SemanticExpressionCallTargetFact =
         SemanticExpressionCallTargetFact(
             target_fact.ok, target_fact.kind, target_fact.name,
-            UnwrapOption(source_offset)
+            UnwrapOption(source_offset), target_fact.exact_direct_table_row
         );
     return SemanticExpressionGraphResolvedCallArgumentFacts(
         call, resolved_target, true, signature, signature_facts,

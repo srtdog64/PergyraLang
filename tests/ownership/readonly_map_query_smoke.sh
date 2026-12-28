@@ -10,7 +10,7 @@ PYTHON_BIN="${PYTHON_BIN:-python}"
 cd "$ROOT_DIR"
 WORK="$(mktemp -d .tmp/readonly-map-query.XXXXXX)"
 "$PYTHON_BIN" - "$ROOT_DIR" "$PGY" "$READONLY_MAP_FACT_UNIT" "$WORK" <<'PY'
-import hashlib, json, pathlib, subprocess, sys, time
+import hashlib, json, pathlib, re, subprocess, sys, time
 
 
 root, native, unit, work = map(pathlib.Path, sys.argv[1:])
@@ -116,10 +116,36 @@ def run(label, args, intrinsic=120):
     (work / (label + '.out')).write_bytes(proc.stdout)
     (work / (label + '.err')).write_bytes(proc.stderr)
     return proc
+def complete_lf_records(data, limit, tail=False):
+    start = max(0, len(data) - limit) if tail else 0
+    chunk = data[start:start + limit]
+    if start and data[start - 1:start] != b'\n':
+        first = chunk.find(b'\n')
+        if first < 0:
+            return b''
+        chunk = chunk[first + 1:]
+    last = chunk.rfind(b'\n')
+    return chunk[:last + 1] if last >= 0 else b''
+
 try:
     result = run('fact-phase-unit', [unit], 30)
     if result.returncode != 0 or b'0 failures' not in result.stdout:
         failures.append('fact-phase unit failed')
+        # The exact CHECK line is emitted by the unit; report only bounded
+        # numeric coordinates and hashes from this run, not raw source/output.
+        fault_lines = re.findall(rb'^fact-phase fault line ([0-9]{1,10}):',
+                                 complete_lf_records(result.stderr, 65536), re.M)
+        summaries = re.findall(rb'^READONLY MAP FACT PHASE: ([0-9]{1,10}) checks, ([0-9]{1,10}) failures\r?\n',
+                               complete_lf_records(result.stdout, 4096, tail=True), re.M)
+        detail = dict(rc=result.returncode, stdout_bytes=len(result.stdout),
+                      stdout_sha256=hashlib.sha256(result.stdout).hexdigest(),
+                      stderr_bytes=len(result.stderr),
+                      stderr_sha256=hashlib.sha256(result.stderr).hexdigest(),
+                      fault_lines=[int(n) for n in fault_lines[:32]],
+                      observed_fault_lines=len(fault_lines),
+                      summary=[int(n) for n in summaries[0]] if len(summaries) == 1 else None)
+        print('[readonly-map-query] fact-phase failure evidence ' +
+              json.dumps(detail, separators=(',', ':')), file=sys.stderr)
     for name, expected in positives.items():
         source = fixtures / f'readonly_map_query_{name}_valid.pgy'
         for backend in ('c', 'llvm'):

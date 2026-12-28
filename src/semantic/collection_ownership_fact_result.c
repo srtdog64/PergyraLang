@@ -85,6 +85,33 @@ semantic_collection_owned_string_parameter_pop_admit(
         parameter_receiver_out, OWNED_STRING_PARAMETER_POP);
 }
 
+/* Uniformity is the same rule for explicit owned pushes and ordinary
+ * pushes of an exact fresh owned String result. */
+static bool
+owned_string_push_uniform(ASTNode *receiver,
+                          const PgyCollectionOwnershipFact *fact,
+                          const char *name, bool provisional,
+                          SemanticContext *ctx)
+{
+    if (owned_string_push_mixes(fact) && !provisional) {
+        semantic_error_with_hints(ctx,
+            PGY_CODE_SEM_BORROW_ESCAPE,
+            PGY_CAUSE_BORROW_ESCAPE,
+            PGY_FIX_USE_MOVE_OR_RETAIN_BINDING,
+            receiver,
+            "ArrayPushOwnedString cannot mix an owned String into '%s' without uniform element ownership.\n"
+            "Reason:\n"
+            "- the existing elements are borrowed or have no deep-release proof\n"
+            "- the resulting array would have no sound whole-array cleanup policy\n"
+            "Fix:\n"
+            "- Clone the collection into an owned snapshot before the owned push\n"
+            "- or use ArrayPush for a borrowed String element",
+            name);
+        return false;
+    }
+    return true;
+}
+
 bool
 semantic_collection_admit_owned_string_push(ASTNode *receiver,
                                              bool prior_exclusive_receipt,
@@ -117,22 +144,8 @@ semantic_collection_admit_owned_string_push(ASTNode *receiver,
             name);
         return false;
     }
-    if (owned_string_push_mixes(fact) && !provisional) {
-        semantic_error_with_hints(ctx,
-            PGY_CODE_SEM_BORROW_ESCAPE,
-            PGY_CAUSE_BORROW_ESCAPE,
-            PGY_FIX_USE_MOVE_OR_RETAIN_BINDING,
-            receiver,
-            "ArrayPushOwnedString cannot mix an owned String into '%s' without uniform element ownership.\n"
-            "Reason:\n"
-            "- the existing elements are borrowed or have no deep-release proof\n"
-            "- the resulting array would have no sound whole-array cleanup policy\n"
-            "Fix:\n"
-            "- Clone the collection into an owned snapshot before the owned push\n"
-            "- or use ArrayPush for a borrowed String element",
-            name);
+    if (!owned_string_push_uniform(receiver, fact, name, provisional, ctx))
         return false;
-    }
     if (semantic_array_storage_has_pending(binding)
         && !semantic_array_storage_record_pending_drop(ctx, receiver, binding,
             ARRAY_STORAGE_MUTATE_OWNED_STRINGS)) {
@@ -158,6 +171,30 @@ owned_string_local_binding_current(const PgyCollectionOwnershipFact *fact,
         && fact->disposition == PGY_COLLECTION_DISPOSITION_LIVE
         && !binding->is_consumed
         && collection_array_string_type(binding->type);
+}
+
+bool
+semantic_collection_admit_owned_string_push_uniform(ASTNode *receiver,
+                                                     SemanticContext *ctx)
+{
+    if (receiver == NULL || receiver->type != AST_IDENTIFIER || ctx == NULL)
+        return true;
+    uint32_t binding_id = ast_identifier_binding_syntax_id(receiver);
+    if (binding_id == 0)
+        return true;
+    Symbol *binding = NULL;
+    PgyCollectionOwnershipFact *fact =
+        receiver_collection_fact(receiver, ctx, &binding);
+    /* Only the exact current checked local enters this shared rule.
+     * Missing, stale and nonlocal ownership stay with existing admission. */
+    if (!owned_string_local_binding_current(fact, binding, ctx)
+        || binding->decl_syntax_id != binding_id
+        || binding->is_parameter || binding->is_host_field)
+        return true;
+    const char *name = binding->name != NULL ? binding->name : "<array>";
+    return owned_string_push_uniform(receiver, fact, name,
+        semantic_collection_owned_element_member_push_provisional(receiver, ctx),
+        ctx);
 }
 
 static bool

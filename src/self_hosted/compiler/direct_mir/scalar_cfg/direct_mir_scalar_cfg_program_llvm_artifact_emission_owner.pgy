@@ -56,7 +56,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         DirectMirScalarProgramLlvmArrayBoolPreamble(
             plan.program.array_bool_abi, plan.program.expressions,
             array_bool_get_required, target));
-    if DirectMirScalarProgramArrayBoolPushRequired(plan.operation_kinds) {
+    if DirectMirScalarProgramKindRowsContain(plan.operation_kinds, DirectMirScalarCfgOpArrayBoolPush()) {
         TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayBoolPushMaterialization());
     }
     TextBuilderAppend(output,

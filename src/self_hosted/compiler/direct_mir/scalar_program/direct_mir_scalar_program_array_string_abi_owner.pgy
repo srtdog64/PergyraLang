@@ -88,12 +88,8 @@ func DirectMirScalarProgramArrayStringAbiFactReady(
     let count: Int = ArrayLength(fact.value_result_routine_ordinals);
     if !fact.valid || fact.digest == 0 ||
         fact.digest != DirectMirScalarProgramArrayStringAbiFactDigest(fact) ||
-        fact.layout_id <= 0 || !DirectMirArrayStorageLayoutContractReady(layout) ||
-        fact.size != layout.size || fact.align != layout.align ||
-        fact.data_offset != layout.data_offset ||
-        fact.length_offset != layout.length_offset ||
-        fact.capacity_offset != layout.capacity_offset ||
-        fact.allocator_offset != layout.allocator_offset ||
+        fact.layout_id <= 0 || !DirectMirArrayStorageLayoutReceiptReady(layout, fact.size, fact.align,
+            fact.data_offset, fact.length_offset, fact.capacity_offset, fact.allocator_offset) ||
         count != ArrayLength(fact.value_result_parameter_ordinals) ||
         count != ArrayLength(fact.value_result_parameter_digests) ||
         (fact.value_result_present != (count > 0)) { return false; }

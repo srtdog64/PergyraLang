@@ -66,6 +66,19 @@ func DirectMirArrayStorageLayoutContractReady(
         contract.capacity_offset == 2 * word && contract.allocator_offset == 3 * word;
 }
 
+// A captured program descriptor keeps the exact physical fields from its
+// admitted MIR row. Type, layout identity, digest and ownership stay with its
+// respective program fact; every such fact uses this common storage check.
+func DirectMirArrayStorageLayoutReceiptReady(
+    ref layout: DirectMirArrayStorageLayoutContract, size: Int, align: Int,
+    data_offset: Int, length_offset: Int, capacity_offset: Int, allocator_offset: Int
+) -> Bool {
+    return DirectMirArrayStorageLayoutContractReady(layout) &&
+        size == layout.size && align == layout.align &&
+        data_offset == layout.data_offset && length_offset == layout.length_offset &&
+        capacity_offset == layout.capacity_offset && allocator_offset == layout.allocator_offset;
+}
+
 func DirectMirArrayStorageLayoutIndex(
     ref contract: DirectMirArrayStorageLayoutContract, offset: Int
 ) -> Int {

@@ -25,7 +25,7 @@ func DirectMirScalarProgramCoalesceExpressionKindFact(
 }
 
 // True when the subtree at `node` has no effect and cannot fail.
-func DirectMirScalarProgramCoalesceFallbackPure(
+func DirectMirScalarProgramExpressionNoEffectNoFail(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int, depth: Int
 ) -> Bool {
     if node < 0 || node >= ArrayLength(facts.node_kinds) || depth > 32 { return false; }
@@ -37,12 +37,12 @@ func DirectMirScalarProgramCoalesceFallbackPure(
         return true;
     }
     if kind == DirectMirScalarProgramExprNegateInt() {
-        return DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_lefts[node], depth + 1);
+        return DirectMirScalarProgramExpressionNoEffectNoFail(facts, facts.node_lefts[node], depth + 1);
     }
     if kind == DirectMirScalarProgramExprAddInt() || kind == DirectMirScalarProgramExprSubtractInt() ||
         kind == DirectMirScalarProgramExprMultiplyInt() {
-        return DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_lefts[node], depth + 1) &&
-            DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_rights[node], depth + 1);
+        return DirectMirScalarProgramExpressionNoEffectNoFail(facts, facts.node_lefts[node], depth + 1) &&
+            DirectMirScalarProgramExpressionNoEffectNoFail(facts, facts.node_rights[node], depth + 1);
     }
     return false;
 }
@@ -52,5 +52,5 @@ func DirectMirScalarProgramCoalesceFallbackPure(
 func DirectMirScalarProgramCoalesceBranches(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
     let left: Int = facts.node_lefts[node];
     return facts.node_kinds[node] == DirectMirScalarProgramExprTaggedVariantPayloadOr() && left >= 0 &&
-        IsOptionType(facts.node_types[left]) && !DirectMirScalarProgramCoalesceFallbackPure(facts, facts.node_rights[node], 0);
+        IsOptionType(facts.node_types[left]) && !DirectMirScalarProgramExpressionNoEffectNoFail(facts, facts.node_rights[node], 0);
 }

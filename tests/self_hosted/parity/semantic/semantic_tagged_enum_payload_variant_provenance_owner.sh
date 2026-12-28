@@ -70,7 +70,7 @@ expected_runtime() {
         enum_payload_variant_reassignment_latest) printf '%s\n' 22 ;;
         enum_payload_variant_branch_consensus) printf '%s\n' 31 ;;
         enum_payload_variant_nested_branch_consensus) printf '%s\n' 63 ;;
-        enum_payload_variant_runtime_branch_consensus) printf '%s\n' 31 32 ;;
+        enum_payload_variant_runtime_branch_consensus) printf '%s\n' 1 31 1 32 ;;
         enum_payload_variant_match_refined) printf '%s\n' 41 ;;
         enum_payload_variant_direct_constructor) printf '%s\n' 58 ;;
         *) return 1 ;;
@@ -165,8 +165,44 @@ source, work, root = map(Path, sys.argv[1:])
 graph_digest = runpy.run_path(str(root / "tests/self_hosted/parity/direct_mir/direct_mir_general_emitter_builtin_rows_mutations.py"))["graph_digest"]
 data = json.loads(source.read_text(encoding="utf-8"))
 def rows(d):
-    return [r for routine in d["routines"] for block in routine["blocks"]
-            for r in block["instructions"]]
+    routines = [r for r in d["routines"] if r.get("name") == "InspectRuntimeBranch"]
+    assert len(routines) == 1, "missing dynamic branch routine"
+    return [r for block in routines[0]["blocks"] for r in block["instructions"]]
+
+def constructor_nodes(row, enum, name):
+    return [(lane, row[lane + "_graph"], n)
+            for lane in ("expr0", "expr1")
+            if row.get(lane + "_graph")
+            for n in row[lane + "_graph"]["nodes"]
+            if n.get("call_target_name") in (name, enum["name"] + "_" + name)
+            and n.get("call_target_kind") in ("direct", "namespace")]
+
+def constructor(row, enum, name):
+    found = constructor_nodes(row, enum, name)
+    assert len(found) == 1, "missing unique constructor graph"
+    lane, graph, call = found[0]
+    assert graph_digest(graph) == graph["digest"]
+    assert call["call_target_syntax_id"] == enum["source_syntax_id"] > 0
+    return lane, graph, call
+
+def observable_initial(mutant, instructions, phi):
+    enums = [d for d in mutant["decls"] if d.get("name") == "VexaTag"]
+    assert len(enums) == 1
+    enum = enums[0]
+    variants = {v["name"]: v for v in enum["variants"]}
+    assert len(enum["variants"]) == 2 and set(variants) == {"Aster", "Brume"}
+    assert variants["Aster"]["param_count"] == variants["Brume"]["param_count"] == 1
+    assert variants["Aster"]["param_types"] == variants["Brume"]["param_types"] == ["Int"]
+    initial = [r for r in instructions if r.get("kind") == "def" and r.get("name") == "value"
+               and constructor_nodes(r, enum, "Brume")]
+    assert len(initial) == 1, "missing observable initial Brume definition"
+    initial = initial[0]
+    _, _, call = constructor(initial, enum, "Brume")
+    assert initial["result"] not in phi["uses"] and initial["result"] != phi["result"]
+    observations = [r for r in instructions if r.get("expr0") == "Log(value.Brume._0)"]
+    assert len(observations) == 1 and initial["result"] in observations[0]["uses"]
+    assert instructions.index(initial) < instructions.index(observations[0]) < instructions.index(phi)
+    return enum, initial, call
 for mode in ("missing", "duplicate", "cycle", "stale", "wrong-member", "mixed-predecessor"):
     mutant = copy.deepcopy(data)
     instructions = rows(mutant)
@@ -180,34 +216,14 @@ for mode in ("missing", "duplicate", "cycle", "stale", "wrong-member", "mixed-pr
     elif mode == "cycle":
         phi["uses"][0] = phi["result"]
     elif mode == "stale":
-        initial = next(r for r in instructions
-                       if r.get("kind") == "def" and r.get("name") == "value"
-                       and any("Brume(" in (r.get(lane) or "") for lane in ("expr0", "expr1")))
-        assert initial["result"] not in phi["uses"]
+        _, initial, _ = observable_initial(mutant, instructions, phi)
         phi["uses"][0] = initial["result"]
     elif mode == "mixed-predecessor":
-        enum = next(d for d in mutant["decls"] if d.get("name") == "VexaTag")
-        variants = {v["name"]: v for v in enum["variants"]}
-        assert set(variants) == {"Aster", "Brume"}
-        assert variants["Aster"]["param_count"] == variants["Brume"]["param_count"] == 1
-        assert variants["Aster"]["param_types"] == variants["Brume"]["param_types"] == ["Int"]
-        def constructor(row, name):
-            found = [(lane, row[lane + "_graph"], n)
-                     for lane in ("expr0", "expr1")
-                     if row.get(lane + "_graph")
-                     for n in row[lane + "_graph"]["nodes"]
-                     if n.get("call_target_name") in (name, enum["name"] + "_" + name) and n.get("call_target_kind") in ("direct", "namespace")]
-            assert len(found) == 1
-            lane, graph, call = found[0]
-            assert graph_digest(graph) == graph["digest"]
-            assert call["call_target_syntax_id"] == enum["source_syntax_id"] > 0
-            return lane, graph, call
-        first = next(r for r in instructions if r.get("kind") == "def"
-                     and r.get("name") == "value"
-                     and any("Brume(" in (r.get(lane) or "") for lane in ("expr0", "expr1")))
-        target = next(r for r in instructions if r.get("result") == phi["uses"][0])
-        _, _, old_call = constructor(first, "Brume")
-        lane, graph, call = constructor(target, "Aster")
+        enum, _, old_call = observable_initial(mutant, instructions, phi)
+        target = [r for r in instructions if r.get("result") == phi["uses"][0]]
+        assert len(target) == 1
+        target = target[0]
+        lane, graph, call = constructor(target, enum, "Aster")
         assert old_call["call_target_kind"] == call["call_target_kind"]
         assert old_call["runtime_call_abi_id"] == call["runtime_call_abi_id"]
         assert sum(n["kind"] == "leaf" and n["text"] == "Aster" for n in graph["nodes"]) == 1

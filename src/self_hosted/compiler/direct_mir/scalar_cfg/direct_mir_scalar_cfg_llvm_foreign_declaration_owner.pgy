@@ -34,7 +34,7 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
         plan.program.runtime_abi.process_args_id != 0 ||
         plan.program.runtime_abi.dir_walk_id != 0 ||
         string_array_storage || array_int_runtime.push ||
-        DirectMirScalarProgramArrayBoolPushRequired(plan.operation_kinds) ||
+        DirectMirScalarProgramKindRowsContain(plan.operation_kinds, DirectMirScalarCfgOpArrayBoolPush()) ||
         DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprArrayDropStorage()) ||
         DirectMirScalarProgramLogicalRecordArrayMutationRequired(plan.operation_kinds) || slice_any || DirectMirScalarProgramExpressionContainsKind(plan.program.expressions, DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral());
     let replace: Bool = plan.program.runtime_abi.case_math.replace_id != 0;

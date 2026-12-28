@@ -24,6 +24,7 @@ command -v "$CC" >/dev/null 2>&1 || fail "missing C compiler: $CC"
 command -v "$CLANG" >/dev/null 2>&1 || fail "missing LLVM compiler: $CLANG"
 [[ -f "$MUTATIONS" ]] || fail "missing mutation owner"
 mkdir -p "$WORK_DIR"
+rm -f "$WORK_DIR/program.c" "$WORK_DIR/source.c"
 
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
     "$SOURCE_REL" -o "$MIR_REL") >"$WORK_DIR/producer.out" \
@@ -95,6 +96,14 @@ for backend in c llvm; do
     cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/$backend.run" ||
         fail "$backend runtime output drifted"
 done
+
+# Compare the current-source route to the independently admitted raw direct C.
+# The raw artifact above already passed its runtime and typed target gate.
+(cd "$ROOT_DIR" && "$DRIVER" --emit-c-artifact-verified "$SOURCE_REL" "$WORK_REL/source.c") \
+    >"$WORK_DIR/source-c.out" 2>"$WORK_DIR/source-c.err" || fail "verified source C projection failed"
+[[ -s "$WORK_DIR/source.c" ]] || fail "verified source C emitted no artifact"
+sha256sum "$WORK_DIR/source.c" "$WORK_DIR/program.c" >"$WORK_DIR/source-raw.sha256"
+cmp "$WORK_DIR/source.c" "$WORK_DIR/program.c" || fail "declared source C and raw direct C differ"
 
 for mutation in formal-binding formal-ordinal carriage missing-predecessor \
         wrong-predecessor member-identity rhs-type bool-rhs-type result-owner; do

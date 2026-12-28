@@ -470,6 +470,9 @@ type_check_stdlib_array_push(ASTNode *expr, const char *name, StdlibCollectionBu
                     || (!parameter_receiver
                         && (!landed_independent_copy
                             || landed_named_receiver_admitted)));
+            if (general_owned_result && !parameter_receiver && !member_admitted
+                && !semantic_collection_admit_owned_string_push_uniform(arg0, ctx))
+                return TYPE_UNKNOWN;
             if (pending_owned_result
                 && !semantic_array_storage_record_pending_owned_string_result(
                     ctx, expr, arg0, arg1, pending_owned_source)) {

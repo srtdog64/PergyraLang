@@ -5,6 +5,7 @@ enum VexaTag {
 
 func InspectRuntimeBranch(flag: Bool) -> Void {
     var value: VexaTag = Brume(1);
+    Log(value.Brume._0);
     if flag {
         value = Aster(31);
     } else {

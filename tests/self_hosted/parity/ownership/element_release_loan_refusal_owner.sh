@@ -1072,7 +1072,12 @@ copied_where_taken() {
         "$CC" -x c -std=c11 -O0 -g -fsanitize=address -fno-omit-frame-pointer \
             -D_POSIX_C_SOURCE=200809L -Isrc -Isrc/runtime -pthread "$WORK_REL/$name-default.c" \
             -o "$WORK_REL/$name-default-asan.exe" -lm) >"$WORK_DIR/$name-default.log" 2>&1 ||
-        { cat "$WORK_DIR/$name-default.log" >&2; fail "$name did not build on the default C route with ASan"; }
+        { cat "$WORK_DIR/$name-default.log" >&2
+          if [[ "$name" == list_foreach_literal_then_set ]]; then
+              python3 "$ROOT_DIR/tests/self_hosted/parity/ownership/element_release_loan_sibling_mir_probe.py" \
+                  "$WORK_DIR/$name.mir.json" "$WORK_DIR/$name-default.log" >&2 || true
+          fi
+          fail "$name did not build on the default C route with ASan"; }
     ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "$WORK_DIR/$name-default-asan.exe" </dev/null \
         2>"$WORK_DIR/$name-default-asan.err" | tr -d '\r' >"$WORK_DIR/$name-default-asan.out" || status=$?
     [[ "$status" == 0 ]] || { cat "$WORK_DIR/$name-default-asan.err" >&2; fail "$name failed under ASan"; }

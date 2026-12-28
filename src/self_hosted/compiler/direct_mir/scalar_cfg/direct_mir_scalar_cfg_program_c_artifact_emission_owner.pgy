@@ -106,7 +106,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarProgramCArrayBoolPreamble(
             plan.program.array_bool_abi, plan.program.expressions, target));
-    if DirectMirScalarProgramArrayBoolPushRequired(plan.operation_kinds) {
+    if DirectMirScalarProgramKindRowsContain(plan.operation_kinds, DirectMirScalarCfgOpArrayBoolPush()) {
         TextBuilderAppend(output, DirectMirScalarProgramCArrayPushMaterialization(CollectionRuntimeCPushFn(4), CompilerAbiLayoutArrayBoolCValueType(), "bool"));
     }
     let array_string_projection: Option<DirectMirArrayStringAbiProjection> = DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target);

@@ -233,6 +233,11 @@ bool semantic_collection_admit_owned_string_push(
     bool prior_exclusive_receipt,
     SemanticContext *ctx);
 
+/* The same element-uniformity rule for ordinary pushes of an exact
+ * independent owned String producer; other admission owners remain intact. */
+bool semantic_collection_admit_owned_string_push_uniform(
+    ASTNode *receiver, SemanticContext *ctx);
+
 /* True only while `value` is the exact live Array<String> carrier detached
  * from an aggregate member and its element-lifetime owner has proved that
  * every stored String is owned.  The final aggregate-move owner consumes
