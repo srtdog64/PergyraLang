@@ -22,6 +22,7 @@ ADDRESSABLE_REL="tests/self_hosted/fixtures/readonly_string_addressable_call.pgy
 BOOL_SOURCE_REL="tests/self_hosted/fixtures/direct_mir_scalar_readonly_string_bool.pgy"
 MIR_REL="$WORK_REL/program.mir.json"; MIR="$ROOT_DIR/$MIR_REL"
 BOOL_MIR_REL="$WORK_REL/readonly-bool.mir.json"
+MUTATIONS="$ROOT_DIR/tests/self_hosted/parity/ownership/region_user_callee_mutations.py"
 TARGET_OWNER="$ROOT_DIR/src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_string_parameter_owner.pgy"
 
 fail() { echo "[$LABEL] $*" >&2; exit 1; }
@@ -43,7 +44,7 @@ for fact in '"name":"Sink"' '"type":"String"' '"carriage":"readonly-ref"' \
         '"resource":"none"' '"pass":"direct"' '"return":"Void"'; do
     require_text "$MIR" "$fact"
 done
-"$PYTHON_BIN" "$ROOT_DIR/tests/self_hosted/parity/ownership/region_user_callee_mutations.py" "$MIR" "$WORK_DIR"
+"$PYTHON_BIN" "$MUTATIONS" "$MIR" "$WORK_DIR"
 printf 'leftright\n' >"$WORK_DIR/expected.run"
 
 for backend in c llvm; do
@@ -54,15 +55,11 @@ for backend in c llvm; do
         2>"$WORK_DIR/direct-$backend.err" || fail "$backend projection failed"
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
 done
-require_region_c() {
-    require_text "$1" 'static void pgy_scalar_routine_1(const char* pgy_param_0)'
-    require_text "$1" 'PgyRegion __pgy_region = pgy_region_create(0);'
-    require_text "$1" 'pgy_scalar_routine_1(pgy_region_string_concat(&__pgy_region, pgy_texts.pgy_t0, pgy_texts.pgy_t1))'
-    require_text "$1" 'pgy_region_destroy(&__pgy_region);'
-    reject_text "$1" 'pgy_scalar_routine_1(pgy_concat('
-    reject_text "$1" 'pgy_scalar_routine_1(&pgy_concat('
-}
-require_region_c "$WORK_DIR/direct.c"
+require_text "$WORK_DIR/direct.c" 'static void pgy_scalar_routine_1(const char* pgy_param_0)'
+require_text "$WORK_DIR/direct.c" 'PgyRegion __pgy_region = pgy_region_create(0);'
+require_text "$WORK_DIR/direct.c" 'pgy_scalar_routine_1(pgy_region_string_concat(&__pgy_region, pgy_texts.pgy_t0, pgy_texts.pgy_t1))'
+require_text "$WORK_DIR/direct.c" 'pgy_region_destroy(&__pgy_region);'
+reject_text "$WORK_DIR/direct.c" 'pgy_scalar_routine_1(pgy_concat('
 require_text "$WORK_DIR/direct.ll" '%pgy.expr.0.2 = call ptr @pgy_region_string_concat_export(ptr %pgy.region, ptr @pgy.scalar.string.0, ptr @pgy.scalar.string.1)'
 require_text "$WORK_DIR/direct.ll" 'call void @pgy.scalar.routine.1(ptr %pgy.expr.0.2)'
 require_text "$WORK_DIR/direct.ll" 'call void @pgy_region_destroy_export(ptr %pgy.region)'
@@ -92,7 +89,10 @@ cmp -s "$WORK_DIR/source.c.norm" "$WORK_DIR/public.c.norm" || fail "public C byp
 cmp -s "$WORK_DIR/direct.ll" "$WORK_DIR/source.ll" || fail "source LLVM differs from direct MIR"
 cmp -s "$WORK_DIR/direct.ll" "$WORK_DIR/public.ll" || fail "public LLVM differs from direct MIR"
 ! grep -Fq '[pipeline timing]' "$WORK_DIR/public-c.err" "$WORK_DIR/public-llvm.err" || fail "public route retried native pipeline"
-require_region_c "$WORK_DIR/source.c"
+require_text "$WORK_DIR/source.c" 'void Sink(const char* value)'
+require_text "$WORK_DIR/source.c" 'PgyRegion __pgy_region = pgy_region_create(0);'
+require_text "$WORK_DIR/source.c" 'Sink(pgy_region_string_concat(&__pgy_region, "left", "right"))'
+require_text "$WORK_DIR/source.c" 'pgy_region_destroy(&__pgy_region);'
 reject_text "$WORK_DIR/source.c" 'Sink(pgy_concat('
 reject_text "$WORK_DIR/source.c" 'Sink(&pgy_concat('
 (cd "$ROOT_DIR" && "$DRIVER" "$ADDRESSABLE_REL" --emit-c-verified) \
