@@ -127,35 +127,48 @@ func DirectMirScalarCfgLocalReadReady(
     return true;
 }
 
-// A cross-block read may follow only a unique unconditional incoming edge
-// within its owning routine. The checked partition forbids foreign edges.
-func DirectMirScalarCfgLocalPlainPredecessor(
-    ref plan: DirectMirScalarCfgGraphPlan, block: Int, routine: Int, local_row: Int
-) -> Int {
-    let first: Int = plan.routines.block_starts[routine];
-    let end: Int = first + plan.routines.block_counts[routine];
-    if block <= first || block >= end { return -1; }
-    var found: Int = -1; var pred: Int = first;
-    while pred < end {
-        if plan.block_succ_true[pred] == block || plan.block_succ_false[pred] == block {
-            if found >= 0 || pred == block || plan.block_succ_true[pred] != block ||
-                plan.block_succ_false[pred] != -1 ||
-                plan.block_condition_kinds[pred] != DirectMirScalarCfgConditionNone() ||
-                plan.program.block_condition_expression_rows[pred] != -1 ||
-                plan.program.block_return_expression_rows[pred] != -1 ||
-                !DirectMirScalarCfgLocalExitReady(plan, pred, local_row) { return -1; }
-            found = pred;
-        }
+// Private readiness scratch: initialized empty at its sole caller. Derive once
+// from the already checked routine-edge rows; no persisted receipt is accepted.
+func DirectMirScalarCfgLocalPredecessorsEnsure(ref plan: DirectMirScalarCfgGraphPlan,
+    inout counts: Array<Int>, inout sole: Array<Int>) -> Bool {
+    let size: Int = ArrayLength(plan.block_succ_true);
+    if ArrayLength(counts) == size && ArrayLength(sole) == size { return true; }
+    if ArrayLength(counts) != 0 || ArrayLength(sole) != 0 { return false; }
+    var pred: Int = 0;
+    while pred < size { ArrayPush(counts, 0); ArrayPush(sole, -1); pred = pred + 1; }
+    pred = 0;
+    while pred < size {
+        let t: Int = plan.block_succ_true[pred]; let f: Int = plan.block_succ_false[pred];
+        if t >= 0 { ArraySet(counts, t, counts[t] + 1); ArraySet(sole, t, pred); }
+        // Two slots targeting the same block name one predecessor.
+        if f >= 0 && f != t { ArraySet(counts, f, counts[f] + 1); ArraySet(sole, f, pred); }
         pred = pred + 1;
     }
-    return found;
+    return true;
+}
+
+// Follow only a unique unconditional incoming edge of the owning routine.
+func DirectMirScalarCfgLocalPlainPredecessor(
+    ref plan: DirectMirScalarCfgGraphPlan, ref counts: Array<Int>, ref sole: Array<Int>,
+    block: Int, routine: Int, local_row: Int) -> Int {
+    let first: Int = plan.routines.block_starts[routine];
+    let end: Int = first + plan.routines.block_counts[routine];
+    if block <= first || block >= end || counts[block] != 1 { return -1; }
+    let pred: Int = sole[block];
+    if pred < first || pred >= end || pred == block ||
+        plan.block_succ_true[pred] != block || plan.block_succ_false[pred] != -1 ||
+        plan.block_condition_kinds[pred] != DirectMirScalarCfgConditionNone() ||
+        plan.program.block_condition_expression_rows[pred] != -1 ||
+        plan.program.block_return_expression_rows[pred] != -1 ||
+        !DirectMirScalarCfgLocalExitReady(plan, pred, local_row) { return -1; }
+    return pred;
 }
 
 // Existing same-block last-definition behavior is unchanged. Crossing a
 // plain edge adds exact local/typed value and no intervening use proofs.
 func DirectMirScalarCfgLocalReachingDefinitionForRead(
-    ref plan: DirectMirScalarCfgGraphPlan, use_op: Int,
-    leaf: Int, consumer: Int, local_row: Int
+    ref plan: DirectMirScalarCfgGraphPlan, use_op: Int, leaf: Int, consumer: Int, local_row: Int,
+    inout counts: Array<Int>, inout sole: Array<Int>
 ) -> Int {
     var block: Int = DirectMirScalarCfgOperationBlock(plan, use_op);
     let same: Int = DirectMirScalarCfgLatestLocalDefinitionBefore(plan, block, use_op, local_row);
@@ -168,6 +181,7 @@ func DirectMirScalarCfgLocalReachingDefinitionForRead(
         DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
         DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, block) != routine ||
         !DirectMirScalarCfgLocalReadReady(plan, use_op, leaf, consumer, local_row) { return -1; }
+    if !DirectMirScalarCfgLocalPredecessorsEnsure(plan, counts, sole) { return -1; }
     var stop: Int = use_op;
     let routine_first: Int = plan.routines.block_starts[routine];
     var remaining: Int = plan.routines.block_counts[routine];
@@ -188,7 +202,7 @@ func DirectMirScalarCfgLocalReachingDefinitionForRead(
             return definition;
         }
         if !DirectMirScalarCfgLocalValueGapReady(plan, first, stop, local_row) { return -1; }
-        block = DirectMirScalarCfgLocalPlainPredecessor(plan, block, routine, local_row);
+        block = DirectMirScalarCfgLocalPlainPredecessor(plan, counts, sole, block, routine, local_row);
         if block < 0 { return -1; }
         stop = plan.block_operation_starts[block] + plan.block_operation_counts[block];
         remaining = remaining - 1;

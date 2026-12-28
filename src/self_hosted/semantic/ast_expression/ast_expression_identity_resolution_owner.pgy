@@ -9,56 +9,6 @@ import "ast_expression_carried_callable_identity_owner.pgy";
 import "../ast_numeric_string_allocation_call_owner.pgy";
 import "../ast_builtin_argument_retention_call_fact_owner.pgy";
 import "../../lib/intent_observability_abi_projection_owner.pgy";
-func SemanticExpressionDirectTargetSyntaxId(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    target_name: String
-) -> Int {
-    var found: Int = 0; var matches: Int = 0;
-    var row: Int = 0;
-    while row < SemanticAstFunctionSignatureCount(signatures) {
-        let owner: Option<String> = SemanticAstFunctionOwnerNameAt(signatures, row);
-        let name: Option<String> = SemanticAstFunctionNameAt(signatures, row);
-        let node: Option<Int> = SemanticAstFunctionNodeAt(signatures, row);
-        if !IsSome(owner) || !IsSome(name) || !IsSome(node) {
-            return 0 - 1;
-        }
-        if SemanticCallableCanonicalDeclaredNameEquals(
-            UnwrapOption(owner), UnwrapOption(name), target_name
-        ) {
-            matches = matches + 1;
-            if matches > 1 { return 0 - 1; }
-            found = UnwrapOption(node);
-        }
-        row = row + 1;
-    }
-    if matches == 0 { return 0; }
-    if found <= 0 { return 0 - 1; }
-    return found;
-}
-func SemanticExpressionFormalParameterOrdinal(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    function_node_id: Int, binding_name: String
-) -> Int {
-    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
-        signatures, function_node_id);
-    if !IsSome(signature) { return 0 - 1; }
-    let count: Option<Int> = SemanticAstFunctionParamCountAt(
-        signatures, UnwrapOption(signature));
-    if !IsSome(count) { return 0 - 1; }
-    var found: Int = 0 - 1;
-    var ordinal: Int = 0;
-    while ordinal < UnwrapOption(count) {
-        let name: Option<String> = SemanticAstFunctionParamNameAt(
-            signatures, UnwrapOption(signature), ordinal);
-        if !IsSome(name) { return 0 - 1; }
-        if UnwrapOption(name) == binding_name {
-            if found >= 0 { return 0 - 1; }
-            found = ordinal;
-        }
-        ordinal = ordinal + 1;
-    }
-    return found;
-}
 func SemanticAstAnalysisResolveExpressionIdentities(
     ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
@@ -67,6 +17,7 @@ func SemanticAstAnalysisResolveExpressionIdentities(
     match_synthetic_graph_root_ids: Array<Int>,
     ref function_tables: SemanticAstExpressionFunctionTableFacts,
     ref call_roots: SemanticCallSpineRoots,
+    ref exact_direct_rows: Array<Int>, call_targets_resolved: Bool,
     require_carried_identities: Bool,
     inout leaf_type_names: Array<String>,
     inout numeric_string_allocations: SemanticAstNumericStringAllocationCalls
@@ -93,6 +44,9 @@ func SemanticAstAnalysisResolveExpressionIdentities(
         ArrayLength(graph.arena.identities.builtin_argument_retention_calls) != 0 {
         return false;
     }
+    if call_targets_resolved && !SemanticExactDirectPhaseWitnessReady(exact_direct_rows,
+        artifact.identity_digest, artifact.count, count, ArrayLength(function_tables.callables.names)) { return false; }
+    var exact_cursor: Int = 5;
     let retention_selection: Long =
         SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
             signatures, function_tables);
@@ -151,6 +105,14 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                 var node: Int = last_root + 1;
                 var local_call_ordinal: Int = 0;
                 while node <= root_id && valid {
+                    if call_targets_resolved && exact_cursor < ArrayLength(exact_direct_rows) &&
+                        exact_direct_rows[exact_cursor] <= node {
+                        if !SemanticExactDirectPhaseWitnessCallReady(exact_direct_rows, exact_cursor,
+                            node, root_slot, root_id, graph, function_tables.callables) {
+                            valid = false; break;
+                        }
+                        exact_cursor = exact_cursor + 4;
+                    }
                     if graph.arena.topology.node_kinds[node] == AstExpressionNodeLeaf() {
                         ArraySet(leaf_type_names, node, EnvLookup(names, types, graph.arena.node_texts[node]));
                     }
@@ -427,39 +389,9 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                             IsSome(carried_binding_ordinal);
                     }
                     if carried_identity_mismatch {
-                        var carried_ordinal_text: String = "none";
-                        if IsSome(carried_binding_ordinal) {
-                            carried_ordinal_text = ToString(
-                                UnwrapOption(carried_binding_ordinal));
-                        }
-                        var resolved_ordinal_text: String = "none";
-                        if IsSome(resolved_binding_ordinal) {
-                            resolved_ordinal_text = ToString(
-                                UnwrapOption(resolved_binding_ordinal));
-                        }
-                        var detail: String = Concat("semantic carried expression identity mismatch: node=", Concat(ToString(node), Concat(" text=", graph.arena.node_texts[node])));
-                        detail = Concat(detail, Concat(
-                            " call_target=", Concat(
-                            ToString(carried_call_target_syntax_id), Concat(
-                            "/", ToString(graph.arena.identities
-                                .call_target_syntax_ids[node])))));
-                        detail = Concat(detail, Concat(
-                            " runtime_abi=", Concat(
-                            ToString(carried_runtime_call_abi_id), Concat(
-                            "/", ToString(graph.arena.identities
-                                .runtime_call_abi_ids[node])))));
-                        detail = Concat(detail, Concat(
-                            " binding_id=", Concat(
-                            ToString(carried_binding.syntax_id), Concat(
-                            "/", ToString(resolved_binding.syntax_id)))));
-                        detail = Concat(detail, Concat(
-                            " binding_kind=", Concat(
-                            ToString(carried_binding.kind), Concat(
-                            "/", ToString(resolved_binding.kind)))));
-                        detail = Concat(detail, Concat(
-                            " binding_ordinal=", Concat(
-                            carried_ordinal_text, Concat(
-                            "/", resolved_ordinal_text))));
+                        let detail: String = SemanticExpressionCarriedMismatchText(graph, node,
+                            carried_call_target_syntax_id, carried_runtime_call_abi_id,
+                            carried_binding, resolved_binding, carried_binding_ordinal, resolved_binding_ordinal);
                         Log(detail);
                         valid = false;
                     }
@@ -490,6 +422,8 @@ func SemanticAstAnalysisResolveExpressionIdentities(
     // root with synthetic binding roots that carry no call identity. Admit
     // exactly the attached synthetic ids and pin their identity rows;
     // any other uncovered node stays a hard failure.
+    if call_targets_resolved && (exact_cursor != ArrayLength(exact_direct_rows) ||
+        last_root + 1 != exact_direct_rows[2]) { valid = false; }
     var tail: Int = last_root + 1;
     while valid && tail < count {
         var synthetic_found: Bool = false;

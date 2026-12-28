@@ -180,6 +180,13 @@ def target_nodes(row, names):
 def constructor_nodes(row, enum, name):
     return target_nodes(row, (name, enum["name"] + "_" + name))
 
+def initial_definition_row(row, enum):
+    # Def names are opcodes; the declaration's local binding is arg0.
+    # Only phi names carry the merge binding itself (routine_if_owner).
+    return (row.get("kind") == "def" and row.get("source_type") == "AST_LET_DECL"
+            and row.get("name") == "mutable-def" and row.get("arg0") == "value"
+            and row.get("abi_type_name") == enum["name"])
+
 def initial_failure_evidence(instructions, enum):
     # Only bounded numeric shape/identity comparisons from this tiny fixture.
     # Do not print source text, arbitrary names, values or raw graph rows.
@@ -189,11 +196,12 @@ def initial_failure_evidence(instructions, enum):
                   value_def_brume_targets=0, target_kind_matches=0,
                   target_id_matches=0, exact_value_def_targets=0)
     for row in instructions[:64]:
-        named = row.get("name") == "value"
-        definition = named and row.get("kind") == "def"
+        named = (row.get("arg0") == "value" or
+                 (row.get("kind") == "phi" and row.get("name") == "value"))
+        definition = initial_definition_row(row, enum)
         counts["value_rows"] += int(named)
-        counts["value_defs"] += int(definition)
-        counts["value_assigns"] += int(named and row.get("kind") == "assign")
+        counts["value_defs"] += int(named and row.get("kind") == "def")
+        counts["value_assigns"] += int(named and row.get("source_type") == "AST_ASSIGNMENT")
         counts["value_phis"] += int(named and row.get("kind") == "phi")
         for lane in ("expr0", "expr1"):
             graph = row.get(lane + "_graph")
@@ -232,14 +240,19 @@ def observable_initial(mutant, instructions, phi):
     assert len(enum["variants"]) == 2 and set(variants) == {"Aster", "Brume"}
     assert variants["Aster"]["param_count"] == variants["Brume"]["param_count"] == 1
     assert variants["Aster"]["param_types"] == variants["Brume"]["param_types"] == ["Int"]
-    initial = [r for r in instructions if r.get("kind") == "def" and r.get("name") == "value"
+    initial = [r for r in instructions if initial_definition_row(r, enum)
                and constructor_nodes(r, enum, "Brume")]
     if len(initial) != 1:
         initial_failure_evidence(instructions, enum)
         raise AssertionError("missing unique observable initial Brume definition")
     initial = initial[0]
-    _, _, call = constructor(initial, enum, "Brume")
+    lane, _, call = constructor(initial, enum, "Brume")
+    assert lane == "expr0", "initial constructor is not the declaration initializer"
+    assert initial["result"] and sum(r.get("result") == initial["result"]
+                                    for r in instructions) == 1
     assert initial["result"] not in phi["uses"] and initial["result"] != phi["result"]
+    if "local_ref" in initial or "local_ref" in phi:
+        assert initial.get("local_ref") and initial["local_ref"] == phi.get("local_ref")
     observers = [r for r in mutant["routines"] if r.get("name") == "ObserveInitial"]
     assert len(observers) == 1 and observers[0]["source_syntax_id"] > 0
     observations = [(r, graph, node) for r in instructions

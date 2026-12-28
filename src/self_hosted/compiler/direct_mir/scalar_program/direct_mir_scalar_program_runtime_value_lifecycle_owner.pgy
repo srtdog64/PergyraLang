@@ -5,6 +5,7 @@
 // come from the immutable GraphPlan.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_operation_position_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
 import "../../runtime_value_representation_owner.pgy";
 import "../../runtime_value_call_abi_owner.pgy";
@@ -14,23 +15,6 @@ struct DirectMirScalarProgramRuntimeValueUsePoint {
     let routine: Int;
     let block: Int;
     let position: Int;
-}
-
-func DirectMirScalarProgramRuntimeValueOperationBlock(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
-) -> Int {
-    if routine < 0 || routine >= ArrayLength(plan.routines.block_starts) {
-        return -1;
-    }
-    var block: Int = plan.routines.block_starts[routine];
-    let end: Int = block + plan.routines.block_counts[routine];
-    while block < end {
-        if operation >= plan.block_operation_starts[block] &&
-            operation < plan.block_operation_starts[block] +
-                plan.block_operation_counts[block] { return block; }
-        block = block + 1;
-    }
-    return -1;
 }
 
 func DirectMirScalarProgramRuntimeValueExpressionContainsLocal(
@@ -273,7 +257,8 @@ func DirectMirScalarProgramRuntimeValueLocalReady(
     let local_type: String = plan.local_types[local_row];
     let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(
         plan.routines, local_row);
-    if routine < 0 || plan.local_ref_kinds[local_row] !=
+    if routine < 0 || routine >= ArrayLength(plan.routines.block_starts) ||
+        plan.local_ref_kinds[local_row] !=
             DirectMirScalarCfgLocalRefValue() ||
         !CompilerRuntimeValueTypeReady(local_type) {
         return false;
@@ -285,13 +270,12 @@ func DirectMirScalarProgramRuntimeValueLocalReady(
         DirectMirScalarProgramRuntimeValueTerminalOperation(
             plan, routine, local_row, local_type);
     if creation < 0 || terminal < 0 { return false; }
-    let creation_block: Int =
-        DirectMirScalarProgramRuntimeValueOperationBlock(
-            plan, routine, creation);
-    let terminal_block: Int =
-        DirectMirScalarProgramRuntimeValueOperationBlock(
-            plan, routine, terminal);
     let entry: Int = plan.routines.block_starts[routine];
+    let block_end: Int = entry + plan.routines.block_counts[routine];
+    let creation_block: Int = DirectMirScalarCfgOperationBlockInRange(
+        plan.block_operation_starts, plan.block_operation_counts, entry, block_end, creation);
+    let terminal_block: Int = DirectMirScalarCfgOperationBlockInRange(
+        plan.block_operation_starts, plan.block_operation_counts, entry, block_end, terminal);
     if creation_block < 0 || terminal_block < 0 ||
         !DirectMirScalarProgramRuntimeValuePathExistsAvoiding(
             plan, routine, entry, creation_block, -1,
@@ -324,8 +308,8 @@ func DirectMirScalarProgramRuntimeValueLocalReady(
     let operation_end: Int = operation +
         plan.routines.operation_counts[routine];
     while operation < operation_end {
-        let block: Int = DirectMirScalarProgramRuntimeValueOperationBlock(
-            plan, routine, operation);
+        let block: Int = DirectMirScalarCfgOperationBlockInRange(
+            plan.block_operation_starts, plan.block_operation_counts, entry, block_end, operation);
         let expression_row: Int =
             plan.program.operation_expression_rows[operation];
         let secondary_row: Int =
@@ -356,8 +340,7 @@ func DirectMirScalarProgramRuntimeValueLocalReady(
         }
         operation = operation + 1;
     }
-    var block: Int = plan.routines.block_starts[routine];
-    let block_end: Int = block + plan.routines.block_counts[routine];
+    var block: Int = entry;
     while block < block_end {
         let position: Int = plan.block_operation_starts[block] +
             plan.block_operation_counts[block];

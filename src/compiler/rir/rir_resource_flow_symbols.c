@@ -99,8 +99,9 @@ rir_copy_resource_flow_symbols(RIRScope *scope,
                 *error_message = pergyra_strdup("out of memory");
             goto fail;
         }
+        /* Cleanup owns exactly the successfully copied prefix. */
+        scope->resource_flow_symbol_count = i + 1;
     }
-    scope->resource_flow_symbol_count = count;
     return true;
 
 fail:

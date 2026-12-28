@@ -49,13 +49,13 @@ func SemanticAstExpressionCallErrorFromGraph(
         function_names, function_returns, enum_facts.value_scope);
     if write.code != "" { return SemanticDiagnosticMessageFactRender(write); }
     let nominal: SemanticExpressionGraphNominalConstructorCallFact =
-        SemanticExpressionGraphNominalConstructorCallFactFromGraph(
-            graph, root_id, constructors, signatures, names, types,
+        SemanticExpressionGraphNominalConstructorCallFactFromResolvedTarget(
+            graph, root_id, write_target, constructors, signatures, names, types,
             function_names, function_returns, enum_facts.value_scope);
     if nominal.applies { return nominal.diagnostic_message; }
     let generic: SemanticExpressionGraphGenericCallFact =
-        SemanticExpressionGraphGenericCallFactFromGraph(
-            graph, root_id, signatures, constructors, names, types,
+        SemanticExpressionGraphGenericCallFactFromResolvedTarget(
+            graph, root_id, write_target, signatures, constructors, names, types,
             function_names, function_returns, enum_facts.value_scope
         );
     let generic_applies: Bool = generic.applies;

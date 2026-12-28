@@ -50,7 +50,8 @@ func DirectMirScalarProgramPayloadEnumDefinitionIsVariant(
 }
 
 func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
-    ref plan: DirectMirScalarCfgGraphPlan, member: Int, operation: Int
+    ref plan: DirectMirScalarCfgGraphPlan, member: Int, operation: Int,
+    inout counts: Array<Int>, inout sole: Array<Int>
 ) -> Bool {
     let receiver: Int = plan.program.expressions.node_lefts[member];
     if receiver < 0 || receiver >= member ||
@@ -71,14 +72,14 @@ func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
     if local_row < 0 || enum_row < 0 || variant < 0 || block < 0 {
         return false;
     }
-    let candidate: Int = DirectMirScalarCfgLocalReachingDefinitionForRead(plan, operation, receiver, member, local_row);
+    let candidate: Int = DirectMirScalarCfgLocalReachingDefinitionForRead(plan, operation, receiver, member, local_row, counts, sole);
     if candidate < 0 { return false; }
     let ordinal: Int = variant - plan.program.referenced_enum.variant_starts[enum_row];
     if plan.operation_kinds[candidate] != DirectMirScalarCfgOpPhiValue() {
         return DirectMirScalarProgramPayloadEnumDefinitionIsVariant(plan, candidate, enum_type, ordinal);
     }
     let definitions: Array<Int> = DirectMirScalarCfgLocalPhiReachingDefinitions(
-        plan, candidate, operation, receiver, member, local_row);
+        plan, candidate, operation, receiver, member, local_row, counts, sole);
     if ArrayLength(definitions) == 0 { return false; }
     var i: Int = 0;
     while i < ArrayLength(definitions) {
@@ -92,6 +93,7 @@ func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
 func DirectMirScalarProgramPayloadEnumMembersReadyForPlan(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
+    var counts: Array<Int> = []; var sole: Array<Int> = [];
     var node: Int = 0;
     while node < ArrayLength(plan.program.expressions.node_kinds) {
         if plan.program.expressions.node_kinds[node] ==
@@ -103,7 +105,7 @@ func DirectMirScalarProgramPayloadEnumMembersReadyForPlan(
                     plan, graph);
             if graph < 0 || operation < 0 ||
                 !DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
-                    plan, node, operation) {
+                    plan, node, operation, counts, sole) {
                 return false;
             }
         }

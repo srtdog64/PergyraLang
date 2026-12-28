@@ -14,7 +14,7 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
     inout analysis: SemanticAstArtifactAnalysis,
     inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
-    ref function_tables: SemanticAstExpressionFunctionTableFacts
+    ref function_tables: SemanticAstExpressionFunctionTableFacts, inout exact_direct_rows: Array<Int>
 ) -> Bool {
     let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
     if !analysis.verdict.ok || !analysis.signatures.ok ||
@@ -31,6 +31,9 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
     ) {
         return false;
     }
+    if ArrayLength(exact_direct_rows) != 0 { return false; }
+    SemanticExactDirectPhaseWitnessBegin(exact_direct_rows, artifact.identity_digest, artifact.count,
+        SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena), ArrayLength(function_tables.callables.names));
     var last_root: Int = -1;
     var root_slot: Int = 0;
     var valid: Bool = true;
@@ -91,32 +94,22 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
                                     analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node_id];
                                 let carried_name: String =
                                     analysis.expression_surfaces.expression_graph.arena.call_target_names[node_id];
-                                if target.kind ==
-                                    SemanticCallTargetDirect() ||
-                                    target.kind == SemanticCallTargetNamespace() ||
-                                    target.kind == SemanticCallTargetMember() {
-                                    if carried_kind != SemanticCallTargetNone() ||
-                                        carried_name != "" {
-                                        if carried_kind != target.kind ||
-                                            carried_name != target.name {
-                                            valid = false;
-                                        }
-                                    } else {
-                                        analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node_id] =
-                                            target.kind;
-                                        analysis.expression_surfaces.expression_graph.arena.call_target_names[node_id] =
-                                            target.name;
-                                    }
+                                let named: Bool = target.kind == SemanticCallTargetDirect() ||
+                                    target.kind == SemanticCallTargetNamespace() || target.kind == SemanticCallTargetMember();
+                                if carried_kind != SemanticCallTargetNone() || carried_name != "" {
+                                    valid = named && carried_kind == target.kind && carried_name == target.name;
                                 } else {
-                                    if carried_kind != SemanticCallTargetNone() ||
-                                        carried_name != "" {
-                                        valid = false;
+                                    var kind: Int = SemanticCallTargetNone();
+                                    if named { kind = target.kind; }
+                                    analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node_id] = kind;
+                                    if named {
+                                        analysis.expression_surfaces.expression_graph.arena.call_target_names[node_id] = target.name;
                                     } else {
-                                        analysis.expression_surfaces.expression_graph.arena.call_target_kinds[node_id] =
-                                            SemanticCallTargetNone();
-                                        analysis.expression_surfaces.expression_graph.arena.call_target_names[node_id] =
-                                            "";
+                                        analysis.expression_surfaces.expression_graph.arena.call_target_names[node_id] = "";
                                     }
+                                }
+                                if valid && target.exact_direct_table_row >= 0 {
+                                    SemanticExactDirectPhaseWitnessAppend(exact_direct_rows, node_id, root_slot, root_id, target.exact_direct_table_row);
                                 }
                             }
                         }
@@ -136,6 +129,7 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
     let graph_node_count: Int = SemanticExpressionGraphArenaNodeCount(
         analysis.expression_surfaces.expression_graph.arena
     );
+    if valid { SemanticExactDirectPhaseWitnessSeal(exact_direct_rows); }
     return valid && ArrayLength(
         analysis.expression_surfaces.expression_graph.arena.call_target_kinds
     ) == graph_node_count && ArrayLength(
@@ -161,7 +155,8 @@ func SemanticAstAnalysisResolveCallTargetsFromBody(
         ) {
         return false;
     }
+    var exact_direct_rows: Array<Int> = [];
     return SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
-        artifact, analysis, inferred_types, iteration_types, function_tables
+        artifact, analysis, inferred_types, iteration_types, function_tables, exact_direct_rows
     );
 }

@@ -1,4 +1,5 @@
 #include "rir_flow_shared.h"
+#include "../../semantic/semantic.h"
 
 static bool
 rir_attach_function_param_flow_summaries(RIRScope *scope,
@@ -374,13 +375,100 @@ rir_enrich_with_hir_flow(RIRProgram *rir, const HIRProgram *hir, char **error_me
     return true;
 }
 
+/* All three rows describe one semantic universe occurrence. Select by
+ * source routine and publication ordinal; names are consistency only. */
+static bool
+rir_resource_flow_tuple_current(const PgyResourceFlowFact *source,
+                                const HIRResourceFlowSymbol *hir,
+                                const RIRResourceFlowSymbol *rir)
+{
+    return source->stable_index == hir->stable_index
+        && hir->stable_index == rir->stable_index
+        && source->declaration_syntax_id == hir->declaration_syntax_id
+        && hir->declaration_syntax_id == rir->declaration_syntax_id
+        && source->line == hir->line && hir->line == rir->line
+        && source->column == hir->column && hir->column == rir->column
+        && source->symbol_kind == hir->symbol_kind
+        && hir->symbol_kind == rir->symbol_kind
+        && source->is_parameter == hir->is_parameter
+        && hir->is_parameter == rir->is_parameter
+        && source->parameter_index == hir->parameter_index
+        && hir->parameter_index == rir->parameter_index
+        && source->name != NULL && hir->name != NULL && rir->name != NULL
+        && strcmp(source->name, hir->name) == 0
+        && strcmp(hir->name, rir->name) == 0;
+}
+
+static bool
+rir_scope_resource_projection_current(const RIRScope *scope,
+                                      const HIRRoutine *routine,
+                                      const SemanticResult *semantic,
+                                      size_t *covered)
+{
+    size_t count = routine->resource_flow_symbol_count;
+    if (count != scope->resource_flow_symbol_count
+        || count > routine->resource_flow_symbol_capacity
+        || count > scope->resource_flow_symbol_capacity
+        || (count != 0 && (routine->resource_flow_symbols == NULL
+                           || scope->resource_flow_symbols == NULL))
+        || (count == 0 && (routine->resource_flow_symbols != NULL
+                           || routine->resource_flow_symbol_capacity != 0
+                           || scope->resource_flow_symbols != NULL
+                           || scope->resource_flow_symbol_capacity != 0)))
+        return false;
+    size_t ordinal = 0;
+    for (size_t i = 0; i < semantic->resource_flow_fact_count; i++) {
+        const PgyResourceFlowFact *source = &semantic->resource_flow_facts[i];
+        if (source->function_syntax_id != routine->source_syntax_id)
+            continue;
+        if (source->function_syntax_id == 0 || ordinal >= count
+            || source->stable_index != ordinal
+            || !rir_resource_flow_tuple_current(
+                source, &routine->resource_flow_symbols[ordinal],
+                &scope->resource_flow_symbols[ordinal]))
+            return false;
+        ordinal++;
+    }
+    if (ordinal != count || *covered > semantic->resource_flow_fact_count
+        || count > semantic->resource_flow_fact_count - *covered)
+        return false;
+    *covered += count;
+    return true;
+}
+
+/* Every RIR scope contributes to the semantic inventory bound, including
+ * scopes that do not project a HIR routine. An empty table has no storage. */
+static bool
+rir_resource_flow_inventory_current(const RIRProgram *rir, size_t expected,
+                                    size_t *verified_scopes)
+{
+    size_t total = 0;
+    *verified_scopes = 0;
+    for (size_t i = 0; i < rir->scope_count; i++) {
+        const RIRScope *scope = &rir->scopes[i];
+        size_t count = scope->resource_flow_symbol_count;
+        if (count > scope->resource_flow_symbol_capacity
+            || (count != 0 && scope->resource_flow_symbols == NULL)
+            || (count == 0 && (scope->resource_flow_symbols != NULL
+                               || scope->resource_flow_symbol_capacity != 0))
+            || count > expected - total)
+            return false;
+        total += count;
+        if (scope->resource_identity_verified)
+            (*verified_scopes)++;
+    }
+    return total == expected;
+}
+
 /* A copied block table cannot certify its own completeness.  Compare its
  * topology with the checked, source-bound HIR routine inventory. */
-bool
-rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
-                               char **error_message)
+static bool
+rir_validate_hir_flow_coverage_impl(const RIRProgram *rir, const HIRProgram *hir,
+                                    const SemanticResult *semantic,
+                                    char **error_message)
 {
     HIRRoutineInventory inventory;
+    size_t covered = 0, verified_scopes = 0, matched_verified = 0;
 
     if (error_message != NULL)
         *error_message = NULL;
@@ -397,6 +485,24 @@ rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
             *error_message = pergyra_strdup("invalid RIR scope inventory");
         return false;
     }
+    if (semantic != NULL
+        && (!semantic->success || semantic->annotated_ast != rir->program_root
+            || (semantic->resource_flow_fact_count != 0
+                && semantic->resource_flow_facts == NULL)
+            || hir->has_resource_flow_facts
+                != (semantic->resource_flow_facts != NULL
+                    || semantic->resource_flow_fact_count != 0))) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR has no current semantic ResourceFlow source");
+        return false;
+    }
+    if (semantic != NULL
+        && !rir_resource_flow_inventory_current(
+            rir, semantic->resource_flow_fact_count, &verified_scopes)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR ResourceFlowUniverse inventory differs from semantic count");
+        return false;
+    }
     hir_routine_inventory_from_program(hir, &inventory);
     for (size_t i = 0; i < inventory.count; i++) {
         const HIRRoutine *routine = hir_routine_inventory_get(&inventory, i);
@@ -407,6 +513,24 @@ rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
                 *error_message = pergyra_strdup(
                     "RIR has no source-identity scope for HIR routine");
             return false;
+        }
+        if (semantic != NULL
+            && (scope->resource_identity_verified
+                != (hir->has_resource_flow_facts
+                    && (routine->kind != HIR_TOPLEVEL_INTENT
+                        || routine->resource_flow_symbol_count != 0))
+                || !rir_scope_resource_projection_current(scope, routine, semantic, &covered))) {
+            if (error_message != NULL)
+                *error_message = pergyra_strdup("RIR ResourceFlowUniverse differs from current semantic projection");
+            return false;
+        }
+        if (semantic != NULL && scope->resource_identity_verified) {
+            if (matched_verified == verified_scopes) {
+                if (error_message != NULL)
+                    *error_message = pergyra_strdup("RIR ResourceFlow verified scope inventory differs");
+                return false;
+            }
+            matched_verified++;
         }
         count = routine->has_cfg ? routine->cfg.block_count : 0;
         if (scope->flow_block_count != count
@@ -431,5 +555,37 @@ rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
             }
         }
     }
+    if (semantic != NULL && matched_verified != verified_scopes) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR ResourceFlow verified scope inventory differs");
+        return false;
+    }
+    if (semantic != NULL && covered != semantic->resource_flow_fact_count) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR ResourceFlowUniverse has uncovered semantic rows");
+        return false;
+    }
     return true;
+}
+
+/* Legacy topology-only callers do not claim a semantic ResourceFlow proof. */
+bool
+rir_validate_hir_flow_coverage(const RIRProgram *rir, const HIRProgram *hir,
+                               char **error_message)
+{
+    return rir_validate_hir_flow_coverage_impl(rir, hir, NULL, error_message);
+}
+
+bool
+rir_validate_semantic_hir_flow_coverage(const RIRProgram *rir,
+                                       const HIRProgram *hir,
+                                       const SemanticResult *semantic,
+                                       char **error_message)
+{
+    if (semantic == NULL) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR semantic ResourceFlow source is missing");
+        return false;
+    }
+    return rir_validate_hir_flow_coverage_impl(rir, hir, semantic, error_message);
 }

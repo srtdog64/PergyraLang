@@ -463,7 +463,7 @@ driver_run_pipeline_timed_with_mir_wire_mode(
         timings->rir_enrich = driver_now_seconds() - phase_start;
     driver_debug_stage("rir_validate");
     phase_start = driver_now_seconds();
-    if (!rir_validate_hir_flow_coverage(rir, hir, &hir_error)
+    if (!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, &hir_error)
         || !rir_validate(rir, &hir_error)) {
         if (timings != NULL)
             timings->rir_validate = driver_now_seconds() - phase_start;

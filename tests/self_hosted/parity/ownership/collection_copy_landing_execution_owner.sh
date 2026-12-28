@@ -200,6 +200,65 @@ metamorphic_native_literal_uniform_refusal() {
     ' "$log"
 }
 
+metamorphic_uniformity_failure_receipt() {
+    local name="$1" lane="$2" backend="$3" variant log last_byte
+    [[ "$lane" == native && "$backend" == c &&
+        ( "$name" == base || "$name" == grow-prefix ) ]] || return 0
+    # These logs already exist from this exact gate. Never print arbitrary
+    # diagnostics or source text from this opt-in numeric trace.
+    for variant in base grow-prefix; do
+        log="$WORK_DIR/metamorphic-$variant-native-c.compile.log"
+        [[ -f "$log" ]] || continue
+        printf '[%s] %s native C uniformity receipt (first 12 numeric rows)\n' "$LABEL" "$variant" >&2
+        # AWK also accepts a final unterminated record. Check the actual last
+        # byte, hold only one bounded row, and publish it only with a final LF.
+        last_byte="$(tail -c 1 "$log" 2>/dev/null | od -An -tu1 2>/dev/null)" || continue
+        LC_ALL=C awk -v BINMODE=3 -v last_byte="$last_byte" '
+            BEGIN {
+                schema["birth_no_routine"] = "binding init"
+                schema["birth"] = "routine binding init shape origin elements return_owned owned_literal prior"
+                schema["rule"] = "routine receiver binding fact origin elements disposition provisional"
+                schema["push"] = "routine call receiver binding scoped fact origin elements disposition consumed shape value builtin_ok builtin stdlib callee value_binding kind owned source pending pending_source copy landed named named_admitted"
+                schema["selection"] = "call kind general pending parameter_receiver parameter_admitted member value_copy"
+                unsigned_keys = " routine binding init receiver scoped call value callee value_binding source pending_source builtin "
+            }
+            function emit_complete(row, fields, keys, n, width, rebuilt, valid, i, token, prefix, number, digits) {
+                n = split(row, fields, " ")
+                if (fields[1] != "[collection" || fields[2] != "uniformity]" || !(fields[3] in schema)) return
+                width = split(schema[fields[3]], keys, " ")
+                if (n != width + 3) return
+                rebuilt = "[collection uniformity] " fields[3]
+                valid = 1
+                for (i = 1; i <= width; i++) {
+                    token = fields[i+3]
+                    prefix = keys[i] "="
+                    if (substr(token, 1, length(prefix)) != prefix) { valid = 0; break }
+                    number = substr(token, length(prefix)+1)
+                    if (number !~ /^-?[0-9]+$/) { valid = 0; break }
+                    digits = number
+                    sub(/^-/, "", digits)
+                    if (length(digits) > 10) { valid = 0; break }
+                    if (index(unsigned_keys, " " keys[i] " ") != 0) {
+                        if (number ~ /^-/ || number + 0 > 4294967295) { valid = 0; break }
+                    } else if (number + 0 < -2147483648 || number + 0 > 2147483647) {
+                        valid = 0; break
+                    }
+                    rebuilt = rebuilt " " token
+                }
+                if (valid && rebuilt == row && count++ < 12) print row
+            }
+            {
+                if (NR > 1 && previous_bounded) emit_complete(previous)
+                previous_bounded = length($0) <= 1024
+                previous = previous_bounded ? $0 : ""
+            }
+            END {
+                if (NR > 0 && previous_bounded && last_byte + 0 == 10) emit_complete(previous)
+            }
+        ' "$log" >&2
+    done
+}
+
 metamorphic_leg() {
     local name="$1" source="$2" lane="$3" backend="$4" required="$5"
     local leg="metamorphic-$name-$lane-$backend" extension flag status=0 summary
@@ -210,7 +269,12 @@ metamorphic_leg() {
     local -a command=("$PGY")
     [[ "$lane" != native ]] || command+=(--native-pipeline)
     command+=("$source" "--backend=$backend" "$flag" -o "$WORK_REL/$leg.$extension")
-    (cd "$ROOT_DIR" && timeout 30 env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 "${command[@]}") \
+    local -a observe=()
+    if [[ "$lane" == native && "$backend" == c &&
+        ( "$name" == base || "$name" == grow-prefix ) ]]; then
+        observe+=(PGY_DEBUG_COLLECTION_UNIFORMITY=1)
+    fi
+    (cd "$ROOT_DIR" && timeout 30 env -u PGY_NATIVE_PIPELINE -u PGY_DEBUG_COLLECTION_UNIFORMITY PGY_SELF_DRIVER_BIN="$DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 "${observe[@]}" "${command[@]}") \
         >"$WORK_DIR/$leg.compile.log" 2>&1 || status=$?
     # The established public-route timing oracle excludes silent native
     # fallback on either acceptance or refusal.
@@ -257,7 +321,8 @@ metamorphic_leg() {
     tr -d '\r' <"$WORK_DIR/$leg.raw" >"$WORK_DIR/$leg.stdout"
     [[ "$status" == 0 && -z "$summary" && ! -s "$WORK_DIR/$leg.err" ]] &&
         cmp -s "$WORK_DIR/metamorphic.expected" "$WORK_DIR/$leg.stdout" ||
-        { head -c 4096 "$WORK_DIR/$leg.err" >&2; fail "$leg must print the expected value with zero sanitizer debt"; }
+        { metamorphic_uniformity_failure_receipt "$name" "$lane" "$backend" || true;
+          head -c 4096 "$WORK_DIR/$leg.err" >&2; fail "$leg must print the expected value with zero sanitizer debt"; }
     printf 'admitted\n' >"$WORK_DIR/$leg.decision"
     printf '[%s] %s: admitted, output matched, zero calibrated leak\n' "$LABEL" "$leg"
 }

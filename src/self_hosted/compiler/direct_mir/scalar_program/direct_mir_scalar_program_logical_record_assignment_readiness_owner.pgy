@@ -3,6 +3,7 @@ import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
 import "direct_mir_scalar_program_scalar_value_result_storage_owner.pgy";
+import "direct_mir_scalar_program_collection_expression_kind_owner.pgy";
 func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentElementType(
     ref plan: DirectMirScalarCfgGraphPlan, operation: Int
 ) -> String {
@@ -22,21 +23,19 @@ func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentElementType(
         return "";
     }
     let element_type: String = plan.program.expressions.node_types[root];
-    var index_kind: Int = DirectMirScalarProgramExprArrayIntIndex();
-    var array_type: String = CompilerAbiLayoutArrayIntTypeName();
-    if element_type == CompilerAbiLayoutStringTypeName() {
-        index_kind = DirectMirScalarProgramExprArrayStringIndex();
-        array_type = CompilerAbiLayoutArrayStringTypeName();
-    } else if element_type == CompilerAbiLayoutBoolTypeName() {
-        index_kind = DirectMirScalarProgramExprArrayBoolIndex(); array_type = CompilerAbiLayoutArrayBoolTypeName();
-    } else if element_type != CompilerAbiLayoutIntTypeName() { return ""; }
     let array_node: Int = plan.program.expressions.node_lefts[root];
     let index_node: Int = plan.program.expressions.node_rights[root];
-    if plan.program.expressions.node_kinds[root] != index_kind ||
-        array_node < 0 || index_node < 0 ||
-        plan.program.expressions.node_types[array_node] != array_type ||
-        plan.program.expressions.node_types[index_node] !=
-            CompilerAbiLayoutIntTypeName() { return ""; }
+    if array_node < 0 || array_node >= root || index_node < 0 ||
+            index_node >= root { return ""; }
+    let typed: DirectMirScalarProgramExpressionKindFact =
+        DirectMirScalarProgramCollectionExpressionKindFact(AstExpressionNodeIndex(),
+            plan.program.expressions.node_types[array_node],
+            plan.program.expressions.node_types[index_node], 2);
+    if !typed.valid || typed.type_name != element_type ||
+            typed.kind != plan.program.expressions.node_kinds[root] ||
+            (typed.kind != DirectMirScalarProgramExprArrayIntIndex() &&
+             typed.kind != DirectMirScalarProgramExprArrayBoolIndex() &&
+             typed.kind != DirectMirScalarProgramExprArrayStringIndex()) { return ""; }
     return element_type;
 }
 func DirectMirScalarProgramLogicalRecordAssignmentTargetReady(

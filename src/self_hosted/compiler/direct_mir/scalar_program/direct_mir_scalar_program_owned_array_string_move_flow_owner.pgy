@@ -1,5 +1,6 @@
 // Owned Array<String> call sites, strict evaluation and exit-path coverage.
 import "direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_operation_position_owner.pgy";
 import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_returned_value_path_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
@@ -28,14 +29,9 @@ func DirectMirScalarProgramOwnedArrayStringMoveOperationBlock(
 ) -> Int {
     let start: Int = DirectMirScalarProgramRoutinePartitionStart(storage.routines.block_counts, routine);
     if start < 0 { return -1; }
-    var block: Int = start;
-    let end: Int = start + storage.routines.block_counts[routine];
-    while block < end {
-        let first: Int = storage.blocks.operation_starts[block];
-        if operation >= first && operation < first + storage.blocks.operation_counts[block] { return block; }
-        block = block + 1;
-    }
-    return -1;
+    return DirectMirScalarCfgOperationBlockInRange(
+        storage.blocks.operation_starts, storage.blocks.operation_counts,
+        start, start + storage.routines.block_counts[routine], operation);
 }
 
 func DirectMirScalarProgramOwnedArrayStringMoveCallBlock(

@@ -13,11 +13,12 @@
 #include "semantic/semantic.h"
 #include "compiler/hir/hir_cfg.h"
 #include "compiler/rir.h"
+#include "compiler/rir/rir_resource_flow_symbols.h"
 
 enum Allocation { MALLOC_FAULT, CALLOC_FAULT, REALLOC_FAULT };
 static enum Allocation selected;
 static size_t remaining;
-static bool armed, hit;
+static bool armed, hit, copy_owner_armed;
 static unsigned checks, failures;
 
 static bool fail_allocation(enum Allocation kind)
@@ -42,6 +43,18 @@ void *pgy_rir_text_test_calloc(size_t n, size_t size)
 void *pgy_rir_text_test_realloc(void *ptr, size_t n)
 {
     return fail_allocation(REALLOC_FAULT) ? NULL : realloc(ptr, n);
+}
+
+/* This replacement is armed only around a direct ResourceFlow copy. The
+ * original parameter-text allocation_faults walk still sees no new faults. */
+void *pgy_rir_resource_copy_test_malloc(size_t n)
+{
+    return copy_owner_armed && fail_allocation(MALLOC_FAULT) ? NULL : malloc(n);
+}
+
+void *pgy_rir_resource_copy_test_calloc(size_t n, size_t size)
+{
+    return copy_owner_armed && fail_allocation(CALLOC_FAULT) ? NULL : calloc(n, size);
 }
 
 #define CHECK(c) do { ++checks; if (!(c)) { ++failures; \
@@ -168,6 +181,88 @@ cleanup:
     lexer_destroy(lexer);
 }
 
+static void copy_prefix_failure(RIRScope *scope, HIRRoutine *hir,
+                                const char *reason, bool injected)
+{
+    char *error = NULL;
+    hit = false;
+    armed = copy_owner_armed = injected;
+    bool copied = rir_copy_resource_flow_symbols(scope, hir, &error);
+    armed = copy_owner_armed = false;
+    CHECK(!copied);
+    CHECK(hit == injected);
+    CHECK(error != NULL && strcmp(error, reason) == 0);
+    CHECK(scope->resource_flow_symbols == NULL &&
+          scope->resource_flow_symbol_count == 0 &&
+          scope->resource_flow_symbol_capacity == 0);
+    free(error);
+    /* Also clean unexpected success so a failing functional check does not
+     * contaminate the independent LSan error-path test. */
+    HIRRoutine empty = {0};
+    CHECK(rir_copy_resource_flow_symbols(scope, &empty, NULL));
+}
+
+static void resource_copy_prefix_case(void)
+{
+    HIRResourceFlowSymbol rows[] = {
+        {.stable_index=1,.declaration_syntax_id=10,.name="first",
+         .is_parameter=true,.parameter_index=0},
+        {.stable_index=2,.declaration_syntax_id=20,.name="second",
+         .is_parameter=true,.parameter_index=1},
+        {.stable_index=3,.declaration_syntax_id=30,.name="third"}
+    };
+    HIRRoutine hir = {.resource_flow_symbols=rows,.resource_flow_symbol_count=3};
+    HIRRoutine empty = {0};
+    RIRScope scope = {0};
+    bool copied = rir_copy_resource_flow_symbols(&scope, &hir, NULL);
+    CHECK(copied && scope.resource_flow_symbols != NULL &&
+          scope.resource_flow_symbol_count == 3 &&
+          scope.resource_flow_symbol_capacity == 3);
+    if (copied && scope.resource_flow_symbols != NULL &&
+        scope.resource_flow_symbol_count == 3) {
+        for (size_t i = 0; i < 3; ++i) {
+            const RIRResourceFlowSymbol *row = &scope.resource_flow_symbols[i];
+            CHECK(row->name != NULL && row->name != rows[i].name &&
+                  strcmp(row->name, rows[i].name) == 0 &&
+                  row->stable_index == rows[i].stable_index &&
+                  row->declaration_syntax_id == rows[i].declaration_syntax_id);
+        }
+    }
+    CHECK(rir_copy_resource_flow_symbols(&scope, &empty, NULL));
+    CHECK(scope.resource_flow_symbols == NULL &&
+          scope.resource_flow_symbol_count == 0 &&
+          scope.resource_flow_symbol_capacity == 0);
+
+    rows[2].name = NULL;
+    copy_prefix_failure(&scope, &hir, "RIR ResourceFlowUniverse row has no name", false);
+    rows[2].name = "third";
+    rows[2].stable_index = 1;
+    copy_prefix_failure(&scope, &hir,
+        "RIR ResourceFlowUniverse rows have duplicate identity", false);
+    rows[2].stable_index = 3;
+    rows[2].is_parameter = true;
+    rows[2].parameter_index = 1;
+    copy_prefix_failure(&scope, &hir,
+        "RIR ResourceFlowUniverse rows have duplicate identity", false);
+    rows[2].is_parameter = false;
+    rows[2].parameter_index = 0;
+
+    for (size_t prefix = 0; prefix < 3; ++prefix) {
+        selected = MALLOC_FAULT;
+        remaining = prefix;
+        copy_prefix_failure(&scope, &hir, "out of memory", true);
+    }
+    selected = CALLOC_FAULT;
+    remaining = 0;
+    copy_prefix_failure(&scope, &hir, "out of memory", true);
+
+    /* Replacing a previously successful scope also releases that old copy. */
+    CHECK(rir_copy_resource_flow_symbols(&scope, &hir, NULL));
+    rows[2].name = "";
+    copy_prefix_failure(&scope, &hir, "RIR ResourceFlowUniverse row has no name", false);
+    printf("RIR ResourceFlow copy prefix failure controls complete\n");
+}
+
 int main(void)
 {
     lifetime_case(
@@ -175,6 +270,7 @@ int main(void)
         "subject Buyer { let hp: Int; action Pay(self, amount: Int) -> Void { return; } }\n",
         true);
     lifetime_case("func Plain(value: Int) -> Int { return value; }\n", false);
+    resource_copy_prefix_case();
     printf("RIR parameter text lifetime: %u checks, %u failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

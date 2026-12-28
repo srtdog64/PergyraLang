@@ -1,4 +1,5 @@
 #include "collection_ownership_fact_result_shared.h"
+#include <stdio.h>
 
 /* An owned String among borrowed elements, or among elements of unknown
  * ownership moved out of a member, leaves no whole-array cleanup policy. */
@@ -93,6 +94,14 @@ owned_string_push_uniform(ASTNode *receiver,
                           const char *name, bool provisional,
                           SemanticContext *ctx)
 {
+    if (semantic_collection_uniformity_debug_enabled())
+        fprintf(stderr, "[collection uniformity] rule routine=%u receiver=%u binding=%u fact=%d origin=%d elements=%d disposition=%d provisional=%d\n",
+            (unsigned)current_function_syntax_id(ctx),
+            (unsigned)ast_node_stable_id(receiver),
+            (unsigned)ast_identifier_binding_syntax_id(receiver),
+            fact != NULL, fact != NULL ? (int)fact->origin : -1,
+            fact != NULL ? (int)fact->element_ownership : -1,
+            fact != NULL ? (int)fact->disposition : -1, (int)provisional);
     if (owned_string_push_mixes(fact) && !provisional) {
         semantic_error_with_hints(ctx,
             PGY_CODE_SEM_BORROW_ESCAPE,

@@ -5,7 +5,7 @@ import "direct_mir_scalar_cfg_local_reaching_definition_owner.pgy";
 
 func DirectMirScalarCfgLocalPhiPredecessorsReady(
     ref plan: DirectMirScalarCfgGraphPlan, op: Int, block: Int, routine: Int,
-    inout seen: Array<Int>
+    ref counts: Array<Int>, inout seen: Array<Int>
 ) -> Bool {
     let start: Int = plan.operation_phi_starts[op];
     let count: Int = plan.operation_phi_counts[op];
@@ -24,22 +24,13 @@ func DirectMirScalarCfgLocalPhiPredecessorsReady(
         seen[pred] = mark;
         edge = edge + 1;
     }
-    var pred: Int = plan.routines.block_starts[routine];
-    let end: Int = pred + plan.routines.block_counts[routine];
-    var expected: Int = 0;
-    while pred < end {
-        if plan.block_succ_true[pred] == block || plan.block_succ_false[pred] == block {
-            if seen[pred] != mark { return false; }
-            expected = expected + 1;
-        }
-        pred = pred + 1;
-    }
-    return expected == count;
+    // Distinct checked incoming members plus equal cardinality give exact coverage.
+    return counts[block] == count;
 }
 
 func DirectMirScalarCfgLocalPhiReachingDefinitions(
     ref plan: DirectMirScalarCfgGraphPlan, initial: Int, use_op: Int,
-    leaf: Int, consumer: Int, local_row: Int
+    leaf: Int, consumer: Int, local_row: Int, inout counts: Array<Int>, inout sole: Array<Int>
 ) -> Array<Int> {
     let invalid: Array<Int> = [];
     let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, use_op);
@@ -47,11 +38,12 @@ func DirectMirScalarCfgLocalPhiReachingDefinitions(
     if routine < 0 || block < 0 || local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
         plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
         DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
-        initial < 0 || initial != DirectMirScalarCfgLocalReachingDefinitionForRead(plan, use_op, leaf, consumer, local_row) ||
+        initial < 0 || initial != DirectMirScalarCfgLocalReachingDefinitionForRead(plan, use_op, leaf, consumer, local_row, counts, sole) ||
         plan.operation_kinds[initial] != DirectMirScalarCfgOpPhiValue() ||
         (DirectMirScalarCfgOperationBlock(plan, initial) == block &&
             !DirectMirScalarCfgLocalValueGapReady(plan, initial + 1, use_op, local_row)) ||
         !DirectMirScalarCfgLocalReadReady(plan, use_op, leaf, consumer, local_row) { return invalid; }
+    if !DirectMirScalarCfgLocalPredecessorsEnsure(plan, counts, sole) { return invalid; }
     let value_count: Int = ArrayLength(plan.value_local_rows);
     var definitions: Array<Int> = []; var states: Array<Int> = [];
     var seen: Array<Int> = []; var i: Int = 0;
@@ -86,7 +78,7 @@ func DirectMirScalarCfgLocalPhiReachingDefinitions(
                 ArrayPop(pending); ArrayPop(offsets); continue;
             }
             if !DirectMirScalarCfgLocalPhiPredecessorsReady(
-                plan, op, plan.value_definition_blocks[value], routine, seen) { return invalid; }
+                plan, op, plan.value_definition_blocks[value], routine, counts, seen) { return invalid; }
             states[value] = 1;
         }
         let offset: Int = offsets[top];

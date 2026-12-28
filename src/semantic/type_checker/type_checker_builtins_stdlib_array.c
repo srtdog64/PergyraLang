@@ -1,4 +1,7 @@
 #include "type_checker_builtins_stdlib_array_shared.h"
+#include "../collection_ownership_fact.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 static bool
 compiler_internal_builtin_path_matches(const char *path,
@@ -357,6 +360,34 @@ type_check_stdlib_array_push(ASTNode *expr, const char *name, StdlibCollectionBu
                 && semantic_collection_owned_string_result_candidate(
                     arg1, ctx, &pending_owned_source)
                 && pending_owned_source != 0;
+            if (semantic_collection_uniformity_debug_enabled()) {
+                uint32_t routine_id = ctx->current_function_decl != NULL
+                    ? ast_node_stable_id(ctx->current_function_decl) : 0;
+                uint32_t receiver_id = ast_identifier_binding_syntax_id(arg0);
+                const Symbol *receiver_binding = arg0->type == AST_IDENTIFIER
+                    ? scope_lookup(ctx->scope, ast_identifier_name(arg0)) : NULL;
+                uint32_t scoped_id = receiver_binding != NULL ? receiver_binding->decl_syntax_id : 0;
+                const PgyCollectionOwnershipFact *observed = semantic_collection_ownership_fact_find(
+                    ctx, routine_id, receiver_id != 0 ? receiver_id : scoped_id);
+                uint32_t builtin = 0;
+                bool has_builtin = arg1 != NULL && arg1->type == AST_CALL
+                    && ast_call_semantic_callee_builtin_kind(arg1, &builtin);
+                fprintf(stderr, "[collection uniformity] push routine=%u call=%u receiver=%u binding=%u scoped=%u fact=%d origin=%d elements=%d disposition=%d consumed=%d shape=%d value=%u builtin_ok=%d builtin=%u stdlib=%d callee=%u value_binding=%u kind=%d owned=%d source=%u pending=%d pending_source=%u copy=%d landed=%d named=%d named_admitted=%d\n",
+                    (unsigned)routine_id, (unsigned)ast_node_stable_id(expr), (unsigned)ast_node_stable_id(arg0),
+                    (unsigned)receiver_id, (unsigned)scoped_id, observed != NULL,
+                    observed != NULL ? (int)observed->origin : -1,
+                    observed != NULL ? (int)observed->element_ownership : -1,
+                    observed != NULL ? (int)observed->disposition : -1,
+                    receiver_binding != NULL ? (int)receiver_binding->is_consumed : -1,
+                    arg1 != NULL ? (int)arg1->type : -1, (unsigned)ast_node_stable_id(arg1),
+                    (int)has_builtin, (unsigned)builtin,
+                    arg1 != NULL && arg1->type == AST_CALL && ast_call_semantic_callee_is_stdlib(arg1),
+                    (unsigned)(arg1 != NULL && arg1->type == AST_CALL ? ast_call_semantic_callee_decl_id(arg1) : 0),
+                    (unsigned)(arg1 != NULL && arg1->type == AST_CALL ? ast_call_semantic_callee_value_binding_id(arg1) : 0),
+                    (int)kind, (int)source_owned_result, (unsigned)owned_source,
+                    (int)pending_owned_result, (unsigned)pending_owned_source, (int)copy_landing,
+                    (int)landed_independent_copy, (int)landed_named_copy, (int)landed_named_receiver_admitted);
+            }
             if (kind == STDLIB_COLLECTION_ARRAY_PUSH
                 && (!source_owned_result
                     || (landed_independent_copy
@@ -470,6 +501,11 @@ type_check_stdlib_array_push(ASTNode *expr, const char *name, StdlibCollectionBu
                     || (!parameter_receiver
                         && (!landed_independent_copy
                             || landed_named_receiver_admitted)));
+            if (semantic_collection_uniformity_debug_enabled())
+                fprintf(stderr, "[collection uniformity] selection call=%u kind=%d general=%d pending=%d parameter_receiver=%d parameter_admitted=%d member=%d value_copy=%d\n",
+                    (unsigned)ast_node_stable_id(expr), (int)kind, (int)general_owned_result,
+                    (int)pending_owned_result, (int)parameter_receiver, (int)parameter_admitted,
+                    (int)member_admitted, (int)value_copy_landed);
             if (general_owned_result && !parameter_receiver && !member_admitted
                 && !semantic_collection_admit_owned_string_push_uniform(arg0, ctx))
                 return TYPE_UNKNOWN;

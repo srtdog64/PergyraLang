@@ -177,6 +177,9 @@ typedef struct PgyCollectionOwnershipFact
     bool rebound;
 } PgyCollectionOwnershipFact;
 
+/* Opt-in numeric diagnostic only, never an ownership premise. */
+bool semantic_collection_uniformity_debug_enabled(void);
+
 bool semantic_collection_ownership_initialize_binding(
     Symbol *binding,
     const ASTNode *initializer,

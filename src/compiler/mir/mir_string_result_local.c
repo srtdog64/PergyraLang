@@ -285,7 +285,11 @@ static bool closed_loop_carrier_result(const MIRRoutine *r, const MIRInstruction
         !target->abi_type_name || !mir_string_local_carrier(r, binding) ||
         !mir_string_clone_leaves(r->program, target->abi_type_name, 0, &layout) ||
         !layout || !mir_string_result_plain_function(r) || !mir_string_partial_roots_closed(r, binding)) return false;
-    const MIRInstruction *versions[64];
+    struct {
+        const MIRInstruction *instruction;
+        const MIRValueSummary *summary;
+        size_t seen;
+    } versions[64];
     size_t count = 0, births = 0, replacements = 0, phis = 0;
     for (size_t b = 0; b < r->block_count; ++b) {
         const MIRBasicBlock *block = &r->blocks[b];
@@ -297,7 +301,9 @@ static bool closed_loop_carrier_result(const MIRRoutine *r, const MIRInstruction
                 !loop_carrier_version(r, inst->result_name, binding)) return false;
             const MIRValueSummary *s = &r->value_summaries[mir_find_value_summary(r, inst->result_name)];
             if (s->def_block != b || s->def_inst != j || s->reaches_cleanup) return false;
-            versions[count++] = inst;
+            versions[count].instruction = inst;
+            versions[count].summary = s;
+            versions[count++].seen = 0;
             if (inst->kind == MIR_INST_PHI) {
                 if (!loop_phi_current(r, block, inst, binding)) return false;
                 ++phis;
@@ -314,37 +320,41 @@ static bool closed_loop_carrier_result(const MIRRoutine *r, const MIRInstruction
         }
     }
     if (births != 1 || !replacements || !phis) return false;
-    for (size_t v = 0; v < count; ++v) {
-        const char *name = versions[v]->result_name;
-        const MIRValueSummary *s = &r->value_summaries[mir_find_value_summary(r, name)];
-        size_t seen = 0;
-        for (size_t b = 0; b < r->block_count; ++b) {
-            const MIRBasicBlock *block = &r->blocks[b];
-            if (!block->is_reachable) continue;
-            for (size_t j = 0; j < block->instruction_count; ++j) {
-                const MIRInstruction *inst = &block->instructions[j];
-                for (size_t k = 0; k < inst->use_count; ++k) {
-                    if (strcmp(inst->uses[k], name)) continue;
-                    ++seen;
-                    if (inst->kind == MIR_INST_PHI &&
-                        inst->binding_syntax_id == binding) continue;
-                    uint32_t builtin;
-                    if (!mir_string_result_is_read_statement(r, inst) ||
-                        !ast_call_semantic_callee_builtin_kind(inst->expr0, &builtin) ||
-                        (builtin != BUILTIN_LOG && builtin != BUILTIN_PRINT &&
-                         builtin != BUILTIN_LOG_RAW)) return false;
-                    const ASTNode *arg = ast_call_argument(inst->expr0, 0);
-                    while (arg && arg->type == AST_MEMBER_ACCESS) arg = ast_member_object(arg);
-                    if (!arg || arg->type != AST_IDENTIFIER ||
-                        ast_identifier_binding_syntax_id(arg) != binding) return false;
-                }
+    /* The census above bound every version name to its exact definition.
+     * Different definition positions cannot share a value-summary name.
+     * Count the same explicit uses in one reachable-instruction traversal
+     * rather than walking every block again for every version. */
+    for (size_t b = 0; b < r->block_count; ++b) {
+        const MIRBasicBlock *block = &r->blocks[b];
+        if (!block->is_reachable) continue;
+        for (size_t j = 0; j < block->instruction_count; ++j) {
+            const MIRInstruction *inst = &block->instructions[j];
+            for (size_t k = 0; k < inst->use_count; ++k) {
+                size_t v = 0;
+                while (v < count && strcmp(inst->uses[k], versions[v].instruction->result_name))
+                    ++v;
+                if (v == count) continue;
+                ++versions[v].seen;
+                if (inst->kind == MIR_INST_PHI && inst->binding_syntax_id == binding)
+                    continue;
+                uint32_t builtin;
+                if (!mir_string_result_is_read_statement(r, inst) ||
+                    !ast_call_semantic_callee_builtin_kind(inst->expr0, &builtin) ||
+                    (builtin != BUILTIN_LOG && builtin != BUILTIN_PRINT &&
+                     builtin != BUILTIN_LOG_RAW)) return false;
+                const ASTNode *arg = ast_call_argument(inst->expr0, 0);
+                while (arg && arg->type == AST_MEMBER_ACCESS) arg = ast_member_object(arg);
+                if (!arg || arg->type != AST_IDENTIFIER ||
+                    ast_identifier_binding_syntax_id(arg) != binding) return false;
             }
         }
-        if (seen != s->use_count) return false;
+    }
+    for (size_t v = 0; v < count; ++v) {
+        if (versions[v].seen != versions[v].summary->use_count) return false;
+        const char *name = versions[v].instruction->result_name;
         for (size_t w = 0; w < count; ++w) {
-            if (v == w || versions[w]->kind != MIR_INST_DEF) continue;
-            const MIRValueSummary *def = &r->value_summaries[
-                mir_find_value_summary(r, versions[w]->result_name)];
+            if (v == w || versions[w].instruction->kind != MIR_INST_DEF) continue;
+            const MIRValueSummary *def = versions[w].summary;
             if (!loop_version_dead_after(&r->blocks[def->def_block], def->def_inst, name))
                 return false;
         }

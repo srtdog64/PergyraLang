@@ -298,6 +298,163 @@ test_rir_lowering(void)
         hir_destroy(hir);
     }
 
+    TEST("RIR strict ResourceFlow coverage joins live semantic publication");
+    {
+        const char *sources[] = {
+            "func Inspect(ref first: Slot<Int>, ref second: Slot<Int>) -> Int { return 1; }"
+            "func Other(ref first: Slot<Int>) -> Int { return 2; }"
+            "func Main() -> Void { return; }",
+            "func Main() -> Void { return; }"
+        };
+        for (size_t variant = 0; variant < 2; variant++) {
+            Lexer *lexer = lexer_create(sources[variant]);
+            Parser *parser = parser_create(lexer);
+            ASTNode *ast = parser_parse_program(parser);
+            SemanticResult *sem = ast != NULL && !parser_has_error(parser)
+                ? semantic_analyze(ast) : NULL;
+            HIRProgram *hir = sem != NULL && sem->success
+                ? hir_lower_with_semantic_facts(sem, NULL, NULL) : NULL;
+            RIRProgram *rir = hir != NULL
+                ? rir_lower_with_hir_facts(sem->annotated_ast, hir, NULL) : NULL;
+            bool ready = rir != NULL && rir_enrich_with_hir_flow(rir, hir, NULL)
+                && rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL)
+                && rir_validate_hir_flow_coverage(rir, hir, NULL)
+                && rir_validate(rir, NULL);
+            EXPECT(ready);
+            if (ready) {
+                EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, NULL, NULL));
+                SemanticResult wrong = *sem;
+                ASTNode detached = *sem->annotated_ast;
+                wrong.annotated_ast = &detached;
+                EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, &wrong, NULL));
+                EXPECT(sem->resource_flow_fact_count == (variant == 0 ? 3 : 0));
+                if (variant == 0) {
+                    HIRRoutine *routine = &hir->routines[0];
+                    HIRRoutine *other = &hir->routines[1];
+                    RIRScope *scope = (RIRScope *)rir_scope_for_hir_routine(rir, routine);
+                    const RIRScope *foreign = rir_scope_for_hir_routine(rir, other);
+                    bool rows = scope != NULL && foreign != NULL
+                        && routine->resource_flow_symbol_count == 2
+                        && scope->resource_flow_symbol_count == 2
+                        && other->resource_flow_symbol_count == 1
+                        && foreign->resource_flow_symbol_count == 1;
+                    EXPECT(rows);
+                    if (rows) {
+                        bool verified = scope->resource_identity_verified;
+                        EXPECT(verified);
+                        scope->resource_identity_verified = !verified;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        scope->resource_identity_verified = verified;
+                        HIRResourceFlowSymbol *hs = routine->resource_flow_symbols;
+                        RIRResourceFlowSymbol *rs = scope->resource_flow_symbols;
+                        HIRResourceFlowSymbol h0 = hs[0], h1 = hs[1];
+                        RIRResourceFlowSymbol r0 = rs[0], r1 = rs[1];
+                        EXPECT(strcmp(h0.name, other->resource_flow_symbols[0].name) == 0);
+                        EXPECT(h0.declaration_syntax_id != other->resource_flow_symbols[0].declaration_syntax_id);
+                        for (int field = 0; field < 8; field++) {
+                            switch (field) {
+                                case 0: rs[0].stable_index = ++hs[0].stable_index; break;
+                                case 1: rs[0].declaration_syntax_id = ++hs[0].declaration_syntax_id; break;
+                                case 2: rs[0].line = ++hs[0].line; break;
+                                case 3: rs[0].column = ++hs[0].column; break;
+                                case 4: rs[0].symbol_kind = ++hs[0].symbol_kind; break;
+                                case 5: hs[0].is_parameter = !hs[0].is_parameter;
+                                    rs[0].is_parameter = hs[0].is_parameter; break;
+                                case 6: rs[0].parameter_index = ++hs[0].parameter_index; break;
+                                case 7: hs[0].name = "foreign"; rs[0].name = (char *)"foreign"; break;
+                            }
+                            EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                            hs[0] = h0; rs[0] = r0;
+                        }
+                        rs[0].declaration_syntax_id++;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        rs[0] = r0;
+                        hs[0] = h1; hs[1] = h0; rs[0] = r1; rs[1] = r0;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        hs[0] = h0; hs[1] = h1; rs[0] = r0; rs[1] = r1;
+                        hs[0] = other->resource_flow_symbols[0];
+                        rs[0] = foreign->resource_flow_symbols[0];
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        hs[0] = h0; rs[0] = r0;
+                        scope->resource_flow_symbol_count = 0;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        scope->resource_flow_symbol_count = 3;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        scope->resource_flow_symbol_count = 2;
+                        scope->resource_flow_symbols = NULL;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        scope->resource_flow_symbols = rs;
+                        routine->resource_flow_symbol_count = 0;
+                        scope->resource_flow_symbol_count = 0;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        routine->resource_flow_symbol_count = 2;
+                        scope->resource_flow_symbol_count = 2;
+                        routine->resource_flow_symbols = NULL;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        routine->resource_flow_symbols = hs;
+                        wrong = *sem;
+                        wrong.resource_flow_facts = NULL;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, &wrong, NULL));
+                        wrong = *sem;
+                        wrong.resource_flow_fact_count--;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, &wrong, NULL));
+                        PgyResourceFlowFact saved = sem->resource_flow_facts[0];
+                        sem->resource_flow_facts[0].function_syntax_id = 0;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        sem->resource_flow_facts[0] = saved;
+                        sem->resource_flow_facts[0].stable_index++;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        sem->resource_flow_facts[0] = saved;
+                        EXPECT(rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        EXPECT(rir->scope_count == 3);
+                        if (rir->scope_count == 3) {
+                            RIRScope extra[4] = {rir->scopes[0], rir->scopes[1], rir->scopes[2], {0}};
+                            RIRScope *saved_scopes = rir->scopes;
+                            size_t saved_capacity = rir->scope_capacity;
+                            /* Synthetic unrelated scope metadata only; no executable route. */
+                            extra[3].kind = RIR_SCOPE_ZONE;
+                            extra[3].resource_flow_symbols = &r0;
+                            extra[3].resource_flow_symbol_count = 1;
+                            extra[3].resource_flow_symbol_capacity = 1;
+                            rir->scopes = extra;
+                            rir->scope_count = 4;
+                            rir->scope_capacity = 4;
+                            EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                            extra[3].resource_flow_symbol_count = 0;
+                            EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                            extra[3].resource_flow_symbols = NULL;
+                            extra[3].resource_flow_symbol_capacity = 0;
+                            extra[3].resource_identity_verified = true;
+                            EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                            extra[3].resource_identity_verified = false;
+                            EXPECT(rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                            rir->scopes = saved_scopes;
+                            rir->scope_count = 3;
+                            rir->scope_capacity = saved_capacity;
+                            EXPECT(rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        }
+                    }
+                } else {
+                    EXPECT(rir->scope_count == 1);
+                    if (rir->scope_count == 1) {
+                        RIRScope *scope = &rir->scopes[0];
+                        bool verified = scope->resource_identity_verified;
+                        scope->resource_identity_verified = !verified;
+                        EXPECT(!rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                        scope->resource_identity_verified = verified;
+                        EXPECT(rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));
+                    }
+                }
+            }
+            rir_destroy(rir);
+            hir_destroy(hir);
+            semantic_result_destroy(sem);
+            ast_destroy(ast);
+            parser_destroy(parser);
+            lexer_destroy(lexer);
+        }
+    }
+
     TEST("RIR coverage retains unreachable blocks from a constant branch");
     {
         HIRProgram *hir = NULL;

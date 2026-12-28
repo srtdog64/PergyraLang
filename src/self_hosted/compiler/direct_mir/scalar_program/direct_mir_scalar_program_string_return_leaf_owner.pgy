@@ -9,6 +9,7 @@
 // so its unwrapped payload leaves the routine as the callee produced it.
 // Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_operation_position_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
@@ -16,20 +17,6 @@ import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
 func DirectMirScalarProgramStringResultTraced(ref plan: DirectMirScalarCfgGraphPlan, routine: Int) -> Bool {
     return plan.routines.return_types[routine] == CompilerAbiLayoutStringTypeName() ||
         plan.routines.return_types[routine] == CompilerAbiLayoutOptionStringTypeName();
-}
-
-// The block of `operation` among the routine's own blocks; -1 outside them.
-func DirectMirScalarProgramStringRoutineOperationBlock(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int
-) -> Int {
-    var block: Int = plan.routines.block_starts[routine];
-    let end: Int = block + plan.routines.block_counts[routine];
-    while block < end {
-        let start: Int = plan.block_operation_starts[block];
-        if operation >= start && operation < start + plan.block_operation_counts[block] { return block; }
-        block = block + 1;
-    }
-    return -1;
 }
 
 // Every definition that may reach a use of `local_row` before
@@ -163,7 +150,10 @@ func DirectMirScalarProgramStringReturnLeaves(
                     while follow && row < ArrayLength(definitions) {
                         let definition: Int = definitions[row];
                         let expression: Int = plan.program.operation_expression_rows[definition];
-                        let definition_block: Int = DirectMirScalarProgramStringRoutineOperationBlock(plan, routine, definition);
+                        let first_block: Int = plan.routines.block_starts[routine];
+                        let definition_block: Int = DirectMirScalarCfgOperationBlockInRange(
+                            plan.block_operation_starts, plan.block_operation_counts, first_block,
+                            first_block + plan.routines.block_counts[routine], definition);
                         if expression < 0 || expression >= ArrayLength(plan.program.expressions.graph_roots) ||
                             definition_block < 0 {
                             follow = false;

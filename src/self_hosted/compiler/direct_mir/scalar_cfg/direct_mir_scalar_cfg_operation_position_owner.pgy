@@ -1,19 +1,22 @@
 // Operation-row to block position in one sealed scalar-CFG plan.
-
 import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
 
-func DirectMirScalarCfgOperationBlock(
-    ref plan: DirectMirScalarCfgGraphPlan, operation: Int
-) -> Int {
-    var found: Int = -1; var block: Int = 0;
-    while block < ArrayLength(plan.block_operation_starts) {
-        let start: Int = plan.block_operation_starts[block];
-        let end: Int = start + plan.block_operation_counts[block];
-        if operation >= start && operation < end {
-            if found >= 0 { return -1; }
-            found = block;
-        }
+// First match inside the checked half-open block range.
+func DirectMirScalarCfgOperationBlockInRange(ref starts: Array<Int>, ref counts: Array<Int>,
+    first: Int, end: Int, operation: Int) -> Int {
+    var block: Int = first;
+    while block < end {
+        if operation >= starts[block] && operation < starts[block] + counts[block] { return block; }
         block = block + 1;
     }
+    return -1;
+}
+
+func DirectMirScalarCfgOperationBlock(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Int {
+    let end: Int = ArrayLength(plan.block_operation_starts);
+    let found: Int = DirectMirScalarCfgOperationBlockInRange(
+        plan.block_operation_starts, plan.block_operation_counts, 0, end, operation);
+    if found >= 0 && DirectMirScalarCfgOperationBlockInRange(
+        plan.block_operation_starts, plan.block_operation_counts, found + 1, end, operation) >= 0 { return -1; }
     return found;
 }

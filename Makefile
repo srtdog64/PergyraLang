@@ -2388,8 +2388,8 @@ $(RIR_TEST): $(COMMON_OBJECTS) $(LEXER_OBJECTS) $(PARSER_OBJECTS) $(SEMANTIC_OBJ
 	$(call pgy_link,$(THREAD_LINK_LIB))
 
 # Isolate recoverable owner allocation faults into test-only replacement objects.
-RIR_PARAM_TEXT_ALLOC_OBJECTS = $(addprefix $(BUILD_DIR)/tests/rir_text_alloc_,arena.o rir_facts.o rir_scope_storage.o)
-RIR_PARAM_TEXT_REPLACED = $(BUILD_DIR)/common/arena.o $(BUILD_DIR)/compiler/rir/rir_facts.o $(BUILD_DIR)/compiler/rir/rir_scope_storage.o
+RIR_PARAM_TEXT_ALLOC_OBJECTS = $(addprefix $(BUILD_DIR)/tests/rir_text_alloc_,arena.o rir_facts.o rir_scope_storage.o rir_resource_flow_symbols.o)
+RIR_PARAM_TEXT_REPLACED = $(BUILD_DIR)/common/arena.o $(BUILD_DIR)/compiler/rir/rir_facts.o $(BUILD_DIR)/compiler/rir/rir_scope_storage.o $(BUILD_DIR)/compiler/rir/rir_resource_flow_symbols.o
 RIR_PARAM_TEXT_DEFINES = -Dmalloc=pgy_rir_text_test_malloc -Dcalloc=pgy_rir_text_test_calloc -Drealloc=pgy_rir_text_test_realloc
 $(BUILD_DIR)/tests/rir_text_alloc_arena.o: $(SRC_DIR)/common/arena.c
 	@$(call pgy_mkdir_p,$(dir $@))
@@ -2398,6 +2398,12 @@ $(BUILD_DIR)/tests/rir_text_alloc_arena.o: $(SRC_DIR)/common/arena.c
 $(addprefix $(BUILD_DIR)/tests/rir_text_alloc_,rir_facts.o rir_scope_storage.o): $(BUILD_DIR)/tests/rir_text_alloc_%.o: $(SRC_DIR)/compiler/rir/%.c
 	@$(call pgy_mkdir_p,$(dir $@))
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(RIR_PARAM_TEXT_DEFINES) -c $< -o $@
+
+# ResourceFlow copy uses a separate test-only fault switch so the parameter
+# text allocation fault sequence above is unchanged.
+$(BUILD_DIR)/tests/rir_text_alloc_rir_resource_flow_symbols.o: $(SRC_DIR)/compiler/rir/rir_resource_flow_symbols.c
+	@$(call pgy_mkdir_p,$(dir $@))
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dmalloc=pgy_rir_resource_copy_test_malloc -Dcalloc=pgy_rir_resource_copy_test_calloc -c $< -o $@
 
 $(BUILD_DIR)/tests/rir_parameter_text_lifetime_unit.o: tests/compiler/rir_parameter_text_lifetime_unit.c
 	@$(call pgy_mkdir_p,$(dir $@))

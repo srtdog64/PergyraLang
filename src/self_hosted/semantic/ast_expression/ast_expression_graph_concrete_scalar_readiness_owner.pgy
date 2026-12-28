@@ -104,9 +104,9 @@ func SemanticExpressionGraphConcreteScalarValueOwned(ref graph: SemanticExpressi
             local_callable
         );
     } else {
-        let target: Option<Int> = SemanticCallableIndexInTable(
-            function_names, target_fact.name
-        );
+        var target: Option<Int> = None;
+        if target_fact.exact_direct_table_row >= 0 { target = Some(target_fact.exact_direct_table_row); }
+        else { target = SemanticCallableIndexInTable(function_names, target_fact.name); }
         if !IsSome(target) { return false; }
         signature = Concat("", function_params[UnwrapOption(target)]);
     }
@@ -170,9 +170,9 @@ func SemanticExpressionGraphContextualCallArgumentsOwned(
             local_callable
         );
     } else {
-        let target: Option<Int> = SemanticCallableIndexInTable(
-            function_names, target_fact.name
-        );
+        var target: Option<Int> = None;
+        if target_fact.exact_direct_table_row >= 0 { target = Some(target_fact.exact_direct_table_row); }
+        else { target = SemanticCallableIndexInTable(function_names, target_fact.name); }
         if !IsSome(target) { return false; }
         signature = Concat("", function_params[UnwrapOption(target)]);
     }

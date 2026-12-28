@@ -2,8 +2,10 @@
 
 import "../ast_artifact_verdict_owner.pgy";
 import "ast_expression_verdict_owner.pgy";
+import "ast_expression_carried_callable_identity_owner.pgy";
 
 func SemanticAstExpressionGraphTypeFailClosedContractReady() -> Bool {
+    if !SemanticExactDirectPhaseWitnessContractReady() { return false; }
     let artifact: AstTreeArtifact = SemanticAstTreeArtifactFromText(
         "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n"
     );
@@ -235,4 +237,48 @@ func SemanticAstExpressionExactDirectSignatureContractReady(
         SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "AliasProbe(1)", ["Bad!_AliasProbe"], ["Int"], ["Long"],
         [], [], true, false, -1, "");
+}
+
+func SemanticExactDirectPhaseWitnessContractReady() -> Bool {
+    var rows: Array<Int> = [];
+    SemanticExactDirectPhaseWitnessBegin(rows, 7, 12, 10, 3);
+    SemanticExactDirectPhaseWitnessAppend(rows, 2, 1, 4, 0);
+    SemanticExactDirectPhaseWitnessAppend(rows, 6, 2, 9, 2);
+    SemanticExactDirectPhaseWitnessSeal(rows);
+    if !SemanticExactDirectPhaseWitnessReady(rows, 7, 12, 12, 3) ||
+        !SemanticExactDirectPhaseWitnessRowReady(rows, 5, 2, 1, 4, 3) ||
+        !SemanticExactDirectPhaseWitnessRowReady(rows, 9, 6, 2, 9, 3) ||
+        SemanticExactDirectPhaseWitnessReady(rows, 8, 12, 12, 3) ||
+        SemanticExactDirectPhaseWitnessReady(rows, 7, 13, 12, 3) ||
+        SemanticExactDirectPhaseWitnessReady(rows, 7, 12, 9, 3) ||
+        SemanticExactDirectPhaseWitnessReady(rows, 7, 12, 12, 4) ||
+        SemanticExactDirectPhaseWitnessRowReady(rows, 5, 2, 1, 5, 3) ||
+        SemanticExactDirectPhaseWitnessRowReady(rows, 5, 2, 2, 4, 3) ||
+        SemanticExactDirectPhaseWitnessRowReady(rows, 9, 2, 1, 4, 3) { return false; }
+    let cursor: Array<Int> = [0];
+    let fact: ParserExpressionFact = ParseExprFact("ExactProbe(1)", 13, 0, cursor);
+    if !fact.ok { return false; }
+    var graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFactsFromAstRows(
+        AstExpressionGraphRows(true, [TypedAstKindLogStmtTag()], [AstExpressionLaneAtom()],
+            [fact.root], fact.arena), [0], 1);
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, fact.root);
+    if !graph.ok || !call.ok { return false; }
+    graph.arena.call_target_kinds[call.call_node] = SemanticCallTargetDirect();
+    graph.arena.call_target_names[call.call_node] = "ExactProbe";
+    let table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(["ExactProbe", "ForeignProbe"]);
+    var selected: Array<Int> = [];
+    SemanticExactDirectPhaseWitnessBegin(selected, 7, 12,
+        SemanticExpressionGraphArenaNodeCount(graph.arena), 2);
+    SemanticExactDirectPhaseWitnessAppend(selected, call.call_node, 0, fact.root, 0);
+    SemanticExactDirectPhaseWitnessSeal(selected);
+    if !SemanticExactDirectPhaseWitnessCallReady(selected, 5, call.call_node, 0, fact.root, graph, table) { return false; }
+    ArraySet(selected, 8, 1);
+    if SemanticExactDirectPhaseWitnessCallReady(selected, 5, call.call_node, 0, fact.root, graph, table) { return false; }
+    ArraySet(selected, 8, 0);
+    graph.arena.call_target_kinds[call.call_node] = SemanticCallTargetNone();
+    if SemanticExactDirectPhaseWitnessCallReady(selected, 5, call.call_node, 0, fact.root, graph, table) { return false; }
+    ArraySet(rows, 8, 3);
+    if SemanticExactDirectPhaseWitnessRowReady(rows, 5, 2, 1, 4, 3) { return false; }
+    ArrayPop(rows);
+    return !SemanticExactDirectPhaseWitnessReady(rows, 7, 12, 12, 3);
 }

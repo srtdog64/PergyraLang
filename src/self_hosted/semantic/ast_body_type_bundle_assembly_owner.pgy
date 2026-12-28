@@ -76,9 +76,10 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         );
     SemanticAstBodyTypeStage(observe_pressure, "iteration:done");
     SemanticAstBodyTypeStage(observe_pressure, "call-targets:start");
+    var exact_direct_rows: Array<Int> = [];
     let call_targets_resolved: Bool = SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
             artifact, analysis, base_initializer_types.inferred_type_names,
-            iteration_types, function_tables);
+            iteration_types, function_tables, exact_direct_rows);
     SemanticAstBodyTypeStage(observe_pressure, "call-targets:done");
     SemanticAstBodyTypeStage(observe_pressure, "initializer-refine:start");
     let initializer_types: SemanticAstInitializerTypeFacts =
@@ -130,7 +131,7 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
         SemanticAstAnalysisResolveExpressionIdentities(
             artifact, analysis, initializer_types.inferred_type_names,
             iteration_types, match_materializations.synthetic_graph_root_ids,
-            function_tables, call_roots,
+            function_tables, call_roots, exact_direct_rows, call_targets_resolved,
             require_carried_expression_identities,
             resolved_leaf_types, numeric_string_allocations
         ) && numeric_string_allocations.ok;

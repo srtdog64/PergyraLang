@@ -9,7 +9,7 @@ import "direct_mir_scalar_program_array_string_parameter_mutation_policy_owner.p
 import "direct_mir_scalar_program_array_string_owned_set_owner.pgy";
 import "direct_mir_scalar_program_array_string_pop_projection_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_target_owner.pgy";
-import "direct_mir_scalar_program_logical_record_assignment_readiness_owner.pgy";
+import "direct_mir_scalar_program_logical_record_array_mutation_target_fact_owner.pgy";
 import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_receipt_source_owner.pgy";
 import "direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
@@ -42,27 +42,11 @@ func DirectMirScalarProgramCLocalArraySetMaterialization(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     ref target: CompilerTargetProjectionFact
 ) -> String {
-    var int_set: Bool = false; var string_set: Bool = false; var bool_set: Bool = false;
-    var row: Int = 0;
-    while row < ArrayLength(plan.operation_kinds) {
-        if plan.operation_kinds[row] == DirectMirScalarCfgOpLocalArrayIntSet() ||
-            plan.operation_kinds[row] ==
-                DirectMirScalarCfgOpArrayIntValueResultSet() {
-            int_set = true;
-        }
-        if plan.operation_kinds[row] == DirectMirScalarCfgOpArrayStringSet() { string_set = true; }
-        let nested_type: String = DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentElementType(plan, row);
-        if nested_type == CompilerAbiLayoutIntTypeName() { int_set = true; }
-        if nested_type == CompilerAbiLayoutStringTypeName() { string_set = true; }
-        if nested_type == CompilerAbiLayoutBoolTypeName() ||
-                plan.operation_kinds[row] == DirectMirScalarCfgOpArrayBoolSet() {
-            bool_set = true;
-        }
-        row = row + 1;
-    }
-    if !int_set && !string_set && !bool_set { return ""; }
+    let demand: DirectMirScalarProgramArraySetDemand =
+        DirectMirScalarProgramArraySetDemandFromPlan(plan);
+    if !demand.int_set && !demand.string_set && !demand.bool_set { return ""; }
     var output: String = "#include \"pgy_runtime_panic_contract.h\"\n";
-    if int_set {
+    if demand.int_set {
         let abi: DirectMirArrayIntAbiProjection =
             DirectMirScalarProgramArrayIntValueResultTargetFromFact(
                 plan.program.array_int_value_result, target);
@@ -74,13 +58,13 @@ func DirectMirScalarProgramCLocalArraySetMaterialization(
             CollectionRuntimeCSetFn(1), abi.c_array_type,
             "long long", "length"));
     }
-    if string_set {
+    if demand.string_set {
         output = Concat(output,
             DirectMirScalarProgramCArrayStringSetMaterialization(
                 plan.program.array_string_abi, array_string_projection));
     }
     output = Concat(output, DirectMirScalarProgramCArrayStringOwnedSetPreamble(plan, array_string_projection));
-    if bool_set {
+    if demand.bool_set {
         output = Concat(output, CollectionRuntimeCGuardedSetWithLength(
             CollectionRuntimeCSetFn(4),
             CompilerAbiLayoutArrayBoolCValueType(), "bool", "length"));

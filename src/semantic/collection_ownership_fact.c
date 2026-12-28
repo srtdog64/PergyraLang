@@ -1,4 +1,12 @@
 #include "collection_ownership_fact_shared.h"
+#include <stdio.h>
+
+bool
+semantic_collection_uniformity_debug_enabled(void)
+{
+    const char *value = getenv("PGY_DEBUG_COLLECTION_UNIFORMITY");
+    return value != NULL && strcmp(value, "1") == 0;
+}
 
 bool
 collection_array_string_type(const Type *type)
@@ -176,8 +184,12 @@ semantic_collection_ownership_initialize_binding(
 
     /* Standalone semantic probes have no routine carrier.  They must not
      * manufacture a row that HIR cannot attach. */
-    if (fact.function_syntax_id == 0)
+    if (fact.function_syntax_id == 0) {
+        if (semantic_collection_uniformity_debug_enabled())
+            fprintf(stderr, "[collection uniformity] birth_no_routine binding=%u init=%u\n",
+                (unsigned)fact.binding_syntax_id, (unsigned)fact.origin_syntax_id);
         return true;
+    }
     if (fact.binding_syntax_id == 0)
         return false;
 
@@ -281,6 +293,12 @@ semantic_collection_ownership_initialize_binding(
 
     source_fact = collection_ownership_fact_find_mutable(
         ctx, fact.function_syntax_id, fact.binding_syntax_id);
+    if (semantic_collection_uniformity_debug_enabled())
+        fprintf(stderr, "[collection uniformity] birth routine=%u binding=%u init=%u shape=%d origin=%d elements=%d return_owned=%d owned_literal=%d prior=%d\n",
+            (unsigned)fact.function_syntax_id, (unsigned)fact.binding_syntax_id,
+            (unsigned)fact.origin_syntax_id, initializer != NULL ? (int)initializer->type : -1,
+            (int)fact.origin, (int)fact.element_ownership, (int)fact.return_elements_owned,
+            (int)owned_literal, source_fact != NULL);
     if (source_fact != NULL) {
         /* A loop recheck may reuse a live birth, never revive a retired one. */
         if (source_fact->disposition != PGY_COLLECTION_DISPOSITION_LIVE

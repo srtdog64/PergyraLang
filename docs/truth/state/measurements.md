@@ -86,3 +86,70 @@ corpus, not a current exhaustive run on PR #26. Its counts must not be
 reported as current coverage; a fresh native oracle and matched C/LLVM
 execution corpus are still required. The immutable frozen DRV-2 source
 anchor also needs its own verified current replay.
+
+## Local abstract task-claim Lean check (2026-12-28, after the 16:00 checkpoint)
+
+The exact [AsyncTaskClaimCore.lean](../../semantics/proofs/AsyncTaskClaimCore.lean)
+at PR head `8f19dd43e001c82cc1548b4882054af9bd9526b2` was checked with the
+existing Windows Lean 4.36.0 executable (x86_64-w64-windows-gnu, release,
+toolchain commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`).
+The proof source is Git blob `a0416ccdf6f463844572db33460579d3ca99ac8a`,
+7,650 bytes, SHA-256 `d2b2a827bc5775f97e6d87a07d30660329cbb93691a85ef6042bb2f9c5a30939`.
+The executable SHA-256 is
+`f567cc855e5f8006f65076bc813711d581edae54f1d1d138462e7114351b532`.
+
+An isolated direct invocation, `lean.exe AsyncTaskClaimCore.lean`, returned
+exit code 0 in 29.044 s with empty stdout and stderr. Minimum observed host
+free memory was 25.927 GiB; this is not a process peak RSS measurement.
+No new installation, WSL action or full repository build was required.
+
+This is actual standalone acceptance of the 13 abstract task claim/lifecycle
+theorems, with explicit trusted minted and observed-return premises. It is
+not a zero-axiom audit, a registered Lean CI harness result, a proof of
+scheduler/atomicity or compiler/runtime refinement, or an execution parity
+receipt. The existing Rocq proof corpus has its own separate observed results.
+The earlier 16:00 CI checkpoint remains historical; no SoT row is closed by
+this local check.
+
+## Terminal integration CI measurement receipt (2026-12-28, 17:50 KST)
+
+At PR head `8f19dd43e001c82cc1548b4882054af9bd9526b2` on main
+`f19f4637d16188c93df85f6e5cfc88c9e5b55533`, the authenticated
+[PR run 52248476059](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059)
+terminated with 30 successful jobs, five failed jobs, one skipped fixed-point
+join and one cancelled macOS job (no runner was allocated). Main
+[run 52179275160, attempt 2](https://github.com/srtdog64/PergyraLang/actions/runs/52179275160)
+was successful. The PR's integrated toolchain, Windows, Rocq, all 20 backend
+comparison jobs, algorithm ownership LSan, sanitizers, native oracle and
+contracts-a passed; this is not a full green PR.
+
+The installed-source [job 161592689100](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161592689100)
+verified C (92.13 s, peak RSS 12,473,132 KiB) and LLVM (93.08 s, peak RSS
+13,540,760 KiB). The job also passed 16 Intent programs with 64 comparisons,
+six admitted C/LLVM baselines and 121 refusal checks, then failed the separate
+source-C stdout manifest action at `DeviceSlot<Int>` definition projection.
+The raw log is 40,667 bytes, SHA-256
+`abb1a9612fb5380393ed04a9dca084610afcdc56932ed9438dfaf42028bde172`.
+These single hosted samples do not establish a stable speedup or virtual
+address-space headroom; they are distinct from the frozen DRV-2 input.
+
+The final [build-linux job 161594780402](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161594780402)
+reported 16/149 failing steps (previous head `e96b5205`: 18/149).
+Its region-allocation gate (step 27) passed: seven call-duration concatenations
+in two function regions on source C and direct C/LLVM from MIR sites were
+freed on every exit including the `?` return and leak-free; 512 region
+concatenations took at most eight mallocs on direct C and LLVM, escaping
+concatenations stayed on the heap, and three forged sites were refused.
+The readonly-map-query gate (step 125) passed its 24 C/LLVM positives,
+26 copy-landed admissions, 32 analyze-only negatives and direct fact-phase
+unit. Receipt directory: `.tmp/readonly-map-query.7X4ffy`.
+Raw build log: 3,103,384 bytes, SHA-256
+`6c7e216c22cca45da1c4368e08167fd08f8fbeff6cdf4671b17fdd901e3c6ea3`.
+
+The separate [gates job 161592689209](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161592689209)
+still failed 6/69 steps (4, 10, 18, 32, 33, 68): builtin coverage, native
+Grow-prefix C leakage (19 bytes in two allocations), malformed slot
+diagnostic receipts, and source-C/MIR-C byte mismatch. Preparation failed
+the enum provenance fixture's initial-constructor selection; tagged ordinal
+admission/refusal passed. Neither historical corpus coverage nor any SoT
+authority closure is inferred from this checkpoint.
