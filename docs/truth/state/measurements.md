@@ -11,17 +11,17 @@ The [fixed input](../decisions/2026-12-17_fixed_drv2_input_owned_string_paths.md
 | Driver | Target | Wall time | User time | Peak RSS (KiB) | Outcome |
 |---|---|---:|---:|---:|---|
 | `84c72ad9…` (`a68e7127f`), release | W1, producer | 36.72 s | 30.90 s | 3,692,072 | The `d3442084f` driver reproduced the published input byte for byte in 25.11 s. |
-| `d36b5b46…` (`2d296c23c`), release, both targets side by side in one idle session, second of two runs | C / LLVM | 2:14.21 / 2:14.87 | 128.15 / 126.99 s | 5,332,308 / 7,658,108 | Both emit the program; [record](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#fixed-drv-2) |
-| `9deaf50f…` (`57598a885`), release, both targets side by side in one idle session | C / LLVM | 0:36.23 / 0:38.67 | 34.25 / 35.04 s | 5,328,452 / 7,868,800 | Both emit the program; [record](../evidence/2026-12-24_static_text_and_loans.md#fixed-drv-2) |
-| `876a24ad…` (`dd8683aeb`), release, both targets side by side | C / LLVM | 0:41.51 / 0:44.01 | 36.77 / 38.01 s | 5,323,048 / 7,870,492 | Both emit the program; [record](../evidence/2026-12-24_channels_and_parallel.md#fixed-drv-2) |
 | `3afb6e74…` (`9b3375d6a`), release driver with tests at `fe1169f82` | C / LLVM | 1:06.77 / 1:14.68 | 48.52 / 48.99 s | 5,293,672 / 7,243,644 | Both emitted. See the [direct source failures](../evidence/2026-12-26_compiler_scale.md#direct-source-requests). |
 
-Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a);
-its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
+Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a); its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
 The input before it, `c5cfa16b…`, has separate records for
 [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
 [8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), and
 [8891](../evidence/2026-12-11_general_mir_intent_writeback.md).
+
+## Whole driver from source
+
+The installed driver compiles its own source in one request, under the same limits. Driver `42f58bb6…` of `f8981f20c`, 2026-12-28 ([record](../evidence/2026-12-28_one_main_from_four_lines.md#source-requests)): C 236.96 s and 11,878,736 KiB, LLVM 246.80 s and 10,844,464 KiB. Both emitted.
 
 ## Default-route parity
 
@@ -58,98 +58,3 @@ On 2026-12-05 the list was rebuilt from `git ls-files` at `b06b11a85`:
 runtime object and breaks the links beside it on a cold cache; the five
 examples the 2026-11-24 rows refuse fit that cause. Three `qubit` examples
 vary per run. The sweeps above use the 2026-11-24 rows; next: `native_v2.tsv`.
-
-## Installed-source CI receipts (2026-12-28)
-
-These are individual hosted source-request measurements, not repeated
-alternating benchmark pairs. The installed driver compiled the compiler's
-current source under the same 14 GiB and 1,800 s process limits; they are
-distinct from the frozen DRV-2 input measurements above.
-
-| PR head | Installed-source job | C wall / peak RSS (KiB) | LLVM wall / peak RSS (KiB) | Source emission |
-|---|---|---:|---:|---|
-| `0aac8f85` | [161484046809](https://github.com/srtdog64/PergyraLang/actions/runs/52212961243/job/161484046809) | 67.93 s / 12,468,284 | 70.30 s / 13,574,820 | Both verified |
-| `9cc6d69f` | [161522803849](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161522803849) | 101.91 s / 12,471,060 | 102.35 s / 13,537,384 | Both verified |
-
-Both jobs failed later on the separate `DeviceSlot<Int>` definition-projection
-stdout manifest action. The latter job explicitly reports that LLVM source
-did not abort under the required process boundary. Peak RSS is not virtual
-address-space headroom; no successful-run VmPeak is supplied by these logs.
-The `9cc6d69f` raw job log is 40,669 bytes, SHA-256
-`10bfdedf9964ee65acc6404c1bcd7c83bce775aeb4359242e7e5a0354969ceb2`.
-The new head's installed-source job was still running at the
-[16:00 checkpoint](main.md#current-integration-checkpoint-2026-12-28-1600-kst).
-Do not infer a speedup or memory closure from these isolated samples.
-
-The 2,746-program parity sweep in this file remains the historical measured
-corpus, not a current exhaustive run on PR #26. Its counts must not be
-reported as current coverage; a fresh native oracle and matched C/LLVM
-execution corpus are still required. The immutable frozen DRV-2 source
-anchor also needs its own verified current replay.
-
-## Local abstract task-claim Lean check (2026-12-28, after the 16:00 checkpoint)
-
-The exact [AsyncTaskClaimCore.lean](../../semantics/proofs/AsyncTaskClaimCore.lean)
-at PR head `8f19dd43e001c82cc1548b4882054af9bd9526b2` was checked with the
-existing Windows Lean 4.36.0 executable (x86_64-w64-windows-gnu, release,
-toolchain commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`).
-The proof source is Git blob `a0416ccdf6f463844572db33460579d3ca99ac8a`,
-7,650 bytes, SHA-256 `d2b2a827bc5775f97e6d87a07d30660329cbb93691a85ef6042bb2f9c5a30939`.
-The executable SHA-256 is
-`f567cc855e5f8006f65076bc813711d581edae54f1d1d138462e7114351b532`.
-
-An isolated direct invocation, `lean.exe AsyncTaskClaimCore.lean`, returned
-exit code 0 in 29.044 s with empty stdout and stderr. Minimum observed host
-free memory was 25.927 GiB; this is not a process peak RSS measurement.
-No new installation, WSL action or full repository build was required.
-
-This is actual standalone acceptance of the 13 abstract task claim/lifecycle
-theorems, with explicit trusted minted and observed-return premises. It is
-not a zero-axiom audit, a registered Lean CI harness result, a proof of
-scheduler/atomicity or compiler/runtime refinement, or an execution parity
-receipt. The existing Rocq proof corpus has its own separate observed results.
-The earlier 16:00 CI checkpoint remains historical; no SoT row is closed by
-this local check.
-
-## Terminal integration CI measurement receipt (2026-12-28, 17:50 KST)
-
-At PR head `8f19dd43e001c82cc1548b4882054af9bd9526b2` on main
-`f19f4637d16188c93df85f6e5cfc88c9e5b55533`, the authenticated
-[PR run 52248476059](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059)
-terminated with 30 successful jobs, five failed jobs, one skipped fixed-point
-join and one cancelled macOS job (no runner was allocated). Main
-[run 52179275160, attempt 2](https://github.com/srtdog64/PergyraLang/actions/runs/52179275160)
-was successful. The PR's integrated toolchain, Windows, Rocq, all 20 backend
-comparison jobs, algorithm ownership LSan, sanitizers, native oracle and
-contracts-a passed; this is not a full green PR.
-
-The installed-source [job 161592689100](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161592689100)
-verified C (92.13 s, peak RSS 12,473,132 KiB) and LLVM (93.08 s, peak RSS
-13,540,760 KiB). The job also passed 16 Intent programs with 64 comparisons,
-six admitted C/LLVM baselines and 121 refusal checks, then failed the separate
-source-C stdout manifest action at `DeviceSlot<Int>` definition projection.
-The raw log is 40,667 bytes, SHA-256
-`abb1a9612fb5380393ed04a9dca084610afcdc56932ed9438dfaf42028bde172`.
-These single hosted samples do not establish a stable speedup or virtual
-address-space headroom; they are distinct from the frozen DRV-2 input.
-
-The final [build-linux job 161594780402](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161594780402)
-reported 16/149 failing steps (previous head `e96b5205`: 18/149).
-Its region-allocation gate (step 27) passed: seven call-duration concatenations
-in two function regions on source C and direct C/LLVM from MIR sites were
-freed on every exit including the `?` return and leak-free; 512 region
-concatenations took at most eight mallocs on direct C and LLVM, escaping
-concatenations stayed on the heap, and three forged sites were refused.
-The readonly-map-query gate (step 125) passed its 24 C/LLVM positives,
-26 copy-landed admissions, 32 analyze-only negatives and direct fact-phase
-unit. Receipt directory: `.tmp/readonly-map-query.7X4ffy`.
-Raw build log: 3,103,384 bytes, SHA-256
-`6c7e216c22cca45da1c4368e08167fd08f8fbeff6cdf4671b17fdd901e3c6ea3`.
-
-The separate [gates job 161592689209](https://github.com/srtdog64/PergyraLang/actions/runs/52248476059/job/161592689209)
-still failed 6/69 steps (4, 10, 18, 32, 33, 68): builtin coverage, native
-Grow-prefix C leakage (19 bytes in two allocations), malformed slot
-diagnostic receipts, and source-C/MIR-C byte mismatch. Preparation failed
-the enum provenance fixture's initial-constructor selection; tagged ordinal
-admission/refusal passed. Neither historical corpus coverage nor any SoT
-authority closure is inferred from this checkpoint.
