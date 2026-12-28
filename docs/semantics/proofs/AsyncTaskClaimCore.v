@@ -135,7 +135,7 @@ Proof.
   intros x y receipt [_ [_ [_ [_ Claim]]]] Hclaim.
   destruct (owner y) as [s|] eqn:Howner.
   - apply (claim_excludes_handle y receipt). apply Claim; [exact Hclaim|].
-    rewrite Howner; discriminate.
+    discriminate.
   - apply closed_excludes_handle; exact Howner.
 Qed.
 Theorem later_after_claim_no_acquire : forall a trusted x y receipt tok w z,
