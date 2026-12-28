@@ -40,6 +40,7 @@ CASES=(
     "element_put_back_valid|51 15 4 89 87"
     "replaced_element_keeps_copies_valid|511 516 511 521 115 59"
     "argument_read_before_later_change_valid|27 2 215 219 287"
+    "none_argument_before_a_call_valid|3 4 7"
     "arguments_share_a_field_valid|221 2 291"
     "members_shared_with_inout_place_valid|1 1 82 1"
     # LLVM has no layout for a Result that holds an Array yet.

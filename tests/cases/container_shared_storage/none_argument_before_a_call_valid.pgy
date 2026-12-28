@@ -1,0 +1,26 @@
+// None takes its type from the field it is given to, so it stays an argument
+// when the call after it makes the constructor read its arguments in order.
+struct Inner { v: Int; }
+struct Rec { a: Array<Int>; o: Option<Inner>; q: Option<Inner>; b: Array<Int>; }
+
+func Made(n: Int) -> Array<Int>
+{
+    return [n];
+}
+
+func Kept(xs: Array<Int>) -> Option<Rec>
+{
+    return Some(Rec(xs, None, None(), Made(4)));
+}
+
+func Main() -> Void
+{
+    match Kept([3]) {
+        case Some(r):
+            Log(r.a[0]);
+            Log(r.b[0]);
+            if IsNone(r.o) && IsNone(r.q) { Log(7); }
+        case None:
+            Log(0);
+    }
+}

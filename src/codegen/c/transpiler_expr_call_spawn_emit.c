@@ -112,8 +112,17 @@ emit_call_resolved(ASTNode *call, TranspilerCtx *ctx)
  * reads, whose storage the emitter may take the address of. A constructor
  * copies the value into its field, so a later argument that may change it
  * finds it read. An empty collection literal
- * has no operand to order and lowers only against its parameter or field
- * type, so it stays in place too. */
+ * and None have no operand to order and lower only against their parameter or
+ * field type, so they stay in place too. */
+static bool
+emit_call_arg_is_none(const ASTNode *arg)
+{
+    if (arg != NULL && arg->type == AST_CALL && ast_call_arg_count(arg) == 0)
+        arg = ast_call_callee(arg);
+    return arg != NULL && arg->type == AST_IDENTIFIER
+        && strcmp(ast_identifier_name(arg), "None") == 0;
+}
+
 static bool
 emit_call_arg_is_literal(const ASTNode *arg)
 {
@@ -121,7 +130,8 @@ emit_call_arg_is_literal(const ASTNode *arg)
         || arg->type == AST_BOOLEAN
         || (arg->type == AST_ARRAY_LITERAL && ast_array_literal_count(arg) == 0)
         || (arg->type == AST_SET_LITERAL && ast_set_literal_count(arg) == 0)
-        || (arg->type == AST_MAP_LITERAL && ast_map_literal_count(arg) == 0));
+        || (arg->type == AST_MAP_LITERAL && ast_map_literal_count(arg) == 0)
+        || emit_call_arg_is_none(arg));
 }
 
 static bool
