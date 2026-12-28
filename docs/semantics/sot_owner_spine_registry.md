@@ -654,6 +654,7 @@ src/self_hosted/compiler/direct_mir/direct_mir_routine_parameter_set_fact_owner.
 src/self_hosted/compiler/direct_mir/direct_mir_routine_signature_fact_owner.pgy | direct_mir_routine_signature_schema_owner.pgy | mir.generic_specialization | bridge
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_canonical_cleanup_edge_fact_owner.pgy | DirectMirCanonicalCleanupEdges | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_current_backing_fact_owner.pgy | DirectMirCurrentBackingPlanFacts | projection.direct_mir_scalar_cfg_graph_plan | projection
+src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_derived_lifetime_fact_owner.pgy | DirectMirOwnedMemberModePlan | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy | DirectMirScalarCfgGraphPlan | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_fact_owner.pgy | DirectMirScalarCfgProgramExtensionFact | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy | DirectMirScalarCfgRoutinePartitionFact | projection.direct_mir_scalar_cfg_graph_plan | projection
@@ -683,6 +684,8 @@ src/self_hosted/mir_lower/defer_part_fact_owner.pgy | MirDeferPartFact | mir.exe
 src/self_hosted/semantic/ast_body_termination_fact_owner.pgy | SemanticAstBodyTerminationFactsFromFacts | hir.typed_control_flow | projection
 src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_fact_owner.pgy | SemanticAstCollectionAggregateNamedInputKind | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_landing_fact_owner.pgy | SemanticAstCollectionExclusiveCopyLanding | semantic.hashmap_collection_ownership | local_view
+src/self_hosted/semantic/ast_collection/ast_collection_exclusive_holding_fact_owner.pgy | SemanticAstCollectionExclusiveHoldings | semantic.hashmap_collection_ownership | local_view
+src/self_hosted/semantic/ast_collection/ast_collection_exclusive_member_store_fact_owner.pgy | SemanticAstCollectionExclusiveMemberStoresFrom | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy | SemanticAstCollectionListElementReleaseFacts | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_owned_string_literal_ownership_fact_owner.pgy | SemanticAstOwnedStringLiteralTransferFacts | semantic.hashmap_collection_ownership | projection
 <!-- END sot-derived-fact-registry -->
