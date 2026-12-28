@@ -601,6 +601,9 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     call_arguments);
             }
         }
+        let wide: String = DirectMirScalarProgramArgumentWideningType(sequence, node, type_name, expected_type,
+            callables, signature, logical_record, named_records);
+        if wide != "" { DirectMirScalarProgramWideningCastAppend(kinds, types, lefts, rights, local_rows, params, member_ordinals, literals, callable_rows, runtime_call_abi_ids, ArrayLength(kinds) - 1, wide); }
         ArrayPush(source_rows, ArrayLength(kinds) - 1);
         node = node + 1;
     }

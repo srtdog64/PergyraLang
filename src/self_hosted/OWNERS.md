@@ -3731,6 +3731,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   match-only route that carries the admitted Option ABI. The core appends one
   graph and selects the existing enum or Option match owner by its admitted
   root type; callers cannot reopen the source graph or invent an Option layout.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_argument_widening_owner.pgy`
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_int_widening_boundary_owner.pgy`
   -- final root/use/call completeness followed by optional exact Int-to-Long
   normalization at local value definitions and routine returns; retains the Int operand and appends the existing

@@ -1,0 +1,47 @@
+// Int to Long and Float to Double at the place a value is handed over: an
+// argument, a field, a payload or an element. The operand is computed in its
+// own type first, so `Twice(n + 1)` adds as Int and then widens.
+import "direct_mir_scalar_program_expression_mutation_owner.pgy";
+import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_contextual_expected_type_owner.pgy";
+import "direct_mir_scalar_program_named_record_literal_owner.pgy";
+
+func DirectMirScalarProgramWideningCastAppend(
+    inout kinds: Array<Int>, inout types: Array<String>,
+    inout lefts: Array<Int>, inout rights: Array<Int>,
+    inout local_rows: Array<Int>, inout params: Array<Int>,
+    inout member_ordinals: Array<Int>, inout literals: Array<String>,
+    inout callable_rows: Array<Int>, inout runtime_call_abi_ids: Array<Int>,
+    operand: Int, wanted: String
+) -> Void {
+    if wanted == CompilerAbiLayoutDoubleTypeName() {
+        DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprWidenFloatToDouble(),
+            wanted, operand, -1, -1, -1, -1, "", -1, -1);
+        return;
+    }
+    let marker: Int = ArrayLength(kinds);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprTypeNameLong(),
+        CompilerAbiLayoutLongTypeName(), -1, -1, -1, -1, -1, CompilerAbiLayoutLongTypeName(), -1, -1);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprCastIntToLong(),
+        CompilerAbiLayoutLongTypeName(), operand, marker, -1, -1, -1, "", -1, -1);
+}
+
+// The type `node` has to widen to where it is handed over, or "".
+func DirectMirScalarProgramArgumentWideningType(
+    ref sequence: MirExpressionGraphSequence, node: Int, given: String, expected_type: String,
+    ref callables: DirectMirScalarCfgProgramCallableInventory,
+    ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref named_records: DirectMirScalarProgramNamedRecordLiterals
+) -> String {
+    var wide: String = CompilerAbiLayoutLongTypeName();
+    if given == CompilerAbiLayoutFloatTypeName() { wide = CompilerAbiLayoutDoubleTypeName(); }
+    else if given != CompilerAbiLayoutIntTypeName() { return ""; }
+    if DirectMirScalarProgramContextualExpectedType(
+            sequence, node, expected_type, callables, signature, logical_record) == wide ||
+        DirectMirScalarProgramNamedRecordValueExpectedType(named_records, node, logical_record) == wide { return wide; }
+    return "";
+}
