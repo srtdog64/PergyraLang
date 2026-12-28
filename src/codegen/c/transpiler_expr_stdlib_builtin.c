@@ -553,9 +553,17 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             if (src == NULL)
                 return NULL;
             const char *tn = transpiler_expr_infer_type_name(ctx, arg0);
-            if ((tn == NULL || strcmp(tn, "Unknown") == 0)
-                && ctx->expected_type != NULL)
+            if (tn == NULL || strcmp(tn, "Unknown") == 0)
                 tn = ctx->expected_type;
+            if (tn == NULL) {
+                /* The value itself would share its storage. */
+                free(src);
+                transpiler_set_backend_error_with_hints(ctx,
+                    PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
+                    PGY_FIX_ANNOTATE_CONCRETE_TYPE,
+                    "C backend: Clone requires the type of its argument");
+                return NULL;
+            }
             /* A parameter carried by address is cloned from its value. */
             if (transpiler_call_arg_is_carried_by_address(ctx, arg0)) {
                 char *pointee = strdup_fmt("(*%s)", src);
