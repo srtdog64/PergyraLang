@@ -5,10 +5,16 @@ import "../../../../src/self_hosted/compiler/direct_mir/scalar_program/direct_mi
 import "../../../../src/self_hosted/mir_lower/mir_json_input_owner.pgy";
 import "../../../../src/self_hosted/compiler/machine_layer_declaration_consumer.pgy";
 import "owned_array_string_move_receipt_rewrite_probe.pgy";
+import "graph_plan_shape_diagnostic_probe.pgy";
 
 func Main() -> Void with caps env, io_read {
     let args: Array<String> = Args();
-    if ArrayLength(args) != 1 { Die("sealed move probe requires one MIR path"); }
+    if ArrayLength(args) < 1 || ArrayLength(args) > 2 { Die("sealed move probe requires MIR path and optional shape mode"); }
+    var shape_mode: String = "";
+    if ArrayLength(args) == 2 {
+        shape_mode = Concat("", args[1]);
+        if shape_mode != "malformed-parallel" && shape_mode != "malformed-phi" { Die("unknown shape mode"); }
+    }
     var mutation: Int = 0;
     while mutation <= 6 {
         let admitted: MirMachineLayerAdmittedJsonInput = MirJsonReadMachineAdmittedInput(
@@ -25,6 +31,16 @@ func Main() -> Void with caps env, io_read {
         if !DirectMirScalarCfgGraphPlanReady(plan) ||
             !DirectMirScalarProgramOwnedArrayStringMoveReadyForPlan(plan) {
             Die("sealed move probe baseline was not ready");
+        }
+        if shape_mode != "" {
+            let malformed: DirectMirScalarCfgGraphPlan = ProbeMalformedGraphPlan(plan, shape_mode);
+            if malformed.digest != DirectMirScalarCfgGraphPlanDigest(malformed) {
+                Die("shape probe lost its repaired digest");
+            }
+            let unexpected: DirectMirScalarCfgGraphPlan = DirectMirScalarCfgGraphPlanVerified(malformed);
+            Log(unexpected.valid);
+            Die("malformed shape unexpectedly accepted");
+            return;
         }
         var row: Int = 0;
         while row < ArrayLength(plan.program.owned_array_string_move.caller_routines) &&

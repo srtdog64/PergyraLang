@@ -1,8 +1,9 @@
 // A named primitive MapKeys snapshot is fresh independent storage. This
-// first local-only tranche allows only exact length observations, not aliases,
+// local-only recipe allows exact length and primitive indexed observations, not aliases,
 // returns, calls, mutation, rebinds, or a deferred/loop-carried descriptor.
 import "owned_map_keys_temporary_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_collection_expression_readiness_owner.pgy";
 
 func DirectMirOwnedMapKeysLongLocalRecipe() -> Int { return 14; }
 
@@ -56,12 +57,27 @@ func DirectMirOwnedMapKeysLocalRecipeMode(ref plan: DirectMirScalarCfgGraphPlan,
                 var ordinal: Int = -1;
                 let consumer: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, g, node, ordinal);
                 if consumer <= node || ordinal != 0 ||
-                    plan.program.expressions.node_kinds[consumer] != DirectMirScalarProgramExprArrayStringLength() ||
-                    plan.program.expressions.node_types[consumer] != "Int" ||
                     plan.program.expressions.node_lefts[consumer] != node { return 0; }
+                let kind: Int = plan.program.expressions.node_kinds[consumer];
                 let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, consumer);
-                if !args.valid || args.count != 1 ||
+                if !args.valid || args.count < 1 ||
                     DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0) != node { return 0; }
+                if kind == DirectMirScalarProgramExprArrayStringLength() {
+                    if args.count != 1 { return 0; }
+                } else {
+                    // A checked primitive element is a scalar copy, and does
+                    // not retain the snapshot's backing allocation.
+                    if (key != "Long" || kind != DirectMirScalarProgramExprArrayLongIndex()) &&
+                        (key != "Bool" || kind != DirectMirScalarProgramExprArrayBoolIndex()) { return 0; }
+                    if args.count != 2 { return 0; }
+                    let index_node: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 1);
+                    if index_node < start || index_node >= consumer ||
+                        index_node != plan.program.expressions.node_rights[consumer] ||
+                        plan.program.expressions.node_types[index_node] != CompilerAbiLayoutIntTypeName() { return 0; }
+                }
+                let ready: Option<Bool> = DirectMirScalarProgramCollectionExpressionNodeReady(
+                    plan.program.expressions, consumer);
+                if !IsSome(ready) || !UnwrapOption(ready) { return 0; }
             }
             node = node + 1;
         }

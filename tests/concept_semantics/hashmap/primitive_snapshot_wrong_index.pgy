@@ -1,0 +1,6 @@
+func Main() -> Void with effects local {
+    var points: HashMap<Long, Bool> = MapNew();
+    MapSet(points, 1L, true);
+    let snapshot: Array<Long> = MapKeys(points);
+    Log(snapshot["not an Int"]);
+}

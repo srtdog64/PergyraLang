@@ -1,0 +1,226 @@
+// Generic local-SSA phi reaching-definition proof over an already typed plan.
+// The terminal definition rows are a derived query, not a new authority format.
+// Acyclic phi inputs must name each predecessor's current exact local value.
+// Until alias/cross-block forwarding facts are carried here, refuse transit
+// values and any intervening use of the local rather than infer preservation.
+import "direct_mir_scalar_cfg_operation_position_owner.pgy";
+import "direct_mir_scalar_cfg_local_ref_identity_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_id_owner.pgy";
+
+func DirectMirScalarProgramExpressionGraphLocalUseCount(
+    ref expressions: DirectMirScalarProgramExpressionSet,
+    graph: Int, local_row: Int
+) -> Int {
+    if graph < 0 || graph >= ArrayLength(expressions.graph_starts) { return -1; }
+    var count: Int = 0;
+    var node: Int = expressions.graph_starts[graph];
+    let end: Int = node + expressions.graph_counts[graph];
+    while node < end {
+        if expressions.node_kinds[node] == DirectMirScalarProgramExprLocal() &&
+            expressions.node_local_rows[node] == local_row { count = count + 1; }
+        node = node + 1;
+    }
+    return count;
+}
+
+func DirectMirScalarCfgLocalValueOwner(
+    ref plan: DirectMirScalarCfgGraphPlan, value: Int, local_row: Int
+) -> Bool {
+    return value >= 0 && value < ArrayLength(plan.value_local_rows) &&
+        plan.value_local_rows[value] == local_row;
+}
+
+func DirectMirScalarCfgLatestLocalDefinitionBefore(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int, stop: Int, local_row: Int
+) -> Int {
+    if block < 0 || block >= ArrayLength(plan.block_operation_starts) { return -1; }
+    let first: Int = plan.block_operation_starts[block];
+    let end: Int = first + plan.block_operation_counts[block];
+    if stop < first || stop > end || first < 0 ||
+        end > ArrayLength(plan.operation_result_values) { return -1; }
+    var op: Int = stop - 1;
+    while op >= first {
+        if DirectMirScalarCfgLocalValueOwner(plan, plan.operation_result_values[op], local_row) {
+            return op;
+        }
+        op = op - 1;
+    }
+    return -1;
+}
+
+func DirectMirScalarCfgLocalPhiGraphUseAbsent(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, local_row: Int
+) -> Bool {
+    return graph == -1 ||
+        DirectMirScalarProgramExpressionGraphLocalUseCount(
+            plan.program.expressions, graph, local_row) == 0;
+}
+
+func DirectMirScalarCfgLocalPhiGapReady(
+    ref plan: DirectMirScalarCfgGraphPlan, first: Int, end: Int, local_row: Int
+) -> Bool {
+    var op: Int = first;
+    while op < end {
+        if DirectMirScalarCfgLocalValueOwner(plan, plan.operation_result_values[op], local_row) ||
+            plan.operation_left_locals[op] == local_row ||
+            plan.operation_right_locals[op] == local_row ||
+            DirectMirScalarCfgLocalValueOwner(plan, plan.operation_left_values[op], local_row) ||
+            DirectMirScalarCfgLocalValueOwner(plan, plan.operation_right_values[op], local_row) ||
+            !DirectMirScalarCfgLocalPhiGraphUseAbsent(plan,
+                plan.program.operation_expression_rows[op], local_row) ||
+            !DirectMirScalarCfgLocalPhiGraphUseAbsent(plan,
+                plan.program.operation_secondary_expression_rows[op], local_row) { return false; }
+        op = op + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarCfgLocalPhiExitReady(
+    ref plan: DirectMirScalarCfgGraphPlan, block: Int, local_row: Int
+) -> Bool {
+    return plan.block_condition_left_locals[block] != local_row &&
+        plan.block_condition_right_locals[block] != local_row &&
+        !DirectMirScalarCfgLocalValueOwner(plan, plan.block_condition_left_values[block], local_row) &&
+        !DirectMirScalarCfgLocalValueOwner(plan, plan.block_condition_right_values[block], local_row) &&
+        DirectMirScalarCfgLocalPhiGraphUseAbsent(plan,
+            plan.program.block_condition_expression_rows[block], local_row);
+}
+
+func DirectMirScalarCfgLocalPhiReadReady(
+    ref plan: DirectMirScalarCfgGraphPlan, op: Int, leaf: Int,
+    consumer: Int, local_row: Int
+) -> Bool {
+    let graph: Int = plan.program.operation_expression_rows[op];
+    if graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_starts) { return false; }
+    let first: Int = plan.program.expressions.graph_starts[graph];
+    let end: Int = first + plan.program.expressions.graph_counts[graph];
+    if leaf < first || consumer <= leaf || consumer >= end ||
+        plan.program.expressions.node_lefts[consumer] != leaf ||
+        plan.program.expressions.node_kinds[leaf] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_local_rows[leaf] != local_row ||
+        DirectMirScalarProgramExpressionGraphLocalUseCount(
+            plan.program.expressions, graph, local_row) != 1 ||
+        !DirectMirScalarCfgLocalPhiGraphUseAbsent(plan,
+            plan.program.operation_secondary_expression_rows[op], local_row) { return false; }
+    // A shared leaf may have one local occurrence but several consumers.
+    // Only the selected read may use this leaf; no parallel call argument.
+    var node: Int = leaf + 1;
+    while node < end {
+        if (node != consumer && plan.program.expressions.node_lefts[node] == leaf) ||
+            plan.program.expressions.node_rights[node] == leaf { return false; }
+        node = node + 1;
+    }
+    var operand: Int = 0;
+    while operand < ArrayLength(plan.program.expressions.nary_operands.operand_rows) {
+        if plan.program.expressions.nary_operands.operand_rows[operand] == leaf { return false; }
+        operand = operand + 1;
+    }
+    return true;
+}
+
+func DirectMirScalarCfgLocalPhiPredecessorsReady(
+    ref plan: DirectMirScalarCfgGraphPlan, op: Int, block: Int, routine: Int,
+    inout seen: Array<Int>
+) -> Bool {
+    let start: Int = plan.operation_phi_starts[op];
+    let count: Int = plan.operation_phi_counts[op];
+    if count < 2 || start < 0 || start > ArrayLength(plan.phi_predecessor_blocks) ||
+        count > ArrayLength(plan.phi_predecessor_blocks) - start ||
+        count > ArrayLength(plan.phi_incoming_values) - start { return false; }
+    let mark: Int = op + 1;
+    var edge: Int = start;
+    while edge < start + count {
+        let pred: Int = plan.phi_predecessor_blocks[edge];
+        if pred < 0 || pred >= ArrayLength(seen) || seen[pred] == mark ||
+            DirectMirScalarCfgRoutinePartitionBlockOwner(plan.routines, pred) != routine ||
+            (plan.block_succ_true[pred] != block && plan.block_succ_false[pred] != block) {
+            return false;
+        }
+        seen[pred] = mark;
+        edge = edge + 1;
+    }
+    var pred: Int = plan.routines.block_starts[routine];
+    let end: Int = pred + plan.routines.block_counts[routine];
+    var expected: Int = 0;
+    while pred < end {
+        if plan.block_succ_true[pred] == block || plan.block_succ_false[pred] == block {
+            if seen[pred] != mark { return false; }
+            expected = expected + 1;
+        }
+        pred = pred + 1;
+    }
+    return expected == count;
+}
+
+func DirectMirScalarCfgLocalPhiReachingDefinitions(
+    ref plan: DirectMirScalarCfgGraphPlan, initial: Int, use_op: Int,
+    leaf: Int, consumer: Int, local_row: Int
+) -> Array<Int> {
+    let invalid: Array<Int> = [];
+    let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, use_op);
+    let block: Int = DirectMirScalarCfgOperationBlock(plan, use_op);
+    if routine < 0 || block < 0 || local_row < 0 || local_row >= ArrayLength(plan.local_types) ||
+        plan.local_ref_kinds[local_row] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row) != routine ||
+        initial != DirectMirScalarCfgLatestLocalDefinitionBefore(plan, block, use_op, local_row) ||
+        initial < 0 || plan.operation_kinds[initial] != DirectMirScalarCfgOpPhiValue() ||
+        !DirectMirScalarCfgLocalPhiGapReady(plan, initial + 1, use_op, local_row) ||
+        !DirectMirScalarCfgLocalPhiReadReady(plan, use_op, leaf, consumer, local_row) { return invalid; }
+    let value_count: Int = ArrayLength(plan.value_local_rows);
+    var definitions: Array<Int> = []; var states: Array<Int> = [];
+    var seen: Array<Int> = []; var i: Int = 0;
+    while i < value_count { ArrayPush(definitions, -1); ArrayPush(states, 0); i = i + 1; }
+    i = 0;
+    while i < ArrayLength(plan.block_succ_true) { ArrayPush(seen, 0); i = i + 1; }
+    var op: Int = plan.routines.operation_starts[routine];
+    let end: Int = op + plan.routines.operation_counts[routine];
+    while op < end {
+        let value: Int = plan.operation_result_values[op];
+        if DirectMirScalarCfgLocalValueOwner(plan, value, local_row) {
+            if definitions[value] >= 0 || plan.value_types[value] != plan.local_types[local_row] ||
+                plan.value_definition_blocks[value] != DirectMirScalarCfgOperationBlock(plan, op) {
+                return invalid;
+            }
+            definitions[value] = op;
+        }
+        op = op + 1;
+    }
+    let root: Int = plan.operation_result_values[initial];
+    if !DirectMirScalarCfgLocalValueOwner(plan, root, local_row) { return invalid; }
+    var pending: Array<Int> = []; var offsets: Array<Int> = []; var terminal: Array<Int> = [];
+    ArrayPush(pending, root); ArrayPush(offsets, 0);
+    while ArrayLength(pending) > 0 {
+        let top: Int = ArrayLength(pending) - 1;
+        let value: Int = pending[top];
+        op = definitions[value];
+        if op < 0 { return invalid; }
+        if states[value] == 0 {
+            if plan.operation_kinds[op] != DirectMirScalarCfgOpPhiValue() {
+                ArrayPush(terminal, op); states[value] = 2;
+                ArrayPop(pending); ArrayPop(offsets); continue;
+            }
+            if !DirectMirScalarCfgLocalPhiPredecessorsReady(
+                plan, op, plan.value_definition_blocks[value], routine, seen) { return invalid; }
+            states[value] = 1;
+        }
+        let offset: Int = offsets[top];
+        if offset == plan.operation_phi_counts[op] {
+            states[value] = 2; ArrayPop(pending); ArrayPop(offsets); continue;
+        }
+        let edge: Int = plan.operation_phi_starts[op] + offset;
+        let incoming: Int = plan.phi_incoming_values[edge];
+        let pred: Int = plan.phi_predecessor_blocks[edge];
+        if !DirectMirScalarCfgLocalValueOwner(plan, incoming, local_row) ||
+            definitions[incoming] < 0 || plan.value_definition_blocks[incoming] != pred ||
+            states[incoming] == 1 { return invalid; }
+        let stop: Int = plan.block_operation_starts[pred] + plan.block_operation_counts[pred];
+        if definitions[incoming] != DirectMirScalarCfgLatestLocalDefinitionBefore(
+                plan, pred, stop, local_row) ||
+            !DirectMirScalarCfgLocalPhiGapReady(plan, definitions[incoming] + 1, stop, local_row) ||
+            !DirectMirScalarCfgLocalPhiExitReady(plan, pred, local_row) { return invalid; }
+        offsets[top] = offset + 1;
+        if states[incoming] == 0 { ArrayPush(pending, incoming); ArrayPush(offsets, 0); }
+    }
+    return terminal;
+}

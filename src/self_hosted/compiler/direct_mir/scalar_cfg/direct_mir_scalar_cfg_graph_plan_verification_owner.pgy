@@ -15,8 +15,9 @@ func DirectMirScalarCfgGraphPlanVerified(
     var failed_block: Int = -1; var exhaustive_code: Int = -1; var readiness: Int = 0;
     let failure: String = DirectMirScalarCfgGraphPlanFailure(verified, failed_block, exhaustive_code, readiness);
     if failure != "" {
-        // A check before the program extension leaves no code; report it as before.
-        if readiness == 0 { readiness = DirectMirScalarCfgProgramExtensionReadinessCode(verified, failed_block, exhaustive_code); }
+        // The first failed authority is final. A structural failure leaves
+        // readiness zero because the program extension was never evaluated.
+        // Do not inspect its unchecked parallel rows for a later diagnosis.
         if readiness == 6 { DirectMirScalarCfgProgramTerminalReturnReadinessFailed(verified, failed_block, exhaustive_code); }
         if readiness == 8 { DirectMirScalarCfgProgramDefinitionReadinessFailed(verified); }
         if readiness == 9 { DirectMirScalarCfgProgramOperationReadinessFailed(verified); }

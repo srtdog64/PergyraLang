@@ -26,9 +26,23 @@ stage=stdout-non-machine-manifest
 ! grep -Fq 'pgy_machine_layer_require_mapping();' "$WORK_DIR/stdout-non-machine-manifest.c" ||
     fail "non-machine source emitted a machine startup call"
 stage=stdout-device-manifest
+# Preserve the original command and its refusal; surface bounded evidence
+# from the redirected output only if the artifact request itself fails.
+manifest_status=0
 (cd "$ROOT_DIR" && "$SELF_DRIVER" tests/cases/backend_compare/device_slot_machine_layer/main.pgy \
     --machine-manifest-json "$MANIFEST_REL") \
-    >"$WORK_DIR/stdout-manifest.c"
+    >"$WORK_DIR/stdout-manifest.c" 2>"$WORK_DIR/stdout-manifest.err" || manifest_status=$?
+if [[ "$manifest_status" != 0 ]]; then
+    printf '[driver-source-c-stdout-action] stage=%s rc=%s\n' "$stage" "$manifest_status" >&2
+    for evidence in "$WORK_DIR/stdout-manifest.c" "$WORK_DIR/stdout-manifest.err"; do
+        printf '[driver-source-c-stdout-action] bytes=%s sha256=%s first4096:\n' \
+            "$(wc -c <"$evidence")" "$(sha256sum "$evidence")" >&2
+        head -c 4096 "$evidence" >&2
+        printf '\n[driver-source-c-stdout-action] end evidence\n' >&2
+    done
+    fail "manifest source-C stdout request failed (rc=$manifest_status)"
+fi
+cat "$WORK_DIR/stdout-manifest.err" >&2
 grep -Fq '#include' "$WORK_DIR/stdout-manifest.c" ||
     fail "manifest source-C stdout emitted no C payload"
 grep -Fq 'pgy_machine_layer_require_mapping();' "$WORK_DIR/stdout-manifest.c" ||

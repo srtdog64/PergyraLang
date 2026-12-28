@@ -3,7 +3,7 @@
 // from disagreeing when persisted MIR names another valid enum variant.
 
 import "../scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
-import "../scalar_cfg/direct_mir_scalar_cfg_operation_position_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy";
 import "direct_mir_scalar_program_payload_enum_expression_readiness_owner.pgy";
 
 func DirectMirScalarProgramPayloadEnumMemberGraphRow(
@@ -35,6 +35,20 @@ func DirectMirScalarProgramPayloadEnumMemberUseOperation(
     return found;
 }
 
+func DirectMirScalarProgramPayloadEnumDefinitionIsVariant(
+    ref plan: DirectMirScalarCfgGraphPlan, definition: Int,
+    enum_type: String, ordinal: Int
+) -> Bool {
+    let graph: Int = plan.program.operation_expression_rows[definition];
+    if plan.operation_kinds[definition] != DirectMirScalarCfgOpExpressionDefinition() ||
+        graph < 0 || graph >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    return root >= 0 && root < ArrayLength(plan.program.expressions.node_kinds) &&
+        plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprPayloadEnumConstructor() &&
+        plan.program.expressions.node_types[root] == enum_type &&
+        plan.program.expressions.node_member_ordinals[root] == ordinal;
+}
+
 func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
     ref plan: DirectMirScalarCfgGraphPlan, member: Int, operation: Int
 ) -> Bool {
@@ -57,33 +71,22 @@ func DirectMirScalarProgramPayloadEnumMemberDefinitionReady(
     if local_row < 0 || enum_row < 0 || variant < 0 || block < 0 {
         return false;
     }
-    var candidate: Int = operation - 1;
-    let block_start: Int = plan.block_operation_starts[block];
-    while candidate >= block_start {
-        let value: Int = plan.operation_result_values[candidate];
-        if value >= 0 && value < ArrayLength(plan.value_local_rows) &&
-                plan.value_local_rows[value] == local_row {
-            let graph: Int =
-                plan.program.operation_expression_rows[candidate];
-            if plan.operation_kinds[candidate] !=
-                    DirectMirScalarCfgOpExpressionDefinition() ||
-                graph < 0 || graph >= ArrayLength(
-                    plan.program.expressions.graph_roots) {
-                return false;
-            }
-            let root: Int = plan.program.expressions.graph_roots[graph];
-            return root >= 0 && root < ArrayLength(
-                    plan.program.expressions.node_kinds) &&
-                plan.program.expressions.node_kinds[root] ==
-                    DirectMirScalarProgramExprPayloadEnumConstructor() &&
-                plan.program.expressions.node_types[root] == enum_type &&
-                plan.program.expressions.node_member_ordinals[root] ==
-                    variant - plan.program.referenced_enum.variant_starts[
-                        enum_row];
-        }
-        candidate = candidate - 1;
+    let candidate: Int = DirectMirScalarCfgLatestLocalDefinitionBefore(plan, block, operation, local_row);
+    if candidate < 0 { return false; }
+    let ordinal: Int = variant - plan.program.referenced_enum.variant_starts[enum_row];
+    if plan.operation_kinds[candidate] != DirectMirScalarCfgOpPhiValue() {
+        return DirectMirScalarProgramPayloadEnumDefinitionIsVariant(plan, candidate, enum_type, ordinal);
     }
-    return false;
+    let definitions: Array<Int> = DirectMirScalarCfgLocalPhiReachingDefinitions(
+        plan, candidate, operation, receiver, member, local_row);
+    if ArrayLength(definitions) == 0 { return false; }
+    var i: Int = 0;
+    while i < ArrayLength(definitions) {
+        if !DirectMirScalarProgramPayloadEnumDefinitionIsVariant(
+            plan, definitions[i], enum_type, ordinal) { return false; }
+        i = i + 1;
+    }
+    return true;
 }
 
 func DirectMirScalarProgramPayloadEnumMembersReadyForPlan(

@@ -177,6 +177,117 @@ check_leg() {
         fail "$leg exited $(cat "$WORK_DIR/$leg.status"), expected $status"
 }
 
+# A declaration with no use in Main cannot change its element-ownership
+# ruling. The literal may be normalized by a checked compiler copy, or the
+# program may fail closed; an admitted lane must be clean and print the
+# same value. Compare native and default C/LLVM, not one preferred route.
+metamorphic_leg() {
+    local name="$1" source="$2" lane="$3" backend="$4" required="$5"
+    local leg="metamorphic-$name-$lane-$backend" extension flag status=0 summary
+    if [[ "$backend" == c ]]; then extension=c; flag=--emit-c
+    else extension=ll; flag=--emit-llvm
+    fi
+    local artifact="$WORK_DIR/$leg.$extension" exe="$WORK_DIR/$leg.exe"
+    local -a command=("$PGY")
+    [[ "$lane" != native ]] || command+=(--native-pipeline)
+    command+=("$source" "--backend=$backend" "$flag" -o "$WORK_REL/$leg.$extension")
+    (cd "$ROOT_DIR" && timeout 30 env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 "${command[@]}") \
+        >"$WORK_DIR/$leg.compile.log" 2>&1 || status=$?
+    # The established public-route timing oracle excludes silent native
+    # fallback on either acceptance or refusal.
+    if [[ "$lane" == default ]] && grep -Fq '[pipeline timing]' "$WORK_DIR/$leg.compile.log"; then
+        head -c 2048 "$WORK_DIR/$leg.compile.log" >&2
+        fail "$leg retried the native pipeline"
+    fi
+    if [[ "$status" != 0 ]]; then
+        [[ "$status" -lt 124 && ! -e "$artifact" ]] ||
+            { head -c 4096 "$WORK_DIR/$leg.compile.log" >&2; fail "$leg crashed, timed out or published a refused artifact"; }
+        grep -Eq 'borrow_boundary_escape|An independent String push has no current owned-Array element proof|stage=collection_ownership_transition|direct MIR Array<String> (cleanup requires an admitted ownership row|exit cleanup lacks an ownership transfer proof|replacement requires its admitted ownership row)' \
+            "$WORK_DIR/$leg.compile.log" ||
+            { head -c 4096 "$WORK_DIR/$leg.compile.log" >&2; fail "$leg refused without an element-ownership diagnostic"; }
+        printf 'refused\n' >"$WORK_DIR/$leg.decision"
+        printf '[%s] %s: refused, status=%s, no artifact\n' "$LABEL" "$leg" "$status"
+        return 0
+    fi
+    [[ -s "$artifact" ]] || fail "$leg accepted without an artifact"
+    if [[ "$required" == refused ]]; then
+        sha256sum "$artifact" >&2
+        head -c 2048 "$WORK_DIR/$leg.compile.log" >&2
+        fail "$leg accepted a named mixed literal without its current required ownership proof"
+    fi
+    if [[ "$backend" == c ]]; then
+        timeout 45 "$CC" -x c -std=c11 -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -D_POSIX_C_SOURCE=200809L -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread \
+            "$artifact" -o "$exe" -lm >"$WORK_DIR/$leg.cc" 2>&1 ||
+            { head -c 4096 "$WORK_DIR/$leg.cc" >&2; fail "$leg C artifact did not compile"; }
+    else
+        sed -E 's/^(define [^{]*\))([^{]*)\{[[:space:]]*$/\1\2 sanitize_address {/' \
+            "$artifact" >"$WORK_DIR/$leg.asan.ll"
+        timeout 45 "$CLANG" -g -O0 -fsanitize=address -x ir "$WORK_DIR/$leg.asan.ll" -x none "$runtime_object" \
+            -pthread -lm -o "$exe" >"$WORK_DIR/$leg.cc" 2>&1 ||
+            { head -c 4096 "$WORK_DIR/$leg.cc" >&2; fail "$leg LLVM artifact did not compile"; }
+    fi
+    status=0
+    ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=0 \
+        timeout 30 "$exe" </dev/null >"$WORK_DIR/$leg.raw" 2>"$WORK_DIR/$leg.err" || status=$?
+    summary="$(pgy_lsan_exact_summary "$WORK_DIR/$leg.err")" ||
+        { head -c 4096 "$WORK_DIR/$leg.err" >&2; fail "$leg invalid sanitizer report"; }
+    tr -d '\r' <"$WORK_DIR/$leg.raw" >"$WORK_DIR/$leg.stdout"
+    [[ "$status" == 0 && -z "$summary" && ! -s "$WORK_DIR/$leg.err" ]] &&
+        cmp -s "$WORK_DIR/metamorphic.expected" "$WORK_DIR/$leg.stdout" ||
+        { head -c 4096 "$WORK_DIR/$leg.err" >&2; fail "$leg must print the expected value with zero sanitizer debt"; }
+    printf 'admitted\n' >"$WORK_DIR/$leg.decision"
+    printf '[%s] %s: admitted, output matched, zero calibrated leak\n' "$LABEL" "$leg"
+}
+
+metamorphic_collection_ownership() {
+    cat >"$WORK_DIR/metamorphic-base.pgy" <<'PGY'
+func Main() -> Void {
+    var ns: Array<String> = ["a"];
+    ArrayPush(ns, Concat("b", "c"));
+    Log(ns[1]);
+}
+PGY
+    printf 'struct Bag { n: Int; name: String; }\n' >"$WORK_DIR/metamorphic-bag.decl"
+    printf 'func Grow(xs: Array<Int>) -> Array<Int> { return [1]; }\n' >"$WORK_DIR/metamorphic-grow.decl"
+    local declaration
+    for declaration in bag grow; do
+        cat "$WORK_DIR/metamorphic-$declaration.decl" "$WORK_DIR/metamorphic-base.pgy" \
+            >"$WORK_DIR/metamorphic-$declaration-prefix.pgy"
+        cat "$WORK_DIR/metamorphic-base.pgy" "$WORK_DIR/metamorphic-$declaration.decl" \
+            >"$WORK_DIR/metamorphic-$declaration-suffix.pgy"
+    done
+    printf 'bc\n' >"$WORK_DIR/metamorphic.expected"
+    local name lane backend decision baseline="" drift=0
+    for name in base bag-prefix bag-suffix grow-prefix grow-suffix; do
+        for lane in native default; do
+            for backend in c llvm; do
+                metamorphic_leg "$name" "$WORK_REL/metamorphic-$name.pgy" "$lane" "$backend" either
+                decision="$(cat "$WORK_DIR/metamorphic-$name-$lane-$backend.decision")"
+                if [[ -z "$baseline" ]]; then baseline="$decision"; fi
+                if [[ "$decision" != "$baseline" ]]; then
+                    drift=1
+                    printf '[%s] ruling drift: %s/%s/%s expected=%s actual=%s\n' \
+                        "$LABEL" "$name" "$lane" "$backend" "$baseline" "$decision" >&2
+                    head -c 2048 "$WORK_DIR/metamorphic-$name-$lane-$backend.compile.log" >&2
+                fi
+            done
+        done
+    done
+    # The existing named mixed-literal source is deliberately outside the
+    # current literal-only normalization contract. Keep that independent
+    # fail-closed control even if all five literal variants become admissible.
+    local named="tests/cases/function_param_flow_summary/mixed_string_array_literal_push_invalid.pgy"
+    for lane in native default; do
+        for backend in c llvm; do
+            metamorphic_leg named-mixed "$named" "$lane" "$backend" refused
+        done
+    done
+    [[ "$drift" == 0 ]] || fail "irrelevant declaration or backend changed the literal ownership ruling"
+    printf '[%s] metamorphic literal ruling=%s on all 20 lanes; named mixed control refused on all 4\n' "$LABEL" "$baseline"
+}
+metamorphic_collection_ownership
+
 llvm_runs=0
 for row in "${CASES[@]}"; do
     IFS='|' read -r name status declared c_leak llvm_leak <<<"$row"

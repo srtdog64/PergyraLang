@@ -17,6 +17,7 @@ import "scalar_program/direct_mir_scalar_program_array_string_replacement_owner.
 import "scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "direct_mir_array_storage_element_lifetime_owner.pgy";
 import "../abi_layout_row_owner.pgy";
+import "../mir_compound_assignment_admission_owner.pgy";
 import "../../semantic/array_type_shape_owner.pgy";
 
 // Whether a record type holds text it lends: a String or Array<String> field,
@@ -157,6 +158,11 @@ func DirectMirRecordFormalWalkEscapes(ref plan: DirectMirScalarCfgGraphPlan, rou
     let operation_end: Int = operation + plan.routines.operation_counts[routine];
     while operation < operation_end {
         let result: Int = plan.operation_result_values[operation];
+        if MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]) >= 1 {
+            let place: Int = MirCompoundAssignmentPlaceRoot(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[operation]);
+            if place < 0 || DirectMirRecordFormalWalkedLocalNode(plan.program.expressions, place, held) { return true; }
+        }
         if operation != definition && ((result >= 0 && plan.value_local_rows[result] == held) ||
             plan.operation_left_locals[operation] == held || plan.operation_right_locals[operation] == held ||
             DirectMirRecordFormalWalkGraphEscapes(plan.program.expressions, plan.program.operation_expression_rows[operation], held) ||

@@ -1,0 +1,18 @@
+enum VexaTag {
+    Aster(Int),
+    Brume(Int)
+}
+
+func Main() -> Void {
+    var value: VexaTag = Brume(60);
+    if true {
+        if false {
+            value = Aster(62);
+        } else {
+            value = Aster(63);
+        }
+    } else {
+        value = Aster(64);
+    }
+    Log(value.Aster._0);
+}

@@ -225,6 +225,10 @@ ast_call_set_semantic_callee_builtin_kind(ASTNode *node, uint32_t kind)
 {
     if (node == NULL || node->type != AST_CALL)
         return false;
+    /* A new checked target selection starts a new runtime ABI occurrence.
+     * Even the same builtin kind must earn a fresh argument/type receipt. */
+    node->data.call.semantic_runtime_call_abi_id = 0;
+    node->data.call.semantic_runtime_call_abi_id_set = false;
     node->data.call.semantic_callee_builtin_kind = kind;
     node->data.call.semantic_callee_builtin_kind_set = true;
     return true;

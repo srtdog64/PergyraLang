@@ -4,6 +4,9 @@
 
 set -euo pipefail
 
+# Isolate ordinary controls from ambient diagnostic and native-route flags.
+unset PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT PGY_NATIVE_PIPELINE
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 source "$ROOT_DIR/tests/pgy_binary_path_helpers.sh"
 pgy_prepend_windows_runtime_paths
@@ -104,9 +107,89 @@ for mode in malformed missing crosswired; do
         fail "$mode leaked a partial child payload"
     ! grep -Fq '[pipeline timing]' "$WORK_DIR/$mode.err" ||
         fail "$mode retried the native pipeline"
+    ! grep -Fq 'malformed-receipt-evidence' "$WORK_DIR/$mode.err" ||
+        fail "$mode logged evidence without explicit opt-in"
 done
 require_text "$WORK_DIR/malformed.err" 'self-host JSON diagnostic receipt is malformed'
 require_text "$WORK_DIR/crosswired.err" 'self-host JSON diagnostic receipt is malformed'
 require_text "$WORK_DIR/missing.err" 'without a JSON diagnostic receipt'
+
+
+# The old malformed/crosswired/missing probes above remain ordinary output.
+# Separately opt in to bounded evidence from a deliberately oversized invalid
+# receipt; the child exit is not reinterpreted as the public exit.
+set +e
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_PUBLIC_DIAG_FIXTURE_MODE=malformed-large \
+    PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT=1 PGY_SELF_DRIVER_BIN="$malformed_driver" \
+    "$PGY" --error-format=json --backend=c "$VALID_REL" \
+    -o "$WORK_REL/debug-malformed.bin") \
+    >"$WORK_DIR/debug-malformed.out" 2>"$WORK_DIR/debug-malformed.err"
+debug_rc=$?
+set -e
+[[ "$debug_rc" == 1 && ! -s "$WORK_DIR/debug-malformed.out" &&
+   ! -e "$WORK_DIR/debug-malformed.bin" ]] || fail "debug evidence changed malformed refusal"
+require_text "$WORK_DIR/debug-malformed.err" 'self-host JSON diagnostic receipt is malformed'
+expected_hex="$(printf '78%.0s' {1..4096})"
+grep -Fxq "pgy: malformed-receipt-evidence phase=artifact-json child_rc=7 stdout_bytes=5000 stdout_fnv1a64=5d45fa080be4e345 prefix_bytes=4096 stdout_prefix_hex=$expected_hex" \
+    "$WORK_DIR/debug-malformed.err" || fail "debug malformed evidence was missing or unbounded"
+[[ "$(grep -Fc 'malformed-receipt-evidence' "$WORK_DIR/debug-malformed.err")" == 1 ]] ||
+    fail "debug malformed evidence was duplicated"
+! grep -Eq 'pgy\.selfhost\.|\[\{' "$WORK_DIR/debug-malformed.err" || fail "debug relayed malformed payload"
+
+
+# Only the literal opt-in "1" may disclose a bounded inert representation.
+for flag in 0 true 1; do
+    set +e
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
+        PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT="$flag" \
+        PGY_PUBLIC_DIAG_FIXTURE_MODE=malformed-inert \
+        PGY_SELF_DRIVER_BIN="$malformed_driver" \
+        "$PGY" --error-format=json --backend=c "$VALID_REL" \
+        -o "$WORK_REL/debug-inert-$flag.bin") \
+        >"$WORK_DIR/debug-inert-$flag.out" 2>"$WORK_DIR/debug-inert-$flag.err"
+    inert_rc=$?
+    set -e
+    [[ "$inert_rc" == 1 && ! -s "$WORK_DIR/debug-inert-$flag.out" &&
+       ! -e "$WORK_DIR/debug-inert-$flag.bin" ]] || fail "inert evidence changed refusal"
+    require_text "$WORK_DIR/debug-inert-$flag.err" 'self-host JSON diagnostic receipt is malformed'
+    ! grep -aEq 'pgy\.selfhost\.|\[\{' "$WORK_DIR/debug-inert-$flag.err" ||
+        fail "inert fixture leaked raw wire bytes"
+    ! grep -aFq $'\x1b' "$WORK_DIR/debug-inert-$flag.err" ||
+        fail "inert fixture leaked an ANSI escape"
+    if [[ "$flag" == 1 ]]; then
+        grep -aFxq 'pgy: malformed-receipt-evidence phase=artifact-json child_rc=7 stdout_bytes=21 stdout_fnv1a64=ceecbab9b8552d60 prefix_bytes=21 stdout_prefix_hex=1b5b33316d007067792e73656c66686f73742e5b7b' \
+            "$WORK_DIR/debug-inert-$flag.err" || fail "inert bytes were not preserved in hex"
+        [[ "$(grep -acF 'malformed-receipt-evidence' "$WORK_DIR/debug-inert-$flag.err")" == 1 ]] ||
+            fail "inert evidence was duplicated"
+    else
+        ! grep -aFq 'malformed-receipt-evidence' "$WORK_DIR/debug-inert-$flag.err" ||
+            fail "non-opt-in flag exposed evidence"
+    fi
+done
+
+for backend in c llvm; do
+    debug_artifact="$WORK_REL/debug-valid-$backend.bin"
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
+        PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT=1 PGY_SELF_DRIVER_BIN="$SELF_DRIVER" \
+        "$PGY" --error-format=json --backend="$backend" "$VALID_REL" -o "$debug_artifact") \
+        >"$WORK_DIR/debug-valid-$backend.out" 2>"$WORK_DIR/debug-valid-$backend.err" ||
+        fail "opt-in changed valid $backend artifact admission"
+    [[ -s "$ROOT_DIR/$debug_artifact" ]] || fail "opt-in valid $backend artifact missing"
+    ! grep -Fq 'malformed-receipt-evidence' "$WORK_DIR/debug-valid-$backend.err" ||
+        fail "opt-in logged a successful $backend artifact"
+done
+
+set +e
+(cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
+    PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT=1 PGY_SELF_DRIVER_BIN="$SELF_DRIVER" \
+    "$PGY" --error-format=json --backend=c "$INVALID_REL" \
+    -o "$WORK_REL/debug-valid-receipt.bin") \
+    >"$WORK_DIR/debug-valid-receipt.out" 2>"$WORK_DIR/debug-valid-receipt.err"
+debug_valid_rc=$?
+set -e
+[[ "$debug_valid_rc" -ne 0 && ! -s "$WORK_DIR/debug-valid-receipt.out" &&
+   ! -e "$WORK_DIR/debug-valid-receipt.bin" ]] || fail "debug flag changed admitted refusal"
+require_text "$WORK_DIR/debug-valid-receipt.err" '"code":"PGY_SEM_UNDEFINED_SYMBOL"'
+! grep -Fq 'malformed-receipt-evidence' "$WORK_DIR/debug-valid-receipt.err" || fail "debug logged admitted receipt"
 
 echo "[self-host-public-artifact-json-diagnostic] C/LLVM success, exact Pergyra failure identity, and fail-closed wire: PASS"

@@ -1125,9 +1125,11 @@ copied_where_taken renamed_own_argument_initializer '13'
 copied_where_taken renamed_ref_argument_initializer '9'
 front_end_admitted renamed_own_argument_branch '1'
 front_end_admitted renamed_own_short_circuit 'false'
-# An assigned owned-result generation has an existing source activation
-# limit. Whether that limit still refuses or a live row is emitted, the
-# new single-generation projection must never claim unconditional retirement.
+# The owned-result producer issues fresh call identity for initial definitions
+# only; an assignment to the same binding currently leaves its replacement
+# element provenance unproved. Preserve the precise refusal (either at
+# activation or consuming own argument) or a verified nonretired row:
+# the single-generation projection must never claim unconditional retirement.
 if (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/renamed_own_rebound_generation.pgy" \
         -o "$WORK_REL/renamed_own_rebound_generation.mir.json") >"$WORK_DIR/renamed_own_rebound_generation.mir.log" 2>&1; then
     python3 - "$WORK_DIR/renamed_own_rebound_generation.mir.json" <<'PYMIXEDGEN'
@@ -1143,11 +1145,24 @@ facts = [row for row in routine["collection_ownership_facts"] if row["binding_sy
 assert len(facts) == 1 and facts[0]["disposition"] != "retired", facts
 PYMIXEDGEN
 else
+    [[ "$?" == 1 ]] || fail "rebound own generation did not refuse normally"
     [[ ! -e "$WORK_DIR/renamed_own_rebound_generation.mir.json" ]] ||
         fail "rebound own generation published refused MIR"
-    tr -d '\r' <"$WORK_DIR/renamed_own_rebound_generation.mir.log" | grep -Fxq 'Code: ast_artifact_invalid' &&
-        grep -Fq 'collection_owned_result_activation' "$WORK_DIR/renamed_own_rebound_generation.mir.log" ||
-        { cat "$WORK_DIR/renamed_own_rebound_generation.mir.log" >&2; fail "unexpected rebound generation refusal"; }
+    rebound_log="$WORK_DIR/renamed_own_rebound_generation.mir.normalized.log"
+    tr -d '\r' <"$WORK_DIR/renamed_own_rebound_generation.mir.log" >"$rebound_log"
+    if grep -Fxq 'Code: ast_artifact_invalid' "$rebound_log" &&
+        grep -Fxq -- '- owner: collection_owned_result_activation' "$rebound_log"; then
+        :
+    elif grep -Fxq 'Code: borrow_boundary_escape' "$rebound_log" &&
+        grep -Fxq 'Stage: semantic' "$rebound_log" &&
+        grep -Fxq 'Span: renamed_own_rebound_generation.pgy:13:5' "$rebound_log" &&
+        grep -Fxq -- '- boundary: owned_argument_without_owned_provenance:callee=ConsumeLabels' "$rebound_log" &&
+        grep -Fxq -- '- type: Array<String>' "$rebound_log"; then
+        :
+    else
+        cat "$rebound_log" >&2
+        fail "unexpected rebound generation refusal"
+    fi
 fi
 python3 - "$WORK_DIR" <<'PYOWNRETIRE'
 import json

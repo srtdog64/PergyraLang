@@ -3588,6 +3588,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_operand_shape_owner.pgy` --
   the flat GraphPlan row operand-cardinality invariant. Readiness consumers use
   this owner instead of recreating value/local/literal exclusivity checks.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy` --
+  shared exact latest-local definition and acyclic phi predecessor reaching rows;
+  the derived traversal reuses the GraphPlan's SSA and rejects unproved transit
+  values and intervening local use. The payload consumer owns variant checks.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_readiness_owner.pgy` --
   sealed plan cardinality, operand exclusivity, target identity, phi, and range
   topology readiness plus the repaired-digest negative.

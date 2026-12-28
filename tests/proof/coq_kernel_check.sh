@@ -59,7 +59,8 @@ cp "$source_proofs_dir"/*.v "$PROOFS_DIR/"
 # Permanent independent consumers share the production snapshot and kernel
 # pass. Extraction drivers belong to their own executable gates, not here.
 if [ "$production_corpus" -eq 1 ]; then
-    for consumer in AsyncReuseRedteamRegression LifecycleAuthorityRedteamRegression \
+    for consumer in AsyncReuseRedteamRegression AsyncTaskClaimRedteamRegression \
+                    LifecycleAuthorityRedteamRegression \
                     ReuseIdentityAudit ProofRedteamMainRegression \
                     OwnershipCleanGCComparisonAudit OwnershipCleanCostFloorAudit MemoryBoundaryCompositionAudit \
                     OwnershipTeardownRedteam OwnershipCutoverPreflightAudit \

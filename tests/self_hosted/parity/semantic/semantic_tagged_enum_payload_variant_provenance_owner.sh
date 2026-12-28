@@ -35,6 +35,7 @@ positives=(
     enum_payload_variant_same
     enum_payload_variant_reassignment_latest
     enum_payload_variant_branch_consensus
+    enum_payload_variant_nested_branch_consensus
     enum_payload_variant_match_refined
     enum_payload_variant_direct_constructor
 )
@@ -67,6 +68,7 @@ expected_runtime() {
         enum_payload_variant_same) printf '%s\n' 11 ;;
         enum_payload_variant_reassignment_latest) printf '%s\n' 22 ;;
         enum_payload_variant_branch_consensus) printf '%s\n' 31 ;;
+        enum_payload_variant_nested_branch_consensus) printf '%s\n' 63 ;;
         enum_payload_variant_match_refined) printf '%s\n' 41 ;;
         enum_payload_variant_direct_constructor) printf '%s\n' 58 ;;
         *) return 1 ;;
@@ -90,13 +92,127 @@ for stem in "${positives[@]}"; do
         PGY_SELF_DRIVER_BIN="$SELF_DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 \
         "$PGY" "$source_rel" --backend=c -o "$output_rel") \
         >"$WORK_DIR/$stem.compile.out" 2>"$WORK_DIR/$stem.compile.err" ||
-        fail "$stem public C compilation failed"
+        { head -c 8192 "$WORK_DIR/$stem.compile.out" >&2 || true;
+          head -c 8192 "$WORK_DIR/$stem.compile.err" >&2 || true;
+          fail "$stem public C compilation failed"; }
     ! grep -Fq '[pipeline timing]' "$WORK_DIR/$stem.compile.out" \
         "$WORK_DIR/$stem.compile.err" || fail "$stem retried native"
     "$WORK_DIR/$stem$suffix" | tr -d '\r' >"$WORK_DIR/$stem.run"
     expected_runtime "$stem" >"$WORK_DIR/$stem.expected"
     cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.run" ||
         fail "$stem runtime output drifted"
+    if [[ "$stem" == enum_payload_variant_branch_consensus ||
+          "$stem" == enum_payload_variant_nested_branch_consensus ]]; then
+        llvm_rel="$WORK_REL/$stem-llvm$suffix"
+        (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
+            PGY_SELF_DRIVER_BIN="$SELF_DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 \
+            "$PGY" "$source_rel" --backend=llvm -o "$llvm_rel") \
+            >"$WORK_DIR/$stem.llvm.out" 2>"$WORK_DIR/$stem.llvm.err" || {
+                head -c 8192 "$WORK_DIR/$stem.llvm.err" >&2 || true
+                fail "$stem public LLVM compilation failed"
+            }
+        ! grep -Fq '[pipeline timing]' "$WORK_DIR/$stem.llvm.out" \
+            "$WORK_DIR/$stem.llvm.err" || fail "$stem LLVM retried native"
+        "$ROOT_DIR/$llvm_rel" | tr -d '\r' >"$WORK_DIR/$stem.llvm.run"
+        cmp -s "$WORK_DIR/$stem.expected" "$WORK_DIR/$stem.llvm.run" ||
+            fail "$stem LLVM runtime output drifted"
+    fi
+    if [[ "$stem" == enum_payload_variant_branch_consensus ]]; then
+        python3 - "$WORK_DIR/$stem.mir.json" "$WORK_DIR" "$ROOT_DIR" <<'BRANCH_MUTATIONS'
+import copy
+import json
+from pathlib import Path
+import runpy
+import sys
+source, work, root = map(Path, sys.argv[1:])
+graph_digest = runpy.run_path(str(root / "tests/self_hosted/parity/direct_mir/direct_mir_general_emitter_builtin_rows_mutations.py"))["graph_digest"]
+data = json.loads(source.read_text(encoding="utf-8"))
+def rows(d):
+    return [r for routine in d["routines"] for block in routine["blocks"]
+            for r in block["instructions"]]
+for mode in ("missing", "duplicate", "cycle", "stale", "wrong-member", "mixed-predecessor"):
+    mutant = copy.deepcopy(data)
+    instructions = rows(mutant)
+    phis = [r for r in instructions if r.get("kind") == "phi" and r.get("name") == "value"]
+    assert len(phis) == 1 and len(phis[0]["uses"]) == 2
+    phi = phis[0]
+    if mode == "missing":
+        phi["uses"].pop()
+    elif mode == "duplicate":
+        phi["uses"][1] = phi["uses"][0]
+    elif mode == "cycle":
+        phi["uses"][0] = phi["result"]
+    elif mode == "stale":
+        initial = next(r for r in instructions
+                       if r.get("kind") == "def" and r.get("name") == "value"
+                       and any("Brume(" in (r.get(lane) or "") for lane in ("expr0", "expr1")))
+        assert initial["result"] not in phi["uses"]
+        phi["uses"][0] = initial["result"]
+    elif mode == "mixed-predecessor":
+        enum = next(d for d in mutant["decls"] if d.get("name") == "VexaTag")
+        variants = {v["name"]: v for v in enum["variants"]}
+        assert set(variants) == {"Aster", "Brume"}
+        assert variants["Aster"]["param_count"] == variants["Brume"]["param_count"] == 1
+        assert variants["Aster"]["param_types"] == variants["Brume"]["param_types"] == ["Int"]
+        def constructor(row, name):
+            found = [(lane, row[lane + "_graph"], n)
+                     for lane in ("expr0", "expr1")
+                     if row.get(lane + "_graph")
+                     for n in row[lane + "_graph"]["nodes"]
+                     if n.get("call_target_name") in (name, enum["name"] + "_" + name) and n.get("call_target_kind") in ("direct", "namespace")]
+            assert len(found) == 1
+            lane, graph, call = found[0]
+            assert graph_digest(graph) == graph["digest"]
+            assert call["call_target_syntax_id"] == enum["source_syntax_id"] > 0
+            return lane, graph, call
+        first = next(r for r in instructions if r.get("kind") == "def"
+                     and r.get("name") == "value"
+                     and any("Brume(" in (r.get(lane) or "") for lane in ("expr0", "expr1")))
+        target = next(r for r in instructions if r.get("result") == phi["uses"][0])
+        _, _, old_call = constructor(first, "Brume")
+        lane, graph, call = constructor(target, "Aster")
+        assert old_call["call_target_kind"] == call["call_target_kind"]
+        assert old_call["runtime_call_abi_id"] == call["runtime_call_abi_id"]
+        assert sum(n["kind"] == "leaf" and n["text"] == "Aster" for n in graph["nodes"]) == 1
+        # Same declaration identity, same payload layout, same SSA result and
+        # all predecessor/use edges retained. This alters only the variant.
+        call["call_target_name"] = old_call["call_target_name"]
+        for node in graph["nodes"]:
+            node["text"] = node["text"].replace("Aster", "Brume")
+        target[lane] = target[lane].replace("Aster", "Brume")
+        graph["digest"] = graph_digest(graph)
+    else:
+        target = next(r for r in instructions if r.get("expr0") == "Log(value.Aster._0)")
+        graph = target["expr0_graph"]
+        assert graph_digest(graph) == graph["digest"]
+        leaves = [n for n in graph["nodes"] if n.get("text") == "Aster"]
+        assert len(leaves) == 1
+        for node in graph["nodes"]:
+            node["text"] = node["text"].replace("Aster", "Brume")
+        target["expr0"] = "Log(value.Brume._0)"
+        graph["digest"] = graph_digest(graph)
+    assert mutant != data
+    (work / ("branch-" + mode + ".mir.json")).write_text(
+        json.dumps(mutant, separators=(",", ":")) + "\n", encoding="utf-8")
+BRANCH_MUTATIONS
+        for mutation in missing duplicate cycle stale wrong-member mixed-predecessor; do
+            for backend in c llvm; do
+                artifact="$WORK_REL/rejected-branch-$mutation.$backend"
+                rm -f "$ROOT_DIR/$artifact"
+                if (cd "$ROOT_DIR" && "$SELF_DRIVER" "--mir-json-backend=$backend" \
+                    "$WORK_REL/branch-$mutation.mir.json" -o "$artifact") \
+                    >"$ROOT_DIR/$artifact.out" 2>"$ROOT_DIR/$artifact.err"; then
+                    fail "$backend accepted branch phi mutation $mutation"
+                fi
+                [[ ! -e "$ROOT_DIR/$artifact" ]] ||
+                    fail "$backend published branch phi mutation $mutation"
+                if [[ "$mutation" == mixed-predecessor || "$mutation" == wrong-member ]]; then
+                    grep -Fq 'program_readiness=24 failed=program-extension'                         "$ROOT_DIR/$artifact.out" "$ROOT_DIR/$artifact.err" ||
+                        fail "$backend $mutation did not reach payload variant plan readiness"
+                fi
+            done
+        done
+    fi
 done
 
 for stem in "${negatives[@]}"; do
@@ -150,4 +266,4 @@ for stem in "${negatives[@]}"; do
     done
 done
 
-echo "[$LABEL] 5 valid flows and 21 counterexamples, exact MIR/C/LLVM failure: PASS"
+echo "[$LABEL] 6 valid flows and 21 counterexamples, exact MIR/C/LLVM failure: PASS"

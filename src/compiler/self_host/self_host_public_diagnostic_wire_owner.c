@@ -1,6 +1,9 @@
 #include "self_host_public_diagnostic_wire_owner.h"
 
 #include <stdbool.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -64,4 +67,39 @@ driver_self_host_public_diagnostic_wire_relay(
         || fputc('\n', stderr) == EOF || fflush(stderr) != 0)
         return -1;
     return 1;
+}
+
+/* Deliberately opt-in: malformed child bytes are never a public receipt.
+ * Hex makes the bounded prefix inert even when it contains terminal escapes
+ * or a forged JSON wire marker. The fingerprint is not an authentication
+ * mechanism or diagnostic admission fact. Child stderr remains inherited. */
+void
+driver_debug_malformed_artifact_receipt(int child_rc,
+                                        const unsigned char *payload,
+                                        size_t payload_length)
+{
+    const char *enabled = getenv("PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT");
+    const char digits[] = "0123456789abcdef";
+    char prefix_hex[4096u * 2u + 1u];
+    size_t prefix_length;
+    uint64_t hash = UINT64_C(14695981039346656037);
+
+    if (enabled == NULL || strcmp(enabled, "1") != 0)
+        return;
+
+    prefix_length = payload_length < 4096u ? payload_length : 4096u;
+    for (size_t i = 0; i < payload_length; ++i) {
+        hash ^= payload[i];
+        hash *= UINT64_C(1099511628211);
+        if (i < prefix_length) {
+            prefix_hex[2u * i] = digits[payload[i] >> 4];
+            prefix_hex[2u * i + 1u] = digits[payload[i] & 15u];
+        }
+    }
+    prefix_hex[2u * prefix_length] = '\0';
+    fprintf(stderr,
+            "pgy: malformed-receipt-evidence phase=artifact-json child_rc=%d "
+            "stdout_bytes=%zu stdout_fnv1a64=%016" PRIx64
+            " prefix_bytes=%zu stdout_prefix_hex=%s\n",
+            child_rc, payload_length, hash, prefix_length, prefix_hex);
 }

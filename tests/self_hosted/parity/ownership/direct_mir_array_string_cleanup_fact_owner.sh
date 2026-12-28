@@ -372,6 +372,70 @@ func Main() -> Void {
     }
 }
 EOF
+# Two independently created outer bindings observed through a repeated
+# read-only ref holder. The holder must not free either source per pass.
+cat >"$WORK_DIR/record_loop_two_sources.pgy" <<'EOF'
+struct Pair { values: Array<Int>; flags: Array<Bool>; }
+func Observe(ref pair: Pair) -> Int {
+    return ArrayLength(pair.values) + ArrayLength(pair.flags);
+}
+func Main() -> Void {
+    let values: Array<Int> = [1, 2];
+    let flags: Array<Bool> = [true, false, true];
+    var i: Int = 0;
+    while i < 2 {
+        let pair: Pair = Pair(values, flags);
+        Log(Observe(pair));
+        i = i + 1;
+    }
+    Log(ArrayLength(values) + ArrayLength(flags));
+}
+EOF
+printf '5\n5\n5\n' >"$WORK_DIR/record_loop_two_sources.expected"
+# A repeated source mixed with a newly allocated field cannot be classified
+# as a pure closed loan by withdrawing the whole holder recipe.
+cat >"$WORK_DIR/record_loop_mixed_fresh.pgy" <<'EOF'
+struct Pair { values: Array<Int>; fresh: Array<Int>; }
+func Main() -> Void {
+    let values: Array<Int> = [1, 2];
+    var i: Int = 0;
+    while i < 2 {
+        let pair: Pair = Pair(values, [i]);
+        Log(ArrayLength(pair.values) + ArrayLength(pair.fresh));
+        i = i + 1;
+    }
+}
+EOF
+# A scalar-only indexed write has no storage-bearing value leaf. It must
+# nevertheless veto the read-only repeated-loan proof at the exact target.
+cat >"$WORK_DIR/record_loop_mutated_source.pgy" <<'EOF'
+struct Rows { values: Array<Int>; }
+func Main() -> Void {
+    var values: Array<Int> = [1, 2];
+    var i: Int = 0;
+    while i < 2 {
+        values[0] = i;
+        let rows: Rows = Rows(values);
+        Log(ArrayLength(rows.values));
+        i = i + 1;
+    }
+}
+EOF
+# A compound indexed assignment has the same target even though its
+# secondary graph reads a scalar lvalue.
+cat >"$WORK_DIR/record_loop_compound_source.pgy" <<'EOF'
+struct Rows { values: Array<Int>; }
+func Main() -> Void {
+    var values: Array<Int> = [1, 2];
+    var i: Int = 0;
+    while i < 2 {
+        values[0] += 1;
+        let rows: Rows = Rows(values);
+        Log(ArrayLength(rows.values));
+        i = i + 1;
+    }
+}
+EOF
 # Neighbours with one owner each: a record that a second record takes whole,
 # a record whose local is also read, and a loop that defines the local anew
 # before its record takes it.
@@ -425,6 +489,12 @@ refuse alias_loop_rebind --emit-llvm ll "$TWO_COPIES"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
+refuse record_loop_mixed_fresh --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
+refuse record_loop_mixed_fresh --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
+refuse record_loop_mutated_source --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
+refuse record_loop_mutated_source --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
+refuse record_loop_compound_source --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
+refuse record_loop_compound_source --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
 
 # Each admitted program runs on both legs with its stdout and exit status. The
 # default profile builds the LLVM artifact at -O0, which keeps a second free
@@ -465,6 +535,7 @@ for backend in c llvm; do
     run_admitted record_then_return "$backend" 0
     run_admitted record_twice "$backend" 0
     run_admitted record_loop "$backend" 0
+    run_admitted record_loop_two_sources "$backend" 0
     run_admitted lent_beside_inout "$backend" 0
 done
 

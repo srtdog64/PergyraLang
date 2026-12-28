@@ -50,5 +50,17 @@ for probe in probe probe.native; do
     [[ "$(tr -d '\r' <"$WORK/$probe.run.log")" == \
         'owned move sealed flow: six stale-input mutations rejected' ]] ||
         fail "$probe verdict drifted"
+    for malformed in malformed-parallel malformed-phi; do
+        set +e
+        (cd "$ROOT_DIR" && "$WORK/$probe.exe" "$REL/program.mir.json" "$malformed") \
+            >"$WORK/$probe.$malformed.log" 2>&1
+        shape_rc=$?
+        set -e
+        [[ "$shape_rc" -eq 1 ]] && grep -Fq 'program_readiness=0 failed=plan-shape' \
+            "$WORK/$probe.$malformed.log" || {
+                cat "$WORK/$probe.$malformed.log" >&2
+                fail "$probe $malformed escaped first structural failure"
+            }
+    done
 done
 echo "[$LABEL] public/native issued plan + repaired-digest mutations + exact restoration: PASS"

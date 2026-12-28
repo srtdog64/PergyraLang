@@ -287,18 +287,14 @@ done
     2>"$WORK/native-source.c.err"
 cmp -s "$WORK/direct-source.c" "$WORK/public-source.c" ||
     fail "public source C differs from the installed driver"
-if ! grep -Fq 'OverrideTarget_Name(OverrideTarget *self)' "$WORK/direct-source.c"; then
-    for artifact in direct-source.c direct-mir.c native-source.c; do
-        printf '[%s] %s (%s bytes) receiver signature candidates:\n' \
-            "$LABEL" "$artifact" "$(wc -c <"$WORK/$artifact")" >&2
-        grep -E '^(static )?.*(pgy_scalar_routine_[0-9]+\(|OverrideTarget_Name\(|OverrideSurface_Name\()' \
-            "$WORK/$artifact" | head -c 8192 >&2 || true
-        printf '\n[%s] end %s\n' "$LABEL" "$artifact" >&2
-    done
-    fail "source C lost the implicit subject receiver"
-fi
-grep -Fq 'OverrideSurface_Name(void *_pgy_raw_self)' \
-    "$WORK/direct-source.c" || fail "source C lost the erased role receiver"
+RECEIVER_SIGNATURE_PROBE="$ROOT_DIR/tests/self_hosted/parity/domain/role_receiver_signature_probe.py"
+require "$RECEIVER_SIGNATURE_PROBE"
+for artifact in direct-mir.c direct-source.c native-source.c; do
+    "$PYTHON_BIN" "$RECEIVER_SIGNATURE_PROBE" "$MIR" "$WORK/$artifact" --case role || {
+        printf '[%s] %s (%s bytes)\n' "$LABEL" "$artifact" "$(wc -c <"$WORK/$artifact")" >&2
+        fail "$artifact lost its checked receiver ABI"
+    }
+done
 
 (cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified \
     "$SOURCE_REL" -o "$WORK_REL/direct-source.ll") \
@@ -325,16 +321,19 @@ for mode in direct-source public-source native-source; do
     compile_run c "$WORK/$mode.c" "$mode-c" source
     compile_run llvm "$WORK/$mode.ll" "$mode-llvm" source
 done
-while IFS='|' read -r fixture stem expected_signature; do
+while IFS='|' read -r fixture stem receiver_case; do
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified \
+        "tests/self_hosted/parity/fixture/$fixture") >"$WORK/$stem.mir.json"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-c-artifact-verified \
         "tests/self_hosted/parity/fixture/$fixture" "$WORK_REL/$stem.c")
     compile_run c "$WORK/$stem.c" "$stem-c" source 42
-    grep -Fq "$expected_signature" "$WORK/$stem.c" ||
-        fail "$stem lost its exact physical receiver signature"
+    "$PYTHON_BIN" "$RECEIVER_SIGNATURE_PROBE" "$WORK/$stem.mir.json" \
+        "$WORK/$stem.c" --case "$receiver_case" ||
+        fail "$stem lost its checked physical receiver signature"
 done <<'RECEIVER_FIXTURES'
-implicit_mutable_receiver_inout.pgy|implicit-inout|Counter_Increment(Counter *self, int32_t *_pgy_inout_value)
-explicit_mutable_receiver_no_duplicate.pgy|explicit-self|ExplicitCounter_Read(ExplicitCounter *self)
-implicit_value_receiver_no_duplicate.pgy|implicit-value|ValueBox_Read(ValueBox self)
+implicit_mutable_receiver_inout.pgy|implicit-inout|implicit-inout
+explicit_mutable_receiver_no_duplicate.pgy|explicit-self|explicit-self
+implicit_value_receiver_no_duplicate.pgy|implicit-value|implicit-value
 RECEIVER_FIXTURES
 reject_receiver_source typed-self \
     tests/self_hosted/parity/fixture/typed_self_parameter_rejected.pgy

@@ -37,6 +37,8 @@ driver_run_self_host_artifact_process(
     if (rc > 0 && payload_length != 0) {
         wire_relay = driver_self_host_public_diagnostic_wire_relay(
             payload, payload_length);
+        if (wire_relay == 0)
+            driver_debug_malformed_artifact_receipt(rc, payload, payload_length);
         free(payload);
         if (wire_relay > 0)
             return rc;

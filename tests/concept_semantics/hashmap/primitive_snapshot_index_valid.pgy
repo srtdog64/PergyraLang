@@ -1,0 +1,22 @@
+func Main() -> Void with effects local {
+    var points: HashMap<Long, Bool> = MapNew();
+    MapSet(points, 4294967297L, true);
+    MapSet(points, -4000000001L, false);
+    let snapshot: Array<Long> = MapKeys(points);
+    MapRemove(points, -4000000001L);
+    MapSet(points, 7L, true);
+    Log(ArrayLength(snapshot));
+    let first: Int = 0;
+    Log(snapshot[first]);
+    Log(snapshot[ArrayLength(snapshot) - 1]);
+    Log(snapshot[1]);
+    var flags: HashMap<Bool, Long> = MapNew();
+    MapSet(flags, true, 1L);
+    MapSet(flags, false, 2L);
+    let observed: Array<Bool> = MapKeys(flags);
+    MapRemove(flags, false);
+    Log(ArrayLength(observed));
+    Log(observed[0]);
+    Log(observed[1]);
+    Log(observed[0]);
+}

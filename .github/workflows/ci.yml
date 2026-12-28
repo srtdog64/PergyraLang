@@ -630,6 +630,20 @@ jobs:
       - name: Run self-host codegen fixed point and breadth
         run: make LLVM_ENABLED=1 self-host-codegen-bootstrap-test-smoke
 
+      # Reuse the exact native compiler built above before the separate
+      # integrated self-host driver can block downstream parity jobs.
+      - name: Check native C and LLVM external callback width
+        timeout-minutes: 3
+        env:
+          PGY_CC: gcc
+        run: |
+          test -x bin/pgy
+          sha256sum bin/pgy
+          llc="$(llvm-config --bindir)/llc"
+          test -x "$llc"
+          work="$(mktemp -d "$RUNNER_TEMP/pgy-extern-callback-abi.XXXXXX")"
+          PGY_LLC="$llc" bash tests/backend/extern_callback_abi_smoke.sh "$PWD/bin/pgy" "$work/abi"
+
       - name: Reject failed String allocations in the Pergyra-built emitter
         run: bash tests/self_hosted/parity/codegen/string_allocation_failure.sh
       - name: Check temporary String retirement in the Pergyra-built emitter

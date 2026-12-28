@@ -161,6 +161,26 @@ static ASTNode mk_call(ASTNode *callee, ASTNode **args, size_t argc)
     n.data.call.arguments = args; n.data.call.arg_count = argc; return n;
 }
 
+static void test_runtime_abi_occurrence_reselection(void)
+{
+    ASTNode callee = mk_ident("IntentCurrentHandle");
+    ASTNode call = mk_call(&callee, NULL, 0);
+    uint32_t receipt = 99;
+    CHECK(!ast_call_semantic_runtime_call_abi_id(&call, &receipt) && receipt == 0,
+          "unselected call has no runtime ABI receipt");
+    CHECK(ast_call_set_semantic_callee_builtin_kind(&call, BUILTIN_INTENT_OBSERVABILITY) &&
+          ast_call_set_semantic_runtime_call_abi_id(&call, 24) &&
+          ast_call_semantic_runtime_call_abi_id(&call, &receipt) && receipt == 24,
+          "selected call can record the producer receipt");
+    CHECK(ast_call_set_semantic_callee_builtin_kind(&call, BUILTIN_INTENT_OBSERVABILITY) &&
+          !ast_call_semantic_runtime_call_abi_id(&call, &receipt) && receipt == 0,
+          "same-kind reselection invalidates previous occurrence receipt");
+    CHECK(ast_call_set_semantic_runtime_call_abi_id(&call, 24) &&
+          ast_call_set_semantic_callee_builtin_kind(&call, BUILTIN_NOT_BUILTIN) &&
+          !ast_call_semantic_runtime_call_abi_id(&call, &receipt) && receipt == 0,
+          "different selected declaration invalidates previous occurrence receipt");
+}
+
 static void test_stdlib_retention_selected_identity(void)
 {
     const struct { const char *name; size_t arity; size_t last_borrowed; } cases[] = {
@@ -474,6 +494,7 @@ static void test_checked_concat_call_lifetime(void)
 int main(void)
 {
     test_retention_summary_owner();
+    test_runtime_abi_occurrence_reselection();
     test_stdlib_retention_selected_identity();
     test_print_concat_certified();
     test_log_family_concat_certified();

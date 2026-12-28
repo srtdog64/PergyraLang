@@ -1480,6 +1480,8 @@ require_max_lines \
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_enum_member_plan_readiness_owner.pgy" 115
 require_max_lines \
+    "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_phi_reaching_value_owner.pgy" 240
+require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_leaf_operand_latest_value_readiness_owner.pgy" 45
 require_max_lines \
     "src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_operand_admission_owner.pgy" 120

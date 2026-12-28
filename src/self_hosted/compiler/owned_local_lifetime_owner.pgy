@@ -358,10 +358,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     while ArrayLength(shared_parts) < ArrayLength(definitions) { ArrayPush(shared_parts, false); }
     let fresh_cuts: Array<Bool> = DirectMirOwnedHeldCuts(plan, fresh_returns);
     let stale: Array<Bool> = DirectMirOwnedGrownStale(plan, holders, fresh_cuts, result_parameter_ordinals, preserving);
-    DirectMirOwnedLocalAggregateHandoffs(plan, graph_definitions, definitions, blocked, result_recipes,
-        result_parameter_ordinals, moved_formals, stale, owned_rebinds, shared_parts, transferred, local_recipes, release);
-    DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
     let lent_beside_inout: Array<Bool> = DirectMirOwnedLocalsLentBesideInout(plan, preserving);
+    DirectMirOwnedLocalAggregateHandoffs(plan, graph_definitions, definitions, blocked, result_recipes,
+        result_parameter_ordinals, moved_formals, stale, holders, lent_beside_inout, preserving,
+        owned_rebinds, shared_parts, transferred, local_recipes, release);
+    DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
     local_row = 0;
     while local_row < ArrayLength(modes) {
         operation = definitions[local_row];
