@@ -71,6 +71,7 @@ func SemanticAstCollectionExclusiveUntrackedType(name: String) -> Bool {
     if length == 4 { return name == "Void" || name == "Bool" || name == "Long" || name == "Char"; }
     if length == 5 { return name == "Float"; }
     if length == 6 { return name == "String" || name == "Double"; }
+    if length == 8 { return name == "Duration"; }
     if length == 11 { return name == "Option<Int>"; }
     if length == 12 { return name == "Option<Bool>" || name == "Option<Long>"; }
     return length == 14 && name == "Option<String>";

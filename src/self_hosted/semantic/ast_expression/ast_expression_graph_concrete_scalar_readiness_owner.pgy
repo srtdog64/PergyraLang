@@ -36,10 +36,10 @@ func SemanticExpressionGraphConcreteScalarValueOwned(ref graph: SemanticExpressi
     if !IsSome(kind_opt) { return false; }
     let kind: Int = UnwrapOption(kind_opt);
     if AstExpressionNodeIsScalarLeaf(kind) { return true; }
-    if kind == AstExpressionNodeCast() {
+    if kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest() {
         let operand: Option<Int> = SemanticExpressionGraphLeftChild(graph, node_id);
-        return IsSome(operand) && IsSome(SemanticExpressionGraphCastTargetTypeName(graph, node_id
-            )) && SemanticExpressionGraphConcreteScalarValueOwned(
+        return IsSome(operand) && (IsSome(SemanticExpressionGraphCastTargetTypeName(graph, node_id)) ||
+            IsSome(SemanticExpressionGraphTypeTestTargetTypeName(graph, node_id))) && SemanticExpressionGraphConcreteScalarValueOwned(
                 graph, UnwrapOption(operand), constructors, signatures, names, types,
                 function_names, function_returns, function_params, enum_values);
     }

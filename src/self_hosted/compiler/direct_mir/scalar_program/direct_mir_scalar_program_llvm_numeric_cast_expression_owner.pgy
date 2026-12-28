@@ -1,14 +1,15 @@
 // LLVM projection for admitted Int/Long casts over the shared i64 ABI.
 // Int travels sign-extended in i64: Long-to-Int truncates and re-extends.
 
-import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_floating_cast_owner.pgy";
+import "direct_mir_scalar_program_type_test_owner.pgy";
 import "direct_mir_scalar_program_llvm_floating_expression_owner.pgy";
 
 func DirectMirScalarProgramLlvmNumericCastExpressionAt(
-    kind: Int, type_name: String, result: String, left: String
+    kind: Int, type_name: String, result: String, left: String, left_type: String, right_type: String
 ) -> DirectMirScalarProgramLlvmStringExpression {
+    if DirectMirScalarProgramTypeTestRenderKind(kind) { return DirectMirScalarProgramLlvmTypeTestValue(kind, left, left_type, right_type); }
     if kind == DirectMirScalarProgramExprTypeNameLong() || kind == DirectMirScalarProgramExprTypeNameInt() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", ""); }
     if kind == DirectMirScalarProgramExprCastIntToLong() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", left); }
     if kind != DirectMirScalarProgramExprCastLongToInt() { return DirectMirScalarProgramLlvmFloatingCastAt(kind, type_name, result, left); }

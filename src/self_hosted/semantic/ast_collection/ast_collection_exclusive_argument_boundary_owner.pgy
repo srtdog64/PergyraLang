@@ -174,7 +174,7 @@ func SemanticAstCollectionExclusiveFocusPartGrownInPlace(
     if !edge.ok || !formal.ok ||
         signatures.param_modes[signatures.param_starts[formal.signature_row] + formal.ordinal] != 1 { return false; }
     let result: String = signatures.return_types[formal.signature_row];
-    if result != "Int" && result != "Bool" && result != "Void" && result != "Long" { return false; }
+    if result != "Int" && result != "Bool" && result != "Void" && result != "Long" && result != "Duration" { return false; }
     var inout_count: Int = 0;
     var parameter: Int = signatures.param_starts[formal.signature_row];
     let end: Int = parameter + signatures.param_counts[formal.signature_row];

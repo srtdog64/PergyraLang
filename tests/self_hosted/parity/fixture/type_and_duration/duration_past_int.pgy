@@ -1,0 +1,13 @@
+// prints 14000000000|true|10000000000
+func Total(step: Duration, times: Int) -> Duration {
+    var sum: Duration = 0ns;
+    var i: Int = 0;
+    while i < times { sum = sum + step; i = i + 1; }
+    return sum;
+}
+func Main() -> Void {
+    let total: Duration = Total(3500ms, 4);
+    Log(total);
+    Log(total > 10s);
+    Log("${total - 4s}");
+}

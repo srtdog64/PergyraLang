@@ -23,7 +23,7 @@ func SemanticAstCollectionLocalUseReturned() -> Int { return 3; }
 func SemanticAstCollectionLocalUseReleased() -> Int { return 4; }
 
 func SemanticAstCollectionScalarType(name: String) -> Bool {
-    return name == "Int" || name == "Long" || name == "Bool" || name == "Float" || name == "Double" || name == "Char";
+    return name == "Int" || name == "Long" || name == "Bool" || name == "Float" || name == "Double" || name == "Duration" || name == "Char";
 }
 
 // A type built from scalars and structs of them; `text` also admits String

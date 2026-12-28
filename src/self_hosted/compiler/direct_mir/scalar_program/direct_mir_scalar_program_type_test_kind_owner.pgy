@@ -1,0 +1,5 @@
+// `value is Type`: the test and the type names only it takes.
+func DirectMirScalarProgramExprTypeNameBool() -> Int { return 227; }
+func DirectMirScalarProgramExprTypeNameDouble() -> Int { return 228; }
+func DirectMirScalarProgramExprTypeTest() -> Int { return 229; }
+func DirectMirScalarProgramExpressionKindLast() -> Int { return DirectMirScalarProgramExprTypeTest(); }

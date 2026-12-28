@@ -60,17 +60,27 @@ func AstExpressionNodeSetElement() -> Int { return 40; }
 // `<-channel`. The channel surface pass writes it as a call, so no owner
 // after the driver's front end sees one.
 func AstExpressionNodeReceive() -> Int { return 41; }
+func AstExpressionNodeTypeTest() -> Int { return 42; }
+func AstExpressionNodeDurationLiteral() -> Int { return 43; }
+
+// The scalar family `value is Type` compares, "" for a type it has no test
+// for. A Double is a Float value here, as in the native compiler.
+func AstExpressionTypeTestCategory(name: String) -> String {
+    if name == "Double" { return "Float"; }
+    if name == "Int" || name == "Long" || name == "Float" || name == "Bool" { return Concat("", name); }
+    return "";
+}
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
     return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeReceive();
+        kind <= AstExpressionNodeDurationLiteral();
 }
 
 func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
     return kind == AstExpressionNodeLeaf() ||
         kind == AstExpressionNodeFloatLiteral() ||
         kind == AstExpressionNodeIntegerLiteral() ||
-        kind == AstExpressionNodeLongLiteral() ||
+        kind == AstExpressionNodeLongLiteral() || kind == AstExpressionNodeDurationLiteral() ||
         kind == AstExpressionNodeBoolLiteral() ||
         kind == AstExpressionNodeStringLiteral();
 }
@@ -130,6 +140,13 @@ func AstExpressionLongLiteralPayloadReady(text: String) -> Bool {
     return AstExpressionSignedDecimalWithin(
         text, n - 1, "9223372036854775807", "9223372036854775808"
     );
+}
+
+// The typed graph kind, not the compact L spelling, owns Duration.
+func AstExpressionDurationLiteralPayloadReady(text: String) -> Bool {
+    let n: Int = StringLength(text);
+    return n >= 2 && CodegenCharAt(text, n - 1) == "L" && CodegenCharAt(text, 0) != "-" &&
+        AstExpressionSignedDecimalWithin(text, n - 1, "9007199254740992", "0");
 }
 
 func AstExpressionSignedDecimalWithin(
@@ -278,6 +295,7 @@ func AstExpressionArenaRowsReady(
             !AstExpressionIntegerLiteralPayloadReady(arena.node_texts[i]) {
             return false;
         }
+        if kind == AstExpressionNodeDurationLiteral() && !AstExpressionDurationLiteralPayloadReady(arena.node_texts[i]) { return false; }
         if kind == AstExpressionNodeLongLiteral() &&
             !AstExpressionLongLiteralPayloadReady(arena.node_texts[i]) {
             return false;
@@ -318,7 +336,7 @@ func AstExpressionArenaRowsReady(
                     AstExpressionNodeGenericTypeActual()) {
             return false;
         }
-        if kind == AstExpressionNodeCast() &&
+        if (kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest()) &&
             arena.node_kinds[right] != AstExpressionNodeTypeName() {
             return false;
         }

@@ -57,7 +57,7 @@ func DirectMirOwnedStorageReleaseEqual(ref release: DirectMirOwnedStorageRelease
 // A known scalar value holds no backing storage. Any other type, including
 // one no retirement recipe supports, is not evidence that it holds none.
 func DirectMirOwnedKnownScalarType(type_name: String) -> Bool {
-    return type_name == "Int" || type_name == "Bool" || type_name == "Long" || type_name == "Float";
+    return type_name == "Int" || type_name == "Bool" || type_name == "Long" || type_name == "Duration" || type_name == "Float";
 }
 
 func DirectMirOwnedLocalStorageMode(ref plan: DirectMirScalarCfgGraphPlan,

@@ -44,9 +44,9 @@ func DirectMirScalarProgramCExpressionValues(
     var node: Int = start;
     while node < start + count {
         let kind: Int = expressions.node_kinds[node];
-        var left: String = ""; var right: String = ""; var left_type: String = "";
+        var left: String = ""; var right: String = ""; var left_type: String = ""; var right_type: String = "";
         if expressions.node_lefts[node] >= start { left = values[expressions.node_lefts[node] - start]; left_type = expressions.node_types[expressions.node_lefts[node]]; }
-        if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; }
+        if expressions.node_rights[node] >= start { right = values[expressions.node_rights[node] - start]; right_type = expressions.node_types[expressions.node_rights[node]]; }
         var arguments: Array<String> = [];
         let argument_rows: Array<Int> = DirectMirScalarProgramCOperandRows(expressions, node, kind);
         let retires_enum: Bool = IsSome(enum_receipt) && node == expressions.graph_roots[expression_row];
@@ -77,7 +77,7 @@ func DirectMirScalarProgramCExpressionValues(
         var value: String = "";
         let slice_value: Option<String> = DirectMirScalarProgramCSliceExpression(kind, expressions.node_types[node], left_type, left, right, arguments,
             DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users));
-        let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left);
+        let cast_value: Option<String> = DirectMirScalarProgramCNumericCastExpressionValue(kind, expressions.node_types[node], left, left_type, right_type);
         let floating_value: Option<String> = DirectMirScalarProgramCFloatingExpression(kind, left, right, expressions.node_literals[node], expressions.node_runtime_call_abi_ids[node], arguments);
         let hashmap_value: Option<String> = DirectMirScalarProgramCCollectionProtocolExpressionAt(expressions, referenced_enum, node, arguments, retire[node - start]);
         if IsSome(hashmap_value) { value = UnwrapOption(hashmap_value);

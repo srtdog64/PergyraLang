@@ -19,7 +19,7 @@ func DirectMirScalarCfgProgramLlvmLogOperation(
     let root: Int = plan.program.expressions.graph_roots[expression_row];
     if plan.program.expressions.node_types[root] ==
             CompilerAbiLayoutIntTypeName() ||
-        plan.program.expressions.node_types[root] == CompilerAbiLayoutLongTypeName() {
+        CompilerAbiLayoutSignedI64TypeName(plan.program.expressions.node_types[root]) {
         format_name = "@.pgy.scalar.cfg.int.format";
         line_format = int_line_format;
         value_type = "i64";

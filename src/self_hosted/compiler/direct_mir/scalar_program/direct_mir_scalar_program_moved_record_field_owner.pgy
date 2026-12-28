@@ -21,7 +21,7 @@ import "../../../mir/local_ref_identity_owner.pgy";
 
 func DirectMirScalarProgramMovedScalarType(type_name: String) -> Bool {
     return type_name == "Int" || type_name == "Bool" || type_name == "Long" ||
-        type_name == "Float" || type_name == "Double" || type_name == "Void";
+        type_name == "Duration" || type_name == "Float" || type_name == "Double" || type_name == "Void";
 }
 
 // The record local whose String field is all of what `block` returns, or -1.

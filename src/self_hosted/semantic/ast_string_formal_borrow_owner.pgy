@@ -44,7 +44,7 @@ func SemanticAstStringFormalBorrowCandidate(
 // Types whose values hold no String.
 func SemanticAstCollectionStringFreeTypeName(name: String) -> Bool {
     return name == "Int" || name == "Bool" || name == "Long" || name == "Float" ||
-        name == "Double" || name == "Char" || name == "Array<Int>" ||
+        name == "Double" || name == "Duration" || name == "Char" || name == "Array<Int>" ||
         name == "Array<Bool>" || name == "Array<Long>" || name == "Array<Double>" ||
         name == "Option<Int>" || name == "Option<Bool>" || name == "Option<Long>";
 }

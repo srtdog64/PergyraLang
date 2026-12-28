@@ -50,7 +50,7 @@ func SemanticAstAllocatorLaneLocalType(
 
 func SemanticAstAllocatorLanePhysicalScalar(type_name: String) -> Bool {
     return type_name == "Int" || type_name == "Long" || type_name == "Bool" || type_name == "Float" ||
-        type_name == "Double" || type_name == "Char";
+        type_name == "Double" || type_name == "Duration" || type_name == "Char";
 }
 
 // The allocator local's one definition is AllocatorResult() and no

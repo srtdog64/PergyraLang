@@ -22,7 +22,7 @@ func SemanticAstNumericStringAllocationCallsEmpty() -> SemanticAstNumericStringA
 }
 
 func SemanticAstNumericStringAllocationOperandType(type_name: String) -> Bool {
-    return type_name == "Int" || type_name == "Long" ||
+    return type_name == "Int" || type_name == "Long" || type_name == "Duration" ||
         type_name == "Float" || type_name == "Double" || type_name == "Bool";
 }
 

@@ -1,0 +1,7 @@
+// prints 1500000000|5000000000|250000|90|120000000000|6000000000
+func Main() -> Void {
+    let a: Duration = 1500ms; let b: Duration = 5s; let c: Duration = 250us; let d: Duration = 90ns; let e: Duration = 2min;
+    Log(a); Log(b); Log(c); Log(d); Log(e);
+    let inferred = 3s;
+    Log(ToString(inferred + inferred));
+}

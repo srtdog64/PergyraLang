@@ -173,7 +173,7 @@ func DirectMirOwnedLocalsLentBesideInout(
                     child = plan.program.expressions.node_lefts[child];
                 }
                 if carriage == "value-result" && type_name != "Int" && type_name != "Long" &&
-                    type_name != "Bool" && type_name != "Float" && type_name != "Double" &&
+                    type_name != "Duration" && type_name != "Bool" && type_name != "Float" && type_name != "Double" &&
                     type_name != CompilerAbiLayoutArrayIntTypeName() &&
                     type_name != CompilerAbiLayoutArrayBoolTypeName() {
                     inout_argument = true;

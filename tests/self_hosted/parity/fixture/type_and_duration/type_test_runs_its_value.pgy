@@ -1,0 +1,7 @@
+// prints told 3|true|told 4|false
+func Told(value: Int) -> Int { Log("told ${value}"); return value; }
+func Main() -> Void {
+    let known: Bool = Told(3) is Int;
+    Log(known);
+    Log(Told(4) is Long);
+}

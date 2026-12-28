@@ -100,7 +100,7 @@ func RewriteExprFromSemanticGraphTrackedRaw(
         return CodegenCExpressionTextBorrowed("(-9223372036854775807LL - 1LL)");
     }
     if kind == AstExpressionNodeIntegerLiteral() { return CodegenCExpressionTextBorrowed(text); }
-    if kind == AstExpressionNodeLongLiteral() {
+    if kind == AstExpressionNodeLongLiteral() || kind == AstExpressionNodeDurationLiteral() {
         return CodegenCExpressionTextOwned(owned_fragments, Concat(text, "L"));
     }
     if kind == AstExpressionNodeFloatLiteral() {

@@ -12,7 +12,7 @@ func DirectMirScalarProgramToStringExpressionNodeReady(
     let left: Int = facts.node_lefts[node];
     if left < 0 || left >= node { return Some(false); }
     let input: String = facts.node_types[left];
-    var expected: Bool = input == CompilerAbiLayoutIntTypeName() || input == CompilerAbiLayoutLongTypeName();
+    var expected: Bool = input == CompilerAbiLayoutIntTypeName() || CompilerAbiLayoutSignedI64TypeName(input);
     if kind == DirectMirScalarProgramExprToStringString() {
         expected = input == CompilerAbiLayoutStringTypeName();
     } else if kind == DirectMirScalarProgramExprToStringBool() {

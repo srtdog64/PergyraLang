@@ -19,14 +19,17 @@ func DirectMirScalarProgramValueWideningBoundaryAppend(
     var operand_type: String = CompilerAbiLayoutIntTypeName(); if float_widen { operand_type = CompilerAbiLayoutFloatTypeName(); }
     let returning: Bool = JsonObjectFactStringFieldEquals(instruction, "kind", "return");
     let return_operand: Bool = returning && JsonObjectFactStringFieldEquals(instruction, "abi_type_name", operand_type);
-    // A persisted narrow return must match the independently typed operand;
-    // contextual floating literals already round to Float then widen to Double.
+    // A persisted narrow return must match the independently typed operand.
+    // A literal already has the wide type: `return 7;` is a Long, and a
+    // decimal rounds to Float and then widens to Double.
     if types[root] != operand_type {
         if return_operand {
             var literal: Int = root;
-            while float_widen && types[literal] == expected_type && kinds[literal] == DirectMirScalarProgramExprFloatingNegate() &&
+            var literal_kind: Int = DirectMirScalarProgramExprLongLiteral(); var negate_kind: Int = DirectMirScalarProgramExprNegateLong();
+            if float_widen { literal_kind = DirectMirScalarProgramExprFloatLiteral(); negate_kind = DirectMirScalarProgramExprFloatingNegate(); }
+            while types[literal] == expected_type && kinds[literal] == negate_kind &&
                 lefts[literal] >= start && lefts[literal] < literal && rights[literal] == -1 { literal = lefts[literal]; }
-            if !(float_widen && types[literal] == expected_type && kinds[literal] == DirectMirScalarProgramExprFloatLiteral()) { return -1; }
+            if types[literal] != expected_type || kinds[literal] != literal_kind { return -1; }
         }
         return root;
     }

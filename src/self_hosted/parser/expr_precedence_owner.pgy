@@ -109,7 +109,8 @@ func ParseCastFact(
             if tested_type == "" {
                 return ParserExpressionInvalidAt(i, "type_name_invalid");
             }
-            left = ParserExpressionLeaf(Concat(left.text, Concat(" is ", tested_type)));
+            left = ParserExpressionBinary(AstExpressionNodeTypeTest(),
+                Concat(left.text, Concat(" is ", tested_type)), left, ParserExpressionTypeName(tested_type));
             continue;
         }
         if !MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordAs) {

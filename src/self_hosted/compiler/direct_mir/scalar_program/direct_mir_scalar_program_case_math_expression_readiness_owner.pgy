@@ -47,9 +47,9 @@ func DirectMirScalarProgramCaseMathExpressionNodeReady(
     if kind == DirectMirScalarProgramExprModuloLong() ||
             kind == DirectMirScalarProgramExprDivideLong() {
         return Some(left >= 0 && left < node && right >= 0 && right < node &&
-            facts.node_types[left] == CompilerAbiLayoutLongTypeName() &&
-            facts.node_types[right] == CompilerAbiLayoutLongTypeName() &&
-            facts.node_types[node] == CompilerAbiLayoutLongTypeName());
+            CompilerAbiLayoutSignedI64TypeName(facts.node_types[node]) &&
+            facts.node_types[left] == facts.node_types[node] &&
+            facts.node_types[right] == facts.node_types[node]);
     }
     if left < 0 || left >= node || facts.node_types[left] !=
             CompilerAbiLayoutIntTypeName() || facts.node_types[node] !=

@@ -11,6 +11,7 @@ import "direct_mir_scalar_program_c_argument_order_owner.pgy";
 import "direct_mir_scalar_program_operand_retirement_read_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
+import "direct_mir_scalar_program_type_test_kind_owner.pgy";
 
 func DirectMirScalarProgramCOperandLiteral(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() ||
@@ -26,7 +27,7 @@ func DirectMirScalarProgramCOperandBinds(
 ) -> Bool {
     let type_name: String = expressions.node_types[row];
     return effects[row - start] || type_name == "String" || type_name == "Int" || type_name == "Long" ||
-        type_name == "Bool" || type_name == "Float" || type_name == "Double";
+        type_name == "Duration" || type_name == "Bool" || type_name == "Float" || type_name == "Double";
 }
 
 // A call binds every argument when it binds one: its by-reference arguments
@@ -82,7 +83,7 @@ func DirectMirScalarProgramCSequencedOperands(
         left = DirectMirScalarProgramCTemporaryName(left_row);
     }
     if kind == DirectMirScalarProgramExprLogicalAnd() || kind == DirectMirScalarProgramExprLogicalOr() ||
-        DirectMirScalarProgramCoalesceBranches(expressions, node) || kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
+        DirectMirScalarProgramCoalesceBranches(expressions, node) || kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) || kind == DirectMirScalarProgramExprTypeTest() ||
         operand_list_count > 0 || left_row < start || right_row < start ||
         left_row >= node || right_row >= node || !(effects[left_row - start] || effects[right_row - start]) ||
         DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[left_row]) ||

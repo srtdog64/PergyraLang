@@ -24,7 +24,7 @@ func DirectMirScalarProgramComparisonExpressionNodeReady(
     let left: Int = facts.node_lefts[node];
     let right: Int = facts.node_rights[node];
     var operand_type: String = CompilerAbiLayoutIntTypeName();
-    if long_comparison { operand_type = CompilerAbiLayoutLongTypeName(); }
+    if long_comparison && left >= 0 && left < node && CompilerAbiLayoutSignedI64TypeName(facts.node_types[left]) { operand_type = Clone(facts.node_types[left]); }
     if bool_comparison { operand_type = CompilerAbiLayoutBoolTypeName(); }
     return Some(left >= 0 && left < node && right >= 0 && right < node &&
         facts.node_types[left] == operand_type &&

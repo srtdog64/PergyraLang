@@ -464,7 +464,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
         concrete_scalar_value_owned && IsSome(root_kind) &&
         SemanticExpressionGraphScalarOperatorKind(UnwrapOption(root_kind));
     var call_error: String = "";
-    if concrete_scalar_operator_owned {
+    if concrete_scalar_operator_owned || (IsSome(root_kind) && UnwrapOption(root_kind) == AstExpressionNodeTypeTest()) {
         call_error = SemanticExpressionGraphConcreteScalarValueError(
             graph, root_id, constructors, signatures, names, types,
             function_names, function_returns, function_params, enum_facts.value_scope);
@@ -510,7 +510,7 @@ func SemanticAstExpressionVerdictFromGraphCore(
         AstExpressionNodeIsScalarLeaf(UnwrapOption(root_kind));
     let scalar_cast_owned: Bool = concrete_scalar_value_owned &&
         IsSome(root_kind) &&
-        UnwrapOption(root_kind) == AstExpressionNodeCast();
+        (UnwrapOption(root_kind) == AstExpressionNodeCast() || UnwrapOption(root_kind) == AstExpressionNodeTypeTest());
     let member_value_owned: Bool = IsSome(root_kind) &&
         UnwrapOption(root_kind) == AstExpressionNodeMemberAccess();
     let index_value_owned: Bool = IsSome(root_kind) &&

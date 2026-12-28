@@ -125,7 +125,7 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
             output = Concat(output,
                 " zeroinitializer, ptr %pgy.local.");
         } else if plan.local_types[row] == CompilerAbiLayoutIntTypeName() ||
-                plan.local_types[row] == CompilerAbiLayoutLongTypeName() ||
+                CompilerAbiLayoutSignedI64TypeName(plan.local_types[row]) ||
                 DirectMirScalarProgramPayloadFreeEnumTypeReady(
                     plan.program.payload_free_enum, plan.local_types[row]) {
             output = Concat(output,

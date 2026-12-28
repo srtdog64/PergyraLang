@@ -35,6 +35,14 @@ func SemanticExpressionGraphConcreteScalarValueError(
     }
     let kind: Int = UnwrapOption(kind_opt);
     if AstExpressionNodeIsScalarLeaf(kind) { return ""; }
+    if kind == AstExpressionNodeTypeTest() {
+        let type_operand: Option<Int> = SemanticExpressionGraphLeftChild(graph, node_id);
+        if !IsSome(type_operand) || !IsSome(SemanticExpressionGraphTypeTestTargetTypeName(graph, node_id)) {
+            return SemanticError1("builtin_arg_type_mismatch", "func", "is");
+        }
+        return SemanticExpressionGraphConcreteScalarValueError(graph, UnwrapOption(type_operand), constructors,
+            signatures, names, types, function_names, function_returns, function_params, enum_values);
+    }
     if kind == AstExpressionNodeCast() {
         let operand: Option<Int> = SemanticExpressionGraphLeftChild(
             graph, node_id

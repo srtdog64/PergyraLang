@@ -12,7 +12,7 @@ import "../ast_owned_string_actual_exclusivity_owner.pgy";
 // release one.
 func SemanticAstCollectionReleaseFreeTypeName(name: String) -> Bool {
     return name == "Int" || name == "Bool" || name == "Long" || name == "Float" ||
-        name == "Double" || name == "Char" || name == "String" ||
+        name == "Double" || name == "Duration" || name == "Char" || name == "String" ||
         name == "Array<Int>" || name == "Array<Bool>" || name == "Array<Long>" ||
         name == "Array<Double>";
 }

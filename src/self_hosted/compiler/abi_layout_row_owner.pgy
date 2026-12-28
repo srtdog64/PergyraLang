@@ -108,6 +108,11 @@ func CompilerAbiLayoutConcreteRowCount() -> Int {
 func CompilerAbiLayoutIntTypeName() -> String {
     return "Int";
 }
+func CompilerAbiLayoutDurationTypeName() -> String { return "Duration"; }
+// Physical i64 carriage only; never a source type equality predicate.
+func CompilerAbiLayoutSignedI64TypeName(type_name: String) -> Bool {
+    return type_name == CompilerAbiLayoutLongTypeName() || type_name == CompilerAbiLayoutDurationTypeName();
+}
 func CompilerAbiLayoutLongTypeName() -> String {
     return "Long";
 }

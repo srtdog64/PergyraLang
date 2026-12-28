@@ -57,13 +57,14 @@ func DirectMirScalarProgramLogicalRecordScalarFieldTypeReady(
 ) -> Bool {
     return type_name == CompilerAbiLayoutBoolTypeName() ||
         type_name == CompilerAbiLayoutIntTypeName() ||
-        type_name == CompilerAbiLayoutLongTypeName() ||
+        CompilerAbiLayoutSignedI64TypeName(type_name) ||
         type_name == CompilerAbiLayoutFloatTypeName() ||
         type_name == CompilerAbiLayoutDoubleTypeName() ||
         type_name == CompilerAbiLayoutStringTypeName();
 }
 
-// A record whose fields are all Int, Bool, Long, Float or Double holds no storage.
+// A record whose fields are all Int, Bool, Long, Duration, Float or Double
+// holds no storage.
 func DirectMirScalarProgramLogicalRecordStorageFree(
     ref fact: DirectMirScalarProgramLogicalRecordFact, type_name: String
 ) -> Bool {
@@ -72,7 +73,7 @@ func DirectMirScalarProgramLogicalRecordStorageFree(
     var field: Int = fact.field_starts[row];
     while field < fact.field_starts[row] + fact.field_counts[row] {
         let field_type: String = fact.field_types[field];
-        if field_type != "Int" && field_type != "Bool" && field_type != "Long" && field_type != "Float" && field_type != "Double" { return false; }
+        if field_type != "Int" && field_type != "Bool" && !CompilerAbiLayoutSignedI64TypeName(field_type) && field_type != "Float" && field_type != "Double" { return false; }
         field = field + 1;
     }
     return true;

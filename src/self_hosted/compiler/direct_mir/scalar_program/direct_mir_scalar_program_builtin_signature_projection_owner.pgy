@@ -168,7 +168,7 @@ func DirectMirScalarProgramBuiltinSignatureFactForCall(
     if record_clone.valid { return record_clone; }
     if name == "ToString" && ArrayLength(actual_types) == 1 &&
             (actual_types[0] == CompilerAbiLayoutIntTypeName() ||
-             actual_types[0] == CompilerAbiLayoutLongTypeName() ||
+             CompilerAbiLayoutSignedI64TypeName(actual_types[0]) ||
              actual_types[0] == CompilerAbiLayoutStringTypeName()) {
         var kind: Int = DirectMirScalarProgramExprToStringSignedInteger();
         if actual_types[0] == CompilerAbiLayoutStringTypeName() {

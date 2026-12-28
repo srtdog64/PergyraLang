@@ -10,7 +10,7 @@ func DirectMirConstructorHandoffOutputDisjoint(
 ) -> Bool {
     if whole_record { return SemanticAstCollectionAggregateStorageFreeScalarField(type_name); }
     if type_name == "Void" || type_name == "Int" || type_name == "Long" ||
-        type_name == "Bool" || type_name == "Float" || type_name == "Double" ||
+        type_name == "Duration" || type_name == "Bool" || type_name == "Float" || type_name == "Double" ||
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         (!owns_elements && type_name == CompilerAbiLayoutStringTypeName()) { return true; }

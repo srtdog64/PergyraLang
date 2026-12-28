@@ -13,7 +13,7 @@ func AstExpressionTextLeftOffset(kind: Int) -> Int {
     if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeTry() { return 1; }
     if kind == AstExpressionNodeIndex() || kind == AstExpressionNodeCall() ||
         kind == AstExpressionNodeMemberAccess() || kind == AstExpressionNodeGenericCallee() ||
-        kind == AstExpressionNodeCast() { return 0; }
+        kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest() { return 0; }
     if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() ||
         kind == AstExpressionNodeReceive() { return 2; }
     if kind == AstExpressionNodeAwait() || kind == AstExpressionNodeSpawn() { return 6; }

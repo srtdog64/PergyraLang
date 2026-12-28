@@ -1,0 +1,6 @@
+// prints 9|5
+func Wide(now: Int) -> Long {
+    if now > 4 { return now; }
+    return 9;
+}
+func Main() -> Void { Log(Wide(3)); Log(Wide(5)); }

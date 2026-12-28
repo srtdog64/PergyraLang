@@ -56,7 +56,7 @@ func MirOwnedStringTemporaryArgumentEligible(
         graph, call.call_node);
     if !IsSome(consumer_name) || result_type == "" ||
         (result_type != "Void" && result_type != "Int" &&
-         result_type != "Long" && result_type != "Bool" &&
+         result_type != "Long" && result_type != "Duration" && result_type != "Bool" &&
          result_type != "Float" && result_type != "Double" &&
          (result_type != "String" || ArrayLength(argument_types) == 0 ||
           !SemanticCallHandoffStringResultFresh(UnwrapOption(consumer_name),

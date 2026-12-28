@@ -50,7 +50,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
             TextBuilderAppend(output, CompilerAbiLayoutStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutBoolTypeName() {
             TextBuilderAppend(output, "bool");
-        } else if plan.local_types[row] == CompilerAbiLayoutLongTypeName() {
+        } else if CompilerAbiLayoutSignedI64TypeName(plan.local_types[row]) {
             TextBuilderAppend(output, CompilerAbiLayoutLongCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutFloatTypeName() {
             TextBuilderAppend(output, CompilerAbiLayoutFloatCValueType());

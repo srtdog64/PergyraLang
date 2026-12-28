@@ -1,0 +1,116 @@
+// Static predicate over verified typed expression edges. The value edge is
+// evaluated by both backend expression owners, independent of the result.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_type_test_kind_owner.pgy";
+import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
+import "../../../hir/ast_expression_graph_owner.pgy";
+
+func DirectMirScalarProgramTypeTestKindFact(
+    source: Int, text: String, left: String, right: String, arity: Int
+) -> DirectMirScalarProgramExpressionKindFact {
+    if source == AstExpressionNodeTypeTest() && arity == 2 &&
+        AstExpressionTypeTestCategory(left) != "" && AstExpressionTypeTestCategory(right) != "" {
+        return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprTypeTest(), "Bool", "");
+    }
+    if source == AstExpressionNodeTypeName() && arity == 0 {
+        if text == "Bool" { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprTypeNameBool(), "Bool", "Bool"); }
+        if text == "Double" { return DirectMirScalarProgramExpressionKindFact(true, DirectMirScalarProgramExprTypeNameDouble(), "Double", "Double"); }
+    }
+    return DirectMirScalarProgramExpressionKindFactInvalid();
+}
+
+func DirectMirScalarProgramTypeTestTargetKind(type_name: String) -> Int {
+    if type_name == "Bool" { return DirectMirScalarProgramExprTypeNameBool(); }
+    if type_name == "Double" { return DirectMirScalarProgramExprTypeNameDouble(); }
+    if type_name == "Int" { return DirectMirScalarProgramExprTypeNameInt(); }
+    if type_name == "Long" { return DirectMirScalarProgramExprTypeNameLong(); }
+    if type_name == "Float" { return DirectMirScalarProgramExprTypeNameFloat(); }
+    return -1;
+}
+
+// Bool/Double target-only rows have no runtime value. Prove each has
+// exactly one use, the RHS of its own test, and is not a graph root.
+func DirectMirScalarProgramTypeTestOnlyTargetUse(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(facts.graph_roots) {
+        if facts.graph_roots[i] == node { return false; }
+        i = i + 1;
+    }
+    var taken: Bool = false;
+    i = node + 1;
+    while i < ArrayLength(facts.node_kinds) {
+        if facts.node_lefts[i] == node { return false; }
+        if facts.node_rights[i] == node {
+            if taken || facts.node_kinds[i] != DirectMirScalarProgramExprTypeTest() { return false; }
+            taken = true;
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(facts.nary_operands.operand_rows) {
+        if facts.nary_operands.operand_rows[i] == node { return false; }
+        i = i + 1;
+    }
+    return taken;
+}
+
+func DirectMirScalarProgramTypeTestNodeReady(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Option<Bool> {
+    let kind: Int = facts.node_kinds[node];
+    if kind != DirectMirScalarProgramExprTypeNameBool() && kind != DirectMirScalarProgramExprTypeNameDouble() &&
+        kind != DirectMirScalarProgramExprTypeTest() { return None; }
+    let nth: String = facts.node_types[node];
+    let a: Int = facts.node_lefts[node];
+    let b: Int = facts.node_rights[node];
+    if facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
+        facts.node_member_ordinals[node] != -1 || facts.node_callable_rows[node] != -1 ||
+        ArrayLength(DirectMirScalarProgramNaryOperandRows(facts.nary_operands, node)) != 0 {
+        return Some(false);
+    }
+    if kind != DirectMirScalarProgramExprTypeTest() {
+        return Some(a == -1 && b == -1 && DirectMirScalarProgramTypeTestTargetKind(nth) == kind &&
+            facts.node_literals[node] == nth && DirectMirScalarProgramTypeTestOnlyTargetUse(facts, node));
+    }
+    if nth != "Bool" || facts.node_literals[node] != "" || a < 0 || b < 0 ||
+        a >= node || b >= node || a == b { return Some(false); }
+    let expected: Int = DirectMirScalarProgramTypeTestTargetKind(facts.node_types[b]);
+    return Some(expected >= 0 && facts.node_kinds[b] == expected &&
+        facts.node_literals[b] == facts.node_types[b] &&
+        DirectMirScalarProgramTypeTestOnlyTargetUse(facts, b) &&
+        AstExpressionTypeTestCategory(facts.node_types[a]) != "" &&
+        DirectMirScalarProgramTypeTestTargetKind(facts.node_types[a]) != facts.node_kinds[a]);
+}
+
+func DirectMirScalarProgramTypeTestMatches(left: String, right: String) -> Bool {
+    let category: String = AstExpressionTypeTestCategory(left);
+    return category != "" && category == AstExpressionTypeTestCategory(right);
+}
+
+func DirectMirScalarProgramTypeTestRenderKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprTypeTest() ||
+        kind == DirectMirScalarProgramExprTypeNameBool() ||
+        kind == DirectMirScalarProgramExprTypeNameDouble();
+}
+
+func DirectMirScalarProgramCTypeTestValue(
+    kind: Int, left: String, left_type: String, right_type: String
+) -> Option<String> {
+    if kind != DirectMirScalarProgramExprTypeTest() { return Some(""); }
+    if left == "" { return None; }
+    var flag: String = "false";
+    if DirectMirScalarProgramTypeTestMatches(left_type, right_type) { flag = "true"; }
+    return Some("((void)(" + left + "), " + flag + ")");
+}
+
+func DirectMirScalarProgramLlvmTypeTestValue(
+    kind: Int, left: String, left_type: String, right_type: String
+) -> DirectMirScalarProgramLlvmStringExpression {
+    if kind != DirectMirScalarProgramExprTypeTest() { return DirectMirScalarProgramLlvmStringExpression(true, true, "", ""); }
+    var flag: String = "0";
+    if DirectMirScalarProgramTypeTestMatches(left_type, right_type) { flag = "1"; }
+    // Child instructions are already emitted from postorder. Do not repeat the call.
+    return DirectMirScalarProgramLlvmStringExpression(true, left != "", "", flag);
+}

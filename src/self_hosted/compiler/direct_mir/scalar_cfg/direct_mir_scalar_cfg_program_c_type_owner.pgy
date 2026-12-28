@@ -34,7 +34,7 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == "Void" { return "void"; }
     if type_name == CompilerAbiLayoutIntTypeName() && int_c_type != CompilerAbiLayoutIntCValueType() { Die("direct MIR scalar C Int ABI spelling is stale"); }
     if type_name == CompilerAbiLayoutIntTypeName() { return int_c_type; }
-    if type_name == CompilerAbiLayoutLongTypeName() { return CompilerAbiLayoutLongCValueType(); }
+    if CompilerAbiLayoutSignedI64TypeName(type_name) { return CompilerAbiLayoutLongCValueType(); }
     if type_name == CompilerAbiLayoutFloatTypeName() { return CompilerAbiLayoutFloatCValueType(); }
     if type_name == CompilerAbiLayoutDoubleTypeName() { return CompilerAbiLayoutDoubleCValueType(); }
     if type_name == CompilerAbiLayoutBoolTypeName() { return "bool"; }

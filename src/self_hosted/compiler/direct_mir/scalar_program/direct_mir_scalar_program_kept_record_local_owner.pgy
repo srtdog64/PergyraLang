@@ -155,7 +155,7 @@ func DirectMirScalarProgramKeptValueConfined(
     let type_name: String = plan.program.expressions.node_types[node];
     let record: Bool = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, type_name) >= 0;
     if !record && type_name != CompilerAbiLayoutStringTypeName() && type_name != CompilerAbiLayoutArrayStringTypeName() {
-        return type_name == "Int" || type_name == "Bool" || type_name == "Long";
+        return type_name == "Int" || type_name == "Bool" || type_name == "Long" || type_name == "Duration";
     }
     if depth > 12 { return false; }
     let end: Int = plan.program.expressions.graph_starts[graph] + plan.program.expressions.graph_counts[graph];

@@ -200,6 +200,7 @@ func MirExpressionGraphSequenceAppend(
         let node_text: String = node.text;
         if (kind == AstExpressionNodeIntegerLiteral() &&
                 !AstExpressionIntegerLiteralPayloadReady(node_text)) ||
+            (kind == AstExpressionNodeDurationLiteral() && !AstExpressionDurationLiteralPayloadReady(node_text)) ||
             (kind == AstExpressionNodeLongLiteral() &&
                 !AstExpressionLongLiteralPayloadReady(node_text)) ||
             (kind == AstExpressionNodeBoolLiteral() &&
@@ -247,7 +248,7 @@ func MirExpressionGraphSequenceAppend(
             (kind == AstExpressionNodeGenericCallee() &&
                 (!AstExpressionNodeIsCallableCallee(kinds[left]) ||
                     kinds[right] != AstExpressionNodeGenericTypeActual())) ||
-            (kind == AstExpressionNodeCast() &&
+            ((kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest()) &&
                 kinds[right] != AstExpressionNodeTypeName()) ||
             (kind == AstExpressionNodeArrayElement() &&
                 !AstExpressionNodeIsArrayLiteralSpine(kinds[left])) ||

@@ -1,0 +1,8 @@
+// prints t1 1250000000
+// leaves 3/1
+struct Alarm { name: String; every: Duration; }
+func Slower(alarm: Alarm) -> Alarm { return Alarm(alarm.name, alarm.every + 1s); }
+func Main() -> Void {
+    let alarm: Alarm = Slower(Alarm(Concat("t", ToString(1)), 250ms));
+    Log("${alarm.name} ${alarm.every}");
+}

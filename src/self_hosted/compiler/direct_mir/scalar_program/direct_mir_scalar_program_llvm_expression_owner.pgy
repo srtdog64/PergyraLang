@@ -159,7 +159,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         }
         var value: String = "";
-        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, expressions.node_types[node], result, left);
+        let cast: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmNumericCastExpressionAt(kind, expressions.node_types[node], result, left, left_type, right_type);
         let slot_call: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmResourceSlotExpressionAt(plan, expressions, node, result, left, right);
         let hashmap: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmCollectionProtocolExpressionAt(expressions, routines, logical_record, referenced_enum, routine, node, result, values, retire[node - start], start);
         let slice: DirectMirScalarProgramLlvmStringExpression = DirectMirScalarProgramLlvmSliceExpressionAt(

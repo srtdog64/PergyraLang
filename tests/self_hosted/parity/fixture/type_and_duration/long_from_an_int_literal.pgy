@@ -1,0 +1,7 @@
+// prints 2|0|-7
+func Left(at: Long, now: Long) -> Long {
+    if now >= at { return 0; }
+    if at > 100L { return -7; }
+    return at - now;
+}
+func Main() -> Void { Log(Left(5L, 3L)); Log(Left(3L, 5L)); Log(Left(101L, 5L)); }

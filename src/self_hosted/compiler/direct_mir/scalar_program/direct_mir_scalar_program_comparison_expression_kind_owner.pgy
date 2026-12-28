@@ -21,8 +21,7 @@ func DirectMirScalarProgramComparisonExpressionKindFact(
     if arity != 2 { return invalid; }
     let ints: Bool = left_type == CompilerAbiLayoutIntTypeName() &&
         right_type == CompilerAbiLayoutIntTypeName();
-    let longs: Bool = left_type == CompilerAbiLayoutLongTypeName() &&
-        right_type == CompilerAbiLayoutLongTypeName();
+    let longs: Bool = left_type == right_type && CompilerAbiLayoutSignedI64TypeName(left_type);
     let bools: Bool = left_type == CompilerAbiLayoutBoolTypeName() &&
         right_type == CompilerAbiLayoutBoolTypeName();
     var kind: Int = 0;

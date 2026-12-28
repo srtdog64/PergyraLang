@@ -23,7 +23,7 @@ func SemanticAstIndexedStringBorrowPrimitiveType(type_name: String) -> Bool {
     var scalar: String = type_name;
     let element: Option<String> = SemanticArrayElementType(type_name);
     if IsSome(element) { scalar = UnwrapOption(element); }
-    return scalar == "Int" || scalar == "Bool" || scalar == "Long" || scalar == "Float";
+    return scalar == "Int" || scalar == "Bool" || scalar == "Long" || scalar == "Duration" || scalar == "Float";
 }
 
 // The loan source one argument of a direct call reaches: 0 for none, an

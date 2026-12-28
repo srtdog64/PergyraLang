@@ -331,6 +331,7 @@ func SemanticExpressionGraphArenaShapeReady(
             !AstExpressionIntegerLiteralPayloadReady(arena.node_texts[i]) {
             return false;
         }
+        if kind == AstExpressionNodeDurationLiteral() && !AstExpressionDurationLiteralPayloadReady(arena.node_texts[i]) { return false; }
         if kind == AstExpressionNodeLongLiteral() &&
             !AstExpressionLongLiteralPayloadReady(arena.node_texts[i]) {
             return false;
@@ -402,7 +403,7 @@ func SemanticExpressionGraphArenaShapeReady(
                 AstExpressionNodeStructFieldBinding()) {
             return false;
         }
-        if kind == AstExpressionNodeCast() &&
+        if (kind == AstExpressionNodeCast() || kind == AstExpressionNodeTypeTest()) &&
             arena.topology.node_kinds[right] != AstExpressionNodeTypeName() {
             return false;
         }

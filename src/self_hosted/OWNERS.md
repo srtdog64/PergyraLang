@@ -361,6 +361,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_callable_receiver_source_parameter_owner.pgy`
   -- the only callable lookup/query seam for that exact source receiver offset.
   Consumers may not reconstruct it from a parameter name or inferred type.
+- `src/self_hosted/semantic/ast_resolved_call_parameter_offset_owner.pgy`
+  -- the formal the first written argument of a call lands on: a call that
+  spells a method as a function passes the receiver among its arguments.
 - `src/self_hosted/semantic/ast_entrypoint_selection_policy_owner.pgy` --
   canonical top-level runtime-callable entrypoint policy: uppercase `Main`
   owns the primary tier and lowercase `main` is its fallback. Signature facts
@@ -1700,6 +1703,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/mir/declaration_callable_rows_owner.pgy` -- callable
   parameter, return, and action-contract declaration row projection. It owns
   no nominal or zone policy.
+- `src/self_hosted/mir/declaration_signature_method_owner.pgy` -- appends the
+  method row of one checked signature to its class or enum declaration row.
 - `src/self_hosted/mir/declaration_generic_rows_owner.pgy` -- unerased
   nominal generic-parameter row projection from the typed AST node; default
   substitution stays a semantic consumer concern.
@@ -3943,6 +3948,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- a formal that takes over a task handle.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_task_call_expression_kind_owner.pgy`
   -- expression identities of spawn, await and cancel.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_type_test_kind_owner.pgy`
+  -- the expression kind of `value is Type`.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_type_test_owner.pgy`
+  -- decides `value is Type` from the checked type and still runs the value.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_channel_expression_kind_owner.pgy`
   -- the expression kind of each channel operation.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_c_channel_owner.pgy`

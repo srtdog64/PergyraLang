@@ -12,7 +12,7 @@ import "../../lib/nominal_field_kind_owner.pgy";
 // A String or a physical scalar: the element a deep Array or map copy copies.
 func SemanticAstCollectionCloneCopiesElement(name: String) -> Bool {
     return name == "String" || name == "Int" || name == "Long" || name == "Bool" || name == "Float" ||
-        name == "Double" || name == "Char";
+        name == "Double" || name == "Duration" || name == "Char";
 }
 
 // Clone of a value of this type copies it whole: the copy shares no storage
