@@ -365,8 +365,11 @@ func DirectMirScalarCfgIntentAppendRoutine(
                     undo, undo.compensations, graphs) {
                     refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
                         "intent_compensation", routine, -1, undo.on_row, signature.name);
+                    // The caller drops a refused state. Returning `storage` here
+                    // would copy every program table at each append above.
                     return DirectMirScalarCfgProgramRoutineAdmission(
-                        false, storage, expressions, ranges, deferred, collection_ownership);
+                        false, DirectMirScalarCfgProgramGraphStorage(values, blocks, operations, storage.routines),
+                        expressions, ranges, deferred, collection_ownership);
                 }
                 DirectMirScalarCfgIntentTransferGraphs(signature, undo, graphs);
                 DirectMirScalarCfgIntentAppendInvocations(
