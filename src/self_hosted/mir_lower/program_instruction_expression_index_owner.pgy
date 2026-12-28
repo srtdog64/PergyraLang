@@ -395,8 +395,10 @@ func MirProgramInstructionExpressionTextsEqual(
     if left_length != right_length { return false; }
     var i: Int = 0;
     while i < left_length {
-        if JsonCharCodeAt(json, json_extent, fact.expr0_end, fact.expr0_start + i) !=
-            JsonCharCodeAt(json, json_extent, fact.expr1_end, fact.expr1_start + i) {
+        // Compare the stored bytes. In the packed form JsonCharCodeAt returns
+        // a token kind, which is the same for every digit and letter.
+        if StringWindowCharCode(json, json_extent, fact.expr0_end, fact.expr0_start + i) !=
+            StringWindowCharCode(json, json_extent, fact.expr1_end, fact.expr1_start + i) {
             return false;
         }
         i = i + 1;
