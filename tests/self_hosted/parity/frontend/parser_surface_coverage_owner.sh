@@ -50,7 +50,7 @@ ROWS=(
     unsafe_label:run
     lambda_return_type:refuse:initializer_type_unresolved
     utf8_bom:run
-    type_test:refuse:initializer_type_unresolved
+    type_test:run
     role_include:run-c
     effect_relation_members:run-c
     use_stdlib:run

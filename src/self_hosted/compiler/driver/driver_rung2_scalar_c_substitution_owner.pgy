@@ -39,7 +39,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         if projection_scope.valid{return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target);}
     }
     let route_required: Bool = DriverRung2ChannelLocalDeclared(admitted) || DriverRung2ParallelRunCalled(admitted) ||
-        DriverRung2IntentNeedsOrderedExecution(admitted);
+        DriverRung2TypeTestOrDurationHeld(admitted) || DriverRung2IntentNeedsOrderedExecution(admitted);
     if route_required { return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target); }
     let declared: Bool = JsonArrayObjectFactCount(admitted.document.declarations) != 0;
     let current_formal: Bool = IsSome(admitted.current_returned_formal);
