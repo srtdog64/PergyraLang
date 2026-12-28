@@ -392,8 +392,10 @@ func Main() -> Void {
 }
 EOF
 printf '5\n5\n5\n' >"$WORK_DIR/record_loop_two_sources.expected"
-# A repeated source mixed with a newly allocated field cannot be classified
-# as a pure closed loan by withdrawing the whole holder recipe.
+printf '3\n3\n' >"$WORK_DIR/record_loop_mixed_fresh.expected"
+printf '2\n2\n' >"$WORK_DIR/record_loop_mutated_source.expected"
+printf '2\n2\n' >"$WORK_DIR/record_loop_compound_source.expected"
+# The same take beside a part the record makes itself.
 cat >"$WORK_DIR/record_loop_mixed_fresh.pgy" <<'EOF'
 struct Pair { values: Array<Int>; fresh: Array<Int>; }
 func Main() -> Void {
@@ -406,8 +408,7 @@ func Main() -> Void {
     }
 }
 EOF
-# A scalar-only indexed write has no storage-bearing value leaf. It must
-# nevertheless veto the read-only repeated-loan proof at the exact target.
+# The outer local is written through an index before each take.
 cat >"$WORK_DIR/record_loop_mutated_source.pgy" <<'EOF'
 struct Rows { values: Array<Int>; }
 func Main() -> Void {
@@ -421,8 +422,6 @@ func Main() -> Void {
     }
 }
 EOF
-# A compound indexed assignment has the same target even though its
-# secondary graph reads a scalar lvalue.
 cat >"$WORK_DIR/record_loop_compound_source.pgy" <<'EOF'
 struct Rows { values: Array<Int>; }
 func Main() -> Void {
@@ -468,40 +467,16 @@ printf 'a\n' >"$WORK_DIR/lent_beside_inout.expected"
 refuse() {
     local name="$1" flag="$2" extension="$3" message="$4" rc
     local artifact="$WORK_REL/$name.$extension"
-    local observe=()
-    if [[ "$name" == record_loop_compound_source && "$flag" == --emit-c ]]; then
-        observe=(PGY_DEBUG_PIPELINE_TIMING=1)
-    fi
     set +e
-    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "${observe[@]}" "$PGY" "$flag" "$WORK_REL/$name.pgy" -o "$artifact") \
+    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" "$flag" "$WORK_REL/$name.pgy" -o "$artifact") \
         >"$WORK_DIR/$name.$extension.out" 2>"$WORK_DIR/$name.$extension.err"
     rc=$?
     set -e
-    if [[ "$rc" -eq 0 && "$name" == record_loop_compound_source && "$flag" == --emit-c ]]; then
-        # Failure-only receipt. These are matching line counts, not typed
-        # release or route proof; no second compile or execution.
-        local artifact_path="$ROOT_DIR/$artifact"
-        local timing_rows
-        timing_rows="$(grep -hFc "[pipeline timing]" "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err" || true)"
-        printf '[%s] unexpected admission receipt rc=%s pipeline_timing_lines_stdout_stderr=%s\n' \
-            "$LABEL" "$rc" "${timing_rows//$'\n'/,}" >&2
-        if [[ -f "$artifact_path" ]]; then
-            printf '[%s] artifact bytes=%s sha256=%s free_matching_lines=%s retire_matching_lines=%s\n' \
-                "$LABEL" "$(wc -c <"$artifact_path")" "$(sha256sum "$artifact_path" | cut -d' ' -f1)" \
-                "$(grep -Ec '(^|[^[:alnum:]_])(free|pgy_[[:alnum:]_]*free)[[:space:]]*\(' "$artifact_path" || true)" \
-                "$(grep -Ec '(pgy_[[:alnum:]_]*(retire|drop)|@free)' "$artifact_path" || true)" >&2
-        else
-            printf '[%s] no artifact after rc0\n' "$LABEL" >&2
-        fi
-    fi
     [[ "$rc" -ne 0 ]] || fail "$name $flag cleaned up storage it does not own"
     [[ ! -e "$ROOT_DIR/$artifact" ]] || fail "$name $flag published an artifact"
     # The driver prints its CODEGEN ERROR on stdout; pgy adds its own line on stderr.
     grep -Fq "$message" "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err" ||
         fail "$name $flag was refused for another reason: $(head -3 "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err")"
-    if [[ "$name" == record_loop_compound_source || "$name" == constructor_loop ]]; then
-        printf '[%s] case=%s flag=%s rc=%s no_artifact=1 expected_diagnostic=1\n' "$LABEL" "$name" "$flag" "$rc"
-    fi
 }
 
 refuse formal_alias --emit-c c "boundary: new_binding"
@@ -513,12 +488,6 @@ refuse alias_loop_rebind --emit-llvm ll "$TWO_COPIES"
 # A program with a struct takes the round-trip C route, which copies instead;
 # only the LLVM leg reaches the direct MIR cleanup.
 refuse constructor_loop --emit-llvm ll "$NO_HANDOFF"
-refuse record_loop_mixed_fresh --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
-refuse record_loop_mixed_fresh --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
-refuse record_loop_mutated_source --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
-refuse record_loop_mutated_source --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
-refuse record_loop_compound_source --emit-c c "owned local taken by a record or call result is taken again on each pass of a loop"
-refuse record_loop_compound_source --emit-llvm ll "owned local taken by a record or call result is taken again on each pass of a loop"
 
 # Each admitted program runs on both legs with its stdout and exit status. The
 # default profile builds the LLVM artifact at -O0, which keeps a second free
@@ -560,6 +529,9 @@ for backend in c llvm; do
     run_admitted record_twice "$backend" 0
     run_admitted record_loop "$backend" 0
     run_admitted record_loop_two_sources "$backend" 0
+    run_admitted record_loop_mixed_fresh "$backend" 0
+    run_admitted record_loop_mutated_source "$backend" 0
+    run_admitted record_loop_compound_source "$backend" 0
     run_admitted lent_beside_inout "$backend" 0
 done
 

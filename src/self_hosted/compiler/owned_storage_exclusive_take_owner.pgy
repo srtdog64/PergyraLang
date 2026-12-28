@@ -6,65 +6,55 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_expression_kind_id_o
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "owned_storage_release_plan_owner.pgy";
 
-// Distinguish an existing owner from a repeated take (hard refusal), and
-// from stale-only sharing. A stale-only child may not hide a later repeated
-// take that the original exclusive walk would have found in source order.
-func DirectMirOwnedStorageTakeClear() -> Int { return 0; }
-func DirectMirOwnedStorageTakeShared() -> Int { return 1; }
-func DirectMirOwnedStorageTakeRepeated() -> Int { return 2; }
-func DirectMirOwnedStorageTakeStaleOnly() -> Int { return 3; }
-
-// Whether a record or call result defined by taker may not alone own storage.
-// Preserve the first existing shared/repeated result in the original order.
-// A stale-only result is carried until that original result is known.
+// Whether a record or call result defined by `taker` (an operation, or -1)
+// takes storage under `node` that it may not own alone: another owner already
+// took a local (a return, a callee taking the handle, another record),
+// `taker` runs again in a loop before the local is defined anew, or the taker
+// is `outgrown`, `stale` itself, by a local that names the new backing.
 // The walk follows the locals and alias arguments the release recipe follows;
 // a local with a granted recipe keeps the inputs it took, so it ends there.
 func DirectMirOwnedLocalStorageTakenTwice(ref plan: DirectMirScalarCfgGraphPlan,
     ref definitions: Array<Int>, ref result_parameter_ordinals: Array<Int>,
     ref local_recipes: Array<Int>, ref transferred: Array<Bool>, ref stale: Array<Bool>, outgrown: Bool,
-    node: Int, taker: Int, depth: Int) -> Int {
-    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) { return DirectMirOwnedStorageTakeClear(); }
-    if depth > ArrayLength(definitions) + ArrayLength(plan.program.logical_record.names) + 1 { return DirectMirOwnedStorageTakeShared(); }
-    if DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0) == 0 { return DirectMirOwnedStorageTakeClear(); }
+    node: Int, taker: Int, depth: Int) -> Bool {
+    if node < 0 || node >= ArrayLength(plan.program.expressions.node_kinds) { return false; }
+    if depth > ArrayLength(definitions) + ArrayLength(plan.program.logical_record.names) + 1 { return true; }
+    if DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0) == 0 { return false; }
     let kind: Int = plan.program.expressions.node_kinds[node];
-    var carried: Int = DirectMirOwnedStorageTakeClear();
     if kind == DirectMirScalarProgramExprLocal() {
         let local_row: Int = plan.program.expressions.node_local_rows[node];
-        if local_row < 0 || local_row >= ArrayLength(definitions) { return DirectMirOwnedStorageTakeClear(); }
-        if transferred[local_row] { return DirectMirOwnedStorageTakeShared(); }
-        if outgrown && !stale[local_row] { carried = DirectMirOwnedStorageTakeStaleOnly(); }
+        if local_row < 0 || local_row >= ArrayLength(definitions) { return false; }
+        if transferred[local_row] || (outgrown && !stale[local_row]) { return true; }
         let operation: Int = definitions[local_row];
-        if operation >= 0 && taker >= 0 && DirectMirScalarProgramOperationInCycle(plan, taker, operation) { return DirectMirOwnedStorageTakeRepeated(); }
-        if operation < 0 || local_recipes[local_row] >= 0 { return carried; }
+        if operation < 0 { return false; }
+        if taker >= 0 && DirectMirScalarProgramOperationInCycle(plan, taker, operation) { return true; }
+        if local_recipes[local_row] >= 0 { return false; }
         let graph: Int = plan.program.operation_expression_rows[operation];
-        if graph < 0 { return carried; }
-        let nested: Int = DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
+        if graph < 0 { return false; }
+        return DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
             local_recipes, transferred, stale, outgrown, plan.program.expressions.graph_roots[graph], taker, depth + 1);
-        if nested != DirectMirOwnedStorageTakeClear() { return nested; }
-        return carried;
     }
     let args: DirectMirScalarProgramArgumentView =
         DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
-    if !args.valid { return DirectMirOwnedStorageTakeShared(); }
+    if !args.valid { return true; }
     if kind == DirectMirScalarProgramExprDirectCall() {
         let callee: Int = plan.program.expressions.node_callable_rows[node];
         if callee < 0 || callee >= ArrayLength(result_parameter_ordinals) ||
             result_parameter_ordinals[callee] < 0 ||
-            result_parameter_ordinals[callee] >= args.count { return DirectMirOwnedStorageTakeClear(); }
+            result_parameter_ordinals[callee] >= args.count { return false; }
         return DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
             local_recipes, transferred, stale, outgrown,
             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, result_parameter_ordinals[callee]),
             taker, depth + 1);
     }
-    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return DirectMirOwnedStorageTakeClear(); }
+    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() { return false; }
     var arg: Int = 0;
     while arg < args.count {
-        let taken: Int = DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
+        let taken: Bool = DirectMirOwnedLocalStorageTakenTwice(plan, definitions, result_parameter_ordinals,
             local_recipes, transferred, stale, outgrown,
             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, arg), taker, depth + 1);
-        if taken == DirectMirOwnedStorageTakeStaleOnly() { carried = taken; }
-        else if taken != DirectMirOwnedStorageTakeClear() { return taken; }
+        if taken { return true; }
         arg = arg + 1;
     }
-    return carried;
+    return false;
 }
