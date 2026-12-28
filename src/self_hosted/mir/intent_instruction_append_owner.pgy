@@ -31,9 +31,7 @@ func SelfMirIntentAddInstruction(
         build, kind, name, "", arg0, arg1, expr0, "", source_type, uses
     );
     if slot_anchor != "" {
-        build = SelfMirRoutineWithCfg(
-            build, SelfMirCfgAttachLastSlotAnchor(build.cfg, slot_anchor)
-        );
+        build.cfg = SelfMirCfgAttachLastSlotAnchor(build.cfg, slot_anchor);
     }
     return build;
 }
@@ -55,15 +53,10 @@ func SelfMirIntentAddResultInstruction(
         build, kind, name, result, arg0, arg1, expr0, "", source_type, uses
     );
     if slot_anchor != "" {
-        build = SelfMirRoutineWithCfg(
-            build, SelfMirCfgAttachLastSlotAnchor(build.cfg, slot_anchor)
-        );
+        build.cfg = SelfMirCfgAttachLastSlotAnchor(build.cfg, slot_anchor);
     }
     if abi_type_name != "" {
-        build = SelfMirRoutineWithCfg(
-            build,
-            SelfMirCfgAttachLastAbiTypeName(build.cfg, abi_type_name)
-        );
+        build = SelfMirRoutineAttachLastAbiTypeName(build, abi_type_name);
     }
     return build;
 }

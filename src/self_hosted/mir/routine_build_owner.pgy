@@ -120,9 +120,10 @@ func SelfMirRoutineAttachLastAbiTypeName(
     build: SelfMirRoutineBuild,
     abi_type_name: String
 ) -> SelfMirRoutineBuild {
-    return SelfMirRoutineWithCfg(
-        build, SelfMirCfgAttachLastAbiTypeName(build.cfg, abi_type_name)
-    );
+    // Written back into `build`. A second routine made from `build` and the
+    // changed rows needs its own copy of every table, once per statement.
+    build.cfg = SelfMirCfgAttachLastAbiTypeName(build.cfg, abi_type_name);
+    return build;
 }
 
 func SelfMirRoutineAttachLastExpressionGraph(

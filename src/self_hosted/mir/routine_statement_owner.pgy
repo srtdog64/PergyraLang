@@ -95,12 +95,8 @@ func SelfMirLowerSimpleStatement(
         build, "stmt", "bind", "", payload, role_name,
         UnwrapOption(subject_name), "", "AST_BIND_STMT", uses
     );
-    return SelfMirRoutineWithCfg(
-        build,
-        SelfMirCfgAttachLastSlotAnchor(
-            build.cfg, auxiliary_payload
-        )
-    );
+    build.cfg = SelfMirCfgAttachLastSlotAnchor(build.cfg, auxiliary_payload);
+    return build;
 }
 
 func SelfMirLowerGraphOwnedSimpleStatement(
