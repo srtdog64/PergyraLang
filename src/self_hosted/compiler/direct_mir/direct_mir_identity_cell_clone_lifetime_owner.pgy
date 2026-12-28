@@ -114,7 +114,9 @@ func DirectMirIdentityCellRecordResult(
                     source = parent;
                 }
                 let origin: Int = plan.program.expressions.node_kinds[source];
-                if origin != DirectMirScalarProgramExprStringLiteral() {
+                // The result is copied while the cell still lives.
+                if origin != DirectMirScalarProgramExprStringLiteral() &&
+                    origin != DirectMirScalarProgramExprIdentityCellMember() {
                     if origin != DirectMirScalarProgramExprParameter() { return false; }
                     let ordinal: Int = plan.program.expressions.node_parameter_ordinals[source];
                     if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] ||
