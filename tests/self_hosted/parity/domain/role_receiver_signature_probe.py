@@ -178,7 +178,10 @@ def check_artifact(document, source, case):
                     "canonical receiver is not first formal")
         elif not contract["erased"]:
             require(actual_name == "self", "named receiver is not self")
-        require(re.search(rf"\bstruct\s+{re.escape(target)}\s*\{{", masked) is not None,
+        # The AST route declares `typedef struct { ... } Target;`.
+        require(re.search(rf"\bstruct\s+{re.escape(target)}\s*\{{"
+                          rf"|\btypedef\s+struct\s*\{{[^{{}}]*\}}\s*{re.escape(target)}\s*;",
+                          masked) is not None,
                 f"receiver's exact physical declaration is absent: {target}")
         if contract["erased"]:
             # Derive the erased parameter identifier from the actual signature;

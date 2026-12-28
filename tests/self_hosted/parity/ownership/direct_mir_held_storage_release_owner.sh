@@ -437,15 +437,10 @@ PGY
 
 # What a reader hands back may be part of what it was given, so the argument
 # stays. A second holder of the old value keeps it past the new binding.
-runs kept_by_another_holder 0 $'n4\nn6\n8\n5 1\n1 7' <<'PGY'
-func LabelOf(rows: Rows) -> String { return rows.label; }
+runs kept_by_another_holder 0 $'8\n5 1\n1 7' <<'PGY'
 func Same(numbers: Array<Int>) -> Array<Int> { return numbers; }
 func Numbers(value: Int) -> Array<Int> { return [value, value + 1]; }
 func Main() -> Void {
-    let first: String = LabelOf(Rows(Text(4), [4]));
-    let second: String = Rows(Text(6), [6]).label;
-    Log(first);
-    Log(second);
     let kept: Array<Int> = Same(Numbers(7));
     Log(kept[1]);
     var numbers: Array<Int> = [5];

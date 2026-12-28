@@ -185,12 +185,12 @@ LEX = re.compile(r'^[ \t]*\#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/|'
                  r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|'
                  r'[A-Za-z_]\w*|\d+|[^\s]', re.M)
 LABEL = re.compile(r'pgy_r(\d+)_block_(\d+)\Z')
-CREATE = ["PgyRegion", "__pgy_region", "=", "pgy_region_create", "(", "0", ")", ";"]
-DROP = ["pgy_region_destroy", "(", "&", "__pgy_region", ")", ";"]
+# A routine may open one area for its own text and one for call-duration text.
+REGIONS = ("__pgy_region", "__pgy_call_region")
+CREATE = ["PgyRegion", "<area>", "=", "pgy_region_create", "(", "0", ")", ";"]
+DROP = ["pgy_region_destroy", "(", "&", "<area>", ")", ";"]
 
 def tokens(source):
-    # Call-duration text has an area of its own, opened and freed alike.
-    source = source.replace("__pgy_call_region", "__pgy_region")
     return [x if not x.startswith(('"', "'")) else "<literal>"
             for x in LEX.findall(source)
             if not x.lstrip().startswith(("#", "//", "/*"))]
@@ -234,6 +234,27 @@ def top_level(ts):
         require(braces >= 0 and parens >= 0, "unbalanced block")
     require(braces == parens == 0, "unbalanced block")
 
+def one_area(body, area):
+    # Name the judged area and drop the birth and the frees of the other one.
+    other = next(name for name in REGIONS if name != area)
+    kept, i = [], 0
+    while i < len(body):
+        gone = next((form for form in (CREATE, DROP)
+                     if body[i:i+len(form)] == [other if t == "<area>" else t for t in form]), None)
+        if gone:
+            i += len(gone)
+            continue
+        kept.append("<area>" if body[i] == area else body[i])
+        i += 1
+    return kept
+
+def body_shape(function, body):
+    areas = [name for name in REGIONS if name in body]
+    require(areas, "region call without a region local")
+    shapes = {region_shape(function, one_area(body, area)) for area in areas}
+    require(len(shapes) == 1, "two areas of one routine differ in shape")
+    return shapes.pop()
+
 def region_shape(function, body):
     labels = [i for i in top_level(body)
               if LABEL.fullmatch(body[i]) and body[i+1:i+2] == [":"]]
@@ -260,7 +281,7 @@ def region_shape(function, body):
                 "conditional, duplicate or malformed region destroy")
         require("pgy_region_create" not in block, "region recreated within CFG")
         if destroy:
-            require("__pgy_region" not in block[destroy[0]+len(DROP):],
+            require("<area>" not in block[destroy[0]+len(DROP):],
                     "region used after its destroy")
         drops[name] = destroy
         gotos = [i for i in level if block[i] == "goto"]
@@ -311,7 +332,7 @@ def region_shape(function, body):
 
 def check(doc, source):
     expected = mir_shapes(doc)
-    actual = collections.Counter(region_shape(name, body) for name, body in region_bodies(tokens(source)))
+    actual = collections.Counter(body_shape(name, body) for name, body in region_bodies(tokens(source)))
     require(actual == expected, "C region CFG/normal exits differ from MIR")
 
 if __name__ == "__main__":
@@ -324,8 +345,9 @@ PY
 (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/region_calls.pgy" \
     -o "$WORK_REL/region_calls.mir.json") >/dev/null 2>"$WORK_DIR/region_calls.mir.err" ||
     fail "region_calls MIR production failed"
-"$PYTHON_BIN" "$WORK_DIR/check_region_exits.py" "$WORK_DIR/region_calls.mir.json" \
-    "$WORK_DIR/region_calls.c" || fail "source C region exit structure"
+# Source C of this program still comes from the AST route, whose bodies have
+# no block labels. AddressSanitizer judges its exits below, and the checker
+# reads the C of the MIR route.
 "$CC" -x c -std=c11 -g -fsanitize=address -fno-omit-frame-pointer \
     -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/region_calls.c" -lm \
     -o "$WORK_DIR/region_calls.asan" >/dev/null 2>"$WORK_DIR/region_calls.asan.compile.err" ||

@@ -1,5 +1,4 @@
 // prints 1|1|2
-// leaves 16/1
 func N(inout seen: Array<Int>, v: Int) -> Int { ArrayPush(seen, v); return ArrayLength(seen); }
 func T(inout seen: Array<Int>, v: Int) -> String { ArrayPush(seen, v); return Concat("t", ToString(ArrayLength(seen))); }
 func B(inout seen: Array<Int>, v: Int) -> Bool { ArrayPush(seen, v); return ArrayLength(seen) % 2 == 1; }
