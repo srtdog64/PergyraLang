@@ -30,15 +30,17 @@ pgy_runtime_verified_root_missing_parent(const char *root_real,
                                         const char *parent)
 {
     char *cursor;
+    size_t parent_size;
     bool saw_missing = false;
     bool proven = false;
     if (parent == NULL || parent[0] == '\0'
         || !pgy_runtime_rooted_directory_ready(root_real))
         return false;
-    cursor = (char *)malloc(strlen(parent) + 1);
+    parent_size = strlen(parent) + 1;
+    cursor = (char *)malloc(parent_size);
     if (cursor == NULL)
         return false;
-    strcpy(cursor, parent);
+    memcpy(cursor, parent, parent_size);
 
     for (;;) {
 #ifdef _WIN32
