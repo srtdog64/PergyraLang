@@ -2,6 +2,7 @@
 // round trip. They always take the general MIR route.
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
+import "../../mir/packed_value_owner.pgy";
 
 func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
     // The type's text comes first, so other programs build no routine facts.
@@ -19,10 +20,21 @@ func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonIn
     return false;
 }
 
+// The member is one byte sequence in either form of the MIR text, and no
+// String payload can hold its separators unescaped.
+func DriverRung2CallTargetNamed(ref admitted: MirMachineLayerAdmittedJsonInput, name: String) -> Bool {
+    if MirPackedRoot(admitted.routines.source_json, admitted.routines.source_json_extent) {
+        return StringContains(admitted.routines.source_json,
+            MirPackedStringField(MirPackedFieldSelector("call_target_name"), name));
+    }
+    return StringContains(admitted.routines.source_json,
+        Concat("\"call_target_name\":\"", Concat(name, "\"")));
+}
+
 // Whether the program runs the arms of a `parallel` block or the body of a
 // join, which have no form in the round trip either.
 func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
-    return StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Run\"") ||
-        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_Each\"") ||
-        StringContains(admitted.routines.source_json, "\"call_target_name\":\"Parallel_First\"");
+    return DriverRung2CallTargetNamed(admitted, "Parallel_Run") ||
+        DriverRung2CallTargetNamed(admitted, "Parallel_Each") ||
+        DriverRung2CallTargetNamed(admitted, "Parallel_First");
 }

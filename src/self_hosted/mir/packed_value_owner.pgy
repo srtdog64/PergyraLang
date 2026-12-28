@@ -55,6 +55,21 @@ func MirPackedFieldValue(selector: String, encoded: String) -> String {
     return field;
 }
 
+// The bytes that open a member: its field number and the separator.
+func MirPackedFieldSelector(name: String) -> String {
+    let alphabet: String = "?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+    let extent: Int = StringLength(alphabet);
+    var id: Int = 0;
+    while id < MirPackedFieldCount() {
+        if MirPackedFieldName(id) == name {
+            return Concat("!", Concat(SubstringWithLen(alphabet, extent, id / 64, 1),
+                Concat(SubstringWithLen(alphabet, extent, id % 64, 1), "\t=")));
+        }
+        id = id + 1;
+    }
+    Die(Concat("packed MIR has no field ", name));
+}
+
 func MirPackedStringField(selector: String, value: String) -> String {
     return MirPackedFieldValue(selector, MirPackedString(value));
 }
