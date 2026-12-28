@@ -5,19 +5,18 @@
 #   member reads through the member's storage;
 # - a HashMap write through a member of a by-value formal that is then
 #   returned reaches the storage the caller handed over, also when it grows;
+# - the same write when the caller reads the map it handed over again: the
+#   call takes a copy, so the caller's map keeps its size;
 # - a non-Void routine may end by calling a routine that never returns;
 # - a program with HashMap locals may have an Int Main and Exit sites: each
 #   map is released on every return, and Exit leaves the live maps to the
 #   operating system as native Exit does; two names may read one map.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout and exit status; the
-# default LLVM route and the C backend refused all of them before. Each
+# default LLVM route and the C backend refused all of them before. One
 # negative neighbour stays refused by the default LLVM route while native
-# admits it:
-# - the same member write when the caller reads the map it handed over again
-#   (native copies it; the growth would free the caller's storage);
-# - a map read through its other name after the first one grew it;
-# and one MIR mutation: a Never callee that returns normally.
+# admits it: a map read through its other name after the first one grew it.
+# One MIR mutation is refused: a Never callee that returns normally.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -361,15 +360,15 @@ expect_mutation_refused() {
 expect_run map_member_read $'4\n2\ntrue\nfalse\n11\n203\ntrue' 0
 expect_run map_member_write '7' 0
 expect_run map_member_growth $'39\n41' 0
+expect_run map_member_shared_growth $'1\n41' 0
 expect_run never_tail $'start\none\ntwo\n8\nunknown code' 3
 expect_run never_wrapper $'5\nbad:0' 4
 expect_run map_exit $'4\n2\nmissing' 2
 expect_run map_int_main '5' 2
 expect_run map_alias_exit '0' 0
 
-expect_direct_refusal map_member_shared_growth $'1\n41' borrow_boundary_escape
 expect_direct_refusal map_alias_growth_exit '0' borrow_boundary_escape
 
 expect_mutation_refused never_tail never-callee-returns "terminal return is invalid"
 
-echo "[$LABEL] 8 programs equal on five legs; 2 neighbours and 1 MIR mutation refused: PASS"
+echo "[$LABEL] 9 programs equal on five legs; 1 neighbour and 1 MIR mutation refused: PASS"

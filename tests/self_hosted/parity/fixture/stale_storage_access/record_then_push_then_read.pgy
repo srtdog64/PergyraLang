@@ -1,4 +1,4 @@
-// unproduced borrow_boundary_escape
+// prints 3|1
 struct Bag { count: Int; held: Array<Int>; }
 func Main() -> Void {
     var rows: Array<Int> = [1, 2];
