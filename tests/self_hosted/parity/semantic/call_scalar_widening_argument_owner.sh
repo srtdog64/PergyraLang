@@ -84,7 +84,8 @@ func Main() -> Void {
 PGY
 cat > "$WORK_DIR/mixed_arguments.pgy" <<'PGY'
 func Mixed(a: Long, b: Int, c: Double) -> Bool {
-    return a == -2147483648L && b == (-2147483647 - 1) && c == 2.5;
+    let wide: Double = 2.5;
+    return a == -2147483648L && b == (-2147483647 - 1) && c == wide;
 }
 func Main() -> Void {
     let n: Int = -2147483647 - 1;
