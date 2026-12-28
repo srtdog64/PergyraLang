@@ -122,8 +122,8 @@ unadmitted_rc=$?
 set -e
 [[ "$unadmitted_rc" -ne 0 && ! -s "$WORK_DIR/unadmitted.err" ]] ||
     fail "unadmitted symbol verdict changed its private channels"
-# It answers with its own receipt (function_signature_invalid), not this one.
-grep -Fq '"code":"PGY_SEM_TYPE_MISMATCH","cause_ir":"semantic:ast:admission","fix_source":"repair-typed-ast-artifact"' \
+# It answers with its own receipt (initializer_type_unresolved), not this one.
+grep -Fq '"code":"PGY_SEM_INFER_REQUIRED","cause_ir":"semantic:infer:no_source","fix_source":"annotate-binding-type"' \
     "$WORK_DIR/unadmitted.out" ||
     fail "unadmitted symbol verdict gained unary identity or lost its own receipt"
 
