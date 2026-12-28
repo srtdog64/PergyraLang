@@ -57,22 +57,19 @@ func CompileAdmittedDirectMirForTargetObserved(
                 scalar_program_admission) {
             Die("direct MIR scalar program route admission receipt is invalid");
         }
-        if DirectMirScalarProgramRouteAdmissionEndsDispatch(scalar_program_admission) { return CompilerEmissionRouteRefused(
-            DirectMirScalarProgramRouteAdmissionRefusal(scalar_program_admission)); }
-        let scalar_program_route: DirectMirScalarProgramRouteFact =
-            scalar_program_admission.route;
-        if scalar_program_route.claimed {
-            let scope: DirectMirProjectionNormalizationScope = DirectMirProjectionNormalizationScopeEmpty();
-            let scalar_payload: CodegenRoutePayload =
-                CompileAdmittedDirectMirScalarProgramForTargetWithScope(
-                    admitted, scalar_program_route, target_projection, false, scope, true);
-            match scalar_payload {
-                case CodegenRoutePayloadEmitted(text): payload = text;
-                case CodegenRoutePayloadRefused(refusal): return CompilerEmissionRouteRefused(refusal);
-            }
-        } else {
+        if !scalar_program_admission.route.claimed {
             return CompilerEmissionRouteRefused(DirectMirScalarProgramRouteAdmissionRefusal(
                 scalar_program_admission));
+        }
+        let scalar_program_route: DirectMirScalarProgramRouteFact =
+            scalar_program_admission.route;
+        let scope: DirectMirProjectionNormalizationScope = DirectMirProjectionNormalizationScopeEmpty();
+        let scalar_payload: CodegenRoutePayload =
+            CompileAdmittedDirectMirScalarProgramForTargetWithScope(
+                admitted, scalar_program_route, target_projection, false, scope, true);
+        match scalar_payload {
+            case CodegenRoutePayloadEmitted(text): payload = text;
+            case CodegenRoutePayloadRefused(refusal): return CompilerEmissionRouteRefused(refusal);
         }
     } else {
         Die("direct MIR backend projection rejected missing routines");

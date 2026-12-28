@@ -119,8 +119,211 @@ creates="$(grep -c 'PgyRegion __pgy_region = pgy_region_create(0);' "$WORK_DIR/r
 # Main: the closing Log.
 [[ "$sites" == 7 ]] || fail "region sites: $sites, expected 7"
 [[ "$creates" == 2 ]] || fail "region scopes: $creates, expected 2 (Describe, Main)"
-destroys="$(grep -c 'pgy_region_destroy(&__pgy_region);' "$WORK_DIR/region_calls.c" || true)"
-(( destroys >= 4 )) || fail "region frees: $destroys, expected one per exit"
+# Inspect the canonical C block grammar, not a textual destroy count.  The
+# fixture has no nonreturning calls.  A terminal without successors is a
+# normal source return (including Main's implicit Void return).
+cat >"$WORK_DIR/check_region_exits.py" <<'PY'
+import collections
+import json
+import re
+import sys
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+def reachable(entry, edges):
+    seen, todo = set(), [entry]
+    while todo:
+        node = todo.pop()
+        require(node in edges, "foreign or missing CFG target")
+        if node not in seen:
+            seen.add(node)
+            todo.extend(edges[node])
+    return seen
+
+# Compare ordered true/false topology without assuming global label numbers
+# equal the routine-local MIR block IDs.
+def topology(entry, edges):
+    order = [entry]
+    rows = {}
+    for node in order:
+        targets = edges[node]
+        for target in targets:
+            if target not in order:
+                order.append(target)
+        rows[order.index(node)] = tuple(order.index(t) for t in targets)
+    return tuple(rows.values())
+
+def mir_shapes(doc):
+    shapes = []
+    for routine in doc["routines"]:
+        blocks = routine["blocks"]
+        if not blocks or not any(i.get("expr0_region_sites")
+                                 for b in blocks for i in b["instructions"]):
+            continue
+        edges = {b["id"]: tuple(b[k] for k in ("succ_true", "succ_false")
+                                if k in b) for b in blocks}
+        require(len(edges) == len(blocks), "duplicate MIR block")
+        entry = blocks[0]["id"]
+        live = reachable(entry, edges)
+        require(live == {b["id"] for b in blocks if b["reachable"]},
+                "MIR reachability disagrees with edges")
+        exits = {n for n in live if not edges[n]}
+        # A non-Main function must have an explicit return at each terminal.
+        require(all(routine["name"] == "Main" or
+                    any(i["kind"] == "return" for i in b["instructions"])
+                    for b in blocks if b["id"] in exits),
+                "unexpected nonreturning MIR terminal")
+        shapes.append((routine["name"] == "Main", topology(entry, edges), len(exits)))
+    require(sorted(s[2] for s in shapes) == [1, 2], "unexpected MIR region exits")
+    return collections.Counter(shapes)
+
+# Tokenize C, excluding comments, directives and literal contents. Match
+# only top-level emitted routine bodies containing the owned region local.
+LEX = re.compile(r'^[ \t]*\#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/|'
+                 r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|'
+                 r'[A-Za-z_]\w*|\d+|[^\s]', re.M)
+LABEL = re.compile(r'pgy_r(\d+)_block_(\d+)\Z')
+CREATE = ["PgyRegion", "__pgy_region", "=", "pgy_region_create", "(", "0", ")", ";"]
+DROP = ["pgy_region_destroy", "(", "&", "__pgy_region", ")", ";"]
+
+def tokens(source):
+    return [x if not x.startswith(('"', "'")) else "<literal>"
+            for x in LEX.findall(source)
+            if not x.lstrip().startswith(("#", "//", "/*"))]
+
+def region_bodies(ts):
+    depth, start = 0, None
+    for i, token in enumerate(ts):
+        if token == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif token == "}":
+            depth -= 1
+            require(depth >= 0, "unbalanced C braces")
+            if depth == 0:
+                body = ts[start+1:i]
+                if "pgy_region_create" in body or "pgy_region_destroy" in body:
+                    require(ts[start-1] == ")", "region body has no function signature")
+                    nesting = 1
+                    cursor = start-2
+                    while cursor >= 0 and nesting:
+                        if ts[cursor] == ")": nesting += 1
+                        elif ts[cursor] == "(": nesting -= 1
+                        cursor -= 1
+                    require(nesting == 0 and cursor >= 0, "malformed region function signature")
+                    name = ts[cursor]
+                    require(name == "main" or re.fullmatch(r"pgy_scalar_routine_\d+", name),
+                            "unexpected owning region function")
+                    yield name, body
+    require(depth == 0, "unbalanced C braces")
+
+def top_level(ts):
+    braces = parens = 0
+    for i, token in enumerate(ts):
+        if braces == parens == 0:
+            yield i
+        if token == "{": braces += 1
+        elif token == "}": braces -= 1
+        elif token == "(": parens += 1
+        elif token == ")": parens -= 1
+        require(braces >= 0 and parens >= 0, "unbalanced block")
+    require(braces == parens == 0, "unbalanced block")
+
+def region_shape(function, body):
+    labels = [i for i in top_level(body)
+              if LABEL.fullmatch(body[i]) and body[i+1:i+2] == [":"]]
+    require(labels, "region body has no canonical block grammar")
+    prologue = body[:labels[0]]
+    creates = [i for i in top_level(prologue) if prologue[i:i+len(CREATE)] == CREATE]
+    require(len(creates) == prologue.count("pgy_region_create") == 1,
+            "invalid region birth")
+    require("pgy_region_destroy" not in prologue and "return" not in prologue,
+            "invalid prologue cleanup/exit")
+    require(prologue[-3] == "goto" and prologue[-1] == ";" and
+            prologue.count("goto") == 1, "missing canonical entry")
+    entry = prologue[-2]
+    ids = [body[i] for i in labels]
+    require(len(set(ids)) == len(ids) and entry in ids and
+            len({LABEL.fullmatch(n)[1] for n in ids}) == 1, "invalid block identity")
+    edges, terminals, drops = {}, {}, {}
+    for pos, end in zip(labels, labels[1:] + [len(body)]):
+        name, block = body[pos], body[pos+2:end]
+        level = set(top_level(block))
+        destroy = [i for i in level if block[i:i+len(DROP)] == DROP and
+                   (i == 0 or block[i-1] in (";", "}"))]
+        require(len(destroy) == block.count("pgy_region_destroy") <= 1,
+                "conditional, duplicate or malformed region destroy")
+        require("pgy_region_create" not in block, "region recreated within CFG")
+        if destroy:
+            require("__pgy_region" not in block[destroy[0]+len(DROP):],
+                    "region used after its destroy")
+        drops[name] = destroy
+        gotos = [i for i in level if block[i] == "goto"]
+        returns = [i for i in level if block[i] == "return"]
+        require(len(gotos) == block.count("goto") and
+                len(returns) == block.count("return"), "nested or unknown terminator")
+        if gotos:
+            require(not returns and len(gotos) in (1, 2) and gotos[-1] == len(block)-3,
+                    "malformed branch terminator")
+            if len(gotos) == 2:
+                require(gotos[0]+3 == gotos[1] and block[gotos[0]-1] == ")",
+                        "not a canonical conditional edge")
+                # There must be exactly one top-level if introducing the
+                # first goto's immediately preceding parenthesized condition.
+                start = next((i for i in sorted(level, reverse=True)
+                              if i < gotos[0] and block[i] == "if"), -1)
+                require(start >= 0 and block[start+1] == "(" and
+                        all(i not in level for i in range(start+2, gotos[0])),
+                        "conditional edge grammar")
+            else:
+                require(gotos[0] == 0 or block[gotos[0]-1] in (";", "}"),
+                        "conditional single edge")
+            require(all(block[i+2] == ";" and block[i+1] in ids for i in gotos),
+                    "foreign or malformed branch target")
+            edges[name] = tuple(block[i+1] for i in gotos)
+            terminals[name] = "branch"
+        elif returns:
+            require(len(returns) == 1 and block[-1:] == [";"] and
+                    ";" not in block[returns[0]+1:-1] and
+                    (returns[0] == 0 or block[returns[0]-1] in (";", "}")),
+                    "nonterminal or conditional return")
+            require(not destroy or destroy[0] < returns[0], "destroy after return")
+            edges[name] = ()
+            terminals[name] = "return"
+        else:
+            require(block[-4:] == ["abort", "(", ")", ";"],
+                    "unknown nonreturning block terminal")
+            edges[name] = ()
+            terminals[name] = "abort"
+    live = reachable(entry, edges)
+    for name in ids:
+        normal = name in live and terminals[name] == "return"
+        require(len(drops[name]) == int(normal), "region cleanup not exactly on normal exit")
+        require(name not in live or terminals[name] != "abort",
+                "reachable abort in normal-return fixture")
+    return (function == "main", topology(entry, edges),
+            sum(terminals[n] == "return" for n in live))
+
+def check(doc, source):
+    expected = mir_shapes(doc)
+    actual = collections.Counter(region_shape(name, body) for name, body in region_bodies(tokens(source)))
+    require(actual == expected, "C region CFG/normal exits differ from MIR")
+
+if __name__ == "__main__":
+    with open(sys.argv[1], encoding="utf-8") as f:
+        doc = json.load(f)
+    for path in sys.argv[2:]:
+        with open(path, encoding="utf-8") as f:
+            check(doc, f.read())
+PY
+(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/region_calls.pgy" \
+    -o "$WORK_REL/region_calls.mir.json") >/dev/null 2>"$WORK_DIR/region_calls.mir.err" ||
+    fail "region_calls MIR production failed"
+"$PYTHON_BIN" "$WORK_DIR/check_region_exits.py" "$WORK_DIR/region_calls.mir.json" \
+    "$WORK_DIR/region_calls.c" || fail "source C region exit structure"
 "$CC" -x c -std=c11 -g -fsanitize=address -fno-omit-frame-pointer \
     -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/region_calls.c" -lm \
     -o "$WORK_DIR/region_calls.asan" >/dev/null 2>"$WORK_DIR/region_calls.asan.compile.err" ||
@@ -137,9 +340,11 @@ ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/region_calls.asan" >/dev/null \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" ||
     fail "runtime object did not compile"
 for stem in $STEMS; do
-    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
-        -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
-        fail "$stem MIR production failed"
+    if [[ "$stem" != region_calls ]]; then
+        (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
+            -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
+            fail "$stem MIR production failed"
+    fi
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
         (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
@@ -157,6 +362,8 @@ for stem in $STEMS; do
     "$WORK_DIR/$stem.direct-llvm.exe" | tr -d '\r' >"$WORK_DIR/$stem.direct-llvm.run"
     cmp -s "$WORK_DIR/$stem.direct-llvm.run" "$WORK_DIR/$stem.native.run" || fail "$stem direct LLVM runs unlike native"
 done
+"$PYTHON_BIN" "$WORK_DIR/check_region_exits.py" "$WORK_DIR/region_calls.mir.json" \
+    "$WORK_DIR/region_calls.direct.c" || fail "direct C region exit structure"
 for stem in region_calls region_try; do
     grep -Fq 'pgy_region_string_concat(' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C allocated no region site"
     grep -Fq 'PgyRegion __pgy_region = pgy_region_create(0);' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C opened no routine region"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Native and installed self-host admission must reject an affine Future stored
-# in an aggregate before MIR/C/LLVM artifact publication. The public launcher
-# may relay the self-host receipt, but it may not retry the native pipeline.
+# in an aggregate before MIR/C/LLVM artifact publication. A cancellation
+# request likewise does not retire a scalar completion handle. The public
+# launcher may relay the self-host receipt, but it may not retry native.
 
 set -euo pipefail
 
@@ -30,6 +31,7 @@ negative_cases=(
     negative_future_aggregate_return
     negative_future_set_store
     negative_future_enum_payload
+    negative_fallthrough
 )
 
 for case_name in "${negative_cases[@]}"; do
@@ -52,38 +54,44 @@ for case_name in "${negative_cases[@]}"; do
         '"fix_source":"await-task-before-exit"'; do
         require_text "$WORK_DIR/$case_name.self.out" "$fact"
     done
+    if [[ "$case_name" == negative_fallthrough ]]; then
+        require_text "$WORK_DIR/$case_name.self.out" 'scope exits before await/own transfer: pending'
+        ! grep -Fq '"schema":"pgy.mir.v1"' "$WORK_DIR/$case_name.self.out" ||
+            fail "Cancel-only scope exit published MIR"
+    fi
 done
 
-# The array-alias case reaches both installed public artifact modes. Compare
-# the relayed JSON byte-for-byte with the Pergyra-owned direct receipt body.
-tail -n +2 "$WORK_DIR/negative_future_array_alias.self.out" \
-    >"$WORK_DIR/expected.json"
-for backend in c llvm; do
-    artifact="$WORK_DIR/public.$backend"
-    args=(tests/cases/structured_spawn_lifecycle/negative_future_array_alias.pgy \
-        --backend="$backend" --error-format=json)
-    if [[ "$backend" == c ]]; then
-        artifact="$artifact.c"
-        args+=(--emit-c -o "$(pgy_path_for_compiler "$PGY" "$artifact")")
-    else
-        artifact="$artifact.ll"
-        args+=(--emit-llvm -o "$(pgy_path_for_compiler "$PGY" "$artifact")")
-    fi
-    set +e
-    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
-        PGY_SELF_DRIVER_BIN="$SELF_DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 \
-        "$PGY" "${args[@]}") >"$WORK_DIR/public.$backend.out" \
-        2>"$WORK_DIR/public.$backend.err"
-    rc=$?
-    set -e
-    [[ "$rc" -ne 0 && ! -s "$WORK_DIR/public.$backend.out" ]] ||
-        fail "public $backend accepted aggregate Future storage"
-    cmp -s "$WORK_DIR/expected.json" "$WORK_DIR/public.$backend.err" ||
-        fail "public $backend did not relay the exact self-host receipt"
-    [[ ! -e "$artifact" ]] ||
-        fail "public $backend published a refused artifact"
-    ! grep -Fq '[pipeline timing]' "$WORK_DIR/public.$backend.err" ||
-        fail "public $backend retried the native pipeline"
+# The array-alias and Cancel-only normal-exit cases reach both installed
+# public artifact modes. Compare each relayed JSON with its owned receipt.
+for case_name in negative_future_array_alias negative_fallthrough; do
+    tail -n +2 "$WORK_DIR/$case_name.self.out" >"$WORK_DIR/$case_name.expected.json"
+    for backend in c llvm; do
+        artifact="$WORK_DIR/public.$case_name.$backend"
+        args=("tests/cases/structured_spawn_lifecycle/$case_name.pgy" \
+            --backend="$backend" --error-format=json)
+        if [[ "$backend" == c ]]; then
+            artifact="$artifact.c"
+            args+=(--emit-c -o "$(pgy_path_for_compiler "$PGY" "$artifact")")
+        else
+            artifact="$artifact.ll"
+            args+=(--emit-llvm -o "$(pgy_path_for_compiler "$PGY" "$artifact")")
+        fi
+        set +e
+        (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE \
+            PGY_SELF_DRIVER_BIN="$SELF_DRIVER" PGY_DEBUG_PIPELINE_TIMING=1 \
+            "$PGY" "${args[@]}") >"$WORK_DIR/public.$case_name.$backend.out" \
+            2>"$WORK_DIR/public.$case_name.$backend.err"
+        rc=$?
+        set -e
+        [[ "$rc" -ne 0 && ! -s "$WORK_DIR/public.$case_name.$backend.out" ]] ||
+            fail "public $case_name/$backend accepted invalid Future lifecycle"
+        cmp -s "$WORK_DIR/$case_name.expected.json" "$WORK_DIR/public.$case_name.$backend.err" ||
+            fail "public $case_name/$backend did not relay the exact self-host receipt"
+        [[ ! -e "$artifact" ]] ||
+            fail "public $case_name/$backend published a refused artifact"
+        ! grep -Fq '[pipeline timing]' "$WORK_DIR/public.$case_name.$backend.err" ||
+            fail "public $case_name/$backend retried the native pipeline"
+    done
 done
 
 # Native admission owns the same semantic identity and must also refuse before

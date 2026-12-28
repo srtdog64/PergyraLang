@@ -53,3 +53,42 @@ V1 remains open.
 - Both [V1 goals](../decisions/2026-11-22_v1_stays_two_goals.md) require
   one published revision with all required jobs actually executed.
   The SoT registry still owns fact status.
+
+## Checkpoint (2026-12-28 16:00 KST)
+
+The earlier source-OOM observation is historical, not the current installed
+source failure. On previous head `9cc6d69f406d8fa85571ad893fba351fcfaf85ea`,
+[installed-source job 161522803849](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161522803849)
+verified both source routes within the existing process boundary. A separate
+source-C stdout manifest action failed at definition-projection for
+`dev: DeviceSlot<Int>`; its diagnostic is not an LLVM OOM.
+
+The same revision had these separately observed blockers:
+
+- [Preparation 161522803852](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161522803852):
+  a compound-array negative unexpectedly emitted C (rc 0, 3,802-byte
+  artifact, one free-matching line and zero retire-matching lines). This is
+  a failed refusal oracle, not evidence of an executed invalid free.
+  The enum provenance gate reached a Python StopIteration after the prior
+  code-generation refusal disappeared; the full gate did not pass.
+- [Gates 161522803862](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161522803862):
+  six of 69 steps failed. The first admitted growth metamorphic case
+  exposed 19 bytes in two allocations under native-C LSan. Later
+  backend legs were not reached. Source-C and MIR-C differ;
+  the observed direct-substitution decline is
+  `declared-current-formal-missing`. Other failures include builtin
+  admission and malformed structured diagnostics.
+- [Final Linux 161524143076](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161524143076):
+  18 of 149 steps failed. A newly reported readonly-map fact-phase unit
+  failure had no specific assertion in its published log. The prior 17
+  targets remained red, including list element admission, region
+  cleanup verification, repeated storage growth, declaration/receiver
+  identity, and general value/type/operation coverage.
+
+The subsequent PR head and its ongoing jobs are recorded in
+[main](main.md#current-integration-checkpoint-2026-12-28-1600-kst).
+Source-only repair and diagnostic candidates must retain existing refusal
+oracles and be tested by their actual compiler/runtime consumer before
+changing the registry. Current formal, scheduler, ownership, C/LLVM
+generality and frozen DRV-2 closure are separate obligations. A passed
+installed source pair alone does not close V1.

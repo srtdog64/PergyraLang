@@ -14856,10 +14856,15 @@ static void checked_aggregate_outward_lend_classification(void)
     CHECK(!function_param_flow_value_borrows_ref_formal_current(ctx, no_ref, no_ref_use));
     CHECK(store->program_point_index_count == indexes_before &&
           store->indexed_statement_visits == visits_before);
-    /* The early false is specific to the ref predicate, not backing discovery. */
-    size_t no_ref_ordinal = SIZE_MAX;
-    CHECK(function_param_flow_value_backing_formal_current(
-        ctx, no_ref, no_ref_use, &no_ref_ordinal) && no_ref_ordinal == 0);
+    /* This query is ref-specific, not a guarantee of by-value backing.
+     * Its copy-source consumer must also decline without backing replay. */
+    CHECK(ast_func_param_count(no_ref) == 1 &&
+          ast_func_param(no_ref, 0) != NULL &&
+          ast_func_param(no_ref, 0)->mode == PARAM_MODE_DEFAULT);
+    CHECK(function_param_flow_local_ref_carrier_copy_source_current(
+        ctx, no_ref, no_ref_use) == NULL);
+    CHECK(store->program_point_index_count == indexes_before &&
+          store->indexed_statement_visits == visits_before);
 
     /* An unrelated non-ref formal is still scanned by the backing proof. */
     ASTNode *mixed = ast_program_statement(program, 5);

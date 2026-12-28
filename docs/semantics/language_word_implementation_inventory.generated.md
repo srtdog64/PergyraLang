@@ -62,7 +62,7 @@ evidence.
 | `by` | contextual | native+self_host | 3 | 5 | 0 | 81 | hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `capacity` | contextual | native | 1 | 1 | 0 | 4 | none | native+selfhost-typed |
 | `caps` | contextual | native+self_host | 2 | 1 | 0 | 78 | none | native+selfhost-typed |
-| `case` | reserved | native+self_host | 4 | 4 | 0 | 405 | TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `case` | reserved | native+self_host | 4 | 4 | 0 | 406 | TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `causes` | contextual | native+self_host | 3 | 2 | 0 | 6 | completion, hover, TextMate:keyword.other.domain.pergyra | native+selfhost-typed |
 | `class` | reserved | native+self_host | 7 | 3 | 1 | 76 | hover, TextMate:storage.type.pergyra | native+selfhost-typed |
 | `collapse` | reserved | native+self_host | 1 | 1 | 0 | 3 | TextMate:keyword.control.pergyra | native+selfhost-typed |
@@ -119,7 +119,7 @@ evidence.
 | `loop` | contextual | native+self_host | 1 | 1 | 0 | 7 | none | native+selfhost-typed |
 | `maintain` | contextual | native | 2 | 2 | 0 | 1 | none | native+selfhost-typed |
 | `map` | contextual | native+self_host | 1 | 1 | 0 | 30 | none | native+selfhost-typed |
-| `match` | reserved | native+self_host | 1 | 1 | 0 | 399 | hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
+| `match` | reserved | native+self_host | 1 | 1 | 0 | 400 | hover, TextMate:keyword.control.pergyra | native+selfhost-typed |
 | `max` | contextual | native | 1 | 1 | 0 | 11 | none | native+selfhost-typed |
 | `min` | contextual | native | 1 | 2 | 0 | 3 | none | native+selfhost-typed |
 | `move` | contextual | native+self_host | 1 | 2 | 0 | 6 | none | native+selfhost-typed |

@@ -3,9 +3,16 @@ enum VexaTag {
     Brume(Int)
 }
 
-func InspectRuntimeBranch(flag: Bool) -> Void {
-    var value: VexaTag = Brume(1);
-    Log(value.Brume._0);
+func ObserveInitial(value: VexaTag) -> Void {
+    match value {
+        case Aster(payload): Log(payload);
+        case Brume(payload): Log(payload);
+    }
+}
+
+func InspectRuntimeBranch(flag: Bool, seed: Int) -> Void {
+    var value: VexaTag = Brume(seed);
+    ObserveInitial(value);
     if flag {
         value = Aster(31);
     } else {
@@ -15,6 +22,6 @@ func InspectRuntimeBranch(flag: Bool) -> Void {
 }
 
 func Main() -> Void {
-    InspectRuntimeBranch(true);
-    InspectRuntimeBranch(false);
+    InspectRuntimeBranch(true, 1);
+    InspectRuntimeBranch(false, 1);
 }

@@ -3,6 +3,7 @@
 import "direct_mir_scalar_program_llvm_logical_record_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_index_expression_owner.pgy";
+import "direct_mir_scalar_program_collection_expression_kind_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
 
 func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
@@ -15,20 +16,17 @@ func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
 ) -> DirectMirScalarProgramLlvmStringExpression {
     if kind == DirectMirScalarProgramExprArrayIntIndex() || kind ==
             DirectMirScalarProgramExprArrayBoolIndex() {
-        var expected_left: String = CompilerAbiLayoutArrayIntTypeName();
-        var expected_node: String = CompilerAbiLayoutIntTypeName();
-        var runtime_kind: Int = 1; var llvm_type: String = "i64";
-        if kind == DirectMirScalarProgramExprArrayBoolIndex() {
-            expected_left = CompilerAbiLayoutArrayBoolTypeName();
-            expected_node = CompilerAbiLayoutBoolTypeName();
-            runtime_kind = 4; llvm_type = "i1";
-        }
-        if left_type != expected_left || node_type != expected_node ||
+        let typed: DirectMirScalarProgramExpressionKindFact =
+            DirectMirScalarProgramCollectionExpressionKindFact(
+                AstExpressionNodeIndex(), left_type, CompilerAbiLayoutIntTypeName(), 2);
+        if !typed.valid || typed.kind != kind || typed.type_name != node_type ||
             left == "" || right == "" || ArrayLength(arguments) != 0 ||
             ArrayLength(argument_types) != 0 || member_ordinal != -1 {
             return DirectMirScalarProgramLlvmStringExpression(
                 true, false, "", "");
         }
+        let runtime_kind: Int = CollectionRuntimeKindCode(CollectionRuntimeKindFromTypeName(left_type));
+        let llvm_type: String = DirectMirScalarProgramLlvmType(node_type);
         let output: String = Concat("  ", Concat(result, Concat(
             " = call ", Concat(llvm_type, Concat(" @", Concat(
             CollectionRuntimeCGetFn(runtime_kind), Concat("(", Concat(

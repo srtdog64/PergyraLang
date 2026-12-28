@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_empty_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy";
 import "direct_mir_scalar_program_array_int_index_readiness_owner.pgy";
+import "direct_mir_scalar_program_collection_expression_kind_owner.pgy";
 import "../../../semantic/array_type_shape_owner.pgy";
 func DirectMirScalarProgramCollectionExpressionNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Option<Bool> {
@@ -105,18 +106,12 @@ func DirectMirScalarProgramCollectionExpressionNodeReady(ref facts: DirectMirSca
             facts.node_types[left] == CompilerAbiLayoutStringTypeName() &&
             right == -1);
     }
-    var expected_type: String = CompilerAbiLayoutStringTypeName();
-    var expected_left: String = CompilerAbiLayoutArrayStringTypeName();
     if kind == DirectMirScalarProgramExprArrayIntIndex() {
         return Some(DirectMirScalarProgramArrayIntIndexNodeReady(facts, node));
-    } else if kind == DirectMirScalarProgramExprArrayBoolIndex() {
-        expected_type = CompilerAbiLayoutBoolTypeName();
-        expected_left = CompilerAbiLayoutArrayBoolTypeName();
-    } else if kind == DirectMirScalarProgramExprArrayLongIndex() {
-        expected_type = CompilerAbiLayoutLongTypeName();
-        expected_left = CompilerAbiLayoutArrayLongTypeName();
     }
-    return Some(right >= 0 && type_name == expected_type &&
-        facts.node_types[left] == expected_left &&
-        facts.node_types[right] == CompilerAbiLayoutIntTypeName());
+    if right < 0 || left >= node || right >= node { return Some(false); }
+    let typed: DirectMirScalarProgramExpressionKindFact =
+        DirectMirScalarProgramCollectionExpressionKindFact(
+            AstExpressionNodeIndex(), facts.node_types[left], facts.node_types[right], 2);
+    return Some(typed.valid && typed.kind == kind && typed.type_name == type_name);
 }

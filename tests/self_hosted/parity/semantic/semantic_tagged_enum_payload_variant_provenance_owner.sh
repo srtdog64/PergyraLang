@@ -169,13 +169,52 @@ def rows(d):
     assert len(routines) == 1, "missing dynamic branch routine"
     return [r for block in routines[0]["blocks"] for r in block["instructions"]]
 
-def constructor_nodes(row, enum, name):
+def target_nodes(row, names):
     return [(lane, row[lane + "_graph"], n)
             for lane in ("expr0", "expr1")
             if row.get(lane + "_graph")
             for n in row[lane + "_graph"]["nodes"]
-            if n.get("call_target_name") in (name, enum["name"] + "_" + name)
+            if n.get("call_target_name") in names
             and n.get("call_target_kind") in ("direct", "namespace")]
+
+def constructor_nodes(row, enum, name):
+    return target_nodes(row, (name, enum["name"] + "_" + name))
+
+def initial_failure_evidence(instructions, enum):
+    # Only bounded numeric shape/identity comparisons from this tiny fixture.
+    # Do not print source text, arbitrary names, values or raw graph rows.
+    counts = dict(rows=len(instructions), scanned_rows=min(64, len(instructions)),
+                  value_rows=0, value_defs=0, value_assigns=0, value_phis=0,
+                  graph_nodes=0, graph_truncated=0, brume_targets=0,
+                  value_def_brume_targets=0, target_kind_matches=0,
+                  target_id_matches=0, exact_value_def_targets=0)
+    for row in instructions[:64]:
+        named = row.get("name") == "value"
+        definition = named and row.get("kind") == "def"
+        counts["value_rows"] += int(named)
+        counts["value_defs"] += int(definition)
+        counts["value_assigns"] += int(named and row.get("kind") == "assign")
+        counts["value_phis"] += int(named and row.get("kind") == "phi")
+        for lane in ("expr0", "expr1"):
+            graph = row.get(lane + "_graph")
+            if not graph:
+                continue
+            nodes = graph["nodes"]
+            counts["graph_nodes"] += min(128, len(nodes))
+            counts["graph_truncated"] += int(len(nodes) > 128)
+            for node in nodes[:128]:
+                named_target = node.get("call_target_name") in ("Brume", enum["name"] + "_Brume")
+                if not named_target:
+                    continue
+                kind_ok = node.get("call_target_kind") in ("direct", "namespace")
+                id_ok = node.get("call_target_syntax_id") == enum["source_syntax_id"] > 0
+                counts["brume_targets"] += 1
+                counts["value_def_brume_targets"] += int(definition)
+                counts["target_kind_matches"] += int(kind_ok)
+                counts["target_id_matches"] += int(id_ok)
+                counts["exact_value_def_targets"] += int(definition and kind_ok and id_ok)
+    print("[enum-payload-variant] initial constructor evidence " +
+          json.dumps(counts, separators=(",", ":")), file=sys.stderr)
 
 def constructor(row, enum, name):
     found = constructor_nodes(row, enum, name)
@@ -195,13 +234,22 @@ def observable_initial(mutant, instructions, phi):
     assert variants["Aster"]["param_types"] == variants["Brume"]["param_types"] == ["Int"]
     initial = [r for r in instructions if r.get("kind") == "def" and r.get("name") == "value"
                and constructor_nodes(r, enum, "Brume")]
-    assert len(initial) == 1, "missing observable initial Brume definition"
+    if len(initial) != 1:
+        initial_failure_evidence(instructions, enum)
+        raise AssertionError("missing unique observable initial Brume definition")
     initial = initial[0]
     _, _, call = constructor(initial, enum, "Brume")
     assert initial["result"] not in phi["uses"] and initial["result"] != phi["result"]
-    observations = [r for r in instructions if r.get("expr0") == "Log(value.Brume._0)"]
-    assert len(observations) == 1 and initial["result"] in observations[0]["uses"]
-    assert instructions.index(initial) < instructions.index(observations[0]) < instructions.index(phi)
+    observers = [r for r in mutant["routines"] if r.get("name") == "ObserveInitial"]
+    assert len(observers) == 1 and observers[0]["source_syntax_id"] > 0
+    observations = [(r, graph, node) for r in instructions
+                    for _, graph, node in target_nodes(r, ("ObserveInitial",))]
+    assert len(observations) == 1, "whole enum observation call is missing"
+    observation, graph, node = observations[0]
+    assert graph_digest(graph) == graph["digest"]
+    assert node["call_target_syntax_id"] == observers[0]["source_syntax_id"]
+    assert initial["result"] in observation["uses"]
+    assert instructions.index(initial) < instructions.index(observation) < instructions.index(phi)
     return enum, initial, call
 for mode in ("missing", "duplicate", "cycle", "stale", "wrong-member", "mixed-predecessor"):
     mutant = copy.deepcopy(data)

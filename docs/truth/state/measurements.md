@@ -58,3 +58,31 @@ On 2026-12-05 the list was rebuilt from `git ls-files` at `b06b11a85`:
 runtime object and breaks the links beside it on a cold cache; the five
 examples the 2026-11-24 rows refuse fit that cause. Three `qubit` examples
 vary per run. The sweeps above use the 2026-11-24 rows; next: `native_v2.tsv`.
+
+## Installed-source CI receipts (2026-12-28)
+
+These are individual hosted source-request measurements, not repeated
+alternating benchmark pairs. The installed driver compiled the compiler's
+current source under the same 14 GiB and 1,800 s process limits; they are
+distinct from the frozen DRV-2 input measurements above.
+
+| PR head | Installed-source job | C wall / peak RSS (KiB) | LLVM wall / peak RSS (KiB) | Source emission |
+|---|---|---:|---:|---|
+| `0aac8f85` | [161484046809](https://github.com/srtdog64/PergyraLang/actions/runs/52212961243/job/161484046809) | 67.93 s / 12,468,284 | 70.30 s / 13,574,820 | Both verified |
+| `9cc6d69f` | [161522803849](https://github.com/srtdog64/PergyraLang/actions/runs/52227333996/job/161522803849) | 101.91 s / 12,471,060 | 102.35 s / 13,537,384 | Both verified |
+
+Both jobs failed later on the separate `DeviceSlot<Int>` definition-projection
+stdout manifest action. The latter job explicitly reports that LLVM source
+did not abort under the required process boundary. Peak RSS is not virtual
+address-space headroom; no successful-run VmPeak is supplied by these logs.
+The `9cc6d69f` raw job log is 40,669 bytes, SHA-256
+`10bfdedf9964ee65acc6404c1bcd7c83bce775aeb4359242e7e5a0354969ceb2`.
+The new head's installed-source job was still running at the
+[16:00 checkpoint](main.md#current-integration-checkpoint-2026-12-28-1600-kst).
+Do not infer a speedup or memory closure from these isolated samples.
+
+The 2,746-program parity sweep in this file remains the historical measured
+corpus, not a current exhaustive run on PR #26. Its counts must not be
+reported as current coverage; a fresh native oracle and matched C/LLVM
+execution corpus are still required. The immutable frozen DRV-2 source
+anchor also needs its own verified current replay.
