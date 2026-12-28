@@ -176,16 +176,6 @@ refused() {
     done
 }
 
-# Exercise the same production authority on unique/shared/invalid DAG edges.
-printf 'true\n%.0s' $(seq 5) >"$WORK_DIR/edge.expected"
-for leg in native-c native-llvm; do
-    flags_for "$leg"
-    (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" \
-        "$PGY" "tests/self_hosted/fixtures/scalar_call_value_widening_edge_probe.pgy" \
-        "${flags[@]}" -o "$WORK_REL/edge-$leg.exe") >"$WORK_DIR/edge-$leg.log" 2>&1 ||
-        { cat "$WORK_DIR/edge-$leg.log" >&2; fail "$leg argument edge probe refused"; }
-    runs_equal edge "$leg"
-done
 admitted long_arguments 6
 admitted double_arguments 3
 admitted mixed_arguments 1

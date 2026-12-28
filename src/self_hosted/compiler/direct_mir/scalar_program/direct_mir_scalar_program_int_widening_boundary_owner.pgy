@@ -1,7 +1,7 @@
 // Value-boundary normalization for exact Int-to-Long and Float-to-Double widening.
 // The original typed operand remains intact; the shared explicit-cast
 // vocabulary and readiness own both backend projections.
-import "direct_mir_scalar_program_call_value_widening_owner.pgy";
+import "direct_mir_scalar_program_expression_mutation_owner.pgy";
 import "direct_mir_scalar_program_numeric_cast_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_call_consumption_owner.pgy";
 
@@ -36,9 +36,20 @@ func DirectMirScalarProgramValueWideningBoundaryAppend(
         (JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_LET_DECL") ||
          JsonObjectFactStringFieldEquals(instruction, "source_type", "AST_ASSIGNMENT"));
     if !(definition || return_operand) { return -1; }
-    return DirectMirScalarProgramScalarWideningCastAppend(kinds, types, lefts, rights,
-        local_rows, params, member_ordinals, literals, callable_rows, runtime_call_abi_ids,
-        root, expected_type);
+    if float_widen {
+        DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+            member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprWidenFloatToDouble(),
+            expected_type, root, -1, -1, -1, -1, "", -1, -1);
+        return ArrayLength(kinds) - 1;
+    }
+    let marker: Int = ArrayLength(kinds);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprTypeNameLong(),
+        CompilerAbiLayoutLongTypeName(), -1, -1, -1, -1, -1, CompilerAbiLayoutLongTypeName(), -1, -1);
+    DirectMirScalarProgramAppendExpressionNode(kinds, types, lefts, rights, local_rows, params,
+        member_ordinals, literals, callable_rows, runtime_call_abi_ids, DirectMirScalarProgramExprCastIntToLong(),
+        CompilerAbiLayoutLongTypeName(), root, marker, -1, -1, -1, "", -1, -1);
+    return marker + 1;
 }
 
 // Complete the existing root/use/call gates before any optional append. The

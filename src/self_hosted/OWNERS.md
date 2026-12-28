@@ -3677,9 +3677,6 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy`
   -- normalized typed expression-DAG arena shared by every program routine,
   including String concat/equality/inequality and routine-qualified calls.
-- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_call_value_widening_owner.pgy` --
-  shared scalar widening cast materialization; only unique call argument value edges
-  joined to canonical parameter or passive record field types grant normalization.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_admission_owner.pgy`
   -- graph/use/LocalRef normalization for literals, logical operators, Int
   arithmetic, String comparison, registry builtins, and zero-or-more-argument
