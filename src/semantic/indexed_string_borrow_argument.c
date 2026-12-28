@@ -1,5 +1,47 @@
 #include "indexed_string_borrow_owner_shared.h"
 
+/* Whether a String whose source no owner names may be an element of `array`.
+ * A field, an Option payload and a collection element hold a copy already,
+ * a declared callee's result is judged at its own call, and a String formal
+ * is its caller's text. What is left passes a value on unchanged:
+ * ToString(String), the default of `??` or of an unwrap, and a local bound
+ * to one of these. */
+static bool
+string_may_name_element(ASTNode *expression, const Symbol *array,
+    SemanticContext *ctx, size_t depth)
+{
+    if (expression == NULL) return false;
+    if (depth == 0) return true;
+    uint32_t storage = collection_storage_source_id(array);
+    if (expression->type == AST_ARRAY_ACCESS) {
+        Symbol *base = identifier_symbol(ast_array_access_array(expression), ctx);
+        return symbol_is_string_array(base) && collection_storage_source_id(base) == storage;
+    }
+    if (expression->type == AST_BINARY)
+        return ast_binary_operator(expression).type == TOKEN_COALESCE
+            && string_may_name_element(ast_binary_right(expression), array, ctx, depth - 1);
+    if (expression->type == AST_CALL) {
+        if (ast_call_semantic_callee_declared_callable(expression)
+            || semantic_indexed_string_independent_result(expression, ctx)) return false;
+        for (size_t i = 0; i < ast_call_arg_count(expression); i++) {
+            ASTNode *argument = ast_call_argument(expression, i);
+            PublishedNode *row = publication_node(ctx->function_param_publications, argument, false);
+            if (row != NULL && row->string_value
+                && string_may_name_element(argument, array, ctx, depth - 1)) return true;
+        }
+        return false;
+    }
+    if (expression->type != AST_IDENTIFIER) return false;
+    Symbol *text = identifier_symbol(expression, ctx);
+    if (text == NULL || text->indexed_string_borrow_source_syntax_id == 0) return false;
+    if (text->indexed_string_borrow_source_syntax_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE)
+        return text->indexed_string_borrow_source_syntax_id == storage;
+    PublishedNode *let = publication_node_by_id(ctx->function_param_publications, text->decl_syntax_id);
+    if (let == NULL || let->node == NULL || let->node->type != AST_LET_DECL) return false;
+    return ast_let_is_mutable(let->node)
+        || string_may_name_element(ast_let_initializer(let->node), array, ctx, depth - 1);
+}
+
 void
 indexed_string_borrow_argument(ASTNode *expression,
     ASTNode *call, ASTNode *callee, size_t ordinal, bool constructor,
@@ -195,11 +237,16 @@ indexed_string_borrow_argument(ASTNode *expression,
              * ArrayPop on the formal frees one, as the loan release in
              * indexed_string_borrow_records.c already assumes. An element read
              * from it that crosses into storage is copied there, as for a
-             * List<String>. A declared callee's own summary governs a named
-             * call. */
-            if (fact == NULL && !named && owner->is_parameter
+             * List<String>. One handed to a declared callee is lent, when the
+             * callee's summary and the loan proof admit it, or copied. */
+            if (fact == NULL && owner->is_parameter
                 && owner->param_mode == PARAM_MODE_MUT_REF
-                && source_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE) {
+                && (source_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE
+                    || string_may_name_element(expression, owner, ctx, 8))) {
+                if (named && semantic_param_publication_pending(ctx)
+                    && semantic_indexed_string_named_call_record_lent(ctx,
+                        expression, call, callee, ordinal, owner->decl_syntax_id))
+                    continue;
                 if (!indexed_string_store_unproven(expression, call, callee,
                         ordinal, constructor, named, refusal_tail_current,
                         NULL, ctx, copy))

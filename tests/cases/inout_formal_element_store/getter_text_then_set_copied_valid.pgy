@@ -1,0 +1,16 @@
+// A getter that returns the element itself hands out a copy: one copy, made by
+// the getter. Prints first 77.
+func First(items: Array<String>) -> String { return items[0]; }
+func Go(inout items: Array<String>) -> Void {
+    let text = First(items);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(text);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

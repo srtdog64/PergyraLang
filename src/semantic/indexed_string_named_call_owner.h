@@ -18,6 +18,12 @@ typedef struct IndexedStringNamedCallStore IndexedStringNamedCallStore;
 bool semantic_indexed_string_named_call_begin(SemanticContext *ctx);
 bool semantic_indexed_string_named_call_record(SemanticContext *ctx,
     ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal);
+/* The String is an element of the Array bound to `lender`, whose elements an
+ * element store or a pop in this routine may free. The call is admitted as
+ * above, or when the callee lends the element on and the loan proof finds
+ * `lender` unchanged while the result lives. */
+bool semantic_indexed_string_named_call_record_lent(SemanticContext *ctx,
+    ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal, uint32_t lender);
 /* A local String is handed to an explicit-own formal.  The sealed backing
  * facts decide before publication whether that local still carries a ref
  * formal's storage and therefore needs a compiler-inserted Clone. */

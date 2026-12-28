@@ -1,0 +1,19 @@
+// The same through an Option of the record. Prints first 77.
+struct Row { name: String }
+func First(items: Array<String>) -> Option<Row> { return Some(Row(items[0])); }
+func Go(inout items: Array<String>) -> Void {
+    let found = First(items);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    match found {
+        case Some(row): Log(row.name);
+        case None: Log("none");
+    }
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

@@ -209,6 +209,20 @@ bool semantic_param_publication_checked_array_store(const SemanticContext *ctx,
     return ast_call_arg_count(call) == row->argument_count;
 }
 
+bool semantic_param_publication_checked_string_element_release(
+    const SemanticContext *ctx, const ASTNode *call)
+{
+    PublishedNode *row = publication_result_current(ctx, call);
+    if (row == NULL || !row->stdlib || !row->kind_present ||
+        row->builtin != BUILTIN_NOT_BUILTIN || row->declaration != 0 || row->value_binding != 0 ||
+        row->target_binding != 0 || row->target_shape != AST_IDENTIFIER || row->target_name == NULL ||
+        row->argument_count == 0 || ast_call_arg_count(call) != row->argument_count ||
+        !type_is_constructed_named(row->arguments[0].type, "Array") ||
+        !type_equals(type_get_constructed_arg(row->arguments[0].type, 0), TYPE_STRING)) return false;
+    return (strcmp(row->target_name, "ArraySetOwnedString") == 0 && row->argument_count == 3) ||
+        (strcmp(row->target_name, "ArrayPop") == 0 && row->argument_count == 1);
+}
+
 bool publication_record_private_physical_array_mutation(SemanticContext *ctx,
     ASTNode *call, PublishedNode *row)
 {

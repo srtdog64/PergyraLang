@@ -1,0 +1,11 @@
+// The same with an ArrayPop. Prints second 77.
+struct Row { name: String }
+func Wrap(text: String) -> Row { return Row(text); }
+func Main() -> Void {
+    var items: Array<String> = [Concat("fi", "rst"), Concat("se", "cond")];
+    let row = Wrap(items[1]);
+    ArrayPop(items);
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}

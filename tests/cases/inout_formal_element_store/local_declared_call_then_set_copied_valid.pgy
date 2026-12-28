@@ -1,0 +1,12 @@
+// A declared function keeps an element of a local Array in its result, and a
+// later ArraySet frees that element. Prints first 77.
+struct Row { name: String }
+func Wrap(text: String) -> Row { return Row(text); }
+func Main() -> Void {
+    var items: Array<String> = [Concat("fi", "rst"), Concat("se", "cond")];
+    let row = Wrap(items[0]);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}

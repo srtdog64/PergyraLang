@@ -227,6 +227,10 @@ bool function_param_flow_loan_owner_unchanged(FunctionParamFlowSummaryStore *sto
                         kind == (uint32_t)BUILTIN_ARRAY_PUSH_OWNED_STRING) &&
                     !(own_descriptor && argument_node->type == AST_IDENTIFIER))
                     return false;
+                /* These end the life of an element, which every binding that
+                 * holds the Array shares, so `own_descriptor` excuses none. */
+                if (p == 0 && semantic_param_publication_checked_string_element_release(store->ctx, node))
+                    return false;
                 if (p == 0 && semantic_param_publication_checked_slot_write(store->ctx, node))
                     return false;
                 continue;

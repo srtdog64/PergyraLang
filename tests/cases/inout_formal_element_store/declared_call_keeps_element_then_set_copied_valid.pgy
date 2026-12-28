@@ -1,0 +1,17 @@
+// A declared function keeps its String argument in the record it returns, and
+// the argument is an element of an inout formal. Prints first 77.
+struct Row { name: String }
+func Wrap(text: String) -> Row { return Row(text); }
+func Go(inout items: Array<String>) -> Void {
+    let row = Wrap(items[0]);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

@@ -8,7 +8,10 @@
 # read freed memory on C and LLVM and printed the filler String allocated
 # after the free (docs/truth/evidence/2026-12-08_selfhost_list_string_loans.md).
 # Each now keeps a copy, so it must compile and print the String it kept.
-# The last fixture releases nothing and is admitted as before.
+# struct_literal_field_no_release releases nothing and is admitted as before.
+# In the later programs a declared function or an unknown String source carries
+# the element into the stored value
+# (docs/truth/decisions/2026-12-29_element_given_to_a_call_is_copied.md).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,6 +36,15 @@ POSITIVES=(
     "let_then_struct_literal_then_set_copied_valid|first 77"
     "pushed_into_local_then_set_copied_valid|first 77"
     "struct_literal_field_no_release_valid|first 2"
+    "declared_call_keeps_element_then_set_copied_valid|first 77"
+    "declared_call_fills_record_then_set_copied_valid|first 77"
+    "returned_argument_stored_then_set_copied_valid|first 77"
+    "to_string_stored_then_set_copied_valid|first 77"
+    "getter_record_then_set_copied_valid|first 77"
+    "getter_option_record_then_set_copied_valid|first 77"
+    "getter_text_then_set_copied_valid|first 77"
+    "local_declared_call_then_set_copied_valid|first 77"
+    "local_declared_call_then_pop_copied_valid|second 77"
 )
 
 for backend in $BACKENDS; do

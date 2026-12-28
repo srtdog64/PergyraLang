@@ -1,0 +1,18 @@
+// A declared function stores its String argument in an inout record.
+// Prints first 77.
+struct Row { name: String }
+func Fill(inout row: Row, text: String) -> Void { row = Row(text); }
+func Go(inout items: Array<String>) -> Void {
+    var row = Row(Concat("a", "b"));
+    Fill(row, items[0]);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

@@ -606,6 +606,10 @@ bool semantic_param_publication_array_parameter_value_current(
  * holds the argument at *value_ordinal afterwards. */
 bool semantic_param_publication_checked_array_store(const SemanticContext *ctx,
     const ASTNode *call, size_t *value_ordinal);
+/* A current ArraySetOwnedString, which frees the String it replaces, or an
+ * ArrayPop of an Array<String>, whose removed String the result owns. */
+bool semantic_param_publication_checked_string_element_release(
+    const SemanticContext *ctx, const ASTNode *call);
 ASTNode *semantic_param_publication_callee(const SemanticContext *ctx,
     const ASTNode *call, size_t ordinal);
 bool semantic_param_publication_formal_for_actual(const SemanticContext *ctx,

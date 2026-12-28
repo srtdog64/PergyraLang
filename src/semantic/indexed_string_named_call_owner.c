@@ -30,6 +30,7 @@ typedef struct {
     ASTNode *expression, *call, *callee, *routine;
     uint32_t expression_id, call_id, callee_id, routine_id;
     size_t ordinal;
+    uint32_t lender;
     bool nonretention_obligation;
     bool local_own_candidate;
 } NamedCallReceipt;
@@ -56,7 +57,7 @@ void semantic_indexed_string_named_call_destroy(IndexedStringNamedCallStore *sto
 
 static bool named_call_record(SemanticContext *ctx,
     ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal,
-    bool nonretention_obligation, bool local_own_candidate)
+    uint32_t lender, bool nonretention_obligation, bool local_own_candidate)
 {
     IndexedStringNamedCallStore *store = ctx != NULL ? ctx->indexed_string_named_calls : NULL;
     if (store == NULL || expression == NULL || call == NULL || call->type != AST_CALL ||
@@ -70,6 +71,10 @@ static bool named_call_record(SemanticContext *ctx,
         if (row->expression != expression || row->callee != callee ||
             row->routine != ctx->current_function_decl)
             return false;
+        /* A plain obligation proves no lender, and one receipt names one. */
+        if (row->nonretention_obligation && nonretention_obligation && row->lender != lender)
+            row->lender = 0;
+        else if (nonretention_obligation) row->lender = lender;
         row->nonretention_obligation |= nonretention_obligation;
         row->local_own_candidate |= local_own_candidate;
         return true;
@@ -84,20 +89,26 @@ static bool named_call_record(SemanticContext *ctx,
     store->rows[store->count++] = (NamedCallReceipt){expression, call, callee,
         ctx->current_function_decl, ast_node_stable_id(expression), ast_node_stable_id(call),
         ast_node_stable_id(callee), ast_node_stable_id(ctx->current_function_decl),
-        ordinal, nonretention_obligation, local_own_candidate};
+        ordinal, lender, nonretention_obligation, local_own_candidate};
     return true;
 }
 
 bool semantic_indexed_string_named_call_record(SemanticContext *ctx,
     ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal)
 {
-    return named_call_record(ctx, expression, call, callee, ordinal, true, false);
+    return named_call_record(ctx, expression, call, callee, ordinal, 0, true, false);
+}
+
+bool semantic_indexed_string_named_call_record_lent(SemanticContext *ctx,
+    ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal, uint32_t lender)
+{
+    return lender != 0 && named_call_record(ctx, expression, call, callee, ordinal, lender, true, false);
 }
 
 bool semantic_indexed_string_named_local_own_call_record(SemanticContext *ctx,
     ASTNode *expression, ASTNode *call, ASTNode *callee, size_t ordinal)
 {
-    return named_call_record(ctx, expression, call, callee, ordinal, false, true);
+    return named_call_record(ctx, expression, call, callee, ordinal, 0, false, true);
 }
 
 /* The callee's final summary for `formal` shows at most `allowed` effects.
@@ -191,7 +202,9 @@ static bool receipt_current(const NamedCallReceipt *row)
 static bool receipt_admitted(SemanticContext *ctx, const NamedCallReceipt *row)
 {
     return receipt_current(row) &&
-        semantic_indexed_string_named_call_reads_only(ctx, row->call, row->callee, row->ordinal);
+        (semantic_indexed_string_named_call_reads_only(ctx, row->call, row->callee, row->ordinal) ||
+            (row->lender != 0 && semantic_indexed_string_named_call_lends(ctx, row->routine,
+                row->call, row->callee, row->ordinal, row->lender)));
 }
 
 bool semantic_indexed_string_named_call_prepare(SemanticContext *ctx)

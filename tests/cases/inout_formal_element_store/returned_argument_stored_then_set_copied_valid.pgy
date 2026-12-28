@@ -1,0 +1,17 @@
+// A call that hands its argument back is stored in a record: the source of the
+// text is unknown, and it may name an element. Prints first 77.
+struct Row { name: String }
+func Pass(text: String) -> String { return text; }
+func Go(inout items: Array<String>) -> Void {
+    let row = Row(Pass(items[0]));
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

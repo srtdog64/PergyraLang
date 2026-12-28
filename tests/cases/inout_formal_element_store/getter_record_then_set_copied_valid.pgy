@@ -1,0 +1,17 @@
+// A getter returns a record that names an element of the Array it is given.
+// Prints first 77.
+struct Row { name: String }
+func First(items: Array<String>) -> Row { return Row(items[0]); }
+func Go(inout items: Array<String>) -> Void {
+    let row = First(items);
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}

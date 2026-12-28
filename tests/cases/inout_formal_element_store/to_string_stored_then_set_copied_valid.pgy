@@ -1,0 +1,15 @@
+// ToString of a String is that String. Prints first 77.
+struct Row { name: String }
+func Go(inout items: Array<String>) -> Void {
+    let row = Row(ToString(items[0]));
+    ArraySet(items, 0, Concat("z", "z"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fi", "rst"));
+    ArrayPush(items, Concat("se", "cond"));
+    Go(items);
+}
