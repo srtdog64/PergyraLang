@@ -2,14 +2,13 @@
 // rule 3): which copy sites the plan landed a Clone at are fresh values for
 // the exclusive-value analysis that runs again, and the landing list that
 // analysis starts from. The plan and the fixed point stay with their owners.
+import "ast_collection_exclusive_argument_copy_owner.pgy";
 import "ast_collection_exclusive_compiler_clone_owner.pgy";
 import "ast_collection_exclusive_value_field_read_owner.pgy";
 
-// Adds to `landed` each copy site the first analysis could not follow (its
-// holder leaves the tracked definitions) that the plan landed a Clone at,
-// when Clone copies the copied place whole; a site Clone copies only by value
-// stays a shared copy. A followed site keeps the single analysis that already
-// admits its landing. Returns whether `landed` grew.
+// Adds to `landed` each copy site the plan landed a Clone at, when Clone
+// copies the copied place whole; a site Clone copies only by value stays a
+// shared copy. Returns whether `landed` grew.
 func SemanticAstCollectionExclusiveLandCopySites(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
@@ -27,9 +26,9 @@ func SemanticAstCollectionExclusiveLandCopySites(
         let syntax_row: String = Concat("copy_site_syntax:", key);
         if !MapHas(copies, node_row) || !MapHas(copies, function_row) || !MapHas(copies, syntax_row) { continue; }
         let node: Int = MapGet(copies, node_row);
-        if !MapHas(copies, Concat("unfollowed_site:", ToString(node))) ||
-            !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, node) ||
-            SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) { continue; }
+        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, node) ||
+            SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) ||
+            SemanticAstCollectionExclusiveWritesBackArgument(signatures, surfaces, node) { continue; }
         let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
             artifact, signatures, locals, inferred_types, surfaces, MapGet(copies, function_row),
             MapGet(copies, syntax_row), node);

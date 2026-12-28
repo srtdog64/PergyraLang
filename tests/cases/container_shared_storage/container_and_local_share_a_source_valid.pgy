@@ -1,0 +1,32 @@
+// A map and a local both take their value from one Array: a change through
+// the local stays there, before and after the map is read.
+func AfterWrite() -> Int
+{
+    let xs: Array<Int> = [1];
+    var m: HashMap<String, Array<Int>> = MapNew();
+    MapSet(m, "a", xs);
+    var e: Array<Int> = xs;
+    e[0] = 9;
+    let z: Array<Int> = MapGet(m, "a");
+    return z[0] * 10 + e[0];
+}
+
+func AfterGrowth() -> Int
+{
+    let xs: Array<Int> = [2];
+    var m: HashMap<String, Array<Int>> = MapNew();
+    MapSet(m, "a", xs);
+    var e: Array<Int> = xs;
+    let z: Array<Int> = MapGet(m, "a");
+    ArrayPush(e, 5);
+    ArrayPush(e, 5);
+    ArrayPush(e, 5);
+    ArrayPush(e, 5);
+    return z[0] * 10 + ArrayLength(e);
+}
+
+func Main() -> Void
+{
+    Log(AfterWrite());
+    Log(AfterGrowth());
+}

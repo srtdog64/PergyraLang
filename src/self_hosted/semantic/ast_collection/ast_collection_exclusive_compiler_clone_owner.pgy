@@ -59,11 +59,11 @@ func SemanticAstCollectionCloneCopiesWhole(
     return true;
 }
 
-// The types a compiler Clone lands on. A map keeps the refusal it has.
+// The types a compiler Clone lands on.
 func SemanticAstCollectionExclusiveCloneCopiesWhole(
     ref constructors: SemanticAstNominalConstructorFacts, type_name: String, depth: Int
 ) -> Bool {
-    return SemanticAstCollectionCloneCopiesWhole(constructors, type_name, false, depth);
+    return SemanticAstCollectionCloneCopiesWhole(constructors, type_name, true, depth);
 }
 
 func SemanticAstCollectionExclusiveCompilerCloneCount(

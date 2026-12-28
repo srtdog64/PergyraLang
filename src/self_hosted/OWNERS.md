@@ -982,6 +982,31 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- the Clones a write needs: copies of the written storage that a later
   read still sees, selected before a statement or an in-place call changes
   it. A copy whose holder nothing follows refuses the write.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_held_path_owner.pgy`
+  -- the path of a storage inside the value that holds it: constructor field
+  rows, through Array elements and Options, and when one path covers or
+  excludes another.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_container_value_owner.pgy`
+  -- the calls that put a value into a map, a List, a Queue or a Result and
+  read one out again, and the type of what such a read hands out. A read is a
+  copy site of the container.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_holding_fact_owner.pgy`
+  -- where each value of a routine goes: one row per place read into another
+  place, moved or copied, with the paths on both sides, and one per
+  assignment that replaces a place.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_one_holder_owner.pgy`
+  -- the Clones that keep one storage in one place. Two parts of a value, two
+  elements of a container, and an `inout` place and the result a routine
+  leaves never name the same storage. It follows the holding rows.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_given_value_copy_owner.pgy`
+  -- the Clone of a part taken out of a value that a call takes by value and
+  grows or writes, while the part is still read.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_argument_copy_owner.pgy`
+  -- the Clones of call arguments: a place that a later argument of the same
+  expression changes, and a value read out of a container that stays in use.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_member_store_fact_owner.pgy`
+  -- what a binding holds through a store into one of its parts, so a result
+  that carries a formal's storage is not taken for a fresh value.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_value_consumption_owner.pgy`
   -- last-use proof for a consumed place: no later statement that runs after
   the use reads overlapping storage. The destination family and the fields

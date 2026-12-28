@@ -249,7 +249,7 @@ func SemanticAstCollectionExclusivePlaceConsumed(
     // hold a later value of the place.
     let all_aliases: SemanticAstCollectionAggregateSinkAliases = SemanticAstCollectionAggregateSinkAliasesForFunction(
         artifact, signatures, locals, inferred_types, surfaces, assignments, function_id, place.key, unrestored,
-        syntax_id);
+        copies, syntax_id);
     if ArrayLength(all_aliases.keys) == 0 { return false; }
     let destination_opt: Option<Int> = SemanticAstCollectionExclusiveDefinitionDestination(
         artifact, signatures, locals, inferred_types, surfaces, assignments, function_id, syntax_id, node);
@@ -267,7 +267,7 @@ func SemanticAstCollectionExclusivePlaceConsumed(
     var family: SemanticAstCollectionAggregateSinkAliases = excluded;
     if moves {
         family = SemanticAstCollectionAggregateSinkAliasesForFunction(
-            artifact, signatures, locals, inferred_types, surfaces, assignments, function_id, destination, place, -1);
+            artifact, signatures, locals, inferred_types, surfaces, assignments, function_id, destination, place, copies, -1);
     }
     if moves && destination != place.key {
         // The place itself stays a reader: a flow-blind alias edge can put

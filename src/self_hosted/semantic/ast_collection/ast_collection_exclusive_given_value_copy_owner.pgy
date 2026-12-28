@@ -1,0 +1,178 @@
+// Compiler Clones for a part taken out of a value that a later call changes
+// (docs/semantics/27_ownership_clean.md section 2.1). A call given the value
+// by value keeps no place for the caller, but the storage it grows or writes
+// is the one the part still names:
+//
+//     let part: Rows = whole.rows;    // takes a Clone
+//     let next: Bag = Grown(whole);   // Grown pushes into its argument
+//     Log(part.names[0]);
+//
+// The part is copied where it is taken out: the call then changes storage
+// only `whole` names, and a whole value that Clone cannot copy still passes.
+import "ast_collection_exclusive_member_store_fact_owner.pgy";
+import "ast_collection_exclusive_one_holder_owner.pgy";
+
+// Whether the callee changes storage at `path` of the value given to the
+// formal `formal_id`. `given` is the place given, so only a path that starts
+// there names a field of the formal.
+func SemanticAstCollectionExclusiveGivenPartChanges(
+    ref constructors: SemanticAstNominalConstructorFacts, ref mutating: HashMap<String, Int>,
+    formal_id: Int, formal_type: String, given: String, path: String
+) -> Bool {
+    let formal_key: String = ToString(formal_id);
+    if MapHas(mutating, Concat("w:", formal_key)) { return true; }
+    if !MapHas(mutating, formal_key) { return false; }
+    let grown_key: String = Concat("g:", Concat(formal_key, ":"));
+    let field: String = SemanticAstCollectionExclusiveHeldField(constructors, path);
+    if given != "" || field == "" || MapHas(mutating, Concat(grown_key, "*")) ||
+        MapHas(mutating, Concat(grown_key, field)) { return true; }
+    // Without a grown field on record, every field may be the one.
+    let fields: Array<String> = SemanticAstCollectionExclusiveTypeFields(constructors, formal_type);
+    var index: Int = 0;
+    while index < ArrayLength(fields) {
+        if MapHas(mutating, Concat(grown_key, fields[index])) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+
+// Whether the part the row `part` takes out of a value still names the storage
+// a call at `syntax_id` is given: the row ran before the call, in straight
+// line or in an earlier pass of a loop, and its holder kept what it got.
+func SemanticAstCollectionExclusiveHeldBefore(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings, part: Int, syntax_id: Int
+) -> Bool {
+    let root: Int = holdings.roots[part];
+    let taken: Int = holdings.syntax_ids[part];
+    let function_key: String = ToString(holdings.function_ids[part]);
+    if !SemanticAstCollectionExclusiveHeldSame(
+            artifact, holdings, function_key, root, holdings.root_paths[part], taken, false, syntax_id, false) {
+        return false;
+    }
+    var earlier: Int = taken;
+    if syntax_id < taken { earlier = syntax_id; }
+    let leaves: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, earlier);
+    var scope: Int = 0;
+    if IsSome(leaves) { scope = UnwrapOption(leaves); }
+    if SemanticAstCollectionExclusiveHeldApart(artifact, root, taken, syntax_id, scope) { return false; }
+    if taken > syntax_id { return SemanticAstCollectionExclusiveLoopCarries(artifact, root, taken, syntax_id); }
+    return !SemanticAstCollectionExclusiveHeldReplaced(artifact, holdings, function_key, holdings.holders[part],
+        holdings.paths[part], taken, syntax_id, false);
+}
+
+// Whether a statement that runs from `syntax_id` on reads the storage the row
+// `start` puts into its holder, through that holder or a binding it went to.
+// A row after the call reaches it in the next pass of a loop, so only a
+// binding declared outside that loop still holds the part there. The value
+// itself is no other holder. A deferred statement leaves the routine without
+// an order (first row -1): each holder then counts as read.
+func SemanticAstCollectionExclusiveHeldReadAfter(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref values: SemanticAstCollectionExclusiveValueFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, ref field_rows: Array<Int>, start: Int, syntax_id: Int
+) -> Bool {
+    let function_id: Int = holdings.function_ids[start];
+    let function_key: String = ToString(function_id);
+    let no_uses: Array<Int> = [];
+    // Nothing past the block that leaves the routine runs after the call.
+    let leaves: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, syntax_id);
+    var scope: Int = 0;
+    if IsSome(leaves) { scope = UnwrapOption(leaves); }
+    let first: Int = MapGet(values.surface_starts, function_key);
+    var bindings: Array<Int> = [holdings.holders[start]];
+    var paths: Array<String> = [Concat("", holdings.paths[start])];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let path: String = Concat("", paths[next]);
+        next = next + 1;
+        if binding == function_id || binding == holdings.roots[start] { continue; }
+        let holds: Bool = holdings.syntax_ids[start] < syntax_id || SemanticAstCollectionExclusiveLoopCarries(
+            artifact, binding, holdings.syntax_ids[start], syntax_id);
+        if holds && (first < 0 ||
+            !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals, inferred_types, surfaces,
+                first, MapGet(values.surface_ends, function_key), function_id,
+                syntax_id, IsSome(leaves), scope, no_uses, false, binding)) { return true; }
+        var row: Int = MapGet(holdings.last_rows, function_key);
+        while row >= 0 {
+            if holdings.roots[row] == binding &&
+                !SemanticAstCollectionExclusiveHeldDiffer(holdings.root_paths[row], path) {
+                let reached: String = SemanticAstCollectionExclusiveHeldMoved(
+                    field_rows, path, holdings.root_paths[row], holdings.paths[row]);
+                var known: Int = 0;
+                while known < ArrayLength(bindings) && (bindings[known] != holdings.holders[row] ||
+                        !SemanticAstCollectionExclusiveHeldCovers(paths[known], reached)) { known = known + 1; }
+                if known == ArrayLength(bindings) {
+                    ArrayPush(bindings, holdings.holders[row]);
+                    ArrayPush(paths, reached);
+                }
+            }
+            row = holdings.previous[row];
+        }
+    }
+    return false;
+}
+
+// Selects the Clones and lands them for the next analysis. A part that Clone
+// cannot copy whole stays as it is: the argument itself may still take one.
+func SemanticAstCollectionExclusiveSelectGivenValueCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref mutating: HashMap<String, Int>, ref values: SemanticAstCollectionExclusiveValueFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Void {
+    let field_rows: Array<Int> = SemanticAstCollectionExclusiveHeldFieldRows(constructors);
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        let at: Int = slot;
+        slot = slot + 1;
+        if !surfaces.expression_graph.has_roots[at] { continue; }
+        let function_id: Int = surfaces.function_node_ids[at / 3];
+        let syntax_id: Int = surfaces.node_ids[at / 3];
+        let function_key: String = ToString(function_id);
+        let root: Int = surfaces.expression_graph.roots[at];
+        let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+        if !IsSome(start) || !MapHas(holdings.last_rows, function_key) ||
+            !MapHas(values.surface_starts, function_key) || !MapHas(values.surface_ends, function_key) { continue; }
+        var node: Int = UnwrapOption(start);
+        while node <= root {
+            let argument: Int = node;
+            node = node + 1;
+            if surfaces.expression_graph.arena.topology.node_kinds[argument] != AstExpressionNodeCallArgument() { continue; }
+            let edge: SemanticCallArgumentEdgeView =
+                SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, argument);
+            if !edge.ok { continue; }
+            let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+            if !formal.ok || (!MapHas(mutating, ToString(formal.syntax_id)) &&
+                    !MapHas(mutating, Concat("w:", ToString(formal.syntax_id)))) { continue; }
+            let formal_row: Int = signatures.param_starts[formal.signature_row] + formal.ordinal;
+            if signatures.param_modes[formal_row] != 0 && signatures.param_modes[formal_row] != 2 { continue; }
+            let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(
+                artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id,
+                edge.argument_node);
+            if place.root <= 0 { continue; }
+            var row: Int = MapGet(holdings.last_rows, function_key);
+            while row >= 0 {
+                let part: Int = row;
+                row = holdings.previous[row];
+                if holdings.roots[part] != place.root || holdings.holders[part] == function_id ||
+                    holdings.holders[part] == place.root || holdings.syntax_ids[part] == syntax_id ||
+                    SemanticAstCollectionExclusiveHeldDiffer(holdings.root_paths[part], place.path) ||
+                    SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, holdings.nodes[part]) ||
+                    !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, holdings.types[part], 0) ||
+                    !SemanticAstCollectionExclusiveGivenPartChanges(constructors, mutating, formal.syntax_id,
+                        signatures.param_types[formal_row], place.path, holdings.root_paths[part]) ||
+                    !SemanticAstCollectionExclusiveHeldBefore(artifact, holdings, part, syntax_id) ||
+                    !SemanticAstCollectionExclusiveHeldReadAfter(artifact, signatures, locals, inferred_types,
+                        surfaces, values, holdings, field_rows, part, syntax_id) { continue; }
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, holdings.nodes[part]);
+                if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, holdings.nodes[part]) {
+                    SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, holdings.nodes[part]);
+                }
+            }
+        }
+    }
+}

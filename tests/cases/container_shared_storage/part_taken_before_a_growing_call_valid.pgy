@@ -1,0 +1,50 @@
+// A part taken out of a value keeps what it was read with when the value is
+// then given to a function that grows or writes that part.
+struct Rows { names: Array<Int>; n: Int; }
+struct Table { rows: Rows; marks: Array<Int>; }
+
+func Grown(t: Table) -> Table
+{
+    ArrayPush(t.rows.names, 5);
+    ArrayPush(t.rows.names, 6);
+    ArrayPush(t.rows.names, 7);
+    ArrayPush(t.rows.names, 8);
+    return t;
+}
+
+func Written(t: Table) -> Table
+{
+    ArraySet(t.rows.names, 0, 9);
+    return t;
+}
+
+func AfterGrowth() -> Int
+{
+    let whole: Table = Table(Rows([1], 1), [2]);
+    let part: Rows = whole.rows;
+    let next: Table = Grown(whole);
+    return part.names[0] * 10 + ArrayLength(next.rows.names);
+}
+
+func AfterWrite() -> Int
+{
+    let whole: Table = Table(Rows([1], 1), [2]);
+    let part: Array<Int> = whole.rows.names;
+    let next: Table = Written(whole);
+    return part[0] * 10 + next.rows.names[0];
+}
+
+func OtherPart() -> Int
+{
+    let whole: Table = Table(Rows([1], 1), [2]);
+    let marks: Array<Int> = whole.marks;
+    let next: Table = Written(whole);
+    return marks[0] * 10 + next.rows.names[0];
+}
+
+func Main() -> Void
+{
+    Log(AfterGrowth());
+    Log(AfterWrite());
+    Log(OtherPart());
+}

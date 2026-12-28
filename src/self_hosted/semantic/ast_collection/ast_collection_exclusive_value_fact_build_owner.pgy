@@ -12,6 +12,7 @@ import "ast_collection_exclusive_copy_site_projection_owner.pgy";
 import "ast_collection_exclusive_whole_carried_field_owner.pgy";
 import "ast_collection_exclusive_value_classification_owner.pgy";
 import "ast_collection_exclusive_handed_storage_owner.pgy";
+import "ast_collection_exclusive_member_store_fact_owner.pgy";
 
 // Locals every definition of which is an empty array literal and that are
 // never the receiver of a growth or an inout argument.
@@ -271,6 +272,8 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
             }
             row = row + 1;
         }
+        if SemanticAstCollectionExclusiveRecordMemberStores(artifact, signatures, constructors, locals,
+                inferred_types, surfaces, handed, copied, facts) { changed = true; }
         row = 0;
         while row < ArrayLength(statements.node_ids) {
             if statements.kind_tags[row] == TypedAstKindValueReturnStmtTag() {

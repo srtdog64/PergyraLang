@@ -1,0 +1,40 @@
+// A record given to a constructor keeps the value it was read with when a
+// later argument of the same call writes or grows a part of it.
+struct Bag { n: Int; xs: Array<Int>; }
+struct Outer { b: Bag; k: Int; }
+
+func SetFirst(inout b: Bag) -> Int
+{
+    b.xs[0] = 7;
+    b.n = 9;
+    return 8;
+}
+
+func AddFour(inout xs: Array<Int>) -> Int
+{
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    return ArrayLength(xs);
+}
+
+func Written() -> Int
+{
+    var b: Bag = Bag(1, [2]);
+    let o: Outer = Outer(b, SetFirst(b));
+    return o.b.xs[0] * 100 + o.b.n * 10 + b.xs[0];
+}
+
+func Grown() -> Int
+{
+    var xs: Array<Int> = [2];
+    let o: Outer = Outer(Bag(1, xs), AddFour(xs));
+    return o.b.xs[0] * 100 + ArrayLength(o.b.xs) * 10 + o.k;
+}
+
+func Main() -> Void
+{
+    Log(Written());
+    Log(Grown());
+}

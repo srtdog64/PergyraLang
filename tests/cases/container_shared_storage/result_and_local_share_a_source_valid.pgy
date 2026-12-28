@@ -1,0 +1,16 @@
+// The value inside a Result is its own: a change through a local that took
+// the same Array does not reach it.
+func AfterWrite() -> Int
+{
+    let xs: Array<Int> = [1];
+    let r: Result<Array<Int>, String> = Ok(xs);
+    var e: Array<Int> = xs;
+    e[0] = 9;
+    let z: Array<Int> = Unwrap(r);
+    return z[0] * 10 + e[0];
+}
+
+func Main() -> Void
+{
+    Log(AfterWrite());
+}

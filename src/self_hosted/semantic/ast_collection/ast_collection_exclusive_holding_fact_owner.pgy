@@ -1,0 +1,334 @@
+// Where each value of a routine goes: one row per place that a statement
+// reads and puts into another place, moved or copied, and one per assignment
+// that replaces a place. The copy sites beside the classification leave out a
+// value moved at its last use; the rule that one storage has one holder
+// (ast_collection_exclusive_one_holder_owner.pgy) follows it too.
+import "ast_collection_exclusive_held_path_owner.pgy";
+
+// Paths are those of ast_collection_exclusive_held_path_owner.pgy.
+// `nodes` is where a Clone of the value lands and `types` the type it copies.
+// A returned value is held by the routine itself. `element` marks a value
+// that joins a container as an element: 1 for an Array, 2 for a map, a List, a
+// Queue or a Result, whose reads the copy sites do not follow. Rows and
+// replacements of one routine are linked by `previous`.
+struct SemanticAstCollectionExclusiveHoldings {
+    function_ids: Array<Int>;
+    syntax_ids: Array<Int>;
+    nodes: Array<Int>;
+    types: Array<String>;
+    roots: Array<Int>;
+    root_paths: Array<String>;
+    holders: Array<Int>;
+    paths: Array<String>;
+    element: Array<Int>;
+    previous: Array<Int>;
+    last_rows: HashMap<String, Int>;
+    replaced_at: Array<Int>;
+    replaced_roots: Array<Int>;
+    replaced_paths: Array<String>;
+    replaced_previous: Array<Int>;
+    last_replaced: HashMap<String, Int>;
+}
+
+func SemanticAstCollectionExclusiveNoHoldings() -> SemanticAstCollectionExclusiveHoldings {
+    let last_rows: HashMap<String, Int> = MapNew();
+    let last_replaced: HashMap<String, Int> = MapNew();
+    return SemanticAstCollectionExclusiveHoldings(
+        [], [], [], [], [], [], [], [], [], [], last_rows, [], [], [], [], last_replaced);
+}
+
+func SemanticAstCollectionExclusiveAddReplacement(
+    inout holdings: SemanticAstCollectionExclusiveHoldings, function_id: Int, syntax_id: Int, root: Int,
+    path: String
+) -> Void {
+    let key: String = ToString(function_id);
+    var before: Int = -1;
+    if MapHas(holdings.last_replaced, key) { before = MapGet(holdings.last_replaced, key); }
+    MapSet(holdings.last_replaced, key, ArrayLength(holdings.replaced_at));
+    ArrayPush(holdings.replaced_at, syntax_id);
+    ArrayPush(holdings.replaced_roots, root);
+    ArrayPush(holdings.replaced_paths, path);
+    ArrayPush(holdings.replaced_previous, before);
+}
+
+func SemanticAstCollectionExclusiveAddHolding(
+    inout holdings: SemanticAstCollectionExclusiveHoldings, function_id: Int, syntax_id: Int, node: Int,
+    type_name: String, root: Int, root_path: String, holder: Int, path: String, element: Int
+) -> Void {
+    let key: String = ToString(function_id);
+    var before: Int = -1;
+    if MapHas(holdings.last_rows, key) { before = MapGet(holdings.last_rows, key); }
+    MapSet(holdings.last_rows, key, ArrayLength(holdings.nodes));
+    ArrayPush(holdings.function_ids, function_id);
+    ArrayPush(holdings.syntax_ids, syntax_id);
+    ArrayPush(holdings.nodes, node);
+    ArrayPush(holdings.types, type_name);
+    ArrayPush(holdings.roots, root);
+    ArrayPush(holdings.root_paths, root_path);
+    ArrayPush(holdings.holders, holder);
+    ArrayPush(holdings.paths, path);
+    ArrayPush(holdings.element, element);
+    ArrayPush(holdings.previous, before);
+}
+
+// Adds a row for each place whose storage the value at `node` takes over:
+// through Array literals, Some, Ok, Err, UnwrapOption, constructors, a value
+// read out of a map, a List or a Result, and the arguments a routine carries
+// into its result.
+func SemanticAstCollectionExclusiveAddHeldValue(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref copies: HashMap<String, Int>, ref carrying: HashMap<String, Int>, ref paths: Array<String>,
+    ref empty_locals: HashMap<String, Int>, function_id: Int, syntax_id: Int, value: Int, holder: Int,
+    into: String, in_element: Int,
+    inout holdings: SemanticAstCollectionExclusiveHoldings
+) -> Void {
+    var pending: Array<Int> = [value];
+    var landings: Array<String> = [into];
+    var elements: Array<Int> = [in_element];
+    // The member name a pending call's result is read at, -1 for the whole result.
+    var taken: Array<Int> = [-1];
+    var next: Int = 0;
+    while next < ArrayLength(pending) {
+        let node: Int = pending[next];
+        let path: String = Concat("", landings[next]);
+        let element: Int = elements[next];
+        let result_field: String = SemanticAstCollectionExclusiveMemberText(surfaces, taken[next]);
+        next = next + 1;
+        if MapHas(copies, Concat("landed:", ToString(node))) { continue; }
+        let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, node);
+        if literal.ok {
+            var item: Int = 0;
+            while item < ArrayLength(literal.element_nodes) {
+                ArrayPush(pending, literal.element_nodes[item]);
+                ArrayPush(landings, path);
+                ArrayPush(elements, 1);
+                ArrayPush(taken, -1);
+                item = item + 1;
+            }
+            continue;
+        }
+        let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
+        if !call.ok {
+            let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(
+                artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id, node);
+            if place.root > 0 {
+                // A local that only ever holds an empty literal names no buffer.
+                if MapHas(empty_locals, ToString(place.root)) { continue; }
+                let type_name: String = SemanticAstCollectionExclusiveElementPathType(artifact, signatures,
+                    constructors, locals, inferred_types, surfaces, function_id, syntax_id, node, 0);
+                if SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, type_name, 0) {
+                    SemanticAstCollectionExclusiveAddHolding(holdings, function_id, syntax_id, node, type_name,
+                        place.root, place.path, holder, path, element);
+                }
+                continue;
+            }
+            // A member of a call's result: the first name past the call.
+            var receiver: Int = node;
+            var field: Int = -1;
+            var member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, receiver);
+            while member.ok {
+                field = member.member_node;
+                receiver = member.receiver_node;
+                member = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, receiver);
+            }
+            if receiver != node && SemanticAstCollectionExclusiveMemberText(surfaces, field) != "" &&
+                SemanticCallSpineViewFromGraph(surfaces.expression_graph, receiver).ok {
+                ArrayPush(pending, receiver);
+                ArrayPush(landings, path);
+                ArrayPush(elements, element);
+                ArrayPush(taken, field);
+            }
+            continue;
+        }
+        if SemanticAstCollectionExclusiveReadsContainer(surfaces, call.call_node) {
+            let contained: String = SemanticAstCollectionExclusiveContainerReadType(artifact, signatures, constructors,
+                locals, inferred_types, surfaces, function_id, syntax_id, node);
+            let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(artifact,
+                signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id, call.argument_nodes[0]);
+            if place.root > 0 && SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, contained, 0) {
+                SemanticAstCollectionExclusiveAddHolding(holdings, function_id, syntax_id, node,
+                    contained, place.root, place.path, holder, path, 1);
+            }
+            continue;
+        }
+        let wraps: Bool = SemanticAstCollectionExclusiveWrapsValue(surfaces, call.call_node);
+        let in_result: Bool = wraps && SemanticAstCollectionExclusiveWrapsResult(surfaces, call.call_node);
+        let constructor: Option<Int> = SemanticExpressionGraphNominalConstructorRow(
+            constructors, surfaces.expression_graph, call.call_node);
+        var ordinal: Int = 0;
+        while ordinal < ArrayLength(call.argument_nodes) {
+            let argument: Int = call.argument_nodes[ordinal];
+            if wraps {
+                ArrayPush(pending, argument);
+                ArrayPush(landings, path);
+                if in_result { ArrayPush(elements, 2); } else { ArrayPush(elements, element); }
+                ArrayPush(taken, -1);
+            } else if IsSome(constructor) {
+                var landing: String = Concat("", path);
+                var reached: Bool = true;
+                if constructors.param_counts[UnwrapOption(constructor)] == ArrayLength(call.argument_nodes) {
+                    let field: Int = constructors.param_starts[UnwrapOption(constructor)] + ordinal;
+                    if result_field == "" { landing = SemanticAstCollectionExclusiveHeldInto(path, field); }
+                    else { reached = constructors.field_names[field] == result_field; }
+                }
+                if reached {
+                    ArrayPush(pending, argument);
+                    ArrayPush(landings, landing);
+                    ArrayPush(elements, element);
+                    ArrayPush(taken, -1);
+                }
+            } else {
+                let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                    signatures, surfaces.expression_graph, call.call_node, ordinal);
+                if formal.ok && MapHas(carrying, ToString(formal.syntax_id)) {
+                    let formal_key: String = ToString(formal.syntax_id);
+                    let carried: Int = SemanticAstCollectionExclusiveCopyCount(carrying, Concat("cn:", formal_key));
+                    let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(artifact,
+                        signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id, argument);
+                    if carried == 0 {
+                        ArrayPush(pending, argument);
+                        ArrayPush(landings, path);
+                        ArrayPush(elements, element);
+                        ArrayPush(taken, -1);
+                    }
+                    var path_row: Int = 0;
+                    while path_row < carried {
+                        let carried_path: Int = MapGet(carrying, Concat("ci:", Concat(formal_key,
+                            Concat(":", ToString(path_row)))));
+                        path_row = path_row + 1;
+                        let result_name: String = Concat("", paths[2 * carried_path]);
+                        let source_name: String = Concat("", paths[2 * carried_path + 1]);
+                        var landing: String = Concat("", path);
+                        if result_field == "" {
+                            let field: Int = SemanticAstCollectionExclusiveHeldPart(
+                                constructors, signatures.return_types[formal.signature_row], result_name);
+                            if field >= 0 { landing = SemanticAstCollectionExclusiveHeldInto(path, field); }
+                        } else if result_name != "" && result_name != result_field { continue; }
+                        let source: Int = SemanticAstCollectionExclusiveHeldPart(constructors, signatures.param_types[
+                            signatures.param_starts[formal.signature_row] + formal.ordinal], source_name);
+                        if place.root > 0 && source >= 0 {
+                            // One field of the argument lands: the landing still clones the argument.
+                            let type_name: String = SemanticAstCollectionExclusiveElementPathType(artifact, signatures,
+                                constructors, locals, inferred_types, surfaces, function_id, syntax_id, argument, 0);
+                            SemanticAstCollectionExclusiveAddHolding(holdings, function_id, syntax_id, argument,
+                                type_name, place.root, SemanticAstCollectionExclusiveHeldInto(place.path, source),
+                                holder, landing, element);
+                        } else {
+                            ArrayPush(pending, argument);
+                            ArrayPush(landings, landing);
+                            ArrayPush(elements, element);
+                            ArrayPush(taken, -1);
+                        }
+                    }
+                }
+            }
+            ordinal = ordinal + 1;
+        }
+    }
+}
+
+// The text of a member name, "" for -1.
+func SemanticAstCollectionExclusiveMemberText(ref surfaces: SemanticAstExpressionSurfaceFacts, node: Int) -> String {
+    if node < 0 { return ""; }
+    let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, node);
+    if !IsSome(name) { return ""; }
+    return Concat("", UnwrapOption(name));
+}
+
+// Adds the rows of a store of `value` into the place at `target`.
+func SemanticAstCollectionExclusiveAddHeldStore(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref values: SemanticAstCollectionExclusiveValueFacts, function_id: Int, syntax_id: Int,
+    target: Int, value: Int, joins: Bool,
+    inout holdings: SemanticAstCollectionExclusiveHoldings
+) -> Void {
+    let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id, target);
+    if place.root <= 0 { return; }
+    let type_name: String = SemanticAstCollectionExclusiveElementPathType(artifact, signatures, constructors,
+        locals, inferred_types, surfaces, function_id, syntax_id, target, 0);
+    if !SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, type_name, 0) { return; }
+    if place.exact && !joins {
+        SemanticAstCollectionExclusiveAddReplacement(holdings, function_id, syntax_id, place.root, place.path);
+    }
+    var element: Int = 0;
+    if place.indexed || joins { element = 1; }
+    if joins && SemanticAstCollectionExclusiveContainedType(type_name, false) != "" { element = 2; }
+    SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+        surfaces, values.copies, values.carrying, values.paths, values.empty_locals, function_id, syntax_id, value,
+        place.root, place.path, element, holdings);
+}
+
+func SemanticAstCollectionExclusiveHoldingsFrom(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref assignments: SemanticAstAssignmentFacts, ref statements: SemanticAstStatementFacts,
+    ref values: SemanticAstCollectionExclusiveValueFacts
+) -> SemanticAstCollectionExclusiveHoldings {
+    var holdings: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveNoHoldings();
+    var row: Int = 0;
+    while row < ArrayLength(locals.node_ids) {
+        let value: Option<Int> = SemanticAstExpressionGraphRootForNode(
+            surfaces, locals.node_ids[row], AstExpressionLaneValue());
+        if IsSome(value) && SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, inferred_types[row], 0) {
+            SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+                surfaces, values.copies, values.carrying, values.paths, values.empty_locals, locals.function_node_ids[row],
+                locals.node_ids[row], UnwrapOption(value), locals.node_ids[row],
+                "", 0, holdings);
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(assignments.node_ids) {
+        let syntax_id: Int = assignments.node_ids[row];
+        let written: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
+        let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneValue());
+        if IsSome(written) && IsSome(value) {
+            SemanticAstCollectionExclusiveAddHeldStore(artifact, signatures, constructors, locals, inferred_types,
+                surfaces, values, assignments.function_node_ids[row], syntax_id, UnwrapOption(written),
+                UnwrapOption(value), false, holdings);
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(statements.node_ids) {
+        let kind: Int = statements.kind_tags[row];
+        let function_id: Int = statements.function_node_ids[row];
+        let syntax_id: Int = statements.node_ids[row];
+        row = row + 1;
+        let atom: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
+        if !IsSome(atom) { continue; }
+        if kind == TypedAstKindValueReturnStmtTag() {
+            let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
+            if IsSome(signature) && SemanticAstCollectionExclusiveTypeNamesBuffer(
+                    constructors, signatures.return_types[UnwrapOption(signature)], 0) {
+                SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+                    surfaces, values.copies, values.carrying, values.paths, values.empty_locals, function_id, syntax_id,
+                    UnwrapOption(atom), function_id, "", 0, holdings);
+            }
+        } else if kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArraySetStmtTag() {
+            var lane: Int = AstExpressionLaneValue();
+            if kind == TypedAstKindArraySetStmtTag() { lane = AstExpressionLaneAuxiliary(); }
+            let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, lane);
+            if IsSome(value) {
+                SemanticAstCollectionExclusiveAddHeldStore(artifact, signatures, constructors, locals, inferred_types,
+                    surfaces, values, function_id, syntax_id, UnwrapOption(atom), UnwrapOption(value), true, holdings);
+            }
+        }
+    }
+    let stores: Array<Int> = SemanticAstCollectionExclusiveContainerStores(surfaces);
+    row = 0;
+    while row < ArrayLength(stores) {
+        let surface: Int = stores[row];
+        SemanticAstCollectionExclusiveAddHeldStore(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, values, surfaces.function_node_ids[surface], surfaces.node_ids[surface], stores[row + 1],
+            stores[row + 2], true, holdings);
+        row = row + 3;
+    }
+    return holdings;
+}

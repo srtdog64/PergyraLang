@@ -1,5 +1,5 @@
-// Repacking member aliases into another live value keeps the old array
-// descriptors alive, so growing either alias must fail closed.
+// Repacking member aliases into another live value keeps the old arrays
+// reachable: `left` takes a Clone before it grows, and `snapshot` keeps [1].
 struct PairRows {
     left: Array<Int>;
     right: Array<Int>;

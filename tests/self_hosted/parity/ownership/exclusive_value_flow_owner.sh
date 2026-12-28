@@ -49,7 +49,10 @@ for probe in "$@"; do
         timeout 60s "$probe" "$base/$fixture" diagnostic > "$raw" 2> "$raw.err"
         tr -d '\r' < "$raw" > "$raw.normalized"
         expected=false
-        [[ "$fixture" == *_positive.pgy ]] && expected=true
+        # A map handed to a routine that grows it is copied where it is still
+        # shared, so the forwarded growths run on storage of their own.
+        [[ "$fixture" == *_positive.pgy || "$fixture" == exclusive_map_observed_forward_growth_negative.pgy ||
+            "$fixture" == exclusive_map_assigned_formal_forward_*_negative.pgy ]] && expected=true
         if [[ "$fixture" == exclusive_map_assigned_formal_* ]]; then
             grep -qx 'formal_ready=true' "$raw.normalized"
         fi
@@ -60,15 +63,9 @@ for probe in "$@"; do
         if [[ "$expected" == false ]]; then
             grep -qx 'body_diagnostic=borrow_boundary_escape' "$raw.normalized"
             boundary=unproved_exclusive_storage_mutation
-            if [[ "$fixture" == exclusive_map_observed_forward_growth_negative.pgy ||
-                "$fixture" == exclusive_map_assigned_formal_forward_*_negative.pgy ]]; then
-                boundary=unproved_exclusive_sink_entry
-            fi
             grep -qx -- "- boundary: $boundary" "$raw.normalized"
             if [[ "$fixture" == exclusive_map_assigned_formal_direct_*_negative.pgy ]]; then
                 grep -qx 'body_atom=MapSet(map, "new", 2)' "$raw.normalized"
-            elif [[ "$fixture" == exclusive_map_assigned_formal_forward_*_negative.pgy ]]; then
-                grep -qx 'body_atom=Grow(map)' "$raw.normalized"
             fi
         else
             grep -qx 'body_diagnostic=' "$raw.normalized"

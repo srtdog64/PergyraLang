@@ -1,0 +1,95 @@
+// What a binding holds through a store into one of its parts:
+//
+//     func Made(xs: Array<Int>) -> Bag {
+//         var b: Bag = Bag([], 0);
+//         b.xs = xs;       // `b.xs` depends on the formal `xs`
+//         return b;        // and so does this result
+//     }
+//
+// A constructor records the same dependency for its arguments. Without it the
+// caller would take the result for fresh storage and write into the argument.
+import "ast_collection_exclusive_holding_fact_owner.pgy";
+
+// What every member or element store of the program puts into its holder, for
+// one round of the value facts. A value put back where it came from adds none.
+func SemanticAstCollectionExclusiveMemberStoresFrom(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref handed: SemanticAstCollectionExclusiveHandedValues, ref copies: HashMap<String, Int>,
+    ref facts: SemanticAstCollectionExclusiveValueFacts
+) -> SemanticAstCollectionExclusiveHoldings {
+    var stores: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveNoHoldings();
+    var row: Int = 0;
+    while row < ArrayLength(handed.nodes) {
+        if handed.stored[row] != 0 && handed.put_back[row] == 0 {
+            var landing: String = "";
+            if handed.landings[row] >= 0 { landing = SemanticAstCollectionExclusiveHeldInto("", handed.landings[row]); }
+            SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+                surfaces, copies, facts.carrying, facts.paths, facts.empty_locals, handed.function_ids[row],
+                handed.syntax_ids[row], handed.nodes[row], handed.holders[row], landing, 1, stores);
+        }
+        row = row + 1;
+    }
+    return stores;
+}
+
+// Records them for one round. Returns whether anything is new.
+func SemanticAstCollectionExclusiveRecordMemberStores(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref handed: SemanticAstCollectionExclusiveHandedValues, ref copies: HashMap<String, Int>,
+    inout facts: SemanticAstCollectionExclusiveValueFacts
+) -> Bool {
+    let stores: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveMemberStoresFrom(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, handed, copies, facts);
+    var changed: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(stores.nodes) {
+        let root: Int = stores.roots[row];
+        let holder: Int = stores.holders[row];
+        let source: String = SemanticAstCollectionExclusiveHeldField(constructors, stores.root_paths[row]);
+        let landing: String = SemanticAstCollectionExclusiveHeldField(constructors, stores.paths[row]);
+        if root != holder {
+            let held: SemanticAstCollectionExclusiveClass = SemanticAstCollectionExclusiveHeldClass(
+                signatures, locals, facts, stores.function_ids[row], root, source);
+            var into: SemanticAstCollectionExclusiveClass = SemanticAstCollectionExclusiveFresh();
+            if landing == "" { SemanticAstCollectionExclusiveJoin(into, held); }
+            else { SemanticAstCollectionExclusiveJoinField(into, held, landing); }
+            if SemanticAstCollectionExclusiveRecordLocal(facts, holder, into) { changed = true; }
+        }
+        row = row + 1;
+    }
+    return changed;
+}
+
+// The name of the first field on a path, "" for the whole value.
+func SemanticAstCollectionExclusiveHeldField(ref constructors: SemanticAstNominalConstructorFacts, path: String) -> String {
+    let end: Int = StringIndexOf(path, "/");
+    if end <= 0 { return ""; }
+    return Concat("", constructors.field_names[ToInt(Substring(path, 0, end))]);
+}
+
+// The class of the field `field` ("" for the whole) of the binding `root`: what
+// its definitions recorded, and the formal itself when it is one. A formal the
+// caller only lends stays shared.
+func SemanticAstCollectionExclusiveHeldClass(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref facts: SemanticAstCollectionExclusiveValueFacts, function_id: Int, root: Int, field: String
+) -> SemanticAstCollectionExclusiveClass {
+    let key: String = ToString(root);
+    if MapHas(facts.shared_locals, key) ||
+        (field != "" && MapHas(facts.shared_locals, Concat(key, Concat(".", field)))) {
+        return SemanticAstCollectionExclusiveShared();
+    }
+    let formal: Bool = !IsSome(SemanticAstLocalBindingIndexForNode(locals, root));
+    if formal && SemanticAstCollectionExclusiveRootMode(signatures, function_id, root) == 3 {
+        return SemanticAstCollectionExclusiveShared();
+    }
+    var result: SemanticAstCollectionExclusiveClass = SemanticAstCollectionExclusiveLocalDeps(
+        facts.dep_locals, facts.dep_formals, facts.dep_paths, facts.paths, root);
+    if field != "" { result = SemanticAstCollectionExclusiveFieldOf(result, field); }
+    if formal { SemanticAstCollectionExclusiveAddDep(result, root, "", field); }
+    return result;
+}

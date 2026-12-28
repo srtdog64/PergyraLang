@@ -1,0 +1,371 @@
+// Compiler Clones that keep one storage in one place. Each read of a value is
+// an independent value (docs/semantics/27_ownership_clean.md section 2.1), so
+// the parts of one value, the elements of one Array, and what a routine leaves
+// in its `inout` formals and its result must not name one storage. A write to
+// one of them may happen where no later read of the other is in sight, in the
+// caller or in a routine the whole value is handed to:
+//
+//     func Keep(inout b: Bag, xs: Array<Int>) -> Array<Int> {
+//         b.xs = xs;       // the caller holds xs here
+//         return xs;       // and here: the store above takes a Clone
+//     }
+//
+// The rows of ast_collection_exclusive_holding_fact_owner.pgy say where each
+// value goes, moved or copied. The walk below follows one storage through them.
+import "ast_collection_exclusive_argument_copy_owner.pgy";
+import "ast_collection_exclusive_holding_fact_owner.pgy";
+import "ast_collection_exclusive_branch_separation_owner.pgy";
+
+// Whether an assignment after the statement `from` and before `to` (at `to`
+// itself with `through`) replaces the storage at `path` of `root` on every way
+// to `to`: its block encloses `to`.
+func SemanticAstCollectionExclusiveHeldReplaced(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings, function_key: String,
+    root: Int, path: String, from: Int, to: Int, through: Bool
+) -> Bool {
+    if !MapHas(holdings.last_replaced, function_key) { return false; }
+    var row: Int = MapGet(holdings.last_replaced, function_key);
+    while row >= 0 {
+        let at: Int = holdings.replaced_at[row];
+        if holdings.replaced_roots[row] == root && at > from && (at < to || (through && at == to)) &&
+            SemanticAstCollectionExclusiveHeldCovers(holdings.replaced_paths[row], path) {
+            let block: Option<Int> = TypedAstArenaParentId(artifact.arena, at);
+            if IsSome(block) && SemanticAstCollectionNodeEnclosedBy(artifact, to, UnwrapOption(block)) { return true; }
+        }
+        row = holdings.replaced_previous[row];
+    }
+    return false;
+}
+
+// Whether the storage at `path` of `root` that a statement at `left` reads, or
+// stores when `left_stored`, is the one the statement at `right` reads or
+// stores. Two stores put in two values. A read sees an earlier store that
+// nothing replaced, or one of an earlier pass of a loop around both that
+// leaves the binding outside. A statement reads before it stores.
+func SemanticAstCollectionExclusiveHeldSame(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings, function_key: String,
+    root: Int, path: String, left: Int, left_stored: Bool, right: Int,
+    right_stored: Bool
+) -> Bool {
+    if left_stored && right_stored { return false; }
+    if left == right && !left_stored && !right_stored { return true; }
+    var first: Int = left;
+    var last: Int = right;
+    var last_stored: Bool = right_stored;
+    if right < left { first = right; last = left; last_stored = left_stored; }
+    if left == right { last_stored = true; }
+    if !last_stored && !SemanticAstCollectionExclusiveHeldReplaced(
+            artifact, holdings, function_key, root, path, first, last, false) { return true; }
+    if !SemanticAstCollectionExclusiveLoopCarries(artifact, root, last, first) { return false; }
+    if !MapHas(holdings.last_replaced, function_key) { return true; }
+    var row: Int = MapGet(holdings.last_replaced, function_key);
+    while row >= 0 {
+        let at: Int = holdings.replaced_at[row];
+        if holdings.replaced_roots[row] == root && at < first &&
+            SemanticAstCollectionExclusiveHeldCovers(holdings.replaced_paths[row], path) &&
+            !SemanticAstCollectionExclusiveLoopCarries(artifact, at, last, first) {
+            let block: Option<Int> = TypedAstArenaParentId(artifact.arena, at);
+            if IsSome(block) && SemanticAstCollectionNodeEnclosedBy(artifact, first, UnwrapOption(block)) { return false; }
+        }
+        row = holdings.replaced_previous[row];
+    }
+    return true;
+}
+
+// The block no path from the statement of `row` leaves, 0 for none. `scopes`
+// keeps what an earlier walk found: one entry per row, -1 before the first.
+func SemanticAstCollectionExclusiveHeldScope(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings,
+    inout scopes: Array<Int>, row: Int
+) -> Int {
+    if scopes[row] < 0 {
+        let scope: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, holdings.syntax_ids[row]);
+        var found: Int = 0;
+        if IsSome(scope) { found = UnwrapOption(scope); }
+        ArraySet(scopes, row, found);
+    }
+    return scopes[row];
+}
+
+// No pass of the routine runs both statements: they sit in two branches, or
+// the block `scope` of the earlier one leaves the routine before the later one.
+func SemanticAstCollectionExclusiveHeldApart(
+    ref artifact: AstTreeArtifact, root: Int, left: Int, right: Int, scope: Int
+) -> Bool {
+    if left == right { return false; }
+    var first: Int = left;
+    var last: Int = right;
+    if right < left { first = right; last = left; }
+    let leaves: Bool = scope > 0 && !SemanticAstCollectionNodeEnclosedBy(artifact, last, scope);
+    if !leaves && !SemanticAstCollectionExclusiveOtherBranch(artifact, first, last) { return false; }
+    return !SemanticAstCollectionExclusiveLoopCarries(artifact, root, last, first);
+}
+
+// Whether the storage the row `start` puts into its holder is also held at
+// `path` of `binding`: put there by the row `other` when `stored`, else read
+// from there by it.
+func SemanticAstCollectionExclusiveHeldTwice(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, function_id: Int, start: Int,
+    binding: Int, path: String, other: Int, stored: Bool
+) -> Bool {
+    let holder: Int = holdings.holders[start];
+    let landing: String = Concat("", holdings.paths[start]);
+    let at: Int = holdings.syntax_ids[start];
+    let there: Int = holdings.syntax_ids[other];
+    let function_key: String = ToString(function_id);
+    let differ: Bool = SemanticAstCollectionExclusiveHeldDiffer(landing, path);
+    if binding == holder {
+        if !stored {
+            // The holder's other part held it before this store.
+            return differ && there <= at && !SemanticAstCollectionExclusiveHeldReplaced(
+                artifact, holdings, function_key, holder, path, there - 1, at, true);
+        }
+        if !differ && (holdings.element[start] == 0 || holdings.element[other] == 0) { return false; }
+        if at == there { return true; }
+        if holder == function_id { return false; }
+        if at < there {
+            return !SemanticAstCollectionExclusiveHeldReplaced(
+                artifact, holdings, function_key, holder, landing, at, there, true);
+        }
+        return !SemanticAstCollectionExclusiveHeldReplaced(
+            artifact, holdings, function_key, holder, path, there, at, true);
+    }
+    // A change through another local would reach the element unseen.
+    if stored && holdings.element[start] == 2 && binding != function_id { return true; }
+    // Two places the caller holds after the call.
+    if !stored || SemanticAstCollectionExclusiveRootMode(signatures, function_id, holder) != 1 { return false; }
+    if binding == function_id {
+        return !SemanticAstCollectionExclusiveHeldReplaced(
+            artifact, holdings, function_key, holder, landing, at, there, false);
+    }
+    if SemanticAstCollectionExclusiveRootMode(signatures, function_id, binding) != 1 { return false; }
+    if at < there {
+        return !SemanticAstCollectionExclusiveHeldReplaced(
+            artifact, holdings, function_key, holder, landing, at, there, false);
+    }
+    return !SemanticAstCollectionExclusiveHeldReplaced(
+        artifact, holdings, function_key, binding, path, there, at, false);
+}
+
+// Whether a walk already reached the storage at `path` of `binding` through
+// the statement at `time`.
+func SemanticAstCollectionExclusiveHeldSeen(
+    ref bindings: Array<Int>, ref paths: Array<String>, ref times: Array<Int>, ref stored: Array<Int>,
+    binding: Int, path: String, time: Int, put: Int
+) -> Bool {
+    var known: Int = 0;
+    while known < ArrayLength(bindings) {
+        if bindings[known] == binding && times[known] == time && stored[known] == put &&
+            SemanticAstCollectionExclusiveHeldCovers(paths[known], path) { return true; }
+        known = known + 1;
+    }
+    return false;
+}
+
+// The row that shows a second holder of the storage the row `start` puts into
+// its holder, or -1. The walk goes from the place the row reads to every place
+// the same storage was read into, and back to where it was read from. A row
+// that already carries a Clone passes nothing on. Rows of one argument are the
+// parts a call spreads over its result: the callee keeps those apart.
+func SemanticAstCollectionExclusiveOtherHolder(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, ref field_rows: Array<Int>,
+    ref cloned: Array<Bool>, inout scopes: Array<Int>, start: Int
+) -> Int {
+    let function_id: Int = holdings.function_ids[start];
+    let function_key: String = ToString(function_id);
+    let first_row: Int = MapGet(holdings.last_rows, function_key);
+    // Most rows read storage no other row names: no walk starts there.
+    var met: Bool = false;
+    var near: Int = first_row;
+    while near >= 0 && !met {
+        met = holdings.nodes[near] != holdings.nodes[start] && !cloned[near] &&
+            ((holdings.roots[near] == holdings.roots[start] && !SemanticAstCollectionExclusiveHeldDiffer(
+                holdings.root_paths[near], holdings.root_paths[start])) ||
+             (holdings.holders[near] == holdings.roots[start] && !SemanticAstCollectionExclusiveHeldDiffer(
+                holdings.paths[near], holdings.root_paths[start])));
+        near = holdings.previous[near];
+    }
+    if !met { return -1; }
+    var bindings: Array<Int> = [holdings.roots[start]];
+    var paths: Array<String> = [Concat("", holdings.root_paths[start])];
+    // The argument whose parts led here: its other parts are apart from this one.
+    var vias: Array<Int> = [holdings.nodes[start]];
+    var times: Array<Int> = [holdings.syntax_ids[start]];
+    var stored: Array<Int> = [0];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let path: String = Concat("", paths[next]);
+        let time: Int = times[next];
+        let put: Bool = stored[next] == 1;
+        let via: Int = vias[next];
+        next = next + 1;
+        var row: Int = first_row;
+        while row >= 0 {
+            let other: Int = row;
+            row = holdings.previous[row];
+            var side: Int = 0;
+            while side < 2 {
+                // Side 0 reads the storage out of `binding`; side 1 put it there.
+                let puts: Bool = side == 1;
+                side = side + 1;
+                var from: Int = holdings.roots[other];
+                var into: Int = holdings.holders[other];
+                if puts { from = holdings.holders[other]; into = holdings.roots[other]; }
+                if from != binding || from == function_id || cloned[other] || holdings.nodes[other] == via ||
+                    holdings.nodes[other] == holdings.nodes[start] { continue; }
+                if !puts && SemanticAstCollectionExclusiveHeldDiffer(holdings.root_paths[other], path) { continue; }
+                if puts && SemanticAstCollectionExclusiveHeldDiffer(holdings.paths[other], path) { continue; }
+                var earlier: Int = start;
+                if holdings.syntax_ids[other] < holdings.syntax_ids[start] { earlier = other; }
+                if !SemanticAstCollectionExclusiveHeldSame(artifact, holdings, function_key, binding, path,
+                        time, put, holdings.syntax_ids[other], puts) ||
+                    SemanticAstCollectionExclusiveHeldApart(
+                        artifact, binding, holdings.syntax_ids[start], holdings.syntax_ids[other],
+                        SemanticAstCollectionExclusiveHeldScope(artifact, holdings, scopes, earlier)) { continue; }
+                var from_path: String = Concat("", holdings.root_paths[other]);
+                var into_path: String = Concat("", holdings.paths[other]);
+                if puts {
+                    from_path = Concat("", holdings.paths[other]);
+                    into_path = Concat("", holdings.root_paths[other]);
+                }
+                let reached: String =
+                    SemanticAstCollectionExclusiveHeldMoved(field_rows, path, from_path, into_path);
+                if SemanticAstCollectionExclusiveHeldTwice(artifact, signatures, holdings, function_id, start,
+                        into, reached, other, !puts) { return other; }
+                var leaves: Int = 1;
+                if puts { leaves = 0; }
+                if into != function_id && !SemanticAstCollectionExclusiveHeldSeen(
+                        bindings, paths, times, stored, into, reached, holdings.syntax_ids[other], leaves) {
+                    ArrayPush(bindings, into);
+                    ArrayPush(paths, reached);
+                    ArrayPush(times, holdings.syntax_ids[other]);
+                    ArrayPush(stored, leaves);
+                    ArrayPush(vias, holdings.nodes[other]);
+                }
+            }
+        }
+    }
+    return -1;
+}
+
+// The row that takes the storage the row `start` reads from an `inout` formal
+// into the routine's result while the formal still holds it, or -1. The walk
+// goes on from the row's holder through every later read of it.
+func SemanticAstCollectionExclusiveLeavesTwice(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, ref field_rows: Array<Int>,
+    ref cloned: Array<Bool>, inout scopes: Array<Int>, start: Int
+) -> Int {
+    let function_id: Int = holdings.function_ids[start];
+    let root: Int = holdings.roots[start];
+    let at: Int = holdings.syntax_ids[start];
+    if SemanticAstCollectionExclusiveRootMode(signatures, function_id, root) != 1 { return -1; }
+    if holdings.holders[start] == function_id { return start; }
+    let function_key: String = ToString(function_id);
+    var bindings: Array<Int> = [holdings.holders[start]];
+    var paths: Array<String> = [Concat("", holdings.paths[start])];
+    var times: Array<Int> = [at];
+    var stored: Array<Int> = [1];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let path: String = Concat("", paths[next]);
+        let time: Int = times[next];
+        next = next + 1;
+        var row: Int = MapGet(holdings.last_rows, function_key);
+        while row >= 0 {
+            let other: Int = row;
+            row = holdings.previous[row];
+            if holdings.roots[other] != binding || cloned[other] { continue; }
+            let there: Int = holdings.syntax_ids[other];
+            var earlier: Int = start;
+            if there < at { earlier = other; }
+            if SemanticAstCollectionExclusiveHeldDiffer(holdings.root_paths[other], path) ||
+                !SemanticAstCollectionExclusiveHeldSame(
+                    artifact, holdings, function_key, binding, path, time, true, there, false) ||
+                SemanticAstCollectionExclusiveHeldApart(artifact, binding, at, there,
+                    SemanticAstCollectionExclusiveHeldScope(artifact, holdings, scopes, earlier)) { continue; }
+            let into: Int = holdings.holders[other];
+            if into == function_id {
+                if !SemanticAstCollectionExclusiveHeldReplaced(artifact, holdings, function_key, root,
+                        holdings.root_paths[start], at, there, false) { return other; }
+                continue;
+            }
+            let reached: String = SemanticAstCollectionExclusiveHeldMoved(
+                field_rows, path, holdings.root_paths[other], holdings.paths[other]);
+            if !SemanticAstCollectionExclusiveHeldSeen(
+                    bindings, paths, times, stored, into, reached, there, 1) {
+                ArrayPush(bindings, into);
+                ArrayPush(paths, reached);
+                ArrayPush(times, there);
+                ArrayPush(stored, 1);
+            }
+        }
+    }
+    return -1;
+}
+
+// Whether the value the row reads can be a Clone where it is read.
+func SemanticAstCollectionExclusiveRowTakesClone(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref holdings: SemanticAstCollectionExclusiveHoldings, row: Int
+) -> Bool {
+    return SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, holdings.types[row], 0) &&
+        !SemanticAstCollectionExclusiveOwnSequenceArgument(signatures, surfaces, holdings.nodes[row]);
+}
+
+// Selects the Clones and lands them for the next analysis, where each is a
+// fresh value. Returns the statement whose value has a second holder and
+// cannot be copied whole, or 0.
+func SemanticAstCollectionExclusiveSelectOneHolderCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Int {
+    let field_rows: Array<Int> = SemanticAstCollectionExclusiveHeldFieldRows(constructors);
+    var cloned: Array<Bool> = [];
+    var scopes: Array<Int> = [];
+    var row: Int = 0;
+    while row < ArrayLength(holdings.nodes) {
+        ArrayPush(cloned, SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, holdings.nodes[row]));
+        ArrayPush(scopes, -1);
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(holdings.nodes) {
+        let start: Int = row;
+        row = row + 1;
+        let joins: Bool = holdings.paths[start] != "" || holdings.element[start] != 0 ||
+            SemanticAstCollectionExclusiveRootMode(
+                signatures, holdings.function_ids[start], holdings.holders[start]) == 1;
+        var open: Bool = true;
+        while open && !cloned[start] {
+            var other: Int = SemanticAstCollectionExclusiveLeavesTwice(
+                artifact, signatures, holdings, field_rows, cloned, scopes, start);
+            if other < 0 && joins {
+                other = SemanticAstCollectionExclusiveOtherHolder(
+                    artifact, signatures, holdings, field_rows, cloned, scopes, start);
+            }
+            open = other >= 0;
+            if open {
+                var copied: Int = start;
+                if !SemanticAstCollectionExclusiveRowTakesClone(signatures, constructors, surfaces, holdings, start) { copied = other; }
+                if copied == other && !SemanticAstCollectionExclusiveRowTakesClone(
+                        signatures, constructors, surfaces, holdings, other) { return holdings.syntax_ids[start]; }
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, holdings.nodes[copied]);
+                if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, holdings.nodes[copied]) {
+                    SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, holdings.nodes[copied]);
+                }
+                var same: Int = MapGet(holdings.last_rows, ToString(holdings.function_ids[copied]));
+                while same >= 0 {
+                    if holdings.nodes[same] == holdings.nodes[copied] { ArraySet(cloned, same, true); }
+                    same = holdings.previous[same];
+                }
+            }
+        }
+    }
+    return 0;
+}

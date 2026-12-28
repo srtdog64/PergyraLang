@@ -3,7 +3,7 @@
 // literal, one read out of an Array element, and the result of a call that
 // hands its argument's storage back. The storage family of a later write
 // reads these sites beside the classification's own.
-import "ast_collection_exclusive_caller_storage_owner.pgy";
+import "ast_collection_exclusive_container_value_owner.pgy";
 import "ast_collection_exclusive_copy_site_projection_owner.pgy";
 import "ast_collection_exclusive_copy_family_owner.pgy";
 import "ast_collection_exclusive_value_consumption_result_owner.pgy";
@@ -34,6 +34,12 @@ func SemanticAstCollectionExclusiveTypeNamesBuffer(
     if StringLength(name) > 8 && StartsWith(name, "Option<") {
         return SemanticAstCollectionExclusiveTypeNamesBuffer(
             constructors, Substring(name, 7, StringLength(name) - 8), depth + 1);
+    }
+    let contained: String = SemanticAstCollectionExclusiveContainedType(name, false);
+    if contained != "" {
+        return SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, contained, depth + 1) ||
+            SemanticAstCollectionExclusiveTypeNamesBuffer(
+                constructors, SemanticAstCollectionExclusiveContainedType(name, true), depth + 1);
     }
     let row: Option<Int> = SemanticAstNominalConstructorIndexForName(constructors, name);
     if !IsSome(row) { return false; }
@@ -86,6 +92,21 @@ func SemanticAstCollectionExclusiveElementPathType(
             surfaces, function_id, syntax_id, UnwrapOption(base), depth + 1));
     if !IsSome(element) { return ""; }
     return UnwrapOption(element);
+}
+
+// The type a container read hands out ("" when it has none).
+func SemanticAstCollectionExclusiveContainerReadType(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int, value: Int
+) -> String {
+    let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, value);
+    if !call.ok || ArrayLength(call.argument_nodes) == 0 { return ""; }
+    return SemanticAstCollectionExclusiveContainedType(
+        SemanticAstCollectionExclusiveElementPathType(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, function_id, syntax_id, call.argument_nodes[0], 0),
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "UnwrapErr"));
 }
 
 // The place whose storage `node` reads: itself, or the Array an element comes
@@ -234,11 +255,9 @@ func SemanticAstCollectionExclusiveAddStoredValue(
     ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
     ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref surface_starts: HashMap<String, Int>, ref surface_ends: HashMap<String, Int>,
-    function_id: Int, syntax_id: Int, lane: Int, grows: Bool,
+    function_id: Int, syntax_id: Int, written: Option<Int>, value: Option<Int>, grows: Bool,
     inout values: SemanticAstCollectionExclusiveHandedValues
 ) -> Void {
-    let written: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
-    let value: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, lane);
     if !IsSome(written) || !IsSome(value) { return; }
     var put_back: Int = 0;
     if !grows {
@@ -249,8 +268,8 @@ func SemanticAstCollectionExclusiveAddStoredValue(
         inferred_types, surfaces, function_id, syntax_id, UnwrapOption(written), 0);
     if grows {
         let part: Option<String> = SemanticArrayElementType(type_name);
-        if !IsSome(part) { return; }
-        type_name = UnwrapOption(part);
+        if IsSome(part) { type_name = UnwrapOption(part); }
+        else { type_name = SemanticAstCollectionExclusiveContainedType(type_name, false); }
     }
     if !SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, type_name, 0) { return; }
     let target: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionExclusiveElementPathBase(
@@ -296,7 +315,9 @@ func SemanticAstCollectionExclusiveHandedValuesFrom(
     while row < ArrayLength(assignments.node_ids) {
         SemanticAstCollectionExclusiveAddStoredValue(artifact, signatures, constructors, locals, inferred_types,
             surfaces, surface_starts, surface_ends, assignments.function_node_ids[row], assignments.node_ids[row],
-            AstExpressionLaneValue(), false, values);
+            SemanticAstExpressionGraphRootForNode(surfaces, assignments.node_ids[row], AstExpressionLaneAtom()),
+            SemanticAstExpressionGraphRootForNode(surfaces, assignments.node_ids[row], AstExpressionLaneValue()),
+            false, values);
         row = row + 1;
     }
     row = 0;
@@ -307,9 +328,18 @@ func SemanticAstCollectionExclusiveHandedValuesFrom(
             if kind == TypedAstKindArraySetStmtTag() { lane = AstExpressionLaneAuxiliary(); }
             SemanticAstCollectionExclusiveAddStoredValue(artifact, signatures, constructors, locals, inferred_types,
                 surfaces, surface_starts, surface_ends, statements.function_node_ids[row], statements.node_ids[row],
-                lane, true, values);
+                SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[row], AstExpressionLaneAtom()),
+                SemanticAstExpressionGraphRootForNode(surfaces, statements.node_ids[row], lane), true, values);
         }
         row = row + 1;
+    }
+    let stores: Array<Int> = SemanticAstCollectionExclusiveContainerStores(surfaces);
+    row = 0;
+    while row < ArrayLength(stores) {
+        SemanticAstCollectionExclusiveAddStoredValue(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, surface_starts, surface_ends, surfaces.function_node_ids[stores[row]],
+            surfaces.node_ids[stores[row]], Some(stores[row + 1]), Some(stores[row + 2]), true, values);
+        row = row + 3;
     }
     return values;
 }
@@ -442,9 +472,17 @@ func SemanticAstCollectionExclusiveRecordHandedStorage(
                 }
                 continue;
             }
-            let wraps: Bool =
-                SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "Some") ||
-                SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "UnwrapOption");
+            if SemanticAstCollectionExclusiveReadsContainer(surfaces, call.call_node) {
+                if SemanticAstCollectionExclusiveCloneCopiesWhole(constructors,
+                        SemanticAstCollectionExclusiveContainerReadType(artifact, signatures, constructors, locals,
+                            inferred_types, surfaces, function_id, syntax_id, node), 0) {
+                    SemanticAstCollectionExclusiveRecordHandedPlace(artifact, signatures, constructors, locals,
+                        inferred_types, surfaces, assignments, facts, consumed, copies, function_id, syntax_id,
+                        call.argument_nodes[0], node, holder, landing);
+                }
+                continue;
+            }
+            let wraps: Bool = SemanticAstCollectionExclusiveWrapsValue(surfaces, call.call_node);
             let made: Bool = IsSome(SemanticExpressionGraphNominalConstructorRow(
                 constructors, surfaces.expression_graph, call.call_node));
             let target: Option<Int> = SemanticExpressionGraphCallTargetSyntaxId(surfaces.expression_graph, call.call_node);

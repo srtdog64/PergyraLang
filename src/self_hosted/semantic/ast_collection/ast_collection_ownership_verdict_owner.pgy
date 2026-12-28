@@ -359,7 +359,7 @@ func SemanticAstCollectionOwnershipVerdictFromResolvedFactsWithFormalEffects(
         let unproved_copy: Int = SemanticAstCollectionExclusivePlanMutationCopies(
             artifact, signatures, constructors, locals, initializer_types.inferred_type_names, surfaces, statements,
             assignments, mutating_formals, focus, exclusive_values, compiler_clone_nodes, landed_copies);
-        if unproved_copy > 0 {
+        if unproved_copy > 0 && (analysis >= 3 || ArrayLength(landed_copies) == landed_before) {
             return SemanticAstCollectionExclusiveMemberMutationRefusal(artifact, signatures, constructors,
                 locals, initializer_types.inferred_type_names, surfaces, unproved_copy);
         }
