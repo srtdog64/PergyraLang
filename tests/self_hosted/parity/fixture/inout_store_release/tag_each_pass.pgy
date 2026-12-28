@@ -1,5 +1,5 @@
 // prints static
-// leaves 18/6
+// leaves 9/3
 struct Tag { var label: String; var note: String; }
 struct Rows { var names: Array<String>; let size: Int; }
 func Leave(inout names: Array<String>, from: Array<String>) -> Void { names = from; }

@@ -1,5 +1,4 @@
 // prints 9
-// leaves 4/1
 func Pick(xs: Array<Int>) -> Int {
     let w: Int = parallel (x in xs) join with any { give x; };
     return w;

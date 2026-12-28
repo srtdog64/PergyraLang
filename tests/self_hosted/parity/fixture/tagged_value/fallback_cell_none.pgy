@@ -1,5 +1,4 @@
 // prints bcx
-// leaves 4/1
 subject C {
     var t: String;
     func Put(self, v: String) -> Void { self.t = v; }

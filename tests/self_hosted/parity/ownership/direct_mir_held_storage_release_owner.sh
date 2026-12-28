@@ -392,6 +392,18 @@ func Main() -> Void {
         index = index + 1;
     }
     numbers = [];
+    rows = Rows("end", []);
+    Log("${ArrayLength(rows.values)} ${rows.label}");
+}
+PGY
+
+# A value that names another local when it is bound has no such proof yet, so
+# every value of both locals stays allocated.
+runs bound_again_from_a_local 0 $'1 end' <<'PGY'
+func Main() -> Void {
+    var numbers: Array<Int> = [1];
+    var rows: Rows = Seed(0);
+    numbers = [2];
     rows = Rows("end", numbers);
     Log("${ArrayLength(rows.values)} ${rows.label}");
 }
@@ -447,4 +459,4 @@ func Main() -> Void {
 }
 PGY
 
-echo "[$LABEL] 22 programs run under ASan on C and LLVM, 6 of them without a leak: PASS"
+echo "[$LABEL] 23 programs run under ASan on C and LLVM, 6 of them without a leak: PASS"

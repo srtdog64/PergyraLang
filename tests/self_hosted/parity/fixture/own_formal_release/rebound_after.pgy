@@ -1,5 +1,4 @@
 // prints 10
-// leaves 139/11
 struct Bundle {
     var ids: Array<Int>;
     var flags: Array<Bool>;

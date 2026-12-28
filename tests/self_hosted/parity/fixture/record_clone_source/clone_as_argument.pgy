@@ -1,5 +1,5 @@
 // prints 1|2|r1r23
-// leaves 28/8
+// leaves 14/4
 struct Row { name: String; items: Array<Int>; }
 func Make(n: Int) -> Row { Log(n); return Row(Concat("r", ToString(n)), [n]); }
 func Join(a: Row, b: Row) -> String { return a.name + b.name + ToString(ArrayLength(a.items) + b.items[0]); }

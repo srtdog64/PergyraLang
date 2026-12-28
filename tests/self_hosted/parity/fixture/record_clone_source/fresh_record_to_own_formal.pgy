@@ -1,5 +1,4 @@
 // prints 9|8|7|3|ab
-// leaves 34/5
 // An own formal takes a record made for the call: a copy, a result, a literal.
 struct Item { xs: Array<Int>; name: String; n: Int; }
 struct Pair { left: Item; ys: Array<String>; }

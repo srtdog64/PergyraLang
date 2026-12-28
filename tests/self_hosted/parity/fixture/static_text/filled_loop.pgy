@@ -1,5 +1,5 @@
 // prints t2
-// leaves 21/6
+// leaves 9/3
 struct Rec { name: String; rows: Array<Int>; }
 func Set2(inout r: Rec, a: String) -> Void {
     r.name = a;

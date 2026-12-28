@@ -1,5 +1,4 @@
 // prints ab1|ab1c|4|endb1
-// leaves 15/3
 subject Tag { var text: String; var n: Int; }
 func Mark(tag: Tag, by: String) -> Void { tag.text = tag.text + by; tag.n = StringLength(tag.text); }
 func Main() -> Void {

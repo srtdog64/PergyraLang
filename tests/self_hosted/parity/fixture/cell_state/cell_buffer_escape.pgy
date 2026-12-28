@@ -1,4 +1,4 @@
-// unproduced borrow_boundary_escape
+// prints 1
 subject Bag { var ids: Array<Int>; }
 func Main() -> Void {
     let a: Bag = Bag([1]);
