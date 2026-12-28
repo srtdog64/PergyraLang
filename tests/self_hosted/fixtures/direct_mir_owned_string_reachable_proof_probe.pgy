@@ -278,7 +278,7 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
         DirectMirScalarCfgRangeFactSetEmpty(), DirectMirScalarCfgDeferredOperationSetEmpty(),
         concat.runtime_call_abi_id, program, DirectMirOwnedMemberModePlanEmpty(),
         DirectMirScalarProgramStringResultProvenanceEmpty(), DirectMirCurrentBackingPlanEmpty(), DirectMirFreshEnumBorrowPlanEmpty(),
-        DirectMirCanonicalCleanupEdgesEmpty());
+        DirectMirCanonicalCleanupEdgesEmpty(), DirectMirOwnedOperandRetirementPlanEmpty());
 }
 
 // The seal derives the table once; the probe reads routine 1's provenance.

@@ -1,0 +1,134 @@
+// A local bound again to an array, a map or a record of new storage, as
+// `xs = Make(n)` in a loop. When every binding gives storage no other place
+// names and no use keeps a value past the next binding, each binding releases
+// the value of the one before it and each exit the last.
+import "owned_storage_result_recipe_owner.pgy";
+import "owned_text_rebind_owner.pgy";
+import "owned_result_lifetime_owner.pgy";
+import "owned_element_collection_release_owner.pgy";
+import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_hashmap_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+
+// The storage classes this owner replaces. Texts and List, Set and Queue
+// values have their own rule, and an Array<String> its transition verdict.
+func DirectMirOwnedReplaceableStorageMode(mode: Int) -> Bool {
+    return mode == 2 || mode == 3 || mode == 4 || mode == 7 || mode == 9;
+}
+
+// Whether every owned part of the value `node` gives is new at this node: no
+// part is a named local, a formal, a field or a call that hands one back.
+func DirectMirOwnedValueDetached(ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>, node: Int) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    let mode: Int = DirectMirOwnedLocalStorageMode(plan, type_name, 0);
+    if mode == 0 { return DirectMirOwnedKnownScalarType(type_name); }
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        return callee >= 0 && callee < ArrayLength(result_parameters) && result_parameters[callee] < 0;
+    }
+    if kind != DirectMirScalarProgramExprLogicalRecordConstructor() {
+        return DirectMirOwnedStorageImmediateRecipeMode(kind, type_name) == mode ||
+            DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, node) ||
+            kind == DirectMirScalarProgramExprArrayStringLiteral() || kind == DirectMirScalarProgramExprArrayClone();
+    }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var field: Int = 0;
+    while args.valid && field < args.count {
+        if !DirectMirOwnedValueDetached(plan, result_parameters,
+                DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field)) { return false; }
+        field = field + 1;
+    }
+    return args.valid;
+}
+
+// Whether the binding `operation` may replace the value of an array, map or
+// record local. Its recipe is proved once every callee result is known.
+func DirectMirOwnedStorageRebindBinding(ref plan: DirectMirScalarCfgGraphPlan, ref result_parameters: Array<Int>, operation: Int) -> Bool {
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    if graph < 0 || plan.operation_kinds[operation] != DirectMirScalarCfgOpExpressionDefinition() { return false; }
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    return DirectMirOwnedReplaceableStorageMode(DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[root], 0)) &&
+        DirectMirOwnedValueDetached(plan, result_parameters, root);
+}
+
+// Whether a call gives this value to an inout formal and nothing else that
+// could keep it: every other argument and the result hold no storage.
+func DirectMirOwnedInoutAlone(ref plan: DirectMirScalarCfgGraphPlan, node: Int, child: Int) -> Bool {
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+    var argument: Int = 0;
+    while args.valid && argument < args.count {
+        let other: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, argument);
+        if other != child && !SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[other]) { return false; }
+        argument = argument + 1;
+    }
+    return args.valid;
+}
+
+// Whether a use of an array, a map or a record local, or of a part read out
+// of one, keeps nothing of it once the whole expression is done.
+func DirectMirOwnedStorageGenerationUse(ref plan: DirectMirScalarCfgGraphPlan,
+    node: Int, child: Int, receiver: Bool, carriage: String) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let given: String = plan.program.expressions.node_types[child];
+    let scalar: Bool = SemanticAstCollectionAggregateStorageFreeScalarField(plan.program.expressions.node_types[node]);
+    if given == CompilerAbiLayoutStringTypeName() {
+        return DirectMirOwnedLocalBorrowingNode(kind) || kind == DirectMirScalarProgramExprToStringString() || carriage == "readonly-ref";
+    }
+    if carriage == "readonly-ref" { return scalar; }
+    if carriage == "value-result" { return scalar && DirectMirOwnedInoutAlone(plan, node, child); }
+    if carriage != "" || !receiver { return false; }
+    // A part with storage carries the loan on, and its own use is judged.
+    if kind == DirectMirScalarProgramExprLogicalRecordMember() { return true; }
+    if DirectMirScalarProgramHashMapTypeReady(given) {
+        return DirectMirScalarProgramHashMapOperation(kind) != "" &&
+            (scalar || kind == DirectMirScalarProgramExprMapClone());
+    }
+    return DirectMirArrayStorageReceiverObserves(kind, true);
+}
+
+// Whether a use of `source`, a local bound more than once, can keep one of its
+// values past the next binding. That forbids automatic replacement, even when
+// the value stays local.
+func DirectMirOwnedRebindUseKeeps(ref plan: DirectMirScalarCfgGraphPlan, source: Int,
+    node: Int, child: Int, receiver: Bool, carriage: String) -> Bool {
+    if carriage == "value-observed" || DirectMirOwnedGenerationUse(plan.program.expressions.node_kinds[node], receiver, carriage,
+        plan.local_types[source], plan.program.expressions.node_types[node]) { return false; }
+    return !DirectMirOwnedReplaceableStorageMode(DirectMirOwnedLocalStorageMode(plan, plan.local_types[source], 0)) ||
+        !DirectMirOwnedStorageGenerationUse(plan, node, child, receiver, carriage);
+}
+
+// Settles the candidates once every callee's result is known. A text, List,
+// Set or Queue from a call needs a result of new storage. An array, a map or a
+// record needs a recipe from every binding, and the recipes must agree. The
+// common recipe is then the local's.
+func DirectMirOwnedRebindsSettle(ref plan: DirectMirScalarCfgGraphPlan,
+    ref call_rebind_locals: Array<Int>, ref call_rebind_calls: Array<Int>,
+    ref rebind_locals: Array<Int>, ref rebind_operations: Array<Int>, ref definitions: Array<Int>, ref blocked: Array<Bool>,
+    ref result_recipes: Array<Int>, ref result_parameters: Array<Int>, ref moved_formals: Array<Bool>,
+    inout fresh_rebinds: Array<Int>, inout local_recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(call_rebind_locals) {
+        if !DirectMirOwnedRebindResultReady(release, result_recipes,
+            plan.program.expressions.node_callable_rows[call_rebind_calls[row]]) { fresh_rebinds[call_rebind_locals[row]] = -2; }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(rebind_locals) {
+        let local_row: Int = rebind_locals[row];
+        if definitions[local_row] == -2 && fresh_rebinds[local_row] >= 0 && !blocked[local_row] {
+            let operation: Int = rebind_operations[row];
+            var origins: Array<Int> = []; var frames: Array<Int> = [];
+            var recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes, result_parameters, moved_formals,
+                DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, local_row),
+                plan.program.expressions.graph_roots[plan.program.operation_expression_rows[operation]],
+                false, 0, frames, origins, release);
+            if recipe >= 0 && fresh_rebinds[local_row] != operation {
+                recipe = DirectMirOwnedStorageReleaseMerge(release, local_recipes[local_row], recipe);
+            }
+            if recipe < 0 { fresh_rebinds[local_row] = -2; local_recipes[local_row] = -1; }
+            else { local_recipes[local_row] = recipe; }
+        }
+        row = row + 1;
+    }
+}

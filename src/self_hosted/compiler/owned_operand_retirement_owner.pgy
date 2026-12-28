@@ -1,0 +1,141 @@
+// A new array, map or record given straight to a use that keeps nothing of
+// it, as `ArrayLength(Make(n))` or `Show(Make(n))`. No local owns such a
+// value, so the use that reads it releases it. The decision is made once,
+// beside the locals' lifetimes, and both backends read its rows.
+import "owned_storage_rebind_owner.pgy";
+import "owned_static_text_recipe_owner.pgy";
+import "owned_local_call_carriage_owner.pgy";
+import "owned_array_string_literal_clone_temporary_owner.pgy";
+import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
+import "direct_mir/direct_mir_array_storage_call_preservation_owner.pgy";
+
+// The recipe of what the value `node` gives holds and nothing else owns. A
+// part that is a local, a formal, a field or a handed back argument has its
+// owner already and is left out. -1 when nothing remains.
+func DirectMirOwnedTemporaryRecipe(ref plan: DirectMirScalarCfgGraphPlan,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>, ref result_parameters: Array<Int>,
+    ref moved_formals: Array<Bool>, routine: Int, node: Int, inout release: DirectMirOwnedStorageReleasePlan) -> Int {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    let mode: Int = DirectMirOwnedLocalStorageMode(plan, type_name, 0);
+    if mode == 0 || kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter() ||
+        kind == DirectMirScalarProgramExprLogicalRecordMember() { return -1; }
+    if mode == 1 && DirectMirScalarProgramStaticText(plan.program.expressions, plan.string_results.static_results, node) {
+        return DirectMirOwnedStorageReleaseAppendStaticText(release);
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordConstructor() {
+        let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+        if !args.valid || mode != 4 { return -1; }
+        var children: Array<Int> = [];
+        var held: Bool = false;
+        var field: Int = 0;
+        while field < args.count {
+            let child: Int = DirectMirOwnedTemporaryRecipe(plan, definitions, blocked, result_recipes, result_parameters, moved_formals,
+                routine, DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, field), release);
+            if child >= 0 && !release.holds_no_text[child] { held = true; }
+            ArrayPush(children, child);
+            field = field + 1;
+        }
+        if !held { return -1; }
+        return DirectMirOwnedStorageReleaseAppend(release, 4, type_name, children);
+    }
+    if !DirectMirOwnedValueDetached(plan, result_parameters, node) { return -1; }
+    var origins: Array<Int> = []; var frames: Array<Int> = [];
+    let recipe: Int = DirectMirOwnedStorageRecipe(plan, definitions, blocked, result_recipes, result_parameters, moved_formals,
+        routine, node, false, 0, frames, origins, release);
+    if recipe < 0 { return -1; }
+    return recipe;
+}
+
+// Whether a released value could still reach a reader through a result with
+// this recipe: some part with storage has no release of its own.
+func DirectMirOwnedRecipeOwnsEveryPart(ref plan: DirectMirScalarCfgGraphPlan,
+    ref release: DirectMirOwnedStorageReleasePlan, recipe: Int) -> Bool {
+    if recipe < 0 { return false; }
+    let mode: Int = release.modes[recipe];
+    if mode == 5 { return release.holds_no_text[recipe]; }
+    if mode != 4 { return mode > 0; }
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, release.types[recipe]);
+    if record < 0 || release.child_counts[recipe] != plan.program.logical_record.field_counts[record] { return false; }
+    var field: Int = 0;
+    while field < release.child_counts[recipe] {
+        let field_type: String = plan.program.logical_record.field_types[plan.program.logical_record.field_starts[record] + field];
+        if !DirectMirOwnedKnownScalarType(field_type) &&
+            !DirectMirOwnedRecipeOwnsEveryPart(plan, release, release.children[release.child_starts[recipe] + field]) { return false; }
+        field = field + 1;
+    }
+    return true;
+}
+
+// Whether the result of `node` holds nothing of the operand it reads.
+func DirectMirOwnedOperandResultDetached(ref plan: DirectMirScalarCfgGraphPlan,
+    ref result_recipes: Array<Int>, ref result_parameters: Array<Int>, ref release: DirectMirOwnedStorageReleasePlan, node: Int) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    if SemanticAstCollectionAggregateStorageFreeScalarField(type_name) { return true; }
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        if type_name == CompilerAbiLayoutStringTypeName() { return DirectMirScalarProgramDirectCallReturnsOwnedString(plan, node); }
+        let callee: Int = plan.program.expressions.node_callable_rows[node];
+        return callee >= 0 && callee < ArrayLength(result_recipes) && result_parameters[callee] < 0 &&
+            DirectMirOwnedRecipeOwnsEveryPart(plan, release, result_recipes[callee]);
+    }
+    return kind == DirectMirScalarProgramExprStringJoin() || kind == DirectMirScalarProgramExprArrayClone() ||
+        DirectMirScalarProgramArrayIntCombinatorKind(kind);
+}
+
+// Whether `node` reads the value `child` gives and leaves it to be released.
+func DirectMirOwnedOperandLeft(ref plan: DirectMirScalarCfgGraphPlan, ref preserving: HashMap<String, Int>,
+    node: Int, child: Int, routine: Int, start: Int) -> Bool {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprDirectCall() {
+        let carriage: String = DirectMirOwnedLocalDirectCallCarriage(plan, node, child, routine, start, preserving);
+        return carriage == "value-observed" || carriage == "readonly-ref";
+    }
+    if plan.program.expressions.node_lefts[node] != child { return false; }
+    return kind == DirectMirScalarProgramExprLogicalRecordMember() || DirectMirArrayStorageReceiverObserves(kind, true);
+}
+
+func DirectMirOwnedOperandRetirementsFromPlan(ref plan: DirectMirScalarCfgGraphPlan,
+    ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>, ref result_parameters: Array<Int>,
+    ref moved_formals: Array<Bool>, ref preserving: HashMap<String, Int>,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Array<DirectMirOwnedOperandRetirement> {
+    var rows: Array<DirectMirOwnedOperandRetirement> = [];
+    var owners: Array<Int> = [];
+    DirectMirExpressionGraphRoutineOwnersFill(plan, owners);
+    var graph: Int = 0;
+    while graph < ArrayLength(plan.program.expressions.graph_roots) {
+        let start: Int = plan.program.expressions.graph_starts[graph];
+        let end: Int = start + plan.program.expressions.graph_counts[graph];
+        var held: Bool = false;
+        var node: Int = start;
+        while node < end - 1 && !held {
+            held = DirectMirOwnedReplaceableStorageMode(DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0)) ||
+                plan.program.expressions.node_types[node] == CompilerAbiLayoutArrayStringTypeName();
+            node = node + 1;
+        }
+        if held && owners[graph] >= 0 {
+            let users: Array<Int> = DirectMirExpressionUseCounts(plan.program.expressions, start, end);
+            node = start;
+            while node < end {
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                var argument: Int = 0;
+                while args.valid && argument < args.count {
+                    let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, argument);
+                    if child >= start && users[child - start] == 1 &&
+                        plan.program.expressions.node_types[child] != CompilerAbiLayoutStringTypeName() &&
+                        DirectMirOwnedOperandLeft(plan, preserving, node, child, owners[graph], start) &&
+                        DirectMirOwnedOperandResultDetached(plan, result_recipes, result_parameters, release, node) &&
+                        !DirectMirOwnedArrayStringLiteralCloneRetires(plan.program.expressions, graph, node, users) {
+                        let recipe: Int = DirectMirOwnedTemporaryRecipe(plan, definitions, blocked, result_recipes, result_parameters,
+                            moved_formals, owners[graph], child, release);
+                        if recipe >= 0 { ArrayPush(rows, DirectMirOwnedOperandRetirement(node, child, recipe, "")); }
+                    }
+                    argument = argument + 1;
+                }
+                node = node + 1;
+            }
+        }
+        graph = graph + 1;
+    }
+    return rows;
+}

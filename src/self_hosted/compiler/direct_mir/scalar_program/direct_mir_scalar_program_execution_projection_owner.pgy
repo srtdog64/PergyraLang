@@ -13,6 +13,7 @@ import "../../owned_local_lifetime_owner.pgy";
 import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 import "../../owned_kept_record_storage_owner.pgy";
 import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
+import "../../owned_operand_retirement_projection_owner.pgy";
 import "../direct_mir_projection_execution_plan_owner.pgy";
 import "../../domain_topology_graph_plan_consumer_owner.pgy";
 
@@ -68,6 +69,7 @@ func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
     DirectMirOwnedKeptRecordStorageRequire(plan, lifetime);
     plan.member_modes = lifetime.members.modes;
     plan.fresh_enum_borrows = DirectMirFreshEnumBorrowPlanFromLifetime(plan, lifetime);
+    plan.operand_retirements = DirectMirOwnedOperandRetirementPlanFor(plan, lifetime, target_projection, is_llvm);
     if !DirectMirFreshEnumBorrowPlanReady(plan) { Die("fresh enum borrow retirement receipt is invalid"); }
     // Materialize the already admitted topology prefix once, before either
     // final artifact builder starts. Standalone graph probes keep their old

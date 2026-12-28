@@ -1,0 +1,61 @@
+// Target text of the operand retirements the lifetime owner issued. C releases
+// a bound name in place. LLVM calls a routine per recipe, so a release that
+// needs a storage address or blocks of its own stays out of the expression.
+import "owned_local_lifetime_owner.pgy";
+import "owned_local_lifetime_emission_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_c_argument_order_owner.pgy";
+
+func DirectMirOwnedOperandRetirementLlvmType(ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> String {
+    if type_name == CompilerAbiLayoutArrayStringTypeName() {
+        let projection: DirectMirArrayStringAbiProjection = DirectMirScalarProgramLlvmArrayStringStorageProjection(
+            plan.program.array_string_abi, array_string_projection, "direct MIR LLVM operand retirement");
+        return Concat("", projection.llvm_value_type);
+    }
+    return DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(type_name,
+        plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum);
+}
+
+func DirectMirOwnedOperandRetirementPlanFor(ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    target: CompilerTargetProjectionFact, is_llvm: Bool) -> DirectMirOwnedOperandRetirementPlan {
+    let array_string_projection: Option<DirectMirArrayStringAbiProjection> =
+        DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target);
+    var rows: Array<DirectMirOwnedOperandRetirement> = [];
+    var row: Int = 0;
+    while row < ArrayLength(lifetime.operand_retirements) {
+        let consumer: Int = lifetime.operand_retirements[row].consumer;
+        let operand: Int = lifetime.operand_retirements[row].operand;
+        let recipe: Int = lifetime.operand_retirements[row].recipe;
+        if row > 0 && lifetime.operand_retirements[row - 1].consumer > consumer { Die("operand retirement rows are out of order"); }
+        var text: String = "";
+        if is_llvm {
+            text = "  call void @pgy.temporary.release." + ToString(recipe) + "(" + DirectMirOwnedOperandRetirementLlvmType(
+                plan, plan.program.expressions.node_types[operand], array_string_projection) + " ";
+        } else {
+            text = DirectMirOwnedLocalCRelease(plan, lifetime.release, recipe, DirectMirScalarProgramCTemporaryName(operand), "");
+        }
+        ArrayPush(rows, DirectMirOwnedOperandRetirement(consumer, operand, recipe, text));
+        row = row + 1;
+    }
+    return DirectMirOwnedOperandRetirementPlan(plan.digest, rows);
+}
+
+func DirectMirOwnedOperandRetirementLlvmDefinitions(ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> String {
+    var output: String = "";
+    var written: Array<Bool> = [];
+    while ArrayLength(written) < ArrayLength(lifetime.release.modes) { ArrayPush(written, false); }
+    var row: Int = 0;
+    while row < ArrayLength(lifetime.operand_retirements) {
+        let recipe: Int = lifetime.operand_retirements[row].recipe;
+        if !written[recipe] {
+            ArraySet(written, recipe, true);
+            let llvm_type: String = DirectMirOwnedOperandRetirementLlvmType(plan, lifetime.release.types[recipe], array_string_projection);
+            output = output + "\ndefine internal void @pgy.temporary.release." + ToString(recipe) + "(" + llvm_type + " %value) {\nentry:\n" +
+                "  %slot = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " %value, ptr %slot, align 8\n" +
+                DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, recipe, "%slot", "%release", "") + "  ret void\n}\n";
+        }
+        row = row + 1;
+    }
+    return output;
+}

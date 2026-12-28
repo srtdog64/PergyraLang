@@ -27,6 +27,6 @@ func ProbeMalformedGraphPlan(plan: DirectMirScalarCfgGraphPlan, mode: String) ->
         plan.phi_incoming_values, plan.range_iterations, plan.deferred_operations,
         plan.string_concat_runtime_call_abi_id, plan.program,
         plan.member_modes, plan.string_results, plan.current_required_backing,
-        plan.fresh_enum_borrows, plan.canonical_cleanup_edges);
+        plan.fresh_enum_borrows, plan.canonical_cleanup_edges, plan.operand_retirements);
     return DirectMirScalarCfgGraphPlanWithDigest(malformed, DirectMirScalarCfgGraphPlanDigest(malformed));
 }

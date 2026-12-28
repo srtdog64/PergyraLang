@@ -85,6 +85,6 @@ func RewriteProbeMoveReceipts(
         plan.operation_phi_counts, plan.phi_predecessor_blocks,
         plan.phi_incoming_values, plan.range_iterations, plan.deferred_operations, plan.string_concat_runtime_call_abi_id, program_fact,
         plan.member_modes, plan.string_results, plan.current_required_backing, DirectMirFreshEnumBorrowPlanEmpty(),
-        plan.canonical_cleanup_edges);
+        plan.canonical_cleanup_edges, plan.operand_retirements);
     return DirectMirScalarCfgGraphPlanWithDigest(rewritten, DirectMirScalarCfgGraphPlanDigest(rewritten));
 }

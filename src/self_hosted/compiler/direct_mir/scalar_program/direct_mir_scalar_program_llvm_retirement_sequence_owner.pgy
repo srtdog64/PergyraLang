@@ -4,9 +4,10 @@ import "../../owned_expression_temporary_owner.pgy";
 import "../../owned_map_keys_temporary_owner.pgy";
 import "../../owned_array_string_literal_clone_temporary_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
+import "direct_mir_scalar_program_operand_retirement_read_owner.pgy";
 
 func DirectMirScalarProgramLlvmSequenceRetireInstructions(
-    ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, expression_row: Int,
     node: Int, kind: Int, retired: Int, start: Int, ref users: Array<Int>,
     ref argument_rows: Array<Int>, ref values: Array<String>,
     left: String, right: String, result: String, value: String,
@@ -29,5 +30,6 @@ func DirectMirScalarProgramLlvmSequenceRetireInstructions(
     if DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users) {
         node_instructions = node_instructions + "  call void @free(ptr " + result + ".data)\n";
     }
+    if DirectMirOwnedOperandsRetire(plan, node) { node_instructions = node_instructions + DirectMirOwnedOperandLlvmReleases(plan, node, values, start); }
     return node_instructions;
 }

@@ -31,20 +31,23 @@ func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
     return retired;
 }
 
-// The call's value after its retired arguments are freed. Every argument is
-// already bound to its sequenced name.
-func DirectMirOwnedCallRetiringCValue(kind: Int, node: Int, type_name: String, retired: Int, value: String) -> String {
-    if !DirectMirScalarProgramCallArgumentsBindInOrder(kind) || retired == 0 { return value; }
+// The value of `node` after its retired text arguments and then `releases`,
+// the statements for its other temporaries, have run. Every operand they name
+// is already bound.
+func DirectMirOwnedCallRetiringCValue(kind: Int, node: Int, type_name: String, retired: Int, value: String, releases: String) -> String {
+    let texts: Bool = DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retired != 0;
+    if !texts && releases == "" { return value; }
     var frees: String = "";
-    var rest: Int = retired;
+    var rest: Int = 0; if texts { rest = retired; }
     var ordinal: Int = 0;
     while rest > 0 {
         if rest % 2 == 1 { frees = frees + "; " + DirectMirScalarProgramCTextRelease(DirectMirScalarProgramCSequencedArgumentName(node, ordinal)); }
         rest = rest / 2; ordinal = ordinal + 1;
     }
-    if type_name == "Void" { return value + frees; }
+    if type_name == "Void" && releases == "" { return value + frees; }
+    if type_name == "Void" { return value + frees + "; " + releases; }
     let result: String = "pgy_called_" + ToString(node);
-    return "__auto_type " + result + " = (" + value + ")" + frees + "; " + result;
+    return "__auto_type " + result + " = (" + value + ")" + frees + "; " + releases + result;
 }
 
 func DirectMirOwnedCallRetiringLlvm(kind: Int, retired: Int, ref argument_rows: Array<Int>, ref values: Array<String>, start: Int) -> String {

@@ -4,6 +4,7 @@
 // one operand can change state or stop the program and another is more than a
 // literal. Operands are then bound left to right.
 import "direct_mir_scalar_program_c_argument_order_owner.pgy";
+import "direct_mir_scalar_program_operand_retirement_read_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
@@ -62,14 +63,20 @@ struct DirectMirScalarProgramCOrderedOperands {
 
 // `&&`, `||` and a branching `??` already take their left operand first and may
 // skip the right one, so they keep their form, and a cast has one operand. A node with an
-// operand list renders from that list, not from its left and right text.
+// operand list renders from that list, not from its left and right text. A left
+// operand its reader releases is bound first, so the release can name it.
 func DirectMirScalarProgramCSequencedOperands(
-    ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int,
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet, ref effects: Array<Bool>, start: Int, node: Int,
     operand_list_count: Int, left: String, right: String
 ) -> DirectMirScalarProgramCOrderedOperands {
     let kind: Int = expressions.node_kinds[node];
     let left_row: Int = expressions.node_lefts[node];
     let right_row: Int = expressions.node_rights[node];
+    var bound: String = "";
+    if operand_list_count == 0 && left_row >= start && DirectMirOwnedOperandRetires(plan, node, left_row) {
+        bound = DirectMirScalarProgramCTemporaryBinding(left_row, left);
+        left = DirectMirScalarProgramCTemporaryName(left_row);
+    }
     if kind == DirectMirScalarProgramExprLogicalAnd() || kind == DirectMirScalarProgramExprLogicalOr() ||
         DirectMirScalarProgramCoalesceBranches(expressions, node) || kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramNumericCastKind(kind) ||
         operand_list_count > 0 || left_row < start || right_row < start ||
@@ -77,9 +84,9 @@ func DirectMirScalarProgramCSequencedOperands(
         DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[left_row]) ||
         DirectMirScalarProgramCOperandLiteral(expressions.node_kinds[right_row]) ||
         !DirectMirScalarProgramCOperandBinds(expressions, effects, start, left_row) ||
-        !DirectMirScalarProgramCOperandBinds(expressions, effects, start, right_row) { return DirectMirScalarProgramCOrderedOperands("", left, right); }
+        !DirectMirScalarProgramCOperandBinds(expressions, effects, start, right_row) { return DirectMirScalarProgramCOrderedOperands(bound, left, right); }
     let left_name: String = Concat("pgy_left_", ToString(node));
     let right_name: String = Concat("pgy_right_", ToString(node));
     let prelude: String = "__auto_type ${left_name} = (${left}); __auto_type ${right_name} = (${right}); ";
-    return DirectMirScalarProgramCOrderedOperands(prelude, left_name, right_name);
+    return DirectMirScalarProgramCOrderedOperands(bound + prelude, left_name, right_name);
 }

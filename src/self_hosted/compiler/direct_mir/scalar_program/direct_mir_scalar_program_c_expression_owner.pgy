@@ -60,11 +60,12 @@ func DirectMirScalarProgramCExpressionValues(
         } else if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
             argument_rows = DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node); }
         let retires_enum: Bool = IsSome(enum_receipt) && node == expressions.graph_roots[expression_row];
-        let sequenced: Bool = retires_enum || (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retire[node - start] > 0) || DirectMirScalarProgramCArgumentsSequenced(expressions, effects, start, node, argument_rows); var prelude: String = "";
+        let sequenced: Bool = retires_enum || (DirectMirScalarProgramCallArgumentsBindInOrder(kind) && (retire[node - start] > 0 || DirectMirOwnedOperandsRetire(plan, node))) || DirectMirScalarProgramCArgumentsSequenced(expressions, effects, start, node, argument_rows); var prelude: String = "";
         var argument: Int = 0;
         while argument < ArrayLength(argument_rows) {
             if argument_rows[argument] < start || argument_rows[argument] >= node { Die("direct MIR scalar C n-ary operand is invalid"); }
             var argument_value: String = values[argument_rows[argument] - start];
+            if DirectMirOwnedOperandRetires(plan, node, argument_rows[argument]) { prelude = prelude + DirectMirScalarProgramCTemporaryBinding(argument_rows[argument], argument_value); argument_value = DirectMirScalarProgramCTemporaryName(argument_rows[argument]); }
             if kind == DirectMirScalarProgramExprDirectCall() &&
                 expressions.node_callable_rows[node] >= 0 {
                 argument_value = DirectMirScalarProgramCDirectCallArgumentValue(
@@ -76,7 +77,7 @@ func DirectMirScalarProgramCExpressionValues(
             ArrayPush(arguments, argument_value);
             argument = argument + 1;
         }
-        let ordered: DirectMirScalarProgramCOrderedOperands = DirectMirScalarProgramCSequencedOperands(expressions, effects, start, node, ArrayLength(argument_rows), left, right);
+        let ordered: DirectMirScalarProgramCOrderedOperands = DirectMirScalarProgramCSequencedOperands(plan, expressions, effects, start, node, ArrayLength(argument_rows), left, right);
         left = ordered.left; right = ordered.right;
         prelude = Concat(prelude, ordered.prelude);
         var value: String = "";
@@ -210,7 +211,7 @@ func DirectMirScalarProgramCExpressionValues(
             // The append copies its text; the fresh text is freed after the call returns.
             value = "({ const char *pgy_appended_text = " + right + "; " + UnwrapOption(DirectMirScalarProgramCExternalRuntimeExpressionAt(referenced_enum, expressions, node, left, "pgy_appended_text", arguments)) + "; " + DirectMirScalarProgramCTextRelease("pgy_appended_text") + "; })";
         }
-        value = DirectMirScalarProgramCSequenceRetireValue(expressions, expression_row, node, kind,
+        value = DirectMirScalarProgramCSequenceRetireValue(plan, expressions, expression_row, node, kind,
             retire[node - start], users, argument_rows, arguments, left, right, prelude, value, retires_enum, enum_receipt);
         ArrayPush(values, DirectMirScalarProgramCSharedValueTake(shared_texts, shared_rows, start, node, value));
         node = node + 1;

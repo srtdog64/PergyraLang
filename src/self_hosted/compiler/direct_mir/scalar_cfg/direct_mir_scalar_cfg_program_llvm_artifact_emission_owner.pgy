@@ -102,6 +102,8 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output,
         DirectMirScalarCfgLlvmForeignDeclarations(plan, return_clone_required));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmCollectionCleanupDeclarations(lifetime.release));
+    TextBuilderAppend(output, DirectMirOwnedOperandRetirementLlvmDefinitions(plan, lifetime,
+        DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target)));
     TextBuilderAppend(output,
         DirectMirScalarProgramLlvmRuntimeValueDeclarations(
             plan.program.expressions));
