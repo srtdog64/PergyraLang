@@ -1,6 +1,9 @@
 // Current-source C projection and private receipt attachment.
 import "driver_rung2_owner.pgy";
 import "driver_source_mir_index_owner.pgy";
+import "driver_source_plain_int_array_route_owner.pgy";
+import "driver_source_plain_int_array_canonical_owner.pgy";
+import "driver_source_scalar_only_canonical_owner.pgy";
 import "driver_source_map_copy_canonical_owner.pgy";
 import "driver_source_formal_element_copy_canonical_owner.pgy";
 import "driver_source_formal_named_explicit_scope_owner.pgy";
@@ -22,6 +25,10 @@ func CompileSourceToCVerified(
     // analysis has only the unsealed call target capture.
     // A returned zone requires caller cell storage. Only the general
     // MIR emitter has its lifetime proof and the corresponding call ABI.
+    let needs_zone_result: Bool = verified.body_types.zone_carriage.has_zone_result;
+    let plain_arrays: DriverSourcePlainIntArrayScope =
+        DriverSourcePlainIntArrayScopeFromAnalysis(artifact,verified.analysis);
+    let scalar_only: DriverSourceScalarOnlyScope = DriverSourceScalarOnlyScopeFromAnalysis(artifact,verified.analysis);
     let map_copy: DriverSourceMapCopyScope = DriverSourceMapCopyScopeFromVerified(artifact,verified);
     let formal_copy: DriverSourceFormalElementCopyScope = DriverSourceFormalElementCopyScopeFromVerifiedOrExplicit(artifact,verified);
     if formal_copy.status!=0&&formal_copy.status!=1 {Die("verified formal element source receipt invalid");}
@@ -37,8 +44,14 @@ func CompileSourceToCVerified(
     if formal_copy.status==1 {return DriverSourceFormalElementCopyEmit(admitted,storage,DirectMirCfgMirDigest(storage),target);}
     if map_copy.witness.valid {
         if !DriverSourceMapCopyClaimed(admitted,map_copy,storage) { Die("verified map loan canonical join mismatch"); }
+        return DriverSourceAdmittedMirCEmit(admitted,target);
     }
-    return DriverSourceAdmittedMirCEmit(admitted,target);
+    if needs_zone_result || DriverSourceScalarOnlyClaimed(admitted,scalar_only) { return DriverSourceAdmittedMirCEmit(admitted,target); }
+    if DriverSourcePlainIntArrayClaimed(admitted,plain_arrays) {
+        return DriverSourceAdmittedMirCEmit(admitted,target);
+    }
+    return CompileMachineAdmittedMirJsonToCForTargetVerifiedObserved(admitted,target,false,
+        DriverRung2EnumPayloadVariantProofAdmissionFromVerifiedSource());
 }
 
 func DriverSourceAdmittedMirCEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
