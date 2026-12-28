@@ -198,6 +198,68 @@ expect_same lifo_parts "0 2 3 1"
 expect_same multipart "2 3 7"
 expect_same string_formal "work done"
 expect_same two_exits "9 1 7 8 9 2 7 8 9 3"
+# Mutate only the part field of already verified multipart MIR. The direct
+# schedule must not accept an incomplete or misnumbered registration group.
+python3 - "$WORK_DIR/lifo_parts.mir.json" "$WORK_DIR/two_exits.mir.json" "$WORK_DIR" <<'PYDEFERPART'
+import copy
+import json
+import pathlib
+import sys
+
+source, exits_source, work = map(pathlib.Path, sys.argv[1:])
+doc = json.loads(source.read_text(encoding="utf-8"))
+rows = [(r, b, i) for r in doc["routines"] for b in r["blocks"]
+        for i in b["instructions"] if i.get("source_type") == "AST_DEFER_STMT"]
+assert len(rows) == 3 and all(r["name"] == "Main" and i["kind"] == "stmt"
+                              for r, b, i in rows)
+assert len({b["id"] for r, b, i in rows}) == 1
+assert [i["arg1"] for r, b, i in rows] == [None, "1/2", "2/2"]
+for label, ordinal, part in [
+    ("noncanonical", 1, "01/2"), ("invalid-total", 1, "1/1"),
+    ("orphan", 0, "2/2"), ("repeated-start", 2, "1/2"),
+    ("changed-total", 2, "2/3"), ("gap", 1, "1/3"),
+    ("partial", 2, "2/3"),
+]:
+    if label == "gap":
+        # Build a coherent denominator with a missing second part.
+        mutated = copy.deepcopy(doc)
+        changed = [i for r in mutated["routines"] for b in r["blocks"]
+                   for i in b["instructions"] if i.get("source_type") == "AST_DEFER_STMT"]
+        changed[1]["arg1"], changed[2]["arg1"] = "1/3", "3/3"
+    else:
+        mutated = copy.deepcopy(doc)
+        changed = [i for r in mutated["routines"] for b in r["blocks"]
+                   for i in b["instructions"] if i.get("source_type") == "AST_DEFER_STMT"]
+        changed[ordinal]["arg1"] = part
+        if label == "partial":
+            changed[1]["arg1"] = "1/3"  # log/exit interposed before missing 3/3
+    (work / f"part-{label}.mir.json").write_text(
+        json.dumps(mutated, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+# A first group registered before an early branch cannot continue in a
+# different block. Change only its single-part wire marker.
+exits_doc = json.loads(exits_source.read_text(encoding="utf-8"))
+exit_rows = [(b, i) for r in exits_doc["routines"] if r["name"] == "Pick"
+             for b in r["blocks"] for i in b["instructions"]
+             if i.get("source_type") == "AST_DEFER_STMT"]
+assert len(exit_rows) == 3
+assert [i["arg1"] for b, i in exit_rows] == [None, "1/2", "2/2"]
+assert exit_rows[0][0]["id"] != exit_rows[1][0]["id"]
+exit_rows[0][1]["arg1"] = "1/2"
+(work / "part-cross-block.mir.json").write_text(
+    json.dumps(exits_doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+PYDEFERPART
+for variant in noncanonical invalid-total orphan repeated-start changed-total gap partial cross-block; do
+    for leg in c llvm; do
+        target="$WORK_REL/part-$variant.$leg"
+        status=0
+        (cd "$ROOT_DIR" && "$DRIVER" --mir-json-backend="$leg" "$WORK_REL/part-$variant.mir.json" -o "$target") \
+            >"$WORK_DIR/part-$variant-$leg.log" 2>&1 || status=$?
+        [[ "$status" == 1 && ! -e "$ROOT_DIR/$target" ]] || fail "general $leg admitted, crashed or wrote malformed defer part $variant"
+        grep -Fq "stage=defer_part " "$WORK_DIR/part-$variant-$leg.log" ||
+            { cat "$WORK_DIR/part-$variant-$leg.log" >&2; fail "general $leg refused malformed defer part $variant for another reason"; }
+    done
+done
+
 expect_refused loop defer_exit
 expect_refused process_exit defer_exit
 expect_refused assigns defer_body

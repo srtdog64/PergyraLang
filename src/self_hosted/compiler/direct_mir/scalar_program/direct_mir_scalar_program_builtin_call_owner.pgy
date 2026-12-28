@@ -1,27 +1,11 @@
 // Canonical builtin-signature join for calls nested in scalar expression DAGs.
 import "direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
+import "direct_mir_scalar_program_builtin_call_fact_owner.pgy";
 import "direct_mir_scalar_program_builtin_signature_projection_owner.pgy";
 import "direct_mir_scalar_program_builtin_runtime_call_identity_owner.pgy";
 import "direct_mir_scalar_program_slice_builtin_owner.pgy";
 import "direct_mir_scalar_program_option_absence_type_owner.pgy";
 import "../direct_mir_routine_signature_schema_owner.pgy";
-struct DirectMirScalarProgramBuiltinCallFact {
-    let recognized: Bool;
-    let valid: Bool;
-    let complete: Bool;
-    let expression_kind: Int;
-    let return_type: String;
-    let argument_rows: Array<Int>;
-    let call_node: Int;
-    let runtime_call_abi_id: Int;
-}
-func DirectMirScalarProgramBuiltinCallFactInvalid(
-    recognized: Bool
-) -> DirectMirScalarProgramBuiltinCallFact {
-    let rows: Array<Int> = [];
-    return DirectMirScalarProgramBuiltinCallFact(
-        recognized, false, false, 0, "", rows, -1, -1);
-}
 func DirectMirScalarProgramBuiltinCallFactFromGraph(
     ref builtin_signatures: SemanticBuiltinSignatureTable,
     ref sequence: MirExpressionGraphSequence, node: Int,
@@ -35,22 +19,25 @@ func DirectMirScalarProgramBuiltinCallFactFromGraph(
     if node < 0 || node >= ArrayLength(sequence.arena.topology.node_kinds) ||
         sequence.arena.topology.node_kinds[node] !=
             AstExpressionNodeCallArgument() { return missing; }
-    let slice: DirectMirScalarProgramSliceBuiltinCallFact =
-        DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
-            sequence, node, source_rows, normalized_types, expected_type
-        );
-    if slice.recognized {
-        if !slice.valid { return DirectMirScalarProgramBuiltinCallFactInvalid(true); }
-        return DirectMirScalarProgramBuiltinCallFact(
-            true, true, slice.complete, slice.expression_kind,
-            slice.return_type, slice.argument_rows, slice.call_node, -1
-        );
-    }
     let chain: DirectMirScalarProgramBuiltinArgumentChain =
         DirectMirScalarProgramBuiltinArgumentChainFromGraph(
             sequence, node, source_rows, ArrayLength(normalized_types));
     if !chain.valid {
         return DirectMirScalarProgramBuiltinCallFactInvalid(true);
+    }
+    let slice: DirectMirScalarProgramBuiltinCallFact =
+        DirectMirScalarProgramSliceBuiltinCallFactFromChain(
+            sequence, chain, source_rows, normalized_types, expected_type
+        );
+    if slice.recognized {
+        if !slice.valid { return DirectMirScalarProgramBuiltinCallFactInvalid(true); }
+        // Incomplete slices and SliceCopy use the caller's original owned chain.
+        if !slice.complete || slice.expression_kind == DirectMirScalarProgramExprSliceCopy() {
+            return DirectMirScalarProgramBuiltinCallFact(
+                true, true, slice.complete, slice.expression_kind,
+                slice.return_type, chain.argument_rows, slice.call_node, -1);
+        }
+        return slice;
     }
     if sequence.arena.identities.call_target_syntax_ids[chain.call_node] != 0 {
         return missing;

@@ -1,0 +1,18 @@
+// Common normalized builtin call receipt, shared by Slice and other operations.
+struct DirectMirScalarProgramBuiltinCallFact {
+    let recognized: Bool;
+    let valid: Bool;
+    let complete: Bool;
+    let expression_kind: Int;
+    let return_type: String;
+    let argument_rows: Array<Int>;
+    let call_node: Int;
+    let runtime_call_abi_id: Int;
+}
+func DirectMirScalarProgramBuiltinCallFactInvalid(
+    recognized: Bool
+) -> DirectMirScalarProgramBuiltinCallFact {
+    let rows: Array<Int> = [];
+    return DirectMirScalarProgramBuiltinCallFact(
+        recognized, false, false, 0, "", rows, -1, -1);
+}

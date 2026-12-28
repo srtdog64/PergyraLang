@@ -272,6 +272,26 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
     ref function_returns: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> Option<String> {
+    let unobserved: SemanticExpressionGraphListCallFact = SemanticExpressionGraphListCallNotApplicable();
+    return SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
+        graph, root_id, target, constructors, names, types, function_names, function_returns,
+        enum_values, unobserved, false);
+}
+
+// The expression core already checked the List fact for these same inputs.
+// Preserve local-callable and HashMap priority before consuming that fact.
+func SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
+    ref graph: SemanticExpressionGraphFacts,
+    root_id: Int,
+    target: SemanticExpressionCallTargetFact,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    names: Array<String>,
+    types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope,
+    ref list_fact: SemanticExpressionGraphListCallFact, list_fact_observed: Bool
+) -> Option<String> {
     if !target.ok { return None; }
     let local_callable: SemanticAstCallableTypeShape =
         SemanticAstCallableTypeShapeFromName(EnvValueLookup(names, types, enum_values, target.name));
@@ -298,13 +318,21 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
             return Some(map_signature.return_type);
         }
     }
-    let list_call: SemanticExpressionGraphListCallFact =
-        SemanticExpressionGraphListCallFactFromResolvedTarget(
-            graph, root_id, target, names, types, enum_values
-        );
-    if list_call.applies {
-        if !list_call.ok { return None; }
-        return Some(list_call.return_type_name);
+    if list_fact_observed {
+        if list_fact.applies {
+            if !list_fact.ok { return None; }
+            // The returned String outlives the caller's borrowed List fact.
+            return Some(Concat("", list_fact.return_type_name));
+        }
+    } else {
+        let list_call: SemanticExpressionGraphListCallFact =
+            SemanticExpressionGraphListCallFactFromResolvedTarget(
+                graph, root_id, target, names, types, enum_values
+            );
+        if list_call.applies {
+            if !list_call.ok { return None; }
+            return Some(list_call.return_type_name);
+        }
     }
     let queue_protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(target.name);

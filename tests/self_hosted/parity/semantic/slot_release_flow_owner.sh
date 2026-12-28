@@ -114,7 +114,12 @@ expect_runs() {
     local name="$1" want="$2" leg out_rel actual
     for leg in native-c native-llvm default-c default-llvm; do
         out_rel="$WORK_REL/$name-$leg.exe"
-        if ! compile "$F/$name.pgy" "$leg" "$out_rel" && [[ "$leg" == default-llvm ]] &&
+        if ! (
+            if [[ "$name" == slot_release_paths_ok && "$leg" == default-c ]]; then
+                export PGY_DEBUG_SELFHOST_DIAGNOSTIC_RECEIPT=1
+            fi
+            compile "$F/$name.pgy" "$leg" "$out_rel"
+        ) && [[ "$leg" == default-llvm ]] &&
             ! grep -Fq 'pgy.selfhost.semantic' "$ROOT_DIR/$out_rel.log"; then
             LLVM_CODEGEN_GAPS=$((LLVM_CODEGEN_GAPS + 1))
             continue

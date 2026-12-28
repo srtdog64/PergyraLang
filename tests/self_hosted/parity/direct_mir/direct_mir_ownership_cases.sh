@@ -98,6 +98,10 @@ refused() { # refused NAME TEXT
         [[ ! -e "$WORK_DIR/$1.$backend" ]] || fail "$backend refused $1 but wrote an artifact"
         grep -Fq "$2" "$WORK_DIR/$1.$backend.log" ||
             { tail -3 "$WORK_DIR/$1.$backend.log" >&2; fail "$backend refused $1 for another reason"; }
+        if [[ "$LABEL" == direct-mir-stale-storage-access &&
+              ( "$1" == store_then_push || "$1" == store_then_grow ) ]]; then
+            printf '[%s] case=%s backend=%s refused=1 no_artifact=1 expected_diagnostic=1\n' "$LABEL" "$1" "$backend"
+        fi
     done
 }
 
@@ -135,6 +139,14 @@ runs() { # runs NAME PRINTS LEAVES
         left="$(sed -n -E 's,^SUMMARY: AddressSanitizer: ([0-9]+) byte\(s\) leaked in ([0-9]+) allocation\(s\)\.$,\1/\2,p' \
             "$WORK_DIR/$name.$backend.err")"
         [[ "$left" == "$want" ]] || fail "$name: $backend leaves '${left:-nothing}', expected '${want:-nothing}'"
+        if [[ "$LABEL" == direct-mir-stale-storage-access &&
+              ( "$name" == compound_plain_array_storage_birth ||
+                "$name" == record_in_loop_of_outer_rows || "$name" == record_in_loop_then_push ) ]]; then
+            local stderr_empty=0
+            [[ -s "$WORK_DIR/$name.$backend.err" ]] || stderr_empty=1
+            printf '[%s] case=%s backend=%s status=%s stdout_equal=1 verify_reuse_equal=1 sanitizer_failure=0 leak_summary=%s expected_leak=%s stderr_empty=%s\n' \
+                "$LABEL" "$name" "$backend" "$status" "${left:-none}" "${want:-none}" "$stderr_empty"
+        fi
     done
 }
 
@@ -151,6 +163,9 @@ one() {
         [[ ! -e "$WORK_DIR/$name.mir.json" ]] || fail "$name was refused but its MIR was written"
         grep -Fq "$stop" "$WORK_DIR/$name.producer.log" ||
             { tail -3 "$WORK_DIR/$name.producer.log" >&2; fail "$name was refused for another reason"; }
+        if [[ "$LABEL" == direct-mir-stale-storage-access && "$name" == record_then_push_then_read ]]; then
+            printf '[%s] case=%s producer_refused=1 no_mir=1 expected_diagnostic=1\n' "$LABEL" "$name"
+        fi
         return 0
     fi
     if [[ -n "$text" ]]; then refused "$name" "$text"; else runs "$name" "$prints" "$(says "$name" leaves)"; fi

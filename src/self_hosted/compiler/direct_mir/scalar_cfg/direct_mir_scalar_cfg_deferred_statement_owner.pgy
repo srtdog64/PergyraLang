@@ -11,7 +11,7 @@ func DirectMirScalarCfgProgramAppendStatementRow(
     inout operations: DirectMirScalarCfgProgramOperationStorage,
     inout expressions: DirectMirScalarProgramExpressionSet,
     inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
-    inout deferred: DirectMirScalarCfgDeferredOperationSet, source: String,
+    inout deferred: DirectMirScalarCfgDeferredOperationSet, first_part: Bool, source: String,
     ref capture: MirRoutineInstructionScalarCapture, ref instruction: JsonObjectFactTable,
     ref uses: MirRoutineInstructionUseFacts, ref index: MirRoutineFactIndex,
     global_row: Int, local_instruction: Int, ref locals: DirectMirScalarCfgLocalRefPlan,
@@ -38,7 +38,7 @@ func DirectMirScalarCfgProgramAppendStatementRow(
     if deferred_body {
         exits = DirectMirScalarCfgDeferredExitBlocks(index, block);
         if ArrayLength(exits) == 0 { return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_exit", routine_ordinal, block, global_row, source); }
-        group = DirectMirScalarCfgDeferredGroup(deferred, ArrayLength(operations.kinds), capture.arg1);
+        group = DirectMirScalarCfgDeferredGroup(deferred, ArrayLength(operations.kinds), first_part);
         if group < 0 { return DirectMirScalarCfgProgramRoutineAdmissionRefusal("defer_part", routine_ordinal, block, global_row, source); }
     }
     var exit_row: Int = 0;
@@ -70,11 +70,9 @@ func DirectMirScalarCfgProgramAppendStatementRow(
     return "";
 }
 
-// The ordinal of the defer a part belongs to, or -1. A part after the first
-// ("2/3") continues the defer registered last.
-func DirectMirScalarCfgDeferredGroup(ref deferred: DirectMirScalarCfgDeferredOperationSet, operation: Int, part: String) -> Int {
+// The checked first part opens a group; a continuation must be adjacent.
+func DirectMirScalarCfgDeferredGroup(ref deferred: DirectMirScalarCfgDeferredOperationSet, operation: Int, first_part: Bool) -> Int {
     let last: Int = ArrayLength(deferred.operations) - 1;
-    let first_part: Bool = part == "" || StringIndexOf(part, "1/") == 0;
     if last < 0 { if first_part { return 0; } return -1; }
     if first_part { return deferred.groups[last] + 1; }
     if deferred.operations[last] != operation - 1 { return -1; }

@@ -5,29 +5,11 @@
 // admitted Int/String instances into normalized expression facts.
 
 import "direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
+import "direct_mir_scalar_program_builtin_call_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "../../../semantic/array_type_shape_owner.pgy";
 import "../../../semantic/builtin_signature_owner.pgy";
-
-struct DirectMirScalarProgramSliceBuiltinCallFact {
-    let recognized: Bool;
-    let valid: Bool;
-    let complete: Bool;
-    let expression_kind: Int;
-    let return_type: String;
-    let argument_rows: Array<Int>;
-    let call_node: Int;
-}
-
-func DirectMirScalarProgramSliceBuiltinCallFactInvalid(
-    recognized: Bool
-) -> DirectMirScalarProgramSliceBuiltinCallFact {
-    let rows: Array<Int> = [];
-    return DirectMirScalarProgramSliceBuiltinCallFact(
-        recognized, false, false, 0, "", rows, -1
-    );
-}
 
 func DirectMirScalarProgramSliceBuiltinRegistryRowReady(
     name: String
@@ -60,26 +42,23 @@ func DirectMirScalarProgramSliceExpectedTypeReady(
     return expected_type == "" || expected_type == actual_type;
 }
 
-func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
-    ref sequence: MirExpressionGraphSequence, node: Int,
+// The caller owns the validated chain. Only a completed ArraySlice owns
+// an augmented receiver+argument row array; the caller supplies original
+// chain rows for incomplete calls and SliceCopy.
+func DirectMirScalarProgramSliceBuiltinCallFactFromChain(
+    ref sequence: MirExpressionGraphSequence,
+    ref chain: DirectMirScalarProgramBuiltinArgumentChain,
     source_rows: Array<Int>, normalized_types: Array<String>,
     expected_type: String
-) -> DirectMirScalarProgramSliceBuiltinCallFact {
-    let missing: DirectMirScalarProgramSliceBuiltinCallFact =
-        DirectMirScalarProgramSliceBuiltinCallFactInvalid(false);
-    if node < 0 || node >= ArrayLength(sequence.arena.topology.node_kinds) ||
-        sequence.arena.topology.node_kinds[node] !=
-            AstExpressionNodeCallArgument() { return missing; }
-    let chain: DirectMirScalarProgramBuiltinArgumentChain =
-        DirectMirScalarProgramBuiltinArgumentChainFromGraph(
-            sequence, node, source_rows, ArrayLength(normalized_types)
-        );
+) -> DirectMirScalarProgramBuiltinCallFact {
+    let missing: DirectMirScalarProgramBuiltinCallFact =
+        DirectMirScalarProgramBuiltinCallFactInvalid(false);
     if !chain.valid || chain.call_node < 0 { return missing; }
     let name: String = sequence.arena.call_target_names[chain.call_node];
     if name != "Array_Slice" && name != "SliceCopy" { return missing; }
     if !DirectMirScalarProgramSliceBuiltinRegistryRowReady(name) ||
         sequence.arena.identities.runtime_call_abi_ids[chain.call_node] != 0 {
-        return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+        return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
 
     if name == "Array_Slice" {
@@ -88,12 +67,12 @@ func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
                 DirectMirScalarProgramCallCalleeBase(
                     sequence, chain.call_node)) ||
             ArrayLength(chain.argument_rows) > 2 {
-            return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+            return DirectMirScalarProgramBuiltinCallFactInvalid(true);
         }
         if ArrayLength(chain.argument_rows) < 2 {
-            return DirectMirScalarProgramSliceBuiltinCallFact(
-                true, true, false, 0, "", chain.argument_rows,
-                chain.call_node
+            let rows: Array<Int> = [];
+            return DirectMirScalarProgramBuiltinCallFact(
+                true, true, false, 0, "", rows, chain.call_node, -1
             );
         }
         let callee: Int = DirectMirScalarProgramCallCalleeBase(
@@ -103,7 +82,7 @@ func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
         if receiver_source < 0 || receiver_source >= ArrayLength(source_rows) ||
             source_rows[receiver_source] < 0 ||
             source_rows[receiver_source] >= ArrayLength(normalized_types) {
-            return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+            return DirectMirScalarProgramBuiltinCallFactInvalid(true);
         }
         let receiver_row: Int = source_rows[receiver_source];
         let receiver_type: String = Concat("", normalized_types[receiver_row]);
@@ -111,7 +90,7 @@ func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
         if receiver_type == CompilerAbiLayoutArrayStringTypeName() {
             return_type = CompilerAbiLayoutSliceStringTypeName();
         } else if receiver_type != CompilerAbiLayoutArrayIntTypeName() {
-            return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+            return DirectMirScalarProgramBuiltinCallFactInvalid(true);
         }
         if normalized_types[chain.argument_rows[0]] !=
                 CompilerAbiLayoutIntTypeName() ||
@@ -119,26 +98,26 @@ func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
                 CompilerAbiLayoutIntTypeName() ||
             !DirectMirScalarProgramSliceExpectedTypeReady(
                 expected_type, return_type) {
-            return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+            return DirectMirScalarProgramBuiltinCallFactInvalid(true);
         }
         let arguments: Array<Int> = [
             receiver_row, chain.argument_rows[0], chain.argument_rows[1]
         ];
-        return DirectMirScalarProgramSliceBuiltinCallFact(
+        return DirectMirScalarProgramBuiltinCallFact(
             true, true, true, DirectMirScalarProgramExprArraySlice(),
-            return_type, arguments, chain.call_node
+            return_type, arguments, chain.call_node, -1
         );
     }
 
     if !DirectMirScalarProgramBuiltinCallMarkerReady(
             sequence, chain.call_node) ||
         ArrayLength(chain.argument_rows) > 1 {
-        return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+        return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
     if ArrayLength(chain.argument_rows) < 1 {
-        return DirectMirScalarProgramSliceBuiltinCallFact(
-            true, true, false, 0, "", chain.argument_rows,
-            chain.call_node
+        let rows: Array<Int> = [];
+        return DirectMirScalarProgramBuiltinCallFact(
+            true, true, false, 0, "", rows, chain.call_node, -1
         );
     }
     let slice_type: String = Concat("", normalized_types[chain.argument_rows[0]]);
@@ -146,14 +125,15 @@ func DirectMirScalarProgramSliceBuiltinCallFactFromGraph(
     if slice_type == CompilerAbiLayoutSliceStringTypeName() {
         return_type = CompilerAbiLayoutArrayStringTypeName();
     } else if slice_type != CompilerAbiLayoutSliceIntTypeName() {
-        return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+        return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
     if !DirectMirScalarProgramSliceExpectedTypeReady(
             expected_type, return_type) {
-        return DirectMirScalarProgramSliceBuiltinCallFactInvalid(true);
+        return DirectMirScalarProgramBuiltinCallFactInvalid(true);
     }
-    return DirectMirScalarProgramSliceBuiltinCallFact(
+    let rows: Array<Int> = [];
+    return DirectMirScalarProgramBuiltinCallFact(
         true, true, true, DirectMirScalarProgramExprSliceCopy(),
-        return_type, chain.argument_rows, chain.call_node
+        return_type, rows, chain.call_node, -1
     );
 }

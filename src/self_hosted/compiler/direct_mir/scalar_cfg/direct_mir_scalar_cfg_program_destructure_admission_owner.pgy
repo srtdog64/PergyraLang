@@ -44,23 +44,25 @@ func DirectMirScalarCfgProgramAppendDestructure(
         return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
             "destructure_row", caller_ordinal, block, global_row, source);
     }
-    // Occurrence 0 is the temporary when there is one; each names its value.
-    var names: Array<String> = [];
-    if row.temporary != "" { ArrayPushOwnedString(names, Concat("", row.temporary)); }
-    var binding: Int = 0;
-    while binding < ArrayLength(row.bindings) {
-        ArrayPushOwnedString(names, Concat("", row.bindings[binding]));
-        binding = binding + 1;
-    }
-    if ArrayLength(names) != MirDestructureOccurrenceCount(instruction) {
+    // Occurrence 0 is the temporary when there is one; bindings follow it.
+    var temporary_count: Int = 0;
+    if row.temporary != "" { temporary_count = 1; }
+    let occurrence_count: Int = temporary_count + ArrayLength(row.bindings);
+    if occurrence_count != MirDestructureOccurrenceCount(instruction) {
         return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
             "destructure_row", caller_ordinal, block, global_row, source);
     }
     var values: Array<Int> = [];
     var occurrence: Int = 0;
-    while occurrence < ArrayLength(names) {
-        let value: Int = DirectMirScalarCfgGraphValueRow(
-            locals.value_names, DirectMirScalarCfgDestructureValueName(names[occurrence]));
+    while occurrence < occurrence_count {
+        var value: Int = -1;
+        if temporary_count == 1 && occurrence == 0 {
+            value = DirectMirScalarCfgGraphValueRow(
+                locals.value_names, DirectMirScalarCfgDestructureValueName(row.temporary));
+        } else {
+            value = DirectMirScalarCfgGraphValueRow(
+                locals.value_names, DirectMirScalarCfgDestructureValueName(row.bindings[occurrence - temporary_count]));
+        }
         if value < 0 || value >= ArrayLength(types.value_types) {
             return DirectMirScalarCfgProgramRoutineAdmissionRefusal(
                 "destructure_value", caller_ordinal, block, global_row, source);
@@ -86,7 +88,7 @@ func DirectMirScalarCfgProgramAppendDestructure(
     let graph: JsonObjectFactTable = JsonObjectFactObjectTable(instruction, "expr0_graph");
     var use_offset: Int = 0;
     occurrence = 0;
-    while occurrence < ArrayLength(names) {
+    while occurrence < occurrence_count {
         let sequence: MirExpressionGraphSequence = MirExpressionGraphSequenceAppendDestructureOccurrence(
             MirExpressionGraphSequenceEmpty(), instruction, graph, row.temporary, occurrence);
         let expected: String = types.value_types[values[occurrence]];

@@ -51,7 +51,8 @@ func DirectMirScalarProgramCallableParameterSupported(
         return false;
     }
     if DirectMirScalarProgramArrayReadonlyRefParameterReady(signature, ordinal) { return true; }
-    if type_name == CompilerAbiLayoutArrayIntTypeName() {
+    if type_name == CompilerAbiLayoutArrayIntTypeName() ||
+        type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return (signature.parameters.carriages[ordinal] == "value" ||
                 signature.parameters.carriages[ordinal] == "value-result") &&
             signature.parameters.abi_required[ordinal] &&
@@ -64,12 +65,6 @@ func DirectMirScalarProgramCallableParameterSupported(
                 signature.parameters.abi_layout_ids[ordinal] > 0;
         }
         return signature.parameters.carriages[ordinal] == "value" &&
-            signature.parameters.abi_required[ordinal] &&
-            signature.parameters.abi_layout_ids[ordinal] > 0;
-    }
-    if type_name == CompilerAbiLayoutArrayBoolTypeName() {
-        return (signature.parameters.carriages[ordinal] == "value" ||
-                signature.parameters.carriages[ordinal] == "value-result") &&
             signature.parameters.abi_required[ordinal] &&
             signature.parameters.abi_layout_ids[ordinal] > 0;
     }

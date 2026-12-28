@@ -400,9 +400,9 @@ func SemanticAstExpressionVerdictFromGraphCore(
         );
     }
     let resolved_call_type: Option<String> =
-        SemanticExpressionGraphResolvedCallReturnTypeNameFromResolvedTarget(
+        SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
             graph, root_id, core_target, constructors, names, types,
-            function_names, function_returns, enum_facts.value_scope
+            function_names, function_returns, enum_facts.value_scope, list_call, true
         );
     let nominal_constructor_call:
         SemanticExpressionGraphNominalConstructorCallFact =

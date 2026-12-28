@@ -1,6 +1,7 @@
 // MIR instruction facts -> AST-tree statement rendering owner.
 
 import "error_owner.pgy";
+import "defer_part_fact_owner.pgy";
 import "json_fact_read.pgy";
 import "destructure_temporary_owner.pgy";
 import "expression_graph_sequence_owner.pgy";
@@ -198,32 +199,26 @@ func RenderDirectDeferCallFromGraph(
 // part the next defer row must carry, "" when no body is open. Returns
 // whether this row continues an open body.
 func MirDeferPartAdvance(part: String, inout open_part: String) -> Bool {
-    if part == "" {
+    let fact: MirDeferPartFact = MirDeferPartFactFromWire(part);
+    if fact.valid && fact.count == 1 {
         if open_part != "" {
             MirLowerFailClosed(Concat("defer body part is missing: ", open_part));
         }
         return false;
     }
-    let slash: Int = StringIndexOf(part, "/");
-    var k_text: String = "";
-    var n_text: String = "";
-    if slash > 0 {
-        k_text = Substring(part, 0, slash);
-        n_text = Substring(part, slash + 1, StringLength(part) - slash - 1);
-    }
-    let k: Int = ToInt(k_text);
-    let n: Int = ToInt(n_text);
-    if slash <= 0 || ToString(k) != k_text || ToString(n) != n_text ||
-        n < 2 || k < 1 || k > n {
+    if !fact.valid {
         MirLowerFailClosed(Concat("defer body part fact is malformed: ", part));
     }
-    if (k == 1 && open_part != "") || (k > 1 && open_part != part) {
+    if (fact.ordinal == 1 && open_part != "") || (fact.ordinal > 1 && open_part != part) {
         MirLowerFailClosed(Concat("defer body part is out of order: ", part));
     }
     open_part = "";
-    if k < n { open_part = Concat(ToString(k + 1), Concat("/", n_text)); }
-    return k > 1;
+    if fact.ordinal < fact.count {
+        open_part = Concat(ToString(fact.ordinal + 1), Concat("/", ToString(fact.count)));
+    }
+    return fact.ordinal > 1;
 }
+
 
 func RenderDeferFromFactsWithExpressionOrder(
     json: String, json_extent: Int,

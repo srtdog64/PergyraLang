@@ -608,6 +608,7 @@ src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_rou
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_expression_fact_owner.pgy | DirectMirScalarProgramExpressionSetReady | projection.direct_mir_scalar_cfg_program_extension | projection
 src/self_hosted/compiler/direct_mir/direct_mir_identity_cell_fact_owner.pgy | DirectMirIdentityCellFacts | projection.direct_mir_scalar_cfg_program_extension | local_view
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_direct_call_fact_owner.pgy | DirectMirScalarProgramDirectCallFact | projection.direct_mir_scalar_cfg_program_extension | local_view
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_builtin_call_fact_owner.pgy | DirectMirScalarProgramBuiltinCallFact | projection.direct_mir_scalar_cfg_program_extension | local_view
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_leaf_identity_fact_owner.pgy | DirectMirScalarProgramLeafIdentityFactFromOwners | projection.direct_mir_scalar_cfg_program_extension | local_view
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_runtime_abi_fact_owner.pgy | DirectMirScalarProgramRuntimeAbiFact | projection.direct_mir_scalar_cfg_program_extension | projection
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_host_io_runtime_fact_owner.pgy | DirectMirScalarProgramHostIoRuntimeFact | abi.runtime_call_rows | projection
@@ -678,6 +679,7 @@ src/self_hosted/mir_lower/collection_cleanup_fact_owner.pgy | MirCollectionClean
 src/self_hosted/mir_lower/collection_ownership_binding_move_fact_owner.pgy | MirCollectionOwnershipBindingMoveFacts | semantic.hashmap_collection_ownership | projection
 src/self_hosted/mir_lower/call_handoff_row_fact_owner.pgy | MirCallHandoffRowsRefusal | semantic.hashmap_collection_ownership | projection
 src/self_hosted/mir_lower/expression_identity_epoch_fact_owner.pgy | MirExpressionIdentityEpoch | mir.execution_graph | projection
+src/self_hosted/mir_lower/defer_part_fact_owner.pgy | MirDeferPartFact | mir.execution_graph | local_view
 src/self_hosted/semantic/ast_body_termination_fact_owner.pgy | SemanticAstBodyTerminationFactsFromFacts | hir.typed_control_flow | projection
 src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_fact_owner.pgy | SemanticAstCollectionAggregateNamedInputKind | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_landing_fact_owner.pgy | SemanticAstCollectionExclusiveCopyLanding | semantic.hashmap_collection_ownership | local_view

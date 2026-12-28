@@ -1,0 +1,16 @@
+// Common value-result parameter identity ordering, not a carriage or layout grant.
+func DirectMirScalarProgramArrayValueResultRowsOrdered(
+    ref routines: Array<Int>, ref parameters: Array<Int>, ref digests: Array<Int>
+) -> Bool {
+    let count: Int = ArrayLength(routines);
+    if count != ArrayLength(parameters) || count != ArrayLength(digests) { return false; }
+    var row: Int = 0;
+    while row < count {
+        if routines[row] <= 0 || parameters[row] < 0 || digests[row] == 0 { return false; }
+        // Rows ascend by routine, then parameter, so no pair repeats.
+        if row > 0 && (routines[row - 1] > routines[row] ||
+            (routines[row - 1] == routines[row] && parameters[row - 1] >= parameters[row])) { return false; }
+        row = row + 1;
+    }
+    return true;
+}

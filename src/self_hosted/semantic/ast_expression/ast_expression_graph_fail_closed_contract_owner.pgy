@@ -265,7 +265,8 @@ func SemanticExactDirectPhaseWitnessContractReady() -> Bool {
     if !graph.ok || !call.ok { return false; }
     graph.arena.call_target_kinds[call.call_node] = SemanticCallTargetDirect();
     graph.arena.call_target_names[call.call_node] = "ExactProbe";
-    let table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(["ExactProbe", "ForeignProbe"]);
+    let witness_table_names: Array<String> = ["ExactProbe", "ForeignProbe"];
+    let table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(witness_table_names);
     var selected: Array<Int> = [];
     SemanticExactDirectPhaseWitnessBegin(selected, 7, 12,
         SemanticExpressionGraphArenaNodeCount(graph.arena), 2);

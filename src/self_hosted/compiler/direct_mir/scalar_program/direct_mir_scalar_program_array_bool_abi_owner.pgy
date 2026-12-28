@@ -1,5 +1,6 @@
 // Program-wide Array<Bool> ABI, value-result, and owned-return identities.
 
+import "direct_mir_scalar_program_array_value_result_row_order_owner.pgy";
 import "../direct_mir_array_bool_abi_fact_owner.pgy";
 import "../direct_mir_array_storage_layout_contract_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
@@ -80,18 +81,8 @@ func DirectMirScalarProgramArrayBoolAbiFactReady(
     if fact.layout_id <= 0 ||
         !DirectMirArrayStorageLayoutReceiptReady(layout, fact.size, fact.align,
             fact.data_offset, fact.length_offset, fact.capacity_offset, fact.allocator_offset) { return false; }
-    var row: Int = 0;
-    while row < count {
-        if fact.value_result_routine_ordinals[row] <= 0 ||
-            fact.value_result_parameter_ordinals[row] < 0 ||
-            fact.value_result_parameter_digests[row] == 0 { return false; }
-        // Rows ascend by routine, then parameter, so no pair repeats.
-        if row > 0 && (fact.value_result_routine_ordinals[row - 1] > fact.value_result_routine_ordinals[row] ||
-            (fact.value_result_routine_ordinals[row - 1] == fact.value_result_routine_ordinals[row] &&
-                fact.value_result_parameter_ordinals[row - 1] >= fact.value_result_parameter_ordinals[row])) { return false; }
-        row = row + 1;
-    }
-    return true;
+    return DirectMirScalarProgramArrayValueResultRowsOrdered(
+        fact.value_result_routine_ordinals, fact.value_result_parameter_ordinals, fact.value_result_parameter_digests);
 }
 
 func DirectMirScalarProgramArrayBoolAbiFactCanonicalEmpty(

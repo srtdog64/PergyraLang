@@ -1,0 +1,46 @@
+// Canonical ordered defer body part: an empty field is a single part.
+struct MirDeferPartFact {
+    let valid: Bool;
+    let ordinal: Int;
+    let count: Int;
+}
+
+func MirDeferPartFactFromWire(part: String) -> MirDeferPartFact {
+    if part == "" { return MirDeferPartFact(true, 1, 1); }
+    let slash: Int = StringIndexOf(part, "/");
+    var k_text: String = "";
+    var n_text: String = "";
+    if slash > 0 {
+        k_text = Substring(part, 0, slash);
+        n_text = Substring(part, slash + 1, StringLength(part) - slash - 1);
+    }
+    let k: Int = ToInt(k_text);
+    let n: Int = ToInt(n_text);
+    if slash <= 0 || ToString(k) != k_text || ToString(n) != n_text ||
+        n < 2 || k < 1 || k > n {
+        return MirDeferPartFact(false, 0, 0);
+    }
+    return MirDeferPartFact(true, k, n);
+}
+
+// Advance the direct schedule's block-local source-row state. No operation
+// or exit is added here; a non-defer row requires a closed group.
+struct MirDeferPartStep {
+    let valid: Bool;
+    let first: Bool;
+    let next: Int;
+    let count: Int;
+}
+
+func MirDeferPartStepFromWire(is_defer: Bool, is_statement: Bool, part_text: String,
+    expected_next: Int, expected_count: Int) -> MirDeferPartStep {
+    if !is_defer { return MirDeferPartStep(expected_next == 0, false, 0, 0); }
+    let part: MirDeferPartFact = MirDeferPartFactFromWire(part_text);
+    if !is_statement || !part.valid ||
+        (expected_next == 0 && part.ordinal != 1) ||
+        (expected_next != 0 && (part.ordinal != expected_next || part.count != expected_count)) {
+        return MirDeferPartStep(false, false, 0, 0);
+    }
+    if part.ordinal == part.count { return MirDeferPartStep(true, part.ordinal == 1, 0, 0); }
+    return MirDeferPartStep(true, part.ordinal == 1, part.ordinal + 1, part.count);
+}

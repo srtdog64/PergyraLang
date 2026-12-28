@@ -499,6 +499,9 @@ refuse() {
     # The driver prints its CODEGEN ERROR on stdout; pgy adds its own line on stderr.
     grep -Fq "$message" "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err" ||
         fail "$name $flag was refused for another reason: $(head -3 "$WORK_DIR/$name.$extension.out" "$WORK_DIR/$name.$extension.err")"
+    if [[ "$name" == record_loop_compound_source || "$name" == constructor_loop ]]; then
+        printf '[%s] case=%s flag=%s rc=%s no_artifact=1 expected_diagnostic=1\n' "$LABEL" "$name" "$flag" "$rc"
+    fi
 }
 
 refuse formal_alias --emit-c c "boundary: new_binding"

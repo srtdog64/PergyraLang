@@ -2501,6 +2501,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   never substitutes a parameter type identity. Callable execution owners still
   require complete positive parameter identity when that lane is reached.
 - `src/self_hosted/mir_lower/routine_lower.pgy` -- routine CFG/body reconstruction.
+- `src/self_hosted/mir_lower/defer_part_fact_owner.pgy` -- canonical defer part wire syntax shared by AST reconstruction and direct CFG admission.
 - `src/self_hosted/mir_lower/stmt_render.pgy` -- instruction fact to AST text rendering.
 
 ## Codegen
@@ -3860,6 +3861,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   other fallback is refused. `None()`, a zero-argument call
   to `None`, is admitted as the absence of the expected Option by
   `direct_mir_scalar_program_builtin_call_owner.pgy`.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_builtin_call_fact_owner.pgy` -- common normalized builtin call receipt shared by Slice and other operations; no new operation or signature authority.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
   -- the plain resource-slot type family of the general MIR route: a type
   whose Claim/Read/Write/Release runtime-call registry rows exist with the
@@ -4177,6 +4179,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   target-bound representation plus C/LLVM copy-in/copy-out boundary. Actual
   calls remain fail-closed until a caller-side value-result owner is admitted;
   they may not reuse the existing by-value direct-call path.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_value_result_row_order_owner.pgy` -- shared ordered value-result routine/parameter/digest tuple validation; family-specific layout and carriage authority stay in their facts.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy`,
   `direct_mir_scalar_program_c_array_string_value_result_owner.pgy`, and
   `direct_mir_scalar_program_llvm_array_string_value_result_owner.pgy` -- the

@@ -21,6 +21,7 @@ import "direct_mir_scalar_cfg_void_return_admission_owner.pgy";
 import "direct_mir_scalar_cfg_terminal_return_shape_owner.pgy";
 import "direct_mir_canonical_cleanup_edge_owner.pgy";
 import "../../../mir_lower/map_storage_birth_schema_owner.pgy";
+import "../../../mir_lower/defer_part_fact_owner.pgy";
 import "direct_mir_scalar_cfg_type_family_owner.pgy";
 import "direct_mir_scalar_cfg_loop_flow_admission_owner.pgy";
 import "direct_mir_scalar_cfg_loop_exit_claim_owner.pgy";
@@ -174,6 +175,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
             referenced_enum, routine_ranges, block);
         if refusal != "" { break; }
         var instruction_row: Int = 0;
+        var defer_state: MirDeferPartStep = MirDeferPartStep(true, false, 0, 0);
         var logical_instruction_count: Int = input.index.block_instruction_counts[block];
         if has_cleanup { logical_instruction_count = DirectMirScalarCfgCanonicalCleanupLogicalCount(input.index,cleanup_layout,block); }
         if logical_instruction_count < 0 { refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal("canonical_cleanup_logical_count",routine_ordinal,block,-1,""); break; }
@@ -210,6 +212,14 @@ func DirectMirScalarCfgProgramAppendRoutine(
                     admitted.routines.source_json, admitted.routines.source_json_extent, capture) {
                 refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
                     "wrapper_abi", routine_ordinal, block, global_row, source); break;
+            }
+            // Defer parts are contiguous source rows in one logical block.
+            // Check before dispatch, including rows that emit no operation.
+            if source == "AST_DEFER_STMT" || defer_state.next != 0 {
+                defer_state = MirDeferPartStepFromWire(
+                    source == "AST_DEFER_STMT", kind == "stmt", capture.arg1, defer_state.next, defer_state.count);
+                if !defer_state.valid { refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                    "defer_part", routine_ordinal, block, global_row, source); break; }
             }
             if kind == "loop-init" {
                 let range: DirectMirScalarCfgRangeIterationFact =
@@ -260,7 +270,7 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 if refusal != "" { break; }
             } else if kind == "stmt" {
                 refusal = DirectMirScalarCfgProgramAppendStatementRow(operations, expressions, expression_failure,
-                    deferred, source, capture, instruction, input.use_facts, input.index, global_row, local_instruction,
+                    deferred, source == "AST_DEFER_STMT" && defer_state.first, source, capture, instruction, input.use_facts, input.index, global_row, local_instruction,
                     locals, types, input.wire, local_offset, parameter_types, callables, routine_instances,
                     logical_record, payload_free_enum, referenced_enum, signature, array_int_value_result,
                     array_bool_abi, array_string_abi, routine_ordinal, block, block_offset);
@@ -365,6 +375,10 @@ func DirectMirScalarCfgProgramAppendRoutine(
         // A refused instruction ends the routine; the tail below still
         // returns every input it was handed, as a field-pack move needs.
         if refusal != "" { break; }
+        if defer_state.next != 0 {
+            refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                "defer_part", routine_ordinal, block, -1, "AST_DEFER_STMT"); break;
+        }
         var true_target: Int = input.index.block_succ_true[block];
         var false_target: Int = input.index.block_succ_false[block];
         if folded_headers[block] { false_target = -1; }
