@@ -180,13 +180,14 @@ bool semantic_param_publication_value_is_physical_scalar(const SemanticContext *
 }
 
 bool semantic_param_publication_iteration_binding_shares_backing(
-    const SemanticContext *ctx, const ASTNode *loop, bool *shares)
+    const SemanticContext *ctx, const ASTNode *loop, bool *shares, bool *names_text)
 {
     if (ctx == NULL || loop == NULL || loop->type != AST_FOR_LOOP ||
-        shares == NULL || ast_node_stable_id(loop) == 0 ||
+        shares == NULL || names_text == NULL || ast_node_stable_id(loop) == 0 ||
         ast_for_variable(loop) == NULL)
         return false;
     ASTNode *iterable = ast_for_iterable(loop);
+    *names_text = false;
     if (iterable == NULL) {
         *shares = false;
         return ast_for_range_start(loop) != NULL &&
@@ -198,7 +199,8 @@ bool semantic_param_publication_iteration_binding_shares_backing(
         ? type_get_constructed_arg(value.type, 0) : NULL;
     if (element == NULL)
         return false;
-    *shares = !type_equals(element, TYPE_STRING) &&
+    *names_text = type_equals(element, TYPE_STRING);
+    *shares = !*names_text &&
         semantic_classify_ownership_type(element, ctx) !=
             OWNERSHIP_TYPE_COPY_ONLY;
     return true;

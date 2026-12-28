@@ -1,0 +1,15 @@
+// A String result is copied too when its text went through a call in a `for`.
+func Same(value: String) -> String { return value; }
+func First(items: Array<String>) -> String {
+    for one in items { return Same(one); }
+    return "none";
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fir", "st"));
+    let text: String = First(items);
+    ArraySet(items, 0, Concat("new", " value"));
+    let filler = ToString(77);
+    Log(text);
+    Log(filler);
+}

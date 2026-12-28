@@ -43,8 +43,16 @@ POSITIVES=(
     "getter_record_then_set_copied_valid|first 77"
     "getter_option_record_then_set_copied_valid|first 77"
     "getter_text_then_set_copied_valid|first 77"
+    "getter_option_through_call_then_set_copied_valid|first 77"
+    "loop_variable_record_then_set_copied_valid|first 77"
+    "loop_variable_option_then_set_copied_valid|first 77"
     "local_declared_call_then_set_copied_valid|first 77"
     "local_declared_call_then_pop_copied_valid|second 77"
+    "local_getter_then_set_by_call_copied_valid|first 77"
+    "local_getter_then_set_copied_valid|first 77"
+    "local_loop_getter_text_then_set_copied_valid|first 77"
+    "kept_in_shallow_node_then_dropped_copied_valid|owned value"
+    "record_of_element_then_dropped_copied_valid|owned value"
 )
 
 for backend in $BACKENDS; do

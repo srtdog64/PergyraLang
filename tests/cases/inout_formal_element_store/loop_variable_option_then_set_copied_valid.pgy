@@ -1,0 +1,18 @@
+// A `for` variable handed to a call that returns it in an Option.
+func Wrap(value: String) -> Option<String> { return Some(value); }
+func First(items: Array<String>) -> Option<String> {
+    for one in items { return Wrap(one); }
+    return None;
+}
+func Go(inout items: Array<String>) -> Void {
+    let row = First(items);
+    ArraySet(items, 0, Concat("new", " value"));
+    let filler = ToString(77);
+    Log(UnwrapOption(row));
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fir", "st"));
+    Go(items);
+}

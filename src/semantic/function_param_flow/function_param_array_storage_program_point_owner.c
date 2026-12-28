@@ -354,10 +354,10 @@ static unsigned storage_iteration_unproved(ASTNode *loop, FunctionParamArrayStor
     if (storage_path_root(items, walk) == STORAGE_ROOT_NONE) return array_storage_use_unproved(items, walk);
     *walk->payload_read = true;
     unsigned bad = storage_path_indices(items, walk);
-    bool shares = false;
+    bool shares = false, names_text = false;
     if (bad == FUNCTION_PARAM_ARRAY_ALL_UNPROVED ||
         !semantic_param_publication_iteration_binding_shares_backing(
-            walk->lookup->ctx, loop, &shares))
+            walk->lookup->ctx, loop, &shares, &names_text))
         return FUNCTION_PARAM_ARRAY_ALL_UNPROVED;
     return !shares || function_param_array_storage_alias_add(walk, ast_node_stable_id(loop), ast_for_variable(loop))
         ? bad : FUNCTION_PARAM_ARRAY_ALL_UNPROVED;

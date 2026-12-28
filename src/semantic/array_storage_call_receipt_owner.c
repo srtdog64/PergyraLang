@@ -47,6 +47,15 @@ semantic_array_storage_pending_call_failures(SemanticContext *ctx,
             (failures & FUNCTION_PARAM_ARRAY_DESCRIPTOR_UNPROVED) != 0,
             (failures & FUNCTION_PARAM_ARRAY_ELEMENTS_UNPROVED) != 0);
     }
+    /* The text of an element leaves a callee without outputs only in its
+     * result. Its loan ends where that result is copied. */
+    if (failures == FUNCTION_PARAM_ARRAY_ELEMENTS_UNPROVED
+        && semantic_loan_copy_landing_ends_loan(ctx, source->caller_decl, source->call)
+        && semantic_param_publication_routine_no_output_header_ready(ctx, source->callee_decl)
+        && (function_param_flow_summary_for_param(ctx, source->callee_decl, source->formal_ordinal)
+            & (SLOT_PARAM_SUMMARY_RELEASE | SLOT_PARAM_SUMMARY_CALL_ESCAPE
+                | SLOT_PARAM_SUMMARY_CHANNEL_ESCAPE)) == 0)
+        return 0;
     return failures;
 }
 

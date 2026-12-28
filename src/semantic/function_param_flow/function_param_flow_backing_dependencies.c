@@ -130,7 +130,9 @@ bool backing_path_merge(ReturnedBacking *state,
  * loop node itself is not an executable step. Materialize the typed element
  * binding lazily when the first body identifier reads it. The sealed loop
  * claim and published element kind own whether this is a value or a backing
- * alias; a missing claim must not become a zero-origin default. */
+ * alias; a missing claim must not become a zero-origin default. A String
+ * variable is a value that still names the text of an element, as a local
+ * bound to `items[i]` does, so it keeps the Array's origin. */
 FunctionParamFlowBackingBinding *backing_iteration_binding_row(
     ReturnedBacking *state, uint32_t binding)
 {
@@ -153,9 +155,9 @@ FunctionParamFlowBackingBinding *backing_iteration_binding_row(
         ast_node_stable_id(loop) != binding || ast_for_variable(loop) == NULL) {
         return NULL;
     }
-    bool shares = false;
+    bool shares = false, names_text = false;
     if (!semantic_param_publication_iteration_binding_shares_backing(
-            state->store->ctx, loop, &shares)) {
+            state->store->ctx, loop, &shares, &names_text)) {
         state->fact->complete = false;
         return NULL;
     }
@@ -172,7 +174,7 @@ FunctionParamFlowBackingBinding *backing_iteration_binding_row(
         state->fact->complete = false;
         return NULL;
     }
-    if (!shares || !backing_any_origin(state, bits))
+    if ((!shares && !names_text) || !backing_any_origin(state, bits))
         return row;
     bool grew = backing_merge(state->fact->origin_words, row->origins, bits);
     state->fact->changed |= grew &&

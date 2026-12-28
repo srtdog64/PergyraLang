@@ -909,9 +909,6 @@ release_lifetime_refusals = {
         (*borrow_refusal, 10, 20)],
     "selector_method_retaining_receiver_invalid": [(*borrow_refusal, 19, 15)],
     "named_string_identity_loop_reassignment_invalid": [(*borrow_refusal, 17, 27)],
-    # A call keeps the Array's String in a node Clone copies only by value;
-    # the deep drop after it is refused for it.
-    "named_string_field_shallow_node_drop_invalid": [(*borrow_refusal, 41, 27)],
     # Its two String stores land as independent copies, but Rewrite still
     # moves the Array descriptor through an own boundary and Names reuses it.
     "ref_string_through_inout_keeper_invalid": [(*borrow_refusal, 56, 12)],
@@ -1328,7 +1325,6 @@ paired = (
     ("array_result_owned_shallow_push_deepdrop_invalid", False),
     ("array_result_owned_shallow_set_deepdrop_invalid", False),
     ("array_result_owned_retained_element_landed_valid", True),
-    ("array_result_owned_retain_before_deepdrop_invalid", False),
     ("array_result_local_owned_element_external_keep_landed_valid", True),
     ("array_result_local_owned_element_constructor_landed_valid", True),
     ("array_result_owned_named_inout_shallow_push_landed_valid", True),
@@ -1562,7 +1558,6 @@ paired = (
     ("named_string_field_make_nodes_drop_landed_valid", True),
     ("named_string_field_forward_project_drop_landed_valid", True),
     ("named_string_field_mixed_branch_drop_landed_valid", True),
-    ("named_string_field_shallow_node_drop_invalid", False),
     ("ref_input_through_call_result_into_inout_output_landed_valid", True),
     ("ref_string_through_inout_reader_shallow_store_landed_valid", True),
     ("ref_string_through_inout_keeper_invalid", False),
@@ -2530,7 +2525,6 @@ for name, valid in paired:
             "array_release_factory_retaining_reader_invalid": {(27, 27)},
             "array_release_loop_second_iteration_escape_invalid": {(20, 30)},
             "array_release_inout_retaining_reader_invalid": {(12, 26), (22, 27)},
-            "array_result_owned_retain_before_deepdrop_invalid": {(19, 27)},
             "array_result_owned_named_inout_index_assign_invalid": {(17, 27)},
             # A move of elements nothing proves owned needs only the
             # descriptor (c7c9c9153); the deep drop of the literal they

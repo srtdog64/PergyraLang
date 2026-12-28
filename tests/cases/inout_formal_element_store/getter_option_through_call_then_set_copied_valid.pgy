@@ -1,0 +1,15 @@
+// The element passes through a second call on its way into the Option.
+func Pass(value: String) -> Option<String> { return Some(value); }
+func First(items: Array<String>) -> Option<String> { return Pass(items[0]); }
+func Go(inout items: Array<String>) -> Void {
+    let text: Option<String> = First(items);
+    ArraySet(items, 0, Concat("new", " value"));
+    let filler = ToString(77);
+    Log(UnwrapOption(text));
+    Log(filler);
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fir", "st"));
+    Go(items);
+}

@@ -1,0 +1,16 @@
+// The Array is a local, and the call that changes it frees the element.
+struct Row { name: String }
+func Wrap(value: String) -> Row { return Row(value); }
+func First(items: Array<String>) -> Row { return Wrap(items[0]); }
+func Change(inout items: Array<String>) -> Void {
+    ArraySet(items, 0, Concat("new", " value"));
+}
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fir", "st"));
+    let row = First(items);
+    Change(items);
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}

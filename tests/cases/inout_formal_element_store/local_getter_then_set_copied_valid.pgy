@@ -1,0 +1,13 @@
+// The record a getter returned is copied, so the Array may change after it.
+struct Row { name: String }
+func Wrap(value: String) -> Row { return Row(value); }
+func First(items: Array<String>) -> Row { return Wrap(items[0]); }
+func Main() -> Void {
+    var items: Array<String> = [];
+    ArrayPush(items, Concat("fir", "st"));
+    let row = First(items);
+    ArraySet(items, 0, Concat("new", " value"));
+    let filler = ToString(77);
+    Log(row.name);
+    Log(filler);
+}

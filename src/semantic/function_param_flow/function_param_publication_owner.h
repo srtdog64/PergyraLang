@@ -451,9 +451,10 @@ bool semantic_param_publication_value_is_physical_scalar(
     const SemanticContext *ctx, const ASTNode *value);
 /* A typed for-in header owns whether its element binding carries the
  * iterable element's backing.  String and copy-only elements are values;
- * aggregate elements remain aliases of their collection storage. */
+ * aggregate elements remain aliases of their collection storage.  A String
+ * value `names_text` of the element, which the Array may free. */
 bool semantic_param_publication_iteration_binding_shares_backing(
-    const SemanticContext *ctx, const ASTNode *loop, bool *shares);
+    const SemanticContext *ctx, const ASTNode *loop, bool *shares, bool *names_text);
 /* A typed Array access to an Int/Long/Float/Double/Bool/Duration element
  * produces a value. It does not retain the Array descriptor or its backing. */
 bool semantic_param_publication_physical_array_element_value(

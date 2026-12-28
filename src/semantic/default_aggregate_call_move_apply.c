@@ -36,20 +36,23 @@ unnamed_argument_moves(MoveWalk *walk, MoveState *state, ASTNode *call,
 }
 
 /* A callee that keeps the Array's descriptor where it is may still put the
- * text of an element in its result, as `Row(xs[0])` does. An `inout`
- * Array<String> formal has no element ownership fact that would refuse the
- * call, and a set or pop in this routine frees such a text, so the result is
- * a loan of the formal: it is admitted while the loan proof holds, and the
- * next analysis copies it otherwise. */
+ * text of an element in its result, as `Row(xs[0])` does. A set or pop frees
+ * such a text, here or in a routine that takes the Array `inout`, and no
+ * element ownership fact refuses the call for an `inout` formal or for a
+ * local that another routine changes. The result is a loan of the Array: it
+ * is admitted while the loan proof holds, and the next analysis copies it
+ * otherwise. */
 static void
 inout_string_elements_lent(MoveWalk *walk, ASTNode *call, ASTNode *argument,
     const Type *type, uint32_t binding, const char *fields, ASTNode *callee, size_t formal)
 {
     SemanticPublishedValue result = semantic_param_publication_value(walk->ctx, call);
-    /* A callee copies the element it returns as a String or an Option of one. */
+    /* A callee copies the element it returns as a String. One it returns in
+     * an Option is a copy only where the callee builds that Option itself,
+     * and its element summary then has no failure. */
     if (!result.ok || type_equals(result.type, TYPE_STRING)
-        || (type_is_constructed_named(result.type, "Option")
-            && type_equals(type_get_constructed_arg(result.type, 0), TYPE_STRING))
+        /* Neither a result nor an output can hold the text. */
+        || semantic_param_publication_routine_return_dependency_is_scalar(walk->ctx, callee)
         || !type_is_constructed_named(type, "Array")
         || !type_equals(type_get_constructed_arg(type, 0), TYPE_STRING)
         || (function_param_flow_array_preservation_failures(walk->ctx, callee, formal)
@@ -164,7 +167,9 @@ move_walk_apply_call_moves(MoveWalk *walk, MoveState *state, ASTNode *call)
                 walk, state, arg, callee, formal);
         if (!semantic_default_aggregate_formal_moves(
                 walk->ctx, callee, formal)) {
-            if (prepublication_inout_move)
+            if (prepublication_inout_move
+                || (!parameter && fields[0] == '\0'
+                    && param->mode == PARAM_MODE_DEFAULT))
                 inout_string_elements_lent(walk, call, arg, value.type,
                     binding, fields, callee, formal);
             continue;

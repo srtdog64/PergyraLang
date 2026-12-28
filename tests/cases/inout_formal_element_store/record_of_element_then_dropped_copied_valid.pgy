@@ -1,3 +1,5 @@
+// The record holds a copy of the element, so the Array may be dropped with
+// its elements before the record is read.
 struct Count { text: String; }
 
 func OwnedRows() -> Array<String>
