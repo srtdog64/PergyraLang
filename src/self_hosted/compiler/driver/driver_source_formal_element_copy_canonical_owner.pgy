@@ -3,7 +3,6 @@
 import "../../mir/packed_metadata_projection.pgy";
 import "driver_source_formal_named_copy_canonical_graph_owner.pgy";
 import "../../air/mir_cfg_identity_owner.pgy";
-import "../direct_mir/direct_mir_backend_projection_owner.pgy";
 
 func DriverFormalCopyCanonicalRoutineRow(ref facts: SelfMirProgramFacts, syntax: Int) -> Int {
     var row: Int=0;var found: Int=-1;
@@ -71,22 +70,4 @@ func DriverSourceFormalElementCopyCanonicalClaimed(ref facts: SelfMirProgramFact
     }
     return (witness.capture_kind==2||witness.capture_kind==3)&&named_sets==1&&DriverFormalNamedCopyCanonicalLetGraph(facts,witness,d,decl)&&
         DriverFormalNamedCopyCanonicalSetGraph(facts,witness,m);
-}
-
-// Same direct GraphPlan owner as raw C/LLVM. The source-selected path cannot
-// retry legacy emission or publish a failed target.
-func DriverSourceFormalElementCopyEmit(ref admitted: MirMachineLayerAdmittedJsonInput,
-    source_json: String, expected_mir_digest: Int, target: CompilerTargetProjectionFact) -> CompilerEmissionArtifact {
-    // Exact payload bytes and independent digest, even with an empty returned-formal sidecar.
-    if expected_mir_digest<=0||admitted.routines.source_json!=source_json||
-        DirectMirCfgMirDigest(source_json)!=expected_mir_digest||
-        DirectMirCfgMirDigest(admitted.routines.source_json)!=expected_mir_digest {Die("verified formal element canonical JSON mismatch");}
-    let outcome: CompilerEmissionOutcome=CompileAdmittedDirectMirForTargetObserved(admitted,target,false);
-    var result: Option<CompilerEmissionArtifact> = None;
-    match outcome {
-        case CompilerEmissionProduced(produced): result=Some(produced);
-        case CompilerEmissionRouteRefused(refusal): Die(refusal.message);
-    }
-    if !IsSome(result){Die("verified formal element direct emission missing");}
-    return UnwrapOption(result);
 }

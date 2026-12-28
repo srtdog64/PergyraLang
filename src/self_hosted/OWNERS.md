@@ -1967,6 +1967,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/driver/driver_source_mir_index_owner.pgy` --
   constructs the C and LLVM view using verified routine, block and
   instruction columns with the packed member windows.
+- `src/self_hosted/compiler/driver/driver_source_formal_element_copy_emission_owner.pgy`
+  -- target emission of a program whose formal element copy the source proved; the
+  claim itself stays with the canonical owner, which imports no backend.
 - `src/self_hosted/compiler/driver/driver_source_c_projection_owner.pgy` --
   joins the map and formal-element receipts with that view and reaches
   the common emitter. A failed claim is terminal.

@@ -5,7 +5,7 @@ import "driver_source_plain_int_array_route_owner.pgy";
 import "driver_source_plain_int_array_canonical_owner.pgy";
 import "driver_source_scalar_only_canonical_owner.pgy";
 import "driver_source_map_copy_canonical_owner.pgy";
-import "driver_source_formal_element_copy_canonical_owner.pgy";
+import "driver_source_formal_element_copy_emission_owner.pgy";
 import "driver_source_formal_named_explicit_scope_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
