@@ -1,0 +1,10 @@
+// prints 1|1
+// leaves 210/4
+// An own map formal takes a copy that no binding of the caller names.
+func FromMap(own m: HashMap<String, Int>) -> Int { return MapSize(m); }
+func Main() -> Void {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "a", 1);
+    Log(FromMap(Clone(m)));
+    Log(MapSize(m));
+}

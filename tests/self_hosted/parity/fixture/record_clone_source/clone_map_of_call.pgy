@@ -1,0 +1,17 @@
+// prints make|make|4|9
+// leaves 420/8
+// A record of one field has no temporary, so the map copy binds its source.
+struct Rows { rows: HashMap<String, Int>; }
+func Make(seed: Int) -> Rows {
+    var rows: HashMap<String, Int> = MapNew();
+    MapSet(rows, "a", seed);
+    Log("make");
+    return Rows(rows);
+}
+func Main() -> Void {
+    let one: Rows = Clone(Make(4));
+    var two: HashMap<String, Int> = Clone(Make(7).rows);
+    MapSet(two, "b", 1);
+    Log(MapGet(one.rows, "a"));
+    Log(MapGet(two, "a") + MapSize(two));
+}

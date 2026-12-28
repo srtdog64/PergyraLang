@@ -1,0 +1,21 @@
+// An `own` formal takes the value the call is given. A named binding is one
+// source; a value made for the call is the other.
+import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_hashmap_parameter_policy_owner.pgy";
+import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
+
+// Whether an argument that names no binding brings its own value to an `own`
+// formal: a record built or returned for this call, or the copy of a map. The
+// call passes the value itself, as it does for a named one.
+func DirectMirScalarProgramFreshOwnerArgumentReady(
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let kind: Int = facts.node_kinds[node];
+    if DirectMirScalarProgramHashMapTypeReady(facts.node_types[node]) {
+        return kind == DirectMirScalarProgramExprMapClone();
+    }
+    return (kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
+            kind == DirectMirScalarProgramExprDirectCall()) &&
+        DirectMirScalarProgramLogicalRecordTypeReady(logical_record, facts.node_types[node]);
+}

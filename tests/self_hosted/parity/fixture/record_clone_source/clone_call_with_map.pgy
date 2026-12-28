@@ -1,0 +1,19 @@
+// prints make|2|6|3
+// leaves 218/5
+// The copy reads the map field from the temporary that holds the result.
+struct Facts { names: Array<Int>; rows: HashMap<String, Int>; count: Int; }
+func Make(ref names: Array<Int>, seed: Int) -> Facts {
+    var rows: HashMap<String, Int> = MapNew();
+    MapSet(rows, "a", seed);
+    Log("make");
+    return Facts(Clone(names), rows, ArrayLength(names));
+}
+func Main() -> Void {
+    var names: Array<Int> = [1, 2];
+    var facts: Facts = Clone(Make(names, 4));
+    ArrayPush(names, 3);
+    MapSet(facts.rows, "b", 5);
+    Log(ArrayLength(facts.names));
+    Log(MapGet(facts.rows, "a") + MapSize(facts.rows));
+    Log(ArrayLength(names));
+}

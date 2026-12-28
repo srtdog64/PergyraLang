@@ -26,7 +26,11 @@ func DirectMirScalarProgramCHashMapExpressionAt(
         CollectionHashMapRuntimeFactFromTypeName(map_type);
     if operation == "Clone" {
         let clone_fn: String = CollectionHashMapRuntimeCCloneFunction(runtime);
-        return Some(clone_fn + "(&(" + arguments[0] + "))");
+        if DirectMirScalarProgramHashMapClonePlace(facts, rows[0]) {
+            return Some(clone_fn + "(&(" + arguments[0] + "))");
+        }
+        return Some("({ __auto_type pgy_map_clone_source = (" + arguments[0] + "); " +
+            clone_fn + "(&pgy_map_clone_source); })");
     }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
         SemanticExpressionGraphCollectionCallProtocolFromName(operation);

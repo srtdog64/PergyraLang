@@ -1,0 +1,17 @@
+// prints 232
+// leaves 28/3
+// The copy the compiler lands for prep stands in the own argument of Seal.
+struct Part { names: Array<Int>; count: Int; }
+struct Store { part: Part; more: Array<Int>; }
+struct Prep { more: Array<Int>; first: Array<Int>; }
+struct Plan { part: Part; prep: Prep; total: Int; }
+func Prepare(store: Store) -> Prep { return Prep(store.more, store.part.names); }
+func Seal(own part: Part, prep: Prep) -> Plan { let n: Int = ArrayLength(part.names); return Plan(part, prep, n); }
+func Main() -> Void {
+    let store: Store = Store(Part([1, 2], 2), [3]);
+    let prep: Prep = Prepare(store);
+    let part: Part = store.part;
+    var plan: Plan = Seal(part, prep);
+    ArrayPush(plan.part.names, 7);
+    Log(plan.total + 10 * ArrayLength(plan.part.names) + 100 * ArrayLength(plan.prep.first));
+}

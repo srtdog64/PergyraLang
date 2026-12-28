@@ -21,6 +21,11 @@ func DirectMirScalarProgramHashMapOwnerHandleMoveReady(
         facts.graph_roots[graph] != node { return false; }
     var row: Int = graph_start;
     let source_kind: Int = facts.node_kinds[argument_node];
+    // A copy made for this call has no binding left to retire.
+    if source_kind == DirectMirScalarProgramExprMapClone() {
+        var consumer: Int = -1;
+        return DirectMirExpressionSingleConsumer(facts, graph, argument_node, consumer) == node && consumer == ordinal;
+    }
     if source_kind != DirectMirScalarProgramExprLocal() &&
         source_kind != DirectMirScalarProgramExprParameter() { return false; }
     var binding_count: Int = 0;
