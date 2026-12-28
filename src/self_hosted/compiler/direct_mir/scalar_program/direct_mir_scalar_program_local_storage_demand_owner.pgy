@@ -31,6 +31,10 @@ func DirectMirScalarStorageDeclarationDemand(ref declarations: MirProgramDeclara
     var field: Int = 0;
     while field < ArrayLength(declarations.field_identities.field_type_names) {
         let owner: Int = declarations.field_identities.field_owner_indices[field];
+        // A cell stored inside a class or a struct has no slot of its own in
+        // the general emitter.
+        if !DirectMirIdentityCellNominalKindReady(declarations.nominal_kinds[owner]) &&
+            DirectMirScalarStorageIdentityKind(declarations, declarations.field_identities.field_type_names[field]) != "" { return -1; }
         if DirectMirIdentityCellNominalKindReady(declarations.nominal_kinds[owner]) &&
             SemanticArrayTypeNameAt(declarations.field_identities.field_type_names, field) &&
             !(declarations.nominal_kinds[owner] == "subject" &&
