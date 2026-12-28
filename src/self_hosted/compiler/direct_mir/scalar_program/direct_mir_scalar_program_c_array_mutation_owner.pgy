@@ -107,6 +107,10 @@ func DirectMirScalarProgramCArrayMutation(
         target_array = DirectMirScalarProgramCParameterCurrentStorage(
             plan, routine, target_parameter);
     }
+    if member_count > 0 && target_local >= 0 &&
+        DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.local_types[target_local]) >= 0 {
+        target_array = "(*" + target_array + ")";
+    }
     var member: Int = 0;
     while member < member_count {
         let ordinal: Int = plan.program.operation_target_paths.member_ordinals[

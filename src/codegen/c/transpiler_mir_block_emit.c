@@ -87,6 +87,11 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
                      routine_name != NULL ? routine_name : "<routine>");
         return false;
     }
+    /* Verified argument storage is dead at the next MIR block, including
+     * incoming continue edges. Never rewind inside an argument list. */
+    if (ctx->region_scope_active && block->id != mir_routine->entry_block)
+        codebuf_write(buf, "    pgy_region_reset(&__pgy_region_%u);\n",
+                      (unsigned)ctx->region_scope_id);
     if (!transpiler_mir_emit_for_in_body_binding(buf, mir_routine, block, ctx,
                                                  ssa_map_out)) {
         if (reason != NULL && reason_cap > 0) {

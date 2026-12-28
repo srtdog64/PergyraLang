@@ -95,7 +95,7 @@ func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
         payload = DirectMirScalarCfgEmitC(
             plan, lifetime, formatted_print, process_exit,
             int_line_format, string_line_format,
-            CompilerAbiLayoutIntCValueType(), target_projection,execution,topology_prefix
+            CompilerAbiLayoutIntCValueType(), target_projection,execution,topology_prefix, admitted.machine_declaration
         );
     }
     DirectMirPressureStage(observe_pressure, "emission:done");

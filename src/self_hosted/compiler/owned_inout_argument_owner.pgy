@@ -5,12 +5,22 @@ import "owned_withheld_release_owner.pgy";
 import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
+import "direct_mir/direct_mir_storage_binding_use_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_owned_array_string_move_use_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
+import "owned_text_rebind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_scalar_value_result_storage_owner.pgy";
 
 // Per formal, the row of the last place handed to it.
 struct DirectMirOwnedInoutArguments {
     var firsts: Array<Int>;
     var places: Array<Int>;
     var nexts: Array<Int>;
+    var calls: Array<Int>;
+    // A callable reference or unresolved caller prevents a closed list
+    // of receiving places for that routine.
+    var unlisted: Array<Bool>;
 }
 
 // The formal of `routine` a local row is the current value of, or -1.
@@ -36,7 +46,8 @@ func DirectMirOwnedInoutPlaceOf(ref plan: DirectMirScalarCfgGraphPlan, routine: 
 }
 
 func DirectMirOwnedInoutArgumentsOf(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedInoutArguments {
-    var handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArguments([], [], []);
+    var handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArguments([], [], [], [], []);
+    while ArrayLength(handed.unlisted) < ArrayLength(plan.routines.roles) { ArrayPush(handed.unlisted, false); }
     while ArrayLength(handed.firsts) < ArrayLength(plan.routines.parameter_types) { ArrayPush(handed.firsts, -1); }
     var routines: Array<Int> = [];
     DirectMirExpressionGraphRoutineOwnersFill(plan, routines);
@@ -45,10 +56,16 @@ func DirectMirOwnedInoutArgumentsOf(ref plan: DirectMirScalarCfgGraphPlan) -> Di
         let caller: Int = routines[graph];
         var node: Int = plan.program.expressions.graph_starts[graph];
         let end: Int = node + plan.program.expressions.graph_counts[graph];
-        while node < end && caller >= 0 {
+        while node < end {
             let callee: Int = plan.program.expressions.node_callable_rows[node];
-            if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprDirectCall() && callee >= 0 {
+            if callee >= 0 && callee < ArrayLength(handed.unlisted) {
                 let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
+                if caller < 0 || plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() ||
+                    !args.valid || args.count != plan.routines.parameter_counts[callee] {
+                    ArraySet(handed.unlisted, callee, true);
+                    node = node + 1;
+                    continue;
+                }
                 var ordinal: Int = 0;
                 while args.valid && ordinal < args.count && ordinal < plan.routines.parameter_counts[callee] {
                     let row: Int = plan.routines.parameter_starts[callee] + ordinal;
@@ -57,7 +74,11 @@ func DirectMirOwnedInoutArgumentsOf(ref plan: DirectMirScalarCfgGraphPlan) -> Di
                         place = DirectMirOwnedInoutPlaceOf(plan, caller,
                             DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal));
                     }
+                    if place < 0 && plan.routines.parameter_carriages[row] == "value-result" {
+                        ArraySet(handed.unlisted, callee, true);
+                    }
                     if place >= 0 {
+                        ArrayPush(handed.calls, node);
                         ArrayPush(handed.places, place); ArrayPush(handed.nexts, handed.firsts[row]);
                         ArraySet(handed.firsts, row, ArrayLength(handed.places) - 1);
                     }
@@ -69,6 +90,93 @@ func DirectMirOwnedInoutArgumentsOf(ref plan: DirectMirScalarCfgGraphPlan) -> Di
         graph = graph + 1;
     }
     return handed;
+}
+
+// A cell snapshot belongs to the writer's region. Copy it before
+// destroying that region and retire the independent String at the
+// receiving binding's exit. A receiver may be observed, never forwarded
+// or rebound. Prove this on the admitted call edges, including arm calls.
+func DirectMirOwnedCellCopyoutReceiver(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref handed: DirectMirOwnedInoutArguments, callee: Int, ordinal: Int
+) -> Int {
+    let formal: Int = DirectMirScalarProgramParameterValueResultLocalRow(plan, callee, ordinal);
+    if formal < 0 || definitions[formal] < 0 ||
+        DirectMirScalarProgramOperationInCycle(plan, definitions[formal], -1) { return -1; }
+    let edge: Int = handed.firsts[plan.routines.parameter_starts[callee] + ordinal];
+    if handed.unlisted[callee] || edge < 0 || handed.nexts[edge] >= 0 { return -1; }
+    let call: Int = handed.calls[edge];
+    let binding: Int = handed.places[edge];
+    if binding < 0 || binding >= ArrayLength(definitions) || definitions[binding] < 0 ||
+        plan.local_ref_kinds[binding] != DirectMirScalarCfgLocalRefValue() ||
+        plan.local_types[binding] != "String" || DirectMirOwnedTextBinding(plan, definitions[binding]) != 1 { return -1; }
+    let routine: Int = DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, binding);
+    if routine < 0 || plan.routines.block_counts[routine] != 1 ||
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[binding], plan.routines.source_syntax_ids[routine]) >= 0 ||
+        DirectMirScalarProgramOperationInCycle(plan, definitions[binding], -1) { return -1; }
+    let block: Int = plan.routines.block_starts[routine];
+    if DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_return_expression_rows[block], binding, false) ||
+        DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_condition_expression_rows[block], binding, false) {
+        return -1;
+    }
+    var passed: Bool = false;
+    var op: Int = plan.routines.operation_starts[routine];
+    while op < plan.routines.operation_starts[routine] + plan.routines.operation_counts[routine] {
+        let graph: Int = plan.program.operation_expression_rows[op];
+        if plan.operation_left_locals[op] == binding || plan.operation_right_locals[op] == binding ||
+            DirectMirStorageExpressionUses(plan.program.expressions,
+                plan.program.operation_secondary_expression_rows[op], binding, false) { return -1; }
+        if graph >= 0 && DirectMirStorageExpressionUses(plan.program.expressions, graph, binding, false) {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if plan.operation_kinds[op] == DirectMirScalarCfgOpExpressionStatement() {
+                if op <= definitions[binding] || passed ||
+                    (root != call && plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprParallelRun()) ||
+                    DirectMirScalarProgramExpressionGraphLocalUseCount(plan.program.expressions, graph, binding) != 1 {
+                    return -1;
+                }
+                let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, call);
+                let input: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, ordinal);
+                var position: Int = -1;
+                if input < plan.program.expressions.graph_starts[graph] ||
+                    call >= plan.program.expressions.graph_starts[graph] + plan.program.expressions.graph_counts[graph] ||
+                    (root != call && DirectMirExpressionSingleConsumer(plan.program.expressions, graph, call, position) != root) ||
+                    DirectMirExpressionSingleConsumer(plan.program.expressions, graph, input, position) != call ||
+                    position != ordinal { return -1; }
+                passed = true;
+            } else if plan.operation_kinds[op] != DirectMirScalarCfgOpExpressionLog() ||
+                plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprLocal() ||
+                plan.program.expressions.node_local_rows[root] != binding { return -1; }
+        }
+        op = op + 1;
+    }
+    if !passed { return -1; }
+    return binding;
+}
+
+func DirectMirOwnedCellCopyoutReceivers(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref handed: DirectMirOwnedInoutArguments, ref copyouts: Array<Bool>,
+    ref transferred: Array<Bool>, inout modes: Array<Int>, inout recipes: Array<Int>,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(copyouts) {
+        if copyouts[row] {
+            let callee: Int = DirectMirScalarCfgRoutinePartitionRangeOwner(
+                plan.routines.parameter_starts, plan.routines.parameter_counts, row);
+            if callee < 0 { Die("cell text copy-out lacks its formal"); }
+            let receiver: Int = DirectMirOwnedCellCopyoutReceiver(plan, definitions, handed, callee,
+                row - plan.routines.parameter_starts[callee]);
+            if receiver < 0 || transferred[receiver] || modes[receiver] != 0 || recipes[receiver] >= 0 ||
+                DirectMirOwnedWithheldFirst(release, receiver) >= 0 {
+                Die("direct MIR cell Clone backing has an unproved use outside its frame");
+            }
+            let children: Array<Int> = [];
+            ArraySet(recipes, receiver, DirectMirOwnedStorageReleaseAppend(release, 1, "String", children));
+            ArraySet(modes, receiver, 1);
+        }
+        row = row + 1;
+    }
 }
 
 // What `kept` names in a formal, every place handed to it names too. `reached`

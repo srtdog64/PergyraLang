@@ -122,6 +122,7 @@ func SemanticAstOwnedStringExpressionAllocationDomain(
             surfaces, builtin_call, start, root) ||
         SemanticAstOwnedStringFreshCloneCallReady(
             surfaces, builtin_call, start, root) ||
+        SemanticAstOwnedStringFreshCharacterCallReady(surfaces, builtin_call, start, root) ||
         SemanticAstOwnedStringFreshTransformCallReady(
             surfaces, builtin_call, start, use_id, lane, root) {
         return SemanticAstOwnedStringDomainHeapOrNull();

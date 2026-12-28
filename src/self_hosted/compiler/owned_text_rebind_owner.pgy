@@ -27,15 +27,6 @@ func DirectMirOwnedTextBinding(ref plan: DirectMirScalarCfgGraphPlan, operation:
     return 0;
 }
 
-// Whether `node` calls a routine that leaves the text of this argument with
-// its caller.
-func DirectMirOwnedCallLeavesText(ref plan: DirectMirScalarCfgGraphPlan, node: Int, argument: Int) -> Bool {
-    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() { return false; }
-    let callee: Int = plan.program.expressions.node_callable_rows[node];
-    return callee >= 0 && callee < ArrayLength(plan.routines.parameter_starts) &&
-        plan.string_results.left_formals[plan.routines.parameter_starts[callee] + argument];
-}
-
 // Whether a local may be bound again to the result of `callee`, which each
 // next binding and each exit then releases by the callee's recipe.
 func DirectMirOwnedRebindResultReady(ref release: DirectMirOwnedStorageReleasePlan, ref result_recipes: Array<Int>, callee: Int) -> Bool {

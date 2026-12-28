@@ -1,0 +1,8 @@
+// unproduced borrow_boundary_escape
+subject Bag { var ids: Array<Int>; }
+func Main() -> Void {
+    let a: Bag = Bag([1]);
+    let loan: Array<Int> = a.ids;
+    ArrayPush(a.ids, 2);
+    Log(loan[0]);
+}

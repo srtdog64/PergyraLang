@@ -10,7 +10,9 @@
 // Record fields: direct_mir_scalar_program_string_result_field_path_owner.pgy.
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_operation_position_owner.pgy";
+import "direct_mir_scalar_program_library_call_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_step_owner.pgy";
+import "../direct_mir_identity_cell_state_owner.pgy";
 
 // A String result, or the payload of an Option<String> result: the walk
 // classifies both, and publishes only the first.
@@ -110,12 +112,14 @@ func DirectMirScalarProgramStringReturnLeaves(
             let input: Int = plan.program.expressions.node_lefts[current];
             var input_mark: Int = -1;
             if !payload && kind == DirectMirScalarProgramExprToStringString() { input_mark = 1; }
-            if !payload && DirectMirScalarProgramOptionTextTaken(plan.program.expressions, current) { input_mark = mark + 2; }
+            if !payload && DirectMirScalarProgramOptionTextTaken(plan.program.expressions, current) &&
+                !DirectMirScalarProgramOwnedCharacterResult(plan.program.expressions, current) { input_mark = mark + 2; }
             if payload && DirectMirScalarProgramOptionTextBuilt(plan.program.expressions, current) { input_mark = mark - 2; }
             leaf = current;
             if payload && kind != DirectMirScalarProgramExprDirectCall() { leaf = -1; }
             if payload && DirectMirScalarProgramOptionTextAbsent(plan.program.expressions, current) { follow = true; }
-            if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember())) &&
+            if (field || (!payload && kind == DirectMirScalarProgramExprLogicalRecordMember() &&
+                !DirectMirIdentityCellTextProjection(plan, current))) &&
                 kind != DirectMirScalarProgramExprLocal() {
                 leaf = DirectMirScalarProgramStringFieldStep(plan, current, mark, at, before, work, kept);
                 follow = leaf == -2 || leaf == -3;

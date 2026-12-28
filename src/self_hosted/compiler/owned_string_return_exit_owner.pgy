@@ -6,6 +6,7 @@
 // operands, Print, a call that leaves the text with its caller, or the whole
 // value of a Log or a discarded statement. Any other use leaves it
 // transferred and never released, as before.
+import "owned_call_operand_retirement_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_op_code_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_ref_identity_owner.pgy";

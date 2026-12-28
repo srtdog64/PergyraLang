@@ -8,21 +8,25 @@ func DirectMirScalarProgramIdentityCellParameterCarriageReady(
 ) -> Bool {
     let cell: Int = DirectMirIdentityCellRow(cells, type_name);
     if cell < 0 { return false; }
+    return DirectMirIdentityCellCarriageForKind(cells.nominal_kinds[cell], carriage);
+}
+
+func DirectMirIdentityCellCarriageForKind(nominal_kind: String, carriage: String) -> Bool {
     if carriage == "participant" {
-        return cells.nominal_kinds[cell] == "subject" ||
-            cells.nominal_kinds[cell] == "vessel" ||
-            cells.nominal_kinds[cell] == "zone";
+        return nominal_kind == "subject" ||
+            nominal_kind == "vessel" ||
+            nominal_kind == "zone";
     }
-    if cells.nominal_kinds[cell] == "zone" ||
-        cells.nominal_kinds[cell] == "world" {
+    if nominal_kind == "zone" ||
+        nominal_kind == "world" {
         // `inout` keeps the same noncopy identity. Its MIR spelling is
         // value-result, but unlike a passive value there is no copyout cell:
         // the existing identity pointer is carried through unchanged.
         return carriage == "readonly-ref" || carriage == "mutable-identity" ||
             carriage == "value-result";
     }
-    return (cells.nominal_kinds[cell] == "subject" ||
-            cells.nominal_kinds[cell] == "vessel") &&
+    return (nominal_kind == "subject" ||
+            nominal_kind == "vessel") &&
         (carriage == "mutable-identity" || carriage == "readonly-ref");
 }
 

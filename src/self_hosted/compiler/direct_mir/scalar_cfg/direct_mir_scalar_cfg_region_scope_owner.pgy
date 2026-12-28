@@ -3,7 +3,7 @@
 // from the self-host region escape owner's MIR sites) creates its region at
 // entry and frees it at every exit, beside the owned-local initialization
 // and exit cleanup. Both backends use the runtime's block region: C calls the
-// header-only body (pgy_runtime_region_inline.h), LLVM its three exported
+// header-only body (pgy_runtime_region_inline.h), LLVM its exported
 // wrappers, as native LLVM does. The head's storage is the `<region>` ABI
 // layout row and the LLVM symbols are the `region` runtime-call rows; a
 // missing row stops emission.
@@ -38,90 +38,128 @@ func DirectMirScalarCfgRegionConcatSymbol() -> String {
     return DirectMirScalarCfgRegionRuntimeCall("string-concat", "region_ptr_string_string_to_string");
 }
 
-func DirectMirScalarCfgExpressionRowUsesRegion(
-    ref plan: DirectMirScalarCfgGraphPlan, row: Int
-) -> Bool {
-    if row < 0 || row >= ArrayLength(plan.program.expressions.graph_starts) { return false; }
+// A function may need both. The call area never holds a retained
+// snapshot, a tagged payload copy or a synthesized record field.
+struct DirectMirScalarCfgRegions {
+    var calls: Bool;
+    var retained: Bool;
+}
+
+func DirectMirScalarCfgCStringRegion(kind: Int) -> String {
+    if !DirectMirScalarProgramRegionStringKind(kind) { Die("invalid String region class"); }
+    if kind == DirectMirScalarProgramExprCallRegionString() { return "&__pgy_call_region"; }
+    return "&__pgy_region";
+}
+
+func DirectMirScalarCfgExpressionRegions(
+    ref plan: DirectMirScalarCfgGraphPlan, row: Int, inout regions: DirectMirScalarCfgRegions
+) -> Void {
+    if row < 0 || row >= ArrayLength(plan.program.expressions.graph_starts) { return; }
     var node: Int = plan.program.expressions.graph_starts[row];
     let end: Int = node + plan.program.expressions.graph_counts[row];
     while node < end {
         let kind: Int = plan.program.expressions.node_kinds[node];
+        if kind == DirectMirScalarProgramExprCallRegionString() { regions.calls = true; }
         if kind == DirectMirScalarProgramExprRegionConcatString() ||
             kind == DirectMirScalarProgramExprTaggedRegionCopy() ||
             DirectMirIdentityCellSnapshotRead(plan, node) {
-            return true;
+            regions.retained = true;
         }
         node = node + 1;
     }
-    return false;
 }
 
-func DirectMirScalarCfgRoutineUsesRegion(
+func DirectMirScalarCfgRoutineRegions(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int
-) -> Bool {
+) -> DirectMirScalarCfgRegions {
+    var regions: DirectMirScalarCfgRegions = DirectMirScalarCfgRegions(false, false);
     var block: Int = plan.routines.block_starts[routine];
     let block_end: Int = block + plan.routines.block_counts[routine];
     while block < block_end {
-        if DirectMirScalarCfgExpressionRowUsesRegion(
-                plan, plan.program.block_condition_expression_rows[block]) ||
-            DirectMirScalarCfgExpressionRowUsesRegion(
-                plan, plan.program.block_return_expression_rows[block]) {
-            return true;
-        }
+        DirectMirScalarCfgExpressionRegions(plan, plan.program.block_condition_expression_rows[block], regions);
+        DirectMirScalarCfgExpressionRegions(plan, plan.program.block_return_expression_rows[block], regions);
         var operation: Int = plan.block_operation_starts[block];
         let operation_end: Int = operation + plan.block_operation_counts[block];
         while operation < operation_end {
-            if DirectMirScalarCfgExpressionRowUsesRegion(
-                    plan, plan.program.operation_expression_rows[operation]) ||
-                DirectMirScalarCfgExpressionRowUsesRegion(
-                    plan, plan.program.operation_secondary_expression_rows[operation]) {
-                return true;
-            }
+            DirectMirScalarCfgExpressionRegions(plan, plan.program.operation_expression_rows[operation], regions);
+            DirectMirScalarCfgExpressionRegions(plan, plan.program.operation_secondary_expression_rows[operation], regions);
             operation = operation + 1;
         }
+        if regions.retained && regions.calls { return regions; }
         block = block + 1;
     }
-    return false;
+    return regions;
+}
+
+func DirectMirScalarCfgPlanRegions(ref plan: DirectMirScalarCfgGraphPlan) -> Array<DirectMirScalarCfgRegions> {
+    var regions: Array<DirectMirScalarCfgRegions> = [];
+    var routine: Int = 0;
+    while routine < ArrayLength(plan.routines.names) {
+        ArrayPush(regions, DirectMirScalarCfgRoutineRegions(plan, routine));
+        routine = routine + 1;
+    }
+    return regions;
 }
 
 func DirectMirScalarCfgRegionInitialization(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, llvm: Bool
+    regions: DirectMirScalarCfgRegions, llvm: Bool
 ) -> String {
-    if !DirectMirScalarCfgRoutineUsesRegion(plan, routine) { return ""; }
+    if !regions.retained && !regions.calls { return ""; }
     let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();
+    var code: String = "";
     if llvm {
         let create: String = DirectMirScalarCfgRegionRuntimeCall("create", "region_ptr_size_to_void");
-        return "  %pgy.region = alloca ${layout.llvm_type}, align ${layout.align}\n  call void @${create}(ptr %pgy.region, i64 0)\n";
+        if regions.retained { code = "  %pgy.region = alloca ${layout.llvm_type}, align ${layout.align}\n  call void @${create}(ptr %pgy.region, i64 0)\n"; }
+        if regions.calls { code = code + "  %pgy.call.region = alloca ${layout.llvm_type}, align ${layout.align}\n  call void @${create}(ptr %pgy.call.region, i64 0)\n"; }
+    } else {
+        if regions.retained { code = "    ${layout.c_type} __pgy_region = pgy_region_create(0);\n"; }
+        if regions.calls { code = code + "    ${layout.c_type} __pgy_call_region = pgy_region_create(0);\n"; }
     }
-    return "    ${layout.c_type} __pgy_region = pgy_region_create(0);\n";
+    return code;
+}
+
+func DirectMirScalarCfgCallRegionReset(
+    regions: DirectMirScalarCfgRegions, llvm: Bool
+) -> String {
+    if !regions.calls { return ""; }
+    if !llvm { return "    pgy_region_reset(&__pgy_call_region);\n"; }
+    let reset: String = DirectMirScalarCfgRegionRuntimeCall("reset", "region_ptr_to_void");
+    return "  call void @${reset}(ptr %pgy.call.region)\n";
 }
 
 func DirectMirScalarCfgRegionExitCleanup(
-    ref plan: DirectMirScalarCfgGraphPlan, routine: Int, llvm: Bool
+    regions: DirectMirScalarCfgRegions, llvm: Bool
 ) -> String {
-    if !DirectMirScalarCfgRoutineUsesRegion(plan, routine) { return ""; }
-    if llvm {
+    var code: String = "";
+    if llvm && (regions.calls || regions.retained) {
         let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
-        return "  call void @${destroy}(ptr %pgy.region)\n";
+        if regions.calls { code = "  call void @${destroy}(ptr %pgy.call.region)\n"; }
+        if regions.retained { code = code + "  call void @${destroy}(ptr %pgy.region)\n"; }
+    } else {
+        if regions.calls { code = "    pgy_region_destroy(&__pgy_call_region);\n"; }
+        if regions.retained { code = code + "    pgy_region_destroy(&__pgy_region);\n"; }
     }
-    return "    pgy_region_destroy(&__pgy_region);\n";
+    return code;
 }
 
 func DirectMirScalarCfgRegionReached(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
     return DirectMirScalarProgramExpressionContainsKind(
         plan.program.expressions, DirectMirScalarProgramExprRegionConcatString()) ||
         DirectMirScalarProgramExpressionContainsKind(
+            plan.program.expressions, DirectMirScalarProgramExprCallRegionString()) ||
+        DirectMirScalarProgramExpressionContainsKind(
             plan.program.expressions, DirectMirScalarProgramExprTaggedRegionCopy()) ||
         DirectMirIdentityCellStateUsesSnapshots(plan);
 }
 
-// The head's LLVM type and the three runtime declarations.
+// The head's LLVM type and the runtime declarations.
 func DirectMirScalarCfgRegionLlvmDefinitions(ref plan: DirectMirScalarCfgGraphPlan) -> String {
     if !DirectMirScalarCfgRegionReached(plan) { return ""; }
     let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();
     let create: String = DirectMirScalarCfgRegionRuntimeCall("create", "region_ptr_size_to_void");
     let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
-    return "${layout.llvm_type} = type ${layout.llvm_body}\ndeclare void @${create}(ptr, i64)\ndeclare ptr @${DirectMirScalarCfgRegionConcatSymbol()}(ptr, ptr, ptr)\ndeclare void @${destroy}(ptr)\n\n";
+    let reset: String = DirectMirScalarCfgRegionRuntimeCall("reset", "region_ptr_to_void");
+    return "${layout.llvm_type} = type ${layout.llvm_body}\ndeclare void @${create}(ptr, i64)\ndeclare ptr @${DirectMirScalarCfgRegionConcatSymbol()}(ptr, ptr, ptr)\ndeclare void @${reset}(ptr)\ndeclare void @${destroy}(ptr)\n\n";
 }
 
 func DirectMirScalarCfgRegionCIncludes(ref plan: DirectMirScalarCfgGraphPlan) -> String {

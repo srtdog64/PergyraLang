@@ -241,6 +241,13 @@ bool function_param_flow_value_backing_formal_current(SemanticContext *ctx,
         !semantic_param_publication_inputs_ready(ctx) ||
         !semantic_param_publication_routine_inputs_current(ctx, routine, true))
         return false;
+    ASTNode *value_caller = NULL, *value_root = NULL;
+    uint32_t binding = 0;
+    if (semantic_param_publication_projection_root_current(ctx, value,
+            &value_caller, &value_root) && value_caller == routine &&
+        value_root != NULL && value_root->type == AST_IDENTIFIER)
+        binding = semantic_param_publication_binding(ctx, value_root);
+    if (binding == 0) return false;
     FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
     FunctionParamFlowProgramPointIndex *index = NULL;
     if (store == NULL || store->failed || store->solving ||
@@ -249,13 +256,6 @@ bool function_param_flow_value_backing_formal_current(SemanticContext *ctx,
         !function_param_flow_program_point_index_build(store, routine, &index) ||
         index == NULL)
         return false;
-    ASTNode *value_caller = NULL, *value_root = NULL;
-    uint32_t binding = 0;
-    if (semantic_param_publication_projection_root_current(ctx, value,
-            &value_caller, &value_root) && value_caller == routine &&
-        value_root != NULL && value_root->type == AST_IDENTIFIER)
-        binding = semantic_param_publication_binding(ctx, value_root);
-    if (binding == 0) return false;
     bool local = false;
     for (size_t i = 0; i < index->local_count; i++)
         if (index->local_ids[i] == binding && index->local_definitions[i] != NULL &&

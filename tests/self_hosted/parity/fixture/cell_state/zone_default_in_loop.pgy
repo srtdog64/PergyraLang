@@ -1,5 +1,4 @@
 // prints s0|5|s1|6|s2|7
-// leaves 9/3
 zone Tally {
     shared total: Int = 5
     shared label: String = "s"

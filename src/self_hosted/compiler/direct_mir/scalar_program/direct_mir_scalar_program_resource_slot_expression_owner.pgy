@@ -17,7 +17,8 @@ import "../../runtime_value_call_abi_owner.pgy";
 func DirectMirScalarProgramResourceSlotBuiltinOperation(name: String) -> Int {
     var index: Int = 0;
     while index < DirectMirScalarProgramResourceSlotOperationCount() {
-        if DirectMirScalarProgramResourceSlotBuiltinNameAt(index) == name { return index; }
+        if DirectMirScalarProgramResourceSlotBuiltinNameAt(index) == name ||
+            CompilerRuntimeCallAbiMachineLayerContactSourceAt(index) == name { return index; }
         index = index + 1;
     }
     return -1;
@@ -65,7 +66,9 @@ func DirectMirScalarProgramResourceSlotBuiltinSignatureForCall(
     let operation: Int = DirectMirScalarProgramResourceSlotBuiltinOperation(name);
     if operation < 0 { return invalid; }
     let slot_type: String = DirectMirScalarProgramResourceSlotCallType(operation, actual_types, expected_type);
-    if slot_type == "" { return invalid; }
+    if slot_type == "" || DirectMirScalarProgramSlotBuiltinForType(slot_type, operation) != name {
+        return invalid;
+    }
     let value_type: String = DirectMirScalarProgramResourceSlotValueType(slot_type);
     let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(slot_type, operation);
     let registry_row: Int = DirectMirScalarProgramResourceSlotSemanticRow(name);
@@ -145,9 +148,9 @@ func DirectMirScalarProgramResourceSlotRowMatches(
     ref row: JsonObjectFactTable, slot_type: String, ref runtime: CompilerRuntimeCallAbiFact,
     operation: String
 ) -> Bool {
-    let id: Option<String> = JsonObjectFactNumberFieldOpt(row, "id");
+    let id: Option<Int> = MirMemberIntField(row, "id");
     return JsonObjectFactTableReady(row) && IsSome(id) &&
-        ToInt(UnwrapOption(id)) == runtime.runtime_call_abi_id &&
+        UnwrapOption(id) == runtime.runtime_call_abi_id &&
         JsonObjectFactStringFieldEquals(row, "owner", "MIRResource") &&
         JsonObjectFactStringFieldEquals(row, "type", slot_type) &&
         JsonObjectFactStringFieldEquals(row, "operation", operation) &&
@@ -181,6 +184,28 @@ func DirectMirScalarProgramResourceSlotInstructionRowReady(
         row = row + 1;
     }
     return false;
+}
+
+// The machine layer has already joined every resource-op with one
+// expression call on the same slot. Only the expression is executable.
+// Refuse unrelated resource rows and any disagreement with the ABI.
+func DirectMirDeviceContactEvidenceReady(
+    ref instruction: JsonObjectFactTable, ref capture: MirRoutineInstructionScalarCapture,
+    contact: String
+) -> Bool {
+    let operation: Int = DirectMirScalarProgramResourceSlotOperationIndex(capture.name);
+    if operation < 0 || contact == "" ||
+        contact != CompilerRuntimeCallAbiMachineLayerContactNameAt(operation) ||
+        capture.arg0 == "" || capture.arg0 != capture.slot_anchor ||
+        capture.expr0 != "" || capture.expr1 != "" || capture.result != "" ||
+        !IsSome(CompilerRuntimeCallAbiMachineLayerDeviceScalarIndex(capture.abi_type_name)) {
+        return false;
+    }
+    let runtime: CompilerRuntimeCallAbiFact = DirectMirScalarProgramResourceSlotRuntimeFact(
+        capture.abi_type_name, operation);
+    let row: JsonObjectFactTable = JsonObjectFactObjectTable(instruction, "runtime_call_abi");
+    return runtime.ok && DirectMirScalarProgramResourceSlotRowMatches(
+        row, capture.abi_type_name, runtime, capture.name);
 }
 
 // The failure stage of a call whose runtime-call row is sealed at its

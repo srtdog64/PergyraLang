@@ -2550,9 +2550,11 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 
 - `src/self_hosted/codegen/main.pgy` -- entrypoint only.
 - `src/self_hosted/codegen/input/ast_input_owner.pgy` -- AST path and read boundary.
-- `src/self_hosted/compiler/driver/driver_pipeline_owner.pgy` -- source-to-typed-AST
-  composition boundary consumed by the hard codegen run path; codegen does not
-  import parser implementation owners.
+- `src/self_hosted/compiler/driver/driver_source_tree_owner.pgy` -- source
+  identity and AST construction shared by the driver and projection consumers.
+- `src/self_hosted/compiler/driver/driver_source_verified_projection_owner.pgy`
+  -- semantic admission, body and MIR projection receipts shared by the
+  driver and writer probe. Neither demands a backend to construct the facts.
 - `src/self_hosted/codegen/input/ast_arena_codegen_view_owner.pgy` -- codegen-only fail-closed predicates over shared `AstArena` facts.
 - `src/self_hosted/parser/expression_graph_owner.pgy` -- owner of array-literal roots and ordered element edges consumed by hard codegen through the semantic expression graph view.
 - `src/self_hosted/hir/program_graph_owner.pgy` -- storage owner for the stable
@@ -3441,7 +3443,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   identity, then calls exactly one existing source-to-MIR payload owner. Its
   `io_read` payload action and `io_read, io_write` artifact action share that
   admission; only the latter owns one atomic commit. It owns no lexer, parser,
-  semantic, DIR, or MIR fact.
+  semantic, DIR, or MIR fact. The file request selects binary output for
+  package verification and the fixed point. JSON remains an explicit export.
 - `src/self_hosted/compiler/driver/driver_source_mir_stdout_execution_owner.pgy` --
   shared read-only last consumer for canonical source-MIR JSON and its human
   diagnostic projection. Both reuse one compiler-world payload receipt; only
@@ -3888,10 +3891,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   `direct_mir_scalar_program_builtin_call_owner.pgy`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_builtin_call_fact_owner.pgy` -- common normalized builtin call receipt shared by Slice and other operations; no new operation or signature authority.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
-  -- the plain resource-slot type family of the general MIR route: a type
-  whose Claim/Read/Write/Release runtime-call registry rows exist with the
-  plain container call shapes and whose semantic Read payload is Int, Long,
-  Float or Bool. Membership only; no layout.
+  -- ordinary and device resource slots with four shared container
+  shapes. The registry owns runtime calls and the semantic reader
+  owns the payload type. Device spellings come from the machine
+  contact table. The expression owns the executable call. The
+  corresponding resource row must match the contact and runtime ABI.
+  The C program emitter takes the admitted machine declaration to
+  `machine_layer_runtime_binding_owner.pgy` for one startup binding.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_abi_owner.pgy`
   -- container storage of each slot type, projected from the MIR ABI-layout
   rows of the program's slot-typed instructions and parameters (value field
@@ -4748,8 +4754,15 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/owned_text_formal_retention_owner.pgy` -- which
   String formals a callee neither keeps nor returns, one answer per formal
   sealed with the plan.
-- `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- which
-  fresh String arguments a call site frees, and that release on C and LLVM.
+- `src/self_hosted/compiler/owned_call_operand_retirement_owner.pgy` -- fresh
+  String operands, including a selected fallback, and call-site retirement.
+  `owned_expression_temporary_owner.pgy` selects nonretaining observers.
+  `owned_selected_text_c_owner.pgy` scopes the conditional C release slot
+  through those reads. LLVM uses the existing selection at the join.
+- `src/self_hosted/compiler/owned_call_region_placement_owner.pgy` -- classifies
+  normalized nodes before their graph is handed off. Only sites consumed
+  once by a synchronous observer or Log get the shorter lifetime.
+  Other region-backed copies keep their function lifetime.
 - `src/self_hosted/compiler/owned_withheld_release_owner.pgy` -- the members a
   place keeps without owning, as paths, and a recipe without them.
 - `src/self_hosted/compiler/owned_inout_argument_owner.pgy` -- the places each
@@ -5000,7 +5013,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   it snapshots the topology receipt and machine declaration, completes the
   typed codegen view, then retires the raw JSON input before C emission.
 - `src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy` --
-  bounded current-source C route claim for declaration-free primitive functions
+  Standalone scope probe, outside production C selection. Covers declaration-free primitive functions
   and fresh literal Array<Int> local births. Joins source binding identities to
   admitted canonical rows and selects the existing shared GraphPlan/lifetime
   emitter; no raw claim, release recipe, or legacy retry on claimed refusal.
@@ -5013,7 +5026,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   pairs against the canonical routine/binding inventory. Checks ordinary
   types and declaration-only storage, without granting raw MIR authority.
 - `src/self_hosted/compiler/driver/driver_source_scalar_only_route_owner.pgy` --
-  Current-source scope for ordinary Int/Bool functions with exact routine,
+  Standalone scope probe for ordinary Int/Bool functions with exact routine,
   parameter and local identities; no array, String, raw or generic authority.
 - `src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy` --
   Replays exact scalar source identities and the existing direct control-flow

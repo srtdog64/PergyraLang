@@ -70,6 +70,20 @@ func DirectMirScalarProgramCTemporaryBinding(operand: Int, value: String) -> Str
     return "__auto_type " + DirectMirScalarProgramCTemporaryName(operand) + " = (" + value + "); ";
 }
 
-func DirectMirScalarProgramCSequencedArgumentBinding(node: Int, argument: Int, value: String) -> String {
-    return Concat("__auto_type ", Concat(DirectMirScalarProgramCSequencedArgumentName(node, argument), Concat(" = (", Concat(value, "); "))));
+func DirectMirOwnedCFallbackName(child: Int) -> String {
+    return "pgy_fallback_" + ToString(child);
+}
+
+func DirectMirOwnedCFallbackSlot(child: Int) -> String {
+    return "const char *" + DirectMirOwnedCFallbackName(child) + " = NULL; ";
+}
+
+// The fallback may be evaluated inside the argument. Its release slot
+// must outlive the statement expression and remain visible after the call.
+func DirectMirScalarProgramCSequencedArgumentBinding(
+    node: Int, argument: Int, child: Int, value: String, fallback: Bool
+) -> String {
+    var slot: String = "";
+    if fallback { slot = DirectMirOwnedCFallbackSlot(child); }
+    return slot + "__auto_type " + DirectMirScalarProgramCSequencedArgumentName(node, argument) + " = (" + value + "); ";
 }

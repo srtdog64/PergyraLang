@@ -1,0 +1,8 @@
+// prints live|live
+func Borrow(value: Option<String>) -> String { return UnwrapOption(value); }
+func Main() -> Void {
+    let value: Option<String> = Some("live");
+    let s: String = Borrow(value);
+    Log(s);
+    Log(UnwrapOption(value));
+}

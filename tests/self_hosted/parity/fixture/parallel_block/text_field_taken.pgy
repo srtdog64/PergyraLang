@@ -1,5 +1,4 @@
 // prints ab|ab|2
-// leaves 3/1
 subject Page {
     var title: String;
     var n: Int;

@@ -1,5 +1,6 @@
 // Only a definition can grant an exit recipe for a local. Its caller
 // withholds transferred fields after this check and before publishing it.
+import "owned_expression_temporary_owner.pgy";
 import "direct_mir/direct_mir_record_formal_loan_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
 import "owned_storage_result_recipe_owner.pgy";
@@ -13,8 +14,89 @@ import "owned_local_call_carriage_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
 
+// A read lends the payload only until a nonretaining call or observation.
+// Binding, forwarding and returning it remain outside this local recipe.
+func DirectMirOwnedOptionTextObservation(
+    ref plan: DirectMirScalarCfgGraphPlan, graph: Int, node: Int, observed: Bool
+) -> Bool {
+    let left: Int = plan.program.expressions.node_lefts[node];
+    if left < 0 || plan.program.expressions.node_types[left] != CompilerAbiLayoutOptionStringTypeName() { return false; }
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    if kind == DirectMirScalarProgramExprTaggedVariantTest() { return true; }
+    if kind != DirectMirScalarProgramExprTaggedVariantPayload() &&
+        kind != DirectMirScalarProgramExprTaggedVariantPayloadOr() { return false; }
+    if plan.program.expressions.graph_roots[graph] == node { return observed; }
+    var ordinal: Int = -1;
+    let parent: Int = DirectMirExpressionSingleConsumer(plan.program.expressions, graph, node, ordinal);
+    return parent >= 0 && ordinal >= 0 &&
+        (DirectMirOwnedStringObserverResultType(plan.program.expressions.node_kinds[parent]) != "" ||
+         DirectMirOwnedCallLeavesText(plan, parent, ordinal));
+}
+
+// A single immutable constructor fixes which side of a coalesce can own
+// storage. A nonnegative result names the lending Option. The no-payload
+// case has no loan and grants only an independently fresh right operand.
+func DirectMirOwnedSelectedTextOrigin(
+    ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref inout_places: Array<Int>, target: Int, graph: Int, root: Int
+) -> Int {
+    if target < 0 || definitions[target] < 0 ||
+        plan.local_types[target] != CompilerAbiLayoutStringTypeName() ||
+        plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprTaggedVariantPayloadOr() ||
+        plan.program.operation_expression_rows[definitions[target]] != graph ||
+        plan.local_ref_kinds[target] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgDeferredOperation(plan.deferred_operations, definitions[target]) ||
+        DirectMirScalarProgramOperationInCycle(plan, definitions[target], -1) { return -1; }
+    let left: Int = plan.program.expressions.node_lefts[root];
+    let right: Int = plan.program.expressions.node_rights[root];
+    if left < 0 || right < 0 || plan.program.expressions.node_kinds[left] != DirectMirScalarProgramExprLocal() ||
+        plan.program.expressions.node_types[left] != CompilerAbiLayoutOptionStringTypeName() ||
+        !DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[right]) { return -1; }
+    let source: Int = plan.program.expressions.node_local_rows[left];
+    var ordinal: Int = -1;
+    if source < 0 || definitions[source] < 0 || plan.local_ref_kinds[source] != DirectMirScalarCfgLocalRefValue() ||
+        DirectMirScalarCfgDeferredOperation(plan.deferred_operations, definitions[source]) ||
+        DirectMirScalarProgramOperationInCycle(plan, definitions[source], -1) ||
+        DirectMirExpressionSingleConsumer(plan.program.expressions, graph, right, ordinal) != root || ordinal != 1 { return -1; }
+    var place: Int = 0;
+    while place < ArrayLength(inout_places) {
+        if inout_places[place] == source || inout_places[place] == target { return -1; }
+        place = place + 1;
+    }
+    let creation: Int = plan.program.operation_expression_rows[definitions[source]];
+    if creation < 0 { return -1; }
+    let constructor: Int = plan.program.expressions.graph_roots[creation];
+    if plan.program.expressions.node_kinds[constructor] != DirectMirScalarProgramExprPayloadEnumConstructor() { return -1; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, constructor);
+    if !args.valid { return -1; }
+    if args.count == 0 { return -2; }
+    if args.count != 1 { return -1; }
+    let payload: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0);
+    if !DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[payload]) { return -1; }
+    return source;
+}
+
+// Grant the existing tagged recipe only to a once-defined, independent
+// String payload. A named loan or a repeated definition cannot grant it.
+func DirectMirOwnedLocalOptionText(
+    ref plan: DirectMirScalarCfgGraphPlan, operation: Int, graph: Int, root: Int,
+    inout release: DirectMirOwnedStorageReleasePlan
+) -> Int {
+    if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprPayloadEnumConstructor() { return -1; }
+    let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, root);
+    if !args.valid || args.count != 1 { return -1; }
+    let child: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0);
+    var ordinal: Int = -1;
+    if child < 0 || plan.program.expressions.node_types[child] != CompilerAbiLayoutStringTypeName() ||
+        !(DirectMirScalarProgramFreshStringExpressionKind(plan.program.expressions.node_kinds[child]) ||
+          DirectMirScalarProgramDirectCallReturnsOwnedString(plan, child)) ||
+        DirectMirExpressionSingleConsumer(plan.program.expressions, graph, child, ordinal) != root ||
+        DirectMirScalarProgramOperationInCycle(plan, operation, -1) { return -1; }
+    return DirectMirOwnedParameterStorageRecipeFromType(plan, plan.program.expressions.node_types[root], 0, release);
+}
+
 func DirectMirOwnedLocalDefinitionRecipe(ref plan: DirectMirScalarCfgGraphPlan,
-    routine: Int, local_row: Int, operation: Int, graph: Int,
+    routine: Int, local_row: Int, operation: Int, graph: Int, fresh_selection: Bool,
     ref definitions: Array<Int>, ref blocked: Array<Bool>, ref result_recipes: Array<Int>,
     ref result_parameter_ordinals: Array<Int>, ref moved_formals: Array<Bool>,
     ref holders: DirectMirOwnedHolders, inout release: DirectMirOwnedStorageReleasePlan) -> Int {
@@ -25,6 +107,13 @@ func DirectMirOwnedLocalDefinitionRecipe(ref plan: DirectMirScalarCfgGraphPlan,
     if recipe >= 0 { return recipe; }
     if definitions[local_row] == operation {
         if !holders.written[local_row] && !holders.deep[local_row] {
+            if fresh_selection {
+                let empty: Array<Int> = [];
+                return DirectMirOwnedStorageReleaseAppend(release, 1, plan.local_types[local_row], empty);
+            }
+            if plan.local_types[local_row] == CompilerAbiLayoutOptionStringTypeName() {
+                return DirectMirOwnedLocalOptionText(plan, operation, graph, root, release);
+            }
             recipe = DirectMirOwnedLocalCopyFields(plan, routine, operation, graph, definitions, blocked,
                 result_recipes, result_parameter_ordinals, moved_formals, release);
             if recipe >= 0 { return recipe; }

@@ -1,0 +1,11 @@
+// prints ABC
+func Letter(i: Int) -> String {
+    if i < 65 || i > 90 { Exit(1); }
+    return UnwrapOption(CharFromCode(i));
+}
+func Main() -> Void {
+    var text: Array<String> = [];
+    var i: Int = 65;
+    while i < 68 { ArrayPush(text, Letter(i)); i = i + 1; }
+    Log(StringJoin(text, ""));
+}

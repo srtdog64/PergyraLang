@@ -549,6 +549,9 @@ func EmitStmtList(count: Int, arena: AstArena,
                 Concat(scope_cleanup, active_defers), "", function_id, loop_scope_id, env
             );
             CodegenTypeEnvStateBindView(env, env_state);
+            if CodegenRegionFunctionUsesRegion(env, function_id) {
+                ArrayPushOwnedString(result, inner_pad + "pgy_region_reset(&__pgy_region);\n");
+            }
             ArrayPushOwnedString(result, loop_emission.body);
             if loop_emission.scope_cleanup != "" {
                 ArrayPushOwnedString(result, loop_emission.scope_cleanup);
@@ -584,6 +587,9 @@ func EmitStmtList(count: Int, arena: AstArena,
                 Concat(scope_cleanup, active_defers), "", function_id, while_scope_id, env
             );
             CodegenTypeEnvStateBindView(env, env_state);
+            if CodegenRegionFunctionUsesRegion(env, function_id) {
+                ArrayPushOwnedString(result, inner_pad + "pgy_region_reset(&__pgy_region);\n");
+            }
             ArrayPushOwnedString(result, while_emission.body);
             if while_emission.scope_cleanup != "" {
                 ArrayPushOwnedString(result, while_emission.scope_cleanup);

@@ -57,9 +57,11 @@ func DirectMirScalarProgramLlvmStringExpressionAt(
         return DirectMirScalarProgramLlvmStringExpression(
             true, true, output, compared);
     }
-    if kind == DirectMirScalarProgramExprRegionConcatString() {
+    if DirectMirScalarProgramRegionStringKind(kind) {
+        var region: String = "%pgy.region";
+        if kind == DirectMirScalarProgramExprCallRegionString() { region = "%pgy.call.region"; }
         return DirectMirScalarProgramLlvmStringExpression(true, true, "  " + result + " = call ptr @" +
-            DirectMirScalarCfgRegionConcatSymbol() + "(ptr %pgy.region, ptr " + left + ", ptr " + right + ")\n", result);
+            DirectMirScalarCfgRegionConcatSymbol() + "(ptr " + region + ", ptr " + left + ", ptr " + right + ")\n", result);
     }
     if kind == DirectMirScalarProgramExprConcatString() ||
             kind == DirectMirScalarProgramExprStringClone() {

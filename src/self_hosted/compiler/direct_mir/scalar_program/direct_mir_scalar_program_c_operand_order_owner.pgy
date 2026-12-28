@@ -3,6 +3,10 @@
 // any order, and a runtime operation is one or the other. The order shows when
 // one operand can change state or stop the program and another is more than a
 // literal. Operands are then bound left to right.
+import "direct_mir_scalar_program_c_list_owner.pgy";
+import "direct_mir_scalar_program_array_int_populated_literal_readiness_owner.pgy";
+import "direct_mir_scalar_program_array_bool_populated_literal_readiness_owner.pgy";
+import "direct_mir_scalar_program_logical_record_expression_readiness_owner.pgy";
 import "direct_mir_scalar_program_c_argument_order_owner.pgy";
 import "direct_mir_scalar_program_operand_retirement_read_owner.pgy";
 import "direct_mir_scalar_program_floating_expression_kind_owner.pgy";
@@ -89,4 +93,24 @@ func DirectMirScalarProgramCSequencedOperands(
     let right_name: String = Concat("pgy_right_", ToString(node));
     let prelude: String = "__auto_type ${left_name} = (${left}); __auto_type ${right_name} = (${right}); ";
     return DirectMirScalarProgramCOrderedOperands(bound + prelude, left_name, right_name);
+}
+
+func DirectMirScalarProgramCOperandRows(
+    ref expressions: DirectMirScalarProgramExpressionSet, node: Int, kind: Int
+) -> Array<Int> {
+    if DirectMirScalarProgramCallArgumentsBindInOrder(kind) {
+        return DirectMirScalarProgramDirectCallArgumentRows(expressions, node);
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordConstructor() || kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
+        kind == DirectMirScalarProgramExprPayloadEnumConstructor() || kind == DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral() {
+        return DirectMirScalarProgramLogicalRecordArgumentRows(expressions, node);
+    }
+    if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() {
+        return DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
+    }
+    if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+        return DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node);
+    }
+    return DirectMirScalarProgramCCollectionProtocolArgumentRows(
+        expressions, node, DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node));
 }

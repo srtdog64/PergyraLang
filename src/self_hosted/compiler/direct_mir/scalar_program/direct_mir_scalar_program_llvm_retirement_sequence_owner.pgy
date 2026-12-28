@@ -13,8 +13,7 @@ func DirectMirScalarProgramLlvmSequenceRetireInstructions(
     left: String, right: String, result: String, value: String,
     node_instructions: String, ref enum_receipt: Option<DirectMirFreshEnumBorrowReceipt>
 ) -> String {
-    var retired_edges: Int = retired; if DirectMirOwnedStringOperandsRetireInline(kind) { retired_edges = 0; }
-    node_instructions = Concat(node_instructions, DirectMirOwnedCallRetiringLlvm(kind, retired, argument_rows, values, start));
+    node_instructions = node_instructions + DirectMirOwnedCallRetiringLlvm(expressions, kind, retired, argument_rows, values, start);
     if IsSome(enum_receipt) && node == expressions.graph_roots[expression_row] {
         let row: DirectMirFreshEnumBorrowReceipt = UnwrapOption(enum_receipt);
         if retired != 0 || ArrayLength(argument_rows) != 1 ||
@@ -25,11 +24,14 @@ func DirectMirScalarProgramLlvmSequenceRetireInstructions(
         node_instructions = node_instructions + "  ; pgy.fresh.enum.borrow.retire\n" +
             DirectMirScalarProgramLlvmTextRelease(values[row.payload - start]);
     }
-    node_instructions = node_instructions + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionLeftEdgeRetires(retired_edges), left) + DirectMirScalarProgramLlvmTextReleaseWhen(DirectMirOwnedExpressionRightEdgeRetires(retired_edges), right);
-    if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
-    if DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users) {
-        node_instructions = node_instructions + "  call void @free(ptr " + result + ".data)\n";
+    if DirectMirOwnedExpressionLeftEdgeRetires(retired) && !DirectMirOwnedStringOperandsRetireInline(kind) {
+        node_instructions = node_instructions + DirectMirOwnedLlvmTextOperandRelease(expressions, expressions.node_lefts[node], left);
     }
+    if DirectMirOwnedExpressionRightEdgeRetires(retired) && !DirectMirOwnedStringOperandsRetireInline(kind) {
+        node_instructions = node_instructions + DirectMirOwnedLlvmTextOperandRelease(expressions, expressions.node_rights[node], right);
+    }
+    if kind == DirectMirScalarProgramExprArrayStringLength() { node_instructions = node_instructions + DirectMirOwnedMapKeysLengthLlvmRelease(DirectMirOwnedMapKeysLengthRetirementType(expressions, expression_row, node, users), left, result); }
+    if DirectMirOwnedArrayStringLiteralCloneRetires(expressions, expression_row, node, users) { node_instructions = node_instructions + "  call void @free(ptr " + result + ".data)\n"; }
     if DirectMirOwnedOperandsRetire(plan, node) { node_instructions = node_instructions + DirectMirOwnedOperandLlvmReleases(plan, node, values, start); }
     return node_instructions;
 }

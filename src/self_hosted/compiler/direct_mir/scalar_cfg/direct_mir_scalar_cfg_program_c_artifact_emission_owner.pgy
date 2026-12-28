@@ -34,6 +34,7 @@ import "direct_mir_scalar_cfg_program_c_routine_emission_owner.pgy";
 import "direct_mir_scalar_cfg_region_scope_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_library_call_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_c_resource_slot_owner.pgy";
 
 func DirectMirScalarCfgEmitProgramC(
     ref plan: DirectMirScalarCfgGraphPlan, ref lifetime: DirectMirOwnedLocalLifetimeFact,
@@ -42,7 +43,7 @@ func DirectMirScalarCfgEmitProgramC(
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
     target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan,
-    topology_prefix: String) -> String {
+    topology_prefix: String, ref machine: SelfHostMachineLayerDeclaration) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     if topology_prefix != "" { TextBuilderAppend(output, topology_prefix); }
@@ -132,7 +133,8 @@ func DirectMirScalarCfgEmitProgramC(
             plan.program.opaque_readonly_zones));
     TextBuilderAppend(output, DirectMirIdentityCellCTargetPreamble(plan,execution));
     TextBuilderAppend(output, DirectMirScalarCfgStringCPreamble(
-        plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones)));
+        plan, runtime.string_concat, DirectMirOwnedStorageResultCloneReached(lifetime.return_clones) ||
+        DirectMirOwnedStorageResultCloneReached(lifetime.text_copyouts)));
     TextBuilderAppend(output, DirectMirScalarCfgReturnCopyCPreamble(plan, lifetime.return_clones, runtime.string_concat));
     let runtime_header_owns_print: Bool = runtime_value_header || element_collection_header ||
         compiler_artifact_header || checked_division_header || container_runtime_header ||
@@ -169,12 +171,14 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarProgramCLocalArraySetMaterialization(
             plan, array_string_projection, target));
+    let mapping: DirectMirDeviceStartup = DirectMirScalarProgramCDeviceStartup(plan.program.resource_slot, machine);
+    TextBuilderAppend(output, mapping.definition);
     routine = 0;
     while routine < ArrayLength(plan.routines.roles) {
         TextBuilderAppend(output, DirectMirScalarCfgProgramCRoutine(
             plan, lifetime, routine, formatted_print, process_exit, runtime,
             int_line_format, string_line_format, int_c_type,
-            array_string_projection, target,execution));
+            array_string_projection, target, execution, mapping.statement));
         routine = routine + 1;
     }
     let program: String = TextBuilderFinish(output, output_allocator);

@@ -1,0 +1,13 @@
+// prints v5|new
+subject Label { var text: String; }
+func ReadInto(label: Label, inout target: String) -> Void {
+    target = label.text;
+}
+func Main() -> Void {
+    let label: Label = Label("v" + ToString(5));
+    var target: String = "";
+    ReadInto(label, target);
+    label.text = "new";
+    Log(target);
+    Log(label.text);
+}

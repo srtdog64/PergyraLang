@@ -17,6 +17,7 @@ refuse() {
     printf '%s' sentinel | cmp - "$output" || fail "replaced $output on refusal"
 }
 for path in tests/self_hosted/parity/fixture/tagged_value/fallback_let_then_{none,some}.pgy \
+            tests/self_hosted/parity/fixture/tagged_value/{character_return_push,borrowed_option_return}.pgy \
             tests/self_hosted/fixtures/mir_json_writer_escape_surface.pgy \
             tests/self_hosted/fixtures/direct_mir_{intent_child_clauses,intent_state_writeback}.pgy \
             tests/self_hosted/fixtures/direct_mir_{generic_struct_instance,destructure_split_temporary}.pgy \

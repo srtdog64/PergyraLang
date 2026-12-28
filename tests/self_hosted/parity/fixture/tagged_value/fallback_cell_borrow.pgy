@@ -1,0 +1,14 @@
+// prints kept|kept|kept
+subject C {
+    var t: String;
+    func Put(self, v: String) -> Void { self.t = v; }
+}
+func Main() -> Void {
+    let c: C = C("i");
+    let name: String = Concat("ke", "pt");
+    let o: Option<String> = Some(name);
+    c.Put(o ?? Concat("z", "1"));
+    Log(c.t);
+    Log(UnwrapOption(o));
+    Log(name);
+}

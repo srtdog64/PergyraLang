@@ -181,7 +181,276 @@ Do not skip the check, deepen copies of the program or retry from a file.
 Repeat the direct source scale gate, verify both artifacts and rerun
 bootstrap, default parity, malformed declaration and cleanup checks.
 
-<!-- Transport-only handoff notes from the local snapshot. Scoped prior evidence and requested verification; not a current integrated result. Char and device/contact work are deferred separately. -->
+## Cell storage and live aliases on bf74153a7
+
+The fixed replay is the 21 cell fixtures with listed leaks and the four
+[controls](../truth/evidence/2026-12-27_driver_ownership_and_declarations.md#limits).
+Preserve source results and live aliases first. Require a single owner for
+each backing, remove the unchecked overwrite, then test both backends.
+The starting driver left 431 bytes in 63 allocations and another 488
+in 16 per backend. Run stdout checks separately from leak exits.
+
+- Follow verified MIR into GraphPlan. The identity cell layout selects
+  snapshots for text and supported text records. Preserve the zone
+  generation index, projection slots and the existing tagged layout.
+  Evaluate a store once. Copy before retirement, release only proven
+  fresh inputs, and use the frame for a read that outlives a store.
+  Update formal retention, call preservation, holder links and return
+  normalization together. Frame exit is the last cell consumer.
+- For confined arrays, keep a borrowed payload with its caller. Prove
+  every use, literal index and exit before selecting exact slot cleanup.
+  Check the skipped and taken writes, a write to a different slot and
+  interleaved writes. Never infer ownership from the element type alone.
+- For local array assignment and field replacement, follow both names
+  until their final uses. A displaced value still held by a read-only
+  local needs one exit owner. A later read of the donor must not cause
+  two releases. Reject unproved transfers, cycles and escaping readers.
+- Keep existing positive, refusal and mutation behavior. Require strict
+  sanitizer and output checks in the cell and record suites, the stress
+  baseline, and focused call, clone and replacement regression checks.
+  No per-program dispatch, manual source drops or new leak allowances.
+
+### Affected consumers outside the fixed set
+
+A read passed back through a String value-result formal must outlive
+the callee's region. Use the same verified copy-out and exit owners.
+Require one assignment from a snapshot, an exact receiving binding,
+a single unambiguous call and no escaping use. The receiver releases
+the independent copy after its final read. Never hand out a pointer to
+the callee's region. Keep existing call and parallel admission checks.
+Replay the field read after a joined call and the rejected forwarded
+capture. Recheck the left-argument, text rebind, parallel and tagged
+value suites against measured leaks on both targets.
+
+### Source C handoff for admitted storage
+
+The default C route still lost the cell plan after source admission.
+Preserve semantic identity and the shared lifetime proof before route
+coverage. Use the declaration index, normalized receiver and local type
+facts in the existing storage-demand owner. Its last consumer is the
+source C substitution decision. Hand admitted storage to the same
+GraphPlan as MIR C and LLVM. A claim is terminal, including on missing
+ownership proof. No new program route, AST recovery or emitted-C drops.
+Replay the same 21 cell inputs and four loan controls, then compare all
+cell admissions and refusals with the default driver. A retained alias
+must not be released by a guessed last use. Check default parity and
+ownership stress for downstream effects.
+
+The first default C replay also claimed unrelated storage. On the
+fixed 2,882 inputs four former successes then failed. Keep the
+non-cell declaration and parameter boundary intact. Class values and
+plain owned array parameters need their existing ABI owners when
+present beside cells. Use the cell parameter owner's kind/carriage
+rule before the handoff. An array field needs a different lifetime
+contract from the in-place cell payload. Keep its existing route and
+verify both the general refusal and native-equivalent default result.
+Do not retry after a GraphPlan refusal.
+
+The source replay must preserve the identity of a rejected shared
+initializer. Carry the omitted shared field from the operand planner
+through the existing expression failure to its diagnostic. Keep stage,
+node and source coordinates. Check the invalid Count.current initializer
+and the supplied-operand case. Do not recover the field from source text.
+
+## Local main and origin/main on 2026-12-27
+
+Objective. Retire the two independent subject buffers and both selected
+String lifetimes. Preserve output and refusal semantics first, then prove
+ownership on the typed graph, retire at the last reader and check both
+projections. The joined input is b0282a5ff plus 1680b0b98 with this lane's
+declaration and storage work. The native reference stays independent.
+
+1. Use the cell field identity to admit only directly owned primitive
+   buffers with a fresh single-use input. Check uses before emitting code.
+   A clone takes a separate allocation. Mutation addresses the current
+   descriptor through the verified ordinal. Release the displaced buffer
+   at a new construction and the final one at each frame exit. No shared
+   descriptor, escaping field, slot transfer or unchecked store gains a
+   release. Keep the general plan as the last authority for both targets.
+2. Use String formal retention and the unique argument edge to retire
+   a fresh fallback after its observer returns. Carry the actual selection
+   through the call without repeating either operand. A local Option
+   constructor may receive the existing tagged exit recipe only for an
+   independent payload with confined uses. Borrowed and returned payloads
+   stay with their owners. No unconditional free of the chosen value.
+3. Replay array_in_subject_clone and fallback_cell_none/some through MIR
+   and default source C and LLVM. Require exact output, ASan and LSan with
+   zero residual allocations. Include growth, repeated construction, a
+   live Option after the call, an unselected effect and alias refusals.
+   Recheck the cell, tagged, record-array and ownership stress controls,
+   then the joined driver and registry. Do not introduce a source-shape
+   dispatch or change the native oracle.
+
+### Mixed record elements on the joined input
+
+The write-side copy from f6bd3160f gives a record an independent array
+beside a borrowed String. Five cases in the record-array gate no longer
+fit either whole-element recipe. Preserve that copy and the caller loan.
+The array loan owner checks each constructor edge. Keep one alternate
+release recipe for the owned leaves of a borrowed slot, provided all
+such writes agree. The proved slot at replacement and the current slot
+bit at exit select that recipe in both projections. Withhold on ambiguous
+writes. Recheck interleaved writes, either branch, a different slot and
+the original whole-element control under the unchanged leak gate.
+
+### Observing a selected String on local main
+
+On b0282a5ff with the pending collection changes, preserve branch identity
+and left-to-right effects first, then the single retirement right, then
+backend parity. Both source routes reach the verified expression graph.
+The call mask already follows a fresh fallback. The expression owner
+must apply that same single-use proof to its nonretaining String observers.
+Use the existing observer classification for the tagged local's loan too.
+Do not grant this proof to a store, returned loan or unknown call.
+
+Keep the final read in the ordinary observer. C must scope the conditional
+release slot around operand evaluation and the read. LLVM must use the
+actual branch condition after the join. Never release the selected payload
+as a fresh temporary or evaluate either branch twice. Keep the existing
+local exit recipe for an independently owned Some. Require both original
+concat controls, effects on both edges, a borrowed String and a later
+payload read to pass strict leak and output checks. Compare source and
+verified MIR artifacts on both targets, then replay tagged, cell, operand
+order, call retirement and ownership stress gates in a Linux snapshot.
+
+The first replay exposed two more consumers. The local use walk must
+keep a named fallback with its original binding when the same reader
+borrows either side. The source C demand owner must request the general
+lifetime plan for local Option<String> storage, subject to the existing
+declaration, collection and parameter ABI checks. Share the payload
+parameter check with callable admission before claiming storage.
+Keep inout Option copy-out outside that claim. Compare default C against
+the starting driver on the same corpus and check changed results against
+native. No retry after a claim or separate source-level release rule.
+
+### Call-duration storage and the MIR result destination
+
+Implementation candidate on b0282a5ff895f20bd041d788198b69adb12d00fb,
+including the 189 local paths described in the collection lane. One local
+integration owner. Preserve semantic identity, ownership and diagnostic
+evidence first, then reduce simultaneously live storage. The motivating
+native Print loop held 98 blocks at 100,000 iterations. The older driver
+trace recorded 38,904,313 fragments. Compare the unchanged source request
+on the test build under the existing 14 GiB limit before assigning costs.
+
+1. Native region receipts and the self-host semantic sites certify borrowed
+   arguments. Reuse their space at the next block or loop iteration after
+   synchronous readers. Keep escaping strings, synthetic record copies,
+   tagged copies and cell snapshots out of that reset. Both emitters must
+   use the same lifetime class and release every region at each exit.
+2. The sequential MIR writer owns order and refusal. Generate its memory
+   sink with one result builder and reusable staging across nested calls.
+   The builder stays local. Its result allocation transfers at Finish.
+   Keep every machine admission and returned-formal/backing check. Do not
+   publish failed prefixes, retry via file, or change the external format.
+3. Run region and generated projection drift checks, counted long-loop
+   parity and retained-value controls, byte-compare file and memory MIR,
+   then run both installed-source commands under their existing budget.
+   A changed byte, stale loan, unbounded block count, partial publication or
+   invalid CFG falsifies the change. Use the normal focused and integration
+   limits. No install, push or changes to other lanes.
+
+Derive the two lifetime flags once per routine from the admitted GraphPlan,
+in the local lifetime fact bound to its digest. Check the row count with
+the other lifetime tables. Feed initialization, block reset, ordinary
+exit and both Option<Int> early returns from that same row. No scanning
+at each exit. Keep the module declarations tied to the admitted program.
+The projection shares the file writer’s literal bound. Exercise omitted,
+empty and escaped rows, the pre-open refusal and a retained output after
+both staging and allocator retirement. Treat binary encodings as isolated
+wire-size experiments. No second admission path.
+
+A retained local used as the input of an iteration concat exposed three
+more readers. The local-call, kept-field and array replacement checks
+must use the common nonretaining concat predicate for both region kinds.
+Region-backed record copies and identity-cell snapshots must still use
+only retained backing. Require the local in the long-loop test to survive
+through Log and be retired on both exits under the leak checker.
+
+The full source LLVM check exposed an extra transfer in AppendExpression.
+Preserve the one handoff of the normalized set to the accepted admission.
+Its success owner classifies the completed graph before publishing that
+same set. Do not pass the set through a second forwarding call or weaken
+the return transfer proof for the two moved Array<String> fields. Check
+the original refusal, both full projection routes and the retained input.
+
+The four-argument success owner still failed to forward the types array
+in the whole program. Keep the original success constructor and its
+one-argument forwarding contract intact. Classify the Int kind table
+before handing off the two text arrays. Share operand and use-count
+readers between completed expression sets and their borrowed columns.
+The classification can change only the kind at an existing node.
+
+The general driver reproduced a declaration-scope refusal at
+TextBuilderFinish when the source C route rebuilt the control flow.
+Four projected writers reproduced this with an inner refusal. Seal a
+completed row only on an explicit success edge. Forward a refusal out
+of its nested loops, finish the builder in its original lexical scope
+and publish only a completed row. Test the same standalone import and
+the full source C request, plus both wire sinks and the late refusal.
+No relaxation of the single-owner handle check.
+
+### Direct MIR and cross-process storage
+
+Requested on local main b0282a5ff with 226 uncommitted paths, after the
+[call region runs](../truth/evidence/2026-12-27_call_regions_and_mir_output.md).
+Preserve semantic identity and diagnostics first, then remove repeated
+document construction and measure the same requests. Coordinate with
+main separately from the PR26 candidates. One isolated edit and test tree.
+
+1. Close the two observed String binding leaks through the definition,
+   expression-use and exit-recipe owners. A single local Option constructor
+   can lend its payload through a selected binding or select a fresh fallback.
+   Withhold the recipe on escape, mutation or re-entry. Test both branches
+   under LSan, a retained loan and both exit routes. Preserve the runtime
+   receiver's actual C qualifiers through argument ordering. Exercise both
+   lookups and mutations and check generated C without warning suppression.
+2. Source C and LLVM must consume one machine-admitted index directly from
+   the verified projection. Keep producer identity, required backing, formal
+   origin and boundary checks attached until their last projection. The
+   routine and block columns come from SelfMirProgramFacts. The existing
+   writer owns member representation for consumers that still take spans.
+   Bind those windows to the same generation. A missing or mismatched span,
+   graph, declaration, target or proof must refuse. Remove the LLVM String
+   payload round trip and the C parse of the complete serialized document.
+3. Use a versioned binary transport for persisted compiler intermediates.
+   Keep explicit JSON diagnostic commands and the immutable DRV-2 oracle.
+   The external reader must validate framing, bounds and contents before
+   committing an artifact. Never sniff formats or retry the JSON reader.
+   Keep transaction, pressure, machine and reuse checks. Compare bytes on
+   both targets, test truncation, version, corruption and wrong format,
+   and count elapsed time, RSS and file size separately for matched inputs.
+4. Rerun the tagged, writer, stress and component gates before the two
+   compiler-scale requests. Timeouts, bootstrap and release evidence remain
+   separate. No staging, installation or CI dispatch in this lane.
+
+Native writer build, same b0282a5ff working snapshot and bin/pgy
+49ef60a52496. At the 292 s cutoff the projection-only tool was still
+building. Three native stacks in the observation window showed repeated
+backing-row validation from default move analysis. A fourth reached
+pending relations. The probe imports the C and direct MIR backends via
+the whole driver but consumes only source admission and projection.
+Separate that production frontier and import it in the probe. Keep all
+verification and nine inputs. Measure the actual imported closure and
+rerun the same native build under the original bound.
+
+The smaller projection closure (845 files instead of 1,967) alone still
+exceeded 292 s. In the same native owner, reject a ref-only question
+when the routine has no ref formal. Resolve the local projection binding
+before demanding current backing rows. Keep full generation, ambiguity,
+row and epoch checks before every positive answer. No new cache. Recheck
+the native writer, borrowed carrier, duplicate and invalidation controls.
+
+The first 166521915-byte bootstrap replay refused readiness 26 at the
+collection transition. The reduced encoder and a direct octet push both
+reproduce it. Binding the returned value to an intermediate local admits
+the code but leaks the character storage. Preserve the refusal for
+unproved values. Trace an immediate unwrap of the verified CharFromCode
+ABI call as an owning return leaf. It has no intermediate binding that
+can retain the payload. Keep borrowed Option reads and all other library
+calls on their current path. The exit consumer and owned Array push
+must both use the same result proof. Recheck the reduced encoder under
+LSan, borrowed input, both targets and the complete bootstrap transfer.
 
 ### Binary member consumption without the JSON document
 
@@ -210,6 +479,16 @@ Semantic identity and refusal precede storage size, RSS and elapsed time.
   separate from transport parity. A corrected lifetime requires proof on
   both branches and an executable LSan control. Compare the same ABI
   closure and the full installed-root requests with the previous build.
+
+The installed CLI reached a missing machine-resource consumer when
+ordinary source C stopped reconstructing the AST. Keep the admitted
+machine declaration, instruction ABI, type layout and resource lifetime
+as the authorities. Resolve the four device contacts through the existing
+slot family and machine contact table. Both emitters still require the
+same runtime row and slot type. A plain operation on a device, a missing
+contact or an absent manifest must not grant emission. Replay the
+device manifest, plain slot, binary and CLI controls. Check the full
+single-process request separately from split file replay.
 
 The direct reader still formatted scalar integers for several count,
 location and mask consumers. Keep member extent and unique occurrence

@@ -1,5 +1,4 @@
 // prints 012345678910111213141516171819|20
-// leaves 285/20
 world W {
     shared text: String = ""
     shared count: Int = 0

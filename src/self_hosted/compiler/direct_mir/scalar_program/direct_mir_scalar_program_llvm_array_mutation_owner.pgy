@@ -65,15 +65,21 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
     let root_type: String = DirectMirScalarProgramArrayMutationRootType(
         plan, routine, target_local, target_parameter);
     if member_count > 0 {
-        let llvm_record: String =
+        var llvm_record: String =
             DirectMirScalarProgramLlvmLogicalRecordTypeName(
                 plan.program.logical_record, root_type);
+        if DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, root_type) >= 0 {
+            llvm_record = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, root_type);
+            let address: String = "%pgy.array.cell." + ToString(operation);
+            target_prefix = "  " + address + " = load ptr, ptr " + target + "\n";
+            target = address;
+        }
         if llvm_record == "" {
             Die("direct MIR LLVM array member root type is invalid");
         }
         let target_pointer: String = Concat(
             "%pgy.array.target.", ToString(operation));
-        target_prefix = Concat(
+        target_prefix = target_prefix + Concat(
             "  ", Concat(target_pointer, Concat(
                 " = getelementptr inbounds ", llvm_record)));
         target_prefix = Concat(

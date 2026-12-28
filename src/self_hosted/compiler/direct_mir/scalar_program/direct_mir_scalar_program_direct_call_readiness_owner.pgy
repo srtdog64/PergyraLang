@@ -10,19 +10,27 @@ struct DirectMirScalarProgramArgumentView {
 // read-only use. Binary and n-ary encodings remain owned by this one reader.
 func DirectMirScalarProgramArgumentViewFromNode(ref facts: DirectMirScalarProgramExpressionSet,
     node: Int) -> DirectMirScalarProgramArgumentView {
+    return DirectMirScalarProgramArgumentViewFromColumns(
+        facts.node_kinds, facts.node_lefts, facts.node_rights, facts.nary_operands, node);
+}
+
+func DirectMirScalarProgramArgumentViewFromColumns(
+    ref kinds: Array<Int>, ref lefts: Array<Int>, ref rights: Array<Int>,
+    ref nary: DirectMirScalarProgramNaryOperands, node: Int
+) -> DirectMirScalarProgramArgumentView {
     let missing: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentView(false, false, -1, 0, -1, -1);
-    if node < 0 || node >= ArrayLength(facts.node_kinds) ||
-        ArrayLength(facts.node_lefts) != ArrayLength(facts.node_kinds) ||
-        ArrayLength(facts.node_rights) != ArrayLength(facts.node_kinds) || !facts.nary_operands.valid { return missing; }
-    let entry: Int = DirectMirScalarProgramNaryOperandEntry(facts.nary_operands, node);
+    if node < 0 || node >= ArrayLength(kinds) ||
+        ArrayLength(lefts) != ArrayLength(kinds) ||
+        ArrayLength(rights) != ArrayLength(kinds) || !nary.valid { return missing; }
+    let entry: Int = DirectMirScalarProgramNaryOperandEntry(nary, node);
     if entry >= 0 {
-        if entry >= ArrayLength(facts.nary_operands.starts) || entry >= ArrayLength(facts.nary_operands.counts) { return missing; }
-        let start: Int = facts.nary_operands.starts[entry]; let count: Int = facts.nary_operands.counts[entry];
-        if start < 0 || count < 0 || start > ArrayLength(facts.nary_operands.operand_rows) ||
-            count > ArrayLength(facts.nary_operands.operand_rows) - start { return missing; }
+        if entry >= ArrayLength(nary.starts) || entry >= ArrayLength(nary.counts) { return missing; }
+        let start: Int = nary.starts[entry]; let count: Int = nary.counts[entry];
+        if start < 0 || count < 0 || start > ArrayLength(nary.operand_rows) ||
+            count > ArrayLength(nary.operand_rows) - start { return missing; }
         if count > 0 { return DirectMirScalarProgramArgumentView(true, true, start, count, -1, -1); }
     }
-    let left: Int = facts.node_lefts[node]; let right: Int = facts.node_rights[node];
+    let left: Int = lefts[node]; let right: Int = rights[node];
     if left >= node || right >= node { return missing; }
     var count: Int = 0;
     if left >= 0 { count = count + 1; }
@@ -32,8 +40,13 @@ func DirectMirScalarProgramArgumentViewFromNode(ref facts: DirectMirScalarProgra
 
 func DirectMirScalarProgramArgumentViewAt(ref facts: DirectMirScalarProgramExpressionSet,
     view: DirectMirScalarProgramArgumentView, ordinal: Int) -> Int {
+    return DirectMirScalarProgramOperandAt(facts.nary_operands, view, ordinal);
+}
+
+func DirectMirScalarProgramOperandAt(ref nary: DirectMirScalarProgramNaryOperands,
+    view: DirectMirScalarProgramArgumentView, ordinal: Int) -> Int {
     if !view.valid || ordinal < 0 || ordinal >= view.count { return -1; }
-    if view.nary { return facts.nary_operands.operand_rows[view.start + ordinal]; }
+    if view.nary { return nary.operand_rows[view.start + ordinal]; }
     if ordinal == 0 && view.left >= 0 { return view.left; }
     return view.right;
 }

@@ -158,7 +158,14 @@ func DirectMirScalarProgramCellInitialPlan(
     return ArrayLength(nodes) - 1;
 }
 
-// The operand rows, or one row of -1 when a field has no value.
+// A failed projection publishes no operand rows. Preserve the identity
+// of an omitted shared initializer before leaving the declaration.
+struct DirectMirScalarProgramCellOperands {
+    let valid: Bool;
+    let rows: Array<Int>;
+    let missing_default: String;
+}
+
 func DirectMirScalarProgramCellOperandsTaken(
     inout kinds: Array<Int>, inout types: Array<String>,
     inout lefts: Array<Int>, inout rights: Array<Int>,
@@ -169,8 +176,8 @@ func DirectMirScalarProgramCellOperandsTaken(
     ref signatures: SemanticBuiltinSignatureTable,
     ref fact: DirectMirScalarProgramLogicalRecordFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact, type_name: String, arguments: Array<Int>
-) -> Array<Int> {
-    let refused: Array<Int> = [0 - 1];
+) -> DirectMirScalarProgramCellOperands {
+    let refused: DirectMirScalarProgramCellOperands = DirectMirScalarProgramCellOperands(false, [], "");
     var operands: Array<Int> = [];
     let cell: Int = DirectMirIdentityCellRow(fact.identity_cells, type_name);
     if cell < 0 { return refused; }
@@ -194,7 +201,12 @@ func DirectMirScalarProgramCellOperandsTaken(
                 if !DirectMirScalarProgramLogicalRecordClonePlace(kinds, lefts, rights, source) { return refused; }
                 taken_type = Concat("", types[source]);
                 plan = DirectMirScalarProgramExplicitClonePlan(signatures, fact, referenced_enum, taken_type);
-            } else if ArrayLength(arguments) == 0 && fact.identity_cells.field_kinds[field] != NominalFieldKindSharedField() {
+            } else if fact.identity_cells.field_kinds[field] == NominalFieldKindSharedField() {
+                if !plan.valid {
+                    return DirectMirScalarProgramCellOperands(false, [],
+                        "${type_name}.${fact.identity_cells.field_names[field]}");
+                }
+            } else if ArrayLength(arguments) == 0 {
                 var nodes: Array<DirectMirScalarProgramCellInitialNode> = [];
                 let root: Int = DirectMirScalarProgramCellInitialPlan(
                     nodes, fact, referenced_enum, fact.identity_cells.field_types[field], 0);
@@ -209,5 +221,5 @@ func DirectMirScalarProgramCellOperandsTaken(
         ordinal = ordinal + 1;
     }
     if next != ArrayLength(arguments) { return refused; }
-    return operands;
+    return DirectMirScalarProgramCellOperands(true, operands, "");
 }

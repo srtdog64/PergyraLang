@@ -10,6 +10,33 @@
 import "direct_mir_scalar_program_resource_slot_abi_owner.pgy";
 import "direct_mir_scalar_program_resource_slot_expression_owner.pgy";
 
+import "../../machine_layer_runtime_binding_owner.pgy";
+
+struct DirectMirDeviceStartup {
+    let definition: String;
+    let statement: String;
+}
+
+// Bind the admitted device window once before any contact. The definition
+// and invocation always belong to the same machine declaration.
+func DirectMirScalarProgramCDeviceStartup(
+    ref slots: DirectMirScalarProgramResourceSlotAbiFact,
+    ref machine: SelfHostMachineLayerDeclaration
+) -> DirectMirDeviceStartup {
+    var slot: Int = 0;
+    while slot < ArrayLength(slots.type_names) {
+        if IsSome(CompilerRuntimeCallAbiMachineLayerDeviceScalarIndex(slots.type_names[slot])) {
+            if !SelfHostMachineLayerDeclarationReady(machine) {
+                Die("direct MIR C requires the admitted device mapping");
+            }
+            return DirectMirDeviceStartup(CompilerMachineLayerRuntimeBindingBlock(machine),
+                CompilerMachineLayerRuntimeBindingStatement(machine));
+        }
+        slot = slot + 1;
+    }
+    return DirectMirDeviceStartup("", "");
+}
+
 // The container struct of a slot type, "" when the program has no row for it.
 func DirectMirScalarProgramCResourceSlotStorageType(
     ref fact: DirectMirScalarProgramResourceSlotAbiFact, type_name: String

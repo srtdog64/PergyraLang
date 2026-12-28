@@ -1,0 +1,36 @@
+import "owned_expression_temporary_owner.pgy";
+import "../lib/json_fact_table.pgy";
+// A persisted region site is not itself evidence that a CFG edge can
+// retire the storage. Require a unique normalized read by an observer.
+// Walk only this graph. Synthetic copies with longer lifetimes stay put.
+func DirectMirOwnedCallRegionPlacement(
+    ref instruction: JsonObjectFactTable, lane: Int, inout kinds: Array<Int>,
+    ref lefts: Array<Int>, ref rights: Array<Int>, ref nary: DirectMirScalarProgramNaryOperands,
+    start: Int, root: Int
+) -> Void {
+    let log_root: Bool = lane == 0 && JsonObjectFactStringFieldEquals(instruction, "kind", "stmt") &&
+        JsonObjectFactStringFieldEquals(instruction, "arg0", "Log");
+    let end: Int = ArrayLength(kinds);
+    let uses: Array<Int> = DirectMirExpressionColumnUseCounts(kinds, lefts, rights, nary, start, end);
+    if log_root && uses[root - start] == 0 &&
+        kinds[root] == DirectMirScalarProgramExprRegionConcatString() {
+        ArraySet(kinds, root, DirectMirScalarProgramExprCallRegionString());
+    }
+    var parent: Int = start;
+    while parent < end {
+        if DirectMirOwnedStringObserverResultType(kinds[parent]) != "" {
+            let args: DirectMirScalarProgramArgumentView =
+                DirectMirScalarProgramArgumentViewFromColumns(kinds, lefts, rights, nary, parent);
+            var edge: Int = 0;
+            while edge < args.count {
+                let child: Int = DirectMirScalarProgramOperandAt(nary, args, edge);
+                if uses[child - start] == 1 &&
+                    kinds[child] == DirectMirScalarProgramExprRegionConcatString() {
+                    ArraySet(kinds, child, DirectMirScalarProgramExprCallRegionString());
+                }
+                edge = edge + 1;
+            }
+        }
+        parent = parent + 1;
+    }
+}

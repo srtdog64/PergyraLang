@@ -1,0 +1,19 @@
+// prints fallback|z7|ok|ok
+subject C {
+    var t: String;
+    func Put(self, v: String) -> Void { self.t = v; }
+}
+func DefaultText() -> String {
+    Log("fallback");
+    return Concat("z", ToString(7));
+}
+func Main() -> Void {
+    let c: C = C("i");
+    let a: Option<String> = None;
+    let b: Option<String> = Some(Concat("o", "k"));
+    c.Put(a ?? DefaultText());
+    Log(c.t);
+    c.Put(b ?? DefaultText());
+    Log(c.t);
+    Log(UnwrapOption(b));
+}

@@ -48,7 +48,11 @@ func RewriteSemanticHashMapCall(
         while TypeEnvSemanticValueType(env, temporary) != "" || LookupKindType(env, temporary, "f") != "" { temporary = temporary + "_"; }
         var mode: String = "default";
         var c_type: String = AbiLayoutCValueType(signature.parameter_types[index], env);
-        if index == protocol.receiver_argument_index { mode = "ref"; c_type = c_type + " *"; }
+        if index == protocol.receiver_argument_index {
+            // Keep the ABI and read/write qualifier of the receiver address.
+            mode = "ref";
+            c_type = "__auto_type";
+        }
         let argument: String = RewriteSemanticCallArgument(
             graph, view.argument_nodes[index], signature.parameter_types[index], mode, env);
         output = output + c_type + " " + temporary + " = " + argument + "; ";

@@ -189,6 +189,8 @@ CREATE = ["PgyRegion", "__pgy_region", "=", "pgy_region_create", "(", "0", ")", 
 DROP = ["pgy_region_destroy", "(", "&", "__pgy_region", ")", ";"]
 
 def tokens(source):
+    # Call-duration text has an area of its own, opened and freed alike.
+    source = source.replace("__pgy_call_region", "__pgy_region")
     return [x if not x.startswith(('"', "'")) else "<literal>"
             for x in LEX.findall(source)
             if not x.lstrip().startswith(("#", "//", "/*"))]
@@ -339,12 +341,19 @@ ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/region_calls.asan" >/dev/null \
 "$CLANG" -DPGY_LLVM_ENABLED -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" \
     -c "$ROOT_DIR/src/runtime/pgy_runtime_lib.c" -o "$WORK_DIR/runtime.o" ||
     fail "runtime object did not compile"
+verify_mir_projections() {
+    local stem="$1"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
+        -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
+        fail "$stem MIR production failed"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy") \
+        >"$WORK_DIR/$stem.stdout" 2>"$WORK_DIR/$stem.stdout.err" || fail "$stem memory projection failed"
+    # The stdout command adds one line ending to the document.
+    { cat "$WORK_DIR/$stem.mir.json"; printf '\n'; } >"$WORK_DIR/$stem.framed"
+    cmp "$WORK_DIR/$stem.framed" "$WORK_DIR/$stem.stdout" || fail "$stem MIR projection bytes changed"
+}
 for stem in $STEMS; do
-    if [[ "$stem" != region_calls ]]; then
-        (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
-            -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
-            fail "$stem MIR production failed"
-    fi
+    verify_mir_projections "$stem"
     for backend in c llvm; do
         suffix=c; [[ "$backend" == llvm ]] && suffix=ll
         (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
@@ -364,32 +373,16 @@ for stem in $STEMS; do
 done
 "$PYTHON_BIN" "$WORK_DIR/check_region_exits.py" "$WORK_DIR/region_calls.mir.json" \
     "$WORK_DIR/region_calls.direct.c" || fail "direct C region exit structure"
-for stem in region_calls region_try; do
-    grep -Fq 'pgy_region_string_concat(' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C allocated no region site"
-    grep -Fq 'PgyRegion __pgy_region = pgy_region_create(0);' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C opened no routine region"
-    grep -Fq 'call ptr @pgy_region_string_concat_export(ptr %pgy.region' "$WORK_DIR/$stem.direct.ll" || fail "$stem direct LLVM allocated no region site"
-    grep -Fq 'call void @pgy_region_create_export(ptr %pgy.region, i64 0)' "$WORK_DIR/$stem.direct.ll" || fail "$stem direct LLVM opened no runtime region"
-    # Every exit, the `?` early return included, frees the region: no leak.
-    "$CC" -x c -std=c11 -g -fsanitize=address -fno-omit-frame-pointer \
-        -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/$stem.direct.c" -lm \
-        -o "$WORK_DIR/$stem.direct.asan" >/dev/null 2>&1 || fail "$stem direct C did not compile under AddressSanitizer"
-    ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/$stem.direct.asan" >/dev/null \
-        2>"$WORK_DIR/$stem.direct.asan.err" || fail "$stem direct C leaked or failed under LeakSanitizer"
-    "$CLANG" -fsanitize=address -x ir "$WORK_DIR/$stem.direct.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
-        -o "$WORK_DIR/$stem.direct-llvm.asan" >/dev/null 2>&1 || fail "$stem direct LLVM did not link under AddressSanitizer"
-    ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/$stem.direct-llvm.asan" >/dev/null \
-        2>"$WORK_DIR/$stem.direct-llvm.asan.err" || fail "$stem direct LLVM leaked or failed under LeakSanitizer"
-done
 ! grep -Fq 'pgy_region' "$WORK_DIR/heap_escape.direct.c" || fail "direct C put an escaping concatenation in a region"
 ! grep -Eq 'pgy\.region|pgy_region_' "$WORK_DIR/heap_escape.direct.ll" || fail "direct LLVM put an escaping concatenation in a region"
 
-# region_loop: 512 call-duration concatenations in one routine region come
-# from the runtime's 8 KiB blocks on direct C and LLVM, not one malloc each.
+# The payload exceeds 180 blocks without reuse. A fresh area per iteration
+# would keep peak usage low but still fail the allocation count.
 cat >"$WORK_DIR/region_loop.pgy" <<'PGY'
 func Batch(right: String) -> Int {
     var i: Int = 0;
     var total: Int = 0;
-    while i < 512 {
+    while i < 100000 {
         let bytes: Int = StringLength("left_left_" + right);
         total = total + bytes;
         i = i + 1;
@@ -409,28 +402,88 @@ static unsigned long pgy_gate_mallocs;
 void *__wrap_malloc(size_t size) { pgy_gate_mallocs++; return __real_malloc(size); }
 __attribute__((destructor)) static void pgy_gate_report(void) { fprintf(stderr, "mallocs=%lu\n", pgy_gate_mallocs); }
 C
-(cd "$ROOT_DIR" && PGY_NATIVE_PIPELINE=1 "$PGY" "$WORK_REL/region_loop.pgy" --backend=c \
-    -o "$WORK_REL/region_loop.native.exe") >/dev/null 2>&1 || fail "region_loop native build failed"
-"$WORK_DIR/region_loop.native.exe" | tr -d '\r' >"$WORK_DIR/region_loop.native.run"
-(cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/region_loop.pgy" \
-    -o "$WORK_REL/region_loop.mir.json") >/dev/null 2>&1 || fail "region_loop MIR production failed"
+# Both operands have to coexist, and the retained value must survive all
+# loop exits. Check the result independently of the compiler under test.
+cat >"$WORK_DIR/region_edges.pgy" <<'PGY'
+func Probe(ref token: String, count: Int) -> Int {
+    let held: String = "kept:" + token;
+    var i: Int = 0;
+    var total: Int = 0;
+    while i < count {
+        i = i + 1;
+        let size: Int = StringLength("tag:" + held);
+        if i == 2 { continue; }
+        if i == 99999 { break; }
+        total = total + size;
+        let got: Int = StringIndexOf("ab" + token + "!", "b" + token);
+        total = total + got;
+    }
+    Log(held);
+    return total;
+}
+func Main() -> Void {
+    Log(Probe("x", 0));
+    Log(Probe("x", 100000));
+}
+PGY
+printf 'kept:x\n0\nkept:x\n1099967\n' >"$WORK_DIR/region_edges.expected"
+printf '1400000\n' >"$WORK_DIR/region_loop.expected"
+check_allocations() {
+    local stem="$1" route="$2" backend="$3" mallocs
+    local prefix="$WORK_DIR/$stem.$route.$backend"
+    if [[ "$backend" == c ]]; then
+        "$CC" -x c -std=c11 -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/$stem.$route.c" \
+            "$WORK_DIR/count_malloc.c" -Wl,--wrap=malloc -lm -o "$prefix.exe" >"$prefix.compile" 2>&1 ||
+            fail "$stem $route C did not compile"
+    else
+        "$CLANG" -x ir "$WORK_DIR/$stem.$route.ll" -x none "$WORK_DIR/runtime.o" "$WORK_DIR/count_malloc.c" \
+            -Wl,--wrap=malloc -pthread -lm -o "$prefix.exe" >"$prefix.compile" 2>&1 ||
+            fail "$stem $route LLVM did not link"
+    fi
+    "$prefix.exe" 2>"$prefix.err" | tr -d '\r' >"$prefix.run"
+    cmp "$prefix.run" "$WORK_DIR/$stem.expected" || fail "$stem $route $backend changed output"
+    mallocs="$(sed -n 's/^mallocs=//p' "$prefix.err")"
+    [[ "$mallocs" =~ ^[0-9]+$ && "$mallocs" -le 8 ]] ||
+        fail "$stem $route $backend made ${mallocs:-no} mallocs"
+}
 for backend in c llvm; do
     suffix=c; [[ "$backend" == llvm ]] && suffix=ll
-    (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/region_loop.mir.json" \
-        -o "$WORK_REL/region_loop.direct.$suffix") >/dev/null 2>&1 || fail "region_loop direct $backend failed"
-    if [[ "$backend" == c ]]; then
-        "$CC" -x c -std=c11 -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/region_loop.direct.c" \
-            "$WORK_DIR/count_malloc.c" -Wl,--wrap=malloc -lm -o "$WORK_DIR/region_loop.$backend.exe" >/dev/null 2>&1 ||
-            fail "region_loop direct C did not compile"
-    else
-        "$CLANG" -x ir "$WORK_DIR/region_loop.direct.ll" -x none "$WORK_DIR/runtime.o" "$WORK_DIR/count_malloc.c" \
-            -Wl,--wrap=malloc -pthread -lm -o "$WORK_DIR/region_loop.$backend.exe" >/dev/null 2>&1 ||
-            fail "region_loop direct LLVM did not link"
-    fi
-    "$WORK_DIR/region_loop.$backend.exe" 2>"$WORK_DIR/region_loop.$backend.err" | tr -d '\r' >"$WORK_DIR/region_loop.$backend.run"
-    cmp -s "$WORK_DIR/region_loop.$backend.run" "$WORK_DIR/region_loop.native.run" || fail "region_loop direct $backend runs unlike native"
-    mallocs="$(sed -n 's/^mallocs=//p' "$WORK_DIR/region_loop.$backend.err")"
-    [[ -n "$mallocs" && "$mallocs" -le 8 ]] || fail "region_loop direct $backend made ${mallocs:-no} mallocs for 512 region concatenations"
+    for stem in region_edges region_loop; do
+        (cd "$ROOT_DIR" && "$PGY" --native-pipeline "--emit-$backend" "$WORK_REL/$stem.pgy" \
+            -o "$WORK_REL/$stem.native.$suffix") >"$WORK_DIR/$stem.native.$backend.log" 2>&1 ||
+            fail "$stem native $backend failed"
+        check_allocations "$stem" native "$backend"
+    done
+done
+(cd "$ROOT_DIR" && "$DRIVER" "$WORK_REL/region_loop.pgy" --emit-c-verified) \
+    >"$WORK_DIR/region_loop.source.c" 2>"$WORK_DIR/region_loop.source.log" || fail "region_loop source C failed"
+check_allocations region_loop source c
+for stem in region_edges region_loop; do
+    verify_mir_projections "$stem"
+    for backend in c llvm; do
+        suffix=c; [[ "$backend" == llvm ]] && suffix=ll
+        (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
+            -o "$WORK_REL/$stem.direct.$suffix") >"$WORK_DIR/$stem.direct.$backend.log" 2>&1 ||
+            fail "$stem direct $backend failed"
+        check_allocations "$stem" direct "$backend"
+    done
+done
+
+for stem in region_calls region_try region_edges; do
+    grep -Fq 'pgy_region_string_concat(' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C allocated no region site"
+    grep -Fq 'PgyRegion __pgy_call_region = pgy_region_create(0);' "$WORK_DIR/$stem.direct.c" || fail "$stem direct C opened no routine region"
+    grep -Fq 'call ptr @pgy_region_string_concat_export(ptr %pgy.call.region' "$WORK_DIR/$stem.direct.ll" || fail "$stem direct LLVM allocated no region site"
+    grep -Fq 'call void @pgy_region_create_export(ptr %pgy.call.region, i64 0)' "$WORK_DIR/$stem.direct.ll" || fail "$stem direct LLVM opened no runtime region"
+    # Every exit, the `?` early return included, frees the region: no leak.
+    "$CC" -x c -std=c11 -g -fsanitize=address -fno-omit-frame-pointer \
+        -I"$ROOT_DIR/src" -I"$ROOT_DIR/src/runtime" -pthread "$WORK_DIR/$stem.direct.c" -lm \
+        -o "$WORK_DIR/$stem.direct.asan" >/dev/null 2>&1 || fail "$stem direct C did not compile under AddressSanitizer"
+    ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/$stem.direct.asan" >/dev/null \
+        2>"$WORK_DIR/$stem.direct.asan.err" || fail "$stem direct C leaked or failed under LeakSanitizer"
+    "$CLANG" -fsanitize=address -x ir "$WORK_DIR/$stem.direct.ll" -x none "$WORK_DIR/runtime.o" -pthread -lm \
+        -o "$WORK_DIR/$stem.direct-llvm.asan" >/dev/null 2>&1 || fail "$stem direct LLVM did not link under AddressSanitizer"
+    ASAN_OPTIONS=detect_leaks=1 "$WORK_DIR/$stem.direct-llvm.asan" >/dev/null \
+        2>"$WORK_DIR/$stem.direct-llvm.asan.err" || fail "$stem direct LLVM leaked or failed under LeakSanitizer"
 done
 
 # Forged sites: a leaf listed as a site, a malformed list, an index past the graph.
@@ -468,4 +521,4 @@ for how in leaf malformed window; do
             fail "direct $backend refused the forged region site ($how) for another reason"
     done
 done
-echo "[$LABEL] 7 call-duration concatenations in 2 function regions on source C, and on direct C and LLVM from the MIR sites, freed on every exit (the \`?\` return too) and leak-free; 512 region concatenations take at most 8 mallocs on direct C and LLVM; escaping concatenations stay on the heap; 3 forged sites refused"
+echo "[$LABEL] 7 call-duration concatenations in 2 function regions on source C, and on direct C and LLVM from the MIR sites, freed on every exit (the \`?\` return too) and leak-free; 100000 iterations take at most 8 mallocs on native C/LLVM, source C and direct C/LLVM; escaping concatenations stay on the heap; 3 forged sites refused"

@@ -27,13 +27,14 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
     let element_type: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(
         plan.program.logical_record, projected.element_type);
     let child: Int = lifetime.displaced[op];
+    let written: String = DirectMirOwnedRecordSlotWritten(plan, lifetime, op, true);
     if child >= 0 {
         let prefix: String = "%pgy.record.replace.${op}";
         let address: String = DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(projected.record_row);
         return "  ${prefix}.array = load ${projected.llvm_type_name}, ptr ${storage}\n" +
             "  ${prefix}.slot = call ptr ${address}(${projected.llvm_type_name} ${prefix}.array, i64 ${index})\n" +
             DirectMirOwnedLocalLlvmRelease(plan, lifetime.release, child, prefix + ".slot", prefix, "") +
-            "  store ${element_type} ${value}, ptr ${prefix}.slot\n";
+            "  store ${element_type} ${value}, ptr ${prefix}.slot\n" + written;
     }
     var operation: String = "push.";
     if index != "" { operation = "set."; }
@@ -46,5 +47,5 @@ func DirectMirScalarProgramLlvmLogicalRecordArrayMutation(
         output = Concat(output, Concat("i64 ", Concat(index, ", ")));
     }
     output = Concat(output, Concat(element_type, " "));
-    return Concat(output, Concat(value, ")\n"));
+    return Concat(output, Concat(value, ")\n")) + written;
 }

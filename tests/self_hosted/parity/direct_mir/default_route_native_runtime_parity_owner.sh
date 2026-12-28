@@ -344,6 +344,21 @@ check() {
     echo "[$LABEL] ok $source (refused legs: $refusals)"
 }
 
+# Extending the storage demand must preserve existing C execution when
+# the program needs an ABI the general route does not yet implement.
+c_storage=(
+    tests/cases/backend_compare/inline_ctor_for_range/main.pgy
+    tests/cases/backend_compare/subject_inout_action_receiver/main.pgy
+    tests/self_hosted/parity/fixture/rowed_wrapper/inout_option_text.pgy
+    "$CASES/defer_own_handoff_cleanup_reads_valid.pgy"
+    "$CASES/struct_clone_subject_copied_valid.pgy"
+)
+for source in "${c_storage[@]}"; do
+    native="$(run_leg "$source" native-llvm zero --native-pipeline --backend=llvm)"
+    got="$(run_leg "$source" default-c zero --backend=c)"
+    [[ "$native" != refused && "$got" == "$native" ]] || fail "default C lost storage parity for $source"
+done
+echo "[$LABEL] ${#c_storage[@]} storage boundaries match native on default C"
 for source in "${ZERO_EXIT[@]}"; do check "$source" zero; done
 [[ "$(run_leg "$WORK_REL/wrong_default.pgy" default-c zero --backend=c)" == refused ]] ||
     fail "unsupported shared initializer became a zero field"

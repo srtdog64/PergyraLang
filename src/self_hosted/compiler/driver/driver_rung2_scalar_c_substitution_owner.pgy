@@ -67,8 +67,11 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
     if route_required { return DriverRung2ScalarCSubstitutionEmitClaimed(admitted,target); }
     let declared: Bool = JsonArrayObjectFactCount(admitted.document.declarations) != 0;
     let current_formal: Bool = IsSome(admitted.current_returned_formal);
-    var local_storage: Bool = current_formal &&
-        DirectMirScalarStorageDeclarationsReady(admitted.domain_runtime_admission.declarations);
+    var storage: Int = -1;
+    if current_formal {
+        storage = DirectMirScalarStorageDeclarationDemand(admitted.domain_runtime_admission.declarations);
+    }
+    var local_storage: Bool = storage >= 0;
     if declared && !local_storage { return DriverRung2LegacyMirCDeclaredDeclined(observe_pressure, current_formal); }
     var identity_required: Bool = false; var ownership_required: Bool = false;
     var storage_required: Bool = false;
@@ -80,7 +83,7 @@ func DriverRung2ScalarCSubstitutionIfClaimed(
         let signature: DirectMirRoutineSignatureFact = DirectMirRoutineSignatureFactAt(
             admitted.routines, row, MirProgramRoutineIndexBlockInstructionCountAt(admitted.routines, row, 0));
         if local_storage {
-            let demand: Int = DirectMirScalarLocalStorageDemand(admitted, signature, index);
+            let demand: Int = DirectMirScalarLocalStorageDemand(admitted, signature, index, storage > 0);
             if demand < 0 { local_storage = false; }
             if demand > 0 { storage_required = true; }
         }

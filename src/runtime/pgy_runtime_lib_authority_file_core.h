@@ -264,6 +264,12 @@ pgy_region_create_export(PgyRegion *region, size_t block_size)
 }
 
 void
+pgy_region_reset_export(PgyRegion *region)
+{
+    pgy_region_reset(region);
+}
+
+void
 pgy_region_destroy_export(PgyRegion *region)
 {
     pgy_region_destroy(region);

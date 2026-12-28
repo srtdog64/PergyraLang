@@ -41,6 +41,8 @@ import "owned_stale_storage_access_owner.pgy";
 import "owned_moved_field_exit_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+
 struct DirectMirOwnedLocalLifetimeFact {
     // Empty when every owned local has a proof; otherwise why one has none.
     let refusal: String;
@@ -50,11 +52,13 @@ struct DirectMirOwnedLocalLifetimeFact {
     let transferred: Array<Bool>;
     let local_recipes: Array<Int>;
     let return_clones: Array<Bool>;
+    let text_copyouts: Array<Bool>;
     let payload_parameter_consuming: Array<Bool>;
     let payload_parameter_recipes: Array<Int>;
     let formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement>;
     // Per operation: the old storage it retires, or -1 when it cannot.
     let displaced: Array<Int>;
+    let record_loans: DirectMirOwnedRecordArrayLoans;
     let members: DirectMirOwnedMemberReplacements;
     let array_exits: DirectMirLocalArrayExitPlan;
     let release: DirectMirOwnedStorageReleasePlan;
@@ -62,6 +66,7 @@ struct DirectMirOwnedLocalLifetimeFact {
     let exit_kept: Array<Int>;
     // Values an expression makes and its own reader releases.
     let operand_retirements: Array<DirectMirOwnedOperandRetirement>;
+    let regions: Array<DirectMirScalarCfgRegions>;
 }
 func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
 ) -> DirectMirOwnedLocalLifetimeFact {
@@ -71,8 +76,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     // callee's result is known to be new storage.
     var call_rebind_locals: Array<Int> = []; var call_rebind_calls: Array<Int> = [];
     var storage_rebind_locals: Array<Int> = []; var storage_rebind_operations: Array<Int> = [];
-    var blocked: Array<Bool> = [];
-    var modes: Array<Int> = [];
+    var blocked: Array<Bool> = []; var modes: Array<Int> = [];
     var local_recipes: Array<Int> = [];
     var transferred: Array<Bool> = [];
     var release: DirectMirOwnedStorageReleasePlan = DirectMirOwnedStorageReleasePlanEmpty();
@@ -82,8 +86,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         ArrayPush(fresh_rebinds, -1); ArrayPush(transferred, false);
         local_row = local_row + 1;
     }
-    var graph_observations: Array<Bool> = [];
-    var loan_arrays: Array<Int> = [];
+    var graph_observations: Array<Bool> = []; var loan_arrays: Array<Int> = [];
     var graph_returns: Array<Bool> = [];
     var graph_definitions: Array<Int> = [];
     var return_clones: Array<Bool> = []; var lent_formals: Array<Int> = [];
@@ -95,7 +98,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     }
     DirectMirReadonlyStringReturnsCopy(plan, return_clones);
     var preserving: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, false, true, true);
-    if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving, lent_formals) {
+    var text_copyouts: Array<Bool> = [];
+    if !DirectMirIdentityCellCloneLoanClosureReady(plan, return_clones, preserving, lent_formals, text_copyouts) {
         Die("direct MIR cell Clone backing has an unproved use outside its frame");
     }
     let text_storage: HashMap<String, Int> = DirectMirArrayStoragePreservingParameters(plan, true, false, true);
@@ -177,7 +181,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             loan_arrays[graph] = plan.operation_left_locals[operation];
         }
         // An owned push that copies its value ends the value's loan there.
-        if graph >= 0 && (sibling_borrow || operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement() ||
+        if graph >= 0 && (sibling_borrow || DirectMirIdentityCellCopiesStore(plan, operation) ||
+                operation_kind == DirectMirScalarCfgOpExpressionLog() || operation_kind == DirectMirScalarCfgOpExpressionStatement() ||
                 DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation)) {
             graph_observations[graph] = true;
         }
@@ -228,11 +233,16 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     // only while their result can retain storage; scalar observations end it.
     var origins: Array<Int> = [];
     var loan_holders: Array<Int> = []; var loan_lenders: Array<Int> = [];
+    let handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArgumentsOf(plan);
+    var selected_origins: Array<Int> = [];
     graph = 0;
     while graph < ArrayLength(plan.program.expressions.graph_roots) {
         var return_carrier: Bool = graph_returns[graph];
         let target: Int = graph_definitions[graph];
         if target >= 0 && transferred[target] { return_carrier = true; }
+        let selected: Int = DirectMirOwnedSelectedTextOrigin(plan, definitions, handed.places, target,
+            graph, plan.program.expressions.graph_roots[graph]);
+        ArrayPush(selected_origins, selected);
         var node: Int = plan.program.expressions.graph_starts[graph];
         let end: Int = node + plan.program.expressions.graph_counts[graph];
         while node < end {
@@ -244,6 +254,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             let args: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(plan.program.expressions, node);
             if !args.valid { Die("owned local lifetime operand identity is invalid"); }
             let aggregate_carrier: Bool = kind == DirectMirScalarProgramExprLogicalRecordConstructor() && (return_carrier || target >= 0);
+            // An Option built over a named String borrows it until the
+            // last read of the Option. Propagate any escape back to the
+            // original owner instead of granting the payload a second drop.
+            let option_loan: Bool = kind == DirectMirScalarProgramExprPayloadEnumConstructor() &&
+                target >= 0 && definitions[target] >= 0 && !return_carrier &&
+                node == plan.program.expressions.graph_roots[graph] &&
+                plan.local_types[target] == CompilerAbiLayoutOptionStringTypeName() && args.count == 1;
             var result_alias: Int = -1;
             if kind == DirectMirScalarProgramExprDirectCall() {
                 let callee: Int = plan.program.expressions.node_callable_rows[node];
@@ -266,7 +283,9 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         DirectMirOwnedRebindUseKeeps(plan, source, node, child, arg == 0, call_carriage) {
                         blocked[source] = true;
                     }
-                    if return_carrier && (aggregate_carrier || (alias_carrier && arg == result_alias)) {
+                    if option_loan {
+                        ArrayPush(loan_holders, target); ArrayPush(loan_lenders, source);
+                    } else if return_carrier && (aggregate_carrier || (alias_carrier && arg == result_alias)) {
                         transferred[origins[child]] = true;
                     } else if call_carriage == "owner-handle" &&
                         !(alias_carrier && arg == result_alias && target == source) {
@@ -298,6 +317,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         if DirectMirOwnedLocalStorageMode(plan, plan.program.expressions.node_types[node], 0) > 0 {
                             origin = origins[child];
                         }
+                    } else if option_loan {
+                        ArrayPush(loan_holders, target); ArrayPush(loan_lenders, source);
                     } else if return_carrier && (aggregate_carrier || (alias_carrier && child == alias_child)) {
                         transferred[origins[child]] = true;
                     } else if aggregate_carrier || (alias_carrier && child == alias_child) {
@@ -313,6 +334,11 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                         DirectMirScalarProgramArrayTransformNodeReady(plan.program.expressions, node) {
                         // A discarded transform observes the existing descriptor;
                         // retaining it requires a separate transfer proof.
+                    } else if edge == 0 && selected == source && node == plan.program.expressions.graph_roots[graph] {
+                        ArrayPush(loan_holders, target); ArrayPush(loan_lenders, source);
+                    } else if (edge == 0 || kind == DirectMirScalarProgramExprTaggedVariantPayloadOr()) &&
+                        DirectMirOwnedOptionTextObservation(plan, graph, node, graph_observations[graph]) {
+                        // Neither the payload nor a named fallback changes owners.
                     } else if !DirectMirOwnedLocalBorrowingNode(kind) && call_carriage == "" && !(edge == 1 && kind == DirectMirScalarProgramExprRuntimeValueCall() &&
                         CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) {
                         // Any other use may keep the value. A builder append, excluded
@@ -346,7 +372,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     let taking: DirectMirOwnedPayloadEnumTaking = DirectMirOwnedPayloadEnumTakingFromPlan(plan, holders, lent_formals);
     DirectMirOwnedPayloadEnumBorrowsWithhold(plan, holders, returned_strings, result_parameter_ordinals, taking, release);
     let results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesWithheld(
-        plan, definitions, held_outside, result_parameter_ordinals, moved_formals, return_clones, release);
+        plan, definitions, held_outside, result_parameter_ordinals, moved_formals, handed, text_copyouts, return_clones, release);
     let fresh_returns: Array<Bool> = results.fresh;
     let result_recipes: Array<Int> = results.recipes;
     DirectMirOwnedRebindsSettle(plan, call_rebind_locals, call_rebind_calls,
@@ -364,7 +390,7 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
     DirectMirOwnedLocalAggregateHandoffs(plan, graph_definitions, definitions, blocked, result_recipes,
         result_parameter_ordinals, moved_formals, stale, holders, lent_beside_inout, preserving,
         owned_rebinds, shared_parts, transferred, local_recipes, release);
-    DirectMirOwnedElementLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
+    DirectMirOwnedLocalLoansSettle(plan, loan_holders, loan_lenders, definitions, blocked, transferred);
     local_row = 0;
     while local_row < ArrayLength(modes) {
         operation = definitions[local_row];
@@ -377,8 +403,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
             graph = plan.program.operation_expression_rows[operation];
             if graph >= 0 && plan.local_types[local_row] != CompilerAbiLayoutArrayStringTypeName() {
                 var recipe: Int = local_recipes[local_row];
-                if recipe < 0 {
-                    recipe = DirectMirOwnedLocalDefinitionRecipe(plan, routine, local_row, operation, graph,
+                if recipe < 0 && selected_origins[graph] < 0 {
+                    recipe = DirectMirOwnedLocalDefinitionRecipe(plan, routine, local_row, operation, graph, selected_origins[graph] == -2,
                         definitions, blocked, result_recipes, result_parameter_ordinals, moved_formals, holders, release);
                 }
                 recipe = DirectMirOwnedWithheldRecipe(release, recipe, local_row);
@@ -431,12 +457,13 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
         plan, holders, fresh_cuts, members.operations, stale, contextual_exits,
         modes, local_recipes, transferred);
     let array_exits: DirectMirLocalArrayExitPlan = DirectMirOwnedMovedFieldExitsAdd(plan, moved_fields, moved_exits, modes, held_exits);
+    DirectMirOwnedCellCopyoutReceivers(plan, definitions, handed, text_copyouts, transferred, modes, local_recipes, release);
     let displaced: Array<Int> = DirectMirOwnedDisplacedRecipes(plan, modes, local_recipes,
         replaced, results.returned_replacements, returning_rebinds, loans.overwrites, release);
     let operand_retirements: Array<DirectMirOwnedOperandRetirement> = DirectMirOwnedOperandRetirementsFromPlan(
         plan, definitions, blocked, result_recipes, result_parameter_ordinals, moved_formals, preserving, release);
     return DirectMirOwnedLocalLifetimeFact(payload_enum_parameters.refusal, plan.digest, modes, fresh_returns,
-        transferred, local_recipes, return_clones, payload_enum_parameters.consuming,
-        payload_enum_parameters.recipes, formal_exit_retirements, displaced,
-        members, array_exits, release, exit_kept, operand_retirements);
+        transferred, local_recipes, return_clones, text_copyouts, payload_enum_parameters.consuming,
+        payload_enum_parameters.recipes, formal_exit_retirements, displaced, loans,
+        members, array_exits, release, exit_kept, operand_retirements, DirectMirScalarCfgPlanRegions(plan));
 }

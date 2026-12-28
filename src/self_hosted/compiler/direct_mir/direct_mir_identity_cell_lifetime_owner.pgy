@@ -11,6 +11,35 @@ import "direct_mir_identity_cell_store_readiness_owner.pgy";
 import "direct_mir_expression_graph_routine_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 
+import "scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
+import "scalar_program/direct_mir_scalar_program_array_mutation_readiness_owner.pgy";
+
+// Only a fresh, unshared descriptor can be installed into a frame cell.
+// A member read may observe that descriptor or clone it, never export it.
+func DirectMirIdentityCellBufferUse(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int
+) -> Bool {
+    var ordinal: Int = -1;
+    let consumer: Int = DirectMirExpressionSingleConsumer(expressions, graph, node, ordinal);
+    if consumer < 0 { return false; }
+    let kind: Int = expressions.node_kinds[consumer];
+    return ordinal == 0 && (kind == DirectMirScalarProgramExprArrayStringLength() ||
+        kind == DirectMirScalarProgramExprArrayIntIndex() || kind == DirectMirScalarProgramExprArrayBoolIndex() ||
+        kind == DirectMirScalarProgramExprArrayClone());
+}
+
+func DirectMirIdentityCellBufferTransfer(
+    ref expressions: DirectMirScalarProgramExpressionSet, graph: Int, node: Int, constructor: Int
+) -> Bool {
+    let kind: Int = expressions.node_kinds[node];
+    var ordinal: Int = -1;
+    return (kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() ||
+        kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
+        kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() || kind == DirectMirScalarProgramExprArrayClone()) &&
+        DirectMirExpressionSingleConsumer(expressions, graph, node, ordinal) == constructor;
+}
+
 // A join keeps the cell the binding already names: a cell is never bound to
 // a second name, so every incoming version is the same address.
 func DirectMirIdentityCellPhiReady(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> Bool {
@@ -76,6 +105,9 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
         let kind: Int = plan.program.expressions.node_kinds[node];
         let result_cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells,
             plan.program.expressions.node_types[node]);
+        if kind == DirectMirScalarProgramExprIdentityCellMember() &&
+            DirectMirIdentityCellBufferType(plan.program.expressions.node_types[node]) &&
+            !DirectMirIdentityCellBufferUse(plan.program.expressions, graph, node) { return false; }
         var nested_identity_borrow: Bool = false;
         if kind == DirectMirScalarProgramExprIdentityCellMember() && result_cell >= 0 {
             let source: Int = plan.program.expressions.node_lefts[node];
@@ -99,6 +131,8 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
             if source < 0 || source >= node { return false; }
             let type_name: String = plan.program.expressions.node_types[source];
             let source_cell: Int = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, type_name);
+            if kind == DirectMirScalarProgramExprIdentityCellConstructor() && DirectMirIdentityCellBufferType(type_name) &&
+                !DirectMirIdentityCellBufferTransfer(plan.program.expressions, graph, source, node) { return false; }
             if source_cell >= 0 {
                 if contained[source] != 0 { return false; }
                 if kind == DirectMirScalarProgramExprIdentityCellMember() {
@@ -137,6 +171,12 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
             if plan.operation_kinds[operation] == DirectMirScalarCfgOpIdentityCellStore() {
                 let owner_routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
                 if !DirectMirIdentityCellStoreReady(plan, operation, owner_routine) { return false; }
+                operation = operation + 1;
+                continue;
+            }
+            if DirectMirScalarProgramLocalArrayMutationKind(plan.operation_kinds[operation]) {
+                let owner: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
+                if !DirectMirScalarProgramArrayMutationOperationReady(plan, operation, owner) { return false; }
                 operation = operation + 1;
                 continue;
             }

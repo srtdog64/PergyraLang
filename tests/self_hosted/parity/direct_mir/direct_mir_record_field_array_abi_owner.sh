@@ -224,10 +224,56 @@ sed -e 's/\[4, 5\], true/[4, 5], value == 17/' \
     ArraySet(items, 0, Item("later" + ToString(value), [8, 9], false));\
     return answer;
 ' "$WORK_DIR/local_record_returned.pgy" > "$WORK_DIR/local_record_retained.pgy"
-for name in local_record_interleaved local_record_retained; do
+
+# A borrowed slot survives when another slot is replaced or its own
+# store is skipped. Exercise both outcomes with the same callee body.
+sed 's/ArraySet(items, 1,/ArraySet(items, 0,/' "$WORK_DIR/local_record_borrowed.pgy" \
+    > "$WORK_DIR/local_record_other_slot.pgy"
+sed '/^    ArraySet(items, 1,/s/^    \(.*\)$/    if values[0] == 3 { \1 }/' \
+    "$WORK_DIR/local_record_borrowed.pgy" > "$WORK_DIR/local_record_skipped.pgy"
+sed 's/\[11, 12\]/[3, 12]/' "$WORK_DIR/local_record_skipped.pgy" > "$WORK_DIR/local_record_taken.pgy"
+
+# Keep reading the old field after the store, and both names of the
+# donor after a whole-binding assignment. Each allocation has one owner.
+cat > "$WORK_DIR/local_array_holder.pgy" <<'PGY'
+struct Pack {
+    rows: Array<Int>;
+}
+func Main() -> Int {
+    var pack: Pack = Pack([4, 5]);
+    let held: Array<Int> = pack.rows;
+    pack.rows = [8, 9];
+    Log(held[0]);
+    Log(pack.rows[0]);
+    return 0;
+}
+PGY
+cat > "$WORK_DIR/local_array_donor.pgy" <<'PGY'
+func Main() -> Int {
+    var rows: Array<Int> = [4, 5];
+    let next: Array<Int> = [6, 7];
+    rows = next;
+    Log(next[0]);
+    Log(rows[0]);
+    return 0;
+}
+PGY
+for name in local_record_interleaved local_record_retained local_record_other_slot \
+        local_record_skipped local_record_taken local_array_holder local_array_donor; do
     produce_mir "$name" "$WORK_REL/$name.pgy"
     native_run "$name" "$WORK_REL/$name.pgy"
     for backend in c llvm; do project_and_run "$name" "$backend" 1; done
+done
+
+# A source request must reach the same artifact that passed the leak
+# check. A legacy reconstruction can have identical output and still leak.
+for name in local_record_other_slot local_record_skipped local_record_taken local_array_holder local_array_donor; do
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-c-artifact-verified "$WORK_REL/$name.pgy" "$WORK_REL/$name.source.c")
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-source-llvm-ir-verified "$WORK_REL/$name.pgy" -o "$WORK_REL/$name.source.llvm")
+    for backend in c llvm; do
+        cmp "$WORK_DIR/$name.$backend" "$WORK_DIR/$name.source.$backend" ||
+            fail "$name: $backend source projection lost its verified lifetime plan"
+    done
 done
 
 name=direct_mir_owned_record_array_clone

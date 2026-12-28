@@ -4,11 +4,19 @@ import "direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
 
 // The member path of a copied leaf below its variant.
 func DirectMirScalarProgramCTaggedCopyPath(ref plan: DirectMirScalarProgramTaggedCopyPlan, leaf: Int) -> String {
+    return DirectMirScalarProgramCCopyPath(plan, leaf, true);
+}
+
+func DirectMirScalarProgramCRecordCopyPath(ref plan: DirectMirScalarProgramTaggedCopyPlan, leaf: Int) -> String {
+    return DirectMirScalarProgramCCopyPath(plan, leaf, false);
+}
+
+func DirectMirScalarProgramCCopyPath(ref plan: DirectMirScalarProgramTaggedCopyPlan, leaf: Int, tagged: Bool) -> String {
     var index: Int = plan.leaves[leaf];
     var path: String = "";
     while index >= 0 {
         var prefix: String = ".field_";
-        if plan.segment_parents[index] < 0 { prefix = "._"; }
+        if tagged && plan.segment_parents[index] < 0 { prefix = "._"; }
         path = prefix + ToString(plan.segment_ordinals[index]) + path;
         index = plan.segment_parents[index];
     }

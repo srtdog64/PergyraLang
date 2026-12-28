@@ -1,7 +1,46 @@
 // Each stored snapshot has its own region. Allocation precedes retirement so
 // the replacement may read from the old value, including during writeback.
 import "direct_mir_identity_cell_projection_owner.pgy";
+import "direct_mir_array_storage_layout_contract_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+
+// The zone generation counter stays immediately after the user fields.
+func DirectMirIdentityCellBackingIndex(ref cells: DirectMirIdentityCellFacts, row: Int) -> Int {
+    if cells.nominal_kinds[row] == "zone" { return cells.field_counts[row] + 1; }
+    return cells.field_counts[row];
+}
+
+func DirectMirIdentityCellRecordSnapshot(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, record: Int, llvm: Bool
+) -> String {
+    let copy: DirectMirScalarProgramTaggedCopyPlan = DirectMirScalarProgramValueCopyLayout(records, enums, -1, record);
+    if !copy.valid || ArrayLength(copy.leaves) == 0 { Die("cell record snapshot lacks a layout"); }
+    let name: String = records.names[record];
+    let symbol: String = "pgy_snapshot_record_" + ToString(record);
+    let t: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(records, name);
+    let ct: String = DirectMirScalarProgramCLogicalRecordTypeName(records, name);
+    var output: String = "static inline ${ct} ${symbol}(${ct} input, PgyRegion *region) {\n";
+    if llvm { output = "define internal ${t} @${symbol}(${t} %input, ptr %region) {\nentry:\n"; }
+    var value: String = "%input";
+    var leaf: Int = 0;
+    while leaf < ArrayLength(copy.leaves) {
+        if copy.leaf_rows[leaf] >= 0 { Die("cell record snapshot lacks a plain text path"); }
+        if llvm {
+            let path: String = DirectMirScalarProgramLlvmTaggedCopyPath(copy, leaf, "");
+            output = output + "  %leaf.${leaf} = extractvalue ${t} %input${path}\n" +
+                DirectMirIdentityCellSnapshotLlvm(records, enums, "String", "%leaf.${leaf}", "%region", "%copy.${leaf}") +
+                "  %part.${leaf} = insertvalue ${t} ${value}, ptr %copy.${leaf}${path}\n";
+            value = "%part.${leaf}";
+        } else {
+            let field: String = "input" + DirectMirScalarProgramCRecordCopyPath(copy, leaf);
+            output = output + "    " + field + " = " + DirectMirIdentityCellSnapshotC(records, enums, "String", field, "region") + ";\n";
+        }
+        leaf = leaf + 1;
+    }
+    if llvm { return output + "  ret ${t} ${value}\n}\n"; }
+    return output + "    return input;\n}\n";
+}
 
 func DirectMirIdentityCellCReplaceField(
     ref records: DirectMirScalarProgramLogicalRecordFact,
@@ -11,7 +50,7 @@ func DirectMirIdentityCellCReplaceField(
     let type_name: String = records.identity_cells.field_types[records.identity_cells.field_starts[cell] + field];
     let field_type: String = DirectMirIdentityCellCFieldType(records, enums, type_name);
     let symbol: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
-    let copied: String = DirectMirIdentityCellSnapshotC(enums, type_name, "input", "&next");
+    let copied: String = DirectMirIdentityCellSnapshotC(records, enums, type_name, "input", "&next");
     var retire: String = "    (void)retire_input;\n";
     if type_name == CompilerAbiLayoutStringTypeName() {
         retire = "    if (retire_input) " + DirectMirScalarProgramCTextRelease("input") + ";\n";
@@ -36,7 +75,7 @@ func DirectMirIdentityCellLlvmReplaceField(
     let layout: CompilerRuntimeValueRepresentation = DirectMirScalarCfgRegionLayout();
     let region: String = layout.llvm_type;
     let alignment: Int = layout.align;
-    let fields: Int = records.identity_cells.field_counts[cell];
+    let backing: Int = DirectMirIdentityCellBackingIndex(records.identity_cells, cell);
     let create: String = DirectMirScalarCfgRegionRuntimeCall("create", "region_ptr_size_to_void");
     let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
     var retire: String = "";
@@ -47,9 +86,9 @@ func DirectMirIdentityCellLlvmReplaceField(
     return "define internal void @${symbol}(ptr %cell, ${field_type} %input, i1 %retire_input) {\nentry:\n" +
         "  %next = alloca ${region}, align ${alignment}\n" +
         "  call void @${create}(ptr %next, i64 64)\n" +
-        DirectMirIdentityCellSnapshotLlvm(enums, type_name, "%input", "%next", "%copied") +
+        DirectMirIdentityCellSnapshotLlvm(records, enums, type_name, "%input", "%next", "%copied") +
         retire +
-        "  %backing = getelementptr ${storage_type}, ptr %cell, i32 0, i32 ${fields}, i32 ${field}\n" +
+        "  %backing = getelementptr ${storage_type}, ptr %cell, i32 0, i32 ${backing}, i32 ${field}\n" +
         "  call void @${destroy}(ptr %backing)\n" +
         "  %owner = load ${region}, ptr %next, align ${alignment}\n" +
         "  store ${region} %owner, ptr %backing, align ${alignment}\n" +
@@ -57,29 +96,71 @@ func DirectMirIdentityCellLlvmReplaceField(
         "  store ${field_type} %copied, ptr %field\n  ret void\n}\n";
 }
 
+// The constructor argument is evaluated before the old buffer is retired.
+// At exit the descriptor points at the last buffer, including after growth.
+func DirectMirIdentityCellBufferStorage(
+    ref plan: DirectMirScalarCfgGraphPlan, cell: Int, field: Int, type_name: String,
+    llvm: Bool, inout drops: String
+) -> String {
+    let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
+    if !DirectMirArrayStorageLayoutContractReady(layout) { Die("cell buffer storage layout is missing"); }
+    let name: String = plan.program.logical_record.identity_cells.names[cell];
+    let symbol: String = DirectMirIdentityCellReplaceFieldSymbol(cell, field);
+    if llvm {
+        let t: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, name);
+        let a: String = DirectMirIdentityCellLlvmFieldType(plan.program.logical_record, plan.program.referenced_enum, type_name);
+        let index: Int = DirectMirArrayStorageLayoutIndex(layout, layout.data_offset);
+        let release: String = "  %slot.${field} = getelementptr ${t}, ptr %cell, i32 0, i32 ${field}\n" +
+            "  %old.${field} = load ${a}, ptr %slot.${field}\n" +
+            "  %data.${field} = extractvalue ${a} %old.${field}, ${index}\n" +
+            "  call void @free(ptr %data.${field})\n";
+        drops = drops + release;
+        return "define internal void @${symbol}(ptr %cell, ${a} %input, i1 %retire_input) {\nentry:\n" +
+            release + "  store ${a} %input, ptr %slot.${field}\n  ret void\n}\n";
+    }
+    let storage: String = DirectMirIdentityCellCType(plan.program.logical_record.identity_cells, name);
+    let array_type: String = DirectMirIdentityCellCFieldType(plan.program.logical_record, plan.program.referenced_enum, type_name);
+    let drop: String = "    free(cell->field_${field}." + layout.data_field + ");\n";
+    drops = drops + drop;
+    return "static inline void ${symbol}(${storage} *cell, ${array_type} input, bool retire_input) {\n" +
+        "    (void)retire_input;\n" + drop + "    cell->field_${field} = input;\n}\n";
+}
+
 func DirectMirIdentityCellStatePreamble(
     ref plan: DirectMirScalarCfgGraphPlan, llvm: Bool
 ) -> String {
-    if !DirectMirIdentityCellStateUsesSnapshots(plan) { return ""; }
+    if !DirectMirIdentityCellStateOwnsStorage(plan) { return ""; }
     var output: String = "";
-    if llvm { output = "@pgy.identity.snapshot.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n"; }
+    if llvm && DirectMirIdentityCellStateUsesSnapshots(plan) { output = "@pgy.identity.snapshot.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n"; }
     let destroy: String = DirectMirScalarCfgRegionRuntimeCall("destroy", "region_ptr_to_void");
+    var emitted: HashMap<String, Int> = MapNew();
     var cell: Int = 0;
     while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
-        if DirectMirIdentityCellSnapshotsRequired(plan.program.logical_record, plan.program.referenced_enum, cell) {
+        if DirectMirIdentityCellOwnsStorage(plan.program.logical_record, plan.program.referenced_enum, cell) {
             let name: String = plan.program.logical_record.identity_cells.names[cell];
             let fields: Int = plan.program.logical_record.identity_cells.field_counts[cell];
             let release: String = DirectMirIdentityCellReleaseSymbol(cell);
+            let backing: Int = DirectMirIdentityCellBackingIndex(plan.program.logical_record.identity_cells, cell);
             var drops: String = "";
             var field: Int = 0;
             while field < fields {
-                if DirectMirIdentityCellSnapshotField(
+                let source_type: String = plan.program.logical_record.identity_cells.field_types[
+                    plan.program.logical_record.identity_cells.field_starts[cell] + field];
+                if DirectMirIdentityCellBufferType(source_type) {
+                    output = output + DirectMirIdentityCellBufferStorage(plan, cell, field, source_type, llvm, drops);
+                } else if DirectMirIdentityCellSnapshotField(
                         plan.program.logical_record, plan.program.referenced_enum, cell, field) {
+                    let record: Int = DirectMirScalarProgramLogicalRecordRow(plan.program.logical_record, source_type);
+                    if record >= 0 && !MapHas(emitted, source_type) {
+                        MapSet(emitted, source_type, record);
+                        output = output + DirectMirIdentityCellRecordSnapshot(
+                            plan.program.logical_record, plan.program.referenced_enum, record, llvm);
+                    }
                     if llvm {
                         output = output + DirectMirIdentityCellLlvmReplaceField(
                             plan.program.logical_record, plan.program.referenced_enum, cell, field);
                         let t: String = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, name);
-                        drops = drops + "  %backing.${field} = getelementptr ${t}, ptr %cell, i32 0, i32 ${fields}, i32 ${field}\n" +
+                        drops = drops + "  %backing.${field} = getelementptr ${t}, ptr %cell, i32 0, i32 ${backing}, i32 ${field}\n" +
                             "  call void @${destroy}(ptr %backing.${field})\n";
                     } else {
                         output = output + DirectMirIdentityCellCReplaceField(

@@ -1,5 +1,6 @@
-// Values stored in an Intent participant can be replaced while the cell stays
-// alive. The layout identifies exactly the fields that need private backing.
+// A cell can outlive its writer. Its String fields and copyable text
+// records own private backing. An active tagged participant also carries
+// the snapshot required by Intent writeback.
 import "direct_mir_identity_cell_type_join_owner.pgy";
 import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_tagged_copy_plan_owner.pgy";
@@ -8,14 +9,22 @@ func DirectMirIdentityCellSnapshotField(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int, ordinal: Int
 ) -> Bool {
-    if !DirectMirIdentityCellCanOccupyZone(records.identity_cells, cell) ||
+    if cell < 0 || cell >= ArrayLength(records.identity_cells.names) ||
         ordinal < 0 || ordinal >= records.identity_cells.field_counts[cell] {
         return false;
     }
-    let type_name: String = records.identity_cells.field_types[
-        records.identity_cells.field_starts[cell] + ordinal];
+    let field: Int = records.identity_cells.field_starts[cell] + ordinal;
+    if DirectMirIdentityCellProjectionSlot(records.identity_cells.field_kinds[field]) { return false; }
+    let type_name: String = records.identity_cells.field_types[field];
     if type_name == CompilerAbiLayoutStringTypeName() { return true; }
-    return DirectMirScalarProgramTaggedTextRow(records, enums, type_name) >= 0;
+    let record: Int = DirectMirScalarProgramLogicalRecordRow(records, type_name);
+    if record >= 0 {
+        let copy: DirectMirScalarProgramTaggedCopyPlan =
+            DirectMirScalarProgramValueCopyLayout(records, enums, -1, record);
+        return copy.valid && ArrayLength(copy.leaves) > 0;
+    }
+    return DirectMirIdentityCellCanOccupyZone(records.identity_cells, cell) &&
+        DirectMirScalarProgramTaggedTextRow(records, enums, type_name) >= 0;
 }
 
 func DirectMirIdentityCellSnapshotsRequired(
@@ -26,6 +35,23 @@ func DirectMirIdentityCellSnapshotsRequired(
     var field: Int = 0;
     while field < records.identity_cells.field_counts[cell] {
         if DirectMirIdentityCellSnapshotField(records, enums, cell, field) { return true; }
+        field = field + 1;
+    }
+    return false;
+}
+
+// Buffer fields use the descriptor itself. Only snapshots need an extra
+// region in the layout, but both need zero initialization and frame cleanup.
+func DirectMirIdentityCellOwnsStorage(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int
+) -> Bool {
+    if DirectMirIdentityCellSnapshotsRequired(records, enums, cell) { return true; }
+    if cell < 0 || cell >= ArrayLength(records.identity_cells.names) { return false; }
+    var field: Int = records.identity_cells.field_starts[cell];
+    let end: Int = field + records.identity_cells.field_counts[cell];
+    while field < end {
+        if DirectMirIdentityCellBufferType(records.identity_cells.field_types[field]) { return true; }
         field = field + 1;
     }
     return false;
@@ -46,6 +72,20 @@ func DirectMirIdentityCellSnapshotRead(
         cell, plan.program.expressions.node_member_ordinals[node]);
 }
 
+// A String returned from a cell or one of its record members is copied
+// at the return boundary. The result proof and loan closure use the same
+// admitted root. An arbitrary member access does not grant a fresh result.
+func DirectMirIdentityCellTextProjection(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Bool {
+    if node < 0 || plan.program.expressions.node_types[node] != "String" { return false; }
+    var source: Int = node;
+    while plan.program.expressions.node_kinds[source] == DirectMirScalarProgramExprLogicalRecordMember() {
+        let parent: Int = plan.program.expressions.node_lefts[source];
+        if parent < 0 || parent >= source { return false; }
+        source = parent;
+    }
+    return DirectMirIdentityCellSnapshotRead(plan, source);
+}
+
 func DirectMirIdentityCellStateReady(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref enums: DirectMirScalarProgramReferencedEnumFact, cell: Int
@@ -63,12 +103,22 @@ func DirectMirIdentityCellStateReady(
     return true;
 }
 
-func DirectMirIdentityCellStateUsesSnapshots(
+func DirectMirIdentityCellStateUsesSnapshots(ref plan: DirectMirScalarCfgGraphPlan) -> Bool {
+    var cell: Int = 0;
+    while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
+        if DirectMirIdentityCellSnapshotsRequired(
+                plan.program.logical_record, plan.program.referenced_enum, cell) { return true; }
+        cell = cell + 1;
+    }
+    return false;
+}
+
+func DirectMirIdentityCellStateOwnsStorage(
     ref plan: DirectMirScalarCfgGraphPlan
 ) -> Bool {
     var cell: Int = 0;
     while cell < ArrayLength(plan.program.logical_record.identity_cells.names) {
-        if DirectMirIdentityCellSnapshotsRequired(
+        if DirectMirIdentityCellOwnsStorage(
                 plan.program.logical_record, plan.program.referenced_enum, cell) { return true; }
         cell = cell + 1;
     }

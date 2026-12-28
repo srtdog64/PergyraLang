@@ -8,6 +8,7 @@ import "direct_mir/direct_mir_expression_graph_routine_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_collection_ownership_transition_plan_readiness_owner.pgy";
 import "../mir/local_ref_identity_owner.pgy";
 import "owned_storage_holder_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_store_readiness_owner.pgy";
 
 struct DirectMirTextRetention {
     // Per expression node, then per local, then per formal: a place that
@@ -154,6 +155,7 @@ func DirectMirTextRetentionReadOperations(ref plan: DirectMirScalarCfgGraphPlan,
             let phi: Bool = kind == DirectMirScalarCfgOpPhiValue() || kind == DirectMirScalarCfgOpPhiString();
             if kind == DirectMirScalarCfgOpExpressionLog() || kind == DirectMirScalarCfgOpExpressionStatement() ||
                 kind == DirectMirScalarCfgOpProcessExit() || kind == DirectMirScalarCfgOpLogStringValue() ||
+                DirectMirIdentityCellCopiesStore(plan, operation) ||
                 DirectMirScalarProgramCollectionOwnershipOperationRequiresValueCopy(plan, operation) {
                 // The value is read here and no place takes it.
             } else if target >= 0 && (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpCopyString() || phi) {

@@ -81,6 +81,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
     let block_start: Int = plan.routines.block_starts[routine];
     let block_end: Int = block_start + plan.routines.block_counts[routine];
     TextBuilderAppend(output, "  br label %pgy.r${routine}.block.${block_start}\n");
+    let reset: String = DirectMirScalarCfgCallRegionReset(lifetime.regions[routine], true);
     var block: Int = block_start;
     while block < block_end {
         TextBuilderAppend(output, "\npgy.r");
@@ -88,6 +89,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
         TextBuilderAppend(output, ".block.");
         TextBuilderAppend(output, ToString(block));
         TextBuilderAppend(output, ":\n");
+        if block != block_start && reset != "" { TextBuilderAppend(output, reset); }
         var operation: Int = plan.block_operation_starts[block];
         let operation_end: Int = operation +
             plan.block_operation_counts[block];
@@ -126,7 +128,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
                 TextBuilderAppend(output, DirectMirOwnedLocalExitCleanup(plan, lifetime, routine, block, true));
                 TextBuilderAppend(output, pool_stop + "  ret i32 0\n");
             } else {
-                TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block));
+                TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block, lifetime.text_copyouts, runtime.string_concat));
                 TextBuilderAppend(output,
                     DirectMirScalarProgramLlvmArrayStringValueResultCopyOut(
                         plan, routine, block, array_string_projection));
@@ -161,7 +163,7 @@ func DirectMirScalarCfgProgramLlvmRoutine(ref plan: DirectMirScalarCfgGraphPlan,
             }
             // The return value is computed before the deferred bodies run.
             TextBuilderAppend(output, deferred_text);
-            TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block));
+            TextBuilderAppend(output, DirectMirScalarProgramLlvmScalarValueResultCopyOut(plan, routine, block, lifetime.text_copyouts, runtime.string_concat));
             TextBuilderAppend(output, DirectMirScalarProgramLlvmPrimitiveArrayValueResultCopyOut(plan, routine, block));
             TextBuilderAppend(output,
                 DirectMirScalarProgramLlvmArrayStringValueResultCopyOut(

@@ -80,10 +80,10 @@ llvm_mir_region_scope_begin(LLVMGenCtx *ctx, const MIRRoutine *routine)
     ctx->region_scope_active = true;
 }
 
-void
-llvm_mir_region_scope_destroy(LLVMGenCtx *ctx)
+static void
+llvm_mir_region_scope_release(LLVMGenCtx *ctx, const char *symbol)
 {
-    LLVMFuncEntry *destroy_fn;
+    LLVMFuncEntry *release_fn;
     LLVMBasicBlockRef allocation_block;
     LLVMValueRef args[1];
 
@@ -111,19 +111,31 @@ llvm_mir_region_scope_destroy(LLVMGenCtx *ctx)
         || LLVMGetEntryBasicBlock(ctx->region_owner_function)
             != allocation_block) {
         llvm_set_mir_topology_invalid(ctx,
-            "LLVM MIR region destroy escaped its owning function entry block");
+            "LLVM MIR region release escaped its owning function entry block");
         return;
     }
-    destroy_fn = llvm_lookup_function(ctx, "pgy_region_destroy_export");
-    if (destroy_fn == NULL) {
+    release_fn = llvm_lookup_function(ctx, symbol);
+    if (release_fn == NULL) {
         llvm_set_mir_inventory_missing(ctx,
             "MIR-only LLVM region plan requires runtime function '%s'",
-            "pgy_region_destroy_export");
+            symbol);
         return;
     }
     args[0] = ctx->region_alloca;
-    LLVMBuildCall2(ctx->builder, destroy_fn->fn_type, destroy_fn->fn,
+    LLVMBuildCall2(ctx->builder, release_fn->fn_type, release_fn->fn,
                    args, 1, "");
+}
+
+void
+llvm_mir_region_scope_reset(LLVMGenCtx *ctx)
+{
+    llvm_mir_region_scope_release(ctx, "pgy_region_reset_export");
+}
+
+void
+llvm_mir_region_scope_destroy(LLVMGenCtx *ctx)
+{
+    llvm_mir_region_scope_release(ctx, "pgy_region_destroy_export");
 }
 
 void

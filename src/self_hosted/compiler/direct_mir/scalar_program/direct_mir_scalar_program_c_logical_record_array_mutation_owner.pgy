@@ -24,6 +24,7 @@ func DirectMirScalarProgramCLogicalRecordArrayMutation(
         Die("direct MIR C logical-record Array mutation type is invalid");
     }
     let row: Int = projected.record_row;
+    let written: String = DirectMirOwnedRecordSlotWritten(plan, lifetime, op, false);
     if index != "" {
         // C call operands do not guarantee the language's index-first order.
         let child: Int = lifetime.displaced[op];
@@ -37,7 +38,7 @@ func DirectMirScalarProgramCLogicalRecordArrayMutation(
         return "    {\n" +
             "        ${projected.c_length_type} pgy_index = (${index});\n" +
             "        ${projected.c_element_type} pgy_value = ${value};\n" +
-            write + "    }\n";
+            write + written + "    }\n";
     }
-    return "    pgy_scalar_logical_record_array_push_${row}(&${storage}, ${value});\n";
+    return "    pgy_scalar_logical_record_array_push_${row}(&${storage}, ${value});\n" + written;
 }

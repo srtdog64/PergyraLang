@@ -45,7 +45,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     }
     if kind == DirectMirScalarCfgOpOptionIntTryDefinition() {
         return DirectMirScalarProgramCOptionIntTryDefinition(
-            plan, routine, operation, runtime, array_string_projection, target);
+            plan, lifetime.regions[routine], routine, operation, runtime, array_string_projection, target);
     }
     if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() || kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
         return DirectMirScalarProgramCLogicalRecordAssignment(
@@ -96,12 +96,7 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
         let owned_value: Int = plan.operation_result_values[operation];
         let owned_local: Int = plan.value_local_rows[owned_value];
         if lifetime.displaced[operation] >= 0 {
-            let value_type: String = plan.local_types[owned_local];
-            var c_type: String = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, value_type);
-            if lifetime.local_modes[owned_local] == 9 { c_type = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, value_type); }
-            if lifetime.local_modes[owned_local] == DirectMirOwnedStorageElementCollectionRecipe() { c_type = DirectMirScalarProgramElementCollectionCValueType(value_type); }
-            if lifetime.local_modes[owned_local] == DirectMirOwnedMapKeysLongLocalRecipe() { c_type = CompilerAbiLayoutArrayLongCValueType(); }
-            if c_type == "" { Die("owned local C storage type is missing"); }
+            let c_type: String = DirectMirOwnedLocalCStorageType(plan, lifetime, owned_local);
             let next: String = "pgy_owned_next_${operation}";
             let expression: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
                 expression_row, runtime, plan.program.logical_record, plan.program.referenced_enum,

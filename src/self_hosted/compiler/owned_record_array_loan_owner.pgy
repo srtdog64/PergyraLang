@@ -1,7 +1,6 @@
-// Loans of a local record array are not ownership of its borrowed fields.
-// A one-block overwrite can retire its independently owned siblings while
-// leaving the caller's backing live. Every loan must be overwritten before
-// exit, where the ordinary fully owned record-array recipe still applies.
+// A local record array may borrow storage fields from the caller.
+// Exact writes select the displaced owner. When a loan can reach an exit,
+// keep the current disposition alongside the array in the owning frame.
 import "owned_record_array_copy_owner.pgy";
 import "direct_mir/direct_mir_storage_binding_use_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_storage_sharing_owner.pgy";
@@ -11,14 +10,17 @@ struct DirectMirOwnedRecordArrayLoans {
     var borrowed: Array<Bool>;
     var overwrites: Array<Bool>;
     var readers: Array<Bool>;
-    // Alternative recipe for a displaced loan, never an exit recipe.
+    // One alternative record recipe per local. The existing slot bit
+    // selects it for a borrowed write, including a partially owned one.
     var loan_recipes: Array<Int>;
+    // A nonzero width means a loan can reach an exit. Each write
+    // then has one statically checked slot in the entry allocation.
+    var widths: Array<Int>;
+    var slots: Array<Int>;
 }
 
-// A non-owning field must be the exact value formal. An owning field
-// must have an independent allocation. All loan writes of this local
-// agree on their field disposition, rather than treating the entire
-// record as either borrowed or owned.
+// All borrowed writes to a local must agree on the owned field set.
+// The caller discards the pending proof if any operand lacks provenance.
 func DirectMirOwnedArrayBorrowedWrite(
     ref plan: DirectMirScalarCfgGraphPlan, routine: Int, element: Int, graph: Int,
     inout inputs: Array<Int>, inout owned: Array<Bool>
@@ -49,8 +51,7 @@ func DirectMirOwnedArrayBorrowedWrite(
         if fresh { continue; }
         let ordinal: Int = plan.program.expressions.node_parameter_ordinals[child];
         if (t != "String" && t != CompilerAbiLayoutArrayIntTypeName()) ||
-            kind != DirectMirScalarProgramExprParameter() ||
-            ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+            kind != DirectMirScalarProgramExprParameter() || ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
         let parameter: Int = plan.routines.parameter_starts[routine] + ordinal;
         if plan.routines.parameter_types[parameter] != t ||
             plan.routines.parameter_carriages[parameter] != "value" { return false; }
@@ -105,8 +106,15 @@ func DirectMirOwnedArrayLoanConfined(
                 false, false) { return false; }
         row = row + 1;
     }
-    let block: Int = plan.routines.block_starts[routine];
-    return DirectMirOwnedArrayLoanRead(plan, plan.program.block_return_expression_rows[block], ordinal, false, false);
+    var block: Int = plan.routines.block_starts[routine];
+    while block < plan.routines.block_starts[routine] + plan.routines.block_counts[routine] {
+        if !DirectMirOwnedArrayLoanRead(plan, plan.program.block_condition_expression_rows[block], ordinal, false, false) ||
+            !DirectMirOwnedArrayLoanRead(plan, plan.program.block_return_expression_rows[block], ordinal, false, false) {
+            return false;
+        }
+        block = block + 1;
+    }
+    return true;
 }
 
 func DirectMirOwnedArrayLoanOverwrites(
@@ -114,12 +122,23 @@ func DirectMirOwnedArrayLoanOverwrites(
     inout facts: DirectMirOwnedRecordArrayLoans, inout preserving: HashMap<String, Int>,
     inout release: DirectMirOwnedStorageReleasePlan
 ) -> Void {
-    let block: Int = plan.routines.block_starts[routine];
-    if plan.routines.block_counts[routine] != 1 || plan.program.block_condition_expression_rows[block] >= 0 ||
+    if plan.routines.block_counts[routine] < 1 ||
         !DirectMirOwnedParameterPassiveType(plan, plan.routines.return_types[routine]) ||
-        DirectMirStorageExpressionUses(plan.program.expressions,
-            plan.program.block_return_expression_rows[block], local_row, false) ||
         DirectMirScalarProgramOperationInCycle(plan, birth, -1) { return; }
+    let entry: Int = plan.routines.block_starts[routine];
+    let after_entry: Int = plan.block_operation_starts[entry] + plan.block_operation_counts[entry];
+    if birth < plan.block_operation_starts[entry] || birth >= after_entry { return; }
+    var block: Int = entry;
+    while block < entry + plan.routines.block_counts[routine] {
+        if DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_condition_expression_rows[block],
+                local_row, false) ||
+            DirectMirStorageExpressionUses(plan.program.expressions, plan.program.block_return_expression_rows[block],
+                local_row, false) { return; }
+        block = block + 1;
+    }
+    var conditional: Array<Bool> = [];
+    var indices: Array<Int> = [];
+    var mixed: Bool = false;
     var inputs: Array<Int> = [];
     var owned: Array<Bool> = [];
     var slots: Array<Bool> = [];
@@ -132,6 +151,7 @@ func DirectMirOwnedArrayLoanOverwrites(
         operation = operation + 1;
         ArrayPush(borrowed, false);
         ArrayPush(overwrites, false);
+        ArrayPush(indices, -1);
         let kind: Int = plan.operation_kinds[op];
         let graph: Int = plan.program.operation_expression_rows[op];
         let index: Int = plan.program.operation_secondary_expression_rows[op];
@@ -147,7 +167,10 @@ func DirectMirOwnedArrayLoanOverwrites(
         if loan && !DirectMirOwnedArrayBorrowedWrite(plan, routine, element, graph, inputs, owned) { return; }
         borrowed[op - start] = loan;
         if kind == DirectMirScalarCfgOpLogicalRecordArrayValueResultPush() {
+            if op >= after_entry { return; }
+            indices[op - start] = ArrayLength(slots);
             ArrayPush(slots, loan);
+            ArrayPush(conditional, false);
         } else {
             if index < 0 { return; }
             let root: Int = plan.program.expressions.graph_roots[index];
@@ -155,14 +178,21 @@ func DirectMirOwnedArrayLoanOverwrites(
             let literal: String = plan.program.expressions.node_literals[root];
             let slot: Int = ToInt(literal);
             if slot < 0 || slot >= ArrayLength(slots) || ToString(slot) != literal { return; }
+            // The entry writes dominate each later set. If two later
+            // sets can reach the same slot we lack a unique old owner.
+            if conditional[slot] { return; }
+            if op >= after_entry {
+                if DirectMirScalarProgramOperationInCycle(plan, op, -1) { return; }
+                conditional[slot] = true;
+                mixed = mixed || slots[slot] != loan;
+            }
+            indices[op - start] = slot;
             overwrites[op - start] = slots[slot];
             slots[slot] = loan;
         }
     }
     if ArrayLength(inputs) == 0 || ArrayLength(owned) != plan.program.logical_record.field_counts[element] { return; }
-    // Every borrowed slot is overwritten in this one block. Keep the exit
-    // recipe fully owned; only a displaced borrowed slot uses the alternative.
-    for loan in slots { if loan { return; } }
+    for loan in slots { mixed = mixed || loan; }
     for ordinal in inputs {
         if !DirectMirOwnedArrayLoanConfined(plan, routine, ordinal, borrowed) { return; }
     }
@@ -182,8 +212,10 @@ func DirectMirOwnedArrayLoanOverwrites(
     let partial: Int = DirectMirOwnedStorageReleaseAppend(release, 4, plan.program.logical_record.names[element], children);
     ArraySet(facts.loan_recipes, local_row, partial);
     for ordinal in inputs { MapSet(preserving, ToString(plan.routines.parameter_starts[routine] + ordinal), 1); }
+    if mixed { ArraySet(facts.widths, local_row, ArrayLength(slots)); }
     var at: Int = 0;
     while at < ArrayLength(borrowed) {
+        if mixed && indices[at] >= 0 { ArraySet(facts.slots, start + at, indices[at]); }
         if borrowed[at] { ArraySet(facts.borrowed, start + at, true); }
         if overwrites[at] { ArraySet(facts.overwrites, start + at, true); }
         at = at + 1;
@@ -233,14 +265,16 @@ func DirectMirOwnedArrayLoanFacts(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
     inout copies: Array<Bool>, inout preserving: HashMap<String, Int>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedRecordArrayLoans {
-    var facts: DirectMirOwnedRecordArrayLoans = DirectMirOwnedRecordArrayLoans([], [], [], []);
+    var facts: DirectMirOwnedRecordArrayLoans = DirectMirOwnedRecordArrayLoans([], [], [], [], [], []);
     var row: Int = 0;
     while row < ArrayLength(plan.operation_kinds) {
         ArrayPush(facts.borrowed, false); ArrayPush(facts.overwrites, false);
+        ArrayPush(facts.slots, -1);
         row = row + 1;
     }
     row = 0;
     while row < ArrayLength(definitions) {
+        ArrayPush(facts.widths, 0);
         ArrayPush(facts.loan_recipes, -1);
         let owner: Int = row;
         row = row + 1;

@@ -5,6 +5,33 @@ import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_
 import "direct_mir/scalar_program/direct_mir_scalar_program_c_argument_order_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_static_text_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
+
+// Whether `node` calls a routine that leaves the text of this argument with
+// its caller.
+func DirectMirOwnedCallLeavesText(ref plan: DirectMirScalarCfgGraphPlan, node: Int, argument: Int) -> Bool {
+    if plan.program.expressions.node_kinds[node] != DirectMirScalarProgramExprDirectCall() { return false; }
+    let callee: Int = plan.program.expressions.node_callable_rows[node];
+    return callee >= 0 && callee < ArrayLength(plan.routines.parameter_starts) &&
+        argument >= 0 && argument < plan.routines.parameter_counts[callee] &&
+        plan.string_results.left_formals[plan.routines.parameter_starts[callee] + argument];
+}
+
+// A nonretaining reader can retire a fresh operand. For a branching
+// selection the only candidate is the fresh right side, never the payload.
+func DirectMirOwnedTemporaryTextOperand(
+    ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+    child: Int, start: Int, ref users: Array<Int>, selection: Bool
+) -> Bool {
+    if users[child - start] != 1 || expressions.node_types[child] != CompilerAbiLayoutStringTypeName() { return false; }
+    var source: Int = child;
+    if selection && DirectMirScalarProgramCoalesceBranches(expressions, child) {
+        source = expressions.node_rights[child];
+        if source < start || source >= child || users[source - start] != 1 { return false; }
+    }
+    return DirectMirScalarProgramFreshStringExpressionKind(expressions.node_kinds[source]) ||
+        DirectMirScalarProgramDirectCallReturnsOwnedString(plan, source);
+}
 
 // Bit 2^n retires argument n. An argument past the last bit stays unreleased.
 func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
@@ -20,10 +47,8 @@ func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
     var ordinal: Int = 0;
     while ordinal < operands.count && ordinal < 60 {
         let child: Int = DirectMirScalarProgramArgumentViewAt(expressions, operands, ordinal);
-        let source: Int = expressions.node_kinds[child];
-        if users[child - start] == 1 && expressions.node_types[child] == CompilerAbiLayoutStringTypeName() &&
-            (reading || plan.string_results.left_formals[plan.routines.parameter_starts[callee] + ordinal]) &&
-            (DirectMirScalarProgramFreshStringExpressionKind(source) || DirectMirScalarProgramDirectCallReturnsOwnedString(plan, child)) {
+        if (reading || DirectMirOwnedCallLeavesText(plan, node, ordinal)) &&
+            DirectMirOwnedTemporaryTextOperand(plan, expressions, child, start, users, true) {
             retired = retired + bit;
         }
         bit = bit * 2; ordinal = ordinal + 1;
@@ -31,32 +56,56 @@ func DirectMirOwnedCallRetiredOperands(ref plan: DirectMirScalarCfgGraphPlan,
     return retired;
 }
 
-// The value of `node` after its retired text arguments and then `releases`,
-// the statements for its other temporaries, have run. Every operand they name
-// is already bound.
-func DirectMirOwnedCallRetiringCValue(kind: Int, node: Int, type_name: String, retired: Int, value: String, releases: String) -> String {
-    let texts: Bool = DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retired != 0;
-    if !texts && releases == "" { return value; }
-    var frees: String = "";
-    var rest: Int = 0; if texts { rest = retired; }
-    var ordinal: Int = 0;
-    while rest > 0 {
-        if rest % 2 == 1 { frees = frees + "; " + DirectMirScalarProgramCTextRelease(DirectMirScalarProgramCSequencedArgumentName(node, ordinal)); }
-        rest = rest / 2; ordinal = ordinal + 1;
-    }
+// The value of `node`, kept across the releases that follow it. `releases`
+// holds the statements for its other temporaries.
+func DirectMirOwnedCValueBeforeRelease(node: Int, type_name: String, value: String, frees: String, releases: String) -> String {
     if type_name == "Void" && releases == "" { return value + frees; }
     if type_name == "Void" { return value + frees + "; " + releases; }
     let result: String = "pgy_called_" + ToString(node);
     return "__auto_type " + result + " = (" + value + ")" + frees + "; " + releases + result;
 }
 
-func DirectMirOwnedCallRetiringLlvm(kind: Int, retired: Int, ref argument_rows: Array<Int>, ref values: Array<String>, start: Int) -> String {
+// The value of `node` after its retired text arguments and then `releases`
+// have run. Every operand they name is already bound.
+func DirectMirOwnedCallRetiringCValue(ref expressions: DirectMirScalarProgramExpressionSet, ref argument_rows: Array<Int>,
+    kind: Int, node: Int, type_name: String, retired: Int, value: String, releases: String) -> String {
+    let texts: Bool = DirectMirScalarProgramCallArgumentsBindInOrder(kind) && retired != 0;
+    if !texts && releases == "" { return value; }
+    var frees: String = "";
+    var rest: Int = 0; if texts { rest = retired; }
+    var ordinal: Int = 0;
+    while rest > 0 {
+        if rest % 2 == 1 {
+            let child: Int = argument_rows[ordinal];
+            var source: String = DirectMirScalarProgramCSequencedArgumentName(node, ordinal);
+            if DirectMirScalarProgramCoalesceBranches(expressions, child) { source = DirectMirOwnedCFallbackName(child); }
+            frees = frees + "; " + DirectMirScalarProgramCTextRelease(source);
+        }
+        rest = rest / 2; ordinal = ordinal + 1;
+    }
+    return DirectMirOwnedCValueBeforeRelease(node, type_name, value, frees, releases);
+}
+
+func DirectMirOwnedLlvmTextOperandRelease(ref expressions: DirectMirScalarProgramExpressionSet,
+    child: Int, source: String) -> String {
+    if !DirectMirScalarProgramCoalesceBranches(expressions, child) {
+        return DirectMirScalarProgramLlvmTextRelease(source);
+    }
+    return "  " + source + ".retired = select i1 " + source + ".held, ptr null, ptr " + source + "\n" +
+        DirectMirScalarProgramLlvmTextRelease(source + ".retired");
+}
+
+func DirectMirOwnedCallRetiringLlvm(ref expressions: DirectMirScalarProgramExpressionSet,
+    kind: Int, retired: Int, ref argument_rows: Array<Int>, ref values: Array<String>, start: Int) -> String {
     var output: String = "";
     if !DirectMirScalarProgramCallArgumentsBindInOrder(kind) { return output; }
     var rest: Int = retired;
     var ordinal: Int = 0;
     while rest > 0 {
-        if rest % 2 == 1 { output = output + DirectMirScalarProgramLlvmTextRelease(values[argument_rows[ordinal] - start]); }
+        if rest % 2 == 1 {
+            let child: Int = argument_rows[ordinal];
+            output = output + DirectMirOwnedLlvmTextOperandRelease(expressions, child, values[child - start]);
+        }
         rest = rest / 2; ordinal = ordinal + 1;
     }
     return output;

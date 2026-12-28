@@ -44,31 +44,54 @@ func DirectMirScalarProgramTaggedCopyPlanFromOwners(
     ref records: DirectMirScalarProgramLogicalRecordFact,
     ref enums: DirectMirScalarProgramReferencedEnumFact, enum_row: Int
 ) -> DirectMirScalarProgramTaggedCopyPlan {
+    return DirectMirScalarProgramValueCopyLayout(records, enums, enum_row, -1);
+}
+
+// Records have one untagged field sequence. Use the same checked member
+// paths for snapshot construction, projection and temporary retirement.
+func DirectMirScalarProgramValueCopyLayout(
+    ref records: DirectMirScalarProgramLogicalRecordFact,
+    ref enums: DirectMirScalarProgramReferencedEnumFact, enum_row: Int, record: Int
+) -> DirectMirScalarProgramTaggedCopyPlan {
     let invalid: DirectMirScalarProgramTaggedCopyPlan =
         DirectMirScalarProgramTaggedCopyPlan(false, [], [], [], [], [], []);
-    if enum_row < 0 || enum_row >= ArrayLength(enums.names) ||
-        enums.payload_flags[enum_row] != 1 { return invalid; }
+    var variants: Int = 1;
+    if record >= 0 {
+        if enum_row >= 0 || record >= ArrayLength(records.names) { return invalid; }
+    } else {
+        if enum_row < 0 || enum_row >= ArrayLength(enums.names) ||
+            enums.payload_flags[enum_row] != 1 { return invalid; }
+        variants = enums.variant_counts[enum_row];
+    }
     var starts: Array<Int> = []; var counts: Array<Int> = [];
     var leaves: Array<Int> = []; var leaf_rows: Array<Int> = [];
     var parents: Array<Int> = [];
     var ordinals: Array<Int> = [];
     var pending: Array<DirectMirScalarProgramTaggedCopyField> = [];
     var ordinal: Int = 0;
-    while ordinal < enums.variant_counts[enum_row] {
-        let variant: Int = enums.variant_starts[enum_row] + ordinal;
+    while ordinal < variants {
         let leaf_start: Int = ArrayLength(leaves);
+        var first: Int = 0;
+        var parameter: Int = 0;
+        if record >= 0 {
+            first = records.field_starts[record];
+            parameter = records.field_counts[record];
+        } else {
+            let variant: Int = enums.variant_starts[enum_row] + ordinal;
+            first = enums.variant_param_type_starts[variant];
+            parameter = enums.variant_param_counts[variant];
+        }
         // Push siblings in reverse order to keep the declaration's leaf order.
-        var parameter: Int = enums.variant_param_counts[variant];
         while parameter > 0 {
             parameter = parameter - 1;
             ArrayPush(pending, DirectMirScalarProgramTaggedCopyField(
-                enums.variant_param_type_starts[variant] + parameter, -1, parameter, 0));
+                first + parameter, -1, parameter, 0));
         }
         while ArrayLength(pending) > 0 {
             let field: DirectMirScalarProgramTaggedCopyField = pending[ArrayLength(pending) - 1];
             ArrayPop(pending);
             var type_name: String = "";
-            if field.parent < 0 { type_name = enums.variant_param_types[field.type_row]; }
+            if record < 0 && field.parent < 0 { type_name = enums.variant_param_types[field.type_row]; }
             else { type_name = records.field_types[field.type_row]; }
             if DirectMirScalarProgramLogicalRecordCloneByValue(records, type_name) { continue; }
             let nested: Int = DirectMirScalarProgramReferencedEnumRow(enums, type_name);

@@ -1,0 +1,21 @@
+// prints 0|8|3|9|0|10|3|9
+subject Batch {
+    var n: Int;
+    var ids: Array<Int>;
+    var other: Array<Int>;
+    var title: String;
+}
+func Main() -> Void {
+    for i in 0..2 {
+        let a: Batch = Batch(3, [0, 1], [9], Concat("r", ToString(i)));
+        let b: Batch = Clone(a);
+        ArraySet(b.ids, 0, 8 + 2 * i);
+        ArrayPush(b.ids, i);
+        ArrayPush(b.other, i);
+        ArrayPush(b.other, 7);
+        Log(a.ids[0]);
+        Log(b.ids[0]);
+        Log(ArrayLength(b.other));
+        Log(a.other[0]);
+    }
+}

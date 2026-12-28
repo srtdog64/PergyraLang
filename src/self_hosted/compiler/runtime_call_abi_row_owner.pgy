@@ -18,9 +18,7 @@ func CompilerRuntimeCallAbiRowSchema() -> String {
     return "pgy.selfhost.runtime-call-abi-row.v2";
 }
 
-func CompilerRuntimeCallAbiRowFactCount() -> Int {
-    return 6;
-}
+func CompilerRuntimeCallAbiRowFactCount() -> Int { return 6; }
 
 func CompilerRuntimeCallAbiRowDomainFact() -> String { return "domain"; }
 func CompilerRuntimeCallAbiRowOperationFact() -> String { return "operation"; }
@@ -235,7 +233,7 @@ func CompilerRuntimeCallAbiCallShape(domain: String, operation: String, material
     if domain == TaskRuntimeDomain() { return TaskRuntimeCallShape(operation); }
     if domain == "region" && operation == "create" { return "region_ptr_size_to_void"; }
     if domain == "region" && operation == "string-concat" { return "region_ptr_string_string_to_string"; }
-    if domain == "region" && operation == "destroy" { return "region_ptr_to_void"; }
+    if domain == "region" && (operation == "destroy" || operation == "reset") { return "region_ptr_to_void"; }
     if materialization == CompilerRuntimeCallAbiMaterialTargetLibrary() {
         return "target_library_call";
     }
@@ -251,7 +249,7 @@ func CompilerRuntimeCallAbiRow(input: CompilerRuntimeCallAbiRowInput) -> String 
     return Concat(row, CompilerRuntimeCallAbiCallShape(input.domain, input.operation, input.materialization));
 }
 
-func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 316; }
+func CompilerRuntimeCallAbiConcreteRowCount() -> Int { return 317; }
 func CompilerRuntimeCallAbiNativeScalarTypeAt(index: Int) -> String {
     if index == 0 { return "Int"; }
     if index == 1 { return "Long"; }
@@ -604,6 +602,7 @@ func CompilerRuntimeCallAbiRowInputAt(index: Int) -> CompilerRuntimeCallAbiRowIn
     if index >= 282 && index < 299 { return CompilerRuntimeCallAbiFloatMathRowInputAt(index - 282); }
     if index == 299 { return CompilerRuntimeCallAbiArrayTransformRowInput("sort", 2); }
     if index >= 300 && index < 300 + LibraryCallRuntimeCount() { return CompilerRuntimeCallAbiLibraryRowInputAt(index - 300); }
+    if index == 316 { return CompilerRuntimeCallAbiRegionRowInput("reset"); }
     if index >= 311 && index < 311 + TaskRuntimeCallCount() { return CompilerRuntimeCallAbiRowInput(TaskRuntimeDomain(), TaskRuntimeCallOperationAt(index - 311), TaskRuntimeCallSymbolAt(index - 311), CompilerRuntimeCallAbiMaterialTargetLibrary()); }
     return CompilerRuntimeCallAbiRowInput("", "", "", "");
 }
@@ -619,6 +618,7 @@ func CompilerRuntimeCallAbiRowAt(index: Int) -> String {
 // unknown operation has no symbol, so its fact is missing.
 func CompilerRuntimeCallAbiRegionRowInput(operation: String) -> CompilerRuntimeCallAbiRowInput {
     var symbol: String = ""; if operation == "create" { symbol = "pgy_region_create_export"; }
+    if operation == "reset" { symbol = "pgy_region_reset_export"; }
     if operation == "string-concat" { symbol = "pgy_region_string_concat_export"; } else if operation == "destroy" { symbol = "pgy_region_destroy_export"; }
     return CompilerRuntimeCallAbiRowInput("region", operation, symbol, CompilerRuntimeCallAbiMaterialTargetLibrary());
 }

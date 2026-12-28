@@ -1,5 +1,4 @@
 // prints start|abc|abc42
-// leaves 13/3
 world W {
     shared transcript: String = ""
     func Run(self) -> Void {

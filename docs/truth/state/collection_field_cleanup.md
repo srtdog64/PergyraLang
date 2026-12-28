@@ -1,44 +1,45 @@
-# Collection field cleanup · 2026-12-27 KST
+# Collection field cleanup · 2026-12-28 KST
 
-The [collection lane](../lanes/collection_field_cleanup.md) tested a dirty
-worktree at `365f8de759bbcf28a4f32de171601d4aabec7427` on
-`codex/c-parity-record-cleanup-1226`. The [follow-up plan](../../agent_work_directives/driver_ownership_closure_2026-12-26.md#follow-up-on-365f8de75)
-covers the unpublished changes. We compared the 39 compiler and test
-files in that worktree with the separate Linux build tree. Main has
-concurrent edits and was not the input.
+The [collection lane](../lanes/collection_field_cleanup.md) applied the
+[current MIR and transport changes](../evidence/2026-12-28_direct_binary_mir.md)
+to local main. Checkpoint `d5edab576932daaaee8dedaaa98dc13a3fc0f3ff`.
+Before the state and evidence update there were 147 tracked edits and
+21 untracked paths. No shared installation or staging by this lane. The last lane publication was
+`bf74153a71e4f379f5e730938cba6c80eb8a1e24`.
 
-## Last verified boundary
+## Current boundary
 
-- The [receipt and source replay](../evidence/2026-12-27_driver_ownership_and_declarations.md#local-build-and-scale)
-  cover the local fixed point and the two single-process source routes.
-  The original seed build timed out. Its separate compilation and
-  prebuilt-seed validation are recorded there.
-- The [execution checks](../evidence/2026-12-27_driver_ownership_and_declarations.md#execution-and-refusal-checks)
-  now require the party and Intent receiver to match native execution
-  on both targets. They also check invalid slots and declarations.
-- The [stress baseline](../../../tests/cases/ownership_cleanup_stress/baseline.tsv)
-  requires no leaks on any admitted route. The [record checks](../../../tests/self_hosted/parity/direct_mir/direct_mir_record_field_array_abi_owner.sh)
-  require exact-slot loan replacement and independent text returns
-  to preserve the observed values and retire the remaining storage.
+- Source C and LLVM receive indexed MIR with bounded packed member
+  storage. The file consumer reads PGYM v2 directly. Do not mix old
+  seeds or v1 files with this driver. Explicit JSON commands remain.
+  Routine IDs and the numeric flow fields now use integer columns.
+  Field and domain ID spellings still cross the legacy identity APIs.
+- The 16-input replay checked source and both file modes on C and LLVM.
+  Each stress route had 19 clean admissions. The tagged tests retain
+  31 nonzero leak counts out of 103. Keep the borrowed Option refusal
+  of a fresh result claim, character return push, and selected effects.
+- The [first transport run](../evidence/2026-12-28_indexed_mir_and_binary_transport.md)
+  and [call storage replay](../evidence/2026-12-27_call_regions_and_mir_output.md)
+  predate this format. The [earlier inout gate](../evidence/2026-12-27_main_cell_buffers_and_option.md#extra-semantic-check)
+  still needs a shared native semantic probe receipt.
+- The private CLI and device startup passed including missing and
+  corrupt manifests. The slot control retains 7 nonzero readings on
+  26 programs and 20 refusals. No baseline was relaxed.
+- The private general driver passed both source-scale legs before
+  the final ID work. The seed driver previously exhausted the 14 GiB
+  limit on C. These checks are scoped to the executables in the record.
+- The routine-index probe passed on private self-host C and LLVM and
+  on native C. The final optimized fixed file replay passed with the
+  same C bytes. WSL memory pressure interrupted the native LLVM check
+  and the extra unoptimized full replay. New WSL commands later failed
+  with `E_UNEXPECTED`. The service was left untouched.
 
-## Open boundaries
+## Next falsifiers
 
-1. The [fixed comparison](../evidence/2026-12-27_driver_ownership_and_declarations.md#fixed-input-comparison)
-   still has build failures and self-host-only admissions. Preserve
-   native behavior while moving remaining default C reconstruction
-   to the verified graph. Keep the full input and the refusal checks.
-2. The [remaining controls](../evidence/2026-12-27_driver_ownership_and_declarations.md#limits)
-   expose missing facts for mixed slot ownership and live aliases.
-   The next falsifier writes index 0 while the caller's loan stays
-   at index 1. A whole-array release would free caller storage.
-   Keep the loan alive through its last read.
-3. [Integration](main.md) owns the published bootstrap and installed
-   driver jobs. Recheck overlapping changes to the expression writer
-   and the local and result lifetime owners before integrating.
-   V1 remains open.
-
-## Private PGYM v2 transport handoff (scope not integrated)
-
-The local snapshot at `d5edab576932daaaee8dedaaa98dc13a3fc0f3ff` records [direct binary MIR](../evidence/2026-12-28_direct_binary_mir.md) and the [earlier indexed transport replay](../evidence/2026-12-28_indexed_mir_and_binary_transport.md). These receipts are scoped to their own private executables, not the current published source. The transport-first candidate must preserve explicit JSON inspection, validate PGYM v2 framing and bounded member fields without guessing formats, and carry routine and numeric flow identity through both emitters.
-
-The local note records a 16-input replay and routine-index probe results on private executables; native LLVM and the extra unoptimized full replay were interrupted by WSL memory pressure. The first transport and call-storage replays predate the current packed format. Repeat full installed-source C and LLVM on a single integrated revision under the existing 14 GiB limit, plus malformed frame, extent, digest, sentinel, reuse and required ABI controls. The writer and ownership carrier checks exceeded 292 s. No current performance, leak or closure claim; keep all historical ownership/alias controls, and leave Char and device/contact follow-ups separate.
+Repeat the full installed source C and LLVM requests on the integrated
+revision within the 14 GiB address space limit. Refuse an undeclared
+device contact and a mutation of the selected ABI on the same build.
+The writer and ownership carrier checks exceeded 292 s. Recheck their
+receipts and native LLVM after WSL recovers. Keep the tagged
+leaks visible. [Integration](main.md) owns the full bootstrap,
+installed-driver jobs and CI on one published commit. V1 remains open.

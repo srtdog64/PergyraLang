@@ -508,7 +508,7 @@ func DirectMirOwnedStoreKeepsText(ref plan: DirectMirScalarCfgGraphPlan, ref rel
 }
 
 // One reading of every store into an inout formal.
-func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref text_copyouts: Array<Bool>,
     ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
     let firsts: HashMap<String, Int> = MapNew();
     let growths: HashMap<String, Int> = MapNew();
@@ -528,7 +528,10 @@ func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref defini
                 (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
                 formal = DirectMirOwnedInoutFormalOrdinal(plan, routine, plan.value_local_rows[value]);
             }
-            if formal >= 0 && plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal] == "value-result" &&
+            // A normalized String copy-out gives the caller fresh storage.
+            // The writer's regional loan never reaches the caller's local.
+            if formal >= 0 && !text_copyouts[plan.routines.parameter_starts[routine] + formal] &&
+                plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + formal] == "value-result" &&
                 DirectMirOwnedLocalStorageMode(plan, plan.local_types[plan.value_local_rows[value]], 0) > 0 {
                 var path: Array<Int> = [];
                 if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() {
@@ -569,16 +572,16 @@ func DirectMirOwnedStoresReachCallers(ref plan: DirectMirScalarCfgGraphPlan, ref
 func DirectMirOwnedResultLifetimesWithheld(
     ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref held_outside: Array<Bool>,
     ref result_parameters: Array<Int>, ref moved_formals: Array<Bool>,
+    ref handed: DirectMirOwnedInoutArguments, ref text_copyouts: Array<Bool>,
     inout return_clones: Array<Bool>, inout release: DirectMirOwnedStorageReleasePlan
 ) -> DirectMirOwnedResultLifetimes {
     let asked: Array<Bool> = Clone(return_clones);
     var results: DirectMirOwnedResultLifetimes = DirectMirOwnedResultLifetimesFromPlan(
         plan, definitions, held_outside, result_parameters, moved_formals, return_clones, release);
-    let handed: DirectMirOwnedInoutArguments = DirectMirOwnedInoutArgumentsOf(plan);
     var stale: Bool = true;
     while stale {
         stale = false;
-        while DirectMirOwnedStoresJudge(plan, definitions, result_parameters, results, release) {
+        while DirectMirOwnedStoresJudge(plan, definitions, text_copyouts, result_parameters, results, release) {
             if DirectMirOwnedStoresReachCallers(plan, handed, results, release) { stale = true; }
         }
         if !stale { break; }
