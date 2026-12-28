@@ -9,6 +9,7 @@
  * changes its storage is copied too. */
 
 #include "default_aggregate_move_owner_shared.h"
+#include "../common/numeric_parse.h"
 #include "function_param_flow/function_param_publication_internal.h"
 
 static ASTNode *value_part(ASTNode *value, size_t i)
@@ -75,7 +76,12 @@ static bool part_held(MoveWalk *walk, ASTNode *value, size_t index)
 static bool part_place_read(MoveWalk *walk, ASTNode *call, const MovedPath *held, const char *fields)
 {
     size_t digits = strcspn(held->carrier_fields + 1, ".") + 1;
-    size_t index = (size_t)strtoul(held->carrier_fields + 1, NULL, 10);
+    size_t index;
+    char position[24];
+    if (digits > sizeof(position)) return true;
+    memcpy(position, held->carrier_fields + 1, digits - 1);
+    position[digits - 1] = '\0';
+    if (!pgy_parse_size_strict_allow_zero(position, &index)) return true;
     if (call->type != AST_CALL || semantic_param_publication_callee(walk->ctx, call, index) == NULL) return true;
     const ASTNode *named = value_part(call, index);
     while (named != NULL && named->type == AST_MEMBER_ACCESS) named = ast_member_object(named);
