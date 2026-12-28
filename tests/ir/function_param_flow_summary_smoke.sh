@@ -816,8 +816,6 @@ release_lifetime_refusals = {
         (*borrow_refusal, 23, 22),
     ],
     # A window pair whose text passes through a routine stays unproved.
-    # A change through a by-value Clone of a lent owner reaches the loan.
-    "by_value_lend_then_shallow_clone_grown_invalid": [(*released_refusal, 26, 40)],
     "string_window_pair_other_call_invalid": [
         ("PGY_SEM_STRING_WINDOW_EXTENT_UNPROVEN", "semantic:string_window:extent_unproven", 14, 12)],
     # An inout callee that changes the map of Arrays a caller's local copy
@@ -2057,7 +2055,9 @@ paired = (
     ("string_crossing_window_pair_landed_valid", True),
     ("string_window_pair_other_call_invalid", False),
     ("by_value_lend_then_owner_cloned_valid", True),
-    ("by_value_lend_then_shallow_clone_grown_invalid", False),
+    # Historical name: the Array taken out of the by-value Clone is a copy of
+    # its own, so growing it leaves the loan and the owner as they were.
+    ("by_value_lend_then_shallow_clone_grown_invalid", True),
     ("stdlib_tostring_string_forward_landed_valid", True),
     ("borrowed_owner_loan_grown_by_value_clone_invalid", False),
     ("output_field_store_of_ref_formal_by_value_clone_invalid", False),
@@ -3208,6 +3208,7 @@ for name, expected in (
     ("array_handoff_same_return_value_landed_valid", "0"),
     ("string_crossing_window_pair_landed_valid", "row"),
     ("by_value_lend_then_owner_cloned_valid", "a41"),
+    ("by_value_lend_then_shallow_clone_grown_invalid", "9"),
     ("local_copy_inout_read_only_callee_valid", "10"),
     ("array_result_local_owned_element_constructor_landed_valid", "owned value\n"),
     ("array_result_local_owned_element_field_retention_landed_valid", "owned value\n"),
