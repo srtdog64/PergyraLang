@@ -385,6 +385,11 @@ bool semantic_param_publication_checked_result_relation(const SemanticContext *c
 /* C and LLVM copy every part of a value of `type` into new storage when it
  * is cloned, so the Clone's result shares nothing with its argument. */
 bool semantic_param_publication_clone_independent(SemanticContext *ctx, const Type *type);
+/* Visits the parts of a value of `type` that its Clone copies by value, as
+ * member paths (`.items`; "" is the whole value). Stops at a visit that
+ * returns false, and returns whether every part was visited. */
+bool semantic_param_publication_clone_shared_parts(SemanticContext *ctx, const Type *type,
+    bool (*visit)(void *data, const char *path), void *data);
 /* A checked ArraySort or ArrayReverse: it writes its receiver's elements in
  * place and returns that receiver. */
 bool semantic_param_publication_checked_array_permutation(const SemanticContext *ctx, const ASTNode *call);

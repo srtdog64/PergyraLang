@@ -1,7 +1,7 @@
 // The payload path the MIR round trip writes for a match binding, spelled
 // directly. The `let` it initializes aliases the subject's storage, as a
-// match binding does, so growing the alias's field is refused as for
-// `match holder { case Full(table): ... }`.
+// match binding does. `holder` is a ref formal, so binding a part of it to
+// a new local is refused, as native refuses it.
 struct Table { names: Array<String>; }
 enum Holder {
     Full(Table),

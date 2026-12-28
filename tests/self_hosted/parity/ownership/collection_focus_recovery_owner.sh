@@ -49,10 +49,13 @@ positives.update({'map_writeback_plain':'40\nfalse\n','map_writeback_early_retur
 positives['map_bodyful_forward']='7\n'
 positives['nominal_bodyful_forward']='1\n'
 positives['root_read_clone']='seed\ntrue\n9\nrow\n'
-# These six exact analyze-only codes were observed on both frozen v9 probes.
+# The inout routine grows a map that another name or field still holds. The
+# caller hands it a Clone, so the other holder keeps what it had.
+positives.update({'map_root_alias_invalid':'40\ntrue\n','map_field_alias_invalid':'40\ntrue\n',
+'map_selected_return_store_invalid':'41\ntrue\n','map_shared_backing_other_field_invalid':'9\n41\n'})
+# These two exact analyze-only codes were observed on both frozen v9 probes.
 negatives.update({name:'borrow_boundary_escape' for name in (
-'map_root_alias_invalid','map_field_alias_invalid','map_selected_read_invalid',
-'map_selected_mutation_invalid','map_selected_return_store_invalid','map_shared_backing_other_field_invalid')})
+'map_selected_read_invalid','map_selected_mutation_invalid')})
 negatives['map_default_root_extern_retaining_invalid']='borrow_boundary_escape'
 original_recovery='exclusive_inout_exit_before_writeback_negative.pgy'
 shared_copy='exclusive_inout_repeat_shared_alias_landed_positive'
@@ -256,7 +259,9 @@ try:
         for backend,tool in tools.items():
             artifact=work/(backend+'-'+name+'.c')
             mode='manual-control' if name in ('manual_writeback_control','map_writeback_plain',
-                'map_writeback_early_return','map_dead_holder_paths','map_disjoint_backing','map_single_reader','map_bodyful_forward') else 'emit'
+                'map_writeback_early_return','map_dead_holder_paths','map_disjoint_backing','map_single_reader','map_bodyful_forward',
+                'map_root_alias_invalid','map_field_alias_invalid','map_selected_return_store_invalid',
+                'map_shared_backing_other_field_invalid') else 'emit'
             # Read-only forwarding and an independent field Clone both have
             # no pending focus restoration.
             if name in ('nominal_bodyful_forward','root_read_clone',shared_copy): mode='ordinary-control'

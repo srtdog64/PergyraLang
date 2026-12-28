@@ -169,6 +169,57 @@ semantic_array_storage_return_value_checked(SemanticContext *ctx, size_t first)
             store->calls[i].terminal_end = store->next_sequence;
 }
 
+/* The calls a call's value always makes before it: itself and the calls that
+ * are its arguments. A closure among them runs later and is not one. */
+static bool
+call_value_makes(const ASTNode *value, const ASTNode *call)
+{
+    if (value == NULL || value->type != AST_CALL) return false;
+    if (value == call) return true;
+    for (size_t i = 0; i < ast_call_arg_count(value); i++)
+        if (call_value_makes(ast_call_argument(value, i), call)) return true;
+    return false;
+}
+
+void
+semantic_array_storage_rebind_checked(SemanticContext *ctx,
+    const Symbol *binding, const ASTNode *value)
+{
+    ArrayStorageDeferredPreservationStore *store =
+        ctx != NULL ? ctx->array_storage_deferred_preservations : NULL;
+    if (store == NULL || !store->active || binding == NULL
+        || binding->decl_syntax_id == 0) return;
+    for (size_t i = 0; i < store->call_count; i++) {
+        ArrayStoragePendingCall *pending = &store->calls[i];
+        if (pending->rebind_end != 0
+            || pending->source.binding_id != binding->decl_syntax_id
+            || !call_value_makes(value, pending->source.call)) continue;
+        pending->rebind_end = store->next_sequence;
+        pending->rebind_call = value;
+    }
+}
+
+bool
+array_storage_pending_call_reaches(SemanticContext *ctx,
+    const ArrayStoragePendingCall *pending, size_t sequence, bool elements)
+{
+    if (pending->source.sequence >= sequence
+        || (pending->terminal_end != 0 && sequence >= pending->terminal_end))
+        return false;
+    if (pending->rebind_end == 0 || sequence < pending->rebind_end)
+        return true;
+    /* A callee that may return the Array it was given can also have kept it;
+     * the binding then still holds that storage. */
+    const ArrayStoragePendingCallReceipt *source = &pending->source;
+    if (source->callee_decl == NULL
+        || (function_param_flow_summary_for_param(ctx, source->callee_decl,
+                source->formal_ordinal) & SLOT_PARAM_SUMMARY_RETURN_ESCAPE) != 0)
+        return true;
+    return elements
+        ? !semantic_array_storage_owned_string_result_current(ctx, pending->rebind_call)
+        : !semantic_array_storage_owned_result_current(ctx, pending->rebind_call);
+}
+
 bool
 semantic_array_storage_record_pending_call_consumer(SemanticContext *ctx,
     const Symbol *binding, ASTNode *call, size_t actual_ordinal)

@@ -1,0 +1,75 @@
+// Values a program puts into a map, a List or a Queue, or wraps in a Result,
+// and reads out of them again. A read hands out the storage the container
+// keeps, so it is a copy site of the container as an Array element is one of
+// its Array.
+import "ast_collection_exclusive_caller_storage_owner.pgy";
+import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
+import "../ast_expression/ast_expression_graph_collection_call_protocol_owner.pgy";
+import "../ast_type_name_canonical_owner.pgy";
+import "ast_collection_ownership_state_owner.pgy";
+
+// The type a read of a container of the type hands out: the value of a map,
+// the element of a List or a Queue, or one side of a Result. "" for any other.
+func SemanticAstCollectionExclusiveContainedType(type_name: String, error_side: Bool) -> String {
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    let base: String = canonical.nominal_base_name;
+    if base != "HashMap" && base != "List" && base != "Queue" && base != "Result" { return ""; }
+    let made: SemanticConstructedTypeNameFact = SemanticConstructedTypeNameFactFrom(canonical.canonical_name);
+    if !made.ok { return ""; }
+    var side: Int = 0;
+    if base == "HashMap" || (base == "Result" && error_side) { side = 1; }
+    if side >= ArrayLength(made.actual_type_names) { return ""; }
+    return Concat("", made.actual_type_names[side]);
+}
+
+// Some, Ok, Err and UnwrapOption hand their one argument on.
+func SemanticAstCollectionExclusiveWrapsValue(ref surfaces: SemanticAstExpressionSurfaceFacts, call_node: Int) -> Bool {
+    return SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Some") ||
+        SemanticAstCollectionExclusiveWrapsResult(surfaces, call_node) ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "UnwrapOption");
+}
+
+// Ok and Err put their argument into a Result.
+func SemanticAstCollectionExclusiveWrapsResult(ref surfaces: SemanticAstExpressionSurfaceFacts, call_node: Int) -> Bool {
+    return SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Ok") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Err");
+}
+
+// Whether the call reads a value out of the container its first argument is.
+func SemanticAstCollectionExclusiveReadsContainer(ref surfaces: SemanticAstExpressionSurfaceFacts, call_node: Int) -> Bool {
+    return SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "MapGet") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "ListGet") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "Unwrap") ||
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call_node, "UnwrapErr");
+}
+
+// The calls in statement position that put a value into a container: per call
+// the surface, the container node and the value node.
+func SemanticAstCollectionExclusiveContainerStores(ref surfaces: SemanticAstExpressionSurfaceFacts) -> Array<Int> {
+    var stores: Array<Int> = [];
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        if surfaces.expression_graph.has_roots[slot] {
+            let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                surfaces.expression_graph, surfaces.expression_graph.roots[slot]);
+            if call.ok && ArrayLength(call.argument_nodes) > 1 {
+                let name: Option<String> = SemanticExpressionGraphCallTargetName(surfaces.expression_graph, call.call_node);
+                if IsSome(name) {
+                    let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
+                        SemanticExpressionGraphCollectionCallProtocolFromName(UnwrapOption(name));
+                    if protocol.applies && protocol.receiver_argument_index == 0 && protocol.value_argument_index > 0 &&
+                        protocol.value_argument_index < ArrayLength(call.argument_nodes) &&
+                        (protocol.family == "HashMap" || protocol.family == "List" || protocol.family == "Queue") &&
+                        SemanticAstCollectionOwnershipBuiltinCall(
+                            surfaces.expression_graph, call.call_node, protocol.operation) {
+                        ArrayPush(stores, slot / 3);
+                        ArrayPush(stores, call.argument_nodes[0]);
+                        ArrayPush(stores, call.argument_nodes[protocol.value_argument_index]);
+                    }
+                }
+            }
+        }
+        slot = slot + 1;
+    }
+    return stores;
+}

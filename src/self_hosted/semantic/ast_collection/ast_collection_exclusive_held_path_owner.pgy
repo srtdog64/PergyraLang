@@ -1,0 +1,168 @@
+// Where in a value a storage sits: the constructor field rows on the path,
+// through Array elements and Options, each followed by "/". "" is the whole
+// value. A path ends early where a field is not known and where a field comes
+// again, which only a record that holds an Array of its own type reaches. An
+// early end names the whole value around the storage.
+import "ast_collection_exclusive_handed_storage_owner.pgy";
+
+func SemanticAstCollectionExclusiveHeldInto(path: String, field: Int) -> String {
+    let step: String = Concat(ToString(field), "/");
+    if StringIndexOf(Concat("/", path), Concat("/", step)) >= 0 { return Concat("", path); }
+    return Concat(path, step);
+}
+
+// Whether the storage at `outer` contains the storage at `path`.
+func SemanticAstCollectionExclusiveHeldCovers(outer: String, path: String) -> Bool {
+    return outer == "" || StringIndexOf(path, outer) == 0;
+}
+
+// Two paths that name storage in different fields.
+func SemanticAstCollectionExclusiveHeldDiffer(left: String, right: String) -> Bool {
+    return !SemanticAstCollectionExclusiveHeldCovers(left, right) &&
+        !SemanticAstCollectionExclusiveHeldCovers(right, left);
+}
+
+// The field rows of the record each constructor field holds, first and end.
+func SemanticAstCollectionExclusiveHeldFieldRows(ref constructors: SemanticAstNominalConstructorFacts) -> Array<Int> {
+    var rows: Array<Int> = [];
+    var field: Int = 0;
+    while field < ArrayLength(constructors.param_type_names) {
+        let owner: Option<Int> = SemanticAstNominalConstructorIndexForName(
+            constructors, SemanticAstCollectionExclusiveHeldRecord(constructors.param_type_names[field]));
+        var first: Int = 0;
+        var end: Int = 0;
+        if IsSome(owner) {
+            first = constructors.param_starts[UnwrapOption(owner)];
+            end = first + constructors.param_counts[UnwrapOption(owner)];
+        }
+        ArrayPush(rows, first);
+        ArrayPush(rows, end);
+        field = field + 1;
+    }
+    return rows;
+}
+
+// The storage at `path` of a place, after the part `from` of that place went
+// to `into` of another one. A field that the value reached so far does not
+// have ends the path: a carried argument may name less than the whole way.
+func SemanticAstCollectionExclusiveHeldMoved(
+    ref field_rows: Array<Int>, path: String, from: String, into: String
+) -> String {
+    var moved: String = Concat("", into);
+    if !SemanticAstCollectionExclusiveHeldCovers(from, path) { return moved; }
+    let into_length: Int = StringLength(into);
+    var last: Int = -1;
+    if into_length > 0 {
+        var start: Int = into_length - 1;
+        while start > 0 && Substring(into, start - 1, 1) != "/" { start = start - 1; }
+        last = ToInt(Substring(into, start, into_length - 1 - start));
+    }
+    var at: Int = StringLength(from);
+    let end: Int = StringLength(path);
+    while at < end {
+        var stop: Int = at;
+        while stop < end && Substring(path, stop, 1) != "/" { stop = stop + 1; }
+        let field: Int = ToInt(Substring(path, at, stop - at));
+        if last >= 0 && (field < field_rows[2 * last] || field >= field_rows[2 * last + 1]) { return moved; }
+        let next: String = SemanticAstCollectionExclusiveHeldInto(moved, field);
+        if next == moved { return moved; }
+        moved = next;
+        last = field;
+        at = stop + 1;
+    }
+    return moved;
+}
+
+// The record a value of the type holds first: itself, or the element of its
+// Arrays and Options.
+func SemanticAstCollectionExclusiveHeldRecord(type_name: String) -> String {
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    var name: String = canonical.canonical_name;
+    var depth: Int = 0;
+    while depth < 16 {
+        depth = depth + 1;
+        let element: Option<String> = SemanticArrayElementType(name);
+        if IsSome(element) { name = UnwrapOption(element); }
+        else if StringLength(name) > 8 && StartsWith(name, "Option<") {
+            name = Substring(name, 7, StringLength(name) - 8);
+        } else { return name; }
+    }
+    return name;
+}
+
+func SemanticAstCollectionExclusiveHeldPart(
+    ref constructors: SemanticAstNominalConstructorFacts, type_name: String, field: String
+) -> Int {
+    let owner: Option<Int> = SemanticAstNominalConstructorIndexForName(
+        constructors, SemanticAstCollectionExclusiveHeldRecord(type_name));
+    if !IsSome(owner) || field == "" { return -1; }
+    let row: Option<Int> = SemanticAstNominalConstructorFieldRowForName(constructors, UnwrapOption(owner), field);
+    if !IsSome(row) { return -1; }
+    return UnwrapOption(row);
+}
+
+// A binding and the path in it that an expression names; root 0 when it is a
+// call or another computed value. `exact` says that the place is that path and
+// no more; `indexed` that it is an element of an Array.
+struct SemanticAstCollectionExclusiveHeldPlace {
+    root: Int;
+    path: String;
+    exact: Bool;
+    indexed: Bool;
+}
+
+func SemanticAstCollectionExclusiveHeldPlaceAt(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int, node: Int
+) -> SemanticAstCollectionExclusiveHeldPlace {
+    let none: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlace(
+        0, "", false, false);
+    var current: Int = node;
+    // Member names past the place the resolver names, the last one first.
+    var outer: Array<Int> = [];
+    var indexed: Bool = false;
+    while ArrayLength(outer) < 64 {
+        let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+            artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, current);
+        if !place.ok { return none; }
+        if !place.temporary {
+            let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
+            var members: Array<Int> = [];
+            var link: Int = 0;
+            while link < ArrayLength(place.chain) { ArrayPush(members, place.chain[link]); link = link + 1; }
+            link = ArrayLength(outer);
+            while link > 0 { link = link - 1; ArrayPush(members, outer[link]); }
+            var type_name: String = SemanticAstCollectionExclusiveRootType(
+                signatures, locals, inferred_types, function_id, root);
+            var path: String = "";
+            var resolved: Bool = true;
+            link = 0;
+            while link < ArrayLength(members) && resolved {
+                let name: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, members[link]);
+                if !IsSome(name) { return none; }
+                let row: Int = SemanticAstCollectionExclusiveHeldPart(constructors, type_name, UnwrapOption(name));
+                resolved = row >= 0;
+                if resolved {
+                    path = SemanticAstCollectionExclusiveHeldInto(path, row);
+                    type_name = Concat("", constructors.param_type_names[row]);
+                }
+                link = link + 1;
+            }
+            return SemanticAstCollectionExclusiveHeldPlace(root, path, !indexed && resolved, indexed);
+        }
+        let member: SemanticMemberAccessView = SemanticMemberAccessViewFromGraph(surfaces.expression_graph, current);
+        if member.ok {
+            ArrayPush(outer, member.member_node);
+            current = member.receiver_node;
+        } else {
+            let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, current);
+            let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, current);
+            if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() || !IsSome(base) { return none; }
+            indexed = true;
+            current = UnwrapOption(base);
+        }
+    }
+    return none;
+}

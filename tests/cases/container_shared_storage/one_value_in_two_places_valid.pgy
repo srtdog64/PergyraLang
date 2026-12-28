@@ -1,0 +1,21 @@
+struct Pair { left: Array<Int>; right: Array<Int>; }
+
+func Level(inout pair: Pair) -> Void { pair.left = pair.right; }
+
+func Share(inout pair: Pair, inout rows: Array<Array<Int>>, xs: Array<Int>) -> Void
+{
+    pair.left = xs;
+    ArrayPush(rows, xs);
+}
+
+func Main() -> Void
+{
+    var pair: Pair = Pair([1], [2]);
+    Level(pair);
+    pair.left[0] = 7;
+    Log(pair.right[0]);
+    var rows: Array<Array<Int>> = [];
+    Share(pair, rows, [3]);
+    pair.left[0] = 8;
+    Log(rows[0][0]);
+}

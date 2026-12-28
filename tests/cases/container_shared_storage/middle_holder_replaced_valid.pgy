@@ -1,0 +1,19 @@
+struct Box { n: Int; xs: Array<Int>; }
+
+func Main() -> Void
+{
+    var first: Array<Int> = [1];
+    var second: Array<Int> = first;
+    let third: Array<Int> = second;
+    second = [3];
+    first[0] = 9;
+    Log(third[0]);
+    Log(second[0]);
+    var box: Box = Box(1, [4]);
+    let kept: Array<Int> = box.xs;
+    var other: Box = box;
+    box = Box(2, [5]);
+    other.xs[0] = 6;
+    Log(kept[0]);
+    Log(box.xs[0]);
+}

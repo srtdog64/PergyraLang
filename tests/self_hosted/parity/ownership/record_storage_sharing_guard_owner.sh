@@ -3,10 +3,11 @@
 # publishes a hand-off class for a record formal yet (decision 2026-11-16), so
 # the direct MIR routes release no storage another holder can still reach and
 # refuse a read through a name whose backing a callee may have moved. A read
-# after a callee grew the record's storage through its by-value formal, and a
-# formal member's returned backing stored at another path, are refused on the
-# default LLVM route and on both direct MIR backends without publishing an
-# artifact. A local lent to a call whose result carries the loan out of the
+# after a callee grew the record's storage through its by-value formal is
+# refused on the default LLVM route and on both direct MIR backends without
+# publishing an artifact. A formal member's returned backing stored at another
+# path is refused in the front end, and both backends refuse a MIR document
+# whose two stores have exchanged their paths. A local lent to a call whose result carries the loan out of the
 # routine stays unreleased: the caller may read the loan. Those programs and
 # the neighbours with the exact restore, a local loan and record Array fields
 # run as native does under ASan, their leaks listed.
@@ -68,6 +69,59 @@ refused() {
             fail "direct $route replaced the refused artifact of $name"
         grep -Fq "$message" "$WORK_DIR/$name.$route.log" ||
             { tail -3 "$WORK_DIR/$name.$route.log" >&2; fail "direct $route refused $name for another reason"; }
+    done
+}
+
+# refused_in_source NAME BOUNDARY: the front end names BOUNDARY, so default
+# LLVM and the MIR producer publish nothing.
+refused_in_source() {
+    local name="$1" boundary="$2" source="$CASES/$1.pgy" output
+    for output in ll mir.json; do
+        local -a command=("$PGY" "$source" --backend=llvm --emit-llvm)
+        [[ $output == ll ]] || command=("$DRIVER" --emit-mir-json-verified "$source")
+        if (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE PGY_SELF_DRIVER_BIN="$DRIVER" "${command[@]}" \
+                -o "$WORK_REL/$name.source.$output") >"$WORK_DIR/$name.source.$output.log" 2>&1; then
+            fail "$name was admitted for $output"
+        fi
+        [[ ! -s "$WORK_DIR/$name.source.$output" ]] || fail "refused $name published $output"
+        grep -Fq -- "- boundary: $boundary" "$WORK_DIR/$name.source.$output.log" ||
+            { tail -3 "$WORK_DIR/$name.source.$output.log" >&2; fail "$name was refused for another reason"; }
+    done
+}
+
+# exchanged_restore MESSAGE: a program stores a call's result where the call
+# took it and a new value beside it. Both backends take its MIR and refuse the
+# document in which the two stores have exchanged their paths.
+exchanged_restore() {
+    local message="$1" base="$WORK_DIR/exchanged_restore" rel="$WORK_REL/exchanged_restore" route
+    sed 's/^    state\.left = returned;$/&\n    state.right = DeepRows([Row(3)]);/' \
+        "$ROOT_DIR/$CASES/inout_member_lent_result_exact_restore_valid.pgy" >"$base.pgy"
+    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$rel.pgy" -o "$rel.kept.json") \
+        >"$base.producer.log" 2>&1 || { tail -3 "$base.producer.log" >&2; fail "the MIR producer refused the restore"; }
+    python3 - "$base" <<'PY'
+import json
+import sys
+
+base = sys.argv[1]
+program = json.load(open(base + ".kept.json", encoding="utf-8"))
+stores = {row["expr1"]: row for routine in program["routines"] for block in routine["blocks"]
+          for row in block["instructions"] if row.get("expr1") in ("state.left", "state.right")}
+left, right = stores["state.left"], stores["state.right"]
+for lane in ("expr1", "expr1_graph"):
+    left[lane], right[lane] = right[lane], left[lane]
+json.dump(program, open(base + ".exchanged.json", "w", encoding="utf-8"), separators=(",", ":"))
+PY
+    for route in c llvm; do
+        (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$route" "$rel.kept.json" -o "$rel.kept.$route") \
+            >"$base.kept.$route.log" 2>&1 ||
+            { tail -3 "$base.kept.$route.log" >&2; fail "direct $route refused the restore"; }
+        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$route" "$rel.exchanged.json" \
+                -o "$rel.exchanged.$route") >"$base.exchanged.$route.log" 2>&1; then
+            fail "direct $route admitted exchanged stores"
+        fi
+        [[ ! -s "$base.exchanged.$route" ]] || fail "direct $route published exchanged stores"
+        grep -Fq "$message" "$base.exchanged.$route.log" ||
+            { tail -3 "$base.exchanged.$route.log" >&2; fail "direct $route refused the stores for another reason"; }
     done
 }
 
@@ -155,7 +209,8 @@ retained_descriptor_source_admission "$WORK_REL/retained-no-later-read.pgy" 0 re
 
 refused default_aggregate_move_branch_use_invalid \
     "storage is reached through a name after its backing was grown"
-refused inout_member_lent_result_wrong_restore_invalid \
+refused_in_source inout_member_lent_result_wrong_restore_invalid unproved_exclusive_member_mutation
+exchanged_restore \
     "member rebind stores a formal member's returned backing at another path"
 admitted "$CASES/array_push_loan_past_owner_landed_valid.pgy" '68 byte(s) leaked in 3 allocation(s).'
 admitted "$CASES/inout_owned_param_input_return_moves_landed_valid.pgy" '8 byte(s) leaked in 1 allocation(s).'
@@ -170,4 +225,4 @@ admitted tests/cases/backend_compare/enum_match_array_loop/main.pgy ''
 
 bash "$ROOT_DIR/tests/self_hosted/parity/ownership/collection_field_cleanup_owner.sh"
 
-echo "[$LABEL] PASS: 2 record-held reads refused on default LLVM and direct C/LLVM; 10 neighbours equal to native under ASan, leaks listed; 2 retained descriptors refused and 2 source controls admitted"
+echo "[$LABEL] PASS: 1 record-held read refused on default LLVM and direct C/LLVM, 1 store at another path refused in the front end and in an exchanged MIR document; 10 neighbours equal to native under ASan, leaks listed; 2 retained descriptors refused and 2 source controls admitted"

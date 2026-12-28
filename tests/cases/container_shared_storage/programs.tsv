@@ -1,0 +1,32 @@
+# Programs in which each read of a value is an independent value
+# (docs/semantics/27_ownership_clean.md section 2.1). Columns, by tab:
+# program, its output (one word per line), the native backends that run it,
+# and the default (self-host) backends that run it; - for none.
+# tests/ownership/container_shared_storage_smoke.sh reads the native column,
+# tests/self_hosted/parity/ownership/one_storage_one_holder_owner.sh the
+# default one.
+argument_read_before_later_change_valid	27 2 215 219 287	c llvm	c llvm
+arguments_share_a_field_valid	221 2 291	c llvm	c llvm
+argument_written_by_a_later_argument_valid	217 215	c llvm	c llvm
+array_elements_independent_valid	1 2 3 45 66	c	-
+clone_beside_its_parts_valid	1 8 1 4	c llvm	llvm
+coalesced_value_changed_valid	1 9	c llvm	-
+container_and_local_share_a_source_valid	19 25	c llvm	c
+element_put_back_valid	51 15 4 89 87	c llvm	-
+fields_exchanged_valid	2 1 1	c llvm	c llvm
+inout_storage_in_result_valid	2 2 9	c llvm	-
+list_value_read_then_changed_valid	1 9	c llvm	-
+map_value_read_then_grown_valid	1 1 5	c llvm	-
+members_shared_with_inout_place_valid	1 1 82 1	c llvm	c llvm
+member_store_reaches_the_result_valid	19 18	c llvm	c llvm
+middle_holder_replaced_valid	1 3 4 5	c llvm	c llvm
+nested_parts_independent_valid	11 12 13 14 15	c llvm	-
+new_value_holds_old_storage_valid	1 2	c llvm	-
+none_argument_before_a_call_valid	3 4 7	c llvm	c llvm
+one_value_in_two_places_valid	2 3	c llvm	-
+part_taken_before_a_growing_call_valid	15 19 29	c llvm	c llvm
+replaced_element_keeps_copies_valid	511 516 511 521 115 59	c llvm	-
+result_and_local_share_a_source_valid	19	c	c
+result_value_read_then_changed_valid	1 1 7	c	-
+stored_in_field_and_returned_valid	4 9	c llvm	c llvm
+stored_in_map_and_returned_valid	1 5	c llvm	c

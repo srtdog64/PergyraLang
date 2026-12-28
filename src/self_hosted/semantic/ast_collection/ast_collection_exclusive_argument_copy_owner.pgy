@@ -1,0 +1,203 @@
+// Compiler Clones an argument needs because it is an independent value
+// (docs/semantics/27_ownership_clean.md section 2.1): one the same expression
+// changes after reading it, and one read out of a container that the routine
+// keeps:
+//
+//     let d: Bag = Bag(xs, Grow(xs));   // Grow writes through `inout`
+//     Keep(d, MapGet(rows, "a"));       // Keep stores its argument in `d`
+import "ast_collection_exclusive_holding_fact_owner.pgy";
+
+// The arguments of one expression, in evaluation order.
+struct SemanticAstCollectionExclusiveArguments {
+    calls: Array<Int>;
+    ordinals: Array<Int>;
+    nodes: Array<Int>;
+    starts: Array<Int>;
+    formals: Array<Int>;
+    modes: Array<Int>;
+}
+
+// Calls, constructors and Array literals under `root` with their arguments. A
+// literal stands for a call here: its elements are read in the same order.
+func SemanticAstCollectionExclusiveArgumentsUnder(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, root: Int
+) -> SemanticAstCollectionExclusiveArguments {
+    var found: SemanticAstCollectionExclusiveArguments = SemanticAstCollectionExclusiveArguments([], [], [], [], [], []);
+    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+    if !IsSome(start) { return found; }
+    var node: Int = UnwrapOption(start);
+    while node <= root {
+        if surfaces.expression_graph.arena.topology.node_kinds[node] == AstExpressionNodeCallArgument() {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, node);
+            if edge.ok {
+                let first: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, edge.argument_node);
+                let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                    signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+                var mode: Int = -1;
+                var formal_id: Int = 0;
+                if formal.ok {
+                    mode = signatures.param_modes[signatures.param_starts[formal.signature_row] + formal.ordinal];
+                    formal_id = formal.syntax_id;
+                } else if IsSome(SemanticExpressionGraphNominalConstructorRow(
+                        constructors, surfaces.expression_graph, edge.call_node)) { mode = 0; }
+                if IsSome(first) {
+                    ArrayPush(found.calls, edge.call_node);
+                    ArrayPush(found.ordinals, edge.ordinal);
+                    ArrayPush(found.nodes, edge.argument_node);
+                    ArrayPush(found.starts, UnwrapOption(first));
+                    ArrayPush(found.formals, formal_id);
+                    ArrayPush(found.modes, mode);
+                }
+            }
+        }
+        let literal: SemanticArrayLiteralView = SemanticArrayLiteralViewFromGraph(surfaces.expression_graph, node);
+        if literal.ok && ArrayLength(literal.element_nodes) > 1 {
+            var item: Int = 0;
+            while item < ArrayLength(literal.element_nodes) {
+                let first: Option<Int> = SemanticExpressionGraphSubtreeStart(
+                    surfaces.expression_graph, literal.element_nodes[item]);
+                if IsSome(first) {
+                    ArrayPush(found.calls, node);
+                    ArrayPush(found.ordinals, item);
+                    ArrayPush(found.nodes, literal.element_nodes[item]);
+                    ArrayPush(found.starts, UnwrapOption(first));
+                    ArrayPush(found.formals, 0);
+                    ArrayPush(found.modes, 0);
+                }
+                item = item + 1;
+            }
+        }
+        node = node + 1;
+    }
+    return found;
+}
+
+// Selects the Clones and lands them for the next analysis. Returns the
+// statement whose argument needs one and cannot be copied whole, or 0.
+func SemanticAstCollectionExclusiveSelectArgumentCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref mutating: HashMap<String, Int>, ref values: SemanticAstCollectionExclusiveValueFacts,
+    inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Int {
+    var kept_formals: HashMap<String, Int> = MapNew();
+    var row: Int = 0;
+    while row < ArrayLength(values.dep_formals) {
+        MapSet(kept_formals, ToString(values.dep_formals[row]), 1);
+        row = row + 1;
+    }
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        let at: Int = slot;
+        slot = slot + 1;
+        if !surfaces.expression_graph.has_roots[at] { continue; }
+        let function_id: Int = surfaces.function_node_ids[at / 3];
+        let syntax_id: Int = surfaces.node_ids[at / 3];
+        let arguments: SemanticAstCollectionExclusiveArguments = SemanticAstCollectionExclusiveArgumentsUnder(
+            signatures, constructors, surfaces, surfaces.expression_graph.roots[at]);
+        var held: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveNoHoldings();
+        var read: Int = 0;
+        while read < ArrayLength(arguments.nodes) {
+            let this_read: Int = read;
+            read = read + 1;
+            if arguments.modes[this_read] != 0 && arguments.modes[this_read] != 2 { continue; }
+            let formal_key: String = ToString(arguments.formals[this_read]);
+            let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(
+                surfaces.expression_graph, arguments.nodes[this_read]);
+            if arguments.formals[this_read] > 0 && call.ok &&
+                (MapHas(kept_formals, formal_key) || MapHas(mutating, formal_key) ||
+                 MapHas(values.carrying, formal_key)) &&
+                SemanticAstCollectionExclusiveReadsContainer(surfaces, call.call_node) {
+                SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+                    surfaces, values.copies, values.carrying, values.paths, values.empty_locals, function_id, syntax_id,
+                    arguments.nodes[this_read], 0, "", 0, held);
+            }
+            var write: Int = 0;
+            while write < ArrayLength(arguments.nodes) {
+                let this_write: Int = write;
+                write = write + 1;
+                if arguments.modes[this_write] != 1 || !SemanticAstCollectionExclusiveArgumentLater(
+                        arguments, this_read, arguments.calls[this_write]) { continue; }
+                let written_key: String = ToString(arguments.formals[this_write]);
+                if !MapHas(mutating, written_key) && !MapHas(mutating, Concat("w:", written_key)) { continue; }
+                let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(
+                    artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id,
+                    arguments.nodes[this_write]);
+                if place.root <= 0 { continue; }
+                let reads: Int = ArrayLength(held.nodes);
+                SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types,
+                    surfaces, values.copies, values.carrying, values.paths, values.empty_locals, function_id, syntax_id,
+                    arguments.nodes[this_read], 0, "", 0, held);
+                // Only what the write reaches needs a copy.
+                var added: Int = reads;
+                while added < ArrayLength(held.nodes) {
+                    if held.roots[added] != place.root || SemanticAstCollectionExclusiveHeldDiffer(
+                            held.root_paths[added], place.path) {
+                        ArraySet(held.nodes, added, -1);
+                    }
+                    added = added + 1;
+                }
+            }
+        }
+        var selected: Int = 0;
+        while selected < ArrayLength(held.nodes) {
+            let node: Int = held.nodes[selected];
+            if node >= 0 {
+                if !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, held.types[selected], 0) ||
+                    SemanticAstCollectionExclusiveOwnSequenceArgument(signatures, surfaces, node) {
+                    return syntax_id;
+                }
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, node);
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, node);
+            }
+            selected = selected + 1;
+        }
+    }
+    return 0;
+}
+
+// Whether `call` runs in an argument after the one at `row` of the same call.
+func SemanticAstCollectionExclusiveArgumentLater(
+    ref arguments: SemanticAstCollectionExclusiveArguments, row: Int, call: Int
+) -> Bool {
+    var other: Int = 0;
+    while other < ArrayLength(arguments.nodes) {
+        if arguments.calls[other] == arguments.calls[row] && arguments.ordinals[other] > arguments.ordinals[row] &&
+            arguments.starts[other] <= call && call <= arguments.nodes[other] { return true; }
+        other = other + 1;
+    }
+    return false;
+}
+
+// Whether `node` is given whole to an `own` Array formal. That boundary takes
+// a named binding, so no Clone can stand there.
+func SemanticAstCollectionExclusiveOwnSequenceArgument(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts, node: Int
+) -> Bool {
+    let last: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph,
+        SemanticAstBorrowedTextConsumer(surfaces.expression_graph, node, last));
+    if !edge.ok || edge.argument_node != node { return false; }
+    let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    if !formal.ok { return false; }
+    let row: Int = signatures.param_starts[formal.signature_row] + formal.ordinal;
+    return signatures.param_modes[row] == 2 && IsSome(SemanticOwnedSequenceElementType(signatures.param_types[row]));
+}
+
+// Whether `node` is the place an `inout` formal writes back to. A Clone there
+// would change a copy; the callee's own landing ends that sharing instead.
+func SemanticAstCollectionExclusiveWritesBackArgument(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref surfaces: SemanticAstExpressionSurfaceFacts, node: Int
+) -> Bool {
+    let last: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
+    let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph,
+        SemanticAstBorrowedTextConsumer(surfaces.expression_graph, node, last));
+    if !edge.ok || edge.argument_node != node { return false; }
+    let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+    return formal.ok &&
+        signatures.param_modes[signatures.param_starts[formal.signature_row] + formal.ordinal] == 1;
+}

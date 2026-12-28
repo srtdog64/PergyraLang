@@ -1,0 +1,20 @@
+func Keep(inout rows: HashMap<String, Array<Int>>, xs: Array<Int>) -> Array<Int>
+{
+    MapSet(rows, "a", xs);
+    return xs;
+}
+
+func Main() -> Void
+{
+    var rows: HashMap<String, Array<Int>> = MapNew();
+    var xs: Array<Int> = [2];
+    xs = Keep(rows, [1]);
+    xs[0] = 9;
+    ArrayPush(xs, 5);
+    ArrayPush(xs, 6);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 8);
+    let kept: Array<Int> = MapGet(rows, "a");
+    Log(kept[0]);
+    Log(ArrayLength(xs));
+}

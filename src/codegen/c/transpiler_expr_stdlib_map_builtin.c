@@ -164,7 +164,10 @@ emit_call_stdlib_map_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx)
     TranspilerMapOp map_op = transpiler_map_lookup(fn, arg_count);
 
     if (map_op == TRANSPILER_MAP_OP_NEW) {
-        const char *hint = ctx->active_type_hint;
+        /* A declaration names the type in its hint, an assignment in the
+         * expected type of its target. */
+        const char *hint = ctx->active_type_hint != NULL
+            ? ctx->active_type_hint : ctx->expected_type;
         const char *key = NULL;
         const char *value = NULL;
         char key_buf[64];

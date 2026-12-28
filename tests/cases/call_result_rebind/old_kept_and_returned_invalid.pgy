@@ -1,0 +1,26 @@
+// The callee keeps the Array in a map and returns the same one, so `xs`
+// still shares the map's storage: growing it would free what the map holds.
+func KeepSame(inout kept: HashMap<String, Array<Int>>, xs: Array<Int>) -> Array<Int> {
+    MapSet(kept, "a", xs);
+    return xs;
+}
+func First(inout kept: HashMap<String, Array<Int>>) -> Int {
+    let held: Array<Int> = MapGet(kept, "a");
+    return held[0];
+}
+func Fill(inout xs: Array<Int>) -> Void {
+    xs[0] = 50;
+    ArrayPush(xs, 5);
+    ArrayPush(xs, 6);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 8);
+    ArrayPush(xs, 9);
+}
+func Main() -> Void {
+    var kept: HashMap<String, Array<Int>> = MapNew();
+    var xs: Array<Int> = [1];
+    xs = KeepSame(kept, xs);
+    Fill(xs);
+    Log(First(kept));
+    Log(ArrayLength(xs));
+}

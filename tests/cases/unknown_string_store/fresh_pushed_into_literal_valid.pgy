@@ -1,0 +1,10 @@
+// A fresh String pushed into an Array that holds a literal is stored as a
+// copy. No routine here takes or returns an Array; the program was refused
+// until one did.
+func Main() -> Void {
+    var names: Array<String> = ["a"];
+    ArrayPush(names, Concat("b", "c"));
+    Log(names[0]);
+    Log(names[1]);
+    Log(ArrayLength(names));
+}

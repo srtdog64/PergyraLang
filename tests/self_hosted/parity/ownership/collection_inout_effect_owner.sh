@@ -635,7 +635,11 @@ for backend in c llvm; do
                 printf 'body_ok=false\nbody_diagnostic=move_from_released\n' >"$WORK/expected" ;;
             member_*_negative.pgy|own_storage_nested_same_binding_negative.pgy|own_storage_formal_retired_negative.pgy|own_storage_formal_child_retired_negative.pgy|own_storage_return_duplicate_negative.pgy|own_formal_*_negative.pgy)
                 printf 'body_ok=false\nbody_diagnostic=move_from_released\n' >"$WORK/expected" ;;
-            copy_field_all_shared_negative.pgy|copy_field_loop_holder_negative.pgy|copy_field_overlapping_holder_negative.pgy|copy_field_overlapping_sibling_negative.pgy|copy_field_same_source_two_landings_negative.pgy|copy_field_self_root_negative.pgy|copy_field_unshared_source_later_read_negative.pgy|copy_field_whole_holder_negative.pgy|exclusive_alias_after_use_loop_negative.pgy|exclusive_alias_element_write_negative.pgy|exclusive_array_copy_negative.pgy|exclusive_borrowed_wrap_negative.pgy|exclusive_branch_rebind_continue_negative.pgy|exclusive_branch_rebind_missing_else_negative.pgy|exclusive_branch_rebind_positive.pgy|exclusive_branch_rebind_reads_old_negative.pgy|exclusive_caller_reuse_negative.pgy|exclusive_copy_alias_negative.pgy|exclusive_copy_rebind_root_negative.pgy|exclusive_dead_alias_partial_negative.pgy|exclusive_formal_reassign_share_negative.pgy|exclusive_grown_field_holder_negative.pgy|exclusive_grown_field_shared_negative.pgy|exclusive_holder_rebind_branch_negative.pgy|exclusive_holder_sibling_argument_negative.pgy|exclusive_inout_argument_exit_stale_negative.pgy|exclusive_later_holder_negative.pgy|exclusive_loop_old_alias_reread_negative.pgy|exclusive_loop_rebind_branch_negative.pgy|exclusive_other_branch_loop_negative.pgy|exclusive_plain_alias_grown_alias_negative.pgy|exclusive_plain_alias_grown_source_negative.pgy|exclusive_rebind_after_later_break_negative.pgy|exclusive_rebind_branch_stale_negative.pgy)
+            inout_borrowed_loop_sibling_negative.pgy)
+                # The later reads see the empty value the binding took: it holds
+                # a Clone of the array the loop grows.
+                printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
+            exclusive_growth_copied_field_shared_negative.pgy|exclusive_growth_copy_holder_negative.pgy|exclusive_map_assigned_formal_forward_get_negative.pgy|exclusive_map_assigned_formal_forward_has_negative.pgy|exclusive_map_field_growth_negative.pgy|exclusive_map_forwarded_growth_negative.pgy|exclusive_map_observed_forward_growth_negative.pgy|exclusive_map_shared_field_negative.pgy|exclusive_push_after_copy_negative.pgy|copy_field_deferred_holder_negative.pgy|copy_field_all_shared_negative.pgy|copy_field_loop_holder_negative.pgy|copy_field_overlapping_holder_negative.pgy|copy_field_overlapping_sibling_negative.pgy|copy_field_same_source_two_landings_negative.pgy|copy_field_self_root_negative.pgy|copy_field_unshared_source_later_read_negative.pgy|copy_field_whole_holder_negative.pgy|exclusive_alias_after_use_loop_negative.pgy|exclusive_alias_element_write_negative.pgy|exclusive_array_copy_negative.pgy|exclusive_borrowed_wrap_negative.pgy|exclusive_branch_rebind_continue_negative.pgy|exclusive_branch_rebind_missing_else_negative.pgy|exclusive_branch_rebind_positive.pgy|exclusive_branch_rebind_reads_old_negative.pgy|exclusive_caller_reuse_negative.pgy|exclusive_copy_alias_negative.pgy|exclusive_copy_rebind_root_negative.pgy|exclusive_dead_alias_partial_negative.pgy|exclusive_formal_reassign_share_negative.pgy|exclusive_grown_field_holder_negative.pgy|exclusive_grown_field_shared_negative.pgy|exclusive_holder_rebind_branch_negative.pgy|exclusive_holder_sibling_argument_negative.pgy|exclusive_inout_argument_exit_stale_negative.pgy|exclusive_later_holder_negative.pgy|exclusive_loop_old_alias_reread_negative.pgy|exclusive_loop_rebind_branch_negative.pgy|exclusive_other_branch_loop_negative.pgy|exclusive_plain_alias_grown_alias_negative.pgy|exclusive_plain_alias_grown_source_negative.pgy|exclusive_rebind_after_later_break_negative.pgy|exclusive_rebind_branch_stale_negative.pgy)
                 # A moved aggregate argument or field that is used again, or a
                 # copy that grows while its source is read, is copied where it is
                 # taken (decisions 2026-10-22 and 2026-11-12). Native admits each of
@@ -723,7 +727,7 @@ for backend in c llvm; do
         grep -Fxq -- "- boundary: $boundary" \
             "$WORK/$backend-$input-leaf.run"
     done <<'OWNED_PUSH_LEAF_DIAGNOSTICS'
-aggregate_owned_push_leaf_adapter_alias_negative.pgy|unproved_exclusive_sink_entry
+aggregate_owned_push_leaf_adapter_alias_negative.pgy|aggregate_release_incomplete
 aggregate_owned_push_leaf_adapter_borrowed_input_negative.pgy|aggregate_release_source_not_live
 aggregate_owned_push_leaf_adapter_conditional_restore_negative.pgy|aggregate_release_incomplete
 aggregate_owned_push_leaf_adapter_deferred_negative.pgy|unproved_formal_execution_context
@@ -786,9 +790,6 @@ owned_element_text_escapes_string_local_negative.pgy|unproved_formal_element_use
 owned_element_text_escapes_array_alias_negative.pgy|unproved_formal_element_use_entry|gathered|Main
 exclusive_map_copy_growth_negative.pgy|unproved_exclusive_sink_entry|MapSet(copy, "next", 2)|Main
 exclusive_map_remove_shared_negative.pgy|unproved_exclusive_sink_entry|MapRemove(copy, "seed")|Main
-exclusive_map_field_growth_negative.pgy|unproved_exclusive_sink_entry|state|Main
-exclusive_map_forwarded_growth_negative.pgy|unproved_exclusive_sink_entry|state|Main
-exclusive_map_shared_field_negative.pgy|unproved_exclusive_sink_entry|state|Build
 exclusive_set_shared_mutation_negative.pgy|unproved_exclusive_sink_entry|SetAdd(copy, 1)|Main
 exclusive_map_old_query_negative.pgy|unproved_exclusive_sink_entry|MapSet(copy, "seed", 1)|Main
 exclusive_list_shared_mutation_negative.pgy|unproved_exclusive_sink_entry|ListPush(copy, 1)|Main
@@ -832,8 +833,8 @@ field_ctor_alias_own_negative.pgy|owned_argument_storage_not_live|Consume(rename
 field_ctor_inout_mutation_negative.pgy|unproved_inout_copy_entry|AppendCopy(values)|Main
 field_ctor_owned_push_negative.pgy|ArrayPushOwnedString|ArrayPushOwnedString(values, "next")|Main
 field_ctor_own_formal_mutation_negative.pgy|owned_argument_storage_unproved|ArrayPushOwnedString(values, "next")|Store
-field_ctor_local_push_negative.pgy|unproved_exclusive_member_mutation|values|Main|"next"
-field_ctor_local_pop_negative.pgy|unproved_exclusive_member_mutation|values|Main
+field_ctor_local_push_negative.pgy|ArrayPush|values|Main|"next"
+field_ctor_local_pop_negative.pgy|ArrayPop|values|Main
 field_ctor_own_formal_push_negative.pgy|owned_argument_storage_unproved|values|Store|"next"
 field_ctor_own_formal_pop_negative.pgy|owned_argument_storage_unproved|values|Store
 field_ctor_own_formal_set_negative.pgy|owned_argument_storage_unproved|values|Store|0

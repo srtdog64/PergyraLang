@@ -382,6 +382,8 @@ semantic_array_storage_assignment(ASTNode *target, const Type *target_type,
     bool alias = source != NULL || (value != NULL
         && (value->type == AST_MEMBER_ACCESS || value->type == AST_ARRAY_ACCESS));
     array_storage_invalidate_exclusivity(target, target_type, alias, ctx);
+    if (!ctx->in_defer_cleanup)
+        semantic_array_storage_rebind_checked(ctx, binding, value);
     if (binding == NULL || ctx->in_defer_cleanup
         || !type_is_constructed_named(target_type, "Array")
         || scope_lookup_current(ctx->scope, binding->name) != binding)

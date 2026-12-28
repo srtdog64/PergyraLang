@@ -1,0 +1,17 @@
+// prints 9|8|7|3|ab
+// leaves 34/5
+// An own formal takes a record made for the call: a copy, a result, a literal.
+struct Item { xs: Array<Int>; name: String; n: Int; }
+struct Pair { left: Item; ys: Array<String>; }
+func Take(own item: Item) -> Int { return ArrayLength(item.xs) + item.n + StringLength(item.name); }
+func Keep(own item: Item, tag: Int) -> Pair { var ys: Array<String> = []; ArrayPush(ys, "y"); return Pair(item, ys); }
+func Make(n: Int) -> Item { return Item([n, n], Concat("m", ToString(n)), n); }
+func Main() -> Void {
+    let item: Item = Item([1, 2], "ab", 5);
+    Log(Take(Clone(item)));
+    Log(Take(Make(4)));
+    Log(Take(Item([1, 2, 3], "abc", 1)));
+    let pair: Pair = Keep(Clone(item), 3);
+    Log(ArrayLength(pair.left.xs) + ArrayLength(pair.ys));
+    Log(item.name);
+}

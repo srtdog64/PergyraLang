@@ -611,8 +611,10 @@ transpiler_expr_infer_call_type_name(TranspilerCtx *ctx, ASTNode *expr)
         /* Semantic resolved this bare call to no declared callable, so it
          * is not an implicit-self method call even inside a host body: an
          * enum variant constructor, an intent or an extern function. Only
-         * a declared call above reads the host's method rows. */
-        return "Unknown";
+         * a declared call above reads the host's method rows. The type
+         * checker names the value of an Unwrap or UnwrapOr on the call. */
+        const char *checked = ast_call_semantic_value_type_name(expr);
+        return checked != NULL && checked[0] != '\0' ? checked : "Unknown";
     }
 
     return "Unknown";

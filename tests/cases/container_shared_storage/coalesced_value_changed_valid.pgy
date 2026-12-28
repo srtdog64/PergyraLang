@@ -1,0 +1,9 @@
+func Main() -> Void
+{
+    let maybe: Option<Array<Int>> = Some([1]);
+    var xs: Array<Int> = maybe ?? [4];
+    xs[0] = 9;
+    let kept: Array<Int> = maybe ?? [9];
+    Log(kept[0]);
+    Log(xs[0]);
+}

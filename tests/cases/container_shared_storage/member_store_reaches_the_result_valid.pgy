@@ -1,0 +1,40 @@
+// A function that stores its argument into a part of what it returns hands
+// the caller a value of its own, as one that builds the result from it does.
+struct Bag { xs: Array<Int>; n: Int; }
+struct Outer { b: Bag; k: Int; }
+
+func Made(xs: Array<Int>) -> Bag
+{
+    var b: Bag = Bag([], 0);
+    b.xs = xs;
+    return b;
+}
+
+func MadeDeep(xs: Array<Int>) -> Outer
+{
+    var o: Outer = Outer(Bag([], 0), 1);
+    o.b.xs = xs;
+    return o;
+}
+
+func WrittenThroughTheResult() -> Int
+{
+    let xs: Array<Int> = [1];
+    var b: Bag = Made(xs);
+    b.xs[0] = 9;
+    return xs[0] * 10 + b.xs[0];
+}
+
+func WrittenInTheCaller() -> Int
+{
+    var xs: Array<Int> = [1];
+    let o: Outer = MadeDeep(xs);
+    xs[0] = 8;
+    return o.b.xs[0] * 10 + xs[0];
+}
+
+func Main() -> Void
+{
+    Log(WrittenThroughTheResult());
+    Log(WrittenInTheCaller());
+}

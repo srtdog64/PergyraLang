@@ -1,0 +1,36 @@
+// A returned record holds members read from an inout place the caller keeps:
+// each member is copied, whichever return leaves.
+struct Facts { counts: Array<Int>; names: Array<Int>; rows: Array<Int>; n: Int; }
+struct Values { counts: Array<Int>; names: Array<Int>; }
+
+func Empty() -> Facts
+{
+    return Facts([], [], [], 0);
+}
+
+func Collected(inout values: Values, k: Int) -> Facts
+{
+    var facts: Facts = Empty();
+    facts.counts = values.counts;
+    facts.names = values.names;
+    ArrayPush(facts.rows, k);
+    if k > 3 {
+        return facts;
+    }
+    facts.n = k;
+    return facts;
+}
+
+func Main() -> Void
+{
+    var values: Values = Values([1], [2]);
+    var facts: Facts = Collected(values, 2);
+    facts.counts[0] = 8;
+    ArrayPush(facts.names, 9);
+    Log(values.counts[0]);
+    Log(ArrayLength(values.names));
+    Log(facts.counts[0] * 10 + ArrayLength(facts.names));
+    var other: Facts = Collected(values, 5);
+    other.counts[0] = 7;
+    Log(values.counts[0]);
+}

@@ -4,6 +4,7 @@
 #include "../type_checker/type_checker_call_constructor_internal.h"
 #include "../../parser/ast_api.h"
 #include "../../common/string_compat.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -60,6 +61,39 @@ bool semantic_param_publication_clone_independent(SemanticContext *ctx, const Ty
     return clone_copies_deeply(ctx, type, 0);
 }
 
+static bool clone_shared_parts(SemanticContext *ctx, const Type *type, int depth, char *path, size_t size,
+    bool (*visit)(void *data, const char *path), void *data)
+{
+    if (clone_copies_deeply(ctx, type, depth)) return true;
+    size_t base = strlen(path);
+    ASTNode *decl = type != NULL && type->kind == TYPE_KIND_CLASS ? semantic_host_decl_for_type(ctx, type) : NULL;
+    NominalDeclKind kind = decl != NULL && decl->type == AST_CLASS_DECL ? ast_class_nominal_kind(decl) : NOMINAL_DECL_OBJECT;
+    if (depth > 16 || (kind != NOMINAL_DECL_STRUCT && kind != NOMINAL_DECL_CLASS)) return visit(data, path);
+    for (size_t i = 0;; i++) {
+        const char *name = NULL;
+        Type *field = constructor_decl_field_resolved_type_at(decl, i, &name, ctx);
+        if (name == NULL) return true;
+        if ((size_t)snprintf(path + base, size - base, ".%s", name) >= size - base) return false;
+        bool visited = clone_shared_parts(ctx, field, depth + 1, path, size, visit, data);
+        path[base] = '\0';
+        if (!visited) return false;
+    }
+}
+
+bool semantic_param_publication_clone_shared_parts(SemanticContext *ctx, const Type *type,
+    bool (*visit)(void *data, const char *path), void *data)
+{
+    char path[512] = "";
+    return clone_shared_parts(ctx, type, 0, path, sizeof(path), visit, data);
+}
+
+/* The built-in Clone of one value. */
+bool publication_clone(const PublishedNode *row)
+{
+    return row != NULL && row->declaration == 0 && row->value_binding == 0 && row->argument_count == 1 &&
+        row->target_name != NULL && strcmp(row->target_name, "Clone") == 0;
+}
+
 /* ArraySort and ArrayReverse permute their Array's elements in place and
  * return the same Array (C: the receiver expression; LLVM: the receiver's
  * reloaded value). */
@@ -74,6 +108,25 @@ bool publication_array_permutation(const PublishedNode *row)
 bool semantic_param_publication_checked_array_permutation(const SemanticContext *ctx, const ASTNode *call)
 {
     return publication_array_permutation(publication_result_current(ctx, call));
+}
+
+/* MapGet and ListGet return the stored value as it stands: a struct or
+ * collection result shares its storage with the container's element. The
+ * names are reserved: no program declaration can take one. */
+bool publication_container_read(const PublishedNode *row)
+{
+    return row != NULL && row->argument_count == 2 && row->target_name != NULL &&
+        (strcmp(row->target_name, "MapGet") == 0 || strcmp(row->target_name, "ListGet") == 0);
+}
+
+/* The result is what argument `ordinal` holds, or its default. */
+bool publication_payload_read(const PublishedNode *row, size_t ordinal)
+{
+    if (row == NULL || !row->stdlib || row->declaration != 0 || row->value_binding != 0 || row->target_name == NULL)
+        return false;
+    return row->argument_count == 2 ? strcmp(row->target_name, "UnwrapOr") == 0
+        : row->argument_count == 1 && ordinal == 0 && (strcmp(row->target_name, "Unwrap") == 0 ||
+              strcmp(row->target_name, "UnwrapErr") == 0 || strcmp(row->target_name, "QueuePop") == 0);
 }
 
 /* A checked ArrayPop shortens its receiver in place and returns nothing:

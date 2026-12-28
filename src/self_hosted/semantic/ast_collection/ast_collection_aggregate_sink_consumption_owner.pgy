@@ -179,7 +179,7 @@ func SemanticAstCollectionAggregateSinkAssignmentAlias(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, function_id: Int, syntax_id: Int,
-    ref restored: SemanticAstCollectionAggregateSinkPlace,
+    ref restored: SemanticAstCollectionAggregateSinkPlace, ref copies: HashMap<String, Int>,
     inout aliases: SemanticAstCollectionAggregateSinkAliases, reach: Int, origin: Int
 ) -> Int {
     let target: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
@@ -188,7 +188,8 @@ func SemanticAstCollectionAggregateSinkAssignmentAlias(
     let source: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, UnwrapOption(value));
     let base: Int = SemanticAstCollectionAggregateSinkAliasRow(aliases, source.key);
-    if !source.ok || source.temporary || base < 0 { return 0; }
+    if !source.ok || source.temporary || base < 0 ||
+        MapHas(copies, Concat("landed:", ToString(UnwrapOption(value)))) { return 0; }
     if base == 0 && SemanticAstCollectionAggregateSinkEdgeAfterUse(artifact, syntax_id, reach, origin) { return 0; }
     let written: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, UnwrapOption(target));
@@ -206,12 +207,14 @@ func SemanticAstCollectionAggregateSinkAssignmentAlias(
 // on an untracked partial alias. `restored` is the place the root was moved
 // out of, or a place that is not ok. With a use site `reach` > 0, only the
 // aliases the root's value at that use can have: edges from the root that
-// run after the use are left out.
+// run after the use are left out. A definition whose value `copies` names as
+// a landed copy owns that copy and aliases nothing.
 func SemanticAstCollectionAggregateSinkAliasesForFunction(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts, ref assignments: SemanticAstAssignmentFacts,
-    function_id: Int, root_key: Int, ref restored: SemanticAstCollectionAggregateSinkPlace, reach: Int
+    function_id: Int, root_key: Int, ref restored: SemanticAstCollectionAggregateSinkPlace,
+    ref copies: HashMap<String, Int>, reach: Int
 ) -> SemanticAstCollectionAggregateSinkAliases {
     var origin: Int = function_id;
     if root_key >= 0 && root_key < ArrayLength(locals.node_ids) { origin = locals.node_ids[root_key]; }
@@ -246,7 +249,8 @@ func SemanticAstCollectionAggregateSinkAliasesForFunction(
                     locals.node_ids[row], UnwrapOption(value));
                 let base: Int = SemanticAstCollectionAggregateSinkAliasRow(aliases, place.key);
                 if place.ok && !place.temporary && base >= 0 && (base != 0 ||
-                    !SemanticAstCollectionAggregateSinkEdgeAfterUse(artifact, locals.node_ids[row], reach, origin)) {
+                    !SemanticAstCollectionAggregateSinkEdgeAfterUse(artifact, locals.node_ids[row], reach, origin)) &&
+                    !MapHas(copies, Concat("landed:", ToString(UnwrapOption(value)))) {
                     SemanticAstCollectionAggregateSinkAliasAdd(aliases, row, base, place.chain);
                     changed = true;
                 }
@@ -257,7 +261,7 @@ func SemanticAstCollectionAggregateSinkAliasesForFunction(
         while row < ArrayLength(assignments.node_ids) {
             if assignments.function_node_ids[row] == function_id {
                 let added: Int = SemanticAstCollectionAggregateSinkAssignmentAlias(artifact, signatures,
-                    locals, inferred_types, surfaces, function_id, assignments.node_ids[row], restored, aliases,
+                    locals, inferred_types, surfaces, function_id, assignments.node_ids[row], restored, copies, aliases,
                     reach, origin);
                 if added < 0 {
                     let refused_keys: Array<Int> = [];

@@ -1,6 +1,9 @@
 // Statement-form exclusive mutation admission and exact compiler-Clone
 // detachment proof. General argument/member mutation remains owned by
 // ast_collection_exclusive_value_mutation_owner.pgy.
+import "ast_collection_exclusive_argument_copy_owner.pgy";
+import "ast_collection_exclusive_given_value_copy_owner.pgy";
+import "ast_collection_exclusive_one_holder_owner.pgy";
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_call_effect_fact_owner.pgy";
 import "ast_collection_exclusive_copy_before_write_owner.pgy";
@@ -124,6 +127,16 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
     ref values: SemanticAstCollectionExclusiveValueFacts,
     inout clone_nodes: Array<Int>, inout landed: Array<Int>
 ) -> Int {
+    let holdings: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveHoldingsFrom(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, assignments, statements, values);
+    let held_twice: Int = SemanticAstCollectionExclusiveSelectOneHolderCopies(
+        artifact, signatures, constructors, surfaces, holdings, clone_nodes, landed);
+    if held_twice > 0 { return held_twice; }
+    SemanticAstCollectionExclusiveSelectGivenValueCopies(artifact, signatures, constructors, locals, inferred_types,
+        surfaces, mutating, values, holdings, clone_nodes, landed);
+    let changed_argument: Int = SemanticAstCollectionExclusiveSelectArgumentCopies(artifact, signatures, constructors,
+        locals, inferred_types, surfaces, mutating, values, clone_nodes, landed);
+    if changed_argument > 0 { return changed_argument; }
     var surface: Int = 0;
     while surface < ArrayLength(surfaces.node_ids) {
         let function_id: Int = surfaces.function_node_ids[surface];

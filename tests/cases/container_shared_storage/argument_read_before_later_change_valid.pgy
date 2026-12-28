@@ -1,0 +1,80 @@
+// Arguments are read in order: one that a later argument of the same call
+// changes keeps the value it was read with.
+struct Bag { n: Int; xs: Array<Int>; zs: Array<Int>; }
+struct Outer { b: Bag; k: Int; }
+
+func Replace(inout b: Bag) -> Array<Int>
+{
+    b.xs = [7];
+    return [8];
+}
+
+func Add(inout xs: Array<Int>) -> Array<Int>
+{
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 7);
+    return [8];
+}
+
+func Set(inout xs: Array<Int>) -> Int
+{
+    xs[0] = 7;
+    return 8;
+}
+
+func SetBag(inout b: Bag) -> Int
+{
+    b.xs[0] = 7;
+    b.n = 9;
+    return 8;
+}
+
+func Joined(xs: Array<Int>, y: Int) -> Int
+{
+    return xs[0] * 10 + y;
+}
+
+func FieldReplaced() -> Int
+{
+    var b: Bag = Bag(1, [2], [3]);
+    let c: Bag = Bag(b.n, b.xs, Replace(b));
+    return c.xs[0] * 10 + b.xs[0];
+}
+
+func SelfReplaced() -> Int
+{
+    var b: Bag = Bag(1, [2], [3]);
+    b = Bag(b.n, b.xs, Replace(b));
+    return b.xs[0];
+}
+
+func Grown() -> Int
+{
+    var xs: Array<Int> = [2];
+    let c: Bag = Bag(1, xs, Add(xs));
+    return c.xs[0] * 100 + ArrayLength(c.xs) * 10 + ArrayLength(xs);
+}
+
+func WholeRecord() -> Int
+{
+    var b: Bag = Bag(1, [2], [3]);
+    let o: Outer = Outer(b, SetBag(b));
+    return o.b.xs[0] * 100 + o.b.n * 10 + b.n;
+}
+
+func ReadByACall() -> Int
+{
+    var xs: Array<Int> = [2];
+    return Joined(xs, Set(xs)) * 10 + xs[0];
+}
+
+func Main() -> Void
+{
+    Log(FieldReplaced());
+    Log(SelfReplaced());
+    Log(Grown());
+    Log(WholeRecord());
+    Log(ReadByACall());
+}

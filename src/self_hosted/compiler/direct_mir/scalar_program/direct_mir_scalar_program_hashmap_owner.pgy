@@ -100,6 +100,17 @@ func DirectMirScalarProgramHashMapCloneTypeReady(type_name: String) -> Bool {
         llvm_abi.ok && c_abi.type_name == llvm_abi.type_name;
 }
 
+// True when `node` is a local, a parameter or a member of one: a place whose
+// address the copy can take. A member of any other record value is copied from
+// a temporary that holds it.
+func DirectMirScalarProgramHashMapClonePlace(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    let kind: Int = facts.node_kinds[node];
+    return kind == DirectMirScalarProgramExprLocal() || kind == DirectMirScalarProgramExprParameter() ||
+        DirectMirTypedRecordMemberPathFromExpression(facts, 0, node, node).root >= 0;
+}
+
 func DirectMirScalarProgramHashMapNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Bool {
@@ -116,10 +127,8 @@ func DirectMirScalarProgramHashMapNodeReady(
             facts.node_types[receiver] != facts.node_types[node] ||
             literal != "" ||
             !DirectMirScalarProgramHashMapCloneTypeReady(facts.node_types[node]) { return false; }
-        let receiver_kind: Int = facts.node_kinds[receiver];
-        return receiver_kind == DirectMirScalarProgramExprLocal() ||
-            receiver_kind == DirectMirScalarProgramExprParameter() ||
-            DirectMirTypedRecordMemberPathFromExpression(facts, 0, receiver, receiver).root >= 0;
+        return DirectMirScalarProgramHashMapClonePlace(facts, receiver) ||
+            facts.node_kinds[receiver] == DirectMirScalarProgramExprLogicalRecordMember();
     }
     if literal != "" { return false; }
     let protocol: SemanticExpressionGraphCollectionCallProtocolFact =

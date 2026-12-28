@@ -20,6 +20,8 @@ func SemanticAstCollectionExclusiveSharingUseReady(
     inout consumed: HashMap<String, Int>, function_id: Int, syntax_id: Int, edge: SemanticCallArgumentEdgeView
 ) -> Bool {
     if !edge.ok { return false; }
+    // An argument that takes a Clone hands over storage of its own.
+    if MapHas(copies, Concat("landed:", ToString(edge.argument_node))) { return true; }
     let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, edge.argument_node);
     if !place.ok || place.temporary { return true; }

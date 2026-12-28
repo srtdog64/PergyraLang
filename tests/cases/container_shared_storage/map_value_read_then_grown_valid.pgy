@@ -1,0 +1,15 @@
+func Main() -> Void
+{
+    var rows: HashMap<String, Array<Int>> = MapNew();
+    MapSet(rows, "a", [1]);
+    var xs: Array<Int> = [2];
+    xs = MapGet(rows, "a");
+    ArrayPush(xs, 5);
+    ArrayPush(xs, 6);
+    ArrayPush(xs, 7);
+    ArrayPush(xs, 8);
+    let kept: Array<Int> = MapGet(rows, "a");
+    Log(kept[0]);
+    Log(ArrayLength(kept));
+    Log(ArrayLength(xs));
+}

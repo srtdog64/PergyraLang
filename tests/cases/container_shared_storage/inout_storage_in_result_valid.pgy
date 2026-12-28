@@ -1,0 +1,26 @@
+struct Box { n: Int; xs: Array<Int>; }
+
+func Next(inout box: Box) -> Box
+{
+    box.n = box.n + 1;
+    return box;
+}
+
+func Rows(inout box: Box) -> Option<Array<Int>>
+{
+    if box.n > 0 { return Some(box.xs); }
+    return None();
+}
+
+func Main() -> Void
+{
+    var box: Box = Box(1, [2]);
+    var next: Box = Box(0, [0]);
+    next = Next(box);
+    let rows: Option<Array<Int>> = Rows(box);
+    box.xs[0] = 9;
+    Log(next.xs[0]);
+    let kept: Array<Int> = rows ?? [5];
+    Log(kept[0]);
+    Log(box.xs[0]);
+}

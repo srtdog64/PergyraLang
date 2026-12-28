@@ -36,6 +36,7 @@ POSITIVES=(
     "slice_element_named_retainer_then_set_copied_valid|5 77 2"
     "slice_foreach_pushed_then_set_copied_valid|5 77 1"
     "list_let_pushed_into_owning_array_valid|5 77 2"
+    "fresh_pushed_into_literal_valid|a bc 2"
 )
 
 for backend in $BACKENDS; do

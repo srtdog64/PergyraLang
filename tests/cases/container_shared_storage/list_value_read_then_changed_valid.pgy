@@ -1,0 +1,11 @@
+func Main() -> Void
+{
+    var rows: List<Array<Int>> = ListNew();
+    ListPush(rows, [1, 2]);
+    var xs: Array<Int> = [3];
+    xs = ListGet(rows, 0);
+    xs[0] = 9;
+    let kept: Array<Int> = ListGet(rows, 0);
+    Log(kept[0]);
+    Log(xs[0]);
+}

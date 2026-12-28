@@ -58,7 +58,7 @@ for backend in c llvm; do
         borrow_formal_aggregate_scalar_copy_positive \
         borrow_formal_sync_typed_result_cleanup_positive borrow_formal_member_array_snapshot_positive \
         borrow_formal_row_scalar_copy_positive inout_use_unique_scalar_copy_positive \
-        inout_borrowed_push_deferred_indexed_negative \
+        inout_borrowed_push_deferred_indexed_negative inout_borrowed_loop_sibling_negative \
         inout_shallow_accumulator_owned_mutation_negative; do
         observe "$name"
         grep -Fxq 'body_ok=true' "$WORK/$backend-$name.log" || fail "$backend refused $name"
@@ -67,7 +67,7 @@ for backend in c llvm; do
         borrow_formal_alias_deferred_read_negative own_generation_nonterminal_cleanup_negative \
         own_generation_double_transfer_negative own_event_read_after_negative inout_event_loop_push_drop_negative \
         inout_borrowed_push_sibling_indexed_negative \
-        inout_borrowed_loop_consume_negative inout_borrowed_loop_sibling_negative \
+        inout_borrowed_loop_consume_negative \
         own_descriptor_retention_use_after_move_negative \
         inout_terminal_hides_later_retention_negative \
         inout_repeated_descriptor_retention_negative \

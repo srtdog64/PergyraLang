@@ -123,6 +123,11 @@ bool semantic_array_storage_has_pending_elements(SemanticContext *ctx,
  * after the value. Not for a return inside a closure. */
 size_t semantic_array_storage_return_value_begin(const SemanticContext *ctx);
 void semantic_array_storage_return_value_checked(SemanticContext *ctx, size_t first);
+/* `binding = value` was checked: the handoffs of the binding's old Array
+ * that the value itself makes end here when the callee cannot return that
+ * Array and the value is a call whose result is proved to own its storage. */
+void semantic_array_storage_rebind_checked(SemanticContext *ctx,
+    const Symbol *binding, const ASTNode *value);
 
 /* A returned Array descriptor is separate from its elements' backing. A
  * call-result birth stays provisional until every reachable return in the
