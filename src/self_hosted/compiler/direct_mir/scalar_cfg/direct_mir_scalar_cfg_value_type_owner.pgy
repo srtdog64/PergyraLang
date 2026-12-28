@@ -46,7 +46,7 @@ func DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(ref index: MirR
         let local_name: String = locals.local_names[local_binding];
         let local_ref: String = locals.local_ref_value_ids[local_binding];
         let parameter_ordinal: Int = SelfMirLocalRefParameterOrdinalForOwner(
-            local_ref, ToInt(index.source_syntax_id));
+            local_ref, index.source_syntax_id);
         var parameter_type: String = "";
         var entry_value: String = "";
         if StartsWith(local_ref, "parameter:") {

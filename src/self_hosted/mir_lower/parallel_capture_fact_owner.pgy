@@ -20,11 +20,9 @@ func MirParallelCaptureBoolEquals(
     if !JsonObjectFactValueBounds(row, field, bounds) {
         return false;
     }
-    let token: String = JsonScalarToken(row.json, row.json_extent, bounds[0], bounds[1]);
-    if expected {
-        return token == "true";
-    }
-    return token == "false";
+    let value: Option<Bool> = JsonBoolValueOptWithin(
+        row.json, row.json_extent, bounds[0], bounds[1]);
+    return IsSome(value) && UnwrapOption(value) == expected;
 }
 
 func MirParallelCaptureRowReady(
@@ -33,17 +31,16 @@ func MirParallelCaptureRowReady(
 ) -> Bool {
     let name_opt: Option<String> = JsonObjectFactStringFieldOpt(row, "name");
     let kind_opt: Option<String> = JsonObjectFactStringFieldOpt(row, "kind");
-    let writer_opt: Option<String> = JsonObjectFactNumberFieldOpt(row, "writer_task");
+    let writer_opt: Option<Int> = MirMemberIntField(row, "writer_task");
     if !IsSome(name_opt) || !IsSome(kind_opt) || !IsSome(writer_opt) {
         return false;
     }
     let name: String = UnwrapOption(name_opt);
     let kind: String = UnwrapOption(kind_opt);
-    let writer_text: String = UnwrapOption(writer_opt);
     if StringLength(name) == 0 {
         return false;
     }
-    let writer: Int = ToInt(writer_text);
+    let writer: Int = UnwrapOption(writer_opt);
     if kind == "snapshot_copy" {
         return writer >= 0 && writer < task_count;
     }
@@ -54,22 +51,20 @@ func MirParallelCaptureRowReady(
 }
 
 func MirParallelCaptureBoundaryReady(row: JsonObjectFactTable) -> Bool {
-    let id_opt: Option<String> = JsonObjectFactNumberFieldOpt(row, "source_stable_id");
-    let tasks_opt: Option<String> = JsonObjectFactNumberFieldOpt(row, "task_count");
+    let id_opt: Option<Int> = MirMemberIntField(row, "source_stable_id");
+    let tasks_opt: Option<Int> = MirMemberIntField(row, "task_count");
     if !IsSome(id_opt) || !IsSome(tasks_opt) ||
        !MirParallelCaptureBoolEquals(row, "sealed", true) {
         return false;
     }
-    let id_text: String = UnwrapOption(id_opt);
-    let task_count_text: String = UnwrapOption(tasks_opt);
-    if ToInt(id_text) <= 0 || ToInt(task_count_text) < 0 {
+    if UnwrapOption(id_opt) <= 0 || UnwrapOption(tasks_opt) < 0 {
         return false;
     }
     let rows: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(row, "rows");
     if !JsonArrayObjectFactTableReady(rows) {
         return false;
     }
-    let task_count: Int = ToInt(task_count_text);
+    let task_count: Int = UnwrapOption(tasks_opt);
     let row_count: Int = JsonArrayObjectFactCount(rows);
     var i: Int = 0;
     while i < row_count {
@@ -112,22 +107,20 @@ func MirParallelCaptureFactsFromTableReady(
         if !MirParallelCaptureBoundaryReady(boundary) {
             return false;
         }
-        let id_opt: Option<String> =
-            JsonObjectFactNumberFieldOpt(boundary, "source_stable_id");
+        let id_opt: Option<Int> =
+            MirMemberIntField(boundary, "source_stable_id");
         if !IsSome(id_opt) {
             return false;
         }
-        let id_text: String = UnwrapOption(id_opt);
-        let id: Int = ToInt(id_text);
+        let id: Int = UnwrapOption(id_opt);
         var j: Int = 0;
         while j < i {
             let prior: JsonObjectFactTable =
                 JsonArrayObjectFactAt(boundaries, j);
-            let prior_id: Option<String> =
-                JsonObjectFactNumberFieldOpt(prior, "source_stable_id");
+            let prior_id: Option<Int> =
+                MirMemberIntField(prior, "source_stable_id");
             if IsSome(prior_id) {
-                let prior_id_text: String = UnwrapOption(prior_id);
-                if ToInt(prior_id_text) == id {
+                if UnwrapOption(prior_id) == id {
                     return false;
                 }
             }

@@ -107,8 +107,7 @@ func MirIntentExecutionStringAt(
         if !IsSome(decoded) { return MirIntentExecutionStringValue(false, ""); }
         return MirIntentExecutionStringValue(true, UnwrapOption(decoded));
     }
-    if nullable && end == start + 4 &&
-        StringWindowSubEquals(json, json_extent, end, start, 4, "null") {
+    if nullable && MirMemberScalarEquals(json, json_extent, start, end, "null") {
         return MirIntentExecutionStringValue(true, "");
     }
     return MirIntentExecutionStringValue(false, "");
@@ -121,13 +120,9 @@ func MirIntentExecutionIntAt(
         row >= ArrayLength(fields.ends) {
         return MirIntentExecutionIntValue(false, 0);
     }
-    let text: String = Substring(
-        json, fields.starts[row], fields.ends[row] - fields.starts[row]
-    );
-    if text == "" || ToString(ToInt(text)) != text || ToInt(text) < 0 {
-        return MirIntentExecutionIntValue(false, 0);
-    }
-    return MirIntentExecutionIntValue(true, ToInt(text));
+    let value: Option<Int> = MirMemberInt(json, StringLength(json), fields.starts[row], fields.ends[row]);
+    if !IsSome(value) || UnwrapOption(value) < 0 { return MirIntentExecutionIntValue(false, 0); }
+    return MirIntentExecutionIntValue(true, UnwrapOption(value));
 }
 
 func MirIntentExecutionBoolAt(
@@ -139,12 +134,10 @@ func MirIntentExecutionBoolAt(
     }
     let start: Int = fields.starts[row];
     let end: Int = fields.ends[row];
-    if end == start + 4 &&
-        StringWindowSubEquals(json, json_extent, end, start, 4, "true") {
+    if MirMemberScalarEquals(json, json_extent, start, end, "true") {
         return MirIntentExecutionBoolValue(true, true);
     }
-    if end == start + 5 &&
-        StringWindowSubEquals(json, json_extent, end, start, 5, "false") {
+    if MirMemberScalarEquals(json, json_extent, start, end, "false") {
         return MirIntentExecutionBoolValue(true, false);
     }
     return MirIntentExecutionBoolValue(false, false);
@@ -223,13 +216,13 @@ func MirIntentExecutionUniqueIntField(
     ) != 1 {
         return MirIntentExecutionIntValue(false, 0);
     }
-    let value: Option<String> = JsonObjectNumberFieldOptWithin(
-        json, json_extent, start, end, field
-    );
-    if !IsSome(value) || UnwrapOption(value) == "" ||
-        ToString(ToInt(UnwrapOption(value))) != UnwrapOption(value) ||
-        ToInt(UnwrapOption(value)) < 0 {
+    var bounds: Array<Int> = [0, 0];
+    if !JsonObjectFieldValueBoundsWithin(json, json_extent, start, end, field, bounds) {
         return MirIntentExecutionIntValue(false, 0);
     }
-    return MirIntentExecutionIntValue(true, ToInt(UnwrapOption(value)));
+    let value: Option<Int> = MirMemberInt(json, json_extent, bounds[0], bounds[1]);
+    if !IsSome(value) || UnwrapOption(value) < 0 {
+        return MirIntentExecutionIntValue(false, 0);
+    }
+    return MirIntentExecutionIntValue(true, UnwrapOption(value));
 }

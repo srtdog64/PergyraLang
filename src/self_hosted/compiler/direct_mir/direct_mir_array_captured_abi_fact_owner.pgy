@@ -13,21 +13,21 @@ func DirectMirArrayCanonicalAbiRow(
 ) -> MirAbiLayoutRowCapture {
     let layout: DirectMirArrayStorageLayoutContract = DirectMirArrayStorageLayoutContractFact();
     if !DirectMirArrayStorageLayoutContractReady(layout) { return InvalidMirAbiLayoutRowCapture(); }
-    let word: String = ToString(layout.align);
+    let word: Int = layout.align;
     let names: Array<String> = [layout.data_field, layout.length_field,
         layout.capacity_field, layout.allocator_field];
-    let offsets: Array<String> = [ToString(layout.data_offset), ToString(layout.length_offset),
-        ToString(layout.capacity_offset), ToString(layout.allocator_offset)];
-    let sizes: Array<String> = [word, word, word, word];
-    let aligns: Array<String> = [word, word, word, word];
-    return MirAbiLayoutRowCapture(true, type_name, ToString(layout.size), word,
-        names, offsets, sizes, aligns, runtime_fn, inner_c_type, "0", "", "0", "0", "");
+    let offsets: Array<Int> = [layout.data_offset, layout.length_offset,
+        layout.capacity_offset, layout.allocator_offset];
+    let sizes: Array<Int> = [word, word, word, word];
+    let aligns: Array<Int> = [word, word, word, word];
+    return MirAbiLayoutRowCapture(true, type_name, layout.size, word,
+        names, offsets, sizes, aligns, runtime_fn, inner_c_type, 0, "", 0, 0, "");
 }
 
 func DirectMirArrayCapturedAbiMatches(
     ref abi: MirAbiLayoutRowCapture, ref canonical: MirAbiLayoutRowCapture
 ) -> Bool {
-    let identity: String = DirectMirAbiRowIdentityText(canonical);
+    let identity: String = DirectMirAbiRowIdentityKey(canonical);
     return abi.valid && canonical.valid && identity != "" &&
-        DirectMirAbiRowIdentityText(abi) == identity;
+        DirectMirAbiRowIdentityKey(abi) == identity;
 }

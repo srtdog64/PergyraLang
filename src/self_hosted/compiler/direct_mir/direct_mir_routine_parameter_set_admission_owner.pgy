@@ -44,7 +44,7 @@ func DirectMirRoutineParameterSetFactFromBounds(
         ArrayPush(abi_types, param.abi_type_name);
         ArrayPush(abi_ids, param.abi_layout_id);
         ArrayPush(abi_required, param.abi_required);
-        ArrayPush(abi_row_keys, DirectMirAbiRowIdentityText(param.abi));
+        ArrayPush(abi_row_keys, DirectMirAbiRowIdentityKey(param.abi));
         ArrayPush(digests, param.digest);
         if row == 0 { first = param; }
         cursor = bounds[1];

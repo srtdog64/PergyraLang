@@ -7,6 +7,7 @@
 // record's producer made that array
 // (direct_mir_scalar_program_kept_record_array_element_owner.pgy).
 import "direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
+import "direct_mir_scalar_program_library_call_owner.pgy";
 import "direct_mir_scalar_program_string_result_lending_owner.pgy";
 import "direct_mir_scalar_program_string_result_field_path_owner.pgy";
 import "direct_mir_scalar_program_kept_record_array_element_owner.pgy";
@@ -71,6 +72,7 @@ func DirectMirScalarProgramStringLeafKind(
         return kinds[slot];
     }
     if plan.routines.return_types[routine] == "String" && DirectMirIdentityCellTextProjection(plan, leaf) { return owned; }
+    if DirectMirScalarProgramOwnedCharacterResult(plan.program.expressions, leaf) { return owned; }
     if kind == DirectMirScalarProgramExprStringLiteral() { return DirectMirScalarProgramStringResultLent(); }
     if kind == DirectMirScalarProgramExprArrayStringIndex() &&
         DirectMirScalarProgramKeptArrayElement(plan, routine, leaf, kept) { return DirectMirScalarProgramStringResultLent(); }

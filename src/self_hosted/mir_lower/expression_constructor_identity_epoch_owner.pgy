@@ -1,3 +1,4 @@
+import "../mir/packed_value_owner.pgy";
 import "expression_identity_epoch_fact_owner.pgy";
 import "program_routine_index_owner.pgy";
 import "routine_inventory_owner.pgy";
@@ -16,10 +17,11 @@ func MirExpressionIdentityEpochAppendEnums(ref routines: MirProgramRoutineIndex,
     var declaration: Int = 0;
     while declaration < MirProgramDeclarationIndexCount(routines.declarations) {
         if routines.declarations.kinds[declaration] == "enum" {
-            let source_text: String = MirObjectNumberFactAtBounds(routines.source_json,
+            let source_fact: Option<Int> = MirObjectIntFactAtBounds(routines.source_json,
                 routines.source_json_extent, routines.declarations.starts[declaration],
                 routines.declarations.ends[declaration], "source_syntax_id");
-            let source_id: Int = ToInt(source_text);
+            if !IsSome(source_fact) { return false; }
+            let source_id: Int = UnwrapOption(source_fact);
             var canonical_id: Int = -1;
             var row: Int = 0;
             while row < ArrayLength(enums.node_ids) {
@@ -33,7 +35,7 @@ func MirExpressionIdentityEpochAppendEnums(ref routines: MirProgramRoutineIndex,
                 }
                 row = row + 1;
             }
-            if source_id <= 0 || ToString(source_id) != source_text || canonical_id <= 0 ||
+            if source_id <= 0 || canonical_id <= 0 ||
                 !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids,
                     canonical_sorted) {
                 return false;
@@ -46,19 +48,21 @@ func MirExpressionIdentityEpochAppendEnums(ref routines: MirProgramRoutineIndex,
 
 func MirExpressionIdentityEpochEnumTargetsReady(ref routines: MirProgramRoutineIndex,
     ref graph: SemanticExpressionGraphFacts) -> Bool {
-    var enum_ids: HashMap<String, Int> = MapNew();
+    var enum_ids: HashMap<Int, Int> = MapNew();
     var owner_ids: HashMap<String, Int> = MapNew();
     var allowed: HashMap<String, Int> = MapNew();
     var declaration: Int = 0;
     while declaration < MirProgramDeclarationIndexCount(routines.declarations) {
         if routines.declarations.kinds[declaration] == "enum" {
-            let source: String = MirObjectNumberFactAtBounds(routines.source_json,
+            let source_fact: Option<Int> = MirObjectIntFactAtBounds(routines.source_json,
                 routines.source_json_extent, routines.declarations.starts[declaration],
                 routines.declarations.ends[declaration], "source_syntax_id");
-            if ToInt(source) <= 0 || MapHas(enum_ids, source) ||
+            if !IsSome(source_fact) { return false; }
+            let source: Int = UnwrapOption(source_fact);
+            if source <= 0 || MapHas(enum_ids, source) ||
                 MapHas(owner_ids, routines.declarations.names[declaration]) { return false; }
             MapSet(enum_ids, source, declaration);
-            MapSet(owner_ids, routines.declarations.names[declaration], ToInt(source));
+            MapSet(owner_ids, routines.declarations.names[declaration], source);
         }
         declaration = declaration + 1;
     }
@@ -68,18 +72,18 @@ func MirExpressionIdentityEpochEnumTargetsReady(ref routines: MirProgramRoutineI
         if !MapHas(owner_ids, owner_name) { return false; }
         let source: Int = MapGet(owner_ids, owner_name);
         let name: String = routines.declarations.enum_variants.names[variant];
-        MapSet(allowed, ToString(source) + ":" + name, 1);
-        MapSet(allowed, ToString(source) + ":" + owner_name + "." + name, 1);
-        MapSet(allowed, ToString(source) + ":" + SemanticCallableCanonicalDeclaredName(owner_name, name), 1);
+        MapSet(allowed, MirPackedNumber(source) + ":" + name, 1);
+        MapSet(allowed, MirPackedNumber(source) + ":" + owner_name + "." + name, 1);
+        MapSet(allowed, MirPackedNumber(source) + ":" + SemanticCallableCanonicalDeclaredName(owner_name, name), 1);
         variant = variant + 1;
     }
     var node: Int = 0;
     while node < SemanticExpressionGraphArenaNodeCount(graph.arena) {
-        let source: String = ToString(graph.arena.identities.call_target_syntax_ids[node]);
+        let source: Int = graph.arena.identities.call_target_syntax_ids[node];
         if MapHas(enum_ids, source) &&
             ((graph.arena.call_target_kinds[node] != SemanticCallTargetDirect() &&
               graph.arena.call_target_kinds[node] != SemanticCallTargetNamespace()) ||
-             !MapHas(allowed, source + ":" + graph.arena.call_target_names[node])) {
+             !MapHas(allowed, MirPackedNumber(source) + ":" + graph.arena.call_target_names[node])) {
             return false;
         }
         node = node + 1;
@@ -97,10 +101,11 @@ func MirExpressionIdentityEpochAppendNominals(ref routines: MirProgramRoutineInd
     var declaration: Int = 0;
     while declaration < MirProgramDeclarationIndexCount(routines.declarations) {
         if (routines.declarations.kinds[declaration] == "class" || routines.declarations.kinds[declaration] == "struct") {
-            let source_text: String = MirObjectNumberFactAtBounds(routines.source_json,
+            let source_fact: Option<Int> = MirObjectIntFactAtBounds(routines.source_json,
                 routines.source_json_extent, routines.declarations.starts[declaration],
                 routines.declarations.ends[declaration], "source_syntax_id");
-            let source_id: Int = ToInt(source_text);
+            if !IsSome(source_fact) { return false; }
+            let source_id: Int = UnwrapOption(source_fact);
             var canonical_id: Int = -1;
             var row: Int = 0;
             while row < ArrayLength(nominals.node_ids) {
@@ -115,7 +120,7 @@ func MirExpressionIdentityEpochAppendNominals(ref routines: MirProgramRoutineInd
                 }
                 row = row + 1;
             }
-            if source_id <= 0 || ToString(source_id) != source_text || canonical_id <= 0 ||
+            if source_id <= 0 || canonical_id <= 0 ||
                 !MirExpressionIdentityEpochAppend(source_id, canonical_id, source_ids, canonical_ids,
                     canonical_sorted) {
                 return false;
@@ -128,27 +133,26 @@ func MirExpressionIdentityEpochAppendNominals(ref routines: MirProgramRoutineInd
 
 func MirExpressionIdentityEpochNominalTargetsReady(ref routines: MirProgramRoutineIndex,
     ref graph: SemanticExpressionGraphFacts) -> Bool {
-    var targets: HashMap<String, Int> = MapNew();
+    var targets: HashMap<Int, Int> = MapNew();
     var declaration: Int = 0;
     while declaration < MirProgramDeclarationIndexCount(routines.declarations) {
         if (routines.declarations.kinds[declaration] == "class" || routines.declarations.kinds[declaration] == "struct") {
-            let source: String = MirObjectNumberFactAtBounds(routines.source_json,
+            let source_fact: Option<Int> = MirObjectIntFactAtBounds(routines.source_json,
                 routines.source_json_extent, routines.declarations.starts[declaration],
                 routines.declarations.ends[declaration], "source_syntax_id");
-            if ToInt(source) <= 0 || MapHas(targets, source) { return false; }
+            if !IsSome(source_fact) { return false; }
+            let source: Int = UnwrapOption(source_fact);
+            if source <= 0 || MapHas(targets, source) { return false; }
             MapSet(targets, source, declaration);
         }
         declaration = declaration + 1;
     }
     var node: Int = 0;
     while node < SemanticExpressionGraphArenaNodeCount(graph.arena) {
-        // Every key reads above 0, so a node with no call target (id 0) has
-        // no row; it skips the text and the probe "0" would make.
         let target_id: Int = graph.arena.identities.call_target_syntax_ids[node];
         if target_id > 0 {
-            let source: String = ToString(target_id);
-            if MapHas(targets, source) {
-                let row: Int = MapGet(targets, source);
+            if MapHas(targets, target_id) {
+                let row: Int = MapGet(targets, target_id);
                 if graph.arena.call_target_kinds[node] != SemanticCallTargetDirect() ||
                     graph.arena.call_target_names[node] != routines.declarations.names[row] {
                     return false;

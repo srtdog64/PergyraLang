@@ -37,9 +37,9 @@ func DirectMirScalarProgramArrayBoolAbiScanLayout(
     if scan.found == 0 {
         scan.source = DirectMirScalarProgramArrayBoolAbiFact(
             true, 0, true, false, false, MirAbiLayoutIdFromCapture(abi),
-            ToInt(abi.size_text), ToInt(abi.align_text),
-            ToInt(abi.field_offsets[0]), ToInt(abi.field_offsets[1]),
-            ToInt(abi.field_offsets[2]), ToInt(abi.field_offsets[3]),
+            abi.size, abi.align,
+            abi.field_offsets[0], abi.field_offsets[1],
+            abi.field_offsets[2], abi.field_offsets[3],
             [], [], []);
     }
     scan.found = scan.found + 1;

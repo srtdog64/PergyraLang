@@ -46,7 +46,7 @@ func DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
             source = source + 1;
         }
         if found < 0 && SelfMirLocalRefParameterOrdinalForOwner(
-            local_ref_value_ids[row], ToInt(index.source_syntax_id)) < 0 { return false; }
+            local_ref_value_ids[row], index.source_syntax_id) < 0 { return false; }
         if found >= 0 { ArraySet(consumed, found, true); }
         row = row + 1;
     }

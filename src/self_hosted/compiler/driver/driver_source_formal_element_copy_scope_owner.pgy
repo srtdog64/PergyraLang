@@ -1,5 +1,6 @@
 // Current source only. 0=outside, 1=selected, 2=invalid advertised receipt.
 // Selection is not a backend admission or a replacement ownership proof.
+import "../../mir/packed_metadata_projection.pgy";
 import "driver_source_formal_element_copy_scope_tail_owner.pgy";
 import "../../semantic/ast_collection/ast_collection_formal_element_copy_current_owner.pgy";
 import "../../semantic/ast_body_type_bundle_owned_collection_receipt_owner.pgy";
@@ -11,7 +12,7 @@ struct DriverSourceFormalElementCopyScope {
     surface_row: Int; root: Int; element_node: Int; consumer_node: Int; call_node: Int;
     constructor_id: Int; field_id: Int; mutation_id: Int; mutation_kind: Int; mutation_value_node: Int;
     source_receiver_node: Int; source_index_node: Int; mutation_target_node: Int; mutation_index_node: Int;
-    entry_id: Int; ledger_json: String;
+    entry_id: Int; ledger_members: String;
     capture_kind: Int; literal_node: Int; source_type_node: Int; source_field_name_node: Int;
     named_index_value: Int; named_type_name: String; named_field_name: String; named_replacement_text: String;
 }
@@ -130,7 +131,7 @@ func DriverSourceFormalElementCopyScopeFromVerified(ref artifact: AstTreeArtifac
         if !IsSome(value_text) { return DriverSourceFormalElementCopyScopeEmpty(2); }
         replacement_text=Concat("",UnwrapOption(value_text));
     }
-    let ledger: String=SelfMirCallHandoffObject(verified.body_types.collection_ownership.call_handoff,fn);
+    let ledger: String=SelfMirPackedCallHandoffObject(verified.body_types.collection_ownership.call_handoff,fn);
     // Scalar copy and owned rendered ledger; no readonly aggregate or borrowed graph retained.
     return DriverSourceFormalElementCopyScope(1,artifact.identity_digest,artifact.count,verified.body_type_admission.expression_graph_node_count,
         fn,formal,0,block,decl,verified.body_types.collection_formal_effects.formal_element_copies.rows[0].surface_row,

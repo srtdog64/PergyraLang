@@ -35,7 +35,8 @@ func DirectMirScalarCfgProgramAppendStatement(operations: DirectMirScalarCfgProg
     // appended, the descriptors this call received are stale.
     if (source != "AST_CALL" && source != "AST_DEFER_STMT") || capture.result != "" { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
     if !DirectMirInstructionHasNoPhysicalAbi(instruction.json, instruction.json_extent, capture, "") ||
-        capture.abi_type_end != capture.abi_type_start + 4 { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
+        !MirMemberScalarEquals(instruction.json, instruction.json_extent,
+            capture.abi_type_start, capture.abi_type_end, "null") { return DirectMirScalarCfgProgramStatementAdmission(false, operations, expressions); }
     var operation_kind: Int = 0;
     var expected_type: String = "";
     var target_local: Int = -1;

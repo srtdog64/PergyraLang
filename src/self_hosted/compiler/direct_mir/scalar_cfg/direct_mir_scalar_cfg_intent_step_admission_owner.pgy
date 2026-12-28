@@ -68,7 +68,7 @@ func DirectMirScalarCfgIntentInvocationRejected() -> DirectMirScalarCfgIntentInv
 }
 
 // The call at MIR row `row`. `action_syntax_id` is the step's declared action
-// for its `on` row and "" for a compensation. `child` says the target is an
+// for its `on` row and -1 for a compensation. `child` says the target is an
 // intent returning Bool. A placed call runs on the step's subject through
 // its zone slot: an action on the written receiver, or a child intent named
 // by `on:` that takes the subject among its binding arguments. An unplaced
@@ -76,7 +76,7 @@ func DirectMirScalarCfgIntentInvocationRejected() -> DirectMirScalarCfgIntentInv
 // translate as clauses.
 func DirectMirScalarCfgIntentInvocationAt(
     ref routines: MirProgramRoutineIndex, ref intent_plan: MirIntentRoutinePlan,
-    row: Int, action_syntax_id: String, child: Bool, placed: Bool,
+    row: Int, action_syntax_id: Int, child: Bool, placed: Bool,
     ref placement: DirectMirIntentCellPlacement,
     ref instances: DirectMirRoutineInstanceInventory, caller: Int
 ) -> DirectMirScalarCfgIntentInvocation {
@@ -96,7 +96,7 @@ func DirectMirScalarCfgIntentInvocationAt(
         arguments = chain.argument_rows;
     }
     let source_id: Int = invocation.arena.identities.call_target_syntax_ids[call];
-    if source_id <= 0 || (action_syntax_id != "" && ToString(source_id) != action_syntax_id) { return invalid; }
+    if source_id <= 0 || (action_syntax_id != -1 && source_id != action_syntax_id) { return invalid; }
     let target: Int = DirectMirRoutineInstanceCallOrdinal(instances, caller, row, 0, call, source_id);
     if target <= 0 || target >= ArrayLength(instances.signatures) { return invalid; }
     let signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, target);
@@ -182,7 +182,7 @@ func DirectMirScalarCfgIntentStepFromOwners(
     if compensations == 1 {
         compensation = DirectMirScalarCfgIntentInvocationAt(
             routines, intent_plan, intent_plan.phases.compensate_rows[intent_plan.phases.compensate_starts[step_row]],
-            "", false, true, placement, instances, caller);
+            -1, false, true, placement, instances, caller);
         if !compensation.valid ||
             DirectMirRoutineInstanceSignatureAt(instances, compensation.callable).return_type != "Void" {
             return invalid;

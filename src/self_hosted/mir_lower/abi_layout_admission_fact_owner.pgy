@@ -22,24 +22,17 @@ func MirCapturedRequiredAbiLayoutRowAdmission(
         id_start < 0 || id_end <= id_start ||
         required_start < 0 || required_end <= required_start ||
         layout_start < 0 || layout_end <= layout_start ||
-        required_start + 4 != required_end || !StringWindowSubEquals(
-            json, json_extent, required_end, required_start, 4, "true"
-        ) || JsonCharCodeAt(json, json_extent, layout_end, layout_start) !=
+        !MirMemberScalarEquals(json, json_extent, required_start, required_end, "true") || JsonCharCodeAt(json, json_extent, layout_end, layout_start) !=
             JsonAsciiCode("{") {
         return None;
     }
-    let id_text: String = StringWindowSubstring(
-        json, json_extent, id_end, id_start, id_end - id_start
-    );
-    if id_text == "" || ToString(ToInt(id_text)) != id_text ||
-        ToInt(id_text) <= 0 {
-        return None;
-    }
+    let id: Option<Int> = MirMemberInt(json, json_extent, id_start, id_end);
+    if !IsSome(id) || UnwrapOption(id) <= 0 { return None; }
     let row: MirAbiLayoutRowCapture = MirAbiLayoutRowCaptureWithin(
         json, json_extent, layout_start, layout_end
     );
     if !row.valid || row.type_name != captured_type_name ||
-        MirAbiLayoutIdFromCapture(row) != ToInt(id_text) {
+        MirAbiLayoutIdFromCapture(row) != UnwrapOption(id) {
         return None;
     }
     return Some(row);

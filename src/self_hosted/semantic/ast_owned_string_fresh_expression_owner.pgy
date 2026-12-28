@@ -74,6 +74,20 @@ func SemanticAstOwnedStringFreshCloneCallReady(
             surfaces.expression_graph, call.call_node, "Clone");
 }
 
+// The library allocates the payload. Only the directly nested call
+// rules out a retained Option alias, even if a local has a single definition.
+func SemanticAstOwnedStringFreshCharacterCallReady(
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref call: SemanticCallSpineView,
+    start: Int, root: Int
+) -> Bool {
+    if !SemanticAstOwnedStringCallSourceReady(call, start, root) || ArrayLength(call.argument_nodes) != 1 ||
+        !SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, "UnwrapOption") { return false; }
+    let child: Int = call.argument_nodes[0];
+    let inner: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, child);
+    return SemanticAstOwnedStringCallSourceReady(inner, start, child) && ArrayLength(inner.argument_nodes) == 1 &&
+        SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, inner.call_node, "CharFromCode");
+}
+
 func SemanticAstOwnedStringFreshTransformCallReady(
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref call: SemanticCallSpineView,

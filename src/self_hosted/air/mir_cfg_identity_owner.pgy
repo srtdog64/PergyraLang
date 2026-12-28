@@ -47,7 +47,7 @@ func DirectMirCfgDigestFromIndex(ref index: MirRoutineFactIndex) -> Int {
         ) {
         return 0;
     }
-    var hash: Long = DirectMirCfgHashString(23L, index.source_syntax_id);
+    var hash: Long = DirectMirCfgHashInt(23L, index.source_syntax_id);
     hash = DirectMirCfgHashInt(hash, block_count);
     hash = DirectMirCfgHashInt(
         hash, ArrayLength(index.instruction_facts.starts)

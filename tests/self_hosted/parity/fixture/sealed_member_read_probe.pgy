@@ -55,14 +55,16 @@ func SealedProbeAgrees(
     let is_array: Bool = MirObjectArrayBoundsAtBounds(routines.source_json, routines.source_json_extent, start, end, field, bounds);
     let unique_string: Option<String> = MirObjectUniqueStringFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
     let sealed_unique: Option<String> = MirProgramSealedMemberUniqueString(routines, members, fields, field);
-    let unique_number: Option<String> = MirObjectUniqueNumberFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
-    let sealed_number: Option<String> = MirProgramSealedMemberUniqueNumber(routines, members, fields, field);
+    let unique_number: Option<Int> = MirObjectUniqueIntFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field);
+    let sealed_number: Option<Int> = MirProgramSealedMemberUniqueInt(routines, members, fields, field);
+    let first_number: Option<Int> = MirObjectIntFactAtBounds(
+        routines.source_json, routines.source_json_extent, start, end, field);
+    let first_sealed: Option<Int> = MirProgramSealedMemberInt(routines, members, fields, field);
     if MirProgramSealedMemberCount(members, fields, field) !=
             MirObjectFieldOccurrenceCountAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
         MirProgramSealedMemberString(routines, members, fields, field) !=
             MirObjectStringFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
-        MirProgramSealedMemberNumber(routines, members, fields, field) !=
-            MirObjectNumberFactAtBounds(routines.source_json, routines.source_json_extent, start, end, field) ||
+        IsSome(first_number) != IsSome(first_sealed) ||
         MirProgramSealedMemberArrayBounds(routines, members, fields, field, sealed_bounds) != is_array ||
         IsSome(unique_string) != IsSome(sealed_unique) ||
         IsSome(unique_number) != IsSome(sealed_number) {
@@ -70,6 +72,7 @@ func SealedProbeAgrees(
     }
     if (is_array && (bounds[0] != sealed_bounds[0] || bounds[1] != sealed_bounds[1])) ||
         (IsSome(unique_string) && UnwrapOption(unique_string) != UnwrapOption(sealed_unique)) ||
+        (IsSome(first_number) && UnwrapOption(first_number) != UnwrapOption(first_sealed)) ||
         (IsSome(unique_number) && UnwrapOption(unique_number) != UnwrapOption(sealed_number)) {
         return false;
     }
@@ -267,8 +270,8 @@ func SealedProbeCallsAgree(ref inventory: DirectMirRoutineInstanceInventory,
                 let found: Int = DirectMirRoutineInstanceCallOrdinal(inventory, caller,
                     inventory.generic_calls.instruction_rows[recipe],
                     inventory.generic_calls.lanes[recipe], inventory.generic_calls.graph_nodes[recipe],
-                    ToInt(routines.source_syntax_ids[inventory.generic_calls.target_routine_rows[
-                        inventory.generic_calls.specialization_rows[recipe]]]));
+                    routines.source_syntax_ids[inventory.generic_calls.target_routine_rows[
+                        inventory.generic_calls.specialization_rows[recipe]]]);
                 if !SealedProbeCallAnswerReady(inventory, found) { MirLowerFailClosed("call index answer out of range"); }
                 reads = reads + 1;
             }

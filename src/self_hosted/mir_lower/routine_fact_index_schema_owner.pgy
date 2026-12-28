@@ -33,7 +33,7 @@ struct MirRoutineFactIndex {
     let source_local_types: Array<String>;
     let source_local_binding_syntax_ids: Array<Int>;
     let declared_source_local_count: Int;
-    let source_syntax_id: String;
+    let source_syntax_id: Int;
     let iteration_type_facts: MirIterationTypeFacts;
     let collection_ownership_facts: MirCollectionOwnershipFacts;
     let collection_cleanup_facts: MirCollectionCleanupFacts;
@@ -41,14 +41,14 @@ struct MirRoutineFactIndex {
     let function_param_flow_parameter_indices: Array<Int>;
     let function_param_flow_masks: Array<Int>;
     let function_param_flow_array_preserved: Array<Int>;
-    let resource_flow_symbol_declared_count: String;
+    let resource_flow_symbol_declared_count: Option<Int>;
     let resource_flow_stable_indices: Array<Int>;
     let resource_flow_declaration_syntax_ids: Array<Int>;
     let resource_flow_symbol_kinds: Array<Int>;
     let resource_flow_parameter_flags: Array<Int>;
     let resource_flow_parameter_indices: Array<Int>;
     let resource_flow_names: Array<String>;
-    let loop_flow_summary_declared_count: String;
+    let loop_flow_summary_declared_count: Option<Int>;
     let loop_flow_summary_loop_ids: Array<Int>;
     let loop_flow_summary_kinds: Array<Int>;
     let loop_flow_summary_effect_bases: Array<Int>;
@@ -59,7 +59,7 @@ struct MirRoutineFactIndex {
     let loop_flow_summary_exit_starts: Array<Int>;
     let loop_flow_summary_exit_counts: Array<Int>;
     let loop_flow_summary_header_blocks: Array<Int>;
-    let loop_flow_state_declared_count: String;
+    let loop_flow_state_declared_count: Option<Int>;
     let loop_flow_state_stable_indices: Array<Int>;
     let loop_flow_state_consumed_flags: Array<Int>;
     let loop_flow_state_used_flags: Array<Int>;

@@ -1697,10 +1697,10 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   carriage, validation, and JSON projection of semantic collection ownership
   rows keyed by stable binding identity; names and type spelling never own the
   join.
-- `src/self_hosted/mir/call_handoff_row_owner.pgy` -- routine-aligned
-  rendering of the semantic call hand-off ledger as each routine's
-  `call_handoff` MIR object, in the shape the native writer uses; it selects
-  and renders rows and decides nothing.
+- `src/self_hosted/mir/call_handoff_row_owner.pgy` -- one semantic
+  call hand-off ledger plus routine selectors. Only the selected export
+  or packed writer projects the rows. No serialized routine object is
+  passed from the semantic owner.
 - `src/self_hosted/mir/collection_ownership_receipt_fact_owner.pgy`,
   `src/self_hosted/mir/collection_ownership_receipt_projection_owner.pgy`, and
   `src/self_hosted/mir/collection_ownership_receipt_json_projection_owner.pgy`
@@ -1893,23 +1893,33 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   kept outside the production verifier.
 - `src/self_hosted/mir/instruction_validation_owner.pgy` -- detailed MIR
   instruction-row shape diagnostics consumed by the program verifier.
-- `src/self_hosted/mir/program_json_memory_projection.pgy` -- pure
-  `pgy.mir.v1` projection generated from the sequential file schema owners
-  by `scripts/render_mir_json_memory_projection.py`. Routine and block rows
-  write directly into the program builder. Nested row writers return
-  `Option<String>` to distinguish omission from refusal. Finish transfers
-  the result. The five generated dependencies own no independent schema
-  and cannot read AST provenance.
-- `src/self_hosted/mir/member_windows_owner.pgy` -- boundaries captured by
-  the generated writer for source projections in one generation.
+- `src/self_hosted/mir/program_json_memory_projection.pgy` -- explicit
+  JSON export generated from the sequential writers. This export does not
+  supply the source driver or binary artifact with member data.
+- `src/self_hosted/mir/program_packed_projection.pgy` -- binary projection
+  of verified MIR, including selected call-handoff rows from their ledger.
+  The sequential schema owners still select the fields and row order.
+  Run `scripts/render_mir_json_memory_projection.py` for both projections.
+  `scripts/mir_binary_projection.py` maps the schema to PGYM records.
+  `scripts/mir_binary_fields.def` fixes v2 field numbers in line order.
+  Append new identifiers and bump the version for incompatible changes.
+- `src/self_hosted/mir/packed_value_owner.pgy` -- tagged scalar, field,
+  array and record encodings. The packed cursor in
+  `src/self_hosted/lib/mir_packed_cursor.pgy` reads those bytes in bounded
+  windows. The generated selector table names fields. Literal contents
+  never select a cursor. Opaque graph identities keep their full spelling.
+- `src/self_hosted/mir/member_windows_owner.pgy` -- source offsets captured
+  while writing the packed program, valid for one admitted generation.
 - `src/self_hosted/compiler/driver/driver_source_mir_index_owner.pgy` --
-  constructs the machine-admitted C and LLVM view from verified routine,
-  block and instruction columns plus bounded member storage. The storage
-  carries metadata and graph fields for the remaining text readers.
-- `src/self_hosted/mir/binary_wire_owner.pgy` -- versioned PGYM framing,
-  symbol table, length and digest for interprocess MIR files. The decoded
-  content still requires the ordinary external MIR admission. Explicit JSON
-  inspection and canonicalization requests never infer an input format.
+  constructs the C and LLVM view using verified routine, block and
+  instruction columns with the packed member windows.
+- `src/self_hosted/compiler/driver/driver_source_c_projection_owner.pgy` --
+  joins the map and formal-element receipts with that view and reaches
+  the common emitter. A failed claim is terminal.
+- `src/self_hosted/mir/binary_wire_owner.pgy` -- PGYM v2 file transaction,
+  length, digest and bounded structural validation. The payload enters
+  external MIR admission directly. Version 1 and JSON in a binary frame
+  are refused. Explicit JSON mode rejects raw packed storage.
 - `src/self_hosted/mir/routine_param_json_projection_owner.pgy` -- the one
   routine-parameter JSON row shared by whole-string and streaming projection,
   including the complete physical ABI receipt when the type requires one.
@@ -3821,10 +3831,13 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   to `None`, is admitted as the absence of the expected Option by
   `direct_mir_scalar_program_builtin_call_owner.pgy`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
-  -- the plain resource-slot type family of the general MIR route: a type
-  whose Claim/Read/Write/Release runtime-call registry rows exist with the
-  plain container call shapes and whose semantic Read payload is Int, Long,
-  Float or Bool. Membership only; no layout.
+  -- ordinary and device resource slots with four shared container
+  shapes. The registry owns runtime calls and the semantic reader
+  owns the payload type. Device spellings come from the machine
+  contact table. The expression owns the executable call. The
+  corresponding resource row must match the contact and runtime ABI.
+  The C program emitter takes the admitted machine declaration to
+  `machine_layer_runtime_binding_owner.pgy` for one startup binding.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_abi_owner.pgy`
   -- container storage of each slot type, projected from the MIR ABI-layout
   rows of the program's slot-typed instructions and parameters (value field
@@ -4937,7 +4950,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   it snapshots the topology receipt and machine declaration, completes the
   typed codegen view, then retires the raw JSON input before C emission.
 - `src/self_hosted/compiler/driver/driver_source_plain_int_array_route_owner.pgy` --
-  bounded current-source C route claim for declaration-free primitive functions
+  Standalone scope probe, outside production C selection. Covers declaration-free primitive functions
   and fresh literal Array<Int> local births. Joins source binding identities to
   admitted canonical rows and selects the existing shared GraphPlan/lifetime
   emitter; no raw claim, release recipe, or legacy retry on claimed refusal.
@@ -4950,7 +4963,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   pairs against the canonical routine/binding inventory. Checks ordinary
   types and declaration-only storage, without granting raw MIR authority.
 - `src/self_hosted/compiler/driver/driver_source_scalar_only_route_owner.pgy` --
-  Current-source scope for ordinary Int/Bool functions with exact routine,
+  Standalone scope probe for ordinary Int/Bool functions with exact routine,
   parameter and local identities; no array, String, raw or generic authority.
 - `src/self_hosted/compiler/driver/driver_source_scalar_only_canonical_owner.pgy` --
   Replays exact scalar source identities and the existing direct control-flow

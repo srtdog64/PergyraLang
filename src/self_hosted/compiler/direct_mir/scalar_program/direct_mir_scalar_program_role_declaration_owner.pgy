@@ -39,7 +39,7 @@ func DirectMirScalarProgramRoleMethodDeclarationFromTable(
         method.json, method.json_extent, method.start, method.end, "name");
     let result: Option<String> = MirObjectUniqueStringFactAtBounds(
         method.json, method.json_extent, method.start, method.end, "return");
-    let source: Option<String> = MirObjectUniqueNumberFactAtBounds(
+    let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
         method.json, method.json_extent, method.start, method.end, "source_syntax_id");
     let contract: MirDeclarationMethodContractFact =
         MirDeclarationMethodContractFactFromBounds(
@@ -49,8 +49,7 @@ func DirectMirScalarProgramRoleMethodDeclarationFromTable(
     if !JsonObjectFactTableReady(method) || JsonObjectFactCount(method) != 6 ||
         !IsSome(name) || UnwrapOption(name) == "" ||
         !IsSome(result) || UnwrapOption(result) == "" || !contract.valid ||
-        !IsSome(source) || !MirProgramDeclarationFieldIdentityPositiveDecimal(UnwrapOption(source)) ||
-        ToString(ToInt(UnwrapOption(source))) != UnwrapOption(source) ||
+        !IsSome(source) || UnwrapOption(source) <= 0 ||
         !DirectMirExactObjectArrayCount(params, count) { return invalid; }
     var names: Array<String> = [];
     var types: Array<String> = [];
@@ -81,7 +80,7 @@ func DirectMirScalarProgramRoleMethodDeclarationFromTable(
         row = row + 1;
     }
     return DirectMirScalarProgramRoleMethodDeclaration(
-        true, ToInt(UnwrapOption(source)), UnwrapOption(name), UnwrapOption(result),
+        true, UnwrapOption(source), UnwrapOption(name), UnwrapOption(result),
         explicit_receiver, names, types, MirDeclarationMethodContractPlainFunction(contract));
 }
 
@@ -150,27 +149,26 @@ func DirectMirScalarProgramRoleOverridePrototypeJoined(
 ) -> Bool {
     let name: Option<String> = MirObjectUniqueStringFactAtBounds(
         prototype.json, prototype.json_extent, prototype.start, prototype.end, "name");
-    let source: Option<String> = MirObjectUniqueNumberFactAtBounds(
+    let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
         prototype.json, prototype.json_extent, prototype.start, prototype.end, "source_syntax_id");
     let result: Option<String> = MirObjectUniqueStringFactAtBounds(
         prototype.json, prototype.json_extent, prototype.start, prototype.end, "return");
     let contract: MirDeclarationMethodContractFact = MirDeclarationMethodContractFactFromBounds(
         prototype.json, prototype.json_extent, prototype.start, prototype.end);
     if JsonObjectFactCount(prototype) != 5 || !IsSome(name) || UnwrapOption(name) != method.name ||
-        !IsSome(source) || !MirProgramDeclarationFieldIdentityPositiveDecimal(UnwrapOption(source)) ||
-        ToString(ToInt(UnwrapOption(source))) != UnwrapOption(source) ||
+        !IsSome(source) || UnwrapOption(source) <= 0 ||
         !IsSome(result) || UnwrapOption(result) != method.return_type ||
         !MirDeclarationMethodContractPlainFunction(contract) { return false; }
     var found: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(instances.signatures) {
-        if instances.signatures[row].source_syntax_id == ToInt(UnwrapOption(source)) {
+        if instances.signatures[row].source_syntax_id == UnwrapOption(source) {
             if found >= 0 { return false; }
             found = row;
         }
         row = row + 1;
     }
-    if found < 0 || ToInt(UnwrapOption(source)) == method.source_syntax_id { return false; }
+    if found < 0 || UnwrapOption(source) == method.source_syntax_id { return false; }
     let signature: DirectMirRoutineSignatureFact = DirectMirRoutineInstanceSignatureAt(instances, found);
     let source_row: Int = instances.source_rows[found];
     if !DirectMirRoutineSignatureFactReady(signature) || signature.receiver_erased ||
@@ -208,18 +206,17 @@ func DirectMirScalarProgramRoleImplsJoined(
         let impl_ability: JsonObjectFactTable = JsonObjectFactObjectTable(implementation, "ability");
         let base: Option<String> = MirObjectUniqueStringFactAtBounds(
             impl_ability.json, impl_ability.json_extent, impl_ability.start, impl_ability.end, "base");
-        let start_text: Option<String> = MirObjectUniqueNumberFactAtBounds(
+        let start_fact: Option<Int> = MirObjectUniqueIntFactAtBounds(
             implementation.json, implementation.json_extent, implementation.start, implementation.end, "method_start");
-        let count_text: Option<String> = MirObjectUniqueNumberFactAtBounds(
+        let count_fact: Option<Int> = MirObjectUniqueIntFactAtBounds(
             implementation.json, implementation.json_extent, implementation.start, implementation.end, "method_count");
         if JsonObjectFactCount(implementation) != 3 || JsonObjectFactCount(impl_ability) != 2 ||
             !IsSome(base) || UnwrapOption(base) == "" || !DirectMirObjectArrayEmpty(impl_ability, "actuals") ||
-            !IsSome(start_text) || !IsSome(count_text) { return false; }
-        let start: Int = ToInt(UnwrapOption(start_text));
-        let count: Int = ToInt(UnwrapOption(count_text));
+            !IsSome(start_fact) || !IsSome(count_fact) { return false; }
+        let start: Int = UnwrapOption(start_fact);
+        let count: Int = UnwrapOption(count_fact);
         if start < previous_end || count <= 0 || start > ArrayLength(methods) ||
-            count > ArrayLength(methods) - start || ToString(start) != UnwrapOption(start_text) ||
-            ToString(count) != UnwrapOption(count_text) { return false; }
+            count > ArrayLength(methods) - start { return false; }
         previous_end = start + count;
         let ability_name: String = UnwrapOption(base);
         row = 0;
@@ -300,10 +297,10 @@ func DirectMirScalarProgramRoleDeclarationsAssess(
         row = row + 1;
     }
     if role_count == 0 { return DirectMirScalarProgramRoleDeclarationAssessment(true, false, "ready", ""); }
-    var declaration_ids: Array<String> = [];
+    var declaration_ids: Array<Int> = [];
     row = 0;
     while row < MirProgramDeclarationIndexCount(routines.declarations) {
-        let source: Option<String> = MirProgramDeclarationSourceSyntaxIdAt(
+        let source: Option<Int> = MirProgramDeclarationSourceSyntaxIdAt(
             routines.source_json, routines.source_json_extent, routines.declarations, row);
         if !IsSome(source) { return DirectMirScalarProgramRoleDeclarationAssessment(false, true, "source-identity", ""); }
         ArrayPush(declaration_ids, UnwrapOption(source));
@@ -368,7 +365,7 @@ func DirectMirScalarProgramRoleDeclarationsAssess(
             }
             prior = 0;
             while prior < ArrayLength(declaration_ids) {
-                if ToInt(declaration_ids[prior]) == method.source_syntax_id { return DirectMirScalarProgramRoleDeclarationAssessment(false, true, "method-identity", name); }
+                if declaration_ids[prior] == method.source_syntax_id { return DirectMirScalarProgramRoleDeclarationAssessment(false, true, "method-identity", name); }
                 prior = prior + 1;
             }
             ArrayPush(seen_methods, method.source_syntax_id);

@@ -240,7 +240,7 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
         );
     }
     facts.routines.call_handoff = SelfMirCallHandoffRowsAppendRoutine(
-        facts.routines.call_handoff, collection_ownership, function_node_id
+        facts.routines.call_handoff, function_node_id
     );
     facts.collection_ownership_receipts =
         SelfMirCollectionOwnershipReceiptRowsAppendRoutine(
@@ -482,6 +482,10 @@ func SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
     facts.region_sites = SelfMirRegionSitesFromSemantic(region_sites,
         SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena));
     facts.expression_graph = analysis.expression_surfaces.expression_graph;
+    // The analysis is live through the projection. Transfer the ledger
+    // once alongside the expression arena after all selectors are fixed.
+    facts.routines.call_handoff = SelfMirCallHandoffRows(
+        collection_ownership.call_handoff, facts.routines.call_handoff.selectors, true);
     return SelfMirCompilerCloneLandingApply(facts);
 }
 

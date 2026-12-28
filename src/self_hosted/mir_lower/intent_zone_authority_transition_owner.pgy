@@ -13,10 +13,8 @@ func MirIntentZoneAuthorityTransitionAppendRoutine(
         routine_row < 0 || routine_row >= ArrayLength(routines.names) ||
         routines.kinds[routine_row] != "intent" ||
         routines.names[routine_row] != plan.name ||
-        ToInt(routines.source_syntax_ids[routine_row]) !=
-            plan.source_syntax_id ||
-        ToString(plan.source_syntax_id) !=
-            routines.source_syntax_ids[routine_row] {
+        routines.source_syntax_ids[routine_row] !=
+            plan.source_syntax_id {
         return false;
     }
     var step_index: Int = 0;

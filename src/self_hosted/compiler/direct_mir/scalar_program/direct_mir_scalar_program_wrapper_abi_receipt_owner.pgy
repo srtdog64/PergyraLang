@@ -31,5 +31,5 @@ func DirectMirScalarProgramWrapperInstructionRowReady(
     if !rowed || !IsSome(admitted) { return IsSome(admitted); }
     let row: MirAbiLayoutRowCapture = UnwrapOption(admitted);
     let canonical: MirAbiLayoutRowCapture = DirectMirCanonicalAbiRow(capture.abi_type_name);
-    return DirectMirAbiRowIdentityText(row) == DirectMirAbiRowIdentityText(canonical);
+    return DirectMirAbiRowIdentityKey(row) == DirectMirAbiRowIdentityKey(canonical);
 }

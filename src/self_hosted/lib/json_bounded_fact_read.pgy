@@ -11,6 +11,9 @@ func JsonStringValueEqualsWithin(
     value_end: Int,
     expected: String
 ) -> Bool {
+    if MirPackedRoot(json, json_extent) {
+        return MirPackedSpellingEquals(json, json_extent, value_open, value_end, expected);
+    }
     if value_open < 0 || value_end <= value_open + 1 ||
         JsonCharCodeAt(json, json_extent, value_end, value_open) != JsonAsciiCode("\"") ||
         JsonCharCodeAt(json, json_extent, value_end, value_end - 1) != JsonAsciiCode("\"") {
@@ -29,7 +32,7 @@ func JsonStringValueEqualsWithin(
             return IsSome(decoded) && UnwrapOption(decoded) == expected;
         }
         if row >= expected_length ||
-            actual != JsonCharCodeAt(expected, expected_length, expected_length, row) {
+            actual != CharCode(expected, expected_length, row) {
             return false;
         }
         row = row + 1;
@@ -50,6 +53,11 @@ func JsonArrayEndWithin(
     open: Int,
     limit: Int
 ) -> Option<Int> {
+    if MirPackedRoot(json, json_extent) {
+        let finish: Int = MirPackedContainerEnd(json, json_extent, open, limit, 60);
+        if finish < 0 { return None; }
+        return Some(finish - 1);
+    }
     let n: Int = limit;
     var i: Int = open;
     var depth: Int = 0;
@@ -83,6 +91,11 @@ func JsonStringEndWithin(
     open: Int,
     limit: Int
 ) -> Option<Int> {
+    if MirPackedRoot(json, json_extent) {
+        let finish: Int = MirPackedStringEnd(json, json_extent, open, limit);
+        if finish < 0 { return None; }
+        return Some(finish);
+    }
     let n: Int = limit;
     if open < 0 || open >= limit ||
         JsonCharCodeAt(json, json_extent, n, open) != JsonAsciiCode("\"") {
@@ -205,34 +218,6 @@ func JsonStringValueOptAt(
     let read: Option<JsonStringRead> = JsonReadStringBounded(json, json_extent, value_start, value_end);
     if !IsSome(read) { return None; }
     return Some(UnwrapOption(read).value);
-}
-
-func JsonIntegerValueOptWithin(
-    json: String, json_extent: Int, start: Int, end: Int
-) -> Option<String> {
-    var i: Int = start;
-    if i < end && JsonCharCodeAt(json, json_extent, end, i) == JsonAsciiCode("-") {
-        i = i + 1;
-        if i >= end { return None; }
-    }
-    while i < end {
-        if !JsonIsDigitCode(JsonCharCodeAt(json, json_extent, end, i)) { return None; }
-        i = i + 1;
-    }
-    if i == start { return None; }
-    return Some(StringWindowSubstring(json, json_extent, end, start, end - start));
-}
-
-func JsonBoolValueOptWithin(
-    json: String, json_extent: Int, start: Int, end: Int
-) -> Option<Bool> {
-    if start + 4 == end && StringWindowSubEquals(
-        json, json_extent, end, start, 4, "true"
-    ) { return Some(true); }
-    if start + 5 == end && StringWindowSubEquals(
-        json, json_extent, end, start, 5, "false"
-    ) { return Some(false); }
-    return None;
 }
 
 func JsonObjectNumberFieldOptWithin(

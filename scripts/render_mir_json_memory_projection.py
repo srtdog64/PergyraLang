@@ -242,7 +242,7 @@ def specialize(source: str, names: dict[str, str]) -> str:
 }"""
 
 
-def indexed_program(source: str) -> str:
+def indexed_program(source: str, lower: Callable[[str], str]) -> str:
     """Keep one row emitter. Record spans at the loop that owns each row.
 
     A local projection has a small metadata object followed by an independent
@@ -286,6 +286,7 @@ def indexed_program(source: str) -> str:
         mark = 'if view.indexed { ArrayPush(view.' + name + ', offset' + shift + '); }'
         replace(anchor, (mark + '\n' + indent + anchor) if before else (anchor + '\n' + indent + mark))
 
+    source = lower(source)
     # Evaluate every chunk once. Count bytes, including escapes, only for
     # the typed index. Builder size is bounded by its Int ABI.
     pieces = []
@@ -333,16 +334,7 @@ def render() -> dict[str, str]:
         if owner == 'program_json_artifact_writer_owner.pgy':
             if 'SelfMirProgramJsonRowsWriteFile' not in rows:
                 raise ValueError('missing authoritative program row writer')
-            text = indexed_program(text).replace(
-                'import "program_json_artifact_writer_owner.pgy";',
-                'import "program_json_artifact_writer_owner.pgy";\nimport "member_windows_owner.pgy";')
             text += '''
-func SelfMirProgramJsonRowsWriteMemory(facts: SelfMirProgramFacts,
-    ref backing: SelfMirRequiredMapBackingProjection) -> Option<String> {
-    var view: SelfMirMemberWindows = SelfMirMemberWindowsEmpty(false);
-    return SelfMirProgramWriteStorage(facts, backing, view);
-}
-
 func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {
     let empty: SelfMirRequiredMapBackingProjection = SelfMirRequiredMapBackingProjectionEmpty();
     return SelfMirProgramJsonWithBacking(facts,empty);
@@ -356,6 +348,8 @@ func SelfMirProgramJsonWithBacking(facts: SelfMirProgramFacts,
 }
 '''
         generated[SOURCES[owner]] = text
+    import mir_binary_projection
+    generated.update(mir_binary_projection.render(MIR, functions, specialize, indexed_program, TOKEN, masked))
     return generated
 
 
@@ -371,7 +365,7 @@ def main() -> None:
             path.write_text(expected, encoding='utf-8', newline='\n')
         elif not path.is_file() or path.read_text(encoding='utf-8') != expected:
             raise SystemExit(f'MIR JSON memory projection drift: {path.relative_to(ROOT)}; regenerate with --write')
-    print('[mir-json-memory-projection] six pure projections match their file-schema owners')
+    print('[mir-json-memory-projection] text and binary projections match their file-schema owners')
 
 
 if __name__ == '__main__':

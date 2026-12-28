@@ -207,7 +207,13 @@ func DirectMirScalarCfgProgramAppendRoutine(
                 refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
                     "wrapper_abi", routine_ordinal, block, global_row, source); break;
             }
-            if kind == "loop-init" {
+            if kind == "resource-op" {
+                if !DirectMirDeviceContactEvidenceReady(instruction, capture,
+                        MirMachineContactKindAt(admitted.routines, global_row)) {
+                    refusal = DirectMirScalarCfgProgramRoutineAdmissionRefusal(
+                        "machine_contact", routine_ordinal, block, global_row, source); break;
+                }
+            } else if kind == "loop-init" {
                 let range: DirectMirScalarCfgRangeIterationFact =
                     DirectMirScalarCfgRangeFactAtInitGlobalRow(
                         routine_ranges, global_row);

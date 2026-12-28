@@ -105,19 +105,19 @@ func DirectMirScalarProgramResourceSlotRowValueLlvmType(
         !DirectMirScalarProgramResourceSlotTypeReady(type_name) ||
         ArrayLength(row.field_names) != 2 || ArrayLength(row.field_offsets) != 2 ||
         ArrayLength(row.field_sizes) != 2 || ArrayLength(row.field_aligns) != 2 ||
-        row.field_names[0] != "value" || row.field_offsets[0] != "0" ||
-        row.field_sizes[1] != "1" || row.field_aligns[1] != "1" ||
-        row.representation_text != "0" || row.discriminant != "" ||
-        row.primary_tag_text != "0" || row.secondary_tag_text != "0" ||
+        row.field_names[0] != "value" || row.field_offsets[0] != 0 ||
+        row.field_sizes[1] != 1 || row.field_aligns[1] != 1 ||
+        row.representation != 0 || row.discriminant != "" ||
+        row.primary_tag != 0 || row.secondary_tag != 0 ||
         row.niche_none_pattern != "" {
         return "";
     }
-    let value_size: Int = ToInt(row.field_sizes[0]);
-    let value_align: Int = ToInt(row.field_aligns[0]);
+    let value_size: Int = row.field_sizes[0];
+    let value_align: Int = row.field_aligns[0];
     let value_llvm: String = DirectMirScalarProgramResourceSlotValueLlvmType(row.inner_c_type, value_size);
-    if value_llvm == "" || value_align != value_size || ToInt(row.field_offsets[1]) != value_size ||
-        ToInt(row.align_text) != value_align ||
-        ToInt(row.size_text) != ((value_size + value_align) / value_align) * value_align {
+    if value_llvm == "" || value_align != value_size || row.field_offsets[1] != value_size ||
+        row.align != value_align ||
+        row.size != ((value_size + value_align) / value_align) * value_align {
         return "";
     }
     return value_llvm;
@@ -147,7 +147,7 @@ func DirectMirScalarProgramResourceSlotAbiFactWithRow(
     ArrayPush(layout_ids, layout_id);
     ArrayPush(value_llvm_types, value_llvm);
     ArrayPush(storage_llvm_types, Concat("{ ", Concat(value_llvm, ", i1 }")));
-    ArrayPush(aligns, ToInt(row.align_text));
+    ArrayPush(aligns, row.align);
     return DirectMirScalarProgramResourceSlotAbiFact(true, 0, type_names, layout_ids,
         value_llvm_types, storage_llvm_types, aligns);
 }

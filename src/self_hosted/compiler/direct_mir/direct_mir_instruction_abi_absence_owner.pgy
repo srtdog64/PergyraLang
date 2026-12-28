@@ -7,21 +7,12 @@ func DirectMirInstructionPhysicalAbiFieldsAbsent(
     json: String, json_extent: Int,
     ref capture: MirRoutineInstructionScalarCapture
 ) -> Bool {
-    return capture.abi_layout_id_start >= 0 &&
-        capture.abi_layout_id_end == capture.abi_layout_id_start + 1 &&
-        capture.abi_layout_required_start >= 0 &&
-        capture.abi_layout_required_end == capture.abi_layout_required_start + 5 &&
-        capture.abi_layout_end == capture.abi_layout_start + 4 &&
-        capture.abi_layout_start >= 0 && StringWindowSubEquals(
-            json, json_extent, capture.abi_layout_id_end,
-            capture.abi_layout_id_start, 1, "0"
-        ) && StringWindowSubEquals(
-            json, json_extent, capture.abi_layout_required_end,
-            capture.abi_layout_required_start, 5, "false"
-        ) && StringWindowSubEquals(
-            json, json_extent, capture.abi_layout_end,
-            capture.abi_layout_start, 4, "null"
-        );
+    return MirMemberScalarEquals(json, json_extent,
+            capture.abi_layout_id_start, capture.abi_layout_id_end, "0") &&
+        MirMemberScalarEquals(json, json_extent,
+            capture.abi_layout_required_start, capture.abi_layout_required_end, "false") &&
+        MirMemberScalarEquals(json, json_extent,
+            capture.abi_layout_start, capture.abi_layout_end, "null");
 }
 
 func DirectMirInstructionHasNoPhysicalAbi(

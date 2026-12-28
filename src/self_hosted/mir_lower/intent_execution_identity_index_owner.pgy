@@ -180,7 +180,7 @@ func MirIntentExecutionRoutineSignatureIndexFromRoutines(
     let return_fields: Array<String> = ["return"];
     var row: Int = 0;
     while row < MirProgramRoutineIndexCount(routines) {
-        let source_id_text: String = routines.source_syntax_ids[row];
+        let source_id: Int = routines.source_syntax_ids[row];
         // An index that is not structurally ready has no sealed rows to read.
         var member_row: Int = 0 - 1;
         if structure_ready { member_row = row; }
@@ -190,14 +190,12 @@ func MirIntentExecutionRoutineSignatureIndexFromRoutines(
             MirProgramSealedMemberUniqueString(routines, members, return_fields, "return");
         var return_name: String = "";
         if IsSome(return_type) { return_name = UnwrapOption(return_type); }
-        if source_id_text == "" ||
-            ToString(ToInt(source_id_text)) != source_id_text ||
-            ToInt(source_id_text) <= 0 || return_name == "" {
+        if source_id <= 0 || return_name == "" {
             valid = false;
         }
         ArrayPush(kinds, routines.kinds[row]);
         ArrayPush(names, routines.names[row]);
-        ArrayPush(source_syntax_ids, ToInt(source_id_text));
+        ArrayPush(source_syntax_ids, source_id);
         ArrayPush(return_type_names, return_name);
         row = row + 1;
     }

@@ -45,9 +45,9 @@ func DirectMirScalarProgramArrayIntAbiForHolders(
     }
     let rows: Array<Int> = [];
     let source: DirectMirScalarProgramArrayIntValueResultFact = DirectMirScalarProgramArrayIntValueResultFact(
-        true, 0, true, MirAbiLayoutIdFromCapture(row), ToInt(row.size_text), ToInt(row.align_text),
-        ToInt(row.field_offsets[0]), ToInt(row.field_offsets[1]), ToInt(row.field_offsets[2]),
-        ToInt(row.field_offsets[3]), rows, rows, rows);
+        true, 0, true, MirAbiLayoutIdFromCapture(row), row.size, row.align,
+        row.field_offsets[0], row.field_offsets[1], row.field_offsets[2],
+        row.field_offsets[3], rows, rows, rows);
     return DirectMirScalarProgramArrayIntValueResultFact(
         true, DirectMirScalarProgramArrayIntValueResultFactDigest(source), true, source.layout_id,
         source.size, source.align, source.data_offset, source.length_offset,
@@ -66,9 +66,9 @@ func DirectMirScalarProgramArrayBoolAbiForHolders(
     }
     let rows: Array<Int> = [];
     let source: DirectMirScalarProgramArrayBoolAbiFact = DirectMirScalarProgramArrayBoolAbiFact(
-        true, 0, true, false, false, MirAbiLayoutIdFromCapture(row), ToInt(row.size_text),
-        ToInt(row.align_text), ToInt(row.field_offsets[0]), ToInt(row.field_offsets[1]),
-        ToInt(row.field_offsets[2]), ToInt(row.field_offsets[3]), rows, rows, rows);
+        true, 0, true, false, false, MirAbiLayoutIdFromCapture(row), row.size,
+        row.align, row.field_offsets[0], row.field_offsets[1],
+        row.field_offsets[2], row.field_offsets[3], rows, rows, rows);
     return DirectMirScalarProgramArrayBoolAbiFact(
         true, DirectMirScalarProgramArrayBoolAbiFactDigest(source), true, false, false,
         source.layout_id, source.size, source.align, source.data_offset, source.length_offset,
@@ -87,9 +87,9 @@ func DirectMirScalarProgramArrayStringAbiForHolders(
     }
     let rows: Array<Int> = [];
     let source: DirectMirScalarProgramArrayStringAbiFact = DirectMirScalarProgramArrayStringAbiFact(
-        true, 0, false, false, MirAbiLayoutIdFromCapture(row), ToInt(row.size_text),
-        ToInt(row.align_text), ToInt(row.field_offsets[0]), ToInt(row.field_offsets[1]),
-        ToInt(row.field_offsets[2]), ToInt(row.field_offsets[3]), rows, rows, rows);
+        true, 0, false, false, MirAbiLayoutIdFromCapture(row), row.size,
+        row.align, row.field_offsets[0], row.field_offsets[1],
+        row.field_offsets[2], row.field_offsets[3], rows, rows, rows);
     return DirectMirScalarProgramArrayStringAbiFact(
         true, DirectMirScalarProgramArrayStringAbiFactDigest(source), false, false,
         source.layout_id, source.size, source.align, source.data_offset, source.length_offset,

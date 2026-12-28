@@ -2,173 +2,164 @@
 // Schema owner: program_json_artifact_writer_owner.pgy; only output effects are specialized.
 
 import "program_json_artifact_writer_owner.pgy";
-import "member_windows_owner.pgy";
 import "instruction_json_memory_projection.pgy";
 import "intent_execution_json_memory_projection.pgy";
 
-func SelfMirProgramWriteStorage(
-    facts: SelfMirProgramFacts, ref backing: SelfMirRequiredMapBackingProjection,
-    inout view: SelfMirMemberWindows
+func SelfMirProgramJsonRowsWriteMemory(
+    facts: SelfMirProgramFacts, ref backing: SelfMirRequiredMapBackingProjection
 ) -> Option<String> {
     var unique: Array<Int> = [];
     if !SelfMirRequiredMapBackingWireUniqueRows(backing,unique) || !SelfMirRequiredMapBackingWireProgramReady(facts,backing,unique) { return None; }
     let output: TextBuilder = TextBuilderNew(0);
-    var offset: Int = 0;
     var complete: Bool = false;
     var refused: Bool = false;
     while !complete {
-        TextBuilderAppend(output, "{\"schema\":\"pgy.mir.v1\",\"decls\":["); if view.indexed { offset = offset + 32; }
+        TextBuilderAppend(output, "{\"schema\":\"pgy.mir.v1\",\"decls\":[");
         var declaration_i: Int = 0;
         while declaration_i < ArrayLength(facts.declarations.names) {
-            if declaration_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-            let chunk2: String = SelfMirJsonDeclaration(facts, declaration_i); TextBuilderAppend(output, chunk2); if view.indexed { offset = offset + StringLength(chunk2); }
+            if declaration_i > 0 { TextBuilderAppend(output, ","); }
+            TextBuilderAppend(
+                output, SelfMirJsonDeclaration(facts, declaration_i)
+            );
             declaration_i = declaration_i + 1;
         }
 
-        TextBuilderAppend(output, "],\"generic_method_specializations\":["); if view.indexed { offset = offset + 36; }
+        TextBuilderAppend(output, "],\"generic_method_specializations\":[");
         var specialization_i: Int = 0;
         while specialization_i <
             SelfMirGenericSpecializationCount(facts.generic_specializations) {
-            if specialization_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-            let chunk5: String = SelfMirJsonGenericSpecialization(
+            if specialization_i > 0 { TextBuilderAppend(output, ","); }
+            TextBuilderAppend(output, SelfMirJsonGenericSpecialization(
                 facts.generic_specializations, facts.routines, facts.cfg, specialization_i
-            ); TextBuilderAppend(output, chunk5); if view.indexed { offset = offset + StringLength(chunk5); }
+            ));
             specialization_i = specialization_i + 1;
         }
 
-        TextBuilderAppend(output, "],\"parallel_capture_boundaries\":["); if view.indexed { offset = offset + 33; }
+        TextBuilderAppend(output, "],\"parallel_capture_boundaries\":[");
         var parallel_i: Int = 0;
         while parallel_i <
             ArrayLength(facts.parallel_captures.source_stable_ids) {
-            if parallel_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-            let chunk8: String = SelfMirJsonParallelCaptureBoundary(
+            if parallel_i > 0 { TextBuilderAppend(output, ","); }
+            TextBuilderAppend(output, SelfMirJsonParallelCaptureBoundary(
                 facts.parallel_captures, parallel_i
-            ); TextBuilderAppend(output, chunk8); if view.indexed { offset = offset + StringLength(chunk8); }
+            ));
             parallel_i = parallel_i + 1;
         }
 
-        TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
+        TextBuilderAppend(output, "]");
         // Absent prefixes are borrowed empty literals, not allocation results.
         if facts.domain_topology.present {
-            let chunk10: String = SelfMirDomainTopologyJsonPrefix(facts.domain_topology); TextBuilderAppend(output, chunk10); if view.indexed { offset = offset + StringLength(chunk10); }
+            TextBuilderAppend(output, SelfMirDomainTopologyJsonPrefix(facts.domain_topology));
         }
         if facts.domain_runtime_assignments.present &&
             (ArrayLength(facts.domain_runtime_assignments.participant_roles.roles) > 0 ||
              ArrayLength(facts.domain_runtime_assignments.projection_members.owner_names) > 0) {
-            let chunk11: String = SelfMirDomainRuntimeAssignmentsJsonPrefix(
+            TextBuilderAppend(output, SelfMirDomainRuntimeAssignmentsJsonPrefix(
                 facts.domain_runtime_assignments
-            ); TextBuilderAppend(output, chunk11); if view.indexed { offset = offset + StringLength(chunk11); }
+            ));
         }
-        let part3: Option<String> = SelfMirIntentExecutionJsonWriteMemory(facts.intent_execution);
-        if !IsSome(part3) { break; }
-        if view.indexed {
-            let chunk12: String = UnwrapOption(part3); TextBuilderAppend(output, chunk12); if view.indexed { offset = offset + StringLength(chunk12); }
-            TextBuilderAppend(output, "}"); if view.indexed { offset = offset + 1; }
-            view.header_end = offset;
-            TextBuilderAppend(output, "["); if view.indexed { offset = offset + 1; }
-        } else {
-            TextBuilderAppend(output, ",\"routines\":["); if view.indexed { offset = offset + 13; }
-        }
+        TextBuilderAppend(output, ",\"routines\":[");
         var routine_i: Int = 0;
         while routine_i < ArrayLength(facts.routines.names) {
-            if routine_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-            if view.indexed { ArrayPush(view.routine_starts, offset); }
+            if routine_i > 0 { TextBuilderAppend(output, ","); }
             let routine_index: Int = routine_i;
             let rows: SelfMirRoutineRows = facts.routines;
             let emit_local_refs: Bool = SelfMirRoutineLocalRefWireRequired(
                 facts, routine_index
             );
-            TextBuilderAppend(output, "{"); if view.indexed { offset = offset + 1; }
-            let chunk18: String = JsonEmitFieldString(
+            TextBuilderAppend(output, "{");
+            TextBuilderAppend(output, JsonEmitFieldString(
                 "name", rows.names[routine_index]
-            ); TextBuilderAppend(output, chunk18); if view.indexed { offset = offset + StringLength(chunk18); }
-            TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-            let chunk20: String = JsonEmitFieldString(
+            ));
+            TextBuilderAppend(output, ",");
+            TextBuilderAppend(output, JsonEmitFieldString(
                 "kind", rows.kinds[routine_index]
-            ); TextBuilderAppend(output, chunk20); if view.indexed { offset = offset + StringLength(chunk20); }
-            TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-            let chunk22: String = JsonEmitFieldNumber(
+            ));
+            TextBuilderAppend(output, ",");
+            TextBuilderAppend(output, JsonEmitFieldNumber(
                 "source_syntax_id", ToString(rows.node_ids[routine_index])
-            ); TextBuilderAppend(output, chunk22); if view.indexed { offset = offset + StringLength(chunk22); }
-            TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-            let chunk24: String = JsonEmitFieldString(
+            ));
+            TextBuilderAppend(output, ",");
+            TextBuilderAppend(output, JsonEmitFieldString(
                 "source_module_path", rows.source_module_paths[routine_index]
-            ); TextBuilderAppend(output, chunk24); if view.indexed { offset = offset + StringLength(chunk24); }
-            TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-            let chunk26: String = JsonEmitFieldString(
+            ));
+            TextBuilderAppend(output, ",");
+            TextBuilderAppend(output, JsonEmitFieldString(
                 "receiver_carriage", rows.receiver_carriages[routine_index]
-            ); TextBuilderAppend(output, chunk26); if view.indexed { offset = offset + StringLength(chunk26); }
+            ));
             if ArrayLength(unique) != 0 {
-                let chunk27: String = SelfMirRequiredMapBackingRoutineFields(backing,unique,rows.node_ids[routine_index]); TextBuilderAppend(output, chunk27); if view.indexed { offset = offset + StringLength(chunk27); }
+                TextBuilderAppend(output, SelfMirRequiredMapBackingRoutineFields(backing,unique,rows.node_ids[routine_index]));
             }
             if rows.owners[routine_index] != "" {
-                TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-                let chunk29: String = JsonEmitFieldString(
+                TextBuilderAppend(output, ",");
+                TextBuilderAppend(output, JsonEmitFieldString(
                     "owner", rows.owners[routine_index]
-                ); TextBuilderAppend(output, chunk29); if view.indexed { offset = offset + StringLength(chunk29); }
+                ));
             }
 
-            TextBuilderAppend(output, ",\"generics\":["); if view.indexed { offset = offset + 13; }
+            TextBuilderAppend(output, ",\"generics\":[");
             var generic_i: Int = 0;
             while generic_i < rows.generic_counts[routine_index] {
-                if generic_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if generic_i > 0 { TextBuilderAppend(output, ","); }
                 let text1: String = rows.generic_names[
                     rows.generic_starts[routine_index] + generic_i
                 ];
                 let length1: Int = StringLength(text1);
                 if !JsonStringLiteralLengthReady(length1) { refused = true; break; }
                 if JsonStringLiteralRequiresEscape(text1, length1, length1) {
-                    let chunk32: String = JsonStringLiteral(text1); TextBuilderAppend(output, chunk32); if view.indexed { offset = offset + StringLength(chunk32); }
+                    TextBuilderAppend(output, JsonStringLiteral(text1));
                 } else {
-                    TextBuilderAppend(output, "\""); if view.indexed { offset = offset + 1; } let chunk34: String = text1; TextBuilderAppend(output, chunk34); if view.indexed { offset = offset + StringLength(chunk34); } TextBuilderAppend(output, "\""); if view.indexed { offset = offset + 1; }
+                    TextBuilderAppend(output, "\""); TextBuilderAppend(output, text1); TextBuilderAppend(output, "\"");
                 }
                 generic_i = generic_i + 1;
             }
             if refused { break; }
 
-            TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
+            TextBuilderAppend(output, "]");
             if rows.generic_counts[routine_index] > 0 {
-                TextBuilderAppend(output, ",\"generic_constraints\":["); if view.indexed { offset = offset + 24; }
+                TextBuilderAppend(output, ",\"generic_constraints\":[");
                 generic_i = 0;
                 while generic_i < rows.generic_counts[routine_index] {
-                    if generic_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-                    let chunk39: String = SelfMirJsonRoutineGenericConstraint(
-                        rows, rows.generic_starts[routine_index] + generic_i); TextBuilderAppend(output, chunk39); if view.indexed { offset = offset + StringLength(chunk39); }
+                    if generic_i > 0 { TextBuilderAppend(output, ","); }
+                    TextBuilderAppend(output, SelfMirJsonRoutineGenericConstraint(
+                        rows, rows.generic_starts[routine_index] + generic_i));
                     generic_i = generic_i + 1;
                 }
-                TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
+                TextBuilderAppend(output, "]");
             }
-            TextBuilderAppend(output, ",\"params\":["); if view.indexed { offset = offset + 11; }
+            TextBuilderAppend(output, ",\"params\":[");
             var param_i: Int = 0;
             while param_i < rows.param_counts[routine_index] {
-                if param_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if param_i > 0 { TextBuilderAppend(output, ","); }
                 let param_row: Int = rows.param_starts[routine_index] + param_i;
-                let chunk43: String = SelfMirJsonRoutineParam(facts.declarations, rows, param_row); TextBuilderAppend(output, chunk43); if view.indexed { offset = offset + StringLength(chunk43); }
+                TextBuilderAppend(
+                    output, SelfMirJsonRoutineParam(facts.declarations, rows, param_row)
+                );
                 param_i = param_i + 1;
             }
-            TextBuilderAppend(output, "],"); if view.indexed { offset = offset + 2; }
-            let chunk45: String = JsonEmitFieldString(
+            TextBuilderAppend(output, "],");
+            TextBuilderAppend(output, JsonEmitFieldString(
                 "return", rows.return_types[routine_index]
-            ); TextBuilderAppend(output, chunk45); if view.indexed { offset = offset + StringLength(chunk45); }
-            TextBuilderAppend(output, ",\"flow_state_carried\":false"); if view.indexed { offset = offset + 27; }
-            TextBuilderAppend(output, ",\"resource_flow_symbol_count\":0"); if view.indexed { offset = offset + 31; }
-            TextBuilderAppend(output, ",\"resource_flow_symbols\":[]"); if view.indexed { offset = offset + 27; }
+            ));
+            TextBuilderAppend(output, ",\"flow_state_carried\":false");
+            TextBuilderAppend(output, ",\"resource_flow_symbol_count\":0");
+            TextBuilderAppend(output, ",\"resource_flow_symbols\":[]");
 
             let loop_rows: SelfMirLoopFlowRows = rows.loop_flows;
             let summary_count: Int = loop_rows.routine_counts[routine_index];
-            TextBuilderAppend(output, ",\"loop_flow_summary_count\":"); if view.indexed { offset = offset + 27; }
-            let chunk50: String = ToString(summary_count); TextBuilderAppend(output, chunk50); if view.indexed { offset = offset + StringLength(chunk50); }
-            TextBuilderAppend(output, ",\"loop_flow_summaries\":["); if view.indexed { offset = offset + 24; }
+            TextBuilderAppend(output, ",\"loop_flow_summary_count\":");
+            TextBuilderAppend(output, ToString(summary_count));
+            TextBuilderAppend(output, ",\"loop_flow_summaries\":[");
             var summary_i: Int = 0;
             while summary_i < summary_count {
-                if summary_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if summary_i > 0 { TextBuilderAppend(output, ","); }
                 let summary_row: Int =
                     loop_rows.routine_starts[routine_index] + summary_i;
                 var summary_kind: String = "while";
                 if loop_rows.summaries.kinds[summary_row] == 1 {
                     summary_kind = "for";
                 }
-                let chunk53: String = JsonEmitObject([
+                TextBuilderAppend(output, JsonEmitObject([
                     JsonEmitFieldNumber("loop_syntax_id", ToString(
                         loop_rows.summaries.loop_node_ids[summary_row]
                     )),
@@ -197,18 +188,18 @@ func SelfMirProgramWriteStorage(
                     JsonEmitFieldNumber("header_block", ToString(
                         loop_rows.summaries.header_blocks[summary_row]
                     ))
-                ]); TextBuilderAppend(output, chunk53); if view.indexed { offset = offset + StringLength(chunk53); }
+                ]));
                 summary_i = summary_i + 1;
             }
 
             let state_count: Int = ArrayLength(loop_rows.states.stable_indices);
-            TextBuilderAppend(output, "],\"loop_flow_state_count\":"); if view.indexed { offset = offset + 26; }
-            let chunk55: String = ToString(state_count); TextBuilderAppend(output, chunk55); if view.indexed { offset = offset + StringLength(chunk55); }
-            TextBuilderAppend(output, ",\"loop_flow_states\":["); if view.indexed { offset = offset + 21; }
+            TextBuilderAppend(output, "],\"loop_flow_state_count\":");
+            TextBuilderAppend(output, ToString(state_count));
+            TextBuilderAppend(output, ",\"loop_flow_states\":[");
             var state_i: Int = 0;
             while state_i < state_count {
-                if state_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-                let chunk58: String = JsonEmitObject([
+                if state_i > 0 { TextBuilderAppend(output, ","); }
+                TextBuilderAppend(output, JsonEmitObject([
                     JsonEmitFieldNumber("stable_index", ToString(
                         loop_rows.states.stable_indices[state_i]
                     )),
@@ -230,20 +221,20 @@ func SelfMirProgramWriteStorage(
                     JsonEmitFieldNumber("pool_id", ToString(
                         loop_rows.states.pool_ids[state_i]
                     ))
-                ]); TextBuilderAppend(output, chunk58); if view.indexed { offset = offset + StringLength(chunk58); }
+                ]));
                 state_i = state_i + 1;
             }
 
             let iteration_count: Int = rows.iteration_counts[routine_index];
-            TextBuilderAppend(output, "],\"iteration_type_fact_count\":"); if view.indexed { offset = offset + 30; }
-            let chunk60: String = ToString(iteration_count); TextBuilderAppend(output, chunk60); if view.indexed { offset = offset + StringLength(chunk60); }
-            TextBuilderAppend(output, ",\"iteration_type_facts\":["); if view.indexed { offset = offset + 25; }
+            TextBuilderAppend(output, "],\"iteration_type_fact_count\":");
+            TextBuilderAppend(output, ToString(iteration_count));
+            TextBuilderAppend(output, ",\"iteration_type_facts\":[");
             var iteration_i: Int = 0;
             while iteration_i < iteration_count {
-                if iteration_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if iteration_i > 0 { TextBuilderAppend(output, ","); }
                 let iteration_row: Int =
                     rows.iteration_starts[routine_index] + iteration_i;
-                let chunk63: String = JsonEmitObject([
+                TextBuilderAppend(output, JsonEmitObject([
                     JsonEmitFieldNumber(
                         "function_syntax_id", ToString(rows.node_ids[routine_index])
                     ),
@@ -258,28 +249,30 @@ func SelfMirProgramWriteStorage(
                     ),
                     JsonEmitFieldBool("collection_hoisted",
                         rows.iteration_collection_hoists[iteration_row] == 1)
-                ]); TextBuilderAppend(output, chunk63); if view.indexed { offset = offset + StringLength(chunk63); }
+                ]));
                 iteration_i = iteration_i + 1;
             }
 
-            TextBuilderAppend(output, "],\"destructure_type_fact_count\":"); if view.indexed { offset = offset + 32; }
-            let chunk65: String = ToString(
+            TextBuilderAppend(output, "],\"destructure_type_fact_count\":");
+            TextBuilderAppend(output, ToString(
                 rows.destructure_type_facts.routine_counts[routine_index]
-            ); TextBuilderAppend(output, chunk65); if view.indexed { offset = offset + StringLength(chunk65); }
-            TextBuilderAppend(output, ",\"destructure_type_facts\":"); if view.indexed { offset = offset + 26; }
-            let chunk67: String = SelfMirJsonDestructureTypeFacts(rows, routine_index); TextBuilderAppend(output, chunk67); if view.indexed { offset = offset + StringLength(chunk67); }
+            ));
+            TextBuilderAppend(output, ",\"destructure_type_facts\":");
+            TextBuilderAppend(
+                output, SelfMirJsonDestructureTypeFacts(rows, routine_index)
+            );
             let collection_start: Int =
                 rows.collection_ownership_facts.routine_starts[routine_index];
             let collection_count: Int =
                 rows.collection_ownership_facts.routine_counts[routine_index];
-            TextBuilderAppend(output, ",\"collection_ownership_fact_count\":"); if view.indexed { offset = offset + 35; }
-            let chunk69: String = ToString(collection_count); TextBuilderAppend(output, chunk69); if view.indexed { offset = offset + StringLength(chunk69); }
-            TextBuilderAppend(output, ",\"collection_ownership_facts\":["); if view.indexed { offset = offset + 31; }
+            TextBuilderAppend(output, ",\"collection_ownership_fact_count\":");
+            TextBuilderAppend(output, ToString(collection_count));
+            TextBuilderAppend(output, ",\"collection_ownership_facts\":[");
             var collection_i: Int = 0;
             while collection_i < collection_count {
-                if collection_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if collection_i > 0 { TextBuilderAppend(output, ","); }
                 let collection_row: Int = collection_start + collection_i;
-                let chunk72: String = JsonEmitObject([
+                TextBuilderAppend(output, JsonEmitObject([
                     JsonEmitFieldNumber("function_syntax_id", ToString(
                         rows.collection_ownership_facts.function_syntax_ids[
                             collection_row])),
@@ -302,90 +295,82 @@ func SelfMirProgramWriteStorage(
                                 collection_row])),
                     JsonEmitFieldString("origin", SelfMirCollectionOriginName(
                         rows.collection_ownership_facts.origins[collection_row]))
-                ]); TextBuilderAppend(output, chunk72); if view.indexed { offset = offset + StringLength(chunk72); }
+                ]));
                 collection_i = collection_i + 1;
             }
-            TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
-            // The rendered object is a borrowed fact string: write it, keep it.
-            TextBuilderAppend(output, ",\"call_handoff\":"); if view.indexed { offset = offset + 16; }
-            let chunk75: String = rows.call_handoff.routine_objects[routine_index]; TextBuilderAppend(output, chunk75); if view.indexed { offset = offset + StringLength(chunk75); }
-            TextBuilderAppend(output, ",\"blocks\":["); if view.indexed { offset = offset + 11; }
-            if view.indexed { ArrayPush(view.blocks_starts, offset - 1); }
+            TextBuilderAppend(output, "]");
+            TextBuilderAppend(output, ",\"call_handoff\":");
+            TextBuilderAppend(output, SelfMirCallHandoffObject(rows.call_handoff.ledger, rows.call_handoff.selectors[routine_index]));
+            TextBuilderAppend(output, ",\"blocks\":[");
             var block_i: Int = 0;
             while block_i < rows.block_counts[routine_index] {
-                if block_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
-                if view.indexed { ArrayPush(view.block_starts, offset); }
+                if block_i > 0 { TextBuilderAppend(output, ","); }
                 let block_index: Int = rows.block_starts[routine_index] + block_i;
                 let blocks: SelfMirBlockRows = facts.cfg.blocks;
-                TextBuilderAppend(output, "{"); if view.indexed { offset = offset + 1; }
-                let chunk79: String = JsonEmitFieldNumber(
+                TextBuilderAppend(output, "{");
+                TextBuilderAppend(output, JsonEmitFieldNumber(
                     "id", ToString(blocks.ids[block_index])
-                ); TextBuilderAppend(output, chunk79); if view.indexed { offset = offset + StringLength(chunk79); }
-                TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-                let chunk81: String = JsonEmitFieldBool(
+                ));
+                TextBuilderAppend(output, ",");
+                TextBuilderAppend(output, JsonEmitFieldBool(
                     "reachable", blocks.reachable[block_index] == 1
-                ); TextBuilderAppend(output, chunk81); if view.indexed { offset = offset + StringLength(chunk81); }
-                TextBuilderAppend(output, ",\"instructions\":["); if view.indexed { offset = offset + 17; }
+                ));
+                TextBuilderAppend(output, ",\"instructions\":[");
                 var instruction_i: Int = 0;
                 while instruction_i < blocks.instruction_counts[block_index] {
-                    if instruction_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                    if instruction_i > 0 { TextBuilderAppend(output, ","); }
                     let part2: Option<String> = SelfMirJsonInstructionWriteMemory(facts,
                         blocks.instruction_starts[block_index] + instruction_i, emit_local_refs);
                     if !IsSome(part2) { refused = true; break; }
-                    if view.indexed { ArrayPush(view.instruction_starts, offset); }
-                    let chunk84: String = UnwrapOption(part2); TextBuilderAppend(output, chunk84); if view.indexed { offset = offset + StringLength(chunk84); }
-                    if view.indexed { ArrayPush(view.instruction_ends, offset); }
+                    TextBuilderAppend(output, UnwrapOption(part2));
                     instruction_i = instruction_i + 1;
                 }
                 if refused { break; }
-                TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
+                TextBuilderAppend(output, "]");
                 if blocks.intent_roles[block_index] != "" {
-                    TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-                    let chunk87: String = JsonEmitFieldString(
-                        "intent_block_role", blocks.intent_roles[block_index]); TextBuilderAppend(output, chunk87); if view.indexed { offset = offset + StringLength(chunk87); }
+                    TextBuilderAppend(output, ",");
+                    TextBuilderAppend(output, JsonEmitFieldString(
+                        "intent_block_role", blocks.intent_roles[block_index]));
                 }
                 if blocks.has_succ_true[block_index] == 1 {
-                    TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-                    let chunk89: String = JsonEmitFieldNumber(
+                    TextBuilderAppend(output, ",");
+                    TextBuilderAppend(output, JsonEmitFieldNumber(
                         "succ_true", ToString(blocks.succ_true[block_index])
-                    ); TextBuilderAppend(output, chunk89); if view.indexed { offset = offset + StringLength(chunk89); }
+                    ));
                 }
                 if blocks.has_succ_false[block_index] == 1 {
-                    TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; }
-                    let chunk91: String = JsonEmitFieldNumber(
+                    TextBuilderAppend(output, ",");
+                    TextBuilderAppend(output, JsonEmitFieldNumber(
                         "succ_false", ToString(blocks.succ_false[block_index])
-                    ); TextBuilderAppend(output, chunk91); if view.indexed { offset = offset + StringLength(chunk91); }
+                    ));
                 }
-                TextBuilderAppend(output, "}"); if view.indexed { offset = offset + 1; }
-                if view.indexed { ArrayPush(view.block_ends, offset); }
+                TextBuilderAppend(output, "}");
                 block_i = block_i + 1;
             }
             if refused { break; }
 
-            if view.indexed { ArrayPush(view.blocks_ends, offset + 1); }
-            TextBuilderAppend(output, "],\"source_locals\":["); if view.indexed { offset = offset + 19; }
+            TextBuilderAppend(output, "],\"source_locals\":[");
             var local_i: Int = 0;
             while local_i < rows.local_counts[routine_index] {
-                if local_i > 0 { TextBuilderAppend(output, ","); if view.indexed { offset = offset + 1; } }
+                if local_i > 0 { TextBuilderAppend(output, ","); }
                 let local_row: Int = rows.local_starts[routine_index] + local_i;
-                let chunk95: String = JsonEmitObject([
+                TextBuilderAppend(output, JsonEmitObject([
                     JsonEmitFieldString("name", rows.local_names[local_row]),
                     JsonEmitFieldString("type", rows.local_types[local_row]),
                     JsonEmitFieldNumber("binding_syntax_id", ToString(
                         rows.local_binding_syntax_ids[local_row]))
-                ]); TextBuilderAppend(output, chunk95); if view.indexed { offset = offset + StringLength(chunk95); }
+                ]));
                 local_i = local_i + 1;
             }
-            TextBuilderAppend(output, "]}"); if view.indexed { offset = offset + 2; }
-            if view.indexed { ArrayPush(view.routine_ends, offset); }
+            TextBuilderAppend(output, "]}");
             routine_i = routine_i + 1;
         }
         if refused { break; }
-        TextBuilderAppend(output, "]"); if view.indexed { offset = offset + 1; }
-        if !view.indexed {
-            let chunk98: String = UnwrapOption(part3); TextBuilderAppend(output, chunk98); if view.indexed { offset = offset + StringLength(chunk98); }
-            TextBuilderAppend(output, "}"); if view.indexed { offset = offset + 1; }
-        }
+        TextBuilderAppend(output, "]");
+        let part3: Option<String> = SelfMirIntentExecutionJsonWriteMemory(facts.intent_execution);
+        if !IsSome(part3) { break; }
+        TextBuilderAppend(output, UnwrapOption(part3));
+        TextBuilderAppend(output, "}");
         complete = true;
     }
     let destination: Allocator = AllocatorResult();
@@ -393,12 +378,6 @@ func SelfMirProgramWriteStorage(
     AllocatorDestroy(destination);
     if !complete { return None; }
     return Some(bytes);
-}
-
-func SelfMirProgramJsonRowsWriteMemory(facts: SelfMirProgramFacts,
-    ref backing: SelfMirRequiredMapBackingProjection) -> Option<String> {
-    var view: SelfMirMemberWindows = SelfMirMemberWindowsEmpty(false);
-    return SelfMirProgramWriteStorage(facts, backing, view);
 }
 
 func SelfMirProgramJson(facts: SelfMirProgramFacts) -> String {

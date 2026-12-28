@@ -11,6 +11,11 @@ import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
 func MirPersistedSpellingRawLength(
     json: String, json_extent: Int, start: Int, end: Int
 ) -> Int {
+    if MirPackedRoot(json, json_extent) {
+        if CharCode(json, json_extent, start) == 33 { return MirPackedFieldLength(json, json_extent, start, end); }
+        if SubIndexOfWithLen(json, json_extent, start + 1, end - start - 2, "\r") >= 0 { return -1; }
+        return end - start - 2;
+    }
     var row: Int = start + 1;
     while row < end - 1 {
         if JsonCharCodeAt(json, json_extent, end, row) == JsonAsciiCode("\\") {

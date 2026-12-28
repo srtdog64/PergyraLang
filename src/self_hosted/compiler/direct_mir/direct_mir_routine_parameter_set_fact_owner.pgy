@@ -64,7 +64,7 @@ func DirectMirRoutineParameterSetFactReady(
         (count == 0 && fact.first.valid) ||
         (count > 0 && (!DirectMirRoutineParamFactReady(fact.first) ||
          fact.first.digest != fact.param_digests[0] ||
-         fact.abi_row_keys[0] != DirectMirAbiRowIdentityText(fact.first.abi))) { return false; }
+         fact.abi_row_keys[0] != DirectMirAbiRowIdentityKey(fact.first.abi))) { return false; }
     var row: Int = 0;
     while row < count {
         if fact.names[row] == "" || fact.source_syntax_ids[row] <= 0 ||

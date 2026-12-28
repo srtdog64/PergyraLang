@@ -39,11 +39,13 @@ func DirectMirScalarCfgProgramCRoutine(ref plan: DirectMirScalarCfgGraphPlan, re
     ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     int_line_format: String, string_line_format: String, int_c_type: String,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
-    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan) -> String {
+    target: CompilerTargetProjectionFact, ref execution: DirectMirProjectionExecutionPlan,
+    machine_startup: String) -> String {
     let output_allocator: Allocator = AllocatorResult();
     let output: TextBuilder = TextBuilderNew(4096);
     TextBuilderAppend(output, DirectMirScalarCfgProgramCSignature(plan, routine, int_c_type, false, array_string_projection));
     TextBuilderAppend(output, " {\n");
+    if routine == plan.routines.entrypoint_ordinal { TextBuilderAppend(output, machine_startup); }
     TextBuilderAppend(output, DirectMirScalarCfgProgramCRoleReceiverBinding(plan, routine));
     var parameter_ordinal: Int = 0;
     while routine != plan.routines.entrypoint_ordinal &&

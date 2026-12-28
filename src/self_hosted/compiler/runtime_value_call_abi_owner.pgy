@@ -154,7 +154,7 @@ func CompilerRuntimeValueCallInstructionRowReady(
     }
     let representation: CompilerRuntimeValueRepresentation =
         CompilerRuntimeValueRepresentationFor(expected.return_type);
-    let id: Option<String> = JsonObjectFactNumberFieldOpt(
+    let id: Option<Int> = MirMemberIntField(
         instruction, "abi_layout_id");
     let layout_kind: Option<String> = JsonObjectFactValueKind(
         instruction, "abi_layout");
@@ -168,7 +168,7 @@ func CompilerRuntimeValueCallInstructionRowReady(
             type_ready = JsonObjectFactStringFieldEquals(
                 instruction, "abi_type_name", expected.return_type);
         }
-        return type_ready && IsSome(id) && UnwrapOption(id) == "0" &&
+        return type_ready && IsSome(id) && UnwrapOption(id) == 0 &&
             JsonObjectBoolFieldEqualsWithin(
                 instruction.json, instruction.json_extent, instruction.start, instruction.end,
                 "abi_layout_required", false) &&
@@ -176,8 +176,7 @@ func CompilerRuntimeValueCallInstructionRowReady(
     }
     if !JsonObjectFactStringFieldEquals(
             instruction, "abi_type_name", representation.type_name) ||
-        !IsSome(id) || ToString(ToInt(UnwrapOption(id))) != UnwrapOption(id) ||
-        !JsonObjectBoolFieldEqualsWithin(
+        !IsSome(id) || !JsonObjectBoolFieldEqualsWithin(
             instruction.json, instruction.json_extent, instruction.start, instruction.end,
             "abi_layout_required", true) ||
         !IsSome(layout_kind) || UnwrapOption(layout_kind) != "object" {
@@ -191,5 +190,5 @@ func CompilerRuntimeValueCallInstructionRowReady(
         instruction.json, instruction.json_extent, bounds[0], bounds[1]);
     return CompilerRuntimeValueRepresentationMatchesCapture(
             representation, captured) &&
-        ToInt(UnwrapOption(id)) == MirAbiLayoutIdFromCapture(captured);
+        UnwrapOption(id) == MirAbiLayoutIdFromCapture(captured);
 }

@@ -25,25 +25,15 @@ struct MirProgramDeclarationIndex {
 func MirProgramDeclarationSourceSyntaxIdAt(
     json: String, json_extent: Int,
     ref declarations: MirProgramDeclarationIndex, row: Int
-) -> Option<String> {
+) -> Option<Int> {
     if !declarations.valid || row < 0 ||
         row >= ArrayLength(declarations.starts) ||
         row >= ArrayLength(declarations.ends) { return None; }
-    let source: Option<String> = MirObjectUniqueNumberFactAtBounds(
+    let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
         json, json_extent, declarations.starts[row], declarations.ends[row],
         "source_syntax_id");
-    if !IsSome(source) { return None; }
-    let text: String = UnwrapOption(source);
-    if !MirProgramDeclarationFieldIdentityPositiveDecimal(text) ||
-        ToString(ToInt(text)) != text { return None; }
+    if !IsSome(source) || UnwrapOption(source) <= 0 { return None; }
     return source;
-}
-func MirProgramDeclarationIndexCursorAtEnd(
-    json: String, json_extent: Int, cursor: Int, array_end: Int
-) -> Bool {
-    let i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
-    return i >= 0 && i + 1 == array_end &&
-        JsonCharCodeAt(json, json_extent, array_end, i) == JsonAsciiCode("]");
 }
 func BuildMirProgramDeclarationIndexFromTable(
     ref declarations: JsonArrayObjectFactTable
@@ -114,9 +104,7 @@ func BuildMirProgramDeclarationIndex(json: String) -> MirProgramDeclarationIndex
     return BuildMirProgramDeclarationIndexFromTable(document.declarations);
 }
 
-func MirProgramDeclarationIndexCount(
-    ref index: MirProgramDeclarationIndex
-) -> Int {
+func MirProgramDeclarationIndexCount(ref index: MirProgramDeclarationIndex) -> Int {
     return ArrayLength(index.starts);
 }
 

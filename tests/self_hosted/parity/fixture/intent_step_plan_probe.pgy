@@ -2,20 +2,20 @@
 import "../../../../src/self_hosted/mir_lower/intent_routine_plan_owner.pgy";
 
 func StepProbeWithForeignTarget(
-    own routines: MirProgramRoutineIndex, target_id: String
+    own routines: MirProgramRoutineIndex, target_id: Int
 ) -> MirProgramRoutineIndex {
-    var ids: Array<String> = Clone(routines.source_syntax_ids);
+    var ids: Array<Int> = Clone(routines.source_syntax_ids);
     var maximum: Int = 0;
     var target_row: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(ids) {
-        let id: Int = ToInt(ids[row]);
+        let id: Int = ids[row];
         if id > maximum { maximum = id; }
         if ids[row] == target_id { target_row = row; }
         row = row + 1;
     }
     if target_row < 0 || maximum <= 0 { Die("step probe target setup is invalid"); }
-    ArraySet(ids, target_row, ToString(maximum + 1));
+    ArraySet(ids, target_row, maximum + 1);
     return MirProgramRoutineIndex(routines.valid, routines.source_json,
         routines.source_json_extent, routines.source_length, routines.declarations, routines.starts,
         routines.ends, routines.kinds, routines.owners, routines.names, ids,
@@ -51,7 +51,7 @@ func Main() -> Void with caps env, io_read {
         scan = scan + 1;
     }
     if routine < 0 { Die("step probe purpose setup is invalid"); }
-    var purpose: Int = ToInt(routines.source_syntax_ids[routine]);
+    var purpose: Int = routines.source_syntax_ids[routine];
     let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(routines, routine);
     let typed: MirIntentExecutionPlan = MirIntentExecutionPlanEmpty(true, false);
     let routine_plan: MirIntentRoutinePlan = MirIntentRoutinePlanFromOwners(

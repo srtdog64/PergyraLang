@@ -46,13 +46,6 @@ func DirectMirObjectArrayEmpty(
             JsonAsciiCode("]");
 }
 
-func DirectMirObjectNumberEquals(
-    ref fact_table: JsonObjectFactTable, field: String, expected: String) -> Bool {
-    let value_opt: Option<String> = JsonObjectFactNumberFieldOpt(
-        fact_table, field);
-    return IsSome(value_opt) && UnwrapOption(value_opt) == expected;
-}
-
 func DirectMirAsciiLiteralContent(literal: String) -> Option<String> {
     let length: Int = StringLength(literal);
     if length < 2 || CharCode(literal, length, 0) != 34 ||

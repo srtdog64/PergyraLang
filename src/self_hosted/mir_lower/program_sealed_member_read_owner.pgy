@@ -221,17 +221,14 @@ func MirProgramSealedMemberString(
     return UnwrapOption(read).value;
 }
 
-// MirObjectNumberFactAtBounds: the first member's integer text, or "".
-func MirProgramSealedMemberNumber(
+func MirProgramSealedMemberInt(
     ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
     ref fields: Array<String>, field: String
-) -> String {
+) -> Option<Int> {
     let row: Int = MirProgramSealedMemberRow(fields, field);
-    if members.value_starts[row] < 0 { return ""; }
-    let value: Option<String> = JsonIntegerValueOptWithin(routines.source_json,
-        routines.source_json_extent, members.value_starts[row], members.value_ends[row]);
-    if !IsSome(value) { return ""; }
-    return UnwrapOption(value);
+    if members.value_starts[row] < 0 { return None; }
+    return MirMemberInt(routines.source_json, routines.source_json_extent,
+        members.value_starts[row], members.value_ends[row]);
 }
 
 // MirObjectUniqueStringFactAtBounds: exactly one member, holding a string.
@@ -253,15 +250,13 @@ func MirProgramSealedMemberUniqueString(
     return Some(UnwrapOption(read).value);
 }
 
-// MirObjectUniqueNumberFactAtBounds: exactly one member, a non-empty integer.
-func MirProgramSealedMemberUniqueNumber(
+// An admitted integer requires one occurrence, including on the sealed walk.
+func MirProgramSealedMemberUniqueInt(
     ref routines: MirProgramRoutineIndex, ref members: MirProgramSealedMembers,
     ref fields: Array<String>, field: String
-) -> Option<String> {
+) -> Option<Int> {
     if MirProgramSealedMemberCount(members, fields, field) != 1 { return None; }
-    let value: String = MirProgramSealedMemberNumber(routines, members, fields, field);
-    if value == "" { return None; }
-    return Some(value);
+    return MirProgramSealedMemberInt(routines, members, fields, field);
 }
 
 // MirObjectFieldValueBoundsAtBounds: the first member's value bounds.

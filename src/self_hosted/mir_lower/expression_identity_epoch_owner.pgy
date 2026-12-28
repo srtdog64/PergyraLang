@@ -89,9 +89,7 @@ func MirExpressionIdentityEpochFromArtifactWithSignatures(
     var routine: Int = 0;
     while routine < MirProgramRoutineIndexCount(routines) && ok {
         let header: MirRoutineHeaderFacts = BuildMirRoutineHeaderFacts(routines, routine);
-        let source_routine_id: Int = ToInt(
-            routines.source_syntax_ids[routine]
-        );
+        let source_routine_id: Int = routines.source_syntax_ids[routine];
         var canonical_routine_id: Int = -1;
         var canonical_param_start: Int = -1;
         var canonical_param_count: Int = -1;
@@ -242,12 +240,13 @@ func MirExpressionIdentityEpochAppendDeclarationMethods(
                 let name: String = MirObjectStringFactAtBounds(
                     routines.source_json, routines.source_json_extent, method[0], method[1], "name"
                 );
-                let source_text: String = MirObjectNumberFactAtBounds(
+                let source_fact: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent, method[0], method[1],
                     "source_syntax_id"
                 );
-                let source_id: Int = ToInt(source_text);
-                if source_id <= 0 || ToString(source_id) != source_text ||
+                if !IsSome(source_fact) { return false; }
+                let source_id: Int = UnwrapOption(source_fact);
+                if source_id <= 0 ||
                     name == "" { return false; }
                 var previous: Int = 0;
                 while previous < ArrayLength(seen) {
@@ -407,12 +406,13 @@ func MirExpressionIdentityEpochDeclarationMemberNames(
                 let name: String = MirObjectStringFactAtBounds(
                     routines.source_json, routines.source_json_extent, method[0], method[1], "name"
                 );
-                let source_id: Int = ToInt(MirObjectNumberFactAtBounds(
+                let source_fact: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent, method[0], method[1],
                     "source_syntax_id"
-                ));
+                );
+                if !IsSome(source_fact) { return false; }
                 let canonical: Option<Int> =
-                    MirExpressionIdentityEpochLookup(epoch, source_id);
+                    MirExpressionIdentityEpochLookup(epoch, UnwrapOption(source_fact));
                 if name == "" || owner == "" || !IsSome(canonical) {
                     return false;
                 }

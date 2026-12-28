@@ -1,0 +1,147 @@
+// Bounded reads of PGYM records. The byte coordinates are shared by
+// the source projection, the persisted input and the semantic readers.
+// Only the root view selects the cursor. No subwindow changes format.
+import "mir_packed_fields.pgy";
+
+func MirPackedRoot(bytes: String, n: Int) -> Bool {
+    if n <= 0 { return false; }
+    let first: Int = CharCode(bytes, n, 0);
+    return first == 40 || first == 60;
+}
+
+// Match the existing member reader's token kinds. Never synthesize a
+// document or interpret a string payload as a container.
+func MirPackedKind(code: Int) -> Int {
+    if code == 40 { return 123; }
+    if code == 41 { return 125; }
+    if code == 60 { return 91; }
+    if code == 62 { return 93; }
+    if code == 33 || code == 9 { return 34; }
+    if code == 61 { return 58; }
+    if code == 59 { return 44; }
+    if code == 43 { return 48; }
+    if code == 84 { return 116; }
+    if code == 70 { return 102; }
+    if code == 78 { return 110; }
+    if code == 13 { return 92; }
+    if code == 45 { return 45; }
+    return 0;
+}
+
+func MirPackedSelector(bytes: String, n: Int, start: Int, end: Int) -> Int {
+    if start < 0 || end > n || end - start != 4 || CharCode(bytes, n, start) != 33 ||
+        CharCode(bytes, n, start + 3) != 9 { return -1; }
+    let x: Int = CharCode(bytes, n, start + 1) - 63;
+    let y: Int = CharCode(bytes, n, start + 2) - 63;
+    if x < 0 || x > 63 || y < 0 || y > 63 { return -1; }
+    let code: Int = x * 64 + y;
+    if code >= MirPackedFieldCount() { return -1; }
+    return code;
+}
+
+func MirPackedStringEnd(bytes: String, n: Int, start: Int, limit: Int) -> Int {
+    if start < 0 || start >= limit || limit > n { return -1; }
+    let c: Int = CharCode(bytes, n, start);
+    if c == 33 {
+        if limit - start < 4 || MirPackedSelector(bytes, n, start, start + 4) < 0 { return -1; }
+        return start + 4;
+    }
+    if c != 9 { return -1; }
+    let close: Int = SubIndexOfWithLen(bytes, n, start + 1, limit - start - 1, "\t");
+    if close < 0 { return -1; }
+    return start + 2 + close;
+}
+
+func MirPackedReadString(bytes: String, n: Int, start: Int, end: Int) -> Option<String> {
+    if CharCode(bytes, n, start) == 33 {
+        let code: Int = MirPackedSelector(bytes, n, start, end);
+        if code < 0 { return None; }
+        return Some(MirPackedFieldName(code));
+    }
+    var i: Int = start + 1;
+    let limit: Int = end - 1;
+    var escaped: Int = SubIndexOfWithLen(bytes, n, i, limit - i, "\r");
+    if escaped < 0 { return Some(SubstringWithLen(bytes, n, i, limit - i)); }
+    let output: TextBuilder = TextBuilderNew(0);
+    var valid: Bool = true;
+    while escaped >= 0 {
+        escaped = escaped + i;
+        if escaped > i { TextBuilderAppend(output, SubstringWithLen(bytes, n, i, escaped - i)); }
+        if escaped + 1 >= limit { valid = false; break; }
+        let code: Int = CharCode(bytes, n, escaped + 1);
+        if code == 84 { TextBuilderAppend(output, "\t"); }
+        else if code == 82 { TextBuilderAppend(output, "\r"); }
+        else { valid = false; break; }
+        i = escaped + 2;
+        escaped = SubIndexOfWithLen(bytes, n, i, limit - i, "\r");
+    }
+    if i < limit { TextBuilderAppend(output, SubstringWithLen(bytes, n, i, limit - i)); }
+    let destination: Allocator = AllocatorResult();
+    let result: String = TextBuilderFinish(output, destination);
+    AllocatorDestroy(destination);
+    if !valid { return None; }
+    return Some(result);
+}
+
+func MirPackedInt(bytes: String, n: Int, start: Int, end: Int) -> Option<Int> {
+    if start < 0 || end > n || end - start < 2 || end - start > 7 { return None; }
+    let sign: Int = CharCode(bytes, n, start);
+    if sign != 43 && sign != 45 { return None; }
+    var i: Int = start + 1;
+    var value: Long = 0L;
+    while i < end {
+        let digit: Int = CharCode(bytes, n, i) - 63;
+        if digit < 0 || digit >= 64 || (digit == 0 && i == start + 1 && (sign == 45 || i + 1 < end)) { return None; }
+        value = value * 64L + (digit as Long);
+        i = i + 1;
+    }
+    if sign == 45 { value = 0L - value; }
+    if value > 2147483647L || value < 0L - 2147483648L { return None; }
+    return Some(value as Int);
+}
+
+func MirPackedContainerEnd(bytes: String, n: Int, start: Int, limit: Int, kind: Int) -> Int {
+    if start < 0 || limit > n || start >= limit || CharCode(bytes, n, start) != kind { return -1; }
+    var depth: Int = 1;
+    var i: Int = start + 1;
+    var close: Int = 41;
+    if kind == 60 { close = 62; }
+    while i < limit {
+        let code: Int = CharCode(bytes, n, i);
+        if code == 33 { i = i + 4; continue; }
+        if code == 9 {
+            i = MirPackedStringEnd(bytes, n, i, limit);
+            if i < 0 { return -1; }
+            continue;
+        }
+        if code == kind { depth = depth + 1; }
+        if code == close {
+            depth = depth - 1;
+            if depth == 0 { return i + 1; }
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func MirPackedFieldLength(bytes: String, n: Int, start: Int, end: Int) -> Int {
+    if MirPackedRoot(bytes, n) && CharCode(bytes, n, start) == 33 {
+        return StringLength(MirPackedFieldName(MirPackedSelector(bytes, n, start, end)));
+    }
+    return end - start - 2;
+}
+
+func MirPackedSpellingEquals(bytes: String, n: Int, start: Int, end: Int, name: String) -> Bool {
+    if start < 0 || end > n || end - start < 2 || CharCode(bytes, n, end - 1) != 9 { return false; }
+    if CharCode(bytes, n, start) == 33 {
+        let code: Int = MirPackedSelector(bytes, n, start, end);
+        return code >= 0 && MirPackedFieldName(code) == name;
+    }
+    if CharCode(bytes, n, start) != 9 { return false; }
+    if SubIndexOfWithLen(bytes, n, start + 1, end - start - 2, "\r") < 0 {
+        return SubEqualsWithLen(bytes, n, start + 1, end - start - 2, name);
+    }
+    let value: Option<String> = MirPackedReadString(bytes, n, start, end);
+    return IsSome(value) && UnwrapOption(value) == name;
+}
+

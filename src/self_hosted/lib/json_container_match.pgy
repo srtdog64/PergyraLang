@@ -70,11 +70,17 @@ func JsonObjectEndRecording(
     // matches.array_stack[0, array_depth).
     var object_depth: Int = 0;
     var array_depth: Int = 0;
+    let packed: Bool = MirPackedRoot(json, json_extent);
     var in_string: Bool = false;
     var escape: Bool = false;
     var i: Int = open;
     while i < limit {
         let c: Int = JsonCharCodeAt(json, json_extent, limit, i);
+        if packed && c == quote {
+            i = MirPackedStringEnd(json, json_extent, i, limit);
+            if i < 0 { return None; }
+            continue;
+        }
         if in_string {
             if escape { escape = false; }
             else if c == backslash { escape = true; }

@@ -75,12 +75,12 @@ func MirGenericSpecializationIdentityEpochFromFacts(
     var row: Int = 0;
     while row < JsonArrayObjectFactCount(table) {
         let object_table: JsonObjectFactTable = JsonArrayObjectFactAt(table, row);
-        let owner: Option<String> = JsonObjectFactNumberFieldOpt(
+        let owner: Option<Int> = MirMemberIntField(
             object_table, "source_owner_syntax_id"
         );
         if !IsSome(owner) ||
             !MirGenericSpecializationIdentityEpochInsertOwner(
-                producer_owner_ids, ToInt(UnwrapOption(owner))
+                producer_owner_ids, UnwrapOption(owner)
             ) {
             return MirGenericSpecializationIdentityEpochInvalid();
         }

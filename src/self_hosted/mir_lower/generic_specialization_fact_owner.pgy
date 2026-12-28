@@ -181,13 +181,13 @@ func MirCodegenGenericSpecializationFacts(
     var row_i: Int = 0;
     while row_i < JsonArrayObjectFactCount(table) {
         let row: JsonObjectFactTable = JsonArrayObjectFactAt(table, row_i);
-        let owner_id_opt: Option<String> = JsonObjectFactNumberFieldOpt(
+        let owner_id_opt: Option<Int> = MirMemberIntField(
             row, "source_owner_syntax_id"
         );
-        let lane_opt: Option<String> = JsonObjectFactNumberFieldOpt(
+        let lane_opt: Option<Int> = MirMemberIntField(
             row, "source_lane"
         );
-        let ordinal_opt: Option<String> = JsonObjectFactNumberFieldOpt(
+        let ordinal_opt: Option<Int> = MirMemberIntField(
             row, "source_call_ordinal"
         );
         let target_kind_opt: Option<String> = JsonObjectFactStringFieldOpt(
@@ -214,9 +214,9 @@ func MirCodegenGenericSpecializationFacts(
                 "MIR generic specialization row is malformed"
             );
         }
-        let owner_id: Int = ToInt(UnwrapOption(owner_id_opt));
-        let lane: Int = ToInt(UnwrapOption(lane_opt));
-        let ordinal: Int = ToInt(UnwrapOption(ordinal_opt));
+        let owner_id: Int = UnwrapOption(owner_id_opt);
+        let lane: Int = UnwrapOption(lane_opt);
+        let ordinal: Int = UnwrapOption(ordinal_opt);
         let canonical_owner_id: Int =
             MirGenericSpecializationCanonicalOwnerId(
                 identity_epoch, owner_id

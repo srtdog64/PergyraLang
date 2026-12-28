@@ -50,7 +50,7 @@ func MirResourceRuntimeAuxRowFactReady(
     }
     let operation_opt: Option<String> = JsonObjectFactStringFieldOpt(
         row, "operation");
-    let id_opt: Option<String> = JsonObjectFactNumberFieldOpt(row, "id");
+    let id_opt: Option<Int> = MirMemberIntField(row, "id");
     let domain_opt: Option<String> = JsonObjectFactStringFieldOpt(
         row, "domain");
     if !IsSome(operation_opt) || !IsSome(id_opt) || !IsSome(domain_opt) {
@@ -73,8 +73,8 @@ func MirResourceRuntimeAuxRowFactReady(
             row, "call_shape", expected.call_shape) {
         return false;
     }
-    return ToInt(UnwrapOption(id_opt)) > 0 &&
-        ToInt(UnwrapOption(id_opt)) == CompilerRuntimeCallAbiRowId(
+    return UnwrapOption(id_opt) > 0 &&
+        UnwrapOption(id_opt) == CompilerRuntimeCallAbiRowId(
             domain, type_name, operation);
 }
 
@@ -168,7 +168,7 @@ func MirResourceRuntimeRowFactReady(
             row, "operation", expected_operation) {
         return false;
     }
-    let id_opt: Option<String> = JsonObjectFactNumberFieldOpt(row, "id");
+    let id_opt: Option<Int> = MirMemberIntField(row, "id");
     let domain_opt: Option<String> = JsonObjectFactStringFieldOpt(
         row, "domain"
     );
@@ -176,7 +176,7 @@ func MirResourceRuntimeRowFactReady(
     if !IsSome(id_opt) || !IsSome(domain_opt) || !IsSome(type_opt) {
         return false;
     }
-    let id: Int = ToInt(UnwrapOption(id_opt));
+    let id: Int = UnwrapOption(id_opt);
     let domain: String = UnwrapOption(domain_opt);
     let type_name: String = UnwrapOption(type_opt);
     if id <= 0 || id != CompilerRuntimeCallAbiRowId(

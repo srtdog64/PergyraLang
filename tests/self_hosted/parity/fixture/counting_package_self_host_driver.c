@@ -57,7 +57,7 @@ main(int argc, char **argv)
         if (rc != 0)
             return rc;
         /* Routing sentinel only. The real pair owns payload admission. */
-        return write_text(argv[4], "PGYM\001");
+        return write_text(argv[4], "PGYM\002");
     }
     if (strcmp(argv[1], "--emit-source-llvm-ir-verified") == 0) {
         rc = append_count("intent\n");

@@ -54,7 +54,7 @@ func DirectMirRoutineReceiverParameterSetFact(
     var abi_types: Array<String> = [receiver.abi_type_name];
     var abi_ids: Array<Int> = [receiver.abi_layout_id];
     var abi_required: Array<Bool> = [receiver.abi_required];
-    var abi_keys: Array<String> = [DirectMirAbiRowIdentityText(receiver.abi)];
+    var abi_keys: Array<String> = [DirectMirAbiRowIdentityKey(receiver.abi)];
     var digests: Array<Int> = [receiver.digest];
     var row: Int = 0;
     if source_parameter_offset == 0 { row = 1; }

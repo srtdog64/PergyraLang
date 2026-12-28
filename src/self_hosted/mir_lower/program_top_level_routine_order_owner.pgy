@@ -23,7 +23,7 @@ func MirTopLevelRoutineNextKindRow(
     while row < MirProgramRoutineIndexCount(routines) {
         if routines.kinds[row] == kind {
             let source_syntax_id: Int =
-                ToInt(routines.source_syntax_ids[row]);
+                routines.source_syntax_ids[row];
             if source_syntax_id <= prior_source_syntax_id {
                 return 0 - 2;
             }
@@ -60,9 +60,9 @@ func MirTopLevelRoutineOrderCurrentRow(
     if cursor.function_row < 0 { return cursor.intent_row; }
     if cursor.intent_row < 0 { return cursor.function_row; }
     let function_id: Int =
-        ToInt(routines.source_syntax_ids[cursor.function_row]);
+        routines.source_syntax_ids[cursor.function_row];
     let intent_id: Int =
-        ToInt(routines.source_syntax_ids[cursor.intent_row]);
+        routines.source_syntax_ids[cursor.intent_row];
     if function_id == intent_id { return 0 - 1; }
     if function_id < intent_id { return cursor.function_row; }
     return cursor.intent_row;
@@ -81,12 +81,12 @@ func MirTopLevelRoutineOrderAdvance(
     if emitted_row == function_row {
         function_row = MirTopLevelRoutineNextKindRow(
             routines, function_row + 1, "function",
-            ToInt(routines.source_syntax_ids[function_row])
+            routines.source_syntax_ids[function_row]
         );
     } else if emitted_row == intent_row {
         intent_row = MirTopLevelRoutineNextKindRow(
             routines, intent_row + 1, "intent",
-            ToInt(routines.source_syntax_ids[intent_row])
+            routines.source_syntax_ids[intent_row]
         );
     } else {
         return MirTopLevelRoutineOrderCursor(false, function_row, intent_row);

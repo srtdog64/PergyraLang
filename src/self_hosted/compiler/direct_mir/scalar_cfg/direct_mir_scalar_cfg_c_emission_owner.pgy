@@ -12,7 +12,8 @@ func DirectMirScalarCfgEmitC(
     int_line_format: String,
     string_line_format: String,
     int_c_type: String,
-    target: CompilerTargetProjectionFact,ref execution: DirectMirProjectionExecutionPlan
+    target: CompilerTargetProjectionFact, ref execution: DirectMirProjectionExecutionPlan,
+    ref machine: SelfHostMachineLayerDeclaration
 ) -> String {
     if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) || !plan.program.valid ||
         !formatted_print.ok ||
@@ -31,6 +32,6 @@ func DirectMirScalarCfgEmitC(
     }
     return DirectMirScalarCfgEmitProgramC(
         plan, lifetime, formatted_print, process_exit, runtime, int_line_format,
-        string_line_format, int_c_type, target,execution
+        string_line_format, int_c_type, target, execution, machine
     );
 }

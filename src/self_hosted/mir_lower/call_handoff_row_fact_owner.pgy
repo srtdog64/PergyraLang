@@ -68,10 +68,10 @@ func MirCallHandoffExactFields(
 func MirCallHandoffInteger(
     json: String, json_extent: Int, start: Int, end: Int, field: String, minimum: Int
 ) -> Int {
-    let text: Option<String> = MirObjectUniqueNumberFactAtBounds(json, json_extent, start, end, field);
-    if !IsSome(text) { return minimum - 1; }
-    let value: Int = ToInt(UnwrapOption(text));
-    if ToString(value) != UnwrapOption(text) || value < minimum { return minimum - 1; }
+    let integer: Option<Int> = MirObjectUniqueIntFactAtBounds(json, json_extent, start, end, field);
+    if !IsSome(integer) { return minimum - 1; }
+    let value: Int = UnwrapOption(integer);
+    if value < minimum { return minimum - 1; }
     return value;
 }
 

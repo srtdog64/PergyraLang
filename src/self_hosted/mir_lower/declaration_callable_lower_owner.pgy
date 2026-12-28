@@ -328,22 +328,22 @@ func EmitRoleImplBlocks(ref routines: MirProgramRoutineIndex, decl_start: Int,
         let ability_name: String = MirObjectStringFactAtBounds(
             routines.source_json, routines.source_json_extent, ability_bounds[0], ability_bounds[1], "base"
         );
-        let method_start_text: String = MirObjectNumberFactAtBounds(
+        let method_start_fact: Option<Int> = MirObjectIntFactAtBounds(
             routines.source_json, routines.source_json_extent, impl_bounds[0], impl_bounds[1], "method_start"
         );
-        let method_count_text: String = MirObjectNumberFactAtBounds(
+        let method_count_fact: Option<Int> = MirObjectIntFactAtBounds(
             routines.source_json, routines.source_json_extent, impl_bounds[0], impl_bounds[1], "method_count"
         );
-        let method_start: Int = ToInt(method_start_text);
-        let method_count: Int = ToInt(method_count_text);
-        if ability_name == "" || method_start < 0 || method_count < 0 ||
-            method_start != covered_method_count ||
-            ToString(method_start) != method_start_text ||
-            ToString(method_count) != method_count_text {
+        if ability_name == "" || !IsSome(method_start_fact) || !IsSome(method_count_fact) ||
+            UnwrapOption(method_start_fact) < 0 ||
+            UnwrapOption(method_start_fact) != covered_method_count ||
+            UnwrapOption(method_count_fact) < 0 {
             MirLowerFailClosed(Concat(
                 "role impl range fact is invalid: ", role_name
             ));
         }
+        let method_start: Int = UnwrapOption(method_start_fact);
+        let method_count: Int = UnwrapOption(method_count_fact);
         out = Concat(out, Concat(
             "    Impl ability: ", Concat(ability_name, "\n")
         ));

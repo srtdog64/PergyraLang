@@ -1,53 +1,16 @@
-// PGYM version 1. Each nonzero byte below 32 selects a fixed sequence
-// in the canonical member stream. Higher bytes are literal UTF-8 bytes.
-// The String ABI reserves NUL. The version and both five-digit fields
-// use nonzero base-127 digits, most significant first. The decoded length
-// bounds expansion before allocation. The MIR digest checks byte identity
-// only. The ordinary external admission still checks every semantic fact.
+// PGYM v2. The 15-byte envelope contains the version, the byte count
+// and the existing MIR digest. Both integers use nonzero base-127
+// digits. The payload itself is the indexed member storage. A v1
+// dictionary frame cannot enter this reader.
 import "../air/mir_cfg_identity_owner.pgy";
 import "artifact_transaction_owner.pgy";
-
-func SelfMirWireVocabulary() -> Array<String> {
-    return [
-        ",\"call_target_kind\":\"none\",\"call_target_name\":\"\",\"call_target_syntax_id\":0,\"runtime_call_abi_id\":0,\"binding_syntax_id\":0,\"binding_kind\":\"none\",\"binding_ordinal\":null",
-        ",\"call_target_kind\":\"none\",\"call_target_name\":\"\",\"call_target_syntax_id\":0,\"runtime_call_abi_id\":0,\"binding_syntax_id\":",
-        ",\"call_target_kind\":",
-        ",\"call_target_name\":",
-        ",\"call_target_syntax_id\":",
-        ",\"collection_ownership_receipt\":null,\"source_type\":",
-        ",\"binding_kind\":\"formal_parameter\",\"binding_ordinal\":",
-        ",\"binding_kind\":\"local\",\"binding_ordinal\":null",
-        ",\"binding_kind\":",
-        ",\"binding_ordinal\":",
-        ",\"left\":null,\"right\":null}",
-        ",\"left\":",
-        ",\"right\":null}",
-        ",\"right\":",
-        ",\"runtime_call_abi_id\":0,\"binding_syntax_id\":0,\"binding_kind\":\"none\",\"binding_ordinal\":null",
-        ",\"runtime_call_abi_id\":",
-        ",\"machine_contact_kind\":\"\",\"machine_layer\":null,\"match_patterns\":[],\"match_variant\":null,\"match_bindings\":[],\"match_binding_types\":[],\"destructure_element_type\":null,\"destructure_bindings\":[],\"uses\":[]",
-        ",\"expr1\":null,\"expr1_graph\":null,\"collection_ownership_receipt\":null,\"source_type\":",
-        ",\"expr0_graph\":{\"root\":",
-        ",\"expr0\":",
-        ",\"text\":",
-        ",\"digest\":",
-        ",\"nodes\":[",
-        ",\"name\":",
-        ",\"result\":null,\"arg0\":",
-        ",\"slot_anchor\":null",
-        ",\"arg1\":",
-        ",\"abi_layout_required\":false,\"abi_layout_id\":0,\"abi_layout\":null",
-        "{\"kind\":\"call_argument\",\"text\":",
-        "{\"kind\":\"leaf\",\"text\":",
-        "{\"kind\":"
-    ];
-}
+import "program_packed_projection.pgy";
 
 func SelfMirWireOctet(value: Int) -> String {
     if value < 1 || value > 127 { Die("MIR wire octet outside the transport range"); }
-    let text: Option<String> = CharFromCode(value);
-    if !IsSome(text) { Die("MIR wire octet unavailable"); }
-    return UnwrapOption(text);
+    // Every nonzero ASCII value is a Unicode scalar. Take the fresh
+    // payload directly, with no retained Option alias.
+    return UnwrapOption(CharFromCode(value));
 }
 
 func SelfMirWireNumber(value: Int) -> String {
@@ -76,96 +39,109 @@ func SelfMirWireReadNumber(bytes: String, n: Int, start: Int) -> Int {
     return x as Int;
 }
 
-func SelfMirBinaryEncode(document: String) -> String {
-    let n: Int = StringLength(document);
-    if n == 0 || n > 2147483632 { Die("invalid MIR binary input length"); }
-    let words: Array<String> = SelfMirWireVocabulary();
-    var heads: Array<Int> = [];
-    var next: Array<Int> = [];
-    var symbols: Array<String> = [];
-    while ArrayLength(heads) < 128 { ArrayPush(heads, -1); }
-    var row: Int = 0;
-    while row < ArrayLength(words) {
-        ArrayPush(symbols, SelfMirWireOctet(row + 1));
-        ArrayPush(next, -1);
-        row = row + 1;
-    }
-    // Long matches precede shorter members with the same leading key.
-    while row > 0 {
-        row = row - 1;
-        let word: String = words[row];
-        let first: Int = CharCode(word, StringLength(word), 2);
-        next[row] = heads[first];
-        heads[first] = row;
-    }
-    let builder: TextBuilder = TextBuilderNew(0);
-    TextBuilderAppend(builder, "PGYM");
-    TextBuilderAppend(builder, SelfMirWireOctet(1));
-    TextBuilderAppend(builder, SelfMirWireNumber(n));
-    TextBuilderAppend(builder, SelfMirWireNumber(DirectMirCfgMirDigest(document)));
-    var start: Int = 0;
-    var i: Int = 0;
-    while i < n {
-        let code: Int = CharCode(document, n, i);
-        if code < 32 { Die("unescaped control in MIR binary input"); }
-        var found: Int = -1;
-        if (code == 44 || code == 123) && i < n - 2 && CharCode(document, n, i + 1) == 34 {
-            let first: Int = CharCode(document, n, i + 2);
-            if first >= 0 && first < 128 { found = heads[first]; }
-            while found >= 0 && !SubStartsWithLen(document, n, i, words[found]) {
-                found = next[found];
-            }
-        }
-        if found < 0 { i = i + 1; }
-        else {
-            if start < i { TextBuilderAppend(builder, SubstringWithLen(document, n, start, i - start)); }
-            TextBuilderAppend(builder, symbols[found]);
-            i = i + StringLength(words[found]);
-            start = i;
-        }
-    }
-    if start < n { TextBuilderAppend(builder, SubstringWithLen(document, n, start, n - start)); }
-    let destination: Allocator = AllocatorResult();
-    let result: String = TextBuilderFinish(builder, destination);
-    AllocatorDestroy(destination);
-    return result;
-}
 
-func SelfMirBinaryDecode(bytes: String) -> String {
+// 0 expects an element, 1 expects a record selector, 2 expects a value
+// after a selector and 3 expects a separator or the enclosing end.
+// The schema has no recursive object types. Use a bounded stack even
+// when the input does not have the producer's shape.
+func SelfMirBinaryStructure(bytes: String) -> Bool {
     let n: Int = StringLength(bytes);
-    if n <= 15 || !SubStartsWithLen(bytes, n, 0, "PGYM") { Die("invalid MIR binary frame"); }
-    if CharCode(bytes, n, 4) != 1 { Die("unsupported MIR binary version"); }
-    let length: Int = SelfMirWireReadNumber(bytes, n, 5);
-    let digest: Int = SelfMirWireReadNumber(bytes, n, 10);
-    if length < n - 15 || length > 2147483632 { Die("invalid MIR binary extent"); }
-    let words: Array<String> = SelfMirWireVocabulary();
-    let builder: TextBuilder = TextBuilderNew(0);
-    var start: Int = 15;
-    var i: Int = start;
-    var remaining: Int = length;
+    if n < 2 || CharCode(bytes, n, 0) != 40 { return false; }
+    var containers: Array<Int> = [40];
+    var depth: Int = 0;
+    var state: Int = 1;
+    var i: Int = 1;
+    var initial: Bool = true;
     while i < n {
         let code: Int = CharCode(bytes, n, i);
-        if code < 32 {
-            if code < 1 || code > ArrayLength(words) { Die("invalid MIR binary symbol"); }
-            let size: Int = StringLength(words[code - 1]);
-            if size > remaining { Die("MIR binary expansion exceeds extent"); }
-            if start < i { TextBuilderAppend(builder, SubstringWithLen(bytes, n, start, i - start)); }
-            TextBuilderAppend(builder, words[code - 1]);
-            remaining = remaining - size;
-            start = i + 1;
-        } else {
-            if remaining == 0 { Die("trailing MIR binary data"); }
-            remaining = remaining - 1;
+        if code == 41 || code == 62 {
+            if (state != 3 && !initial) || (code == 41 && containers[depth] != 40) ||
+                (code == 62 && containers[depth] != 60) { return false; }
+            if depth == 0 { return i + 1 == n; }
+            depth = depth - 1;
+            state = 3;
+            initial = false;
+            i = i + 1;
+            continue;
         }
-        i = i + 1;
+        initial = false;
+        if state == 3 {
+            if code != 59 { return false; }
+            state = 0;
+            if containers[depth] == 40 { state = 1; }
+            i = i + 1;
+            continue;
+        }
+        if state == 1 {
+            if n - i < 5 || MirPackedSelector(bytes, n, i, i + 4) < 0 ||
+                CharCode(bytes, n, i + 4) != 61 { return false; }
+            i = i + 5;
+            state = 2;
+            continue;
+        }
+        if code == 40 || code == 60 {
+            depth = depth + 1;
+            if depth > 128 { return false; }
+            if depth == ArrayLength(containers) { ArrayPush(containers, code); }
+            else { containers[depth] = code; }
+            initial = true;
+            state = 0;
+            if code == 40 { state = 1; }
+            i = i + 1;
+            continue;
+        }
+        if code == 9 {
+            let end: Int = MirPackedStringEnd(bytes, n, i, n);
+            if end < 0 { return false; }
+            i = i + 1;
+            while i < end - 1 {
+                let at: Int = SubIndexOfWithLen(bytes, n, i, end - i - 1, "\r");
+                if at < 0 { break; }
+                i = i + at + 1;
+                if i >= end - 1 { return false; }
+                let escaped: Int = CharCode(bytes, n, i);
+                if escaped != 84 && escaped != 82 { return false; }
+                i = i + 1;
+            }
+            i = end;
+        } else if code == 43 || code == 45 {
+            let start: Int = i;
+            i = i + 1;
+            while i < n && CharCode(bytes, n, i) >= 63 { i = i + 1; }
+            if !IsSome(MirPackedInt(bytes, n, start, i)) { return false; }
+        } else if code == 78 || code == 84 || code == 70 {
+            i = i + 1;
+        } else { return false; }
+        state = 3;
     }
-    if remaining != 0 { Die("truncated MIR binary data"); }
-    if start < n { TextBuilderAppend(builder, SubstringWithLen(bytes, n, start, n - start)); }
-    let destination: Allocator = AllocatorResult();
-    let document: String = TextBuilderFinish(builder, destination);
-    AllocatorDestroy(destination);
-    if StringLength(document) != length || DirectMirCfgMirDigest(document) != digest {
-        Die("MIR binary payload mismatch");
+    return false;
+}
+
+func SelfMirBinaryCommit(path: String, members: String) -> SelfMirArtifactCommitOutcome {
+    let n: Int = StringLength(members);
+    if n <= 0 || n > 2147483632 { Die("invalid MIR binary extent"); }
+    let header: String = Concat("PGYM", Concat(SelfMirWireOctet(2),
+        Concat(SelfMirWireNumber(n), SelfMirWireNumber(DirectMirCfgMirDigest(members)))));
+    let handle: Int = SelfMirArtifactBegin(path);
+    if handle < 0 {
+        return SelfMirArtifactRejectedOutcome(path, ArtifactBeginTemp, SelfMirArtifactCommitInvalidHandleStatus(), true);
     }
-    return document;
+    if !CompilerArtifactWrite(handle, header) || !CompilerArtifactWrite(handle, members) {
+        return SelfMirArtifactAbort(handle, path, ArtifactWriteChunks, SelfMirArtifactCommitWriteFailedStatus());
+    }
+    return SelfMirArtifactCommit(handle, path);
+}
+
+func SelfMirBinaryMembers(bytes: String) -> String {
+    let n: Int = StringLength(bytes);
+    if n <= 15 || !SubStartsWithLen(bytes, n, 0, "PGYM") { Die("invalid MIR binary frame"); }
+    if CharCode(bytes, n, 4) != 2 { Die("unsupported MIR binary version"); }
+    let length: Int = SelfMirWireReadNumber(bytes, n, 5);
+    let digest: Int = SelfMirWireReadNumber(bytes, n, 10);
+    if length > n - 15 { Die("truncated MIR binary data"); }
+    if length < n - 15 { Die("trailing MIR binary data"); }
+    let members: String = SubstringWithLen(bytes, n, 15, length);
+    if DirectMirCfgMirDigest(members) != digest { Die("MIR binary payload mismatch"); }
+    if !SelfMirBinaryStructure(members) { Die("invalid MIR binary records"); }
+    return members;
 }

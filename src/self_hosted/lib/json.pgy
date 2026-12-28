@@ -9,6 +9,11 @@ import "json_scan.pgy";
 import "string_window_within.pgy";
 
 func JsonArrayEnd(json: String, open: Int, limit: Int) -> Option<Int> {
+    if MirPackedRoot(json, StringLength(json)) {
+        let finish: Int = MirPackedContainerEnd(json, StringLength(json), open, limit, 60);
+        if finish < 0 { return None; }
+        return Some(finish - 1);
+    }
     let n: Int = StringLength(json);
     var i: Int = open;
     var depth: Int = 0;
@@ -49,6 +54,11 @@ func JsonObjectEnd(json: String, open: Int, limit: Int) -> Option<Int> {
 }
 
 func JsonObjectEndWithin(json: String, json_extent: Int, open: Int, limit: Int) -> Option<Int> {
+    if MirPackedRoot(json, json_extent) {
+        let finish: Int = MirPackedContainerEnd(json, json_extent, open, limit, 40);
+        if finish < 0 { return None; }
+        return Some(finish);
+    }
     let n: Int = limit;
     var i: Int = open;
     var depth: Int = 0;
@@ -72,6 +82,11 @@ func JsonObjectEndWithin(json: String, json_extent: Int, open: Int, limit: Int) 
 }
 
 func JsonStringEnd(json: String, open: Int, limit: Int) -> Option<Int> {
+    if MirPackedRoot(json, StringLength(json)) {
+        let finish: Int = MirPackedStringEnd(json, StringLength(json), open, limit);
+        if finish < 0 { return None; }
+        return Some(finish);
+    }
     let n: Int = StringLength(json);
     if open < 0 || open >= n || open >= limit || JsonCharCodeAt(json, n, n, open) != JsonAsciiCode("\"") {
         return None;
@@ -108,6 +123,13 @@ func JsonReadStringBounded(
     open: Int,
     limit: Int
 ) -> Option<JsonStringRead> {
+    if MirPackedRoot(json, json_extent) {
+        let finish: Int = MirPackedStringEnd(json, json_extent, open, limit);
+        if finish < 0 { return None; }
+        let value: Option<String> = MirPackedReadString(json, json_extent, open, finish);
+        if !IsSome(value) { return None; }
+        return Some(JsonStringRead(UnwrapOption(value), finish));
+    }
     let n: Int = limit;
     var close: Int = open + 1;
     var escaped: Bool = false;
@@ -402,6 +424,11 @@ func JsonObjectNumberFieldOpt(json: String, start: Int, end: Int, field: String)
     }
     var i: Int = bounds[0];
     let n: Int = StringLength(json);
+    if MirPackedRoot(json, n) {
+        let integer: Option<Int> = MirPackedInt(json, n, i, bounds[1]);
+        if !IsSome(integer) { return None; }
+        return Some(ToString(UnwrapOption(integer)));
+    }
     if i < bounds[1] &&
         JsonCharCodeAt(json, n, n, i) == JsonAsciiCode("-") {
         i = i + 1;
@@ -439,6 +466,10 @@ func JsonObjectBoolFieldEquals(json: String, start: Int, end: Int, field: String
     var bounds: Array<Int> = [0, 0];
     if !JsonObjectFieldValueBounds(json, start, end, field, bounds) {
         return false;
+    }
+    if MirPackedRoot(json, StringLength(json)) {
+        if expected { return MirMemberScalarEquals(json, StringLength(json), bounds[0], bounds[1], "true"); }
+        return MirMemberScalarEquals(json, StringLength(json), bounds[0], bounds[1], "false");
     }
     if expected {
         if bounds[0] + 4 > bounds[1] {

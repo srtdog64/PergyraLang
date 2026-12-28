@@ -166,9 +166,9 @@ func MirMachineLayerObjectReady(
         json, json_extent, start, end, "operation");
     let physical_grant: String = MirObjectStringFactAtBounds(
         json, json_extent, start, end, "physical_grant");
-    let physical_base: String = MirObjectNumberFactAtBounds(
+    let physical_base: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, start, end, "physical_base");
-    let physical_size: String = MirObjectNumberFactAtBounds(
+    let physical_size: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, start, end, "physical_size");
     let physical_mode: String = MirObjectStringFactAtBounds(
         json, json_extent, start, end, "physical_mode");
@@ -178,8 +178,8 @@ func MirMachineLayerObjectReady(
     if !SelfHostMachineLayerDeclarationReady(declaration) ||
         manifest != CompilerRuntimeCallAbiMachineLayerManifestId() ||
         physical_grant != declaration.grant_id ||
-        physical_base != ToString(declaration.grant_base) ||
-        physical_size != ToString(declaration.grant_size) ||
+        !IsSome(physical_base) || UnwrapOption(physical_base) != declaration.grant_base ||
+        !IsSome(physical_size) || UnwrapOption(physical_size) != declaration.grant_size ||
         physical_mode != declaration.grant_mode ||
         contact_index < 0 ||
         runtime_operation != CompilerRuntimeCallAbiMachineLayerRuntimeOperationAt(contact_index) {
@@ -215,10 +215,7 @@ func MirMachineLayerInstructionBoundsReady(
             if !IsSome(decoded) { return false; }
             contact_kind = UnwrapOption(decoded);
         } else if contact_value_kind != JsonAsciiCode("n") ||
-            contact_start + 4 != contact_end ||
-            !StringWindowSubEquals(
-                json, json_extent, contact_end, contact_start, 4, "null"
-            ) {
+            !MirMemberScalarEquals(json, json_extent, contact_start, contact_end, "null") {
             return false;
         }
     }
@@ -229,10 +226,7 @@ func MirMachineLayerInstructionBoundsReady(
         json, json_extent, value_end, value_start);
     if value_kind == JsonAsciiCode("n") {
         return StringLength(contact_kind) == 0 &&
-            value_start + 4 == value_end &&
-            StringWindowSubEquals(
-                json, json_extent, value_end, value_start, 4, "null"
-            );
+            MirMemberScalarEquals(json, json_extent, value_start, value_end, "null");
     }
     if value_kind != JsonAsciiCode("{") {
         return false;

@@ -59,6 +59,16 @@ func EmptyMirDomainTopologyFacts(present: Bool) -> MirDomainTopologyFacts {
     );
 }
 
+// The DIR identifier is an opaque canonical String. JSON gives it a
+// numeric wire spelling. Preserve all 64 bits in packed member storage
+// without passing it through a signed machine Int.
+func MirDomainGraphIdentity(ref table: JsonObjectFactTable) -> Option<String> {
+    if MirPackedRoot(table.json, table.json_extent) {
+        return JsonObjectFactStringFieldOpt(table, "domain_graph_id");
+    }
+    return JsonObjectFactNumberFieldOpt(table, "domain_graph_id");
+}
+
 func MirDomainTopologyPositiveDecimal(value: String) -> Bool {
     let n: Int = StringLength(value);
     if n <= 0 || CharCode(value, n, 0) == CharCode("0", 1, 0) {
@@ -285,9 +295,7 @@ func MirDomainTopologyFactsFromDocumentWithDeclarations(
     if !document.valid || !JsonObjectFactTableReady(document.domain_topology) {
         return EmptyMirDomainTopologyFacts(false);
     }
-    let graph_id_opt: Option<String> = JsonObjectFactNumberFieldOpt(
-        document.domain_topology, "domain_graph_id"
-    );
+    let graph_id_opt: Option<String> = MirDomainGraphIdentity(document.domain_topology);
     let rows: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(
         document.domain_topology, "rows"
     );

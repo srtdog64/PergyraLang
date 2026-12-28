@@ -12,7 +12,7 @@ import "json_fact_read.pgy";
 
 struct MirLoopFlowFacts {
     let valid: Bool;
-    let summary_declared_count: String;
+    let summary_declared_count: Option<Int>;
     let summary_loop_ids: Array<Int>;
     let summary_kinds: Array<Int>;
     let summary_effect_bases: Array<Int>;
@@ -23,7 +23,7 @@ struct MirLoopFlowFacts {
     let summary_exit_starts: Array<Int>;
     let summary_exit_counts: Array<Int>;
     let summary_header_blocks: Array<Int>;
-    let state_declared_count: String;
+    let state_declared_count: Option<Int>;
     let state_stable_indices: Array<Int>;
     let state_consumed_flags: Array<Int>;
     let state_used_flags: Array<Int>;
@@ -38,7 +38,7 @@ func BuildMirLoopFlowFacts(
     routine_end: Int,
     flow_state_carried: Bool
 ) -> MirLoopFlowFacts {
-    let summary_declared_count: String = MirObjectNumberFactAtBounds(
+    let summary_declared_count: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, routine_start, routine_end, "loop_flow_summary_count");
     var summary_loop_ids: Array<Int> = [];
     var summary_kinds: Array<Int> = [];
@@ -50,7 +50,7 @@ func BuildMirLoopFlowFacts(
     var summary_exit_starts: Array<Int> = [];
     var summary_exit_counts: Array<Int> = [];
     var summary_header_blocks: Array<Int> = [];
-    let state_declared_count: String = MirObjectNumberFactAtBounds(
+    let state_declared_count: Option<Int> = MirObjectIntFactAtBounds(
         json, json_extent, routine_start, routine_end, "loop_flow_state_count");
     var state_stable_indices: Array<Int> = [];
     var state_consumed_flags: Array<Int> = [];
@@ -62,7 +62,7 @@ func BuildMirLoopFlowFacts(
     var valid: Bool = true;
 
     var summary_bounds: Array<Int> = [0, 0];
-    if StringLength(summary_declared_count) == 0 ||
+    if !IsSome(summary_declared_count) ||
         !MirObjectArrayBoundsAtBounds(
             json, json_extent, routine_start, routine_end,
             "loop_flow_summaries", summary_bounds) {
@@ -72,28 +72,28 @@ func BuildMirLoopFlowFacts(
         var row_bounds: Array<Int> = [0, 0];
         while JsonArrayNextObjectBounds(
             json, json_extent, cursor, summary_bounds[1], row_bounds) {
-            let loop_id: String = MirObjectNumberFactAtBounds(
+            let loop_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "loop_syntax_id");
             let kind_name: String = MirObjectStringFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "kind");
-            let effect_base: String = MirObjectNumberFactAtBounds(
+            let effect_base: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "effect_base");
-            let effect_delta: String = MirObjectNumberFactAtBounds(
+            let effect_delta: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "effect_delta");
-            let flags: String = MirObjectNumberFactAtBounds(
+            let flags: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "flags");
-            let entry_start: String = MirObjectNumberFactAtBounds(
+            let entry_start: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "entry_state_start");
-            let entry_count: String = MirObjectNumberFactAtBounds(
+            let entry_count: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "entry_state_count");
-            let exit_start: String = MirObjectNumberFactAtBounds(
+            let exit_start: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "exit_state_start");
-            let exit_count: String = MirObjectNumberFactAtBounds(
+            let exit_count: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "exit_state_count");
-            let header_block: String = MirObjectNumberFactAtBounds(
+            let header_block: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "header_block");
             var header_bounds: Array<Int> = [0, 0];
-            if StringLength(header_block) == 0 && MirObjectFieldValueBoundsAtBounds(
+            if !IsSome(header_block) && MirObjectFieldValueBoundsAtBounds(
                 json, json_extent, row_bounds[0], row_bounds[1], "header_block", header_bounds) {
                 valid = false;
             }
@@ -105,38 +105,38 @@ func BuildMirLoopFlowFacts(
             } else {
                 valid = false;
             }
-            if StringLength(loop_id) == 0 || StringLength(kind_name) == 0 ||
-                StringLength(effect_base) == 0 || StringLength(effect_delta) == 0 ||
-                StringLength(flags) == 0 || StringLength(entry_start) == 0 ||
-                StringLength(entry_count) == 0 || StringLength(exit_start) == 0 ||
-                StringLength(exit_count) == 0 {
+            if !IsSome(loop_id) || StringLength(kind_name) == 0 ||
+                !IsSome(effect_base) || !IsSome(effect_delta) ||
+                !IsSome(flags) || !IsSome(entry_start) ||
+                !IsSome(entry_count) || !IsSome(exit_start) ||
+                !IsSome(exit_count) {
                 valid = false;
             } else {
-                ArrayPush(summary_loop_ids, ToInt(loop_id));
+                ArrayPush(summary_loop_ids, UnwrapOption(loop_id));
                 ArrayPush(summary_kinds, kind);
-                ArrayPush(summary_effect_bases, ToInt(effect_base));
-                ArrayPush(summary_effect_deltas, ToInt(effect_delta));
-                ArrayPush(summary_flags, ToInt(flags));
-                ArrayPush(summary_entry_starts, ToInt(entry_start));
-                ArrayPush(summary_entry_counts, ToInt(entry_count));
-                ArrayPush(summary_exit_starts, ToInt(exit_start));
-                ArrayPush(summary_exit_counts, ToInt(exit_count));
-                if StringLength(header_block) == 0 {
+                ArrayPush(summary_effect_bases, UnwrapOption(effect_base));
+                ArrayPush(summary_effect_deltas, UnwrapOption(effect_delta));
+                ArrayPush(summary_flags, UnwrapOption(flags));
+                ArrayPush(summary_entry_starts, UnwrapOption(entry_start));
+                ArrayPush(summary_entry_counts, UnwrapOption(entry_count));
+                ArrayPush(summary_exit_starts, UnwrapOption(exit_start));
+                ArrayPush(summary_exit_counts, UnwrapOption(exit_count));
+                if !IsSome(header_block) {
                     ArrayPush(summary_header_blocks, 0 - 1);
                 } else {
-                    ArrayPush(summary_header_blocks, ToInt(header_block));
+                    ArrayPush(summary_header_blocks, UnwrapOption(header_block));
                 }
             }
             cursor = row_bounds[1];
         }
     }
-    if StringLength(summary_declared_count) == 0 ||
-        ToInt(summary_declared_count) != ArrayLength(summary_loop_ids) {
+    if !IsSome(summary_declared_count) ||
+        UnwrapOption(summary_declared_count) != ArrayLength(summary_loop_ids) {
         valid = false;
     }
 
     var state_bounds: Array<Int> = [0, 0];
-    if StringLength(state_declared_count) == 0 ||
+    if !IsSome(state_declared_count) ||
         !MirObjectArrayBoundsAtBounds(
             json, json_extent, routine_start, routine_end,
             "loop_flow_states", state_bounds) {
@@ -146,15 +146,15 @@ func BuildMirLoopFlowFacts(
         var row_bounds2: Array<Int> = [0, 0];
         while JsonArrayNextObjectBounds(
             json, json_extent, cursor2, state_bounds[1], row_bounds2) {
-            let stable_index: String = MirObjectNumberFactAtBounds(
+            let stable_index: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "stable_index");
-            let access_mask: String = MirObjectNumberFactAtBounds(
+            let access_mask: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "access_mask");
-            let slot_state: String = MirObjectNumberFactAtBounds(
+            let slot_state: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "slot_state");
-            let semantic_state: String = MirObjectNumberFactAtBounds(
+            let semantic_state: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "semantic_state");
-            let pool_id: String = MirObjectNumberFactAtBounds(
+            let pool_id: Option<Int> = MirObjectIntFactAtBounds(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "pool_id");
             var consumed: Int = 0;
             var used: Int = 0;
@@ -172,24 +172,24 @@ func BuildMirLoopFlowFacts(
                 json, json_extent, row_bounds2[0], row_bounds2[1], "is_used", false) {
                 valid = false;
             }
-            if StringLength(stable_index) == 0 ||
-                StringLength(access_mask) == 0 || StringLength(slot_state) == 0 ||
-                StringLength(semantic_state) == 0 || StringLength(pool_id) == 0 {
+            if !IsSome(stable_index) ||
+                !IsSome(access_mask) || !IsSome(slot_state) ||
+                !IsSome(semantic_state) || !IsSome(pool_id) {
                 valid = false;
             } else {
-                ArrayPush(state_stable_indices, ToInt(stable_index));
+                ArrayPush(state_stable_indices, UnwrapOption(stable_index));
                 ArrayPush(state_consumed_flags, consumed);
                 ArrayPush(state_used_flags, used);
-                ArrayPush(state_access_masks, ToInt(access_mask));
-                ArrayPush(state_slot_states, ToInt(slot_state));
-                ArrayPush(state_semantic_states, ToInt(semantic_state));
-                ArrayPush(state_pool_ids, ToInt(pool_id));
+                ArrayPush(state_access_masks, UnwrapOption(access_mask));
+                ArrayPush(state_slot_states, UnwrapOption(slot_state));
+                ArrayPush(state_semantic_states, UnwrapOption(semantic_state));
+                ArrayPush(state_pool_ids, UnwrapOption(pool_id));
             }
             cursor2 = row_bounds2[1];
         }
     }
-    if StringLength(state_declared_count) == 0 ||
-        ToInt(state_declared_count) != ArrayLength(state_stable_indices) ||
+    if !IsSome(state_declared_count) ||
+        UnwrapOption(state_declared_count) != ArrayLength(state_stable_indices) ||
         (!flow_state_carried && ArrayLength(state_stable_indices) != 0) {
         valid = false;
     }

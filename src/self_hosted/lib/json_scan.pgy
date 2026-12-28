@@ -3,13 +3,16 @@
 // This owner deliberately stops at cursor/string scanning. JSON object shape
 // and field semantics stay in json.pgy; emission stays in json_emit.pgy.
 import "string_window_within.pgy";
+import "mir_packed_cursor.pgy";
 
 func JsonCharAt(s: String, i: Int) -> String {
     return CharAtN(s, StringLength(s), i);
 }
 
 func JsonCharCodeAt(s: String, s_extent: Int, length: Int, i: Int) -> Int {
-    return StringWindowCharCode(s, s_extent, length, i);
+    let token: Int = StringWindowCharCode(s, s_extent, length, i);
+    if MirPackedRoot(s, s_extent) { return MirPackedKind(token); }
+    return token;
 }
 
 func JsonAsciiCode(character: String) -> Int {
@@ -32,6 +35,7 @@ func FindFrom(hay: String, needle: String, start: Int) -> Option<Int> {
 }
 
 func JsonSkipWhitespaceWithin(json: String, json_extent: Int, index: Int, end: Int) -> Int {
+    if MirPackedRoot(json, json_extent) { return index; }
     var i: Int = index;
     let n: Int = end;
     while i < end {
@@ -45,6 +49,7 @@ func JsonSkipWhitespaceWithin(json: String, json_extent: Int, index: Int, end: I
 }
 
 func JsonSkipWhitespace(json: String, index: Int, end: Int) -> Int {
+    if MirPackedRoot(json, StringLength(json)) { return index; }
     var i: Int = index;
     let n: Int = StringLength(json);
     while i < end {
@@ -65,4 +70,65 @@ func JsonIsDigitChar(c: String) -> Bool {
 
 func JsonIsDigitCode(c: Int) -> Bool {
     return c >= JsonAsciiCode("0") && c <= JsonAsciiCode("9");
+}
+
+// Scalar comparison at a verified value boundary. The binary tags have
+// no JSON spelling or decimal width in storage.
+func MirMemberScalarEquals(json: String, n: Int, start: Int, end: Int, expected: String) -> Bool {
+    if start < 0 || end <= start || end > n { return false; }
+    if !MirPackedRoot(json, n) {
+        return SubEqualsWithLen(json, n, start, end - start, expected);
+    }
+    let tag: Int = CharCode(json, n, start);
+    if expected == "0" { return end - start == 2 && tag == 43 && CharCode(json, n, start + 1) == 63; }
+    if end - start != 1 { return false; }
+    return (tag == 78 && expected == "null") || (tag == 84 && expected == "true") ||
+        (tag == 70 && expected == "false");
+}
+
+func MirMemberInt(json: String, n: Int, start: Int, end: Int) -> Option<Int> {
+    if start < 0 || end <= start || end > n { return None; }
+    if MirPackedRoot(json, n) { return MirPackedInt(json, n, start, end); }
+    let token: String = SubstringWithLen(json, n, start, end - start);
+    let value: Int = ToInt(token);
+    if ToString(value) != token { return None; }
+    return Some(value);
+}
+
+func JsonIntegerValueOptWithin(
+    json: String, json_extent: Int, start: Int, end: Int
+) -> Option<String> {
+    if MirPackedRoot(json, json_extent) {
+        let integer: Option<Int> = MirPackedInt(json, json_extent, start, end);
+        if !IsSome(integer) { return None; }
+        return Some(ToString(UnwrapOption(integer)));
+    }
+    var i: Int = start;
+    if i < end && JsonCharCodeAt(json, json_extent, end, i) == JsonAsciiCode("-") {
+        i = i + 1;
+        if i >= end { return None; }
+    }
+    while i < end {
+        if !JsonIsDigitCode(JsonCharCodeAt(json, json_extent, end, i)) { return None; }
+        i = i + 1;
+    }
+    if i == start { return None; }
+    return Some(StringWindowSubstring(json, json_extent, end, start, end - start));
+}
+
+func JsonBoolValueOptWithin(
+    json: String, json_extent: Int, start: Int, end: Int
+) -> Option<Bool> {
+    if MirPackedRoot(json, json_extent) {
+        if MirMemberScalarEquals(json, json_extent, start, end, "true") { return Some(true); }
+        if MirMemberScalarEquals(json, json_extent, start, end, "false") { return Some(false); }
+        return None;
+    }
+    if start + 4 == end && StringWindowSubEquals(
+        json, json_extent, end, start, 4, "true"
+    ) { return Some(true); }
+    if start + 5 == end && StringWindowSubEquals(
+        json, json_extent, end, start, 5, "false"
+    ) { return Some(false); }
+    return None;
 }

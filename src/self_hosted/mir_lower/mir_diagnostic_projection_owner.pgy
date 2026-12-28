@@ -80,7 +80,7 @@ func MirDiagnosticProjectionFromAdmitted(
         TextBuilderAppend(output, projection_value);
         TextBuilderAppend(output, " syntax=");
         TextBuilderAppend(output,
-            admitted.routines.source_syntax_ids[routine_row]);
+            ToString(admitted.routines.source_syntax_ids[routine_row]));
         TextBuilderAppend(output, " blocks=");
         TextBuilderAppend(output, ToString(block_count));
         TextBuilderAppend(output, " instructions=");

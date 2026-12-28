@@ -23,7 +23,7 @@ func MirCollectionOwnedResultRoutineRow(
     var found: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(routines.source_syntax_ids) {
-        if routines.source_syntax_ids[row] == ToString(syntax_id) {
+        if routines.source_syntax_ids[row] == syntax_id {
             if found >= 0 { return -1; }
             found = row;
         }
@@ -70,16 +70,14 @@ func MirCollectionOwnedResultBindingHasPush(
                 let kind: String = MirObjectStringFactAtBounds(
                     routines.source_json, routines.source_json_extent,
                     receipt[0], receipt[1], "kind");
-                let receiver: String = MirObjectNumberFactAtBounds(
+                let receiver: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent,
                     receipt[0], receipt[1], "receiver_binding_syntax_id");
-                let source: String = MirObjectNumberFactAtBounds(
+                let source: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent,
                     receipt[0], receipt[1], "source_binding_syntax_id");
-                if kind == "owned-string-push" && receiver != "" && source != "" &&
-                    ToString(ToInt(receiver)) == receiver &&
-                    ToString(ToInt(source)) == source &&
-                    ToInt(receiver) == binding_syntax_id && ToInt(source) >= 0 &&
+                if kind == "owned-string-push" && IsSome(receiver) && IsSome(source) &&
+                    UnwrapOption(receiver) == binding_syntax_id && UnwrapOption(source) >= 0 &&
                     MirObjectFieldOccurrenceCountAtBounds(
                         routines.source_json, routines.source_json_extent,
                         receipt[0], receipt[1], "kind") == 1 &&
@@ -125,21 +123,26 @@ func MirCollectionOwnedResultBindingProof(
             routines.source_json, routines.source_json_extent,
             cursor, facts[1], row_bounds
         ) {
-            let binding: String = MirObjectNumberFactAtBounds(
+            let binding: Option<Int> = MirObjectIntFactAtBounds(
                 routines.source_json, routines.source_json_extent,
                 row_bounds[0], row_bounds[1], "binding_syntax_id");
-            if binding != "" && ToString(ToInt(binding)) == binding &&
-                ToInt(binding) == current {
+            if IsSome(binding) &&
+                UnwrapOption(binding) == current {
                 matched = matched + 1;
                 origin = MirObjectStringFactAtBounds(
                     routines.source_json, routines.source_json_extent,
                     row_bounds[0], row_bounds[1], "origin");
-                origin_id = ToInt(MirObjectNumberFactAtBounds(
+                let origin_fact: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent,
-                    row_bounds[0], row_bounds[1], "origin_syntax_id"));
-                source_id = ToInt(MirObjectNumberFactAtBounds(
+                    row_bounds[0], row_bounds[1], "origin_syntax_id");
+                let source_fact: Option<Int> = MirObjectIntFactAtBounds(
                     routines.source_json, routines.source_json_extent,
-                    row_bounds[0], row_bounds[1], "source_binding_syntax_id"));
+                    row_bounds[0], row_bounds[1], "source_binding_syntax_id");
+                if !IsSome(origin_fact) || !IsSome(source_fact) {
+                    return MirCollectionOwnedResultInvalid();
+                }
+                origin_id = UnwrapOption(origin_fact);
+                source_id = UnwrapOption(source_fact);
             }
             cursor = row_bounds[1];
         }
@@ -199,14 +202,14 @@ func MirCollectionOwnedResultValueBinding(
                     routines.source_json, routines.source_json_extent,
                     cursor, facts[1], row_bounds
                 ) {
-                    let binding: String = MirObjectNumberFactAtBounds(
+                    let binding: Option<Int> = MirObjectIntFactAtBounds(
                         routines.source_json, routines.source_json_extent,
                         row_bounds[0], row_bounds[1], "binding_syntax_id");
-                    if binding != "" && ToString(ToInt(binding)) == binding &&
+                    if IsSome(binding) &&
                         local_ref == Concat(
-                            "declaration:", Concat(binding, ":0")) {
+                            "declaration:", Concat(ToString(UnwrapOption(binding)), ":0")) {
                         if found >= 0 { return -1; }
-                        found = ToInt(binding);
+                        found = UnwrapOption(binding);
                     }
                     cursor = row_bounds[1];
                 }

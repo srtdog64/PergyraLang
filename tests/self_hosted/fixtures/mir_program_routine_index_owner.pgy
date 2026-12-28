@@ -25,6 +25,85 @@ func MirProgramRoutineIndexJsonReady(json: String) -> Bool {
     return MirProgramRoutineIndexStructureReady(index);
 }
 
+func RoutineIndexProbeWithColumns(
+    index: MirProgramRoutineIndex, ids: Array<Int>, block_counts: Array<Int>,
+    ends: Array<Int>, instructions: Array<Int>
+) -> MirProgramRoutineIndex {
+    return MirProgramRoutineIndex(
+        index.valid, index.source_json, index.source_json_extent, index.source_length,
+        index.declarations,
+        index.starts, index.ends, index.kinds, index.owners, index.names,
+        ids, index.source_module_paths, index.receiver_carriages,
+        index.owner_nominal_kinds, index.owner_declaration_rows,
+        index.routine_block_starts, block_counts,
+        index.block_starts, ends,
+        index.block_reachable, index.block_intent_roles, index.block_succ_true,
+        index.block_succ_false,
+        index.block_instruction_starts,
+        instructions,
+        index.instruction_starts, index.instruction_ends,
+        index.instruction_kinds, index.instruction_source_types,
+        index.instruction_abi_type_names,
+        index.instruction_machine_contact_starts,
+        index.instruction_machine_contact_ends,
+        index.instruction_machine_layer_starts,
+        index.instruction_machine_layer_ends,
+        index.instruction_expressions,
+        index.routine_blocks_starts, index.routine_blocks_ends,
+        index.verify_sealed_reads
+    );
+}
+
+// Rebuild the captured record with the altered column. A mutation of a local
+// copy alone cannot falsify a consumer of the original immutable index.
+func RoutineIndexProbeAlteredFlow(
+    ref program: MirProgramRoutineIndex, column: String, value: Int
+) -> MirRoutineFactIndex {
+    let index: MirRoutineFactIndex = BuildMirRoutineFactIndex(program, 0);
+    let facts: MirRoutineInstructionFactBundle = index.instruction_facts;
+    var branch_rows: Array<Int> = facts.block_branch_global_rows;
+    var starts: Array<Int> = index.block_starts;
+    var args: Array<String> = facts.arg0s;
+    var left: Array<String> = facts.expr0s;
+    var right: Array<String> = facts.expr1s;
+    if column == "branch" { ArraySet(branch_rows, 0, value); }
+    else if column == "start" { ArraySet(starts, 0, starts[0] + value); }
+    else if column == "arg0" { ArraySet(args, 0, ""); }
+    else if column == "expr0" { ArraySet(left, 0, ""); }
+    else if column == "expr1" { ArraySet(right, 0, ""); }
+    else { Die("unknown routine probe column"); }
+    let changed: MirRoutineInstructionFactBundle = MirRoutineInstructionFactBundle(
+        facts.valid, facts.global_start, facts.starts, facts.ends, facts.names, facts.results, left,
+        right, args, facts.arg1s, facts.slot_anchors, facts.abi_type_names, facts.abi_type_values_ready,
+        facts.abi_layout_bounds, facts.match_variants, facts.runtime_abi_rows, facts.runtime_abi_bounds,
+        facts.block_phi_prefix_counts, branch_rows, facts.block_has_conditional_branch
+    );
+    return MirRoutineFactIndex(
+        index.valid, index.validation_stage, index.loop_flow_facts_valid, index.routine_start,
+        index.routine_end, starts, index.block_ends, index.block_reachable, index.backedge_headers,
+        index.block_succ_true, index.block_succ_false, index.block_has_conditional_branch,
+        index.block_structural_merges, index.block_immediate_dominators, index.block_instruction_starts,
+        index.block_instruction_counts, changed, index.source_local_names, index.source_local_types,
+        index.source_local_binding_syntax_ids, index.declared_source_local_count, index.source_syntax_id,
+        index.iteration_type_facts, index.collection_ownership_facts, index.collection_cleanup_facts,
+        index.match_binding_origins, index.function_param_flow_parameter_indices,
+        index.function_param_flow_masks, index.function_param_flow_array_preserved,
+        index.resource_flow_symbol_declared_count, index.resource_flow_stable_indices,
+        index.resource_flow_declaration_syntax_ids, index.resource_flow_symbol_kinds,
+        index.resource_flow_parameter_flags, index.resource_flow_parameter_indices,
+        index.resource_flow_names, index.loop_flow_summary_declared_count,
+        index.loop_flow_summary_loop_ids, index.loop_flow_summary_kinds,
+        index.loop_flow_summary_effect_bases, index.loop_flow_summary_effect_deltas,
+        index.loop_flow_summary_flags, index.loop_flow_summary_entry_starts,
+        index.loop_flow_summary_entry_counts, index.loop_flow_summary_exit_starts,
+        index.loop_flow_summary_exit_counts, index.loop_flow_summary_header_blocks,
+        index.loop_flow_state_declared_count, index.loop_flow_state_stable_indices,
+        index.loop_flow_state_consumed_flags, index.loop_flow_state_used_flags,
+        index.loop_flow_state_access_masks, index.loop_flow_state_slot_states,
+        index.loop_flow_state_semantic_states, index.loop_flow_state_pool_ids
+    );
+}
+
 func Main() -> Void {
     var failures: Int = 0;
     // No container record: every value end is scanned from the text.
@@ -35,7 +114,7 @@ func Main() -> Void {
         MirProgramRoutineBlockCaptureWithin(
             permuted_block_row, StringLength(permuted_block_row), no_record, 0, StringLength(permuted_block_row)
         );
-    if !permuted_block.valid || permuted_block.id != "0" ||
+    if !permuted_block.valid || permuted_block.id != 0 ||
         !permuted_block.reachable || permuted_block.succ_true != 1 ||
         permuted_block.succ_false >= 0 {
         Log("mir-program-routine-index-owner-permuted-block-rejected");
@@ -75,7 +154,7 @@ func Main() -> Void {
     );
     let empty_block: String = "{\"id\":1,\"reachable\":true,\"instructions\":[]}";
     let first_routine: String = Concat(
-        "{\"kind\":\"function\",\"name\":\"A\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
+        "{\"kind\":\"function\",\"name\":\"A\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
         Concat(first_block, "]}")
     );
     let second_routine: String = Concat(
@@ -95,17 +174,18 @@ func Main() -> Void {
     }
     // One map pass checks every routine's source identity: a duplicate or a
     // non-positive identity is refused, and a distinct positive one is not.
-    var forged_identity: MirProgramRoutineIndex =
-        MirProgramRoutineIndexFromDocument(BuildMirDocumentFactIndex(json));
-    ArraySet(forged_identity.source_syntax_ids, 1, "1");
-    let duplicate_identity_refused: Bool =
-        !MirProgramRoutineIndexStructureReady(forged_identity);
-    ArraySet(forged_identity.source_syntax_ids, 1, "0");
-    let nonpositive_identity_refused: Bool =
-        !MirProgramRoutineIndexStructureReady(forged_identity);
-    ArraySet(forged_identity.source_syntax_ids, 1, "3");
-    if !duplicate_identity_refused || !nonpositive_identity_refused ||
-        !MirProgramRoutineIndexStructureReady(forged_identity) {
+    let duplicate: Array<Int> = [1, 1];
+    let nonpositive: Array<Int> = [1, 0];
+    let distinct: Array<Int> = [1, 3];
+    let duplicate_index: MirProgramRoutineIndex = RoutineIndexProbeWithColumns(
+        index, duplicate, index.routine_block_counts, index.block_ends, index.block_instruction_counts);
+    let nonpositive_index: MirProgramRoutineIndex = RoutineIndexProbeWithColumns(
+        index, nonpositive, index.routine_block_counts, index.block_ends, index.block_instruction_counts);
+    let distinct_index: MirProgramRoutineIndex = RoutineIndexProbeWithColumns(
+        index, distinct, index.routine_block_counts, index.block_ends, index.block_instruction_counts);
+    if MirProgramRoutineIndexStructureReady(duplicate_index) ||
+        MirProgramRoutineIndexStructureReady(nonpositive_index) ||
+        !MirProgramRoutineIndexStructureReady(distinct_index) {
         Die("mir-program-routine-index-owner-source-identity-uniqueness-failed");
     }
     if MirProgramRoutineIndexJsonReady(StringReplace(json,
@@ -141,8 +221,8 @@ func Main() -> Void {
         MirProgramRoutineIndexRowReady(index, 0 - 1) ||
         MirProgramRoutineIndexRowReady(index, 2) ||
         ArrayLength(index.starts) != 2 ||
-        index.source_syntax_ids[0] != "1" ||
-        index.source_syntax_ids[1] != "2" ||
+        index.source_syntax_ids[0] != 1 ||
+        index.source_syntax_ids[1] != 2 ||
         index.source_module_paths[0] != "routine-index-fixture.pgy" ||
         index.source_module_paths[1] != "routine-index-fixture.pgy" ||
         index.receiver_carriages[0] != "none" ||
@@ -220,7 +300,7 @@ func Main() -> Void {
         )
     );
     let match_binding_routine_prefix: String =
-        "{\"kind\":\"function\",\"name\":\"MatchBindings\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[";
+        "{\"kind\":\"function\",\"name\":\"MatchBindings\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[";
     let match_binding_routine: String = Concat(
         match_binding_routine_prefix, Concat(match_binding_block, "]}")
     );
@@ -324,17 +404,15 @@ func Main() -> Void {
         failures = failures + 1;
     }
 
-    let empty_match_names: Array<String> = [];
-    let empty_match_types: Array<String> = [];
     let invalid_match_program: MirProgramRoutineIndex =
         BuildMirProgramRoutineIndex("{}");
     let invalid_match_owner: MirMatchBindingLocalFacts =
         BuildMirMatchBindingLocalFacts(
-            invalid_match_program, 0, empty_match_names, empty_match_types
+            invalid_match_program, 0, [], []
         );
     let invalid_match_row: MirMatchBindingLocalFacts =
         BuildMirMatchBindingLocalFacts(
-            match_binding_program, 1, empty_match_names, empty_match_types
+            match_binding_program, 1, [], []
         );
     if invalid_match_owner.valid || invalid_match_row.valid ||
         invalid_match_owner.validation_stage !=
@@ -344,7 +422,9 @@ func Main() -> Void {
         Log("mir-program-routine-index-owner-invalid-match-owner-accepted");
         failures = failures + 1;
     }
-    let mismatched_match_names: Array<String> = ["existing"];
+    // The reader takes the names even on the count mismatch.
+    var mismatched_match_names: Array<String> = [];
+    ArrayPush(mismatched_match_names, Concat("existing", ToString(1)));
     let mismatched_match_types: Array<String> = [];
     let mismatched_match_locals: MirMatchBindingLocalFacts =
         BuildMirMatchBindingLocalFacts(
@@ -360,29 +440,8 @@ func Main() -> Void {
     let zero_block_routine_counts: Array<Int> = [1, 0];
     let missing_parallel_block_ends: Array<Int> = [];
     let zero_block_parallel_gap: MirProgramRoutineIndex =
-        MirProgramRoutineIndex(
-            index.valid, index.source_json, index.source_json_extent, index.source_length,
-            index.declarations,
-            index.starts, index.ends, index.kinds, index.owners, index.names,
-            index.source_syntax_ids, index.source_module_paths, index.receiver_carriages,
-            index.owner_nominal_kinds, index.owner_declaration_rows,
-            index.routine_block_starts, zero_block_routine_counts,
-            index.block_starts, missing_parallel_block_ends,
-            index.block_reachable, index.block_intent_roles, index.block_succ_true,
-            index.block_succ_false,
-            index.block_instruction_starts,
-            index.block_instruction_counts,
-            index.instruction_starts, index.instruction_ends,
-            index.instruction_kinds, index.instruction_source_types,
-            index.instruction_abi_type_names,
-            index.instruction_machine_contact_starts,
-            index.instruction_machine_contact_ends,
-            index.instruction_machine_layer_starts,
-            index.instruction_machine_layer_ends,
-            index.instruction_expressions,
-            index.routine_blocks_starts, index.routine_blocks_ends,
-            index.verify_sealed_reads
-        );
+        RoutineIndexProbeWithColumns(index, index.source_syntax_ids,
+            zero_block_routine_counts, missing_parallel_block_ends, index.block_instruction_counts);
     let zero_block_gap_names: Array<String> = [];
     let zero_block_gap_types: Array<String> = [];
     let zero_block_gap_facts: MirMatchBindingLocalFacts =
@@ -440,7 +499,7 @@ func Main() -> Void {
         Concat(first_instruction, Concat(",", Concat(branch_instruction, "]}")))
     );
     let branch_routine: String = Concat(
-        "{\"kind\":\"function\",\"name\":\"Branch\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
+        "{\"kind\":\"function\",\"name\":\"Branch\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
         Concat(branch_block, "]}")
     );
     let branch_json: String = Concat(
@@ -456,6 +515,12 @@ func Main() -> Void {
         ArrayLength(branch_index.instruction_facts.block_branch_global_rows) != 1 {
         Die("mir-program-routine-index-owner-branch-baseline-is-invalid");
     }
+    let without_count: MirProgramRoutineIndex = BuildMirProgramRoutineIndex(StringReplace(
+        branch_json, "\"collection_ownership_fact_count\":0,", ""));
+    let missing_count: MirRoutineFactIndex = BuildMirRoutineFactIndex(without_count, 0);
+    if missing_count.valid || missing_count.validation_stage != "collection_ownership_shape" {
+        Die("mir-program-routine-index-owner-missing-ownership-count-accepted");
+    }
     let branch_selection: MirRoutineInstructionSelection =
         MirRoutineFactIndexBranchAtBlock(
             branch_index, branch_program, 0, 0
@@ -470,20 +535,16 @@ func Main() -> Void {
         Log("mir-program-routine-index-owner-branch-row-failed");
         failures = failures + 1;
     }
-    var forged_branch_rows: Array<Int> =
-        branch_index.instruction_facts.block_branch_global_rows;
-    ArraySet(forged_branch_rows, 0, 0);
+    let forged_branch_index: MirRoutineFactIndex =
+        RoutineIndexProbeAlteredFlow(branch_program, "branch", 0);
     if MirRoutineFactIndexBranchAtBlock(
-        branch_index, branch_program, 0, 0
+        forged_branch_index, branch_program, 0, 0
     ).valid {
         Log("mir-program-routine-index-owner-forged-branch-kind-failed");
         failures = failures + 1;
     }
     let out_of_block_branch_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(branch_program, 0);
-    var out_of_block_branch_rows: Array<Int> =
-        out_of_block_branch_index.instruction_facts.block_branch_global_rows;
-    ArraySet(out_of_block_branch_rows, 0, 2);
+        RoutineIndexProbeAlteredFlow(branch_program, "branch", 2);
     if MirRoutineFactIndexBranchAtBlock(
         out_of_block_branch_index, branch_program, 0, 0
     ).valid {
@@ -491,10 +552,7 @@ func Main() -> Void {
         failures = failures + 1;
     }
     let invalid_sentinel_branch_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(branch_program, 0);
-    var invalid_sentinel_branch_rows: Array<Int> =
-        invalid_sentinel_branch_index.instruction_facts.block_branch_global_rows;
-    ArraySet(invalid_sentinel_branch_rows, 0, 0 - 2);
+        RoutineIndexProbeAlteredFlow(branch_program, "branch", -2);
     if MirRoutineFactIndexBranchAtBlock(
         invalid_sentinel_branch_index, branch_program, 0, 0
     ).valid {
@@ -508,7 +566,7 @@ func Main() -> Void {
         "{\"id\":1,\"reachable\":true,\"instructions\":[", Concat(branch_instruction, "]}")
     );
     let cross_block_routine: String = Concat(
-        "{\"kind\":\"function\",\"name\":\"CrossBlock\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
+        "{\"kind\":\"function\",\"name\":\"CrossBlock\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[",
         Concat(cross_block_first, Concat(",", Concat(cross_block_second, "]}")))
     );
     let cross_block_json: String = Concat(
@@ -519,10 +577,7 @@ func Main() -> Void {
     let cross_block_program: MirProgramRoutineIndex =
         MirProgramRoutineIndexFromDocument(cross_block_document);
     let cross_block_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(cross_block_program, 0);
-    var cross_block_branch_rows: Array<Int> =
-        cross_block_index.instruction_facts.block_branch_global_rows;
-    ArraySet(cross_block_branch_rows, 0, 1);
+        RoutineIndexProbeAlteredFlow(cross_block_program, "branch", 1);
     if MirRoutineFactIndexBranchAtBlock(
         cross_block_index, cross_block_program, 0, 0
     ).valid {
@@ -537,11 +592,9 @@ func Main() -> Void {
         Log("mir-program-routine-index-owner-no-branch-projection-failed");
         failures = failures + 1;
     }
-    var no_branch_span_starts: Array<Int> =
-        no_branch_projection_index.block_starts;
-    ArraySet(no_branch_span_starts, 0, no_branch_span_starts[0] + 1);
+    let shifted: MirRoutineFactIndex = RoutineIndexProbeAlteredFlow(index, "start", 1);
     if LoopFlowSummaryProjectionReady(
-        no_branch_projection_index, index, 0
+        shifted, index, 0
     ) {
         Log("mir-program-routine-index-owner-no-branch-span-failed");
         failures = failures + 1;
@@ -549,7 +602,7 @@ func Main() -> Void {
     let for_instruction: String =
         "{\"kind\":\"branch\",\"source_type\":\"AST_FOR_LOOP\",\"arg0\":\"i\",\"expr0\":\"0\",\"expr1\":\"10\",\"abi_type_name\":null,\"abi_layout_id\":0,\"abi_layout_required\":false,\"abi_layout\":null,\"machine_contact_kind\":null,\"machine_layer\":null}";
     let for_routine: String = Concat(
-        "{\"kind\":\"function\",\"name\":\"ForProjection\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"loop_flow_summary_count\":1,\"loop_flow_summaries\":[{\"loop_syntax_id\":1,\"kind\":\"for\",\"effect_base\":0,\"effect_delta\":0,\"flags\":0,\"entry_state_start\":0,\"entry_state_count\":0,\"exit_state_start\":0,\"exit_state_count\":0}],\"loop_flow_state_count\":0,\"loop_flow_states\":[],\"blocks\":[{\"id\":0,\"reachable\":true,\"instructions\":[",
+        "{\"kind\":\"function\",\"name\":\"ForProjection\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"loop_flow_summary_count\":1,\"loop_flow_summaries\":[{\"loop_syntax_id\":1,\"kind\":\"for\",\"effect_base\":0,\"effect_delta\":0,\"flags\":0,\"entry_state_start\":0,\"entry_state_count\":0,\"exit_state_start\":0,\"exit_state_count\":0}],\"loop_flow_state_count\":0,\"loop_flow_states\":[],\"blocks\":[{\"id\":0,\"reachable\":true,\"instructions\":[",
         Concat(for_instruction, "]}]}")
     );
     let for_json: String = Concat(prefix, Concat(for_routine, "]}"));
@@ -576,25 +629,13 @@ func Main() -> Void {
         failures = failures + 1;
     }
     let missing_for_arg0_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(for_program, 0);
-    var missing_for_arg0s: Array<String> =
-        missing_for_arg0_index.instruction_facts.arg0s;
-    ArraySet(missing_for_arg0s, 0, "");
+        RoutineIndexProbeAlteredFlow(for_program, "arg0", 0);
     let missing_for_expr0_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(for_program, 0);
-    var missing_for_expr0s: Array<String> =
-        missing_for_expr0_index.instruction_facts.expr0s;
-    ArraySet(missing_for_expr0s, 0, "");
+        RoutineIndexProbeAlteredFlow(for_program, "expr0", 0);
     let missing_for_expr1_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(for_program, 0);
-    var missing_for_expr1s: Array<String> =
-        missing_for_expr1_index.instruction_facts.expr1s;
-    ArraySet(missing_for_expr1s, 0, "");
+        RoutineIndexProbeAlteredFlow(for_program, "expr1", 0);
     let malformed_projection_index: MirRoutineFactIndex =
-        BuildMirRoutineFactIndex(for_program, 0);
-    var malformed_projection_rows: Array<Int> =
-        malformed_projection_index.instruction_facts.block_branch_global_rows;
-    ArraySet(malformed_projection_rows, 0, 0 - 2);
+        RoutineIndexProbeAlteredFlow(for_program, "branch", -2);
     if LoopFlowSummaryProjectionReady(
         missing_for_arg0_index, for_program, 0
     ) {
@@ -695,7 +736,7 @@ func Main() -> Void {
     let missing_successor_index: MirRoutineFactIndex =
         BuildMirRoutineFactIndex(index, 0);
     let negative_successor_routine: String =
-        "{\"kind\":\"function\",\"name\":\"N\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"blocks\":[{\"id\":0,\"reachable\":true,\"succ_true\":-1,\"instructions\":[]}]}";
+        "{\"kind\":\"function\",\"name\":\"N\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[{\"id\":0,\"reachable\":true,\"succ_true\":-1,\"instructions\":[]}]}";
     let negative_successor_json: String = Concat(
         prefix, Concat(negative_successor_routine, "]}")
     );
@@ -706,7 +747,7 @@ func Main() -> Void {
     let negative_successor_index: MirRoutineFactIndex =
         BuildMirRoutineFactIndex(negative_successor_program, 0);
     let out_of_range_successor_routine: String =
-        "{\"kind\":\"function\",\"name\":\"O\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"blocks\":[{\"id\":0,\"reachable\":true,\"succ_true\":1,\"instructions\":[]}]}";
+        "{\"kind\":\"function\",\"name\":\"O\",\"source_syntax_id\":1,\"source_module_path\":\"routine-index-fixture.pgy\",\"receiver_carriage\":\"none\",\"iteration_type_fact_count\":0,\"iteration_type_facts\":[],\"collection_ownership_fact_count\":0,\"collection_ownership_facts\":[],\"resource_flow_symbol_count\":0,\"resource_flow_symbols\":[],\"blocks\":[{\"id\":0,\"reachable\":true,\"succ_true\":1,\"instructions\":[]}]}";
     let out_of_range_successor_json: String = Concat(
         prefix, Concat(out_of_range_successor_routine, "]}")
     );
@@ -1003,12 +1044,14 @@ func Main() -> Void {
         failures = failures + 1;
     }
 
-    var corrupted_counts: Array<Int> = index.block_instruction_counts;
+    var corrupted_counts: Array<Int> = Clone(index.block_instruction_counts);
     ArraySet(corrupted_counts, 0, 3);
+    let corrupted_index: MirProgramRoutineIndex = RoutineIndexProbeWithColumns(
+        index, index.source_syntax_ids, index.routine_block_counts, index.block_ends, corrupted_counts);
     let corrupted_instruction_facts: MirRoutineInstructionFactBundle =
-        BuildMirRoutineInstructionFactBundle(index, 0);
+        BuildMirRoutineInstructionFactBundle(corrupted_index, 0);
     if corrupted_instruction_facts.valid ||
-        MirProgramRoutineIndexStructureReady(index) ||
+        MirProgramRoutineIndexStructureReady(corrupted_index) ||
         MirProgramRoutineIndexRowReady(index, 0 - 1) ||
         MirProgramRoutineIndexRowReady(index, 2) {
         failures = failures + 1;

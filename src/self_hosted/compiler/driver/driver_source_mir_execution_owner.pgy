@@ -106,9 +106,10 @@ func DriverSourceMirProducePayloadAdmitted(
 func DriverSourceMirCommitProjection(projection: DriverRung2MirProjection,
     output_path: String, binary: Bool) -> SelfMirArtifactCommitOutcome with caps io_write {
     if binary {
-        let bytes: String = SelfMirProgramJsonWithBacking(projection.facts, projection.required_map_backing);
-        if bytes == "" { Die("binary MIR projection rejected"); }
-        return SelfMirArtifactCommitPayload(output_path, SelfMirBinaryEncode(bytes));
+        var view: SelfMirMemberWindows = SelfMirMemberWindowsEmpty(false);
+        let payload: Option<String> = SelfMirPackedStorage(projection.facts, projection.required_map_backing, view);
+        if !IsSome(payload) { Die("binary MIR projection rejected"); }
+        return SelfMirBinaryCommit(output_path, UnwrapOption(payload));
     }
     return SelfMirProgramJsonWriteArtifactWithBackingVerified(
         projection.facts, projection.required_map_backing, output_path);

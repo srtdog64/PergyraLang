@@ -188,8 +188,8 @@ func DirectMirReadArtifact(path: String, machine: SelfHostMachineLayerDeclaratio
     verify_reuse: Bool, binary: Bool) -> MirMachineLayerAdmittedJsonInput with caps io_read {
     if !binary { return MirJsonReadMachineAdmittedInputObserved(path, machine, false, verify_reuse); }
     if !FileExists(path) { Die("MIR binary input path does not open"); }
-    let document: String = SelfMirBinaryDecode(ReadFile(path));
-    return MirJsonAdmitBorrowedTextObserved(document, machine, false, true, verify_reuse);
+    let document: String = SelfMirBinaryMembers(ReadFile(path));
+    return MirAdmitMemberStorage(document, machine, false, true, verify_reuse);
 }
 
 func CompileMirArtifactForTargetObserved(

@@ -32,7 +32,7 @@ func MirRoutineHeaderReturnTypeName(raw: String) -> String {
 // members here. Parameter ABI and callable-kind policy remain with their owners.
 func MirRoutineHeaderSignatureEnvelopeReady(
     ref routines: MirProgramRoutineIndex, routine_row: Int,
-    name: String, kind: String, source_syntax_id: String, receiver_carriage: String,
+    name: String, kind: String, source_syntax_id: Int, receiver_carriage: String,
     ref header: MirRoutineHeaderFacts, inout param_bounds: Array<Int>
 ) -> Bool {
     let fields: Array<String> = ["name", "kind", "receiver_carriage", "return",
@@ -48,7 +48,7 @@ func MirRoutineHeaderSignatureEnvelopeReady(
         if actual != expected[row] { return false; }
         row = row + 1;
     }
-    let syntax: Option<String> = MirProgramSealedMemberUniqueNumber(routines, members, fields, "source_syntax_id");
+    let syntax: Option<Int> = MirProgramSealedMemberUniqueInt(routines, members, fields, "source_syntax_id");
     var generic_bounds: Array<Int> = [0, 0];
     return IsSome(syntax) && UnwrapOption(syntax) == source_syntax_id &&
         MirProgramSealedMemberCount(members, fields, "generics") == 1 &&
@@ -179,12 +179,12 @@ func BuildMirRoutineHeaderFacts(
             ArrayPush(param_names, MirObjectStringFactAtBounds(
                 routines.source_json, routines.source_json_extent, param_bounds[0], param_bounds[1], "name"
             ));
-            ArrayPush(param_source_syntax_ids, ToInt(
-                MirObjectNumberFactAtBounds(
-                    routines.source_json, routines.source_json_extent, param_bounds[0], param_bounds[1],
-                    "source_syntax_id"
-                )
-            ));
+            let param_syntax: Option<Int> = MirObjectIntFactAtBounds(
+                routines.source_json, routines.source_json_extent, param_bounds[0], param_bounds[1],
+                "source_syntax_id");
+            if IsSome(param_syntax) {
+                ArrayPush(param_source_syntax_ids, UnwrapOption(param_syntax));
+            }
             ArrayPush(param_types, MirObjectStringFactAtBounds(
                 routines.source_json, routines.source_json_extent, param_bounds[0], param_bounds[1], "type"
             ));

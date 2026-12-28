@@ -1,0 +1,7 @@
+func Main() -> Void {
+    Log("<region>");
+    Log("(!@A");
+    Log("()");
+    Log("(value)");
+    Log("한글");
+}

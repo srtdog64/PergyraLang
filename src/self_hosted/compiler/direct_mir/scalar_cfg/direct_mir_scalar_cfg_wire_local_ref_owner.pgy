@@ -56,16 +56,15 @@ func DirectMirScalarCfgWireLaneRows(
     ) {
         let item: JsonObjectFactTable = JsonObjectFactTableFromBounds(
             rows.json, rows.json_extent, bounds[0], bounds[1]);
-        let node_opt: Option<String> = JsonObjectFactNumberFieldOpt(item, "node");
+        let node_opt: Option<Int> = MirMemberIntField(item, "node");
         let ref_opt: Option<String> = JsonObjectFactStringFieldOpt(item, "ref");
         if JsonObjectFactCount(item) != 2 || !IsSome(node_opt) ||
             !IsSome(ref_opt) ||
-            ToString(ToInt(UnwrapOption(node_opt))) !=
-                UnwrapOption(node_opt) || ToInt(UnwrapOption(node_opt)) < 0 ||
+            UnwrapOption(node_opt) < 0 ||
             !SelfMirLocalRefValid(UnwrapOption(ref_opt)) {
             return false;
         }
-        ArrayPush(nodes, ToInt(UnwrapOption(node_opt)));
+        ArrayPush(nodes, UnwrapOption(node_opt));
         ArrayPush(refs, UnwrapOption(ref_opt));
         cursor = bounds[1];
     }

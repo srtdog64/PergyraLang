@@ -31,8 +31,8 @@ func MirIntentExecutionGraphIdentityAt(
     let graph: JsonObjectFactTable = JsonObjectFactObjectTable(
         instruction, "expr0_graph"
     );
-    let root: Option<String> = JsonObjectFactNumberFieldOpt(graph, "root");
-    let digest: Option<String> = JsonObjectFactNumberFieldOpt(
+    let root: Option<Int> = MirMemberIntField(graph, "root");
+    let digest: Option<Int> = MirMemberIntField(
         graph, "digest"
     );
     if !JsonObjectFactTableReady(instruction) ||
@@ -40,12 +40,10 @@ func MirIntentExecutionGraphIdentityAt(
         !IsSome(digest) {
         return MirIntentExecutionGraphIdentity(false, -1, 0);
     }
-    let root_id: Int = ToInt(UnwrapOption(root));
-    let digest_value: Int = ToInt(UnwrapOption(digest));
+    let root_id: Int = UnwrapOption(root);
+    let digest_value: Int = UnwrapOption(digest);
     return MirIntentExecutionGraphIdentity(
-        root_id >= 0 && digest_value > 0 &&
-            ToString(root_id) == UnwrapOption(root) &&
-            ToString(digest_value) == UnwrapOption(digest),
+        root_id >= 0 && digest_value > 0,
         root_id, digest_value
     );
 }

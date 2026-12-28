@@ -17,7 +17,13 @@ refuse() {
     printf '%s' sentinel | cmp - "$output" || fail "replaced $output on refusal"
 }
 for path in tests/self_hosted/parity/fixture/tagged_value/fallback_let_then_{none,some}.pgy \
+            tests/self_hosted/parity/fixture/tagged_value/{character_return_push,borrowed_option_return}.pgy \
             tests/self_hosted/fixtures/mir_json_writer_escape_surface.pgy \
+            tests/self_hosted/fixtures/direct_mir_{intent_child_clauses,intent_state_writeback}.pgy \
+            tests/self_hosted/fixtures/direct_mir_{generic_struct_instance,destructure_split_temporary}.pgy \
+            tests/self_hosted/fixtures/direct_mir_cell_clone_lent_outcome.pgy \
+            tests/self_hosted/parity/fixture/tagged_value/{option_match_payload_owned,record_with_text_payload,result_record_array_grown}.pgy \
+            tests/self_hosted/fixtures/mir_member_literal_markers.pgy \
             tests/self_hosted/fixtures/domain_runtime_zone_sync_zero.pgy \
             src/self_hosted/mir_lower/fixture/let_log.pgy; do
     p="$work/$(basename "$path" .pgy)"
@@ -33,31 +39,33 @@ for path in tests/self_hosted/parity/fixture/tagged_value/fallback_let_then_{non
     "$driver" --emit-source-llvm-ir-verified "$path" -o "$p.source.llvm"
     cmp "$p.source.llvm" "$p.replay.llvm"
     "$driver" --emit-c-artifact-verified "$path" "$p.source.c"
-    if [[ $path == *fallback_let_then* ]]; then cmp "$p.replay.c" "$p.source.c"; fi
+    cmp "$p.replay.c" "$p.source.c"
 done
+python3 tests/self_hosted/parity/mir/mir_binary_projection_compare.py "$work"
 python3 - "$p" "$work" <<'PY'
 from pathlib import Path
 import sys
 base, work = sys.argv[1], Path(sys.argv[2])
 raw = Path(base+'.pgym').read_bytes()
 json = Path(base+'.json').read_bytes()
-assert raw[:5] == b'PGYM\x01' and len(raw) < len(json)
-def number(n):
-    buf = bytearray(5)
-    for i in reversed(range(5)):
-        n, rem = divmod(n,127)
-        buf[i] = 1+rem
-    assert n == 0
-    return bytes(buf)
-assert raw[5:10] == number(len(json))
-def frame(data):
-    h = (17*131+len(data)) % (1<<28)
-    for x in data:
-        h = (h*131+x) % (1<<28)
-    return raw[:5]+number(len(data))+number((1<<30)+h)+data
-cases = dict(version=raw[:4]+b'\x02'+raw[5:], short=raw[:13], truncated=raw[:-1],
+sys.path.insert(0, 'tests/self_hosted/parity/mir')
+from mir_binary_projection_compare import fields, frame
+payload = raw[15:]
+assert b'pgy.mir.v1' in payload and payload.startswith(b'(!')
+cases = dict(version=raw[:4]+b'\x01'+raw[5:], short=raw[:13], truncated=raw[:-1],
     extra=raw+b'x', nul=raw+b'\0junk', extent=raw[:5]+b'\x7f'*5+raw[10:],
-    damaged=raw[:-1]+b'!', schema=frame(json.replace(b'pgy.mir.v1',b'pgy.mir.v0',1)))
+    damaged=raw[:-1]+b'!', schema=frame(payload.replace(b'pgy.mir.v1',b'pgy.mir.v0',1)),
+    wrapped=frame(json), field=frame(payload[:2]+b'~~'+payload[4:]),
+    wrong_end=frame(payload[:-1]+b'>'), digits=frame(payload.replace(b'+?', b'+??', 1)),
+    escape=frame(payload.replace(b'pgy.mir.v1',b'pgy\rXmir.v1',1)),
+    bare=payload)
+# Change the type of a present zero while preserving a valid digest and record shape.
+for key in ('loop_flow_summary_count', 'resource_flow_symbol_count', 'iteration_type_fact_count'):
+    a, b = divmod(fields.index(key), 64)
+    tag = b'!' + bytes((a + 63, b + 63)) + b'\t='
+    assert payload.count(tag + b'+?') == 1
+    cases[key] = frame(payload.replace(tag + b'+?', tag + b'\t0\t', 1))
+assert all(buf != raw for buf in cases.values())
 for key, data in cases.items():
     (work/key).write_bytes(data)
 PY
@@ -70,6 +78,14 @@ for backend in c llvm; do
     refuse "trailing MIR binary data" "$out" "$mode" "$work/extra"
     refuse "MIR binary integer out of range" "$out" "$mode" "$work/extent"
     refuse "MIR binary payload mismatch" "$out" "$mode" "$work/damaged"
+    for item in wrapped field wrong_end digits escape; do
+        refuse "invalid MIR binary records" "$out" "$mode" "$work/$item"
+    done
+    refuse "stage=range_facts" "$out" "$mode" "$work/loop_flow_summary_count"
+    for item in resource_flow_symbol_count iteration_type_fact_count; do
+        refuse "direct MIR scalar program route rejected" "$out" "$mode" "$work/$item"
+    done
+    refuse "input is not a pgy.mir.v1" "$out" "--mir-json-backend=$backend" "$work/bare"
     refuse "input is not a pgy.mir.v1" "$out" "$mode" "$work/schema"
     refuse "invalid MIR binary frame" "$out" "$mode" "$p.json"
     refuse "input is not a pgy.mir.v1" "$out" "--mir-json-backend=$backend" "$p.pgym"

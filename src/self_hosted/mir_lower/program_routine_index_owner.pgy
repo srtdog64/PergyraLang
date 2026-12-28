@@ -4,8 +4,7 @@
 import "json_fact_read.pgy";
 import "program_declaration_index_owner.pgy";
 import "program_routine_block_fact_owner.pgy";
-import "program_routine_receiver_identity_owner.pgy";
-import "program_instruction_expression_index_owner.pgy";
+import "program_routine_index_access_owner.pgy";
 
 func MirProgramRoutineArrayCursorAtEnd(
     json: String, json_extent: Int,
@@ -15,50 +14,6 @@ func MirProgramRoutineArrayCursorAtEnd(
     let i: Int = JsonSkipWhitespaceWithin(json, json_extent, cursor, array_end);
     return i < array_end &&
         JsonCharCodeAt(json, json_extent, array_end, i) == JsonAsciiCode("]");
-}
-
-struct MirProgramRoutineIndex {
-    let valid: Bool;
-    let source_json: String;
-    let source_json_extent: Int;
-    let source_length: Int;
-    let declarations: MirProgramDeclarationIndex;
-    let starts: Array<Int>;
-    let ends: Array<Int>;
-    let kinds: Array<String>;
-    let owners: Array<String>;
-    let names: Array<String>;
-    let source_syntax_ids: Array<String>;
-    let source_module_paths: Array<String>;
-    let receiver_carriages: Array<String>;
-    let owner_nominal_kinds: Array<String>;
-    let owner_declaration_rows: Array<Int>;
-    let routine_block_starts: Array<Int>;
-    let routine_block_counts: Array<Int>;
-    let block_starts: Array<Int>;
-    let block_ends: Array<Int>;
-    let block_reachable: Array<Bool>;
-    var block_intent_roles: Array<String>;
-    let block_succ_true: Array<Int>;
-    let block_succ_false: Array<Int>;
-    let block_instruction_starts: Array<Int>;
-    let block_instruction_counts: Array<Int>;
-    let instruction_starts: Array<Int>;
-    let instruction_ends: Array<Int>;
-    let instruction_kinds: Array<String>;
-    let instruction_source_types: Array<String>;
-    let instruction_abi_type_names: Array<String>;
-    let instruction_machine_contact_starts: Array<Int>;
-    let instruction_machine_contact_ends: Array<Int>;
-    let instruction_machine_layer_starts: Array<Int>;
-    let instruction_machine_layer_ends: Array<Int>;
-    let instruction_expressions: MirProgramInstructionExpressionIndex;
-    // Bounds of each routine's "blocks" array value, which member reads
-    // jump over (program_sealed_member_read_owner.pgy).
-    let routine_blocks_starts: Array<Int>;
-    let routine_blocks_ends: Array<Int>;
-    // Verification mode: every sealed jump is checked against the text.
-    let verify_sealed_reads: Bool;
 }
 
 func BuildMirProgramRoutineIndexFromTable(
@@ -72,10 +27,10 @@ func BuildMirProgramRoutineIndexFromTable(
     var kinds: Array<String> = [];
     var owners: Array<String> = [];
     var names: Array<String> = [];
-    var source_syntax_ids: Array<String> = [];
+    var source_syntax_ids: Array<Int> = [];
     // The syntax ids of the routines captured so far, for the capture's
     // uniqueness check.
-    var prior_source_syntax_ids: HashMap<String, Int> = MapNew();
+    var prior_source_syntax_ids: HashMap<Int, Int> = MapNew();
     var source_module_paths: Array<String> = [];
     var receiver_carriages: Array<String> = [];
     var owner_nominal_kinds: Array<String> = [];
@@ -157,9 +112,12 @@ func BuildMirProgramRoutineIndexFromTable(
             routines.json, routines.json_extent, matches, bounds[0], bounds[1], "owner");
         var owner: String = "";
         if IsSome(owner_opt) { owner = UnwrapOption(owner_opt); }
-        let source_syntax_id: String = MirObjectNumberFactAtBounds(
+        let source_identity: Option<Int> = MirObjectIntFactAtBounds(
             routines.json, routines.json_extent, bounds[0], bounds[1], "source_syntax_id"
         );
+        var source_syntax_id: Int = -1;
+        if IsSome(source_identity) { source_syntax_id = UnwrapOption(source_identity); }
+        else { valid = false; }
         let source_module_path: String = MirObjectStringFactAtBounds(
             routines.json, routines.json_extent, bounds[0], bounds[1], "source_module_path"
         );
@@ -183,7 +141,6 @@ func BuildMirProgramRoutineIndexFromTable(
         ArrayPush(owners, owner);
         ArrayPush(names, routine_name);
         ArrayPush(source_syntax_ids, receiver_identity.source_syntax_id);
-        MapSet(prior_source_syntax_ids, receiver_identity.source_syntax_id, 1);
         ArrayPush(source_module_paths, source_module_path);
         ArrayPush(receiver_carriages, receiver_identity.receiver_carriage);
         ArrayPush(owner_nominal_kinds, receiver_identity.owner_nominal_kind);
@@ -213,7 +170,7 @@ func BuildMirProgramRoutineIndexFromTable(
                         routines.json, routines.json_extent, matches, block_bounds[0], block_bounds[1]
                     );
                 if !block_fact.valid ||
-                    block_fact.id != ToString(routine_block_count) ||
+                    block_fact.id != routine_block_count ||
                     ((routine_kind == "intent") != (block_fact.intent_role != "")) {
                     valid = false;
                 }
@@ -327,116 +284,6 @@ func BuildMirProgramRoutineIndex(json: String) -> MirProgramRoutineIndex {
     return BuildMirProgramRoutineIndexFromTable(
         document.routines, declarations, false
     );
-}
-
-func MirProgramRoutineIndexCount(ref index: MirProgramRoutineIndex) -> Int {
-    return ArrayLength(index.starts);
-}
-func MirProgramRoutineIndexRowReady(
-    ref index: MirProgramRoutineIndex, row: Int) -> Bool {
-    let routine_count: Int = ArrayLength(index.starts);
-    if !index.valid || row < 0 || row >= routine_count ||
-        routine_count != ArrayLength(index.ends) || routine_count != ArrayLength(index.kinds) ||
-        routine_count != ArrayLength(index.owners) || routine_count != ArrayLength(index.names) ||
-        routine_count != ArrayLength(index.source_syntax_ids) ||
-        routine_count != ArrayLength(index.source_module_paths) ||
-        routine_count != ArrayLength(index.receiver_carriages) ||
-        routine_count != ArrayLength(index.owner_nominal_kinds) || routine_count != ArrayLength(index.owner_declaration_rows) ||
-        routine_count != ArrayLength(index.routine_block_starts) ||
-        routine_count != ArrayLength(index.routine_block_counts) ||
-        routine_count != ArrayLength(index.routine_blocks_starts) ||
-        routine_count != ArrayLength(index.routine_blocks_ends) {
-        return false;
-    }
-    let block_start: Int = index.routine_block_starts[row];
-    let block_count: Int = index.routine_block_counts[row];
-    let receiver_ready: Bool = MirProgramRoutineReceiverIdentityReady(
-        index.kinds[row], index.owners[row], index.owner_nominal_kinds[row], index.receiver_carriages[row]);
-    var owner_ready: Bool = index.owner_declaration_rows[row] == (0 - 1);
-    if index.kinds[row] == "method" {
-        let owner_row: Int = index.owner_declaration_rows[row];
-        owner_ready = owner_row >= 0 && owner_row < ArrayLength(index.declarations.names) &&
-            owner_row < ArrayLength(index.declarations.nominal_kinds) &&
-            index.declarations.names[owner_row] == index.owners[row] &&
-            MirProgramRoutineOwnerNominalKindAt(index.declarations, owner_row) ==
-                index.owner_nominal_kinds[row];
-    }
-    return index.starts[row] >= 0 && index.ends[row] > index.starts[row] &&
-        index.ends[row] <= index.source_length &&
-        index.kinds[row] != "" && index.names[row] != "" &&
-        index.source_module_paths[row] != "" &&
-        MirProgramDeclarationFieldIdentityPositiveDecimal(index.source_syntax_ids[row]) &&
-        receiver_ready && owner_ready &&
-        block_start >= 0 && block_count >= 0 &&
-        block_start + block_count <= ArrayLength(index.block_starts) &&
-        ArrayLength(index.block_intent_roles) == ArrayLength(index.block_starts);
-}
-
-func MirProgramRoutineIndexGlobalInstructionRow(
-    ref index: MirProgramRoutineIndex,
-    routine_row: Int,
-    routine_block_row: Int,
-    block_instruction_row: Int
-) -> Int {
-    if !MirProgramRoutineIndexRowReady(index, routine_row) ||
-        routine_block_row < 0 || block_instruction_row < 0 ||
-        routine_block_row >= index.routine_block_counts[routine_row] {
-        return 0 - 1;
-    }
-    let block_row: Int =
-        index.routine_block_starts[routine_row] + routine_block_row;
-    if block_row < 0 ||
-        block_row >= ArrayLength(index.block_instruction_starts) ||
-        block_row >= ArrayLength(index.block_instruction_counts) ||
-        block_instruction_row >= index.block_instruction_counts[block_row] {
-        return 0 - 1;
-    }
-    let instruction_row: Int =
-        index.block_instruction_starts[block_row] + block_instruction_row;
-    if instruction_row < 0 ||
-        instruction_row >= ArrayLength(index.instruction_starts) ||
-        instruction_row >= ArrayLength(index.instruction_ends) ||
-        instruction_row >= ArrayLength(index.instruction_kinds) ||
-        instruction_row >= ArrayLength(index.instruction_source_types) ||
-        instruction_row >= ArrayLength(index.instruction_abi_type_names) ||
-        instruction_row >= ArrayLength(
-            index.instruction_machine_contact_starts) ||
-        instruction_row >= ArrayLength(
-            index.instruction_machine_contact_ends) ||
-        instruction_row >= ArrayLength(
-            index.instruction_machine_layer_starts) ||
-        instruction_row >= ArrayLength(
-            index.instruction_machine_layer_ends) {
-        return 0 - 1;
-    }
-    let instruction_start: Int = index.instruction_starts[instruction_row];
-    let instruction_end: Int = index.instruction_ends[instruction_row];
-    if instruction_start < index.block_starts[block_row] ||
-        instruction_end > index.block_ends[block_row] ||
-        instruction_end <= instruction_start ||
-        instruction_end > index.source_length {
-        return 0 - 1;
-    }
-    return instruction_row;
-}
-
-func MirProgramRoutineIndexBlockInstructionCountAt(
-    ref index: MirProgramRoutineIndex,
-    routine_row: Int,
-    routine_block_row: Int
-) -> Int {
-    if !MirProgramRoutineIndexRowReady(index, routine_row) ||
-        routine_block_row < 0 ||
-        routine_block_row >= index.routine_block_counts[routine_row] {
-        return 0 - 1;
-    }
-    let block_row: Int =
-        index.routine_block_starts[routine_row] + routine_block_row;
-    if block_row < 0 ||
-        block_row >= ArrayLength(index.block_instruction_counts) {
-        return 0 - 1;
-    }
-    return index.block_instruction_counts[block_row];
 }
 
 func MirProgramRoutineIndexStructureReady(

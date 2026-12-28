@@ -10,7 +10,7 @@ import "../semantic/callable_receiver_carriage_policy_owner.pgy";
 
 struct MirProgramRoutineReceiverIdentityCapture {
     let valid: Bool;
-    let source_syntax_id: String;
+    let source_syntax_id: Int;
     let receiver_carriage: String;
     let owner_nominal_kind: String;
     let owner_declaration_row: Int;
@@ -108,9 +108,9 @@ func CaptureMirProgramRoutineReceiverIdentity(
     ref declarations: MirProgramDeclarationIndex,
     routine_kind: String,
     owner: String,
-    source_syntax_id: String,
+    source_syntax_id: Int,
     receiver_carriage: String,
-    ref prior_source_syntax_ids: HashMap<String, Int>
+    inout prior_source_syntax_ids: HashMap<Int, Int>
 ) -> MirProgramRoutineReceiverIdentityCapture {
     var owner_nominal_kind: String = CallableReceiverCarriageNone();
     var owner_declaration_row: Int = 0 - 1;
@@ -121,9 +121,9 @@ func CaptureMirProgramRoutineReceiverIdentity(
             declarations, owner_declaration_row
         );
     }
-    // The syntax id is a positive decimal that no earlier routine carries.
+    // The syntax id is a positive integer that no earlier routine carries.
     let valid: Bool =
-        MirProgramDeclarationFieldIdentityPositiveDecimal(source_syntax_id) &&
+        source_syntax_id > 0 &&
         !MapHas(prior_source_syntax_ids, source_syntax_id) &&
         MirProgramRoutineReceiverIdentityReady(
             routine_kind, owner, owner_nominal_kind, receiver_carriage
@@ -131,6 +131,7 @@ func CaptureMirProgramRoutineReceiverIdentity(
             declarations, routine_kind, owner,
             owner_declaration_row, owner_nominal_kind
         );
+    if valid { MapSet(prior_source_syntax_ids, source_syntax_id, 1); }
     return MirProgramRoutineReceiverIdentityCapture(
         valid, source_syntax_id, receiver_carriage,
         owner_nominal_kind, owner_declaration_row
@@ -141,7 +142,7 @@ func CaptureMirProgramRoutineReceiverIdentity(
 // that never reconstruct a canonical AST. Resolve only inside its owned span.
 func MirProgramRoutineMethodDeclarationIdentityReady(
     json: String, json_extent: Int, ref declarations: MirProgramDeclarationIndex,
-    declaration_row: Int, name: String, source_syntax_id: String
+    declaration_row: Int, name: String, source_syntax_id: Int
 ) -> Bool {
     if declaration_row < 0 ||
         declaration_row >= MirProgramDeclarationIndexCount(declarations) {
@@ -159,13 +160,11 @@ func MirProgramRoutineMethodDeclarationIdentityReady(
         let method_name: Option<String> = MirObjectUniqueStringFactAtBounds(
             json, json_extent, method[0], method[1], "name"
         );
-        let method_id: Option<String> = MirObjectUniqueNumberFactAtBounds(
+        let method_id: Option<Int> = MirObjectUniqueIntFactAtBounds(
             json, json_extent, method[0], method[1], "source_syntax_id"
         );
         if !IsSome(method_name) || !IsSome(method_id) ||
-            !MirProgramDeclarationFieldIdentityPositiveDecimal(
-                UnwrapOption(method_id)
-            ) { return false; }
+            UnwrapOption(method_id) <= 0 { return false; }
         if UnwrapOption(method_name) == name {
             if UnwrapOption(method_id) != source_syntax_id { return false; }
             matches = matches + 1;
@@ -177,17 +176,17 @@ func MirProgramRoutineMethodDeclarationIdentityReady(
     );
 }
 
-// Every row's source identity is a positive decimal that no other row holds:
+// Every row's source identity is a positive integer that no other row holds:
 // the UniqueExcept check of every row at once, in one map pass instead of a
 // scan of all rows per row.
 func MirProgramRoutineSourceSyntaxIdentitiesUnique(
-    ref source_syntax_ids: Array<String>
+    ref source_syntax_ids: Array<Int>
 ) -> Bool {
-    var seen: HashMap<String, Int> = MapNew();
+    var seen: HashMap<Int, Int> = MapNew();
     var unique: Bool = true;
     var row: Int = 0;
     while unique && row < ArrayLength(source_syntax_ids) {
-        if !MirProgramDeclarationFieldIdentityPositiveDecimal(source_syntax_ids[row]) ||
+        if source_syntax_ids[row] <= 0 ||
             MapHas(seen, source_syntax_ids[row]) {
             unique = false;
         } else {

@@ -3,6 +3,7 @@
 // contains metadata only. Routine, block and instruction identities come
 // directly from the producer columns, never from a document scan.
 import "driver_source_returned_formal_receipt_owner.pgy";
+import "../../mir/program_packed_projection.pgy";
 import "../../mir_lower/machine_layer_current_backing_owner.pgy";
 import "../../mir_lower/machine_layer_current_returned_formal_owner.pgy";
 import "../../mir_lower/machine_layer_current_projection_boundary_fact_owner.pgy";
@@ -24,10 +25,9 @@ func DriverSourceMirRoutineIndex(
         nr != ArrayLength(windows.blocks_ends) || nb != ArrayLength(windows.block_starts) ||
         nb != ArrayLength(windows.block_ends) || ni != ArrayLength(windows.instruction_starts) ||
         ni != ArrayLength(windows.instruction_ends) { Die("source MIR member extent mismatch"); }
-    var syntax_ids: Array<String> = [];
     var owner_kinds: Array<String> = [];
     var owner_rows: Array<Int> = [];
-    var seen: HashMap<String, Int> = MapNew();
+    var seen: HashMap<Int, Int> = MapNew();
     var reachable: Array<Bool> = [];
     var positive: Array<Int> = [];
     var negative: Array<Int> = [];
@@ -35,7 +35,7 @@ func DriverSourceMirRoutineIndex(
     var b: Int = 0;
     var i: Int = 0;
     while r < nr {
-        let id: String = ToString(rows.node_ids[r]);
+        let id: Int = rows.node_ids[r];
         let receiver: MirProgramRoutineReceiverIdentityCapture = CaptureMirProgramRoutineReceiverIdentity(
             declarations, rows.kinds[r], rows.owners[r], id, rows.receiver_carriages[r], seen);
         if !receiver.valid || rows.names[r] == "" || rows.kinds[r] == "" || rows.source_module_paths[r] == "" ||
@@ -44,8 +44,6 @@ func DriverSourceMirRoutineIndex(
                 storage, extent, declarations, receiver.owner_declaration_row, rows.names[r], id)) {
             Die("source MIR routine identity mismatch");
         }
-        ArrayPush(syntax_ids, id);
-        MapSet(seen, id, 1);
         ArrayPush(owner_kinds, receiver.owner_nominal_kind);
         ArrayPush(owner_rows, receiver.owner_declaration_row);
         let end: Int = b + rows.block_counts[r];
@@ -97,7 +95,7 @@ func DriverSourceMirRoutineIndex(
         MirProgramInstructionExpressionIndexFromRows(routing, text_bounds, graphs);
     return MirProgramRoutineIndex(true, storage, extent, extent, declarations,
         windows.routine_starts, windows.routine_ends, rows.kinds, rows.owners, rows.names,
-        syntax_ids, rows.source_module_paths, rows.receiver_carriages, owner_kinds, owner_rows,
+        rows.node_ids, rows.source_module_paths, rows.receiver_carriages, owner_kinds, owner_rows,
         rows.block_starts, rows.block_counts, windows.block_starts, windows.block_ends,
         reachable, blocks.intent_roles, positive, negative, blocks.instruction_starts, blocks.instruction_counts,
         windows.instruction_starts, windows.instruction_ends, instructions.kinds, instructions.source_types,
@@ -110,13 +108,13 @@ func DriverSourceMirAdmitProjection(
 ) -> MirMachineLayerAdmittedJsonInput {
     if !SelfMirProgramFactsReady(projection.facts) { Die("source MIR projection is invalid"); }
     var windows: SelfMirMemberWindows = SelfMirMemberWindowsEmpty(true);
-    let output: Option<String> = SelfMirProgramWriteStorage(
+    let output: Option<String> = SelfMirPackedStorage(
         projection.facts, projection.required_map_backing, windows);
     if !IsSome(output) { Die("source MIR member storage rejected"); }
     let storage: String = UnwrapOption(output);
     let extent: Int = StringLength(storage);
     if windows.header_end <= 0 || windows.header_end > extent - 2 ||
-        CharCode(storage, extent, windows.header_end) != 91 || CharCode(storage, extent, extent - 1) != 93 {
+        CharCode(storage, extent, windows.header_end) != 60 || CharCode(storage, extent, extent - 1) != 62 {
         Die("source MIR member boundaries rejected");
     }
     let header: MirDocumentFactIndex = MirDocumentHeaderWithin(storage, windows.header_end);

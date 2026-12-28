@@ -7,6 +7,7 @@
 // arguments and keeps none; a String it returns is fresh. CharFromCode's
 // function returns NULL for a code that is no character, which is None.
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
+import "direct_mir_scalar_program_tagged_wrapper_read_owner.pgy";
 import "direct_mir_scalar_program_library_call_expression_kind_owner.pgy";
 import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 import "../../runtime_call_abi_row_owner.pgy";
@@ -123,4 +124,16 @@ func DirectMirScalarProgramLibraryCallReached(ref facts: DirectMirScalarProgramE
         node = node + 1;
     }
     return false;
+}
+
+// A fresh optional library result may transfer its payload directly.
+// Following a local Option here would lose any other use of that alias.
+func DirectMirScalarProgramOwnedCharacterResult(
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int
+) -> Bool {
+    if !DirectMirScalarProgramOptionTextTaken(facts, node) { return false; }
+    let source: Int = facts.node_lefts[node];
+    return facts.node_kinds[source] == DirectMirScalarProgramExprLibraryCall() &&
+        facts.node_runtime_call_abi_ids[source] == DirectMirScalarProgramLibraryCallRuntimeId("CharFromCode") &&
+        DirectMirScalarProgramLibraryCallNodeReady(facts, source);
 }

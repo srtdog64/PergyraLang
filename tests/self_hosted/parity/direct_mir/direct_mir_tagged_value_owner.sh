@@ -17,7 +17,8 @@ pgy_prepend_windows_runtime_paths
 driver="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$PWD/bin/pgy-self-driver}")"
 work=.tmp/self_hosted/direct_mir_tagged_value
 for name in fallback_cell_{none,some,loop,effects,borrow} \
-            fallback_concat_{left_none,left_some,both,borrow} fallback_observe_loop fallback_let_then_{some,none}; do
+            fallback_concat_{left_none,left_some,both,borrow} fallback_observe_loop fallback_let_then_{some,none} \
+            character_return_push borrowed_option_return; do
     path="tests/self_hosted/parity/fixture/tagged_value/$name.pgy"
     "$driver" --emit-c-artifact-verified "$path" "$work/$name.source.c"
     "$driver" --emit-source-llvm-ir-verified "$path" -o "$work/$name.source.llvm"

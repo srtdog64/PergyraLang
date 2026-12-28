@@ -32,9 +32,8 @@ func MirIntentRoutineSyntaxIdAt(
         routine_row >= ArrayLength(routines.source_syntax_ids) {
         return 0 - 1;
     }
-    let text: String = routines.source_syntax_ids[routine_row];
-    let syntax_id: Int = ToInt(text);
-    if syntax_id <= 0 || ToString(syntax_id) != text { return 0 - 1; }
+    let syntax_id: Int = routines.source_syntax_ids[routine_row];
+    if syntax_id <= 0 { return 0 - 1; }
     return syntax_id;
 }
 

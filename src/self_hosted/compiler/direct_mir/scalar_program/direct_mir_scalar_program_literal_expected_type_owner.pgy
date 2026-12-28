@@ -41,10 +41,10 @@ func DirectMirScalarProgramLiteralExpectedType(
         let call: Int = sequence.arena.topology.left_children[named];
         let slot: Int = sequence.arena.topology.right_children[named];
         if sequence.arena.topology.node_kinds[call] != AstExpressionNodeCall() || slot >= node || source_rows[slot] < 0 ||
-            sequence.arena.call_target_names[call] != DirectMirScalarProgramResourceSlotBuiltinNameAt(2) ||
             sequence.arena.identities.call_target_syntax_ids[call] != 0 { return ""; }
         let slot_type: String = Concat("", types[source_rows[slot]]);
-        if DirectMirScalarProgramResourceSlotTypeReady(slot_type) {
+        if sequence.arena.call_target_names[call] == DirectMirScalarProgramSlotBuiltinForType(slot_type, 2) &&
+            DirectMirScalarProgramResourceSlotTypeReady(slot_type) {
             return DirectMirScalarProgramResourceSlotValueType(slot_type);
         }
     }

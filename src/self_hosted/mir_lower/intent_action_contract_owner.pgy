@@ -16,7 +16,7 @@ struct MirIntentActionGraphFact {
 struct MirIntentActionContractFact {
     ok: Bool;
     return_type_name: String;
-    action_syntax_id: String;
+    action_syntax_id: Int;
     authority_required: Bool;
 }
 
@@ -108,9 +108,9 @@ func MirIntentActionGraphFromInstruction(
 func MirIntentDirectTargetSyntaxId(
     ref routines: MirProgramRoutineIndex,
     name: String
-) -> String {
+) -> Int {
     var count: Int = 0;
-    var syntax_id: String = "";
+    var syntax_id: Int = -1;
     var row: Int = 0;
     while row < ArrayLength(routines.names) {
         if routines.kinds[row] == "intent" && routines.names[row] == name {
@@ -119,10 +119,7 @@ func MirIntentDirectTargetSyntaxId(
         }
         row = row + 1;
     }
-    if count != 1 || syntax_id == "" || ToInt(syntax_id) <= 0 ||
-        ToString(ToInt(syntax_id)) != syntax_id {
-        return "";
-    }
+    if count != 1 || syntax_id <= 0 { return -1; }
     return syntax_id;
 }
 
@@ -133,7 +130,7 @@ func MirIntentActionContract(
 ) -> MirIntentActionContractFact {
     var match_count: Int = 0;
     var return_type_name: String = "";
-    var action_syntax_id: String = "";
+    var action_syntax_id: Int = -1;
     var authority_required: Bool = false;
     var declaration_row: Int = 0;
     while declaration_row < MirProgramDeclarationIndexCount(
@@ -166,7 +163,7 @@ func MirIntentActionContract(
                         JsonObjectFactStringFieldOpt(method, "return");
                     if !contract.valid || contract.callable_kind != "action" ||
                         !IsSome(return_type) || UnwrapOption(return_type) == "" {
-                        return MirIntentActionContractFact(false, "", "", false);
+                        return MirIntentActionContractFact(false, "", -1, false);
                     }
                     match_count = match_count + 1;
                     return_type_name = UnwrapOption(return_type);
@@ -186,8 +183,7 @@ func MirIntentActionContract(
     }
     return MirIntentActionContractFact(
         match_count == 1 && return_type_name != "" &&
-            action_syntax_id != "" && ToInt(action_syntax_id) > 0 &&
-            ToString(ToInt(action_syntax_id)) == action_syntax_id,
+            action_syntax_id > 0,
         return_type_name, action_syntax_id, authority_required
     );
 }
