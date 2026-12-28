@@ -28,9 +28,8 @@
 #include "type_checker/type_checker_call_constructor_internal.h"
 #include "type_checker/type_checker_internal.h"
 
-void move_walk_copy_changed_at(MoveWalk *walk, MoveState *state,
-    const ASTNode *path, uint32_t binding, const char *fields,
-    bool copy_on_reuse);
+static void copy_changed_at(MoveWalk *walk, MoveState *state, const ASTNode *path, uint32_t binding,
+    const char *fields, bool copy_on_reuse, const SemanticContext *slots_changed);
 
 void move_walk_copy_end(MoveCopyTraversal *traversal)
 {
@@ -62,6 +61,19 @@ bool move_walk_copy_begin(MoveWalk *walk, const MoveState *state,
     return true;
 }
 
+/* `copy` holds an element that a MapGet or ListGet of `container` returned. */
+static bool copy_of_element(const SemanticContext *ctx, const MovedPath *copy, const MoveCopyReach *container)
+{
+    const ASTNode *read = copy->lending_call;
+    char fields[512];
+    uint32_t binding = 0;
+    return read != NULL && read->type == AST_CALL && copy->binding == container->binding &&
+        strcmp(copy->fields, container->fields) == 0 &&
+        publication_container_read(publication_result_current(ctx, read)) &&
+        move_walk_access_path(ast_call_argument(read, 0), &binding, fields, sizeof(fields)) &&
+        binding == container->binding && strcmp(fields, container->fields) == 0;
+}
+
 bool move_walk_copy_next(MoveCopyTraversal *traversal, MoveCopyReach *reach)
 {
     if (traversal->root_pending) {
@@ -83,6 +95,8 @@ bool move_walk_copy_next(MoveCopyTraversal *traversal, MoveCopyReach *reach)
             bool carrier = copy->carrier == path.binding &&
                 (move_walk_path_contains(copy->carrier_fields, path.fields) ||
                  move_walk_path_contains(path.fields, copy->carrier_fields));
+            if (source && traversal->slots_changed != NULL && traversal->parent == 0 &&
+                copy_of_element(traversal->slots_changed, copy, &path)) source = false;
             if (!source && !carrier) continue;
             traversal->seen[i] = true;
             *reach = source ? (MoveCopyReach){copy->carrier, copy->carrier_fields, i, true}
@@ -381,6 +395,14 @@ void move_walk_copy_changed(MoveWalk *walk, MoveState *state,
         copy_on_reuse);
 }
 
+void move_walk_copy_slots_changed(MoveWalk *walk, MoveState *state, const ASTNode *path)
+{
+    char fields[512];
+    uint32_t binding = 0;
+    if (walk->failed || !move_walk_access_path(path, &binding, fields, sizeof(fields))) return;
+    copy_changed_at(walk, state, path, binding, fields, false, walk->ctx);
+}
+
 /* An inout callee changes a struct argument only in the fields whose paths
  * its formal does not preserve; any other argument changes whole. */
 void move_walk_copy_inout_changed(MoveWalk *walk, MoveState *state, const ASTNode *arg, ASTNode *callee,
@@ -413,6 +435,12 @@ void move_walk_copy_changed_at(MoveWalk *walk, MoveState *state,
     const ASTNode *path, uint32_t binding, const char *fields,
     bool copy_on_reuse)
 {
+    copy_changed_at(walk, state, path, binding, fields, copy_on_reuse, NULL);
+}
+
+static void copy_changed_at(MoveWalk *walk, MoveState *state, const ASTNode *path, uint32_t binding,
+    const char *fields, bool copy_on_reuse, const SemanticContext *slots_changed)
+{
     MoveCopyTraversal traversal;
     MoveCopyReach reach;
     MovedPath outward_cause = {0};
@@ -434,6 +462,7 @@ void move_walk_copy_changed_at(MoveWalk *walk, MoveState *state,
         }
     }
     if (!move_walk_copy_begin(walk, state, binding, fields, &traversal)) return;
+    traversal.slots_changed = slots_changed;
     while (!walk->failed && move_walk_copy_next(&traversal, &reach)) {
         if (reach.copy_row == SIZE_MAX) continue;
         MovedPath copy = state->rows[reach.copy_row];

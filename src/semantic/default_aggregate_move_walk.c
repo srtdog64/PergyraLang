@@ -200,15 +200,18 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         uint32_t kind = 0, holder = 0;
         char fields[512];
         ASTNode *receiver = ast_call_arg_count(node) > 0 ? ast_call_argument(node, 0) : NULL;
-        bool store = receiver != NULL && (semantic_param_publication_checked_array_store(walk->ctx, node, &stored) ||
-            semantic_param_publication_checked_collection_change(walk->ctx, node, &stored));
+        bool slots = receiver != NULL &&
+            semantic_param_publication_checked_collection_change(walk->ctx, node, &stored);
+        bool store = slots || (receiver != NULL &&
+            semantic_param_publication_checked_array_store(walk->ctx, node, &stored));
         if (!walk->landing_only) {
             bool stores = store && stored != 0
                 && move_walk_access_path(receiver, &holder, fields, sizeof(fields));
             if (stores)
                 move_walk_copy_element(walk, state, node,
                     ast_call_argument(node, stored), holder, fields);
-            if (store || (receiver != NULL
+            if (slots) move_walk_copy_slots_changed(walk, state, receiver);
+            else if (store || (receiver != NULL
                     && (semantic_param_publication_checked_slot_write(
                             walk->ctx, node)
                         || semantic_param_publication_checked_array_permutation(

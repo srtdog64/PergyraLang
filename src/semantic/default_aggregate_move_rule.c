@@ -18,13 +18,15 @@
 #include "type_checker/type_checker_ownership_internal.h"
 
 /* An enum value is copied with its payloads, so one whose payloads hold
- * storage shares it as a struct does. */
+ * storage shares it as a struct does. Payloads that hold only Strings share
+ * nothing that a change can reach. */
 bool semantic_default_aggregate_value(SemanticContext *ctx, const Type *type)
 {
     if (type == NULL || type == TYPE_UNKNOWN) return false;
     if (type->kind == TYPE_KIND_CLASS) return type->nominal_flavor == TYPE_NOMINAL_STRUCT;
     if (type->kind == TYPE_KIND_ENUM)
-        return semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_BORROW_TRACKED;
+        return semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_BORROW_TRACKED &&
+            !semantic_ownership_type_holds_no_container(type, ctx);
     return type->kind == TYPE_KIND_TUPLE || type->kind == TYPE_KIND_CONSTRUCTED;
 }
 

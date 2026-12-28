@@ -9,7 +9,6 @@
 #include "type_checker_resolution_internal.h"
 #include "type_checker_call_constructor_internal.h"
 #include "type_checker_internal.h"
-#include "../array_storage_element_lifetime_owner.h"
 #include "../../parser/ast_api.h"
 
 enum { OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT = 8 };
@@ -70,28 +69,56 @@ semantic_classify_ownership_type(const Type *type, SemanticContext *ctx)
     return OWNERSHIP_TYPE_COPY_ONLY;
 }
 
-/* A value of `type` holds no Array or other container storage: a String,
- * a copy-only value, an Option of one, or a non-generic struct whose fields
- * all are. A copy of it shares only immutable Strings. */
-bool
-semantic_ownership_type_holds_no_container(const Type *type, SemanticContext *ctx)
+static bool ownership_holds_no_container(const Type *type, SemanticContext *ctx, unsigned depth);
+
+static bool
+ownership_payloads_hold_no_container(const ASTNode *decl, SemanticContext *ctx, unsigned depth)
 {
-    for (int depth = 0; type != NULL && depth <= OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT; depth++) {
+    size_t variant_count = 0;
+    (void)ast_enum_variants(decl, &variant_count);
+    for (size_t v = 0; v < variant_count; v++)
+        for (size_t p = 0; p < ast_enum_variant_param_count(decl, v); p++) {
+            Type *payload = semantic_type_resolution_lookup_metadata_type_ref(
+                ctx, ast_enum_variant_param(decl, v, p));
+            if (payload == NULL || payload == TYPE_UNKNOWN || !ownership_holds_no_container(payload, ctx, depth))
+                return false;
+        }
+    return true;
+}
+
+static bool
+ownership_holds_no_container(const Type *type, SemanticContext *ctx, unsigned depth)
+{
+    for (; type != NULL && depth <= OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT; depth++) {
         if (type_equals(type, TYPE_STRING) ||
-            (type->kind == TYPE_KIND_ENUM && semantic_array_storage_plain_element(type, ctx)) ||
             semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_COPY_ONLY) return true;
         if (!type_is_constructed_named(type, "Option")) break;
         type = type_get_constructed_arg(type, 0);
     }
-    ASTNode *decl = type != NULL && type->kind == TYPE_KIND_CLASS ? semantic_host_decl_for_type(ctx, type) : NULL;
+    if (type == NULL || depth > OWNERSHIP_ENUM_PAYLOAD_DEPTH_LIMIT) return false;
+    if (type->kind == TYPE_KIND_ENUM && type->name != NULL) {
+        ASTNode *variants = semantic_find_enum_decl_by_name(ctx, type->name);
+        return variants != NULL && ownership_payloads_hold_no_container(variants, ctx, depth + 1);
+    }
+    ASTNode *decl = type->kind == TYPE_KIND_CLASS ? semantic_host_decl_for_type(ctx, type) : NULL;
     if (decl == NULL || decl->type != AST_CLASS_DECL || ast_class_nominal_kind(decl) != NOMINAL_DECL_STRUCT)
         return false;
     for (size_t i = 0;; i++) {
         const char *name = NULL;
         Type *field = constructor_decl_field_resolved_type_at(decl, i, &name, ctx);
         if (name == NULL) return true;
-        if (field == NULL || field == type || !semantic_ownership_type_holds_no_container(field, ctx)) return false;
+        if (field == NULL || field == type || !ownership_holds_no_container(field, ctx, depth + 1)) return false;
     }
+}
+
+/* A value of `type` holds no Array or other container storage: a String,
+ * a copy-only value, an Option of one, or a non-generic struct or an enum
+ * whose fields or payloads all are. A copy of it shares only immutable
+ * Strings. */
+bool
+semantic_ownership_type_holds_no_container(const Type *type, SemanticContext *ctx)
+{
+    return ownership_holds_no_container(type, ctx, 0);
 }
 
 const char *

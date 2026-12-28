@@ -62,6 +62,9 @@ typedef struct {
     bool *seen;
     size_t row_count, count, parent, row;
     bool root_pending;
+    /* Set for a change of which elements the root's container holds: what a
+     * read took out of that container before keeps its storage. */
+    const SemanticContext *slots_changed;
 } MoveCopyTraversal;
 
 typedef struct MoveAssignmentBackingLoan {
@@ -189,6 +192,9 @@ void move_walk_put_back(MoveWalk *walk, MoveState *state, const ASTNode *store, 
  * use. */
 void move_walk_copy_changed(MoveWalk *walk, MoveState *state,
     const ASTNode *path, bool copy_on_reuse);
+/* The call at `path`'s container changes which elements it holds. A copy of
+ * the container is refused as above; an element read before keeps its value. */
+void move_walk_copy_slots_changed(MoveWalk *walk, MoveState *state, const ASTNode *path);
 /* The storage at an already-resolved path changes.  This is the field-level
  * counterpart of move_walk_copy_changed; callers must obtain `binding` and
  * `fields` from the same current access-path owner. */
