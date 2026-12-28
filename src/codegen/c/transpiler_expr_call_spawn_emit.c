@@ -108,8 +108,10 @@ emit_call_resolved(ASTNode *call, TranspilerCtx *ctx)
  * read, binds every argument that can cause or observe an effect to a
  * temporary in source order, as ordered user calls and binary operands
  * already do (docs/205 §11). The builtin emitter reads each temporary through
- * emit_expression. Literals stay in place; so do non-scalar reads, whose
- * storage the emitter may take the address of. An empty collection literal
+ * emit_expression. Literals stay in place; so do a builtin's non-scalar
+ * reads, whose storage the emitter may take the address of. A constructor
+ * copies the value into its field, so a later argument that may change it
+ * finds it read. An empty collection literal
  * has no operand to order and lowers only against its parameter or field
  * type, so it stays in place too. */
 static bool
@@ -169,6 +171,20 @@ emit_call_arg_requires_array_storage_address(ASTNode *call, size_t index,
         || op == TRANSPILER_ARRAY_OP_SET;
 }
 
+/* A constructor's argument `index` is read before a later one runs a call. */
+static bool
+emit_constructor_arg_read_before_effect(ASTNode *call, size_t index)
+{
+    if (ast_call_semantic_callee_decl_id(call) == 0)
+        return false;
+    for (size_t i = index + 1; i < ast_call_arg_count(call); i++) {
+        ASTNode *arg = ast_call_argument(call, i);
+        if (!emit_call_arg_is_literal(arg) && !emit_call_arg_is_read(arg))
+            return true;
+    }
+    return false;
+}
+
 static bool
 emit_call_args_need_order(ASTNode *call)
 {
@@ -218,7 +234,8 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
         char *text;
         if (emit_call_arg_is_literal(arg)
             || (!bind_storage_address && emit_call_arg_is_read(arg)
-                && !emit_call_arg_is_scalar(ctx, arg)))
+                && !emit_call_arg_is_scalar(ctx, arg)
+                && !emit_constructor_arg_read_before_effect(call, i)))
             continue;
         if (bound >= 64 || base + bound >= 64) {
             transpiler_set_backend_error_with_hints(ctx,
