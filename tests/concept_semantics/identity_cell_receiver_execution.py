@@ -137,6 +137,13 @@ def main():
         print(shared.stderr.decode(errors="replace"))
         return 1
     probe = pathlib.Path(shared.stdout.decode().strip())
+    # A cell's text lives in the runtime's block region, as on native LLVM.
+    runtime = work / "runtime.o"
+    built = run("runtime.compile", ["clang", "-DPGY_LLVM_ENABLED", "-Isrc", "-Isrc/runtime", "-c",
+                                    root / "src/runtime/pgy_runtime_lib.c", "-o", runtime], 120)
+    if built.returncode:
+        print(built.stderr.decode(errors="replace"))
+        return 1
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in (native, driver, probe_source, probe)}
     cases = [
         ("authority_effect/action_authority_valid.pgy", "0\n"),
@@ -202,7 +209,7 @@ def main():
                 passed = projected.returncode == 0 and code.exists()
                 if passed:
                     exe = work / (stem + ".exe")
-                    command = ["gcc", "-std=c11", "-O0", "-fwrapv", "-fno-strict-aliasing", code, "-Isrc", "-Isrc/runtime", "-pthread", "-o", exe] if backend == "c" else ["clang", code, "-o", exe]
+                    command = ["gcc", "-std=c11", "-O0", "-fwrapv", "-fno-strict-aliasing", code, "-Isrc", "-Isrc/runtime", "-pthread", "-o", exe] if backend == "c" else ["clang", code, runtime, "-pthread", "-lm", "-o", exe]
                     built = run(stem + ".compile", command)
                     passed = built.returncode == 0
                     if passed:
