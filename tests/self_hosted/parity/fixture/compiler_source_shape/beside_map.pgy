@@ -1,4 +1,5 @@
-// unproduced borrow_boundary_escape
+// prints 1|2
+// leaves 210/4
 struct Graph {
     var marks: Array<Int>;
     var seen: HashMap<String, Int>;

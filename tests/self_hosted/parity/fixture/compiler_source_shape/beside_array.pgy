@@ -1,5 +1,4 @@
 // prints 2|2|2
-// leaves 16/2
 
 struct Graph {
     var marks: Array<Int>;

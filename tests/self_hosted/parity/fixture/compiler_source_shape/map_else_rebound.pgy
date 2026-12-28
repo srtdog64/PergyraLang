@@ -1,5 +1,4 @@
 // prints 1 20
-// leaves 1113/33
 func Make(limit: Int) -> HashMap<String, Int> {
     var made: HashMap<String, Int> = MapNew();
     var row: Int = 0;
