@@ -32,6 +32,31 @@ Completion of a directive or report never implies that its proposal is ready
 to implement. The primary integration task must recheck current source and
 produce an executable falsifier before opening a rung.
 
+## Review exchanges
+
+By the [decision of 2026-12-29](../truth/decisions/2026-12-29_one_main_and_review_by_another_ai.md)
+another AI reviews a change before it reaches `main`. One file per change,
+`review_<topic>_<date>.md`, carries the whole exchange:
+
+1. The author writes the request: what changes, the base and the candidate
+   revision, how to run it, and where it may be wrong.
+2. The reviewer adds each finding to the table with a `.pgy` program that
+   shows it, the command, and what it printed.
+3. The author answers below the table: fixed, with the new revision, or
+   refused, with the run that shows why. A program that found a defect joins
+   the tests of the change.
+4. The reviewer runs the program again on the new revision and closes the
+   finding. Only the side that opened a finding closes it.
+5. A finding about what the language should mean gets the status
+   `사용자 결정` and waits for the user.
+6. The reviewer records a verdict. The change lands when no finding is open,
+   and the push carries the exchange file.
+
+Both sides edit the copy in `D:\PergyraLang`, add their own entries and leave
+the other side's text alone. The candidate is a commit under
+`refs/review/<topic>` in that repository. It is not pushed, and it is deleted
+once the change is on `main`.
+
 ## Lifecycle
 
 Keep completed directives as dated coordination evidence when their reports or

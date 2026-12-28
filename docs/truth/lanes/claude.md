@@ -5,6 +5,8 @@
   Claude continues the self-compile memory and MIR lifetime plan and edits
   main's `state/` files. Edits land in `D:\PergyraLang` on `main`; WSL
   validation tree `/root/ts2` (`/root/mg-main` is the GPT lane's copy).
+- **Since 2026-12-29:** a change is reviewed by another AI before it is pushed
+  ([decision](../decisions/2026-12-29_one_main_and_review_by_another_ai.md)).
 - **2026-11-10 to 2026-11-17: root lane.** By the user's
   [decision](../decisions/2026-11-10_root_lane_taken_over_all_work_lands_on_main.md)
   Claude holds main, the bootstrap, the installed driver and required CI,

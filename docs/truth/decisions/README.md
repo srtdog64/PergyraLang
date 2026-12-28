@@ -83,3 +83,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-19 | [Which typed read for the compiler's own large input files?](2026-12-19_open_typed_read_for_compiler_artifacts.md) | answered 2026-12-20 |
 | 2026-12-20 | [The compiler reads its own input files through one typed read, after V1](2026-12-20_compiler_artifact_read_after_v1.md) | in force |
 | 2026-12-26 | [One resource-flow authority, hybrid by default](2026-12-26_hybrid_resource_flow_and_static_research.md) | decided; static precision/performance OPEN |
+| 2026-12-29 | [One main, and a review by another AI before a change lands](2026-12-29_one_main_and_review_by_another_ai.md) | in force |
