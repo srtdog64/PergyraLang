@@ -55,6 +55,9 @@
 #   default C route declared each loop's collection temporary in the
 #   enclosing block, so the second loop redeclared it and the C compiler
 #   stopped. A break or continue in such a loop leaves only that loop.
+# - Equality takes a complete ordering comparison on its right: `t == a < b`
+#   is `t == (a < b)`. The self-host parser folded both levels from the left,
+#   so default C printed another value and default LLVM refused the program.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -113,6 +116,10 @@ expect_values() {
 expect_values reserved-word-escape \
     tests/cases/backend_compare/c_reserved_word_escape/main.pgy \
     $'100\n1\n100' native-c native-llvm default-c default-llvm
+expect_values relation-precedence \
+    tests/cases/backend_compare/bool_relation_precedence/main.pgy \
+    $'true\ntrue\nfalse\nfalse\nfalse\nfalse\ntrue\ntrue' \
+    native-c native-llvm default-c default-llvm
 expect_values platform-macro-names "$FIXTURES/platform_macro_names.pgy" \
     $'15\nmissing' native-c native-llvm default-c
 expect_values long-math-width "$FIXTURES/long_math_width.pgy" \
