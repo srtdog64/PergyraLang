@@ -1,0 +1,55 @@
+// Actions named like slot operations are ordinary calls. They must not be
+// counted as reads of the zone that `using:` names.
+subject Meter {
+    var value: Int;
+
+    action Read(self) -> Void {
+        value = value + 3;
+    }
+    action Write(self, amount: Int) -> Void {
+        value = value + amount;
+    }
+    action Release(self) -> Void {
+        value = value * 2;
+    }
+}
+
+zone Bench {
+    subject slot meter: Meter
+    authority meter
+}
+
+intent Measure(bench: Bench, meter: Meter) {
+    step First {
+        using: bench;
+        who: meter;
+        authorized by: meter;
+        on: meter.Read();
+        expect: meter.value == 8;
+    }
+    step Second {
+        using: bench;
+        who: meter;
+        authorized by: meter;
+        on: meter.Write(10);
+        expect: meter.value == 18;
+    }
+    step Third {
+        using: bench;
+        who: meter;
+        authorized by: meter;
+        on: meter.Release();
+        expect: meter.value == 36;
+    }
+
+    success: meter.value == 36;
+    failure: false;
+}
+
+func Main() -> Void {
+    let meter = Meter(5);
+    let bench = Bench(Clone(meter));
+    let ok = Measure(bench, meter);
+    Log("ok=" + ToString(ok));
+    Log("meter=" + ToString(meter.value));
+}

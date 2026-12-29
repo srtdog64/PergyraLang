@@ -352,7 +352,10 @@ intent_reads_match(const RIRScope *scope, const HIRRoutine *routine)
     size_t step = 0, ordinal = 0;
     for (size_t i = 0; i < scope->op_count; ++i) {
         const RIROp *op = &scope->ops[i];
-        if (!routine->ordinary_intent_checked || op->kind != RIR_OP_READ) {
+        /* A call to an action named Read in `on:` or `compensate:` is a READ
+         * of its call node. Only a READ of the step itself is a using event. */
+        if (!routine->ordinary_intent_checked || op->kind != RIR_OP_READ ||
+            !op->ast || op->ast->type != AST_INTENT_STEP) {
             if (op->intent_read.kind != PGY_USING_NONE) return false;
             continue;
         }

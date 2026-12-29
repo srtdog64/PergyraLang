@@ -15,12 +15,12 @@ static void
 test_checked_intent_using(void)
 {
     const char *source =
-        "subject Buyer { var hp: Int; }\n"
+        "subject Buyer { var hp: Int; action Read(self) -> Int { return hp; } }\n"
         "zone Desk { subject slot buyer: Buyer }\n"
         "zone Backup { subject slot buyer: Buyer }\n"
         "type Partner = Desk;\n"
         "intent Visit(left: Desk, right: Desk, third: Partner, buyer: Buyer) {\n"
-        " step A { where: Desk; using: left; who: buyer; expect: true; }\n"
+        " step A { where: Desk; using: left; who: buyer; on: buyer.Read(); expect: true; }\n"
         " step B { where: Desk; using: right; who: buyer; expect: true; }\n"
         " step C { where: Desk; using: third; who: buyer; expect: true; }\n"
         "}\n";
@@ -121,7 +121,7 @@ test_checked_intent_using(void)
     if (error) fprintf(stderr, "RIR: %s\n", error);
     EXPECT(rir && rir_intent_reads_current(rir, hir));
     if (!rir) goto done;
-    RIROp *reads[2] = {0};
+    RIROp *reads[2] = {0}, *call = NULL;
     size_t n = 0;
     for (size_t i = 0; i < rir->scope_count; ++i) {
         RIRScope *scope = &rir->scopes[i];
@@ -153,7 +153,11 @@ test_checked_intent_using(void)
         }
         EXPECT(mutated);
         for (size_t j = 0; j < scope->op_count; ++j)
-            if (scope->ops[j].kind == RIR_OP_READ) {
+            if (scope->ops[j].kind == RIR_OP_READ && scope->ops[j].ast &&
+                scope->ops[j].ast->type == AST_CALL) {
+                EXPECT(!call);
+                call = &scope->ops[j];
+            } else if (scope->ops[j].kind == RIR_OP_READ) {
                 if (n < 2) reads[n++] = &scope->ops[j];
                 else EXPECT(scope->ops[j].intent_read.kind == PGY_USING_NONE);
             }
@@ -162,6 +166,17 @@ test_checked_intent_using(void)
     if (n != 2) goto done;
     EXPECT(pgy_using_same(&reads[0]->intent_read, a) &&
            pgy_using_same(&reads[1]->intent_read, b));
+    TEST("a call to an action named Read is no using event and cannot claim one");
+    EXPECT(call && call->intent_read.kind == PGY_USING_NONE);
+    if (!call) goto done;
+    call->intent_read = *a;
+    EXPECT(!rir_intent_reads_current(rir, hir));
+    call->intent_read = (PgyIntentUsingFact){0};
+    ASTNode *read_step = reads[0]->ast;
+    reads[0]->ast = call->ast;
+    EXPECT(!rir_intent_reads_current(rir, hir));
+    reads[0]->ast = read_step;
+    EXPECT(rir_intent_reads_current(rir, hir));
     TEST("explicit reads keep checked displays after ResourceFlow enrichment");
     EXPECT(rir_enrich_with_hir_flow(rir, hir, &error));
     EXPECT(rir_validate_semantic_hir_flow_coverage(rir, hir, sem, NULL));

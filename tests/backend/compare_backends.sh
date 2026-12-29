@@ -1014,6 +1014,7 @@ main() {
         "tests/cases/backend_compare/intent_failure_observability_strings"
         "tests/cases/backend_compare/intent_observability_rollback"
         "tests/cases/backend_compare/intent_zone_binding"
+        "tests/cases/backend_compare/intent_action_named_read"
         "tests/cases/backend_compare/intent_cross_world_transfer"
         "tests/cases/backend_compare/intent_rich_history_identity"
         "tests/cases/backend_compare/intent_authority_snapshot"
