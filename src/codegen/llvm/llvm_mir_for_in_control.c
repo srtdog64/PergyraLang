@@ -257,123 +257,10 @@ llvm_mir_emit_for_in_loop_increment(const MIRInstruction *inst, LLVMGenCtx *ctx)
     return true;
 }
 
-static const MIRInstruction *
-llvm_mir_find_for_in_branch_inst(const MIRBasicBlock *block)
-{
-    if (block == NULL)
-        return NULL;
-    for (size_t i = 0; i < block->instruction_count; i++) {
-        const MIRInstruction *inst = &block->instructions[i];
-        if (inst->kind == MIR_INST_BRANCH
-            && inst->branch_shape == MIR_BRANCH_FOR_IN) {
-            return inst;
-        }
-    }
-    return NULL;
-}
-
-static bool
-llvm_mir_for_in_block_reaches(const MIRRoutine *routine,
-                              size_t from_id,
-                              size_t target_id,
-                              bool *visited)
-{
-    const MIRBasicBlock *block;
-
-    if (routine == NULL || visited == NULL)
-        return false;
-    if (from_id >= routine->block_count || target_id >= routine->block_count)
-        return false;
-    if (from_id == target_id)
-        return true;
-    if (visited[from_id])
-        return false;
-    visited[from_id] = true;
-
-    block = &routine->blocks[from_id];
-    if (block->has_succ_true
-        && llvm_mir_for_in_block_reaches(routine, block->succ_true,
-                                         target_id, visited)) {
-        return true;
-    }
-    if (block->has_succ_false
-        && llvm_mir_for_in_block_reaches(routine, block->succ_false,
-                                         target_id, visited)) {
-        return true;
-    }
-    return false;
-}
-
-static bool
-llvm_mir_for_in_block_reaches_avoiding(const MIRRoutine *routine,
-                                       size_t from_id,
-                                       size_t target_id,
-                                       size_t stop_id,
-                                       bool *visited)
-{
-    const MIRBasicBlock *block;
-
-    if (routine == NULL || visited == NULL)
-        return false;
-    if (from_id >= routine->block_count || target_id >= routine->block_count)
-        return false;
-    if (from_id == target_id)
-        return true;
-    if (from_id == stop_id)
-        return false;
-    if (visited[from_id])
-        return false;
-    visited[from_id] = true;
-
-    block = &routine->blocks[from_id];
-    if (block->has_succ_true
-        && llvm_mir_for_in_block_reaches_avoiding(routine, block->succ_true,
-                                                  target_id, stop_id,
-                                                  visited)) {
-        return true;
-    }
-    if (block->has_succ_false
-        && llvm_mir_for_in_block_reaches_avoiding(routine, block->succ_false,
-                                                  target_id, stop_id,
-                                                  visited)) {
-        return true;
-    }
-    return false;
-}
-
-static bool
-llvm_mir_for_in_body_region_contains(const MIRRoutine *routine,
-                                     const MIRBasicBlock *loop_block,
-                                     size_t target_id)
-{
-    bool *visited;
-    bool reaches_body;
-    bool reaches_exit;
-
-    if (routine == NULL || loop_block == NULL)
-        return false;
-    if (!loop_block->has_succ_true || !loop_block->has_succ_false)
-        return false;
-    if (target_id >= routine->block_count || target_id == loop_block->id)
-        return false;
-    if (llvm_mir_find_for_in_branch_inst(loop_block) == NULL)
-        return false;
-
-    visited = calloc(routine->block_count, sizeof(bool));
-    if (visited == NULL)
-        return false;
-    reaches_body = llvm_mir_for_in_block_reaches(routine,
-        loop_block->succ_true, target_id, visited);
-    memset(visited, 0, routine->block_count * sizeof(bool));
-    reaches_exit = llvm_mir_for_in_block_reaches_avoiding(routine,
-        loop_block->succ_false, target_id, loop_block->id, visited);
-    free(visited);
-    return reaches_body && !reaches_exit;
-}
-
-static bool
-llvm_mir_emit_for_in_binding_for_inst(const MIRInstruction *branch_inst,
-                                      LLVMGenCtx *ctx)
+bool
+llvm_mir_emit_for_in_body_binding(const MIRInstruction *branch_inst,
+                                  bool is_body_entry,
+                                  LLVMGenCtx *ctx)
 {
     ASTNode *iterable;
     const char *variable;
@@ -444,6 +331,8 @@ llvm_mir_emit_for_in_binding_for_inst(const MIRInstruction *branch_inst,
         llvm_scope_declare(ctx, pergyra_strdup(variable), loop_alloca,
                            loop_type);
     }
+    if (!is_body_entry)
+        return true;
     llvm_mir_for_in_index_name(branch_inst, variable,
                                idx_name, sizeof(idx_name));
     if (!llvm_scope_lookup_snapshot(ctx, idx_name, &idx_snapshot)
@@ -489,30 +378,6 @@ llvm_mir_emit_for_in_binding_for_inst(const MIRInstruction *branch_inst,
         };
         LLVMBuildCall2(ctx->builder, get_fn->fn_type, get_fn->fn,
                        args, 4, "");
-    }
-    return true;
-}
-
-bool
-llvm_mir_emit_for_in_body_binding(const MIRRoutine *routine,
-                                  const MIRBasicBlock *block,
-                                  LLVMGenCtx *ctx)
-{
-    if (routine == NULL || block == NULL || ctx == NULL)
-        return true;
-
-    for (size_t i = 0; i < routine->block_count; i++) {
-        const MIRBasicBlock *candidate = &routine->blocks[i];
-        const MIRInstruction *branch_inst;
-        if (!llvm_mir_for_in_body_region_contains(routine, candidate,
-                                                  block->id)) {
-            continue;
-        }
-        branch_inst = llvm_mir_find_for_in_branch_inst(candidate);
-        if (!llvm_mir_emit_for_in_binding_for_inst(branch_inst, ctx))
-            return false;
-        if (ctx->has_error)
-            return false;
     }
     return true;
 }

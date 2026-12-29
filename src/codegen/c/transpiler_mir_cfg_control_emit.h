@@ -11,10 +11,10 @@ bool transpiler_mir_emit_for_loop_init_inst(
     const MIRInstruction *inst,
     TranspilerCtx *ctx,
     TranspilerSSANameMap *ssa_map);
-bool transpiler_mir_emit_for_in_body_binding(
+bool transpiler_mir_emit_loop_body_binding(
     CodeBuf *buf,
-    const MIRRoutine *routine,
-    const MIRBasicBlock *block,
+    const MIRInstruction *branch_inst,
+    bool is_body_entry,
     TranspilerCtx *ctx,
     TranspilerSSANameMap *ssa_map);
 bool transpiler_mir_emit_loop_backedge_increment(CodeBuf *buf,

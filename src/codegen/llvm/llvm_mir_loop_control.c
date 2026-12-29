@@ -202,75 +202,12 @@ llvm_mir_find_loop_branch_inst(const MIRBasicBlock *block)
     return NULL;
 }
 
-static const MIRInstruction *
-llvm_mir_find_incoming_range_loop_branch(const MIRRoutine *routine,
-                                         const MIRBasicBlock *block)
-{
-    size_t target_id = SIZE_MAX;
-
-    if (routine == NULL || block == NULL)
-        return NULL;
-    for (size_t i = 0; i < routine->block_count; i++) {
-        if (&routine->blocks[i] == block) {
-            target_id = i;
-            break;
-        }
-    }
-    if (target_id == SIZE_MAX)
-        return NULL;
-
-    for (size_t i = 0; i < routine->block_count; i++) {
-        const MIRBasicBlock *pred = &routine->blocks[i];
-        if (!pred->has_succ_true || pred->succ_true != target_id)
-            continue;
-        const MIRInstruction *inst = llvm_mir_find_loop_branch_inst(pred);
-        if (inst != NULL && inst->branch_shape == MIR_BRANCH_FOR_RANGE)
-            return inst;
-    }
-    return NULL;
-}
-
-static const MIRInstruction *
-llvm_mir_find_backedge_range_loop_branch(const MIRRoutine *routine,
-                                         const MIRBasicBlock *block)
-{
-    const MIRBasicBlock *target;
-    const MIRInstruction *inst;
-
-    if (routine == NULL || block == NULL)
-        return NULL;
-    if (!block->has_succ_true || block->succ_true >= routine->block_count)
-        return NULL;
-    if (block->id <= block->succ_true)
-        return NULL;
-
-    target = &routine->blocks[block->succ_true];
-    if (target == block)
-        return NULL;
-    inst = llvm_mir_find_loop_branch_inst(target);
-    if (inst != NULL && inst->branch_shape == MIR_BRANCH_FOR_RANGE)
-        return inst;
-    return NULL;
-}
-
 bool
-llvm_mir_emit_for_loop_body_binding(const MIRRoutine *routine,
-                                    const MIRBasicBlock *block,
+llvm_mir_emit_for_loop_body_binding(const MIRInstruction *branch_inst,
                                     LLVMGenCtx *ctx)
 {
-    const MIRInstruction *branch_inst;
     const char *variable;
     char alloca_name[256];
-
-    if (routine == NULL || block == NULL || ctx == NULL)
-        return true;
-    branch_inst = llvm_mir_find_incoming_range_loop_branch(routine, block);
-    if (branch_inst == NULL) {
-        branch_inst = llvm_mir_find_backedge_range_loop_branch(routine,
-                                                               block);
-    }
-    if (branch_inst == NULL)
-        return true;
 
     variable = branch_inst->arg0;
     if (variable == NULL)

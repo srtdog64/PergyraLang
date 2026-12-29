@@ -255,13 +255,12 @@ transpiler_mir_render_for_loop_condition_inst(
 }
 
 bool
-transpiler_mir_emit_for_in_body_binding(CodeBuf *buf,
-                                        const MIRRoutine *routine,
-                                        const MIRBasicBlock *block,
-                                        TranspilerCtx *ctx,
-                                        TranspilerSSANameMap *ssa_map)
+transpiler_mir_emit_loop_body_binding(CodeBuf *buf,
+                                      const MIRInstruction *branch_inst,
+                                      bool is_body_entry,
+                                      TranspilerCtx *ctx,
+                                      TranspilerSSANameMap *ssa_map)
 {
-    const MIRInstruction *branch_inst;
     const char *variable;
     const char *collection_type = NULL;
     char element_type[128];
@@ -270,15 +269,6 @@ transpiler_mir_emit_for_in_body_binding(CodeBuf *buf,
     char loop_name[256];
     char idx_name[256];
 
-    if (buf == NULL || routine == NULL || block == NULL || ctx == NULL)
-        return true;
-
-    branch_inst = transpiler_mir_find_incoming_loop_branch(routine, block);
-    bool is_body_entry = branch_inst != NULL;
-    if (branch_inst == NULL)
-        branch_inst = transpiler_mir_find_backedge_loop_branch(routine, block);
-    if (branch_inst == NULL)
-        return true;
     variable = branch_inst->arg0;
     if (variable == NULL)
         return true;
@@ -326,14 +316,6 @@ transpiler_mir_emit_for_in_body_binding(CodeBuf *buf,
     if (!transpiler_mir_set_loop_binding_name(ctx, ssa_map, variable,
                                               loop_name)) {
         return false;
-    }
-    if (ctx->match_binding_alias_map != NULL) {
-        const char *stable_alias = transpiler_scratch_strdup(ctx, loop_name);
-        if (stable_alias != NULL) {
-            (void)transpiler_ssa_name_map_set(
-                (TranspilerSSANameMap *)ctx->match_binding_alias_map,
-                variable, stable_alias);
-        }
     }
     register_typed_var(ctx, variable, inner_type);
     register_typed_var(ctx, loop_name, inner_type);

@@ -1,0 +1,5 @@
+# Native loop binding across nested regions (2026-12-29)
+
+Base: `c3277b09a7a08da0f145b68db892e2041475a910`. Reviewed source patch: 34,582 bytes SHA256 `c28f076e5c3f3f782bb858f48ff6776ba19248d1636646111b896b14fb28ebaf`, exact staged source tree `f8f0e397ef027d7efd31e2d340e81ae66e243300` on that base (17 files, +174/-324). Author: independent implementation worker; review: separate source and execution reviewer coordinated by Dot. Shared MIR enclosing-loop bindings replace duplicated native backend handling; element load remains at the initial body block. No language semantics or SoT closure claimed.
+
+Actual independent cloud native build rc 0, 44.317 s, compiler SHA256 `1e8b312445d0fab1a8587a16455d3ea7016a03787888100fd9dcbc794199e038`. Existing compare_backends gate 16/16 exact; backend include/header/inventory static gates passed. Separate reviewer ran four ordinary cases on native C and LLVM; both passed. Full hosted CI, self-host bootstrap and LSan are not established by this receipt.

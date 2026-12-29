@@ -57,6 +57,7 @@ bool
 transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
                                      const MIRRoutine *mir_routine,
                                      const MIRBasicBlock *block,
+                                     MIRLoopBindings *loops,
                                      TranspilerCtx *ctx,
                                      TranspilerSSANameMap *out_ssa_map,
                                      char *reason,
@@ -92,14 +93,16 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
     if (ctx->region_scope_active && block->id != mir_routine->entry_block)
         codebuf_write(buf, "    pgy_region_reset(&__pgy_region_%u);\n",
                       (unsigned)ctx->region_scope_id);
-    if (!transpiler_mir_emit_for_in_body_binding(buf, mir_routine, block, ctx,
-                                                 ssa_map_out)) {
-        if (reason != NULL && reason_cap > 0) {
+    size_t depth = mir_loop_bindings_collect(loops, block->id);
+    while (depth) {
+        size_t entry = loops[--depth].work;
+        if (!transpiler_mir_emit_loop_body_binding(buf, loops[entry].branch,
+                entry == block->id, ctx, ssa_map_out)) {
             transpiler_mir_reasonf(reason, reason_cap,
-                     "MIR block %llu emission failed: unsupported for-in body binding",
-                     (unsigned long long) block->id);
+                "MIR block %llu emission failed: unsupported loop body binding",
+                (unsigned long long)block->id);
+            return false;
         }
-        return false;
     }
     if (!transpiler_mir_seed_block_phi_names(block, ssa_map_out))
         return false;

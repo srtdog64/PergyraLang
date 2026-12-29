@@ -529,10 +529,11 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
     if (region_scope_id != 0)
         transpiler_region_scope_begin(ctx, region_scope_id);
 
-    for (size_t i = 0; i < mir_routine->block_count; i++) {
-        const MIRBasicBlock *block = &mir_routine->blocks[i];
-        if (!block->is_reachable || block->is_cleanup)
-            continue;
+    MIRLoopBindings *loops = mir_loop_bindings_build(mir_routine);
+    if (!loops) {
+        transpiler_set_mir_topology_invalid(ctx, "Cannot index MIR loop bindings");
+        transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
+        return;
     }
 
     TranspilerSSANameMap match_alias_map = {0};
@@ -563,7 +564,7 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
         write_indent(ctx);
         codebuf_write(ctx->out, ";\n");
         block_emitted = transpiler_emit_mir_block_statements(ctx->out, node, mir_routine,
-                                                           block, ctx, &block_ssa_map,
+                                                           block, loops, ctx, &block_ssa_map,
                                                            block_reason,
                                                            sizeof(block_reason));
         if (!block_emitted) {
@@ -574,6 +575,7 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
                 name != NULL ? name : "<function>",
                 (unsigned long long) block->id,
                 block_reason[0] != '\0' ? block_reason : "unknown reason");
+            free(loops);
             transpiler_defer_scope_pop(ctx);
             transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
             return;
@@ -599,6 +601,7 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
                 &terminator_emitted, block_reason, sizeof(block_reason))) {
             ctx->active_ssa_map = saved_terminator_ssa_map;
             transpiler_ssa_map_clear(&block_ssa_map);
+            free(loops);
             transpiler_defer_scope_pop(ctx);
             transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
             return;
@@ -609,6 +612,7 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
                     block_reason, sizeof(block_reason))) {
                 ctx->active_ssa_map = saved_terminator_ssa_map;
                 transpiler_ssa_map_clear(&block_ssa_map);
+                free(loops);
                 transpiler_defer_scope_pop(ctx);
                 transpiler_restore_mir_emit_state_from_snapshot_local(ctx, &saved_emit_state);
                 return;
@@ -616,6 +620,8 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
         }
         ctx->active_ssa_map = saved_terminator_ssa_map;
     }
+
+    free(loops);
 
     /* Emit cleanup blocks if present (for intent compensation) */
     if (mir_routine->has_cleanup_block

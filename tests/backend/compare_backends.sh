@@ -800,6 +800,7 @@ main() {
         "tests/cases/backend_compare/if_short_circuit_pure"
         "tests/cases/backend_compare/for_range_explicit"
         "tests/cases/backend_compare/for_same_binding_sequence"
+        "tests/cases/backend_compare/for_reused_region"
         "tests/cases/backend_compare/for_nested_same_binding_shadow"
         "tests/cases/backend_compare/option_param_pass"
         "tests/cases/backend_compare/subject_class_pair"

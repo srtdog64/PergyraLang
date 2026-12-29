@@ -459,6 +459,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     LLVMValueRef saved_region_owner_function = NULL;
     uint32_t saved_region_scope_id = 0;
     bool saved_region_scope_active = false;
+    MIRLoopBindings *loops = NULL;
     bool scope_pushed = false;
     bool defer_scope_pushed = false;
 
@@ -521,6 +522,11 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             ctx, llvm_find_host_decl_in_active_inventory(ctx, owner_name));
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
+    loops = mir_loop_bindings_build(routine);
+    if (!loops) {
+        llvm_set_mir_topology_invalid(ctx, "Cannot index MIR loop bindings");
+        goto restore_state;
+    }
     if (!llvm_init_local_release_storage(ctx, routine, fn)) goto restore_state;
     llvm_mir_region_scope_begin(ctx, routine);
     if (ctx->has_error)
@@ -572,7 +578,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     }
 
     if (routine->entry_block < routine->block_count) {
-        llvm_emit_mir_block_with_exprs(&routine->blocks[routine->entry_block], routine, ctx,
+        llvm_emit_mir_block_with_exprs(&routine->blocks[routine->entry_block], routine, loops, ctx,
                                        llvm_block_heads, llvm_block_tails,
                                        vars, var_count, owner_cls, owner_sync,
                                        owner_name);
@@ -583,7 +589,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
             continue;
         const MIRBasicBlock *mir_block = &routine->blocks[i];
         if (mir_block->is_reachable && !mir_block->is_cleanup) {
-            llvm_emit_mir_block_with_exprs(mir_block, routine, ctx,
+            llvm_emit_mir_block_with_exprs(mir_block, routine, loops, ctx,
                                            llvm_block_heads, llvm_block_tails,
                                            vars, var_count, owner_cls,
                                            owner_sync, owner_name);
@@ -628,7 +634,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
         for (size_t i = 0; i < routine->block_count; i++) {
             const MIRBasicBlock *mir_block = &routine->blocks[i];
             if (mir_block->is_cleanup && mir_block->is_reachable) {
-                llvm_emit_mir_block_with_exprs(mir_block, routine, ctx,
+                llvm_emit_mir_block_with_exprs(mir_block, routine, loops, ctx,
                                                llvm_block_heads,
                                                llvm_block_tails,
                                                vars, var_count, owner_cls,
@@ -639,6 +645,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     llvm_mir_debug_stage("emit_func_from_mir:cleanup_emitted", routine);
 
 restore_state:
+    free(loops);
     llvm_mir_region_scope_end(ctx);
     ctx->region_alloca = saved_region_alloca;
     ctx->region_owner_function = saved_region_owner_function;

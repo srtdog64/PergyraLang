@@ -1,0 +1,21 @@
+func Main() -> Void {
+    for x in 0..3 { if x > 0 { Log(x); } }
+    for x in 5..7 { Log(x); }
+
+    let items: Array<Int> = [7, 8];
+    for v in items {
+        for i in 1..3 {
+            if i > 1 { Log(v + i); }
+        }
+        Log(v);
+    }
+    for v in items { Log(v); }
+    for i in 20..21 { Log(i); }
+
+    for n in items { if n > 7 { Log(n); } }
+    for n in 11..14 {
+        if n == 11 { continue; }
+        if n == 13 { break; }
+        Log(n);
+    }
+}

@@ -6,6 +6,7 @@
 void
 llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                                const MIRRoutine *routine,
+                               MIRLoopBindings *loops,
                                LLVMGenCtx *ctx,
                                LLVMBasicBlockRef *llvm_block_heads,
                                LLVMBasicBlockRef *llvm_block_tails,
@@ -53,10 +54,16 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         if (ctx->has_error)
             return;
     }
-    if (!llvm_mir_emit_for_loop_body_binding(routine, mir_block, ctx))
-        return;
-    if (!llvm_mir_emit_for_in_body_binding(routine, mir_block, ctx))
-        return;
+    size_t depth = mir_loop_bindings_collect(loops, mir_block->id);
+    while (depth) {
+        size_t entry = loops[--depth].work;
+        const MIRInstruction *branch = loops[entry].branch;
+        bool ok = branch->branch_shape == MIR_BRANCH_FOR_IN
+            ? llvm_mir_emit_for_in_body_binding(branch, entry == mir_block->id, ctx)
+            : llvm_mir_emit_for_loop_body_binding(branch, ctx);
+        if (!ok || ctx->has_error)
+            return;
+    }
     if (!llvm_mir_remap_active_match_bindings(routine, mir_block, ctx))
         return;
     if (!llvm_mir_emit_match_case_body_binding(routine, mir_block, ctx))
