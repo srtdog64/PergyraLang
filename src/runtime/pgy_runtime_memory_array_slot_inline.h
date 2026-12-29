@@ -252,21 +252,28 @@ pgy_array_new_##SuffixName(size_t capacity) \
     return pgy_array_new_in_##SuffixName(NULL, capacity); \
 } \
 \
+/* Both callers validate their descriptor. The constructor checks size \
+ * overflow and provides exactly count slots. Keep each typed copy in order. */ \
+static inline PgyArray_##SuffixName \
+pgy_array_copy_exact_##SuffixName(CType *source, size_t count) \
+{ \
+    PgyArray_##SuffixName out = pgy_array_new_##SuffixName(count); \
+    for (size_t i = 0; i < count; i++) \
+        out.data[i] = PGY_ARRAY_COPY_VALUE_##SuffixName(source[i]); \
+    out.length = count; \
+    return out; \
+} \
+\
 static inline PgyArray_##SuffixName \
 pgy_array_clone_##SuffixName(PgyArray_##SuffixName *arr) \
 { \
-    PgyArray_##SuffixName out; \
     if (arr == NULL) \
         PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \
                           "array clone on null array"); \
     if (arr->length > arr->capacity || (arr->capacity > 0 && arr->data == NULL)) \
         PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \
                           "array clone on invalid array descriptor"); \
-    out = pgy_array_new_##SuffixName(arr->length); \
-    for (size_t i = 0; i < arr->length; i++) \
-        pgy_array_push_##SuffixName(&out, \
-            PGY_ARRAY_COPY_VALUE_##SuffixName(arr->data[i])); \
-    return out; \
+    return pgy_array_copy_exact_##SuffixName(arr->data, arr->length); \
 } \
 \
 static inline void \
@@ -412,18 +419,13 @@ pgy_array_slice_##SuffixName(PgyArray_##SuffixName *arr, size_t start, size_t le
 static inline PgyArray_##SuffixName \
 pgy_slice_copy_##SuffixName(PgySlice_##SuffixName *slice) \
 { \
-    PgyArray_##SuffixName out; \
     if (slice == NULL) \
         PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \
                           "slice copy on null slice"); \
     if (slice->length > 0 && slice->data == NULL) \
         PGY_RUNTIME_PANIC(PGY_RUNTIME_PANIC_CLASS_INTERNAL_INVARIANT, \
                           "slice copy on slice without backing storage"); \
-    out = pgy_array_new_##SuffixName(slice->length); \
-    for (size_t i = 0; i < slice->length; i++) \
-        pgy_array_push_##SuffixName(&out, \
-            PGY_ARRAY_COPY_VALUE_##SuffixName(slice->data[i])); \
-    return out; \
+    return pgy_array_copy_exact_##SuffixName(slice->data, slice->length); \
 }
 
 #define PGY_ARRAY_DEFINE(SuffixName, CType) \
