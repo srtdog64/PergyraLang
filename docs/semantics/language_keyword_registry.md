@@ -6,10 +6,10 @@ C-only table, generated JSON, editor configuration, or documentation mirror.
 
 ## Registry membership inventory
 
-The registry contains 147 bytewise-sorted, unique spellings:
+The registry contains 148 bytewise-sorted, unique spellings:
 
 - 71 `RESERVED` rows with dedicated native token identities;
-- 73 `CONTEXTUAL` rows that remain `TOKEN_IDENTIFIER` at the lexer boundary;
+- 74 `CONTEXTUAL` rows that remain `TOKEN_IDENTIFIER` at the lexer boundary;
 - 3 `SOFT` rows (`current`, `full`, and `none`) used as closed values inside an
   already-selected grammar production.
 
@@ -58,7 +58,7 @@ primary categories does not itself establish a new closure or driver claim.
   reserved-compatibility owners, each below its responsibility-specific hard
   cap. They
   expose collision-free `LanguageWordId.Word*`
-  identities and metadata for all 147 rows; only the 71 reserved rows affect
+  identities and metadata for all 148 rows. Only the 71 reserved rows affect
   lexical classification through the legacy `LanguageKeyword*` compatibility
   view. The split is physical ownership only: every projection is regenerated
   together from the same registry SoT.
@@ -115,7 +115,7 @@ The executable gates reject:
 
 ## Verification cadence
 
-`language-keyword-registry-test-smoke` is the exhaustive 147-row inventory
+`language-keyword-registry-test-smoke` is the exhaustive 148-row inventory
 gate. It regenerates or checks every registry projection and rescans parser,
 fixture, LSP, and editor evidence, so it is intentionally not part of ordinary
 push CI or the Markdown-only contract path. Run it once for an explicit major

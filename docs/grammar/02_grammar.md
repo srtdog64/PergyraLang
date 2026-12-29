@@ -15,7 +15,7 @@
 - Language-word source of truth:
   `src/lexer/language_keyword_registry.def`. Reserved token identity and
   contextual/soft vocabulary are separate row classes in that registry.
-- Lexer-reserved keywords (70): `ability`, `as`, `async`, `await`, `bind`,
+- Lexer-reserved keywords (71): `ability`, `as`, `async`, `await`, `bind`,
   `break`, `case`, `class`, `collapse`, `compensate`, `continue`, `default`,
   `defer`, `dyn`, `effect`, `else`, `enum`, `event`, `export`, `extends`,
   `extern`, `fail`, `false`, `for`, `func`, `if`, `impl`, `import`, `in`, `include`,
@@ -23,14 +23,14 @@
   `nondeterministic`, `object`, `override`, `own`, `parallel`, `party`,
   `private`, `public`, `ref`, `reflect`, `relation`, `remote`, `return`, `role`,
   `roster`, `secure`, `select`, `shared`, `slot`, `spawn`, `struct`,
-  `subject`, `tobject`, `transaction`, `true`, `type`, `unsafe`, `use`, `vessel`, `where`,
+  `subject`, `tobject`, `transaction`, `true`, `type`, `unsafe`, `use`, `var`, `vessel`, `where`,
   `while`, `with`, `world`, `zone`.
 - `world`, `roster`, `relation`, `effect`, `zone`, `intent`, `vessel`, and
   `event` are lexer-reserved declaration tokens, not contextual words.
 - Parser-contextual words are matched as identifiers by the owning parser.
   Examples include `action`, `requires`, `within`, `causes`, `authorized`,
-  `by`, `involves`, `step`, `who`, `expect`, `success`, and `failure`.
-- The exhaustive 70 reserved + 74 contextual + 3 soft inventory (147 rows) and
+  `by`, `involves`, `step`, `who`, `mut`, `expect`, `success`, and `failure`.
+- The exhaustive 71 reserved + 74 contextual + 3 soft inventory (148 rows) and
   consumer projection contract are documented in
   `docs/semantics/language_keyword_registry.md`; this prose list is illustrative.
 - `context`는 현재 ordinary identifier다.
@@ -156,9 +156,10 @@ let n: String = p.name;            // "Account"
 
 ## 3. 선언
 
-### 3.1 변수 선언 (`let`)
+### 3.1 변수 선언 (`let`, `var`, `let mut`)
 
-바인딩은 `let`(불변)과 `var`(가변) 두 가지다 — 타입 추론은 타입 생략, 명시는 `: Type`.
+불변 바인딩은 `let`으로, 가변 바인딩은 `var` 또는 `let mut`로 선언한다.
+타입을 생략하면 초기값에서 추론하고, 명시할 때는 이름 뒤에 `: Type`을 붙인다.
 
 ```pergyra
 let x = 42;                          // 타입 추론
@@ -174,22 +175,23 @@ let values: Array<Int> = [1, 2, 3];
 |------|----------|----------|------|
 | `let x = 42;` | O | O (`let x: Int = 42;`) | 기본 선언 |
 | `var x = 42;` | O | O (`var x: Int = 42;`) | 가변 바인딩 |
+| `let mut x = 42;` | O | O (`let mut x: Int = 42;`) | `var`와 같은 가변 바인딩 |
 
 #### 왜 `let`인가
 
 - 제네릭 타입(`Array<Pair<Int, String>>`)이 선언 시작에 오면, 파서가 타입과 비교 연산(`<`)을 구분할 수 없다
 - `let` 키워드가 "여기서 선언이 시작된다"는 명확한 신호를 파서에 준다
-- 타입 추론 선언도 `let x = expr` 하나로 고정한다. 단축 선언은 같은 의미의
-  두 번째 철자를 만들기 때문에 stable surface에서 제거됐다.
+- 불변 바인딩의 타입을 추론할 때는 `let x = expr;`로 쓴다.
 
 #### 가변성
 
-Pergyra의 mutability 표면은 Swift식 `let` / `var`로 분리된다(2026-10-13).
-`let`은 불변 바인딩이고, `var`는 이후 바뀌는 가변 바인딩이다. 이 분리는 약점이
-아니라 강점이다. mutation이 필요한 저장소가 source에 드러나고, `inout`
-value-result mutation이나 Slot/Pin 권한 mutation과 섞이지 않는다. 값 모델이
-Swift와 같으므로(컬렉션은 값, 호출자에게 보이는 변경은 `inout`) 철자도 Swift를
-따른다. 매개변수에서 Rust의 `&mut`을 버리고 `inout`을 택한 것과 같은 이유다.
+`let`으로 선언한 값은 초기화 후 다시 대입하거나 변경할 수 없다. 예를 들어
+`let` 배열의 원소에 쓰거나 그 배열에 `ArrayPush`로 값을 추가할 수 없다.
+`let` 구조체의 가변 필드도 변경할 수 없으며, `let`으로 선언한 값을 `inout`
+인자로 전달할 수 없다.
+
+값을 변경하려면 `var` 또는 `let mut`로 선언한다. 두 형태의 쓰기 권한은 같다.
+읽기 전용 대여, 불변 필드, Slot/Pin의 권한 규칙은 그대로 적용된다.
 
 ```pergyra
 let x = 42;
@@ -198,16 +200,15 @@ y = y + 1;    // 가변 바인딩
 var z: Int = x + 1;
 ```
 
-`let mut`은 `var`로 바뀌었고 `mut` 단어는 없어졌다. `let mut`을 쓰면 파스 오류가 난다.
-필드는 `name: Type;`(struct의 가변 필드), `let name: Type;`(생성 후 불변),
-`var name: Type;`(가변, subject/class에서 쓰는 형태)이다.
+`mut`는 문맥에 따라 해석한다. `let mut count: Int = 0;`에서는 `mut` 뒤에
+변수 이름이 오므로 `count`가 가변이다. `let mut: Int = 1;`에서는 `mut` 자체가
+불변 변수의 이름이다.
 
-> **아직 구현되지 않은 부분 (2단계):** 로컬 `let`은 아직 불변으로 검사되지 않는다. plain local
-> reassignment compatibility가 열려 있어서 로컬 `let`을 다시 대입하거나, `let`으로 받은 구조체의 가변
-> 필드에 쓰거나, `let` 배열에 `ArrayPush`해도 통과한다. 2단계에서 다시 대입과 값 변경(필드·원소 쓰기,
-> 변경 빌트인, `inout` 전달)을 모두 거부하고, 한 번도 바뀌지 않는 `var`에는 경고한다. 그때까지도 문서와
-> 새 예제의 표준 spelling은 바뀌는 바인딩에 `var`를 쓴다. 근거와 이행 순서는
-> [`let_var_binding_mutability_2026-10-13.md`](../agent_work_directives/let_var_binding_mutability_2026-10-13.md).
+가변 필드에는 `var name: Type;` 또는 `let mut name: Type;`을 쓴다.
+`let name: Type;`은 생성 후 불변이고, `struct`의 `name: Type;`은 가변이다.
+
+[2026-11-08 확정 결정](../truth/decisions/2026-11-08_mutable_bindings_and_compound_assignment.md)과
+[구현 및 검증 기록](../truth/state/mutable_bindings.md)을 참고한다.
 
 - 일부 자원 타입은 `let` 초기화 규칙이 더 엄격하다.
   예: `QubitSlot`, `DeviceSlot`, `ReadView<T>`, `WriteView<T>`, `MoveToken<T>`
@@ -219,6 +220,7 @@ let (a, b, c) = Split("x y z", " ");
 ```
 
 - 튜플/배열 반환값을 여러 변수에 동시 바인딩할 수 있다.
+- 구조 분해로 선언한 이름은 불변이다. `var (a, b) = ...;`는 허용하지 않는다.
 
 ### 3.2 함수와 action
 
