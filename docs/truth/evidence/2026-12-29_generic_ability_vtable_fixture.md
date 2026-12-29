@@ -1,0 +1,7 @@
+# Generic ability vtable fixture uses valid MIR (2026-12-29)
+
+Exact reviewed test-only correction on published `68caea7c03ec5d6dcc39a26f9ed4232b7535df15`. Patch 9,642 bytes SHA256 `da7d016a7965f4d453d85bf2892a868650cd0206d7fbc7b85bd09d6bc8b385d0`. Only `src/tests/transpile/test_transpile_domain_part_a.cases.h`, preblob `24e642a29c358a2e679079bdf6b4dde29e3d144d`, postblob `acdc2c2f0e44f4fbaedea392608da7c0330123b6`; exact staged tree `427295299d82913891e1c75e845fbdbeb8bb8407`. No production code change.
+
+Actual hosted run 52443742246, Windows job 162233077711 and macOS job 162233077697: C-only test-transpile 1,031 passes, 2 failures, both canonical generic ability vtable predicates at old lines 203/204. Synthetic zero-block method fixture had no valid executable MIR, so new loop owner correctly refused before vtable generation. Reviewed repair uses actual checked source/MIR and preserves canonical tag checks and invalid-MIR refusal. Independent focused comparison old 13 pass/2 fail, new 19 pass/0 fail.
+
+Actual independent full Linux LLVM_ENABLED=1 test-transpile on same baseline 1,026 pass/5 fail versus repaired 1,032 pass/3 fail: common generic two failures resolved; six added generic/negative checks and 94 allocation prechecks passed. Three phi tests (lines 31/122/161) fail in both variants and remain under independent diagnosis. This is not a claim of green full test-transpile, hosted CI, or SoT closure. Official local test_inc_size_smoke rc 0, staged diffcheck0; no local heavy build.
