@@ -20,9 +20,11 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
     }
     var routine_i: Int = 0;
     while routine_i < ArrayLength(facts.routines.names) {
-        var next_id: Int = 0;
-        var priority: Int = 0;
-        while priority < 3 {
+        var next_zero: Int = 0;
+        var next_one: Int = 0;
+        var next_other: Int = 0;
+        var pass_i: Int = 0;
+        while pass_i < 2 {
             var block_i: Int = 0;
             while block_i < facts.routines.block_counts[routine_i] {
                 let block_row: Int = facts.routines.block_starts[routine_i] + block_i;
@@ -31,15 +33,25 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
                     facts.cfg.blocks.instruction_counts[block_row] {
                     let instruction_row: Int = facts.cfg.blocks.instruction_starts[block_row] +
                         instruction_i;
-                    if SelfMirInstructionIdPriority(facts.cfg.instructions.kinds[instruction_row]) == priority {
-                        ArraySet(ids, instruction_row, next_id);
-                        next_id = next_id + 1;
+                    let rank: Int = SelfMirInstructionIdPriority(facts.cfg.instructions.kinds[instruction_row]);
+                    if pass_i == 0 {
+                        if rank == 0 { next_one = next_one + 1; }
+                        if rank != 2 { next_other = next_other + 1; }
+                    } else if rank == 0 {
+                        ArraySet(ids, instruction_row, next_zero);
+                        next_zero = next_zero + 1;
+                    } else if rank == 1 {
+                        ArraySet(ids, instruction_row, next_one);
+                        next_one = next_one + 1;
+                    } else {
+                        ArraySet(ids, instruction_row, next_other);
+                        next_other = next_other + 1;
                     }
                     instruction_i = instruction_i + 1;
                 }
                 block_i = block_i + 1;
             }
-            priority = priority + 1;
+            pass_i = pass_i + 1;
         }
         routine_i = routine_i + 1;
     }
@@ -56,37 +68,16 @@ func SelfMirCanonicalInstructionIds(facts: SelfMirProgramFacts) -> SelfMirProgra
         return SelfMirProgramFactsError(facts, "mir_generic_call_occurrence_invalid",
             "generic specialization has no exact instruction-local call occurrence");
     }
-    let instructions: SelfMirInstructionRows = facts.cfg.instructions;
+    // Rebinding and occurrence validation have finished reading the original IDs.
+    var instructions: SelfMirInstructionRows = facts.cfg.instructions;
+    instructions.ids = ids;
     return SelfMirProgramFacts(facts.ok, facts.diagnostic_code, facts.diagnostic_message,
         facts.artifact_node_count, facts.declarations, facts.domain_topology,
         facts.domain_runtime_assignments,
         SelfMirGenericSpecializationWithOccurrences(facts.generic_specializations, occurrences),
         facts.parallel_captures, facts.routines,
-        SelfMirCfgRows(
-            facts.cfg.blocks,
-            SelfMirInstructionRows(
-                ids, instructions.kinds, instructions.names,
-                instructions.results, instructions.arg0s, instructions.arg1s,
-                instructions.slot_anchors, instructions.expr0s, instructions.expr1s,
-                instructions.source_types, instructions.machine_contact_kinds,
-                instructions.machine_layer_manifest_ids,
-                instructions.machine_layer_physical_grant_ids,
-                instructions.machine_layer_physical_bases,
-                instructions.machine_layer_physical_sizes,
-                instructions.machine_layer_physical_modes,
-                instructions.machine_layer_runtime_operations,
-                instructions.machine_layer_hardware_adequate,
-                instructions.machine_layer_authority_required,
-                instructions.machine_layer_live_lease_required,
-                instructions.use_starts, instructions.use_counts,
-                instructions.uses, instructions.expr0_graphs,
-                instructions.expr1_graphs, instructions.match_facts,
-                instructions.destructure_facts, instructions.abi_type_names,
-                instructions.runtime_call_abi,
-                instructions.binding_source_syntax_ids,
-                instructions.collection_mutation_target_graphs
-            ), local_refs
-        ), facts.instruction_abi_receipts, facts.collection_ownership_receipts,
+        SelfMirCfgRows(facts.cfg.blocks, instructions, local_refs),
+        facts.instruction_abi_receipts, facts.collection_ownership_receipts,
         facts.expression_graph, references.plan, facts.region_sites, facts.landed_node_origins
     );
 }
