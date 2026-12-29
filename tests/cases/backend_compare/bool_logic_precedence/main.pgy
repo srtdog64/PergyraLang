@@ -1,0 +1,14 @@
+func Check(yes: Bool, no: Bool) -> Void {
+    Log(ToString(yes || no && no));
+    Log(ToString((yes || no) && no));
+    Log(ToString(!no && no));
+    Log(ToString(!(no && no)));
+    Log(ToString(yes && yes && no));
+    Log(ToString(no || no || yes));
+    Log(ToString(10 - 3 - 2 == 5));
+    Log(ToString(10 - (3 - 2) == 5));
+}
+
+func Main() -> Void {
+    Check(true, false);
+}

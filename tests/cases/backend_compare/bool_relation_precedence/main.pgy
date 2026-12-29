@@ -1,0 +1,14 @@
+func Check(flag: Bool, a: Int, b: Int) -> Void {
+    Log(ToString(flag == a < b));
+    Log(ToString(flag == (a < b)));
+    Log(ToString(flag != a <= b));
+    Log(ToString(flag != (a <= b)));
+    Log(ToString(flag == a > b));
+    Log(ToString(flag == (a > b)));
+    Log(ToString(flag != a >= b));
+    Log(ToString(flag != (a >= b)));
+}
+
+func Main() -> Void {
+    Check(true, 1, 2);
+}
