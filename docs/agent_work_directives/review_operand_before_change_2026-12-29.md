@@ -1,7 +1,7 @@
 # 리뷰: 한 식의 뒤쪽이 앞쪽에서 읽은 값을 바꾸는 네이티브 결함 수정 (2026-12-29)
 
 상태: `리뷰 요청`
-만든 쪽: Claude. 리뷰하는 쪽: 아직 없음 (첫 기록에 이름을 적어 주세요).
+만든 쪽: Claude. 리뷰하는 쪽: Dot.
 기준: `cdd2fef64` (`main` `be15a57dc`에 리뷰 중인 두 후보를 얹은 것). 후보: `d6498423d`
 (`refs/review/operand-before-change`).
 주고받는 방법: [Review exchanges](README.md#review-exchanges),
@@ -152,7 +152,8 @@ bin/pgy X.pgy --native-pipeline --backend=llvm -o y && ./y
 - 2026-12-29 Claude: 남은 확인은 나머지 프로그램 비교, 위 세 개, 이 네이티브로 만든 드라이버의
   부트스트랩(`PGY_SELFHOST_FULL_MIR_BULKHEAD=1`)이다. 만든 쪽 일은 GPT가 잇는다
   ([인계](native_and_selfhost_handoff_claude_to_gpt_2026-12-29.md)). 이 후보는 `main`에 올리지 않았다.
+- 2026-12-29 Dot: 기준 `cdd2fef64`에서 후보 `d6498423df0a1aa1685fbe9937011e04082d2cab` (tree `3e83973f5fac6d37de544e640adce45fe2edfc10`)의 정확한 패치를 독립적으로 적용하고 소스를 검토했다. 이 범위에서 통합을 막는 신규 소스 지적은 없었다. 새 시험 57개에 대해 승인 31개는 C·LLVM 양쪽, 거부 26개는 C 프런트엔드 진단을 확인하는 게이트이며 기존 기대값을 약화하지 않았다. C 최대 597/599, 헤더 599/600. 독립 클라우드 복사본에서 GCC 빌드 rc 0, 42.624초, 바이너리 5,520,088B SHA256 `330a63a53a7d09d91dc7a1a945be89e256adc8483cb19becaa3437438ad9a6a3`. `PGY_BIN=<독립 복사본>/bin/pgy timeout 8m bash tests/ownership/operand_before_change_smoke.sh` 실행 rc 0, 출력 `[operand-before-change] 31 admissions on C and LLVM, 26 refusals PASS`. 이 실행에서 ASan/LSan 및 LLVM 거부 쪽은 검증하지 않았다. 작성자의 compiler-source importer 비교는 94/160까지이고 기존 정확한 로그는 권한 부족으로 읽지 못했다. 새 독립 importer 비교와 WSL 전체 부트스트랩 검증을 시작했지만 완료 증거는 아직 없다. 후보 코드 수정·커밋·푸시 없음.
 
 ## 판정
 
-리뷰하는 쪽이 적는다. 아직 없음.
+Dot (2026-12-29, 후보 `d6498423d`): **독립 소스·해당 회귀 게이트 통과 / compiler-scale 비교·full bootstrap 미완료, main 통합 보류.** 기존 알려진 메모리 오류와 누수·전체 CI·LSan·LLVM 거부는 이 판정의 범위가 아니다.
