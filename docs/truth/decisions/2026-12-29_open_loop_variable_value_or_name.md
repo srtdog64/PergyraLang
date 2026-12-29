@@ -35,3 +35,14 @@ moves.
 A loop over a plain name reads the length again on each pass, so an element
 pushed in the body is visited. A loop over a field takes the length once.
 On the plain name all four routes agree.
+
+## 사용자 결정 (2026-12-29 11:21 KST)
+
+사용자가 V1의 규칙으로 선택했다. 위의 OPEN 질문과 기존 혼합 동작은 아래 결정으로 대체한다.
+
+- `for`의 일반 변수와 `match`의 일반 페이로드 바인딩은 `let b = rows[i]`처럼 독립적인 불변 값이다. 원본과 관찰 가능한 암묵적 쓰기 되돌림(writeback)은 없다. 로컬의 변경 가능한 복사본을 원하면 명시적인 `var`를 쓰고, 원본을 바꾸려면 명시적 인덱스 접근 등 기존 변경 연산을 쓴다.
+- 공유가 관찰되지 않는다는 정적 증거가 있을 때에는 복사 생략 또는 빌림이 가능하다. 모든 값을 반드시 깊은 복사하라는 의미가 아니며, 명시적인 identity/handle 계약은 바꾸지 않는다.
+- 명시적인 `for inout`은 V2 후보이며 V1에서 구현하지 않는다. 반복 도중 길이가 변하는 의미는 별도 질문으로 남기며 이 결정으로 바꾸지 않는다.
+- 구현은 네이티브와 self-host, C와 LLVM에서 동일한 규칙 및 실제 메모리 안전성을 확인해야 한다. 이 문서는 구현 또는 검증 완료의 증거가 아니다.
+
+비교 참고: [C# statements and foreach](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/statements), [Rust patterns](https://doc.rust-lang.org/reference/patterns.html), [Swift classes and structures](https://docs.swift.org/latest/documentation/the-swift-programming-language/classesandstructures/).
