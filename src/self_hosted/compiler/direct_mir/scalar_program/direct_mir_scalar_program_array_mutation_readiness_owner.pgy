@@ -23,6 +23,8 @@ func DirectMirScalarProgramArrayMutationOperationTargetReady(
     if !DirectMirScalarProgramArrayMutationKind(kind) ||
         ((target_local < 0) == (target_parameter < 0)) ||
         member_count < 0 { return false; }
+    if (kind == DirectMirFloatingArraySet() || kind == DirectMirFloatingArrayPush()) &&
+        (target_local < 0 || target_parameter != -1 || member_count != 0) { return false; }
     if DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) {
         if !record_target.valid { return false; }
     } else if member_count > 0 {
@@ -96,16 +98,7 @@ func DirectMirScalarProgramArrayMutationOperationReady(
     if DirectMirScalarProgramArrayPopKind(kind) {
         return expression_row == -1 && index_row == -1;
     }
-    var expected: String = CompilerAbiLayoutStringTypeName();
-    if kind == DirectMirScalarCfgOpArrayIntPush() ||
-        kind == DirectMirScalarCfgOpLocalArrayIntSet() || kind == DirectMirScalarCfgOpLocalSliceIntSet() ||
-        kind == DirectMirScalarCfgOpArrayIntValueResultSet() {
-        expected = CompilerAbiLayoutIntTypeName();
-    }
-    if kind == DirectMirScalarCfgOpArrayBoolPush() ||
-        kind == DirectMirScalarCfgOpArrayBoolSet() {
-        expected = CompilerAbiLayoutBoolTypeName();
-    }
+    var expected: String = DirectMirArrayMutationElement(plan, operation);
     if DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) {
         expected = record_target.element_type;
     }
@@ -118,4 +111,21 @@ func DirectMirScalarProgramArrayMutationOperationReady(
     }
     return DirectMirScalarCfgProgramExpressionRowReady(
         plan, index_row, CompilerAbiLayoutIntTypeName(), routine);
+}
+
+func DirectMirArrayMutationElement(ref plan: DirectMirScalarCfgGraphPlan, operation: Int) -> String {
+    let kind: Int = plan.operation_kinds[operation];
+    if kind == DirectMirFloatingArraySet() || kind == DirectMirFloatingArrayPush() {
+        return DirectMirFloatingArrayElement(plan.local_types[plan.operation_left_locals[operation]]);
+    }
+    if kind == DirectMirScalarCfgOpArrayIntPush() ||
+        kind == DirectMirScalarCfgOpLocalArrayIntSet() || kind == DirectMirScalarCfgOpLocalSliceIntSet() ||
+        kind == DirectMirScalarCfgOpArrayIntValueResultSet() {
+        return CompilerAbiLayoutIntTypeName();
+    }
+    if kind == DirectMirScalarCfgOpArrayBoolPush() ||
+        kind == DirectMirScalarCfgOpArrayBoolSet() {
+        return CompilerAbiLayoutBoolTypeName();
+    }
+    return CompilerAbiLayoutStringTypeName();
 }

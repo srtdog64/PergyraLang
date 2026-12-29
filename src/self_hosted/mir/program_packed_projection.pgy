@@ -341,12 +341,16 @@ func SelfMirPackedStorage(
             while local_i < rows.local_counts[routine_index] {
                 if local_i > 0 { TextBuilderAppend(output, ";"); if view.indexed { offset = offset + 1; } }
                 let local_row: Int = rows.local_starts[routine_index] + local_i;
-                let chunk92: String = MirPackedRecord([
+                var local_fields: Array<String> = [
                     MirPackedStringField("!Am\t=", rows.local_names[local_row]),
                     MirPackedStringField("!C{\t=", rows.local_types[local_row]),
                     MirPackedFieldValue("!?X\t=", MirPackedNumber(
-                        rows.local_binding_syntax_ids[local_row]))
-                ]); TextBuilderAppend(output, chunk92); if view.indexed { offset = offset + StringLength(chunk92); }
+                        rows.local_binding_syntax_ids[local_row]))];
+                if rows.local_binding_indices[local_row] >= 0 {
+                    ArrayPush(local_fields, MirPackedFieldValue("!@D\t=", MirPackedNumber(rows.local_binding_syntax_ids[local_row])));
+                    ArrayPush(local_fields, MirPackedFieldValue("!?T\t=", MirPackedNumber(rows.local_binding_indices[local_row])));
+                }
+                let chunk92: String = MirPackedRecord(local_fields); TextBuilderAppend(output, chunk92); if view.indexed { offset = offset + StringLength(chunk92); }
                 local_i = local_i + 1;
             }
             TextBuilderAppend(output, ">)"); if view.indexed { offset = offset + 2; }

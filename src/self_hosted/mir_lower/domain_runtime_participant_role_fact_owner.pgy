@@ -4,6 +4,7 @@
 // inventory.  Effect/relation cardinality and owner/name/id drift fail closed.
 
 import "json_fact_read.pgy";
+import "../semantic/domain_participant_binding_owner.pgy";
 import "domain_topology_fact_owner.pgy";
 import "program_declaration_index_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
@@ -97,6 +98,29 @@ func MirDomainParticipantOwnerIdentityReady(
     return true;
 }
 
+// The field index preserves declaration order, independently of role order.
+// A matching type alone cannot disambiguate two participants of the same type.
+func MirDomainParticipantBindingReady(
+    ref rows: JsonArrayObjectFactTable, ref declarations: MirProgramDeclarationIndex,
+    owner: Int, field: Int, owner_id: String, role: String
+) -> Bool {
+    let source: Option<Int> = MirProgramDeclarationSourceSyntaxIdAt(
+        rows.json, rows.json_extent, declarations, owner);
+    if !IsSome(source) || ToString(UnwrapOption(source)) != owner_id { return false; }
+    var start: Int = field;
+    var end: Int = field + 1;
+    while start > 0 && declarations.field_identities.field_owner_indices[start - 1] == owner {
+        start = start - 1;
+    }
+    while end < ArrayLength(declarations.field_identities.field_owner_indices) &&
+        declarations.field_identities.field_owner_indices[end] == owner {
+        end = end + 1;
+    }
+    return SemanticDomainParticipantBindingMatches(
+        declarations.field_identities.declaration_nominal_kinds[owner],
+        declarations.field_identities.field_kinds, start, end - start, field, role);
+}
+
 func MirDomainParticipantRoleFactsFromTable(
     ref rows: JsonArrayObjectFactTable,
     ref declarations: MirProgramDeclarationIndex, ref topology: MirDomainTopologyFacts
@@ -155,6 +179,8 @@ func MirDomainParticipantRoleFactsFromTable(
         if field_index < 0 { return EmptyMirDomainParticipantRoleFacts(false); }
         let owner_index: Int = declarations.field_identities.field_owner_indices[field_index];
         if owner_index < 0 || owner_index >= ArrayLength(bearers) ||
+            !MirDomainParticipantBindingReady(rows, declarations, owner_index, field_index,
+                owner_ids[row_index], roles[row_index]) ||
             declarations.field_identities.field_kinds[field_index] !=
                 NominalFieldKindSubjectSlot() ||
             declarations.field_identities.field_type_names[field_index] !=

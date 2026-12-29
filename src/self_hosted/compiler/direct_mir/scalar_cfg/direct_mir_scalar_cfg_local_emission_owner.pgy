@@ -57,6 +57,8 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else if plan.local_types[row] == CompilerAbiLayoutDoubleTypeName() { TextBuilderAppend(output, CompilerAbiLayoutDoubleCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayStringCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayIntCValueType());
+        } else if DirectMirFloatingArray(plan.local_types[row]) {
+            TextBuilderAppend(output, "PgyArray_" + DirectMirFloatingArrayElement(plan.local_types[row]));
         } else if plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() { TextBuilderAppend(output, CompilerAbiLayoutArrayBoolCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() && local_modes[row] == DirectMirOwnedMapKeysLongLocalRecipe() { TextBuilderAppend(output, CompilerAbiLayoutArrayLongCValueType());
         } else if plan.local_types[row] == CompilerAbiLayoutSliceIntTypeName() { TextBuilderAppend(output, SliceRuntimeCTypeName("Int"));
@@ -82,7 +84,7 @@ func DirectMirScalarCfgCLocalDeclarationsInRange(
         } else { Die("direct MIR C local has no admitted type representation"); }
         TextBuilderAppend(output, " pgy_local_${row}");
         let zero_aggregate: Bool =
-            slot_storage != "" || hashmap.ok || element_collection != "" || runtime_value.valid ||
+            DirectMirFloatingArray(plan.local_types[row]) || slot_storage != "" || hashmap.ok || element_collection != "" || runtime_value.valid ||
             plan.local_types[row] == CompilerAbiLayoutArrayStringTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayIntTypeName() ||
             plan.local_types[row] == CompilerAbiLayoutArrayBoolTypeName() ||

@@ -374,9 +374,9 @@ lower_air_from_source(const char *source)
     char *error = NULL;
 
     if (!parser_has_error(parser) && sem != NULL && sem->success) {
-        dir = dir_lower(sem->annotated_ast, &error);
-        hir = hir_lower(sem->annotated_ast, &error);
-        rir = rir_lower(sem->annotated_ast, &error);
+        hir = hir_lower_with_semantic_facts(sem, NULL, &error);
+        if (hir) dir = dir_lower_with_hir_facts(sem->annotated_ast, hir, &error);
+        if (dir) rir = rir_lower_with_hir_facts(sem->annotated_ast, hir, &error);
         if (hir != NULL && rir != NULL)
             (void)rir_enrich_with_hir_flow(rir, hir, &error);
         if (dir != NULL && hir != NULL && rir != NULL)
@@ -433,10 +433,13 @@ test_air_deferred_readfile_requires_original_rir_io(void)
 #include "tests/air/test_air_mir_terminator_part_h.cases.h"
 #include "tests/air/test_air_mir_terminator_part_h_2.cases.h"
 
+#include "tests/air/test_air_intent_read_identity.cases.h"
+
 int
 main(void)
 {
     printf("=== AIR Test ===\n");
+    test_air_checked_zone_read_identity();
 
     TEST("spawn lane lookup requires current unique runnable site");
     EXPECT(test_spawn_lane_plan_lookup_requires_exact_legal_site());

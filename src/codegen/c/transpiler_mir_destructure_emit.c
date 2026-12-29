@@ -191,7 +191,10 @@ transpiler_emit_mir_let_destructure_stmt(CodeBuf *buf,
         return true;
     }
 
-    if (init != NULL && init->type == AST_IDENTIFIER)
+    const bool stored = init && inst->stored_array_site == init;
+    if (stored)
+        init_type_name = inst->abi_type_name;
+    else if (init != NULL && init->type == AST_IDENTIFIER)
         init_type_name = mir_source_local_identifier_type_name(
             transpiler_active_mir_identity(ctx), ctx->active_mir_routine, init);
     else if (init != NULL && init->type == AST_TUPLE_LITERAL)
@@ -284,6 +287,18 @@ transpiler_emit_mir_let_destructure_stmt(CodeBuf *buf,
 
             if (bname == NULL)
                 continue;
+            if (stored) {
+                const char *result = inst->destructure_result_names[dn];
+                ssa_lhs = transpiler_render_ssa_name(ctx, result);
+                if (!ssa_lhs) return false;
+                write_indent_to(buf, ctx->indent);
+                codebuf_write(buf, "%s = pgy_array_get_%s(&_pgy_destr_%d, %zu);\n",
+                              ssa_lhs, elem_inner, tmp_id, dn);
+                free(ssa_lhs);
+                register_typed_var(ctx, bname, elem_inner);
+                if (!transpiler_ssa_name_map_set(ssa_map_out, bname, result)) return false;
+                continue;
+            }
             if (!transpiler_mir_destructure_ssa_local(
                     ssa_versioned_tmp, sizeof(ssa_versioned_tmp), bname)) {
                 transpiler_set_mir_topology_invalid(

@@ -20,6 +20,9 @@ typedef struct PgyDestructureTypeFact
     size_t   binding_count;
     char    *binding_type_name;
     uint32_t binding_syntax_id; /* declaration selected by this position */
+    /* Nonzero only for a checked fresh Array<String> result. Index and ID
+     * remain per-binding. The initializer is shared by the whole group. */
+    uint32_t owned_string_array_call_id;
 } PgyDestructureTypeFact;
 
 bool semantic_destructure_type_fact_record(

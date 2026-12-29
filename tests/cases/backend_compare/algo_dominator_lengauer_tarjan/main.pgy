@@ -1,0 +1,151 @@
+// Boss-tier (compiler core): Lengauer-Tarjan Dominator Tree (O(E log V))
+// Computes DFS order, semi-dominators (sdom), path-compressed eval/link, and immediate dominators (idom).
+
+func AddCfgEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int
+) -> Void {
+    let idx: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, idx);
+}
+
+func LtDfs(
+    u: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref next: Array<Int>,
+    inout dfn: Array<Int>,
+    inout rev_dfn: Array<Int>,
+    inout dfs_parent: Array<Int>,
+    inout timer: Int
+) -> Void {
+    timer = timer + 1;
+    ArraySet(dfn, u, timer);
+    ArraySet(rev_dfn, timer, u);
+    var e: Int = head[u];
+    while e != -1 {
+        let v: Int = to[e];
+        if dfn[v] == 0 {
+            ArraySet(dfs_parent, v, u);
+            LtDfs(v, head, to, next, dfn, rev_dfn, dfs_parent, timer);
+        }
+        e = next[e];
+    }
+}
+
+func LtFind(
+    u: Int,
+    ref dfn: Array<Int>,
+    ref sdom: Array<Int>,
+    inout dsu: Array<Int>,
+    inout best: Array<Int>
+) -> Int {
+    if dsu[u] == u { return u; }
+    let root: Int = LtFind(dsu[u], dfn, sdom, dsu, best);
+    if dfn[sdom[best[dsu[u]]]] < dfn[sdom[best[u]]] {
+        ArraySet(best, u, best[dsu[u]]);
+    }
+    ArraySet(dsu, u, root);
+    return root;
+}
+
+func Main() -> Void {
+    // Classic compiler CFG with loop + diamond + exit (7 blocks: 0..6, entry = 0):
+    // 0 -> 1
+    // 1 -> 2, 1 -> 3
+    // 2 -> 4
+    // 3 -> 4
+    // 4 -> 5, 4 -> 1 (back-edge)
+    // 5 -> 6
+    // 1 -> 6 (early exit)
+    // Expected idom: idom[1]=0, idom[2]=1, idom[3]=1, idom[4]=1, idom[5]=4, idom[6]=1
+    let n: Int = 7;
+    var head: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var next: Array<Int> = [];
+
+    var pred_head: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
+    var pred_to: Array<Int> = [];
+    var pred_next: Array<Int> = [];
+
+    let eu: Array<Int> = [0, 1, 1, 2, 3, 4, 4, 5, 1];
+    let ev: Array<Int> = [1, 2, 3, 4, 4, 5, 1, 6, 6];
+    var i: Int = 0;
+    while i < ArrayLength(eu) {
+        AddCfgEdge(head, to, next, eu[i], ev[i]);
+        AddCfgEdge(pred_head, pred_to, pred_next, ev[i], eu[i]);
+        i = i + 1;
+    }
+
+    var dfn: Array<Int> = [0, 0, 0, 0, 0, 0, 0];
+    var rev_dfn: Array<Int> = [0, 0, 0, 0, 0, 0, 0, 0];
+    var dfs_parent: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
+    var timer: Int = 0;
+    LtDfs(0, head, to, next, dfn, rev_dfn, dfs_parent, timer);
+
+    var sdom: Array<Int> = [0, 1, 2, 3, 4, 5, 6];
+    var idom: Array<Int> = [0, 0, 0, 0, 0, 0, 0];
+    var dsu: Array<Int> = [0, 1, 2, 3, 4, 5, 6];
+    var best: Array<Int> = [0, 1, 2, 3, 4, 5, 6];
+
+    // Bucket linked list per node
+    var buck_head: Array<Int> = [-1, -1, -1, -1, -1, -1, -1];
+    var buck_to: Array<Int> = [];
+    var buck_next: Array<Int> = [];
+
+    var t: Int = timer;
+    while t >= 2 {
+        let w: Int = rev_dfn[t];
+        var pe: Int = pred_head[w];
+        while pe != -1 {
+            let v: Int = pred_to[pe];
+            if dfn[v] != 0 {
+                let r_unused: Int = LtFind(v, dfn, sdom, dsu, best);
+                let cand: Int = sdom[best[v]];
+                if dfn[cand] < dfn[sdom[w]] {
+                    ArraySet(sdom, w, cand);
+                }
+            }
+            pe = pred_next[pe];
+        }
+        AddCfgEdge(buck_head, buck_to, buck_next, sdom[w], w);
+        let par: Int = dfs_parent[w];
+        ArraySet(dsu, w, par);
+
+        var be: Int = buck_head[par];
+        while be != -1 {
+            let u: Int = buck_to[be];
+            let r2: Int = LtFind(u, dfn, sdom, dsu, best);
+            let bnode: Int = best[u];
+            if sdom[bnode] == sdom[u] {
+                ArraySet(idom, u, par);
+            } else {
+                ArraySet(idom, u, bnode);
+            }
+            be = buck_next[be];
+        }
+        ArraySet(buck_head, par, -1);
+        t = t - 1;
+    }
+
+    t = 2;
+    while t <= timer {
+        let w: Int = rev_dfn[t];
+        if idom[w] != sdom[w] {
+            ArraySet(idom, w, idom[idom[w]]);
+        }
+        t = t + 1;
+    }
+
+    // Print idom[1..6] -> expected: 0 1 1 1 4 1
+    i = 1;
+    while i < n {
+        Log(idom[i]);
+        i = i + 1;
+    }
+}

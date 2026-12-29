@@ -1,0 +1,42 @@
+// A self-host syntax id names the declaration. The lexical key also
+// includes its function and checked binding index. Never select by spelling.
+func SelfMirDestructurePositionSource(
+    ref ids: Array<Int>, ref positions: Array<Int>,
+    ref names: Array<String>, ref types: Array<String>,
+    start: Int, count: Int, owner: Int, position: Int,
+    name: String, type_name: String
+) -> Int {
+    if owner <= 0 || position < 0 || name == "" || type_name == "" ||
+        type_name == "Unknown" || type_name == "<unknown>" ||
+        start < 0 || count < 1 || count > ArrayLength(ids) - start ||
+        ArrayLength(ids) != ArrayLength(positions) ||
+        ArrayLength(ids) != ArrayLength(names) || ArrayLength(ids) != ArrayLength(types) {
+        return -1;
+    }
+    var found: Int = -1;
+    var row: Int = start;
+    while row < start + count {
+        if ids[row] == owner && positions[row] == position {
+            if found >= 0 || names[row] != name || types[row] != type_name { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func SelfMirDestructurePositionContractReady() -> Bool {
+    let ids: Array<Int> = [20, 20, 30];
+    let positions: Array<Int> = [1, 0, 0];
+    let repeated: Array<Int> = [0, 0, 0];
+    let absent: Array<Int> = [1, -1, 0];
+    let names: Array<String> = ["b", "a", "a"];
+    let types: Array<String> = ["Int", "Int", "Int"];
+    return SelfMirDestructurePositionSource(ids, positions, names, types, 0, 2, 20, 0, "a", "Int") == 1 &&
+        SelfMirDestructurePositionSource(ids, positions, names, types, 0, 2, 20, 1, "b", "Int") == 0 &&
+        SelfMirDestructurePositionSource(ids, positions, names, types, 0, 2, 20, 0, "b", "Int") < 0 &&
+        SelfMirDestructurePositionSource(ids, positions, names, types, 0, 2, 20, 1, "a", "Int") < 0 &&
+        SelfMirDestructurePositionSource(ids, absent, names, types, 0, 2, 20, 0, "a", "Int") < 0 &&
+        SelfMirDestructurePositionSource(ids, repeated, names, types, 0, 2, 20, 0, "b", "Int") < 0 &&
+        SelfMirDestructurePositionSource(ids, positions, names, types, 0, 2, 30, 0, "a", "Int") < 0;
+}

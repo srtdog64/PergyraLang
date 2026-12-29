@@ -47,7 +47,7 @@ func DirectMirScalarCfgLlvmLocalDeclarationsInRange(
         if slot_storage != "" {
             llvm_type = slot_storage;
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";
-        } else if hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() ||
+        } else if DirectMirFloatingArray(plan.local_types[row]) || hashmap.ok || plan.local_types[row] == CompilerAbiLayoutArrayLongTypeName() ||
                 DirectMirScalarProgramElementCollectionTypeReady(plan.local_types[row]) {
             llvm_type = DirectMirScalarProgramLlvmType(plan.local_types[row]);
             output = output + " = alloca " + llvm_type + ", align 8\n  store " + llvm_type + " zeroinitializer, ptr %pgy.local.";

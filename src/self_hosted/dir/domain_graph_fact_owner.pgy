@@ -4,6 +4,7 @@
 
 import "../hir/ast_text_arena_projection_owner.pgy";
 import "../mir/declaration_fact_owner.pgy";
+import "../semantic/domain_participant_fact_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 import "../semantic/ast_expression/ast_expression_surface_fact_owner.pgy";
 import "../semantic/ast_expression/ast_expression_function_table_fact_owner.pgy";
@@ -218,7 +219,7 @@ func SelfDirDomainGraphFactsFromArtifact(
     ref constructors: SemanticAstNominalConstructorFacts,
     function_tables: SemanticAstExpressionFunctionTableFacts,
     ref authorities: SemanticAstZoneAuthorityFacts,
-    ref roles: SemanticAstRoleFacts
+    ref roles: SemanticAstRoleFacts, ref participants: SemanticDomainParticipants
 ) -> SelfDirDomainGraphFacts {
     let modes: SelfDirIntentModeFacts =
         SelfDirIntentModeFactsFromArtifact(artifact, intent_signatures);
@@ -258,13 +259,15 @@ func SelfDirDomainGraphFactsFromArtifact(
             false, true, "", 0, 0, 0, "", 0,
             SelfDirDomainTopologyRowsEmpty(), SelfDirZoneStateRowsEmpty(), intents);
     }
-    if !AstTreeArtifactReady(artifact) || artifact.count <= 0 ||
-        !TypedAstArenaNodeKindIs(
-            artifact.arena, 0, TypedAstKindProgramTag()
-        ) {
+    let program_id: Int = SemanticDomainProgramSyntaxId(artifact);
+    if program_id <= 0 {
         return SelfDirDomainGraphFactsError(
             "self-host DIR graph requires a typed Program root"
         );
+    }
+
+    if !SemanticDomainParticipantsMatch(constructors, artifact, participants) {
+        return SelfDirDomainGraphFactsError("DIR participant identity does not match checked constructors");
     }
 
     // Host-ABI prototype groups own no domain topology: an extern decl row
@@ -432,6 +435,9 @@ func SelfDirDomainGraphFactsFromArtifact(
     if !SelfDirDomainTopologyRowsReady(topology) {
         return SelfDirDomainGraphFactsError(topology.diagnostic_message);
     }
+    if !SelfDirZoneParticipantEventsMatch(topology, participants) {
+        return SelfDirDomainGraphFactsError("DIR zone bindings differ from checked participant events");
+    }
     let zone_states: SelfDirZoneStateRows =
         SelfDirZoneStateRowsFromArtifact(artifact, rows);
     if !SelfDirZoneStateRowsReady(zone_states) {
@@ -455,7 +461,7 @@ func SelfDirDomainGraphFactsFromArtifact(
     edge_count = edge_count + UnwrapOption(authority_edges) +
         intents.edge_count + ArrayLength(zone_states.names);
     return SelfDirDomainGraphFacts(
-        true, true, "", 1, node_count, edge_count,
+        true, true, "", program_id, node_count, edge_count,
         SelfDirDomainGraphAnchor(node_count, edge_count),
         ArrayLength(topology.kinds), topology, zone_states, intents
     );
@@ -484,4 +490,35 @@ func SelfDirDomainGraphFactsReady(facts: SelfDirDomainGraphFacts) -> Bool {
         SelfDirIntentFactsShapeReady(facts.intents) &&
         facts.intents.edge_count >= 0 &&
         facts.edge_count >= facts.intents.edge_count;
+}
+
+func SelfDirZoneParticipantEventsMatch(
+    ref rows: SelfDirDomainTopologyRows, ref participants: SemanticDomainParticipants
+) -> Bool {
+    if participants.scope == 0 { return ArrayLength(participants.events) == 0; }
+    var expected: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(rows.kinds) {
+        let link: Bool = rows.kinds[i] == "link-relation";
+        if link || rows.kinds[i] == "apply-effect" {
+            if expected >= ArrayLength(participants.events) ||
+                rows.source_syntax_ids[i] != participants.events[expected].node_id ||
+                rows.kinds[i] != participants.events[expected].kind ||
+                rows.owner_source_syntax_ids[i] != participants.events[expected].zone_id ||
+                rows.layer_slot_source_syntax_ids[i] != participants.events[expected].layer_field_id {
+                return false;
+            }
+            if link {
+                if rows.left_slot_source_syntax_ids[i] != participants.events[expected].first_field_id ||
+                    rows.right_slot_source_syntax_ids[i] != participants.events[expected].second_field_id {
+                    return false;
+                }
+            } else if rows.target_slot_source_syntax_ids[i] != participants.events[expected].first_field_id {
+                return false;
+            }
+            expected = expected + 1;
+        }
+        i = i + 1;
+    }
+    return expected > 0 && expected == ArrayLength(participants.events);
 }

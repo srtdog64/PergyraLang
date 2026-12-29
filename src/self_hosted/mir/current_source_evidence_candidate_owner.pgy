@@ -3,17 +3,21 @@
 import "current_projection_boundary_source_fact_owner.pgy";
 import "../air/typed_intent_source_obligation_owner.pgy";
 import "../dir/domain_graph_fact_owner.pgy";
+import "../rir/intent_zone_resource_owner.pgy";
+import "current_source_intent_inventory_owner.pgy";
 
 struct SelfMirCurrentSourceEvidenceCandidate {
     let boundary: SelfMirCurrentProjectionCandidate;
     let air_intents: SelfAirIntentObligations;
+    let zone_inventory: SelfRirIntentZoneInventory;
 }
 func SelfMirCurrentSourceEvidenceCandidateEmpty() -> SelfMirCurrentSourceEvidenceCandidate {
-    return SelfMirCurrentSourceEvidenceCandidate(SelfMirCurrentProjectionCandidateInvalid(),SelfAirIntentObligationsUnrequested());
+    return SelfMirCurrentSourceEvidenceCandidate(SelfMirCurrentProjectionCandidateInvalid(),SelfAirIntentObligationsUnrequested(),SelfRirIntentZoneInventoryEmpty(1));
 }
 func SelfMirCurrentSourceEvidenceCandidateEmptyReady(ref evidence: SelfMirCurrentSourceEvidenceCandidate) -> Bool {
     return SelfMirCurrentProjectionCandidateInvalidReady(evidence.boundary)&&
-        SelfAirIntentObligationsUnrequestedReady(evidence.air_intents);
+        SelfAirIntentObligationsUnrequestedReady(evidence.air_intents)&&
+        SelfRirIntentZoneInventoryUnrequestedReady(evidence.zone_inventory);
 }
 func SelfMirCurrentSourceEvidenceFromDomain(ref artifact: AstTreeArtifact,
     ref analysis: SemanticAstArtifactAnalysis, ref zone_carriage: SemanticAstZoneValueCarriageVerdict,
@@ -25,8 +29,14 @@ func SelfMirCurrentSourceEvidenceFromDomain(ref artifact: AstTreeArtifact,
         boundary=SelfMirCurrentProjectionCandidateFromSource(artifact,analysis,zone_carriage,initializer_types,assignment_types,statement_types,facts);
     }
     var air_intents: SelfAirIntentObligations=SelfAirIntentObligationsUnrequested();
+    var inventory: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryEmpty(1);
     if air_enabled {
+        inventory=SelfRirIntentZoneInventoryFromCheckedSource(artifact,analysis.intent_signatures,analysis.constructors);
         air_intents=SelfAirIntentObligationsFromAdmittedDir(artifact,analysis.intent_signatures,dir.intents);
+        if !SelfRirIntentZoneInventoryMatchesDir(inventory,analysis.intent_signatures,dir.intents,facts.declarations) ||
+            !SelfRirIntentZoneNamedStepsFromCheckedDir(inventory,air_intents,dir.intents) {
+            inventory=SelfRirIntentZoneInventoryEmpty(0);
+        }
     }
-    return SelfMirCurrentSourceEvidenceCandidate(boundary,air_intents);
+    return SelfMirCurrentSourceEvidenceCandidate(boundary,air_intents,inventory);
 }

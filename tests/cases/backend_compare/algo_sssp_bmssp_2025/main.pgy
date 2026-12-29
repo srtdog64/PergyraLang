@@ -1,0 +1,588 @@
+// 2025 STOC Best Paper: Duan, Mao, Mao, Shu, Yin (arXiv:2504.17033)
+// "Breaking the Sorting Barrier for Directed Single-Source Shortest Paths"
+// Implements FindPivots (k-round bounded Bellman-Ford + forest subtree pivot pruning),
+// BaseCase (bounded mini-Dijkstra), and recursive BMSSP(level, B, S) with
+// partial-order block frontier extraction, cross-checked against standard Dijkstra.
+
+// Positive weights. Bounds are exclusive and remain immutable even when
+// relaxation later decreases the distance of the boundary vertex.
+struct FrontierBound {
+    distance: Int;
+    vertex: Int;
+}
+
+func BeforeBound(d: Int, v: Int, bound: FrontierBound) -> Bool {
+    return d < bound.distance || (d == bound.distance && v < bound.vertex);
+}
+
+func AddEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout wt: Array<Int>,
+    inout nxt: Array<Int>,
+    u: Int,
+    v: Int,
+    w: Int
+) -> Void {
+    let idx: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(wt, w);
+    ArrayPush(nxt, head[u]);
+    ArraySet(head, u, idx);
+}
+
+func FindPivots(
+    n: Int,
+    B: FrontierBound,
+    k: Int,
+    S: Array<Int>,
+    head: Array<Int>,
+    to: Array<Int>,
+    wt: Array<Int>,
+    nxt: Array<Int>,
+    inout dist: Array<Int>,
+    inout pred: Array<Int>,
+    inout outP: Array<Int>,
+    inout outW: Array<Int>
+) -> Void {
+    var inW: Array<Int> = [];
+    var inS: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(inW, 0);
+        ArrayPush(inS, 0);
+        i = i + 1;
+    }
+
+    var wPrev: Array<Int> = [];
+    i = 0;
+    while i < ArrayLength(S) {
+        let s: Int = S[i];
+        if inW[s] == 0 {
+            ArraySet(inW, s, 1);
+            ArraySet(inS, s, 1);
+            ArrayPush(outW, s);
+            ArrayPush(wPrev, s);
+        }
+        i = i + 1;
+    }
+
+    let limitW: Int = k * ArrayLength(S);
+    var round: Int = 0;
+    while round < k {
+        var wCur: Array<Int> = [];
+        var inCur: Array<Int> = [];
+        i = 0;
+        while i < n {
+            ArrayPush(inCur, 0);
+            i = i + 1;
+        }
+        var idx: Int = 0;
+        while idx < ArrayLength(wPrev) {
+            let u: Int = wPrev[idx];
+            var e: Int = head[u];
+            while e != -1 {
+                let v: Int = to[e];
+                let nd: Int = dist[u] + wt[e];
+                if nd < 1000000000 && nd <= dist[v] && BeforeBound(nd, v, B) {
+                    var improved: Int = 0;
+                    if nd < dist[v] {
+                        ArraySet(dist, v, nd);
+                        ArraySet(pred, v, u);
+                        improved = 1;
+                    } else {
+                        let oldP: Int = pred[v];
+                        if oldP == -1 || inW[oldP] == 0 {
+                            ArraySet(pred, v, u);
+                        }
+                    }
+                    if inW[v] == 0 {
+                        ArraySet(inW, v, 1);
+                        ArrayPush(outW, v);
+                        if inCur[v] == 0 {
+                            ArraySet(inCur, v, 1);
+                            ArrayPush(wCur, v);
+                        }
+                    } else {
+                        if improved == 1 && inCur[v] == 0 {
+                            ArraySet(inCur, v, 1);
+                            ArrayPush(wCur, v);
+                        }
+                    }
+                }
+                e = nxt[e];
+            }
+            idx = idx + 1;
+        }
+        if ArrayLength(outW) > limitW {
+            i = 0;
+            while i < ArrayLength(S) {
+                ArrayPush(outP, S[i]);
+                i = i + 1;
+            }
+            return;
+        }
+        if ArrayLength(wCur) == 0 {
+            break;
+        }
+        wPrev = wCur;
+        round = round + 1;
+    }
+
+    // Count forest subtree sizes rooted at vertices in S using pred pointers inside W
+    var subSize: Array<Int> = [];
+    i = 0;
+    while i < n {
+        ArrayPush(subSize, 0);
+        i = i + 1;
+    }
+
+    i = 0;
+    while i < ArrayLength(outW) {
+        var cur: Int = outW[i];
+        var steps: Int = 0;
+        while cur != -1 && steps <= n {
+            ArraySet(subSize, cur, subSize[cur] + 1);
+            if inS[cur] == 1 {
+                break;
+            }
+            let p: Int = pred[cur];
+            if p == -1 || inW[p] == 0 {
+                break;
+            }
+            cur = p;
+            steps = steps + 1;
+        }
+        i = i + 1;
+    }
+
+    i = 0;
+    while i < ArrayLength(S) {
+        let s: Int = S[i];
+        if subSize[s] >= k {
+            ArrayPush(outP, s);
+        }
+        i = i + 1;
+    }
+}
+
+func BaseCase(
+    n: Int,
+    B: FrontierBound,
+    k: Int,
+    src: Int,
+    head: Array<Int>,
+    to: Array<Int>,
+    wt: Array<Int>,
+    nxt: Array<Int>,
+    inout dist: Array<Int>,
+    inout pred: Array<Int>,
+    inout outU: Array<Int>
+) -> FrontierBound {
+    let INF: Int = 1000000000;
+    var used: Array<Int> = [];
+    var inQ: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(used, 0);
+        ArrayPush(inQ, 0);
+        i = i + 1;
+    }
+
+    var frontier: Array<Int> = [];
+    ArrayPush(frontier, src);
+    ArraySet(inQ, src, 1);
+
+    var settled: Array<Int> = [];
+    while ArrayLength(settled) < k + 1 {
+        var bestIdx: Int = -1;
+        var bestD: Int = INF;
+        i = 0;
+        while i < ArrayLength(frontier) {
+            let v: Int = frontier[i];
+            if used[v] == 0 && BeforeBound(dist[v], v, FrontierBound(bestD, bestIdx)) {
+                bestD = dist[v];
+                bestIdx = v;
+            }
+            i = i + 1;
+        }
+        if bestIdx == -1 || !BeforeBound(bestD, bestIdx, B) {
+            break;
+        }
+        ArraySet(used, bestIdx, 1);
+        ArrayPush(settled, bestIdx);
+
+        var e: Int = head[bestIdx];
+        while e != -1 {
+            let v: Int = to[e];
+            let nd: Int = dist[bestIdx] + wt[e];
+            if nd < 1000000000 && nd <= dist[v] && BeforeBound(nd, v, B) {
+                if nd < dist[v] {
+                    ArraySet(dist, v, nd);
+                    ArraySet(pred, v, bestIdx);
+                }
+                if inQ[v] == 0 {
+                    ArraySet(inQ, v, 1);
+                    ArrayPush(frontier, v);
+                }
+            }
+            e = nxt[e];
+        }
+    }
+
+    if ArrayLength(settled) <= k {
+        i = 0;
+        while i < ArrayLength(settled) {
+            ArrayPush(outU, settled[i]);
+            i = i + 1;
+        }
+        return B;
+    }
+
+    let bPrime: FrontierBound = FrontierBound(dist[settled[k]], settled[k]);
+    i = 0;
+    while i < ArrayLength(settled) {
+        let v: Int = settled[i];
+        if BeforeBound(dist[v], v, bPrime) {
+            ArrayPush(outU, v);
+        }
+        i = i + 1;
+    }
+    return bPrime;
+}
+
+func PullBatch(
+    M: Int,
+    B: FrontierBound,
+    inout qNodes: Array<Int>,
+    dist: Array<Int>,
+    inout batch: Array<Int>
+) -> FrontierBound {
+    // Extract up to M smallest (distance, vertex) keys from partial-order frontier pool
+    let INF: Int = 1000000000;
+    var count: Int = 0;
+    while count < M && ArrayLength(qNodes) > 0 {
+        var bestPos: Int = -1;
+        var bestVertex: Int = -1;
+        var bestD: Int = INF;
+        var i: Int = 0;
+        while i < ArrayLength(qNodes) {
+            let v: Int = qNodes[i];
+            if BeforeBound(dist[v], v, FrontierBound(bestD, bestVertex)) {
+                bestVertex = v;
+                bestD = dist[v];
+                bestPos = i;
+            }
+            i = i + 1;
+        }
+        if bestPos == -1 {
+            break;
+        }
+        let chosen: Int = qNodes[bestPos];
+        let lastIdx: Int = ArrayLength(qNodes) - 1;
+        ArraySet(qNodes, bestPos, qNodes[lastIdx]);
+        ArrayPop(qNodes);
+        ArrayPush(batch, chosen);
+        count = count + 1;
+    }
+
+    if ArrayLength(qNodes) == 0 {
+        return B;
+    }
+
+    var minRem: FrontierBound = B;
+    var i: Int = 0;
+    while i < ArrayLength(qNodes) {
+        let d: Int = dist[qNodes[i]];
+        if BeforeBound(d, qNodes[i], minRem) {
+            minRem = FrontierBound(d, qNodes[i]);
+        }
+        i = i + 1;
+    }
+    return minRem;
+}
+
+func BMSSP(
+    level: Int,
+    B: FrontierBound,
+    k: Int,
+    t: Int,
+    n: Int,
+    S: Array<Int>,
+    head: Array<Int>,
+    to: Array<Int>,
+    wt: Array<Int>,
+    nxt: Array<Int>,
+    inout dist: Array<Int>,
+    inout pred: Array<Int>,
+    inout outU: Array<Int>
+) -> FrontierBound {
+    if level == 0 {
+        if ArrayLength(S) == 0 {
+            return B;
+        }
+        return BaseCase(n, B, k, S[0], head, to, wt, nxt, dist, pred, outU);
+    }
+
+    var P: Array<Int> = [];
+    var W: Array<Int> = [];
+    FindPivots(n, B, k, S, head, to, wt, nxt, dist, pred, P, W);
+
+    // Block size M = 2^((level - 1) * t)
+    var M: Int = 1;
+    var sh: Int = 0;
+    while sh < (level - 1) * t {
+        M = M * 2;
+        sh = sh + 1;
+    }
+    var quota: Int = k;
+    sh = 0;
+    while sh < level * t {
+        quota = quota * 2;
+        sh = sh + 1;
+    }
+
+    var inD: Array<Int> = [];
+    var inU: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(inD, 0);
+        ArrayPush(inU, 0);
+        i = i + 1;
+    }
+
+    var qNodes: Array<Int> = [];
+    var bPrime: FrontierBound = B;
+    i = 0;
+    while i < ArrayLength(P) {
+        let p: Int = P[i];
+        if inD[p] == 0 {
+            ArraySet(inD, p, 1);
+            ArrayPush(qNodes, p);
+        }
+        if BeforeBound(dist[p], p, bPrime) {
+            bPrime = FrontierBound(dist[p], p);
+        }
+        i = i + 1;
+    }
+
+    if ArrayLength(qNodes) == 0 {
+        bPrime = B;
+    }
+
+    while ArrayLength(outU) < quota && ArrayLength(qNodes) > 0 {
+        var batchS: Array<Int> = [];
+        let bSub: FrontierBound = PullBatch(M, B, qNodes, dist, batchS);
+        i = 0;
+        while i < ArrayLength(batchS) {
+            ArraySet(inD, batchS[i], 0);
+            i = i + 1;
+        }
+
+        var uSub: Array<Int> = [];
+        let bSubPrime: FrontierBound = BMSSP(
+            level - 1, bSub, k, t, n, batchS,
+            head, to, wt, nxt, dist, pred, uSub
+        );
+        bPrime = bSubPrime;
+
+        // Add uSub to outU and relax outgoing edges
+        i = 0;
+        while i < ArrayLength(uSub) {
+            let u: Int = uSub[i];
+            if inU[u] == 0 {
+                ArraySet(inU, u, 1);
+                ArrayPush(outU, u);
+            }
+            var e: Int = head[u];
+            while e != -1 {
+                let v: Int = to[e];
+                let nd: Int = dist[u] + wt[e];
+                if nd < 1000000000 && nd <= dist[v] && BeforeBound(nd, v, B) {
+                    if nd < dist[v] {
+                        ArraySet(dist, v, nd);
+                        ArraySet(pred, v, u);
+                    }
+                    if !BeforeBound(nd, v, bSubPrime) {
+                        if inD[v] == 0 {
+                            ArraySet(inD, v, 1);
+                            ArrayPush(qNodes, v);
+                        }
+                    }
+                }
+                e = nxt[e];
+            }
+            i = i + 1;
+        }
+
+        // Re-insert any batchS elements with keys in [bSubPrime, bSub)
+        i = 0;
+        while i < ArrayLength(batchS) {
+            let x: Int = batchS[i];
+            if !BeforeBound(dist[x], x, bSubPrime) && BeforeBound(dist[x], x, bSub) && inD[x] == 0 {
+                ArraySet(inD, x, 1);
+                ArrayPush(qNodes, x);
+            }
+            i = i + 1;
+        }
+    }
+
+    if ArrayLength(qNodes) == 0 && ArrayLength(outU) < quota {
+        bPrime = B;
+    }
+
+    // Merge settled vertices from W with keys below bPrime
+    i = 0;
+    while i < ArrayLength(W) {
+        let wv: Int = W[i];
+        if BeforeBound(dist[wv], wv, bPrime) && inU[wv] == 0 {
+            ArraySet(inU, wv, 1);
+            ArrayPush(outU, wv);
+        }
+        i = i + 1;
+    }
+
+    return bPrime;
+}
+
+func ReferenceDijkstra(
+    n: Int,
+    src: Int,
+    head: Array<Int>,
+    to: Array<Int>,
+    wt: Array<Int>,
+    nxt: Array<Int>,
+    inout refDist: Array<Int>
+) -> Void {
+    let INF: Int = 1000000000;
+    var vis: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(vis, 0);
+        ArrayPush(refDist, INF);
+        i = i + 1;
+    }
+    ArraySet(refDist, src, 0);
+
+    var step: Int = 0;
+    while step < n {
+        var u: Int = -1;
+        var best: Int = INF;
+        i = 0;
+        while i < n {
+            if vis[i] == 0 && refDist[i] < best {
+                best = refDist[i];
+                u = i;
+            }
+            i = i + 1;
+        }
+        if u == -1 { break; }
+        ArraySet(vis, u, 1);
+        var e: Int = head[u];
+        while e != -1 {
+            let v: Int = to[e];
+            let nd: Int = refDist[u] + wt[e];
+            if nd < refDist[v] {
+                ArraySet(refDist, v, nd);
+            }
+            e = nxt[e];
+        }
+        step = step + 1;
+    }
+}
+
+func TieRegression() -> Void {
+    let INF: Int = 1000000000;
+    var head: Array<Int> = [-1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var wt: Array<Int> = [];
+    var nxt: Array<Int> = [];
+    AddEdge(head, to, wt, nxt, 0, 1, 1);
+    AddEdge(head, to, wt, nxt, 0, 2, 1);
+    AddEdge(head, to, wt, nxt, 2, 3, 1);
+    AddEdge(head, to, wt, nxt, 3, 4, 1);
+    var dist: Array<Int> = [0, INF, INF, INF, INF];
+    var pred: Array<Int> = [-1, -1, -1, -1, -1];
+    var seeds: Array<Int> = [0];
+    var reached: Array<Int> = [];
+    let cutoff: FrontierBound = BMSSP(1, FrontierBound(INF, 5), 2, 2, 5, seeds, head, to, wt, nxt, dist, pred, reached);
+    var i: Int = 0;
+    while i < 5 {
+        Log(dist[i]);
+        i = i + 1;
+    }
+    if cutoff.distance == INF && cutoff.vertex == 5 { Log(1); } else { Log(0); }
+}
+
+func Main() -> Void {
+    let n: Int = 24;
+    let INF: Int = 1000000000;
+
+    var head: Array<Int> = [];
+    var to: Array<Int> = [];
+    var wt: Array<Int> = [];
+    var nxt: Array<Int> = [];
+    var dist: Array<Int> = [];
+    var pred: Array<Int> = [];
+
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(head, -1);
+        ArrayPush(dist, INF);
+        ArrayPush(pred, -1);
+        i = i + 1;
+    }
+
+    // Build deterministic directed sparse graph with cycles, shortcuts, and varying weights
+    i = 0;
+    while i < n - 1 {
+        AddEdge(head, to, wt, nxt, i, i + 1, (i * 7 + 3) % 13 + 1);
+        if i + 3 < n {
+            AddEdge(head, to, wt, nxt, i, i + 3, (i * 5 + 11) % 19 + 2);
+        }
+        if i + 7 < n {
+            AddEdge(head, to, wt, nxt, i, i + 7, (i * 3 + 17) % 23 + 4);
+        }
+        if i >= 4 && (i % 3 == 0) {
+            AddEdge(head, to, wt, nxt, i, i - 2, (i * 2 + 1) % 9 + 1);
+        }
+        i = i + 1;
+    }
+    AddEdge(head, to, wt, nxt, 0, 5, 6);
+    AddEdge(head, to, wt, nxt, 2, 11, 14);
+    AddEdge(head, to, wt, nxt, 8, 19, 9);
+    AddEdge(head, to, wt, nxt, 14, 23, 7);
+
+    // Run Duan-Mao-Mao-Shu-Yin (2025) BMSSP
+    ArraySet(dist, 0, 0);
+    var S0: Array<Int> = [0];
+    var U0: Array<Int> = [];
+    let bFinal: FrontierBound = BMSSP(3, FrontierBound(INF, n), 2, 2, n, S0, head, to, wt, nxt, dist, pred, U0);
+
+    // Cross-check against standard Dijkstra
+    var refDist: Array<Int> = [];
+    ReferenceDijkstra(n, 0, head, to, wt, nxt, refDist);
+
+    // If FindPivots already settled vertices in W that were pruned from P,
+    // their outgoing edges to vertices outside W must also be visible if dist < B;
+    // in fact, any shortest path of length >= k starts from a pivot in P,
+    // while paths of length < k are completely relaxed inside FindPivots.
+    // Make sure sumDist never overflows even on mismatch diagnostics.
+    var exact: Int = 1;
+    var sumDist: Int = 0;
+    i = 0;
+    while i < n {
+        if dist[i] != refDist[i] {
+            exact = 0;
+        }
+        if dist[i] < INF {
+            sumDist = sumDist + dist[i];
+        }
+        i = i + 1;
+    }
+
+    if bFinal.distance == INF && bFinal.vertex == n { Log(1); } else { Log(0); }
+    Log(exact);
+    Log(sumDist);
+    TieRegression();
+}

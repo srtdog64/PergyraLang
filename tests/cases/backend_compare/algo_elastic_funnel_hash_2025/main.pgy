@@ -1,0 +1,213 @@
+// 2025 Breakthrough: Farach-Colton, Krapivin, Kuszmaul (arXiv:2501.02305)
+// "Optimal Bounds for Open Addressing Without Reordering"
+// Implements Funnel Hashing: multi-level geometrically shrinking bucketed arrays
+// plus a fallback subarray, with strict NO-REORDERING (elements never move once placed).
+
+func MixHash(key: Int, salt: Int) -> Int {
+    let a: Int = (key % 65521) * 313 + (salt % 997) * 991 + 17;
+    let b: Int = (a % 65521) * 131 + (key / 17) * 7 + (salt % 127);
+    if b < 0 { return -b; }
+    return b;
+}
+
+func FunnelInsert(
+    inout keys: Array<Int>,
+    inout vals: Array<Int>,
+    inout used: Array<Int>,
+    lvlOffset: Array<Int>,
+    lvlBuckets: Array<Int>,
+    bucketSize: Int,
+    numLevels: Int,
+    fbOffset: Int,
+    fbSize: Int,
+    key: Int,
+    val: Int,
+    inout totalProbes: Int
+) -> Int {
+    // Probe geometrically shrinking levels 0 .. numLevels - 1
+    var lv: Int = 0;
+    while lv < numLevels {
+        let h: Int = MixHash(key, lv * 97 + 13) % lvlBuckets[lv];
+        let base: Int = lvlOffset[lv] + h * bucketSize;
+        var j: Int = 0;
+        while j < bucketSize {
+            totalProbes = totalProbes + 1;
+            let slot: Int = base + j;
+            if used[slot] == 0 {
+                ArraySet(used, slot, 1);
+                ArraySet(keys, slot, key);
+                ArraySet(vals, slot, val);
+                return slot;
+            }
+            if keys[slot] == key {
+                ArraySet(vals, slot, val);
+                return slot;
+            }
+            j = j + 1;
+        }
+        lv = lv + 1;
+    }
+
+    // Special fallback array (two-choice bucket + linear probe inside fallback)
+    let start: Int = MixHash(key, 991) % fbSize;
+    var step: Int = 0;
+    while step < fbSize {
+        totalProbes = totalProbes + 1;
+        let slot: Int = fbOffset + ((start + step) % fbSize);
+        if used[slot] == 0 {
+            ArraySet(used, slot, 1);
+            ArraySet(keys, slot, key);
+            ArraySet(vals, slot, val);
+            return slot;
+        }
+        if keys[slot] == key {
+            ArraySet(vals, slot, val);
+            return slot;
+        }
+        step = step + 1;
+    }
+
+    return -1;
+}
+
+func FunnelLookup(
+    keys: Array<Int>,
+    vals: Array<Int>,
+    used: Array<Int>,
+    lvlOffset: Array<Int>,
+    lvlBuckets: Array<Int>,
+    bucketSize: Int,
+    numLevels: Int,
+    fbOffset: Int,
+    fbSize: Int,
+    key: Int
+) -> Int {
+    var lv: Int = 0;
+    while lv < numLevels {
+        let h: Int = MixHash(key, lv * 97 + 13) % lvlBuckets[lv];
+        let base: Int = lvlOffset[lv] + h * bucketSize;
+        var j: Int = 0;
+        while j < bucketSize {
+            let slot: Int = base + j;
+            if used[slot] == 0 {
+                // In Funnel Hashing, probe continues only if bucket is full;
+                // an empty slot in this bucket means key was never pushed deeper.
+                return -1;
+            }
+            if keys[slot] == key {
+                return vals[slot];
+            }
+            j = j + 1;
+        }
+        lv = lv + 1;
+    }
+
+    let start: Int = MixHash(key, 991) % fbSize;
+    var step: Int = 0;
+    while step < fbSize {
+        let slot: Int = fbOffset + ((start + step) % fbSize);
+        if used[slot] == 0 {
+            return -1;
+        }
+        if keys[slot] == key {
+            return vals[slot];
+        }
+        step = step + 1;
+    }
+    return -1;
+}
+
+func Main() -> Void {
+    // 4 funnel levels (bucketSize = 4): 28, 16, 9, 5 buckets => 112 + 64 + 36 + 20 = 232 slots
+    // Fallback array: 24 slots => Total capacity = 256 slots
+    let bucketSize: Int = 4;
+    let numLevels: Int = 4;
+    let lvlOffset: Array<Int> = [0, 112, 176, 212];
+    let lvlBuckets: Array<Int> = [28, 16, 9, 5];
+    let fbOffset: Int = 232;
+    let fbSize: Int = 24;
+    let totalCap: Int = 256;
+
+    var keys: Array<Int> = [];
+    var vals: Array<Int> = [];
+    var used: Array<Int> = [];
+    var i: Int = 0;
+    while i < totalCap {
+        ArrayPush(keys, 0);
+        ArrayPush(vals, 0);
+        ArrayPush(used, 0);
+        i = i + 1;
+    }
+
+    // Insert 220 distinct keys (~86% load factor) and record original placement slots
+    let nKeys: Int = 220;
+    var placedSlot: Array<Int> = [];
+    var totalProbes: Int = 0;
+    var inserted: Int = 0;
+    i = 0;
+    while i < nKeys {
+        let k: Int = i * 37 + 1001;
+        let v: Int = i * 11 + 5;
+        let slot: Int = FunnelInsert(
+            keys, vals, used,
+            lvlOffset, lvlBuckets, bucketSize, numLevels,
+            fbOffset, fbSize,
+            k, v, totalProbes
+        );
+        ArrayPush(placedSlot, slot);
+        if slot != -1 {
+            inserted = inserted + 1;
+        }
+        i = i + 1;
+    }
+
+    // Verify all 220 lookups AND strict non-reordering invariant
+    var foundOk: Int = 0;
+    var immovableOk: Int = 1;
+    i = 0;
+    while i < nKeys {
+        let k: Int = i * 37 + 1001;
+        let expected: Int = i * 11 + 5;
+        let got: Int = FunnelLookup(
+            keys, vals, used,
+            lvlOffset, lvlBuckets, bucketSize, numLevels,
+            fbOffset, fbSize, k
+        );
+        if got == expected {
+            foundOk = foundOk + 1;
+        }
+        let s: Int = placedSlot[i];
+        if s < 0 || keys[s] != k || vals[s] != expected {
+            immovableOk = 0;
+        }
+        i = i + 1;
+    }
+
+    // Verify 50 absent keys return -1
+    var absentOk: Int = 0;
+    i = 0;
+    while i < 50 {
+        let missingKey: Int = i * 37 + 99999;
+        let got: Int = FunnelLookup(
+            keys, vals, used,
+            lvlOffset, lvlBuckets, bucketSize, numLevels,
+            fbOffset, fbSize, missingKey
+        );
+        if got == -1 {
+            absentOk = absentOk + 1;
+        }
+        i = i + 1;
+    }
+
+    // Check amortized probe efficiency (expected < 6 probes/key even at 86% load)
+    var probeOk: Int = 0;
+    if totalProbes < nKeys * 6 {
+        probeOk = 1;
+    }
+
+    Log(inserted);
+    Log(foundOk);
+    Log(absentOk);
+    Log(immovableOk);
+    Log(probeOk);
+}

@@ -10,28 +10,20 @@ func DirectMirScalarProgramCollectionExpressionKindFact(
         DirectMirScalarProgramExpressionKindFactInvalid();
     if source_kind == AstExpressionNodeIndex() && arity == 2 &&
             right_type == CompilerAbiLayoutIntTypeName() {
-        var kind: Int = 0; var type_name: String = "";
-        if left_type == CompilerAbiLayoutArrayStringTypeName() {
-            kind = DirectMirScalarProgramExprArrayStringIndex();
-            type_name = CompilerAbiLayoutStringTypeName();
-        } else if left_type == CompilerAbiLayoutArrayIntTypeName() {
-            kind = DirectMirScalarProgramExprArrayIntIndex();
-            type_name = CompilerAbiLayoutIntTypeName();
-        } else if left_type == CompilerAbiLayoutArrayLongTypeName() {
-            kind = DirectMirScalarProgramExprArrayLongIndex();
-            type_name = CompilerAbiLayoutLongTypeName();
-        } else if left_type == CompilerAbiLayoutArrayBoolTypeName() {
-            kind = DirectMirScalarProgramExprArrayBoolIndex();
-            type_name = CompilerAbiLayoutBoolTypeName();
-        } else if left_type == CompilerAbiLayoutSliceIntTypeName() {
-            kind = DirectMirScalarProgramExprSliceIntIndex();
-            type_name = CompilerAbiLayoutIntTypeName();
-        } else if left_type == CompilerAbiLayoutSliceStringTypeName() {
-            kind = DirectMirScalarProgramExprSliceStringIndex();
-            type_name = CompilerAbiLayoutStringTypeName();
-        }
-        if kind != 0 { return DirectMirScalarProgramExpressionKindFact(
-            true, kind, type_name, ""); }
+        if left_type == CompilerAbiLayoutArrayStringTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprArrayStringIndex(), CompilerAbiLayoutStringTypeName(), ""); }
+        if left_type == CompilerAbiLayoutArrayIntTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprArrayIntIndex(), CompilerAbiLayoutIntTypeName(), ""); }
+        if left_type == CompilerAbiLayoutArrayBoolTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprArrayBoolIndex(), CompilerAbiLayoutBoolTypeName(), ""); }
+        if left_type == CompilerAbiLayoutArrayLongTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprArrayLongIndex(), CompilerAbiLayoutLongTypeName(), ""); }
+        if left_type == CompilerAbiLayoutSliceIntTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprSliceIntIndex(), CompilerAbiLayoutIntTypeName(), ""); }
+        if left_type == CompilerAbiLayoutSliceStringTypeName() { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirScalarProgramExprSliceStringIndex(), CompilerAbiLayoutStringTypeName(), ""); }
+        if DirectMirFloatingArray(left_type) { return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirFloatingArrayIndex(), DirectMirFloatingArrayElement(left_type), ""); }
     }
     if arity != 2 || left_type != CompilerAbiLayoutStringTypeName() ||
         right_type != CompilerAbiLayoutStringTypeName() { return invalid; }

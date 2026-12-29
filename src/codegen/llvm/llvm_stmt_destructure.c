@@ -308,7 +308,8 @@ llvm_emit_destructure_parts(ASTNode *init,
     /* An owned String makes a tuple's first LLVM field a pointer too. The
      * admitted initializer type, never that physical field, selects layout. */
     bool direct_array = init->type == AST_ARRAY_LITERAL && inst != NULL;
-    const char *raw_type_name = direct_array ? NULL
+    bool stored = inst && inst->stored_array_site == init;
+    const char *raw_type_name = stored ? inst->abi_type_name : direct_array ? NULL
         : llvm_destructure_initializer_type_name(ctx, init);
     const char *type_name = llvm_type_name_resolve_aliases(ctx, raw_type_name);
     const char *element_name = direct_array
@@ -369,7 +370,7 @@ llvm_emit_destructure_parts(ASTNode *init,
     }
 
     /* Array/Slice path: the typed aggregate, not a pointer-shaped tuple. */
-    LLVMValueRef data_ptr = LLVMBuildExtractValue(ctx->builder,
+    LLVMValueRef data_ptr = stored ? NULL : LLVMBuildExtractValue(ctx->builder,
         rhs_val, 0, llvm_tmp_name(ctx));
     LLVMTypeRef elem_type = direct_array
         ? pergyra_type_to_llvm(ctx, element_name)
@@ -388,10 +389,15 @@ llvm_emit_destructure_parts(ASTNode *init,
         }
         LLVMValueRef idx = LLVMConstInt(ctx->type_i64,
             (unsigned long long)i, 0);
-        LLVMValueRef gep = LLVMBuildGEP2(ctx->builder,
-            elem_type, data_ptr, &idx, 1, llvm_tmp_name(ctx));
-        LLVMValueRef val = LLVMBuildLoad2(ctx->builder, elem_type,
-            gep, llvm_tmp_name(ctx));
+        LLVMValueRef val;
+        if (stored) {
+            val = llvm_emit_inline_array_get(ctx, rhs_val, elem_type, idx, NULL);
+            if (!val) return;
+        } else {
+            LLVMValueRef gep = LLVMBuildGEP2(ctx->builder,
+                elem_type, data_ptr, &idx, 1, llvm_tmp_name(ctx));
+            val = LLVMBuildLoad2(ctx->builder, elem_type, gep, llvm_tmp_name(ctx));
+        }
         LLVMValueRef alloca = llvm_create_entry_alloca(
             ctx, elem_type, bname);
         LLVMBuildStore(ctx->builder, val, alloca);

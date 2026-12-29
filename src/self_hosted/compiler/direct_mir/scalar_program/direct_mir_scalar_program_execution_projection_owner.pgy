@@ -2,14 +2,16 @@
 
 import "../scalar_cfg/direct_mir_scalar_cfg_program_graph_admission_owner.pgy";
 import "../scalar_cfg/direct_mir_current_returned_formal_projection_owner.pgy";
-import "../scalar_cfg/direct_mir_scalar_cfg_c_emission_owner.pgy";
-import "../scalar_cfg/direct_mir_scalar_cfg_llvm_emission_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_checked_runtime_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_c_emission_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_program_llvm_artifact_emission_owner.pgy";
 import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "../../runtime_call_abi_structured_fact_owner.pgy";
 import "../direct_mir_pressure_observation_owner.pgy";
 import "../direct_mir_scalar_int_format_projection_owner.pgy";
 import "../../codegen_route_refusal_owner.pgy";
 import "../../owned_local_lifetime_owner.pgy";
+import "../../owned_local_lifetime_storage_emission_owner.pgy";
 import "../../owned_canonical_cleanup_edge_emission_owner.pgy";
 import "../../owned_kept_record_storage_owner.pgy";
 import "../../owned_fresh_enum_borrow_receipt_owner.pgy";
@@ -84,19 +86,18 @@ func CompileAdmittedDirectMirScalarProgramForTargetWithScope(
             topology_prefix = MirDomainTopologyGraphPlanCProjection(receipt, admitted.domain_topology_plan);
         }
     }
+    let int_c_type: String = CompilerAbiLayoutIntCValueType();
+    DirectMirOwnedBufferTransfersRequire(plan, lifetime);
+    DirectMirFloatingArrayLifetimeRequire(plan, lifetime);
+    let runtime: DirectMirScalarProgramRuntimeAbiProjection = DirectMirScalarCfgCheckedRuntime(
+        plan, formatted_print, int_line_format, string_line_format, int_c_type, is_llvm);
     var payload: String = "";
     if is_llvm {
-        payload = DirectMirScalarCfgEmitLlvm(
-            plan, lifetime, formatted_print, process_exit,
-            int_line_format,
-            string_line_format, target_projection,execution,topology_prefix
-        );
+        payload = DirectMirScalarCfgEmitProgramLlvm(plan, lifetime, formatted_print, process_exit, runtime,
+            int_line_format, string_line_format, target_projection, execution, topology_prefix);
     } else {
-        payload = DirectMirScalarCfgEmitC(
-            plan, lifetime, formatted_print, process_exit,
-            int_line_format, string_line_format,
-            CompilerAbiLayoutIntCValueType(), target_projection,execution,topology_prefix, admitted.machine_declaration
-        );
+        payload = DirectMirScalarCfgEmitProgramC(plan, lifetime, formatted_print, process_exit, runtime,
+            int_line_format, string_line_format, int_c_type, target_projection, execution, topology_prefix, admitted.machine_declaration);
     }
     DirectMirPressureStage(observe_pressure, "emission:done");
     return CodegenRoutePayloadEmitted(payload);

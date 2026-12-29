@@ -1,0 +1,62 @@
+import "direct_mir_scalar_program_llvm_array_long_owner.pgy";
+// The runtime takes a descriptor address. Limit the temporary descriptor
+// to one helper invocation, including when a literal is built in a loop.
+import "../direct_mir_floating_array_owner.pgy";
+import "../direct_mir_array_storage_abi_projection_owner.pgy";
+
+func DirectMirFloatingArrayLlvmRuntime(ref locals: Array<String>, name: String,
+    ref target: CompilerTargetProjectionFact) -> String {
+    if !DirectMirFloatingArrayHas(locals, name) { return ""; }
+    let storage: DirectMirArrayStorageAbiProjection = DirectMirArrayStorageAbiProjectionFromTarget(target);
+    if !DirectMirArrayStorageAbiProjectionReadyFor(storage, CompilerTargetCpuLlvmProjection()) {
+        Die("floating array target storage is missing");
+    }
+    let e: String = DirectMirFloatingArrayElement(name);
+    let t: String = DirectMirFloatingArrayScalar(name);
+    let a: String = "%pgy.array." + e;
+    let slot: String = "  %slot = alloca " + a + ", align 8\n  store " + a + " %a, ptr %slot, align 8\n";
+    return a + " = type " + storage.llvm_aggregate_type + "\n" +
+        "declare void @pgy_array_push_" + e + "(ptr, " + t + ")\n" +
+        "declare void @pgy_array_set_" + e + "(ptr, i64, " + t + ")\n" +
+        "declare void @pgy_array_drop_" + e + "(ptr)\n" +
+        "declare " + t + " @pgy_array_get_" + e + "(ptr, i64)\n" +
+        "define internal " + t + " @pgy.local.get." + e + "(" + a + " %a, i64 %i) {\n" + slot +
+        "  %val = call " + t + " @pgy_array_get_" + e + "(ptr %slot, i64 %i)\n  ret " + t + " %val\n}\n" +
+        "define internal " + a + " @pgy.local.append." + e + "(" + a + " %a, " + t + " %v) {\n" + slot +
+        "  call void @pgy_array_push_" + e + "(ptr %slot, " + t + " %v)\n" +
+        "  %out = load " + a + ", ptr %slot, align 8\n  ret " + a + " %out\n}\n";
+}
+
+func DirectMirFloatingArrayLlvmValues(name: String, result: String, left: String,
+    right: String, ref args: Array<String>) -> String {
+    let e: String = DirectMirFloatingArrayElement(name);
+    let t: String = DirectMirFloatingArrayScalar(name);
+    let a: String = "%pgy.array." + e;
+    var count: Int = ArrayLength(args);
+    if count == 0 && left != "" {
+        count = 1;
+        if right != "" { count = 2; }
+    }
+    if count == 0 { Die("missing floating array elements"); }
+    var code: String = "";
+    var prior: String = "zeroinitializer";
+    var i: Int = 0;
+    while i < count {
+        var slot: String = result;
+        if i + 1 < count { slot = result + ".v" + ToString(i); }
+        var arg: String = left;
+        if ArrayLength(args) > 0 { arg = args[i]; } else if i == 1 { arg = right; }
+        code = code + "  " + slot + " = call " + a + " @pgy.local.append." + e +
+            "(" + a + " " + prior + ", " + t + " " + arg + ")\n";
+        prior = slot;
+        i = i + 1;
+    }
+    return code;
+}
+
+func DirectMirLlvmNumericBufferRuntime(ref locals: Array<String>, ref facts: DirectMirScalarProgramExpressionSet,
+    ref target: CompilerTargetProjectionFact) -> String {
+    return DirectMirFloatingArrayLlvmRuntime(locals, "Array<Float>", target) +
+        DirectMirFloatingArrayLlvmRuntime(locals, "Array<Double>", target) +
+        DirectMirScalarProgramLlvmArrayLongPreamble(locals, facts, target);
+}

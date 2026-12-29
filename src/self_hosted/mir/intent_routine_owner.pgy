@@ -385,14 +385,14 @@ func SelfMirIntentAppendEmptyRoutineFacts(
         rows.param_resource_kinds,
         rows.block_starts, rows.block_counts, rows.local_starts,
         rows.local_counts, rows.local_names, rows.local_types,
-        rows.local_binding_syntax_ids,
+        rows.local_binding_syntax_ids, rows.local_binding_indices,
         rows.iteration_starts, rows.iteration_counts, rows.iteration_node_ids,
         rows.iteration_binding_types, rows.iteration_iterable_types,
         rows.iteration_collection_hoists, collection,
         SelfMirDestructureTypeFactRows(
             destructure_starts, destructure_counts,
             destructure.function_syntax_ids, destructure.destructure_syntax_ids,
-            destructure.binding_indices, destructure.binding_counts,
+            destructure.binding_syntax_ids, destructure.binding_indices, destructure.binding_counts,
             destructure.binding_types
         ),
         SelfMirLoopFlowRows(
@@ -476,7 +476,7 @@ func SelfMirAppendIntentRoutine(
             rows.param_abi_kinds, rows.param_resource_kinds,
             block_starts, block_counts, local_starts, local_counts,
             rows.local_names, rows.local_types,
-            rows.local_binding_syntax_ids,
+            rows.local_binding_syntax_ids, rows.local_binding_indices,
             iteration_starts, iteration_counts, rows.iteration_node_ids,
             rows.iteration_binding_types, rows.iteration_iterable_types,
             rows.iteration_collection_hoists,

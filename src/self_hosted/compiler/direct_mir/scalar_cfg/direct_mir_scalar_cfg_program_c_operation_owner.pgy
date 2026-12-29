@@ -101,10 +101,13 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
             let expression: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
                 expression_row, runtime, plan.program.logical_record, plan.program.referenced_enum,
                 plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
+            let source_row: Int = lifetime.moved_from[operation];
+            var clear_source: String = "";
+            if source_row >= 0 { clear_source = "    pgy_local_${source_row} = (" + c_type + "){0};\n"; }
             return "    " + c_type + " " + next + " = " + expression + ";\n" +
                 DirectMirOwnedLocalCRelease(plan, lifetime.release, lifetime.displaced[operation], "pgy_local_${owned_local}",
                     DirectMirOwnedMemberModeLocalPointer(plan, owned_local, false)) +
-                "    pgy_local_${owned_local} = " + next + ";\n";
+                "    pgy_local_${owned_local} = " + next + ";\n" + clear_source;
         }
         let replacement_drop: String = DirectMirScalarProgramArrayStringReplacementDropSymbol(
             plan, lifetime.array_exits, routine, operation);

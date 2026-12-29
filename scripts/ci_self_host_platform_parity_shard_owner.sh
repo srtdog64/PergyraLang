@@ -95,6 +95,12 @@ case "$SHARD" in
         export PGY_SELFHOST_CODEGEN_SEED_GATES=run
         exec "$BASH" "$ROOT_DIR/tests/self_hosted/parity/codegen/codegen_bootstrap.sh"
         ;;
+    intent-zone-source)
+        read -r -a backend_args <<< "$BACKENDS"
+        exec "${PYTHON_BIN:-python3}" "$ROOT_DIR/src/self_hosted/tools/intent_zone_production_probe/run-native-seed.py" \
+            --seed "$PGY" --driver "$DRIVER" --scratch "$ROOT_DIR/.tmp/self_hosted/intent_zone_production" \
+            --backends "${backend_args[@]}"
+        ;;
     harness-evidence)
         command -v sha256sum >/dev/null || fail "SHA-256 tool is required for installed harness provenance"
         printf '[platform-full-harness-evidence] revision=%s\n' "$(git -C "$ROOT_DIR" rev-parse HEAD)"
@@ -104,6 +110,6 @@ case "$SHARD" in
             "$ROOT_DIR/scripts/ci_test_harness_evidence_steps.sh"
         ;;
     *)
-        fail "unknown shard; expected parser, semantic, codegen, driver, codegen-seed, codegen-seed-gates, or harness-evidence"
+        fail "unknown shard; expected parser, semantic, codegen, driver, codegen-seed, codegen-seed-gates, harness-evidence, or intent-zone-source"
         ;;
 esac

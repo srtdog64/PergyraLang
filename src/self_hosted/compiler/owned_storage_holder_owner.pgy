@@ -26,6 +26,7 @@ struct DirectMirOwnedHolders {
     var callees: Array<Int>;
     // The edge stores the value into the target's backing, not in the target.
     var stored: Array<Bool>;
+    var moved: Array<Bool>;
     // The returning block of an edge to the return, -2 for a value handed to
     // an `own` formal whole, else -1.
     var exits: Array<Int>;
@@ -89,7 +90,7 @@ func DirectMirOwnedHolderLink(inout holders: DirectMirOwnedHolders, source: Int,
     }
     let row: Int = ArrayLength(holders.sources);
     ArrayPush(holders.sources, source); ArrayPush(holders.targets, target);
-    ArrayPush(holders.callees, callee); ArrayPush(holders.stored, stored); ArrayPush(holders.exits, exit);
+    ArrayPush(holders.callees, callee); ArrayPush(holders.stored, stored); ArrayPush(holders.moved, false); ArrayPush(holders.exits, exit);
     ArrayPush(holders.nexts_out, holders.firsts_out[source]); ArraySet(holders.firsts_out, source, row);
     ArrayPush(holders.nexts_in, holders.firsts_in[target]); ArraySet(holders.firsts_in, target, row);
     ArrayPush(holders.made_lasts, -1); DirectMirOwnedHolderMade(holders, row, position);
@@ -99,7 +100,7 @@ func DirectMirOwnedHolderLink(inout holders: DirectMirOwnedHolders, source: Int,
 func DirectMirOwnedHolderStores(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> Bool {
     let type_name: String = DirectMirOwnedHolderNodeType(plan, node);
     return type_name != CompilerAbiLayoutStringTypeName() && type_name != CompilerAbiLayoutArrayIntTypeName() &&
-        type_name != CompilerAbiLayoutArrayBoolTypeName();
+        type_name != CompilerAbiLayoutArrayBoolTypeName() && !DirectMirFloatingArray(type_name);
 }
 
 func DirectMirOwnedHolderPlain(ref plan: DirectMirScalarCfgGraphPlan, type_name: String,
@@ -256,7 +257,7 @@ func DirectMirOwnedHolderOperationTarget(ref plan: DirectMirScalarCfgGraphPlan, 
 }
 
 func DirectMirOwnedHoldersFor(ref plan: DirectMirScalarCfgGraphPlan) -> DirectMirOwnedHolders {
-    var holders: DirectMirOwnedHolders = DirectMirOwnedHolders([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+    var holders: DirectMirOwnedHolders = DirectMirOwnedHolders([], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
     var node: Int = 0;
     while node <= DirectMirOwnedHolderOutside(plan) {
         ArrayPush(holders.firsts_out, -1); ArrayPush(holders.firsts_in, -1);
@@ -443,5 +444,5 @@ func DirectMirOwnedHeldCuts(ref plan: DirectMirScalarCfgGraphPlan, ref fresh_ret
 }
 
 func DirectMirOwnedHeldEdgeOpen(ref holders: DirectMirOwnedHolders, ref cuts: Array<Bool>, edge: Int) -> Bool {
-    return holders.callees[edge] < 0 || !cuts[holders.callees[edge]];
+    return !holders.moved[edge] && (holders.callees[edge] < 0 || !cuts[holders.callees[edge]]);
 }

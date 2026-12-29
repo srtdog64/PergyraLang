@@ -67,7 +67,7 @@ func DirectMirScalarProgramExpressionNodeReady(
         return DirectMirScalarProgramLogicalRecordExpressionNodeReady(facts, node);
     }
     if kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() { return DirectMirScalarProgramArrayBoolEmptyLiteralNodeReady(facts, node); }
-    if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+    if kind == DirectMirFloatingArrayLiteral() || kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
         return DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(facts, node);
     }
     if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() {

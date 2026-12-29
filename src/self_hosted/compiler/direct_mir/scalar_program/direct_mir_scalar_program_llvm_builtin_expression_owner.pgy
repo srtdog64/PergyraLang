@@ -1,3 +1,4 @@
+import "direct_mir_scalar_program_floating_array_llvm_owner.pgy";
 // LLVM builtin/direct-call expression dispatch behind typed GraphPlan facts.
 import "direct_mir_scalar_program_llvm_string_expression_owner.pgy";
 import "direct_mir_scalar_program_llvm_direct_call_expression_owner.pgy";
@@ -35,6 +36,10 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
             owns_array_string_elements, array_string_abi,
             array_string_projection);
     if literal.matched { return literal; }
+    if kind == DirectMirFloatingArrayLiteral() {
+        return DirectMirScalarProgramLlvmStringExpression(true, true,
+            DirectMirFloatingArrayLlvmValues(result_type, result, left, right, arguments), result);
+    }
     let int_populated_literal: DirectMirScalarProgramLlvmStringExpression =
         DirectMirScalarProgramLlvmArrayIntPopulatedLiteralExpressionAt(
             kind, result, left, right, arguments);

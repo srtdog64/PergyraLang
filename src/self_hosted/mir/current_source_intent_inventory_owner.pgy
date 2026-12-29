@@ -1,0 +1,98 @@
+// Checked source DIR and RIR inventory join. No backend inference.
+import "../air/typed_intent_source_obligation_owner.pgy";
+import "../dir/intent_exact_identity_contract_owner.pgy";
+import "../rir/intent_zone_resource_owner.pgy";
+import "declaration_fact_owner.pgy";
+
+// The already-admitted DIR owns signatures and transition facts. Reuse its
+// exact signature join; check the additional resolved nominal identities.
+func SelfRirIntentZoneInventoryMatchesDir(ref inventory: SelfRirIntentZoneInventory,
+    ref signatures: SemanticAstIntentSignatureFacts, ref dir: SelfDirIntentFacts,
+    ref declarations: SelfMirDeclarationRows) -> Bool {
+    if inventory.status != 2 || !dir.ok || inventory.source_digest != dir.artifact_identity_digest ||
+        inventory.source_count != dir.artifact_node_count || inventory.intent_count != ArrayLength(dir.intent_node_ids) ||
+        !SelfDirIntentReceiptSignatureReady(signatures,dir) { return false; }
+    let count: Int = ArrayLength(dir.participants.node_ids);
+    if count != ArrayLength(dir.participants.declaration_indices) { return false; }
+    let decl_count: Int = ArrayLength(declarations.names);
+    if decl_count != ArrayLength(declarations.source_syntax_ids) ||
+        decl_count != ArrayLength(declarations.nominal_kinds) { return false; }
+    var i: Int = 0; var group: Int = 0;
+    while i < inventory.intent_count {
+        if dir.result_modes[i] == "legacy_bool" {
+            if group >= ArrayLength(inventory.groups) || inventory.groups[group].intent_id != dir.intent_node_ids[i] ||
+                inventory.groups[group].count != dir.participant_counts[i] { return false; }
+            let start: Int = inventory.groups[group].start;
+            let n: Int = inventory.groups[group].count;
+            if start < 0 || n < 0 || start > ArrayLength(inventory.bindings) ||
+                n > ArrayLength(inventory.bindings) - start { return false; }
+            var j: Int = 0;
+            while j < n {
+                let binding_row: Int = start+j;
+                let row: Int = dir.participant_starts[i]+j;
+                if inventory.bindings[binding_row].ordinal != j || inventory.bindings[binding_row].declaration_id != dir.participants.node_ids[row] ||
+                    inventory.bindings[binding_row].alias != dir.participants.aliases[row] || inventory.bindings[binding_row].type_name != dir.participants.type_names[row] ||
+                    (inventory.bindings[binding_row].nominal_kind == "value") != dir.participants.is_values[row] { return false; }
+                if inventory.bindings[binding_row].nominal_kind != "value" {
+                    let target: Int = dir.participants.declaration_indices[row];
+                    if target < 0 || target >= decl_count ||
+                        !SelfRirIntentResolvedNominalMatches(inventory,binding_row,
+                            declarations.source_syntax_ids[target],declarations.nominal_kinds[target],declarations.names[target]) { return false; }
+                }
+                j = j + 1;
+            }
+            group = group + 1;
+        }
+        i = i + 1;
+    }
+    return group == ArrayLength(inventory.groups);
+}
+
+// AIR already validated the exact DIR identity receipt (including step IDs,
+// names and using aliases). Capture only the arg1 collision at this boundary.
+// No source reconstruction or second DIR digest computation.
+func SelfRirIntentZoneNamedStepsFromCheckedDir(inout inventory: SelfRirIntentZoneInventory,
+    ref air: SelfAirIntentObligations, ref dir: SelfDirIntentFacts) -> Bool {
+    if inventory.status!=2 || air.status==0 || air.status==4 ||
+        air.source_digest!=inventory.source_digest || air.source_count!=inventory.source_count ||
+        air.dir_digest<=0 || air.dir_digest!=dir.identity_digest || air.intent_count!=inventory.intent_count ||
+        inventory.step_dir_digest!=0 || ArrayLength(inventory.zone_named_steps)!=0 { return false; }
+    var rows: Array<SelfRirIntentZoneNamedStepCleanup> = [];
+    var i: Int=0; var group: Int=0;
+    while i<inventory.intent_count {
+        if dir.result_modes[i]=="legacy_bool" {
+            if group>=ArrayLength(inventory.groups)||inventory.groups[group].intent_id!=dir.intent_node_ids[i] { return false; }
+            let resource_start: Int=inventory.groups[group].start; let resource_count: Int=inventory.groups[group].count;
+            let size: Int=ArrayLength(inventory.bindings);
+            if resource_start<0||resource_count<0||resource_start>size||resource_count>size-resource_start { return false; }
+            let first: Int=dir.step_starts[i]; let count: Int=dir.step_counts[i];
+            var j: Int=0;
+            while j<count {
+                let row: Int=first+j;
+                if dir.steps.names[row]=="ZoneHandle" && dir.steps.using_aliases[row]!="" {
+                    let step_id: Int=dir.steps.node_ids[row];
+                    if step_id<=0 || step_id>=inventory.source_count || step_id!=dir.transitions.step_node_ids[row] { return false; }
+                    var chosen: Int=-1; var k: Int=0;
+                    while k<resource_count {
+                        if inventory.bindings[resource_start+k].alias==dir.steps.using_aliases[row] {
+                            if chosen>=0 { return false; }
+                            chosen=k;
+                        }
+                        k=k+1;
+                    }
+                    if chosen<0 { return false; }
+                    let source_id: Int=inventory.bindings[resource_start+chosen].declaration_id;
+                    if SelfRirIntentZoneBindingRow(inventory,resource_start,resource_count,chosen,source_id)<0 { return false; }
+                    ArrayPush(rows,SelfRirIntentZoneNamedStepCleanup(dir.intent_node_ids[i],step_id,j,chosen,source_id));
+                }
+                j=j+1;
+            }
+            group=group+1;
+        }
+        i=i+1;
+    }
+    if group!=ArrayLength(inventory.groups) { return false; }
+    inventory.zone_named_steps=rows;
+    inventory.step_dir_digest=air.dir_digest;
+    return true;
+}

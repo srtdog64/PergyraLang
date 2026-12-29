@@ -4,6 +4,7 @@
 // participant roles by ordinal or projection members by spelling.
 
 import "declaration_fact_owner.pgy";
+import "../semantic/domain_participant_fact_owner.pgy";
 import "domain_topology_fact_owner.pgy";
 import "../semantic/ast_nominal_constructor_fact_owner.pgy";
 import "../semantic/domain_projection_assignability_owner.pgy";
@@ -288,63 +289,57 @@ func SelfMirDomainProjectionPathResolve(
     );
 }
 
-func SelfMirDomainParticipantRolesFromDeclarations(
-    ref rows: SelfMirDeclarationRows,
-    ref constructors: SemanticAstNominalConstructorFacts
+func SelfMirDomainParticipantRolesFromSemantic(
+    ref rows: SelfMirDeclarationRows, ref participants: SemanticDomainParticipants,
+    program_id: Int
 ) -> SelfMirDomainParticipantRoleFacts {
+    if !participants.ok || program_id <= 0 || participants.program_id != program_id {
+        return SelfMirDomainParticipantRoleFactsEmpty(false);
+    }
     var roles: Array<String> = [];
     var owner_names: Array<String> = [];
     var owner_source_syntax_ids: Array<Int> = [];
     var field_names: Array<String> = [];
     var field_source_syntax_ids: Array<Int> = [];
     var field_type_names: Array<String> = [];
-    var declaration: Int = 0;
-    while declaration < ArrayLength(rows.names) {
-        let nominal_kind: String = rows.nominal_kinds[declaration];
-        if nominal_kind != "effect" && nominal_kind != "relation" {
-            declaration = declaration + 1;
-            continue;
-        }
-        let owner_id: Int = SelfMirDomainRuntimeConstructorNodeId(
-            constructors, rows.names[declaration], nominal_kind
-        );
-        var subject_rows: Array<Int> = [];
-        var offset: Int = 0;
-        while offset < rows.field_counts[declaration] {
-            let field: Int = rows.field_starts[declaration] + offset;
-            if rows.field_kinds[field] == NominalFieldKindSubjectSlot() ||
-                rows.field_kinds[field] == NominalFieldKindBindingSlot() {
-                ArrayPush(subject_rows, field);
-            }
-            offset = offset + 1;
-        }
-        if owner_id <= 0 ||
-            (nominal_kind == "effect" && ArrayLength(subject_rows) != 1) ||
-            (nominal_kind == "relation" && ArrayLength(subject_rows) != 2) {
+    var expected: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(rows.nominal_kinds) {
+        expected = expected + SemanticDomainParticipantCount(rows.nominal_kinds[i]);
+        i = i + 1;
+    }
+    if expected != ArrayLength(participants.rows) {
+        return SelfMirDomainParticipantRoleFactsEmpty(false);
+    }
+    i = 0;
+    while i < expected {
+        let owner: Int = SelfMirDomainRuntimeDeclarationIndex(rows, Concat("", participants.rows[i].owner_name));
+        if owner < 0 || participants.rows[i].owner_id <= 0 || rows.source_syntax_ids[owner] != participants.rows[i].owner_id ||
+            rows.nominal_kinds[owner] != participants.rows[i].owner_kind {
             return SelfMirDomainParticipantRoleFactsEmpty(false);
         }
-        let role_count: Int = ArrayLength(subject_rows);
-        var role_index: Int = 0;
-        while role_index < role_count {
-            var role_name: String = "effect-bearer";
-            if nominal_kind == "relation" && role_index == 0 {
-                role_name = "relation-source";
-            } else if nominal_kind == "relation" {
-                role_name = "relation-target";
-            }
-            let field: Int = subject_rows[role_index];
-            ArrayPush(roles, role_name);
-            ArrayPush(owner_names, rows.names[declaration]);
-            ArrayPush(owner_source_syntax_ids, owner_id);
-            ArrayPush(field_names, rows.field_names[field]);
-            ArrayPush(
-                field_source_syntax_ids,
-                rows.field_source_syntax_ids[field]
-            );
-            ArrayPush(field_type_names, rows.field_types[field]);
-            role_index = role_index + 1;
+        let field: Int = SelfMirDomainRuntimeFieldRow(rows, owner, Concat("", participants.rows[i].field_name), participants.rows[i].field_id);
+        if field < 0 || rows.field_types[field] != participants.rows[i].type_name ||
+            rows.field_kinds[field] != participants.rows[i].field_kind ||
+            !SemanticDomainParticipantBindingMatches(participants.rows[i].owner_kind, rows.field_kinds,
+                rows.field_starts[owner], rows.field_counts[owner], field, participants.rows[i].role) {
+            return SelfMirDomainParticipantRoleFactsEmpty(false);
         }
-        declaration = declaration + 1;
+        var prior: Int = 0;
+        while prior < i {
+            if field_source_syntax_ids[prior] == participants.rows[i].field_id ||
+                (owner_source_syntax_ids[prior] == participants.rows[i].owner_id && roles[prior] == participants.rows[i].role) {
+                return SelfMirDomainParticipantRoleFactsEmpty(false);
+            }
+            prior = prior + 1;
+        }
+        ArrayPush(roles, Concat("", participants.rows[i].role));
+        ArrayPush(owner_names, Concat("", participants.rows[i].owner_name));
+        ArrayPush(owner_source_syntax_ids, participants.rows[i].owner_id);
+        ArrayPush(field_names, Concat("", participants.rows[i].field_name));
+        ArrayPush(field_source_syntax_ids, participants.rows[i].field_id);
+        ArrayPush(field_type_names, Concat("", participants.rows[i].type_name));
+        i = i + 1;
     }
     return SelfMirDomainParticipantRoleFacts(
         true, roles, owner_names, owner_source_syntax_ids, field_names,
@@ -551,6 +546,7 @@ func SelfMirDomainProjectionAssignmentsFromTopology(
 func SelfMirDomainRuntimeAssignmentsFromFacts(
     ref rows: SelfMirDeclarationRows,
     ref constructors: SemanticAstNominalConstructorFacts,
+    ref participants: SemanticDomainParticipants, program_id: Int,
     topology: SelfMirDomainTopologyFacts,
     projection_maps: SelfDirDomainProjectionMapRows
 ) -> SelfMirDomainRuntimeAssignmentFacts {
@@ -558,7 +554,7 @@ func SelfMirDomainRuntimeAssignmentsFromFacts(
         return SelfMirDomainRuntimeAssignmentFactsEmpty(topology.ok, false);
     }
     let roles: SelfMirDomainParticipantRoleFacts =
-        SelfMirDomainParticipantRolesFromDeclarations(rows, constructors);
+        SelfMirDomainParticipantRolesFromSemantic(rows, participants, program_id);
     let projections: SelfMirDomainProjectionMemberAssignmentFacts =
         SelfMirDomainProjectionAssignmentsFromTopology(
             rows, constructors, topology, projection_maps
@@ -567,6 +563,6 @@ func SelfMirDomainRuntimeAssignmentsFromFacts(
         return SelfMirDomainRuntimeAssignmentFactsEmpty(false, true);
     }
     return SelfMirDomainRuntimeAssignmentFacts(
-        true, true, 1, roles, projections
+        true, true, program_id, roles, projections
     );
 }

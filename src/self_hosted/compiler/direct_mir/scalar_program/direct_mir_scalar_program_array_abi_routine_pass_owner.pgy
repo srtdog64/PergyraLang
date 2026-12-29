@@ -1,3 +1,4 @@
+import "../direct_mir_floating_array_owner.pgy";
 // Routine scope of the Array ABI scans in route admission. One pass over
 // the routines builds each routine's fact index and signature readiness
 // once and gives them to the Array<Int> value-result, Array<Bool> and
@@ -52,6 +53,11 @@ func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
             DirectMirRoutineInstanceSignatureAt(routine_instances, routine);
         let signature_ready: Bool =
             DirectMirRoutineSignatureFactReady(signature);
+        if index.valid && !DirectMirFloatingArrayDefinitionsReady(admitted, index) {
+            pass.routine_rejection_ordinal = routine;
+            pass.routine_rejection_stage = "floating-array-definition-layout";
+            return pass;
+        }
         pass.int_scan = DirectMirScalarProgramArrayIntValueResultScanRoutine(
             pass.int_scan, admitted, routine, index, signature, signature_ready);
         pass.bool_scan = DirectMirScalarProgramArrayBoolAbiScanRoutine(
@@ -61,4 +67,28 @@ func DirectMirScalarProgramArrayAbiRoutinePassFromAdmitted(
         routine = routine + 1;
     }
     return pass;
+}
+
+// Validate the exact result definition, never a name-only source-local hint.
+func DirectMirFloatingArrayDefinitionsReady(ref admitted: MirMachineLayerAdmittedJsonInput,
+    ref index: MirRoutineFactIndex) -> Bool {
+    var instruction: Int = 0;
+    while instruction < ArrayLength(index.instruction_facts.starts) {
+        let global: Int = index.instruction_facts.global_start + instruction;
+        let capture: MirRoutineInstructionScalarCapture =
+            MirRoutineInstructionFactBundleAtGlobal(index.instruction_facts, global);
+        if !capture.valid { return false; }
+        if DirectMirFloatingArray(capture.abi_type_name) {
+            if admitted.routines.instruction_kinds[global] != "def" { return false; }
+            let captured: Option<MirAbiLayoutRowCapture> = DirectMirInstructionAbiRow(
+                admitted.routines.source_json, admitted.routines.source_json_extent, capture);
+            if !IsSome(captured) { return false; }
+            let abi: MirAbiLayoutRowCapture = UnwrapOption(captured);
+            if !DirectMirFloatingArrayLayout(abi, capture.abi_type_name) {
+                return false;
+            }
+        }
+        instruction = instruction + 1;
+    }
+    return true;
 }

@@ -1,0 +1,108 @@
+// Source-only AIR obligations. These are static layer bindings, not RIR
+// transitions. A binary reader cannot mint this packet from its own tables.
+import "../semantic/domain_participant_fact_owner.pgy";
+
+struct SelfAirDomainScope {
+    source: SemanticDomainParticipants;
+}
+
+func SelfAirDomainScopeFromChecked(
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstNominalConstructorFacts,
+    ref packet: SemanticDomainParticipants
+) -> SelfAirDomainScope {
+    var roles: Array<SemanticDomainParticipant> = [];
+    var events: Array<SemanticZoneParticipantEvent> = [];
+    var i: Int = 0;
+    while i < ArrayLength(packet.rows) {
+        ArrayPush(roles, SemanticDomainParticipant(Concat("", packet.rows[i].role),
+            packet.rows[i].owner_id, Concat("", packet.rows[i].owner_name),
+            Concat("", packet.rows[i].owner_kind), packet.rows[i].field_id,
+            Concat("", packet.rows[i].field_name), Concat("", packet.rows[i].field_kind),
+            Concat("", packet.rows[i].type_name), packet.rows[i].ordinal, packet.rows[i].type_id));
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(packet.events) {
+        ArrayPush(events, SemanticZoneParticipantEvent(packet.events[i].node_id,
+            Concat("", packet.events[i].kind), packet.events[i].zone_id,
+            packet.events[i].layer_field_id, packet.events[i].layer_type_id,
+            packet.events[i].first_field_id, packet.events[i].second_field_id));
+        i = i + 1;
+    }
+    let copy: SemanticDomainParticipants = SemanticDomainParticipants(
+        packet.ok, packet.program_id, roles, packet.scope, packet.node_count, packet.revision,
+        Concat("", packet.text), events);
+    if copy.scope != 1 || !SemanticDomainParticipantsMatch(facts, artifact, copy) {
+        return SelfAirDomainScope(SemanticDomainParticipantsInvalid());
+    }
+    return SelfAirDomainScope(copy);
+}
+
+// Both canonical and indexed topology use the same decimal source IDs.
+// The role inventory is a set. Source directive order is significant.
+func SelfAirDomainTopologyMatches(
+    ref packet: SemanticDomainParticipants, ref kinds: Array<String>,
+    ref sites: Array<String>, ref zones: Array<String>, ref layers: Array<String>,
+    ref targets: Array<String>, ref left: Array<String>, ref right: Array<String>
+) -> Bool {
+    let n: Int = ArrayLength(kinds);
+    if !packet.ok || packet.scope != 1 || packet.program_id <= 0 ||
+        packet.revision <= 0 || packet.text == "" || packet.node_count <= 0 ||
+        ArrayLength(packet.rows) == 0 || ArrayLength(packet.events) == 0 ||
+        ArrayLength(sites) != n || ArrayLength(zones) != n || ArrayLength(layers) != n ||
+        ArrayLength(targets) != n || ArrayLength(left) != n || ArrayLength(right) != n {
+        return false;
+    }
+    var i: Int = 0;
+    var j: Int = 0;
+    while i < n {
+        let link: Bool = kinds[i] == "link-relation";
+        if link || kinds[i] == "apply-effect" {
+            if j >= ArrayLength(packet.events) || kinds[i] != packet.events[j].kind ||
+                sites[i] != ToString(packet.events[j].node_id) ||
+                zones[i] != ToString(packet.events[j].zone_id) ||
+                layers[i] != ToString(packet.events[j].layer_field_id) { return false; }
+            if link {
+                if left[i] != ToString(packet.events[j].first_field_id) ||
+                    right[i] != ToString(packet.events[j].second_field_id) { return false; }
+            } else if targets[i] != ToString(packet.events[j].first_field_id) { return false; }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return j == ArrayLength(packet.events);
+}
+
+func SelfAirDomainRolesMatch(
+    ref packet: SemanticDomainParticipants, ref roles: Array<String>,
+    ref owners: Array<String>, ref fields: Array<String>, ref types: Array<String>
+) -> Bool {
+    let n: Int = ArrayLength(packet.rows);
+    if !packet.ok || packet.scope != 1 || n <= 0 || ArrayLength(roles) != n ||
+        ArrayLength(owners) != n || ArrayLength(fields) != n || ArrayLength(types) != n {
+        return false;
+    }
+    var i: Int = 0;
+    while i < n {
+        if packet.rows[i].field_id <= 0 || packet.rows[i].type_id <= 0 ||
+            packet.rows[i].role == "" || packet.rows[i].role !=
+                SemanticDomainParticipantRole(packet.rows[i].owner_kind, packet.rows[i].ordinal) {
+            return false;
+        }
+        var hits: Int = 0;
+        var j: Int = 0;
+        while j < n {
+            if fields[j] == ToString(packet.rows[i].field_id) {
+                if owners[j] != ToString(packet.rows[i].owner_id) ||
+                    roles[j] != packet.rows[i].role || types[j] != packet.rows[i].type_name {
+                    return false;
+                }
+                hits = hits + 1;
+            }
+            j = j + 1;
+        }
+        if hits != 1 { return false; }
+        i = i + 1;
+    }
+    return true;
+}

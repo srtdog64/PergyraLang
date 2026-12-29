@@ -1,0 +1,106 @@
+import "../../air/domain_participant_scope_owner.pgy";
+
+func ParticipantProbeText() -> String {
+    return "Program:\n" +
+        "  Subject: Player\n" +
+        "    Fields:\n" +
+        "      let hp: Int\n" +
+        "      let name: String\n" +
+        "  TypeAlias: PlayerAlias = Player\n" +
+        "  TypeAlias: PlayerChain = PlayerAlias\n" +
+        "  Object: PlayerView\n" +
+        "    Fields:\n" +
+        "      hp: Int\n" +
+        "  TObject: PlayerDto\n" +
+        "    Fields:\n" +
+        "      name: String\n" +
+        "  Effect: Poisoned\n" +
+        "    SubjectSlot: bearer: PlayerAlias\n" +
+        "    ObjectSlot: view: PlayerView\n" +
+        "    Refresh: view from bearer\n" +
+        "  Relation: TrustedLink\n" +
+        "    SubjectSlot: source: PlayerAlias\n" +
+        "    SubjectSlot: target: PlayerChain\n" +
+        "    TObjectSlot: packet: PlayerDto\n" +
+        "    Publish: packet from target\n" +
+        "  Zone: BattleZone\n" +
+        "    SubjectSlot: player: Player\n" +
+        "    SubjectSlot: enemy: PlayerChain\n" +
+        "    EffectSlot: poison: Poisoned\n" +
+        "    RelationSlot: trust: TrustedLink\n" +
+        "    Apply: poison -> player\n" +
+        "    Link: trust between player, enemy\n";
+}
+
+func CheckParticipantScope() -> Bool {
+    let source: AstTreeArtifact = AstTreeArtifactFromText(ParticipantProbeText());
+    let facts: SemanticAstNominalConstructorFacts = SemanticAstNominalConstructorFactsFromArtifact(source);
+    var packet: SemanticDomainParticipants = SemanticDomainParticipantsFromCheckedConstructors(facts, source);
+    if !packet.ok || packet.scope != 1 || ArrayLength(packet.rows) != 3 ||
+        ArrayLength(packet.events) != 2 || !SemanticDomainParticipantsMatch(facts, source, packet) {
+        Log("checked producer rejected"); return false;
+    }
+    if packet.rows[1].type_name != "Player" || packet.rows[2].type_id != packet.rows[1].type_id ||
+        packet.rows[0].type_id != packet.rows[1].type_id ||
+        packet.events[1].first_field_id == packet.events[1].second_field_id ||
+        packet.events[1].layer_type_id != packet.rows[1].owner_id { return false; }
+    Log("checked chain and two distinct same-type slots");
+    let air: SelfAirDomainScope = SelfAirDomainScopeFromChecked(source, facts, packet);
+    if !air.source.ok { return false; }
+    let role_names: Array<String> = ["relation-target", "relation-source", "effect-bearer"];
+    let owners: Array<String> = [ToString(packet.rows[2].owner_id), ToString(packet.rows[1].owner_id), ToString(packet.rows[0].owner_id)];
+    let fields: Array<String> = [ToString(packet.rows[2].field_id), ToString(packet.rows[1].field_id), ToString(packet.rows[0].field_id)];
+    let types: Array<String> = ["Player", "Player", "Player"];
+    if !SelfAirDomainRolesMatch(air.source, role_names, owners, fields, types) { return false; }
+    let swapped: Array<String> = ["relation-source", "relation-target", "effect-bearer"];
+    if SelfAirDomainRolesMatch(air.source, swapped, owners, fields, types) { return false; }
+    let kinds: Array<String> = ["apply-effect", "link-relation"];
+    let sites: Array<String> = [ToString(packet.events[0].node_id), ToString(packet.events[1].node_id)];
+    let zones: Array<String> = [ToString(packet.events[0].zone_id), ToString(packet.events[1].zone_id)];
+    let layers: Array<String> = [ToString(packet.events[0].layer_field_id), ToString(packet.events[1].layer_field_id)];
+    let targets: Array<String> = [ToString(packet.events[0].first_field_id), "0"];
+    let left: Array<String> = ["0", ToString(packet.events[1].first_field_id)];
+    let right: Array<String> = ["0", ToString(packet.events[1].second_field_id)];
+    if !SelfAirDomainTopologyMatches(air.source, kinds, sites, zones, layers, targets, left, right) ||
+        SelfAirDomainTopologyMatches(air.source, kinds, sites, zones, layers, targets, right, left) {
+        return false;
+    }
+    Log("AIR reversed rows accepted, swapped roles and slot IDs refused");
+    packet.rows[1].role = "relation-target";
+    packet.rows[2].role = "relation-source";
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.rows[1].role = "relation-source";
+    packet.rows[2].role = "relation-target";
+    Log("role swap refused");
+    let before: Int = packet.events[1].second_field_id;
+    packet.events[1].second_field_id = packet.events[1].first_field_id;
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.events[1].second_field_id = before;
+    Log("same-type target replacement refused");
+    packet.rows[1].ordinal = 1;
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.rows[1].ordinal = 0;
+    packet.rows[1].type_id = packet.rows[1].owner_id;
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.rows[1].type_id = packet.rows[2].type_id;
+    Log("wrong ordinal and type declaration refused");
+    packet.revision = packet.revision + 1;
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.revision = source.identity_digest;
+    packet.text = "different source with same program ID";
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.text = ParticipantProbeText();
+    if !SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    Log("foreign revision and matching digest with stale text refused");
+    packet.rows[2].field_id = packet.rows[1].field_id;
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    packet.rows = [];
+    if SemanticDomainParticipantsMatch(facts, source, packet) { return false; }
+    Log("duplicate and missing refused");
+    return true;
+}
+
+func Main() -> Void {
+    if !CheckParticipantScope() { Exit(1); }
+    Log("participant scope OK");
+}

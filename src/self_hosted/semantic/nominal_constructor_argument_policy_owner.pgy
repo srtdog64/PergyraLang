@@ -6,12 +6,7 @@
 import "ast_nominal_constructor_fact_owner.pgy";
 import "../lib/nominal_field_kind_owner.pgy";
 
-// The topology owns projection products. Callers supply subject and binding slots.
-func SemanticNominalConstructorFieldIsArgument(nominal_kind: String, field_kind: String) -> Bool {
-    let hosted: Bool = nominal_kind == "zone" || nominal_kind == "relation" || nominal_kind == "effect";
-    return !hosted || field_kind == NominalFieldKindSubjectSlot() ||
-        field_kind == NominalFieldKindBindingSlot();
-}
+import "domain_participant_binding_owner.pgy";
 
 func SemanticAstNominalConstructorFieldIsArgument(
     ref constructors: SemanticAstNominalConstructorFacts,

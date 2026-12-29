@@ -1,0 +1,23 @@
+// One runtime projection before target spelling. C alone spells the Int ABI.
+import "direct_mir_scalar_cfg_graph_readiness_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_runtime_abi_owner.pgy";
+import "../../../mir/runtime_call_abi_fact_owner.pgy";
+
+func DirectMirScalarCfgCheckedRuntime(
+    ref plan: DirectMirScalarCfgGraphPlan, ref formatted_print: CompilerRuntimeCallAbiFact,
+    int_line_format: String, string_line_format: String, int_c_type: String, is_llvm: Bool
+) -> DirectMirScalarProgramRuntimeAbiProjection {
+    if !DirectMirScalarCfgGraphPlanDigestMatches(plan, plan.digest) || !plan.program.valid ||
+        !formatted_print.ok || formatted_print.call_shape != CompilerRuntimeCallAbiStringCallShape("formatted-print") ||
+        int_line_format == "" || string_line_format == "" || (!is_llvm && int_c_type == "") {
+        if is_llvm { Die("direct MIR scalar CFG LLVM plan or runtime ABI is invalid"); }
+        Die("direct MIR scalar CFG C plan or runtime ABI is invalid");
+    }
+    let runtime: DirectMirScalarProgramRuntimeAbiProjection =
+        DirectMirScalarProgramRuntimeAbiProjectionFromFact(plan.program.runtime_abi);
+    if !DirectMirScalarProgramRuntimeAbiProjectionReady(runtime, plan.program.runtime_abi) {
+        if is_llvm { Die("direct MIR scalar CFG program LLVM runtime ABI is invalid"); }
+        Die("direct MIR scalar CFG program C runtime ABI is invalid");
+    }
+    return runtime;
+}

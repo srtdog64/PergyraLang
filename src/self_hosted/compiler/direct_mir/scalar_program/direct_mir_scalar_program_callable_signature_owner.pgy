@@ -31,8 +31,47 @@ func DirectMirScalarProgramCallableReturnTypeReady(
             referenced_enum, type_name);
 }
 
-// A signature needs a return type the emitters return and one role for each
-// parameter. The number, order and mix of the parameters carry no rule.
+// One checked signature produces both the broad rejection location and
+// the unique role plan. A signature-only consumer still tests its own
+// family; route admission reports the envelope failure first.
+struct DirectMirCheckedCallable {
+    let stage: String;
+    let parameter_ordinal: Int;
+    let roles: DirectMirScalarProgramCallableParameterRolePlan;
+}
+
+func DirectMirCheckCallable(
+    ref signature: DirectMirRoutineSignatureFact,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    ref opaque_readonly_zones:
+        DirectMirScalarProgramOpaqueReadonlyZoneFact
+) -> DirectMirCheckedCallable {
+    let invalid: DirectMirScalarProgramCallableParameterRolePlan =
+        DirectMirScalarProgramCallableParameterRolePlanInvalid();
+    if !DirectMirRoutineSignatureFactReady(signature) {
+        return DirectMirCheckedCallable("signature", -1, invalid);
+    }
+    if signature.param_count < 0 { return DirectMirCheckedCallable("parameter-count", -1, invalid); }
+    if !DirectMirScalarProgramCallableReturnTypeReady(
+            signature.return_type, logical_record, payload_free_enum, referenced_enum) {
+        return DirectMirCheckedCallable("return-type", -1, invalid);
+    }
+    var unsupported: Int = -1;
+    let roles: DirectMirScalarProgramCallableParameterRolePlan =
+        DirectMirScalarProgramCheckedParameterRoles(signature, logical_record,
+            payload_free_enum, referenced_enum, opaque_readonly_zones, unsupported);
+    var stage: String = "ready";
+    if unsupported >= 0 { stage = "parameter-type-or-carriage"; }
+    // Intent cleanup remains a separate mandatory consumer.
+    if signature.kind == "intent" && (signature.return_type != CompilerAbiLayoutBoolTypeName() ||
+        !DirectMirRoutineIntentParameterSetReady(signature.parameters)) {
+        return DirectMirCheckedCallable(stage, unsupported, invalid);
+    }
+    return DirectMirCheckedCallable(stage, unsupported, roles);
+}
+
 func DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
@@ -41,24 +80,7 @@ func DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
     ref opaque_readonly_zones:
         DirectMirScalarProgramOpaqueReadonlyZoneFact
 ) -> Bool {
-    if !DirectMirRoutineSignatureFactReady(signature) { return false; }
-    // MIR already owns the synthesized participant/value binder of an
-    // intent. This admits only its signature; the CFG cleanup protocol
-    // remains a separate mandatory consumer.
-    if signature.kind == "intent" &&
-        (signature.return_type != CompilerAbiLayoutBoolTypeName() ||
-         !DirectMirRoutineIntentParameterSetReady(signature.parameters)) {
-        return false;
-    }
-    if !DirectMirScalarProgramCallableReturnTypeReady(
-            signature.return_type, logical_record, payload_free_enum,
-            referenced_enum) {
-        return false;
-    }
-    let plan: DirectMirScalarProgramCallableParameterRolePlan =
-        DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedEnum(
-            signature, logical_record, payload_free_enum, referenced_enum,
-            opaque_readonly_zones);
-    return DirectMirScalarProgramCallableParameterRolePlanReady(
-        plan, signature.param_count);
+    let checked: DirectMirCheckedCallable = DirectMirCheckCallable(signature, logical_record,
+        payload_free_enum, referenced_enum, opaque_readonly_zones);
+    return checked.roles.valid;
 }

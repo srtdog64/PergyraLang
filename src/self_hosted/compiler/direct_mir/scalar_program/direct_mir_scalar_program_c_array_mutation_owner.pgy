@@ -100,6 +100,7 @@ func DirectMirScalarProgramCArrayMutation(
     if kind == DirectMirScalarCfgOpArrayBoolPush() {
         symbol = "pgy_ab_push"; value_type = "long long"; cast = "(long long)(";
     }
+    if kind == DirectMirFloatingArrayPush() { symbol = "pgy_array_push_" + DirectMirFloatingArrayElement(plan.local_types[target_local]); }
     var target_array: String = "";
     if target_local >= 0 {
         target_array = DirectMirScalarCfgCOperand(plan, -1, target_local, "");
@@ -155,6 +156,10 @@ func DirectMirScalarProgramCArrayMutation(
         symbol = CollectionRuntimeCSetFn(1);
     }
     if kind == DirectMirScalarCfgOpArrayBoolSet() { symbol = CollectionRuntimeCSetFn(4); value_type = "bool"; }
+    if kind == DirectMirFloatingArraySet() {
+        symbol = "pgy_array_set_" + DirectMirFloatingArrayElement(plan.local_types[target_local]);
+        value_type = DirectMirFloatingArrayScalar(plan.local_types[target_local]);
+    }
     // The Slice write the preamble holds takes the descriptor and stores through it.
     if kind == DirectMirScalarCfgOpLocalSliceIntSet() { symbol = DirectMirScalarProgramCSliceRuntimeFact(CompilerAbiLayoutSliceIntTypeName()).c_slice_set_fn; }
     let stem: String = Concat("pgy_set_", ToString(operation));

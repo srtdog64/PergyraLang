@@ -1,0 +1,12 @@
+// prints 1
+// Initializers produce independent Clone results.
+func Main() -> Void {
+    var first: Array<Int> = [];
+    ArrayPush(first, 1);
+    var second: Array<Int> = first;
+    let alias: Array<Int> = first;
+    first = [];
+    ArrayPush(first, 7);
+    ArrayPush(second, 2);
+    Log(alias[0]);
+}

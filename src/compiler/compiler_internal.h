@@ -36,6 +36,19 @@
 #define PGY_CFLAGS_THREAD_FLAG "-pthread"
 #endif
 
+/* Only the two execution plans own memory. The projection row remains
+ * available for artifact identity after the emitter releases those plans. */
+typedef struct CompilerBackendPlans {
+    PgyVerifiedProjectionPlanRow projection;
+    PgySpawnLanePlan spawn;
+    PgyVerifiedParallelCapturePlan capture;
+} CompilerBackendPlans;
+
+const char *compiler_prepare_backend_plans(
+    const CompilerIRBundle *bundle, const PgyAirVerification *air,
+    PgyProjectionTarget target, CompilerBackendPlans *plans);
+void compiler_release_backend_plans(CompilerBackendPlans *plans);
+
 CompilerResult *compiler_error(const char *message);
 CompilerResult *compiler_error_with_code(const char *message, const char *code);
 CompilerResult *compiler_error_full(const char *message,

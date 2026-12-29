@@ -87,7 +87,7 @@ func DirectMirScalarProgramLogicalRecordTerminalFieldTypeReady(
             type_name) ||
         type_name == CompilerAbiLayoutOptionIntTypeName() ||
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
-        type_name == CompilerAbiLayoutArrayLongTypeName() ||
+        DirectMirFloatingArray(type_name) || type_name == CompilerAbiLayoutArrayLongTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         type_name == CompilerAbiLayoutArrayStringTypeName();
 }

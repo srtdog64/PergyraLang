@@ -229,6 +229,9 @@ typedef struct
     ASTNode         *ast;
     bool             has_source_statement_syntax_id;
     uint32_t         source_statement_syntax_id;
+    /* Only an explicit participant zone read. Not a scope certificate. */
+    PgyIntentUsingFact intent_read;
+    size_t intent_read_ordinal;
 } RIROp;
 
 typedef struct
@@ -365,6 +368,11 @@ const RIRFlowFact *rir_flow_block_fact_at(const RIRFlowBlock *block,
 
 const char *rir_scope_kind_name(RIRScopeKind kind);
 const char *rir_fact_kind_name(RIRFactKind kind);
+bool rir_intent_reads_current(const RIRProgram *, const HIRProgram *);
+/* Pass the semantic owner when present. AIR uses the independently sealed HIR copy. */
+bool rir_intent_inputs_current(const RIRProgram *, const HIRProgram *,
+                               const struct SemanticResult *);
+const RIRFact *rir_explicit_zone_for_read(const RIRScope *, const RIROp *);
 const char *rir_resource_kind_name(RIRResourceKind kind);
 const char *rir_resource_state_name(RIRResourceState state);
 const char *rir_op_kind_name(RIROpKind kind);

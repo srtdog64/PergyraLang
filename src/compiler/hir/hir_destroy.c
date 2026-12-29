@@ -27,11 +27,13 @@ hir_destroy(HIRProgram *hir)
         return;
 
     hir_cfg_program_execution_release(hir);
+    pgy_using_drop(hir->intent_using_snapshot);
     free(hir->items);
     free(hir->decls);
     if (hir->routines != NULL) {
         for (size_t i = 0; i < hir->routine_count; i++) {
             hir_cfg_execution_release(&hir->routines[i]);
+            free(hir->routines[i].intent_using);
             if (hir->routines[i].cfg.blocks != NULL) {
                 for (size_t j = 0; j < hir->routines[i].cfg.block_count; j++) {
                     free(hir->routines[i].cfg.blocks[j].statements);

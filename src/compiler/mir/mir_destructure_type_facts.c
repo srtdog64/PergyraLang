@@ -1,4 +1,8 @@
 #include "mir_destructure_type_facts.h"
+#include "mir_string_result_internal.h"
+#include "mir_liveness_dce.h"
+#include "mir_abi_layout.h"
+#include "../../parser/ast_api.h"
 
 #include "../../common/string_compat.h"
 
@@ -40,6 +44,91 @@ mir_destructure_output_matches(const MIRBasicBlock *block, uint32_t id,
         found = true;
     }
     return found;
+}
+
+/* Borrowed element views may live until the function exit only when every
+ * SSA use is accounted for by a non-retaining reader. A loop could replace
+ * the saved descriptor before its retirement, so it needs a separate plan. */
+static bool
+local_element_views(const MIRRoutine *r, const MIRInstruction *inst)
+{
+    if (!mir_string_result_plain_function(r) || r->owner_name ||
+        !r->return_type_name || r->loop_flow_summary_count || !r->value_summaries ||
+        !inst->destructure_result_names) return false;
+    for (size_t i = 0; i < mir_instruction_destructure_binding_count(inst); ++i) {
+        const char *name = inst->destructure_result_names[i];
+        int index = mir_find_value_summary(r, name);
+        if (index < 0) return false;
+        const MIRValueSummary *s = &r->value_summaries[index];
+        if (s->def_block >= r->block_count ||
+            s->def_inst >= r->blocks[s->def_block].instruction_count ||
+            &r->blocks[s->def_block].instructions[s->def_inst] != inst ||
+            s->used_by_phi || s->has_ast_reassignment || s->reaches_cleanup) return false;
+        size_t seen = 0;
+        for (size_t b = 0; b < r->block_count; ++b) {
+            const MIRBasicBlock *block = &r->blocks[b];
+            if (!block->is_reachable) continue;
+            for (size_t j = 0; j < block->instruction_count; ++j) {
+                const MIRInstruction *use = &block->instructions[j];
+                for (size_t k = 0; k < use->use_count; ++k) {
+                    if (!use->uses || !use->uses[k]) return false;
+                    if (strcmp(use->uses[k], name)) continue;
+                    if (!mir_string_result_is_read_statement(r, use)) return false;
+                    ++seen;
+                }
+            }
+        }
+        if (seen != s->use_count) return false;
+    }
+    return true;
+}
+
+bool
+mir_plan_destructure_storage(MIRRoutine *r, MIRInstruction *inst)
+{
+    if (!ast_call_owns_string_array(inst->expr0) || !local_element_views(r, inst))
+        return true;
+    const char *type = ast_call_semantic_value_type_name(inst->expr0);
+    if (!type || strcmp(type, "Array<String>")) return false;
+    const MIRTypeLayout *layout = mir_abi_lookup(type);
+    if (!layout || !mir_abi_layout_id(layout)) return false;
+    inst->abi_type_name = pgy_arena_strdup(&r->scratch, type);
+    inst->type_layout = layout;
+    inst->abi_layout_id = mir_abi_layout_id(layout);
+    return inst->abi_type_name && mir_plan_stored_array(r, inst, inst->expr0, type);
+}
+
+static bool
+storage_ready(const MIRRoutine *r, const MIRBasicBlock *block, const MIRInstruction *inst)
+{
+    if (!ast_call_owns_string_array(inst->expr0))
+        return !inst->stored_array_site;
+    const char *type = ast_call_semantic_value_type_name(inst->expr0);
+    if (!type || strcmp(type, "Array<String>") ||
+        !ast_call_semantic_callee_is_stdlib(inst->expr0) ||
+        ast_call_semantic_callee_decl_id(inst->expr0)) return false;
+    if (!block->is_reachable || !local_element_views(r, inst))
+        return !inst->stored_array_site;
+    if (!inst->abi_type_name || strcmp(inst->abi_type_name, type) ||
+        !inst->type_layout || inst->type_layout != mir_abi_lookup(type) ||
+        !inst->abi_layout_id || inst->abi_layout_id != mir_abi_layout_id(inst->type_layout) ||
+        inst->stored_array_site != inst->expr0 || !r->stored_array_rows ||
+        r->stored_array_count > r->instruction_count ||
+        inst->stored_array_slot >= r->stored_array_count) return false;
+    const MIRResourceRuntimeRow *row = &r->stored_array_rows[inst->stored_array_slot];
+    if (!mir_abi_resource_runtime_row_matches_owner(row) ||
+        strcmp(row->abi_type_name, type) || strcmp(row->resource_op_name, "ReleaseOwnedStorage"))
+        return false;
+    size_t ordinal = 0;
+    for (size_t b = 0; b < r->block_count; ++b) {
+        const MIRBasicBlock *bb = &r->blocks[b];
+        for (size_t i = 0; i < bb->instruction_count; ++i) {
+            const MIRInstruction *other = &bb->instructions[i];
+            if (other->kind == MIR_INST_RETURN && !bb->retires_stored_arrays) return false;
+            if (other->stored_array_site && other->stored_array_slot != ordinal++) return false;
+        }
+    }
+    return ordinal == r->stored_array_count;
 }
 
 /* Each semantic position selects exactly one declaration and SSA output.
@@ -93,6 +182,11 @@ mir_destructure_bindings_ready(const MIRRoutine *routine,
 
         if (fact == NULL || id == 0 || fact->binding_syntax_id != id
             || fact->binding_type_name == NULL
+            || (ast_call_owns_string_array(inst->expr0)
+                ? (!fact->owned_string_array_call_id ||
+                   fact->owned_string_array_call_id != ast_node_stable_id(inst->expr0) ||
+                   strcmp(fact->binding_type_name, "String"))
+                : fact->owned_string_array_call_id != 0)
             || (i == 0 && inst->destructure_element_type_name != NULL
                 && strcmp(inst->destructure_element_type_name, fact->binding_type_name) != 0)
             || local == NULL || name == NULL || strcmp(local->name, name) != 0
@@ -109,7 +203,7 @@ mir_destructure_bindings_ready(const MIRRoutine *routine,
         if (!mir_destructure_output_matches(block, id, name, result))
             return false;
     }
-    return true;
+    return storage_ready(routine, block, inst);
 }
 
 bool

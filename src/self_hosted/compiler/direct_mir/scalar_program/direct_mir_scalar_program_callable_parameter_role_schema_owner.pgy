@@ -53,7 +53,9 @@ func DirectMirScalarProgramCallableParameterRolePlanReady(
             plan.array_readonly_ref_count + plan.identity_cell_count +
             plan.opaque_readonly_zone_count + plan.resource_slot_count == parameter_count;
 }
-func DirectMirScalarProgramDirectValueParameterReady(
+// These four shapes are only claims after the ordinal passes the shared
+// callable value policy. The role projection owns that conjunction.
+func DirectMirScalarProgramDirectValueParameterShape(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
     return ordinal >= 0 && ordinal < signature.param_count &&
@@ -67,11 +69,9 @@ func DirectMirScalarProgramDirectValueParameterReady(
          DirectMirScalarProgramReadonlyStringParameterReady(
             signature, ordinal) ||
          DirectMirScalarProgramReadonlyValueParameterReady(
-            signature, ordinal)) &&
-        DirectMirScalarProgramCallableParameterSupported(
-            signature, ordinal);
+            signature, ordinal));
 }
-func DirectMirScalarProgramPlainArrayValueResultParameterReady(
+func DirectMirScalarProgramPlainArrayValueResultParameterShape(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
     return ordinal >= 0 && ordinal < signature.param_count &&
@@ -79,17 +79,14 @@ func DirectMirScalarProgramPlainArrayValueResultParameterReady(
             CompilerAbiLayoutArrayIntTypeName() ||
          signature.parameters.type_names[ordinal] ==
             CompilerAbiLayoutArrayBoolTypeName()) &&
-        signature.parameters.carriages[ordinal] == "value-result" &&
-        DirectMirScalarProgramCallableParameterSupported(
-            signature, ordinal);
+        signature.parameters.carriages[ordinal] == "value-result";
 }
-func DirectMirScalarProgramArrayStringValueResultParameterReady(ref signature: DirectMirRoutineSignatureFact, ordinal: Int) -> Bool {
+func DirectMirScalarProgramArrayStringValueResultParameterShape(ref signature: DirectMirRoutineSignatureFact, ordinal: Int) -> Bool {
     return ordinal >= 0 && ordinal < signature.param_count &&
         signature.parameters.type_names[ordinal] == CompilerAbiLayoutArrayStringTypeName() &&
-        signature.parameters.carriages[ordinal] == "value-result" &&
-        DirectMirScalarProgramCallableParameterSupported(signature, ordinal);
+        signature.parameters.carriages[ordinal] == "value-result";
 }
-func DirectMirScalarProgramAbiValueParameterReady(
+func DirectMirScalarProgramAbiValueParameterShape(
     ref signature: DirectMirRoutineSignatureFact, ordinal: Int
 ) -> Bool {
     return ordinal >= 0 && ordinal < signature.param_count &&
@@ -104,8 +101,6 @@ func DirectMirScalarProgramAbiValueParameterReady(
         (signature.parameters.carriages[ordinal] == "value" ||
          DirectMirScalarProgramOwnedArrayValueParameterReady(signature, ordinal) ||
          DirectMirScalarProgramOwnedArrayStringParameterReady(
-            signature, ordinal)) &&
-        DirectMirScalarProgramCallableParameterSupported(
-            signature, ordinal);
+            signature, ordinal));
 }
 

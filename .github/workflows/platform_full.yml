@@ -178,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [parser, semantic, codegen, driver, harness-evidence, codegen-seed-gates]
+        shard: [parser, semantic, codegen, driver, harness-evidence, codegen-seed-gates, intent-zone-source]
     steps:
       - uses: actions/checkout@v6
 
@@ -212,6 +212,20 @@ jobs:
           export PGY_BIN="$PWD/bin/pgy"
           export PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver"
           bash scripts/ci_self_host_platform_parity_shard_owner.sh
+
+      - name: Preserve linux intent-zone source gate receipts
+        if: always() && matrix.shard == 'intent-zone-source'
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-full-linux-intent-zone-source-evidence
+          path: |
+            .tmp/self_hosted/intent_zone_production/run.*/*.json
+            .tmp/self_hosted/intent_zone_production/run.*/*.stdout
+            .tmp/self_hosted/intent_zone_production/run.*/*.stderr
+            .tmp/self_hosted/intent_zone_production/run.*/*.time.txt
+            .tmp/self_hosted/intent_zone_production/run.*/*.ast
+          if-no-files-found: error
+          retention-days: 7
 
   # The Windows driver is the DRV-2 C the Linux toolchain emitted, compiled
   # here. Emitting it again here repeated the codegen seed bootstrap and the
@@ -326,7 +340,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [parser, semantic, codegen, driver, codegen-seed]
+        shard: [parser, semantic, codegen, driver, codegen-seed, intent-zone-source]
     steps:
       - uses: actions/checkout@v6
 
@@ -365,6 +379,20 @@ jobs:
           export PGY_BIN="$PWD/bin/pgy.exe"
           export PGY_SELF_DRIVER_BIN="$PWD/bin/pgy-self-driver.exe"
           bash scripts/ci_self_host_platform_parity_shard_owner.sh
+
+      - name: Preserve windows intent-zone source gate receipts
+        if: always() && matrix.shard == 'intent-zone-source'
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-full-windows-intent-zone-source-evidence
+          path: |
+            .tmp/self_hosted/intent_zone_production/run.*/*.json
+            .tmp/self_hosted/intent_zone_production/run.*/*.stdout
+            .tmp/self_hosted/intent_zone_production/run.*/*.stderr
+            .tmp/self_hosted/intent_zone_production/run.*/*.time.txt
+            .tmp/self_hosted/intent_zone_production/run.*/*.ast
+          if-no-files-found: error
+          retention-days: 7
 
   platform-full-macos-c-only:
     runs-on: macos-latest

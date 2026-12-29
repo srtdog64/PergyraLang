@@ -204,6 +204,16 @@ doc = copy.deepcopy(base)
 doc["domain_runtime_assignments"]["participant_roles"][0]["role"] = "unknown"
 mutations["unknown-participant-role"] = doc
 
+# Preserve every program, owner, field and type identity. Change only role labels.
+doc = copy.deepcopy(base)
+pair = {r["role"]: r for r in doc["domain_runtime_assignments"]["participant_roles"]
+        if r["owner_name"] == "TrustedLink"}
+left, right = pair["relation-source"], pair["relation-target"]
+assert left["field_type_name"] == right["field_type_name"] == "Player"
+assert left["field_syntax_id"] != right["field_syntax_id"]
+left["role"], right["role"] = right["role"], left["role"]
+mutations["same-type-role-swap"] = doc
+
 # Keep the role table internally consistent. Only its join to topology is wrong.
 owners = {r["owner_name"]: r["owner_source_syntax_id"] for r in base["domain_topology"]["rows"]}
 for case, replacements in (
@@ -313,7 +323,7 @@ for negative in "$BUILD_DIR"/negative-*.mir.json; do
     grep -Eq 'MIR (machine-layer|domain runtime assignment) facts are missing or invalid' \
         "$negative.out" "$negative.err" \
         || { cat "$negative.out" "$negative.err" >&2; fail "$name diagnostic drifted"; }
-    if [[ "$name" == negative-role-owner-* ]]; then
+    if [[ "$name" == negative-role-owner-* || "$name" == negative-same-type-role-swap ]]; then
         for target in c llvm; do
             artifact="$BUILD_DIR/$name.$target"
             [[ ! -e "$artifact" ]] || fail "unexpected prior artifact $artifact"

@@ -103,6 +103,7 @@ func SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
         if !SelfMirCurrentSourceEvidenceCandidateEmptyReady(evidence){Die("source evidence candidate carrier is not empty");}
         evidence=SelfMirCurrentSourceEvidenceFromDomain(artifact,analysis,zone_carriage,initializer_types,assignment_types,statement_types,domain_facts,domain_projection.domain_graph,boundary_enabled,air_enabled);
         if evidence.air_intents.status==4{return SelfMirProgramFactsError(facts,"mir_air_intent_source_invalid","AIR intent obligations require the current admitted DIR source");}
+        if air_enabled && evidence.zone_inventory.status!=2{return SelfMirProgramFactsError(facts,"mir_rir_zone_inventory_invalid","RIR zone inventory requires current checked semantic and DIR participant identities");}
     }
     SelfMirArtifactPressureStage(observe_pressure, "domain-projection:done");
     let declarations: SelfMirDeclarationRows = domain_facts.declarations;

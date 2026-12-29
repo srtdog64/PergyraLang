@@ -1,4 +1,6 @@
 #include "dir_internal.h"
+#include "../hir.h"
+#include "parser/ast_api.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -138,8 +140,26 @@ intent_step_index_for_syntax_id(ASTNode **steps,
     return SIZE_MAX;
 }
 
+/* Only syntax-only and typed-result paths lack an ordinary inventory.
+ * A checked row selects its declaration independently of display spelling. */
+static size_t
+participant_target(const DIRProgram *dir, const PgyIntentParticipant *row)
+{
+    size_t hit = SIZE_MAX;
+    for (size_t i = 0; i < dir->node_count; ++i) {
+        const DIRNode *node = &dir->nodes[i];
+        if (!row->target_decl_id || node->source_syntax_id != row->target_decl_id) continue;
+        if (!node->ast || node->ast != row->target || ast_node_stable_id(node->ast) != row->target_decl_id ||
+            (node->kind == DIR_NODE_ZONE) != (row->classification == PGY_INVOLVES_ZONE))
+            continue;
+        if (hit != SIZE_MAX) return SIZE_MAX;
+        hit = i;
+    }
+    return hit;
+}
+
 bool
-dir_collect_intent_info(DIRProgram *dir, size_t from_id, ASTNode *node)
+dir_collect_intent_info(DIRProgram *dir, size_t from_id, ASTNode *node, const HIRProgram *hir)
 {
     DIRIntentInfo info;
     ASTNode **involves_nodes;
@@ -165,9 +185,20 @@ dir_collect_intent_info(DIRProgram *dir, size_t from_id, ASTNode *node)
         DIRIntentParticipant participant;
         memset(&participant, 0, sizeof(participant));
         participant.alias = ast_intent_involves_alias(inv);
+        participant.ordinal = i;
+        participant.declaration_id = ast_node_stable_id(inv);
+        participant.type_ref_id = ast_node_stable_id(ast_intent_involves_subject_type(inv));
         participant.subject_type_name = type_name(
             dir, ast_intent_involves_subject_type(inv));
-        {
+        if (hir && hir->intent_using_snapshot && !info.has_typed_result) {
+            const PgyIntentParticipant *row = pgy_using_participant(
+                hir->intent_using_snapshot, ast_node_stable_id(node), i);
+            if (!row || row->declaration_id != participant.declaration_id ||
+                row->type_ref_id != participant.type_ref_id) goto invalid_participant;
+            participant.checked_target_id = row->target_decl_id;
+            participant.subject_type_node_id = participant_target(dir, row);
+            if (participant.subject_type_node_id == SIZE_MAX) goto invalid_participant;
+        } else {
             ssize_t to = dir_find_any_node_by_name(dir, participant.subject_type_name);
             participant.subject_type_node_id = to >= 0 ? (size_t)to : SIZE_MAX;
         }
@@ -193,6 +224,9 @@ dir_collect_intent_info(DIRProgram *dir, size_t from_id, ASTNode *node)
         participant.subject_type_name = type_name(
             dir, ast_intent_value_type(value));
         participant.is_value_binding = true;
+        participant.ordinal = involve_count + i;
+        participant.declaration_id = ast_node_stable_id(value);
+        participant.type_ref_id = ast_node_stable_id(ast_intent_value_type(value));
         {
             ssize_t to = dir_find_any_node_by_name(dir, participant.subject_type_name);
             participant.subject_type_node_id = to >= 0 ? (size_t)to : SIZE_MAX;
@@ -454,6 +488,9 @@ step_oom:
         goto oom;
     return true;
 
+invalid_participant:
+    free(info.participants);
+    return dir_failf(dir, "DIR intent participant has no current checked target");
 oom:
     free(info.participants);
     free(info.failure_terminals);

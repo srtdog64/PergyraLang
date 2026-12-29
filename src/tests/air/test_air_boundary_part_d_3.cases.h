@@ -157,8 +157,8 @@ test_air_original_callable_inventory_cannot_disappear(void)
         ASTNode *owner = statement_count == 0 ? NULL :
             ast_program_statement(sem->annotated_ast, statement_count - 1);
         dir = dir_lower(sem->annotated_ast, &error);
-        hir = hir_lower(sem->annotated_ast, &error);
-        rir = rir_lower(sem->annotated_ast, &error);
+        hir = hir_lower_with_semantic_facts(sem, NULL, &error);
+        if (hir) rir = rir_lower_with_hir_facts(sem->annotated_ast, hir, &error);
         if (owner == NULL || ast_node_stable_id(owner) == 0 || dir == NULL ||
             hir == NULL || rir == NULL ||
             !rir_enrich_with_hir_flow(rir, hir, &error) ||
@@ -351,11 +351,11 @@ test_air_rejects_foreign_dir_program_with_matching_numeric_root_id(void)
         if (sem_a == NULL || sem_b == NULL || !sem_a->success || !sem_b->success)
             goto pair_cleanup;
         dir_a = dir_lower(sem_a->annotated_ast, &error_a);
-        hir_a = hir_lower(sem_a->annotated_ast, &error_a);
-        rir_a = rir_lower(sem_a->annotated_ast, &error_a);
+        hir_a = hir_lower_with_semantic_facts(sem_a, NULL, &error_a);
+        if (hir_a) rir_a = rir_lower_with_hir_facts(sem_a->annotated_ast, hir_a, &error_a);
         dir_b = dir_lower(sem_b->annotated_ast, &error_b);
-        hir_b = hir_lower(sem_b->annotated_ast, &error_b);
-        rir_b = rir_lower(sem_b->annotated_ast, &error_b);
+        hir_b = hir_lower_with_semantic_facts(sem_b, NULL, &error_b);
+        if (hir_b) rir_b = rir_lower_with_hir_facts(sem_b->annotated_ast, hir_b, &error_b);
         if (dir_a == NULL || hir_a == NULL || rir_a == NULL ||
             dir_b == NULL || hir_b == NULL || rir_b == NULL ||
             !rir_enrich_with_hir_flow(rir_a, hir_a, &error_a) ||

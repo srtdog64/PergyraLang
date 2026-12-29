@@ -104,7 +104,8 @@ lower_mir_from_source_mode(const char *source, bool land,
             dir = dir_lower_with_hir_facts(
                 sem->annotated_ast, *hir_out, &dir_error);
         }
-        *rir_out = rir_lower(sem->annotated_ast, &rir_error);
+        *rir_out = *hir_out ? rir_lower_with_hir_facts(
+            sem->annotated_ast, *hir_out, &rir_error) : NULL;
         if (*hir_out != NULL && *rir_out != NULL)
             (void)rir_enrich_with_hir_flow(*rir_out, *hir_out, &rir_error);
         if (*hir_out != NULL && dir != NULL && *rir_out != NULL
@@ -959,6 +960,7 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_runtime_call_abi.cases.h"
 #include "tests/mir/test_mir_machine_contact_identity.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity.cases.h"
+#include "tests/mir/test_mir_destructure_storage.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity_part_2.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation_2.cases.h"
@@ -987,6 +989,7 @@ test_mir_lowering(void)
     test_ast_growth_preserves_binding_identity();
     test_mir_select_receive_binding_type_identity();
     test_mir_destructure_output_identity();
+    test_mir_destructure_storage();
     test_mir_builtin_before_callable_shadow();
     test_mir_scalar_parameter_wire_identity();
     test_mir_nominal_field_binding_identity();

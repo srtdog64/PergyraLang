@@ -266,6 +266,7 @@ struct ASTNode
             bool           semantic_callee_builtin_kind_set, semantic_callee_is_stdlib;
             uint32_t       semantic_runtime_call_abi_id;
             bool           semantic_runtime_call_abi_id_set;
+            bool           semantic_owns_string_array; /* fresh descriptor and all elements */
             /* Semantic-owned Array<String> element-lifetime transition.
              * Parser code only preserves this sealed receipt. */
             uint32_t       semantic_collection_effect_kind;

@@ -1,0 +1,150 @@
+// This probe uses actual parser-produced AST and the same typed inventory
+// producer and canonical-column consumer as the source driver. The supplied
+// carrier rows are validator-only, never lowered as executable MIR.
+import "../../rir/intent_zone_resource_owner.pgy";
+import "../../codegen/text/text_owner.pgy";
+
+struct ProbeColumns {
+    roles: Array<String>;
+    starts: Array<Int>;
+    counts: Array<Int>;
+    names: Array<String>;
+    kinds: Array<String>;
+    arg0s: Array<String>;
+    arg1s: Array<String>;
+    anchors: Array<String>;
+    sources: Array<String>;
+    ids: Array<Int>;
+}
+func ProbeAppend(inout c: ProbeColumns,name: String,kind: String,alias: String,
+    type_name: String,anchor: String,source: String,id: Int) -> Void {
+    ArrayPush(c.names,Concat("",name)); ArrayPush(c.kinds,Concat("",kind));
+    ArrayPush(c.arg0s,Concat("",alias)); ArrayPush(c.arg1s,Concat("",type_name));
+    ArrayPush(c.anchors,Concat("",anchor)); ArrayPush(c.sources,Concat("",source));
+    ArrayPush(c.ids,id);
+}
+func ProbeFacts(ref inventory: SelfRirIntentZoneInventory) -> ProbeColumns {
+    var c: ProbeColumns=ProbeColumns([],[],[],[],[],[],[],[],[],[]);
+    let count: Int=ArrayLength(inventory.bindings);
+    ArrayPush(c.roles,"entry"); ArrayPush(c.starts,0); ArrayPush(c.counts,2*count);
+    var i: Int=0;
+    while i<count {
+        let alias: String=Concat("",inventory.bindings[i].alias);
+        let type_name: String=Concat("",inventory.bindings[i].type_name);
+        let id: Int=inventory.bindings[i].declaration_id;
+        var slot: String="participant"; var source: String="AST_INTENT_INVOLVES";
+        var mirror: String="IntentParticipant";
+        if inventory.bindings[i].nominal_kind == "value" {
+            slot="value"; source="AST_INTENT_VALUE"; mirror="IntentValue";
+        }
+        ProbeAppend(c,"IntentBinding","stmt",alias,type_name,slot,source,id);
+        ProbeAppend(c,mirror,"stmt",alias,type_name,"RunWorkflow",source,id);
+        i=i+1;
+    }
+    ArrayPush(c.roles,"invalidation"); ArrayPush(c.starts,ArrayLength(c.names));
+    i=0; var zones: Int=0;
+    while i<count {
+        if inventory.bindings[i].nominal_kind=="zone" {
+            let alias: String=Concat("",inventory.bindings[i].alias);
+            ProbeAppend(c,"DetachInvalidation","cleanup",alias,"ZoneHandle",alias,"AST_INTENT_INVOLVES",0);
+            zones=zones+1;
+        }
+        i=i+1;
+    }
+    ArrayPush(c.counts,zones);
+    return c;
+}
+func ProbeMatches(ref inventory: SelfRirIntentZoneInventory, ref c: ProbeColumns) -> Bool {
+    return SelfRirIntentZoneCarrierRowsMatch(inventory,0,ArrayLength(inventory.bindings),
+        inventory.groups[0].intent_id,"RunWorkflow",0,2,c.roles,c.starts,c.counts,c.names,c.kinds,c.arg0s,c.arg1s,c.anchors,c.sources,c.ids);
+}
+func Main() -> Void with caps io_read {
+    let artifact: AstTreeArtifact=AstTreeArtifactFromText(ReadFile("fixture.ast"));
+    let signatures: SemanticAstIntentSignatureFacts=SemanticAstIntentSignatureFactsFromArtifact(artifact);
+    let constructors: SemanticAstNominalConstructorFacts=SemanticAstNominalConstructorFactsFromArtifact(artifact);
+    let inventory: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryFromCheckedSource(artifact,signatures,constructors);
+    if inventory.status != 2 || ArrayLength(inventory.groups) != 1 ||
+        ArrayLength(inventory.bindings) < 2 || inventory.bindings[0].nominal_kind != "zone" ||
+        inventory.bindings[1].nominal_kind != "zone" ||
+        inventory.bindings[0].alias != "work" || inventory.bindings[1].alias != "shadow_work" ||
+        inventory.bindings[0].nominal_id != inventory.bindings[1].nominal_id ||
+        inventory.bindings[0].declaration_id == inventory.bindings[1].declaration_id { Die("inventory failed"); }
+    Log("source two distinct same-zone resources");
+    if !SelfRirIntentResolvedNominalMatches(inventory,1,inventory.bindings[1].nominal_id,"zone","WorkflowZone") ||
+        SelfRirIntentResolvedNominalMatches(inventory,1,inventory.bindings[2].nominal_id,"subject","WorkflowActor") ||
+        SelfRirIntentResolvedNominalMatches(inventory,1,inventory.bindings[1].nominal_id,"subject","WorkflowZone") ||
+        SelfRirIntentResolvedNominalMatches(inventory,1,0,"zone","WorkflowZone") { Die("foreign nominal admitted"); }
+    Log("foreign, misclassified and missing nominal identity refused");
+    var c: ProbeColumns=ProbeFacts(inventory);
+    if !ProbeMatches(inventory,c) { Die("canonical positive"); }
+    let first: Int=2*ArrayLength(inventory.bindings);
+    let second: Int=first+1;
+    ArraySet(c.arg0s,second,"work"); ArraySet(c.anchors,second,"work");
+    if ProbeMatches(inventory,c) { Die("duplicate cleanup accepted"); }
+    ArraySet(c.arg0s,second,"shadow_work"); ArraySet(c.anchors,second,"shadow_work");
+    if !ProbeMatches(inventory,c) { Die("restore cleanup"); }
+    ArraySet(c.sources,second,"AST_INTENT_STEP");
+    if ProbeMatches(inventory,c) { Die("missing cleanup accepted"); }
+    ArraySet(c.sources,second,"AST_INTENT_INVOLVES");
+    ArraySet(c.ids,2,inventory.bindings[0].declaration_id);
+    if ProbeMatches(inventory,c) { Die("same-type binder swap accepted"); }
+    ArraySet(c.ids,2,inventory.bindings[1].declaration_id);
+    ArraySet(c.ids,3,inventory.bindings[2].declaration_id);
+    if ProbeMatches(inventory,c) { Die("foreign mirror accepted"); }
+    ArraySet(c.ids,3,inventory.bindings[1].declaration_id);
+    ArraySet(c.arg0s,first,"shadow_work"); ArraySet(c.anchors,first,"shadow_work");
+    ArraySet(c.arg0s,second,"work"); ArraySet(c.anchors,second,"work");
+    if ProbeMatches(inventory,c) { Die("cleanup ordinal swapped"); }
+    ArraySet(c.arg0s,first,"work"); ArraySet(c.anchors,first,"work");
+    ArraySet(c.arg0s,second,"shadow_work"); ArraySet(c.anchors,second,"shadow_work");
+    let absent: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryEmpty(1);
+    var stripped: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryEmpty(2);
+    stripped.source_count=inventory.source_count; stripped.source_digest=inventory.source_digest;
+    stripped.intent_count=inventory.intent_count;
+    if SelfRirIntentZoneScopeCurrent(inventory,true,inventory.source_digest+1,inventory.source_count,1,1) ||
+        SelfRirIntentZoneScopeCurrent(absent,true,inventory.source_digest,inventory.source_count,1,1) ||
+        SelfRirIntentZoneScopeCurrent(stripped,true,inventory.source_digest,inventory.source_count,1,1) ||
+        !ProbeMatches(inventory,c) { Die("scope or stale receipt accepted"); }
+    Log("canonical duplicate/missing cleanup, binder swap, foreign mirror, ordinal, stale and absent receipt refused");
+    // The existing step owner emits using cleanup with the step name in arg1.
+    ProbeAppend(c,"DetachInvalidation","cleanup","work","ForwardA","work","AST_INTENT_STEP",0);
+    ArraySet(c.counts,1,c.counts[1]+1);
+    if !ProbeMatches(inventory,c) { Die("ordinary step cleanup refused"); }
+    Log("ordinary ForwardA step cleanup accepted");
+    // Keep all correct rows and append an extra zone-shaped detach. This is
+    // a validator-only mutation, never submitted to an executable backend.
+    ProbeAppend(c,"DetachInvalidation","cleanup","work","ZoneHandle","work","AST_INTENT_STEP",0);
+    ArraySet(c.counts,1,c.counts[1]+1);
+    if ProbeMatches(inventory,c) { Die("retagged duplicate zone cleanup accepted"); }
+    Log("retagged duplicate zone cleanup refused");
+    // Validator-only legitimate collision: the production issuer is checked
+    // through the separate production-import gate; here isolate the row join.
+    var authorized: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryFromCheckedSource(artifact,signatures,constructors);
+    let id: Int=authorized.groups[0].intent_id;
+    let work: Int=authorized.bindings[0].declaration_id;
+    let peer: Int=authorized.bindings[1].declaration_id;
+    let actor: Int=authorized.bindings[2].declaration_id;
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,0,work)];
+    if SelfRirIntentZoneBindingRow(authorized,0,ArrayLength(authorized.bindings),0,work)!=0 { Die("work binding row refused"); }
+    if SelfRirIntentZoneBindingRow(authorized,0,ArrayLength(authorized.bindings),1,peer)!=1 { Die("peer binding row refused"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,1,work)];
+    if ProbeMatches(authorized,c) { Die("mismatched binding ordinal accepted"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,0,peer)];
+    if ProbeMatches(authorized,c) { Die("mismatched source ID accepted"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,2,actor)];
+    if ProbeMatches(authorized,c) { Die("non-zone binding accepted"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,ArrayLength(authorized.bindings),work)];
+    if ProbeMatches(authorized,c) { Die("out-of-group ordinal accepted"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id+1,1,0,0,work)];
+    if ProbeMatches(authorized,c) { Die("foreign group accepted"); }
+    authorized.zone_named_steps=[SelfRirIntentZoneNamedStepCleanup(id,1,0,0,work)];
+    if !ProbeMatches(authorized,c) { Die("checked zone-named step refused"); }
+    let last: Int=ArrayLength(c.names)-1;
+    ArraySet(c.arg0s,last,"shadow_work"); ArraySet(c.anchors,last,"shadow_work");
+    if ProbeMatches(authorized,c) { Die("wrong zone-named step alias accepted"); }
+    ArraySet(c.arg0s,last,"work"); ArraySet(c.anchors,last,"work");
+    ProbeAppend(c,"DetachInvalidation","cleanup","work","ZoneHandle","work","AST_INTENT_STEP",0);
+    ArraySet(c.counts,1,c.counts[1]+1);
+    if ProbeMatches(authorized,c) { Die("extra checked-zone step detach accepted"); }
+    Log("checked zone-named step accepted; wrong alias and additional duplicate refused");
+}

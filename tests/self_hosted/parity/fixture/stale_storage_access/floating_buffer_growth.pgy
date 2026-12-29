@@ -1,0 +1,12 @@
+// prints 7|4
+func Main() -> Void {
+    var data: Array<Float> = [1.5, 2.0];
+    var i: Int = 0;
+    while i < 9 {
+        ArrayPush(data, data[0] + 0.5);
+        i = i + 1;
+    }
+    ArraySet(data, 0, data[1] + data[10]);
+    if data[0] == 4.0 { Log(7); } else { Log(-1); }
+    if data[10] == 2.0 { Log(4); } else { Log(-1); }
+}

@@ -1,0 +1,201 @@
+// Boss-tier: Edmonds' Blossom Algorithm for General Graph Maximum Matching
+// (handles odd cycles / blossom contraction + LCA + augmenting path reversal).
+
+func AddUndirEdge(
+    inout head: Array<Int>,
+    inout to: Array<Int>,
+    inout next: Array<Int>,
+    u: Int,
+    v: Int
+) -> Void {
+    let e1: Int = ArrayLength(to);
+    ArrayPush(to, v);
+    ArrayPush(next, head[u]);
+    ArraySet(head, u, e1);
+
+    let e2: Int = ArrayLength(to);
+    ArrayPush(to, u);
+    ArrayPush(next, head[v]);
+    ArraySet(head, v, e2);
+}
+
+func BlossomLca(
+    n: Int,
+    a_in: Int,
+    b_in: Int,
+    ref base: Array<Int>,
+    ref mate: Array<Int>,
+    ref parent: Array<Int>
+) -> Int {
+    var used: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(used, 0);
+        i = i + 1;
+    }
+    var a: Int = a_in;
+    while true {
+        a = base[a];
+        ArraySet(used, a, 1);
+        if mate[a] == -1 { break; }
+        a = parent[mate[a]];
+    }
+    var b: Int = b_in;
+    while true {
+        b = base[b];
+        if used[b] == 1 { return b; }
+        b = parent[mate[b]];
+    }
+    return -1;
+}
+
+func MarkBlossomPath(
+    v_in: Int,
+    b: Int,
+    children_in: Int,
+    ref base: Array<Int>,
+    ref mate: Array<Int>,
+    inout parent: Array<Int>,
+    inout blossom: Array<Int>
+) -> Void {
+    var v: Int = v_in;
+    var children: Int = children_in;
+    while base[v] != b {
+        ArraySet(blossom, base[v], 1);
+        ArraySet(blossom, base[mate[v]], 1);
+        ArraySet(parent, v, children);
+        children = mate[v];
+        v = parent[mate[v]];
+    }
+}
+
+func FindAugmentingPath(
+    n: Int,
+    root: Int,
+    ref head: Array<Int>,
+    ref to: Array<Int>,
+    ref next: Array<Int>,
+    ref mate: Array<Int>,
+    inout parent: Array<Int>
+) -> Int {
+    var used: Array<Int> = [];
+    var base: Array<Int> = [];
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(used, 0);
+        ArrayPush(base, i);
+        ArraySet(parent, i, -1);
+        i = i + 1;
+    }
+    ArraySet(used, root, 1);
+    var q: Array<Int> = [root];
+    var qf: Int = 0;
+
+    while qf < ArrayLength(q) {
+        let v: Int = q[qf];
+        qf = qf + 1;
+        var e: Int = head[v];
+        while e != -1 {
+            let u: Int = to[e];
+            if base[v] != base[u] && mate[v] != u {
+                if u == root || (mate[u] != -1 && parent[mate[u]] != -1) {
+                    let curbase: Int = BlossomLca(n, v, u, base, mate, parent);
+                    var blossom: Array<Int> = [];
+                    var k: Int = 0;
+                    while k < n {
+                        ArrayPush(blossom, 0);
+                        k = k + 1;
+                    }
+                    MarkBlossomPath(v, curbase, u, base, mate, parent, blossom);
+                    MarkBlossomPath(u, curbase, v, base, mate, parent, blossom);
+                    k = 0;
+                    while k < n {
+                        if blossom[base[k]] == 1 {
+                            ArraySet(base, k, curbase);
+                            if used[k] == 0 {
+                                ArraySet(used, k, 1);
+                                ArrayPush(q, k);
+                            }
+                        }
+                        k = k + 1;
+                    }
+                } else if parent[u] == -1 {
+                    ArraySet(parent, u, v);
+                    if mate[u] == -1 { return u; }
+                    let mu: Int = mate[u];
+                    ArraySet(used, mu, 1);
+                    ArrayPush(q, mu);
+                }
+            }
+            e = next[e];
+        }
+    }
+    return -1;
+}
+
+func Main() -> Void {
+    // General non-bipartite graph with odd cycles (two 5-cycles bridged + tail):
+    // 10 vertices:
+    //   5-cycle A: 0-1-2-3-4-0
+    //   5-cycle B: 5-6-7-8-9-5
+    //   Bridge: 2-5
+    // Perfect matching of size 5 exists: (2,5), (0,1), (3,4), (6,7), (8,9)
+    let n: Int = 10;
+    var head: Array<Int> = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1];
+    var to: Array<Int> = [];
+    var next: Array<Int> = [];
+
+    AddUndirEdge(head, to, next, 0, 1);
+    AddUndirEdge(head, to, next, 1, 2);
+    AddUndirEdge(head, to, next, 2, 3);
+    AddUndirEdge(head, to, next, 3, 4);
+    AddUndirEdge(head, to, next, 4, 0);
+    AddUndirEdge(head, to, next, 5, 6);
+    AddUndirEdge(head, to, next, 6, 7);
+    AddUndirEdge(head, to, next, 7, 8);
+    AddUndirEdge(head, to, next, 8, 9);
+    AddUndirEdge(head, to, next, 9, 5);
+    AddUndirEdge(head, to, next, 2, 5);
+
+    var mate: Array<Int> = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1];
+    var parent: Array<Int> = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1];
+
+    var i: Int = 0;
+    while i < n {
+        if mate[i] == -1 {
+            var v: Int = FindAugmentingPath(n, i, head, to, next, mate, parent);
+            while v != -1 {
+                let pv: Int = parent[v];
+                let ppv: Int = mate[pv];
+                ArraySet(mate, v, pv);
+                ArraySet(mate, pv, v);
+                v = ppv;
+            }
+        }
+        i = i + 1;
+    }
+
+    var matched_pairs: Int = 0;
+    var symmetric_ok: Int = 1;
+    i = 0;
+    while i < n {
+        if mate[i] != -1 {
+            if mate[i] < 0 || mate[i] >= n || mate[i] == i {
+                symmetric_ok = 0;
+            } else {
+                if mate[mate[i]] != i { symmetric_ok = 0; }
+                var edge: Int = head[i];
+                while edge != -1 && to[edge] != mate[i] {
+                    edge = next[edge];
+                }
+                if edge == -1 { symmetric_ok = 0; }
+            }
+            if i < mate[i] { matched_pairs = matched_pairs + 1; }
+        }
+        i = i + 1;
+    }
+
+    // Expected: 5 matched pairs, symmetric_ok = 1
+    Log(matched_pairs);
+    Log(symmetric_ok);
+}

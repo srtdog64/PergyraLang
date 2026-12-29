@@ -169,9 +169,19 @@ semantic_analyze_landed(ASTNode *ast, bool emit_advisories,
                                                     &result->callable_occurrences))
         semantic_error(ctx, ast, "Callable occurrence snapshot failed closed");
 
+    if (!ctx->has_error && !ctx->loan_copy_landing_has_deferred_error &&
+        !(result->intent_using_snapshot = pgy_using_seal(ast, ctx)))
+        semantic_error(ctx, ast, "Cannot seal intent using identity");
+
     /* Transfer diagnostics to result */
     result->success          = !ctx->has_error &&
         !ctx->loan_copy_landing_has_deferred_error;
+    if (result->success) {
+        result->intent_using_facts = ctx->intent_using_facts;
+        result->intent_using_count = ctx->intent_using_count;
+        ctx->intent_using_facts = NULL;
+        ctx->intent_using_count = ctx->intent_using_capacity = 0;
+    }
     result->string_store_landings = ctx->string_store_landing_selected;
     result->string_store_landing_kinds =
         ctx->string_store_landing_selected_kinds;
@@ -320,6 +330,8 @@ semantic_result_destroy(SemanticResult *result)
     semantic_parallel_capture_facts_clear(
         result->parallel_capture_boundaries,
         result->parallel_capture_boundary_capacity);
+    pgy_using_drop(result->intent_using_snapshot);
+    free(result->intent_using_facts);
     pgy_resource_flow_facts_destroy(
         result->resource_flow_facts,
         result->resource_flow_fact_count);

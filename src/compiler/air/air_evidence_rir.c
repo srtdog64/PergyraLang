@@ -4,6 +4,7 @@
  */
 
 #include "air_internal.h"
+#include "../rir/rir_intent_projection.h"
 #include "../hir/hir_cfg.h"
 #include "../../parser/ast_api.h"
 
@@ -353,6 +354,11 @@ air_collect_rir_evidence(AIRProgram *air,
     if (air == NULL || rir == NULL)
         return true;
 
+    if (air->source_origin && (!air_source_program_current(air, rir->program_root) ||
+        !rir_intent_projection_current(rir, hir, dir, NULL))) {
+        air_set_error(error_message, "AIR deferred intent event mismatch");
+        return false;
+    }
     air_mark_rir_input(air);
     RIRScopeInventory inventory;
     rir_scope_inventory_from_program(rir, &inventory);

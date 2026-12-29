@@ -17,6 +17,7 @@ func DirectMirScalarProgramLlvmType(type_name: String) -> String {
     if hashmap.ok { return CollectionHashMapLlvmStorageType(); }
     let element_collection: String = DirectMirScalarProgramElementCollectionLlvmStorageType(type_name);
     if element_collection != "" { return element_collection; }
+    if DirectMirFloatingArray(type_name) { return "%pgy.array." + DirectMirFloatingArrayElement(type_name); }
     if type_name == CompilerAbiLayoutArrayLongTypeName() { return "%pgy.array.long"; }
     let runtime_value: CompilerRuntimeValueRepresentation =
         CompilerRuntimeValueRepresentationFor(type_name);

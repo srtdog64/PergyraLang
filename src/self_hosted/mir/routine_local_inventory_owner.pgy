@@ -9,6 +9,7 @@ struct SelfMirRoutineLocalInventory {
     names: Array<String>;
     types: Array<String>;
     binding_syntax_ids: Array<Int>;
+    binding_indices: Array<Int>;
 }
 
 func SelfMirRoutineLocalInventoryError(
@@ -17,8 +18,9 @@ func SelfMirRoutineLocalInventoryError(
     types: Array<String>,
     binding_syntax_ids: Array<Int>
 ) -> SelfMirRoutineLocalInventory {
+    let no_positions: Array<Int> = [];
     return SelfMirRoutineLocalInventory(
-        false, message, names, types, binding_syntax_ids
+        false, message, names, types, binding_syntax_ids, no_positions
     );
 }
 
@@ -26,6 +28,7 @@ func SelfMirRoutineLocalInventoryAppend(
     inout names: Array<String>,
     inout types: Array<String>,
     inout binding_syntax_ids: Array<Int>,
+    inout positions: Array<Int>, binding_index: Int,
     name: String,
     type_name: String,
     binding_syntax_id: Int
@@ -37,6 +40,7 @@ func SelfMirRoutineLocalInventoryAppend(
     ArrayPush(names, name);
     ArrayPush(types, type_name);
     ArrayPush(binding_syntax_ids, binding_syntax_id);
+    ArrayPush(positions, binding_index);
     return true;
 }
 
@@ -62,6 +66,7 @@ func SelfMirRoutineLocalInventoryFromInput(
     var names: Array<String> = [];
     var types: Array<String> = [];
     var binding_syntax_ids: Array<Int> = [];
+    var positions: Array<Int> = [];
     if function_node_id < 0 || !input.analysis.local_bindings.ok {
         return SelfMirRoutineLocalInventoryError(
             "MIR source-local inventory input is invalid", names, types,
@@ -155,7 +160,7 @@ func SelfMirRoutineLocalInventoryFromInput(
             if input.iterations.collection_hoists[iteration_row] == 1 {
                 if input.iterations.synthetic_names[iteration_row] == "" ||
                     !SelfMirRoutineLocalInventoryAppend(
-                        names, types, binding_syntax_ids,
+                        names, types, binding_syntax_ids, positions, -1,
                         input.iterations.synthetic_names[iteration_row],
                         input.iterations.iterable_type_names[iteration_row],
                         0
@@ -167,7 +172,7 @@ func SelfMirRoutineLocalInventoryFromInput(
                 }
             }
             if !SelfMirRoutineLocalInventoryAppend(
-                names, types, binding_syntax_ids,
+                names, types, binding_syntax_ids, positions, -1,
                 input.analysis.statements.payload_texts[statement_index],
                 input.iterations.binding_type_names[iteration_row],
                 0
@@ -208,7 +213,7 @@ func SelfMirRoutineLocalInventoryFromInput(
             }
             let try_row: Int = SelfMirTryRowForNodeFromReadyRows(input.tries, local_node);
             if try_row >= 0 && !SelfMirRoutineLocalInventoryAppend(
-                names, types, binding_syntax_ids, input.tries.synthetic_names[try_row],
+                names, types, binding_syntax_ids, positions, -1, input.tries.synthetic_names[try_row],
                 input.tries.type_names[try_row], 0) {
                 return SelfMirRoutineLocalInventoryError(
                     "MIR try operand local fact is invalid",
@@ -218,11 +223,16 @@ func SelfMirRoutineLocalInventoryFromInput(
             var offset: Int = 0;
             while binding_range.start + offset < binding_range.end {
                 let binding_row: Int = binding_range.start + offset;
+                var position: Int = -1;
+                if input.analysis.local_bindings.binding_kinds[binding_row] ==
+                    SemanticAstLocalBindingKindDestructure() {
+                    position = input.analysis.local_bindings.binding_indices[binding_row];
+                }
                 if input.analysis.local_bindings.function_node_ids[
                     binding_row
                 ] != function_node_id ||
                     !SelfMirRoutineLocalInventoryAppend(
-                        names, types, binding_syntax_ids,
+                        names, types, binding_syntax_ids, positions, position,
                         input.analysis.local_bindings.names[binding_row],
                         SelfMirLocalBindingMirType(
                             input, binding_row, initializer_range.start + offset
@@ -244,7 +254,7 @@ func SelfMirRoutineLocalInventoryFromInput(
         if input.match_materializations.function_node_ids[match_row] ==
             function_node_id &&
             !SelfMirRoutineLocalInventoryAppend(
-                names, types, binding_syntax_ids,
+                names, types, binding_syntax_ids, positions, -1,
                 input.match_materializations.synthetic_names[match_row],
                 input.match_materializations.type_names[match_row],
                 0
@@ -257,6 +267,6 @@ func SelfMirRoutineLocalInventoryFromInput(
         match_row = match_row + 1;
     }
     return SelfMirRoutineLocalInventory(
-        true, "", names, types, binding_syntax_ids
+        true, "", names, types, binding_syntax_ids, positions
     );
 }

@@ -23,6 +23,9 @@ func DirectMirOwnedLocalCRelease(ref plan: DirectMirScalarCfgGraphPlan,
     }
     if mode == 1 { return "    " + DirectMirScalarProgramCTextRelease(value) + ";\n"; }
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "    " + TextBuilderRuntimeCReleaseTextFn() + "(&pgy_param_" + ToString(release.allocator_ordinals[recipe]) + ", (char *)" + DirectMirScalarProgramCHeapText(value) + ");\n"; }
+    if mode == DirectMirFloatingArrayRecipe() {
+        return "    pgy_array_drop_" + DirectMirFloatingArrayElement(type_name) + "(&" + value + ");\n";
+    }
     if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
         return DirectMirOwnedArrayBufferCRelease(value);
     }
@@ -107,6 +110,9 @@ func DirectMirOwnedLocalLlvmRelease(ref plan: DirectMirScalarCfgGraphPlan,
     }
     if mode == DirectMirOwnedStorageAllocatorTextRecipe() { return "  " + prefix + " = load ptr, ptr " + address + "\n" + DirectMirScalarProgramLlvmHeapText(prefix + ".heap", prefix) + "  call void @" +
         TextBuilderRuntimeLlvmReleaseTextFn() + "(ptr %pgy.param." + ToString(release.allocator_ordinals[recipe]) + ".runtime, ptr " + prefix + ".heap)\n"; }
+    if mode == DirectMirFloatingArrayRecipe() {
+        return "  call void @pgy_array_drop_" + DirectMirFloatingArrayElement(type_name) + "(ptr " + address + ")\n";
+    }
     if mode == 2 || mode == 3 || mode == DirectMirOwnedMapKeysLongLocalRecipe() {
         return DirectMirOwnedArrayBufferLlvmRelease(mode, address, prefix);
     }

@@ -1,0 +1,42 @@
+// Domain arguments are supplied in declaration order. Role rows are a set.
+// This is the single role law for constructor facts and their wire projection.
+import "../lib/nominal_field_kind_owner.pgy";
+
+func SemanticNominalConstructorFieldIsArgument(nominal_kind: String, field_kind: String) -> Bool {
+    let hosted: Bool = nominal_kind == "zone" || nominal_kind == "relation" || nominal_kind == "effect";
+    return !hosted || field_kind == NominalFieldKindSubjectSlot() ||
+        field_kind == NominalFieldKindBindingSlot();
+}
+
+func SemanticDomainParticipantCount(kind: String) -> Int {
+    if kind == "effect" { return 1; }
+    if kind == "relation" { return 2; }
+    return 0;
+}
+
+func SemanticDomainParticipantRole(kind: String, argument: Int) -> String {
+    if kind == "effect" && argument == 0 { return "effect-bearer"; }
+    if kind == "relation" && argument == 0 { return "relation-source"; }
+    if kind == "relation" && argument == 1 { return "relation-target"; }
+    return "";
+}
+
+// Check an exact declaration field, never the position in the role table.
+func SemanticDomainParticipantBindingMatches(
+    kind: String, ref kinds: Array<String>, start: Int, count: Int,
+    field: Int, role: String
+) -> Bool {
+    if role == "" || start < 0 || count < 1 || start > ArrayLength(kinds) ||
+        count > ArrayLength(kinds) - start { return false; }
+    var argument: Int = 0;
+    var matched: Bool = false;
+    var i: Int = start;
+    while i < start + count {
+        if SemanticNominalConstructorFieldIsArgument(kind, kinds[i]) {
+            if i == field { matched = role == SemanticDomainParticipantRole(kind, argument); }
+            argument = argument + 1;
+        }
+        i = i + 1;
+    }
+    return matched && argument == SemanticDomainParticipantCount(kind);
+}

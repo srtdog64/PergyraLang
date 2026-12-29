@@ -4,6 +4,7 @@ import "routine_input_owner.pgy";
 import "routine_build_owner.pgy";
 import "routine_expression_use_owner.pgy";
 import "destructure_cfg_owner.pgy";
+import "routine_source_statement_attachment_owner.pgy";
 import "abi_layout_json_projection_owner.pgy";
 
 func SelfMirLowerDestructureFromArtifact(
@@ -19,7 +20,7 @@ func SelfMirLowerDestructureFromArtifact(
         SelfMirInitializerRangeForNodeFromReadyRows(
             input.initializers, node_id
         );
-    if !local_range.ok || !initializer_range.ok ||
+    if !local_range.ok || !initializer_range.ok || local_range.end <= local_range.start ||
         local_range.end - local_range.start !=
             initializer_range.end - initializer_range.start {
         return SelfMirRoutineBuildError(
@@ -52,7 +53,9 @@ func SelfMirLowerDestructureFromArtifact(
     while local_range.start + i < local_range.end {
         let local_row: Int = local_range.start + i;
         let initializer_row: Int = initializer_range.start + i;
-        if input.analysis.local_bindings.binding_kinds[local_row] !=
+        if input.analysis.local_bindings.node_ids[local_row] != node_id ||
+            input.analysis.local_bindings.binding_arities[local_row] != local_range.end - local_range.start ||
+            input.analysis.local_bindings.binding_kinds[local_row] !=
                 SemanticAstLocalBindingKindDestructure() ||
             input.analysis.local_bindings.binding_indices[local_row] != i ||
             input.initializers.binding_kinds[initializer_row] !=
@@ -69,7 +72,8 @@ func SelfMirLowerDestructureFromArtifact(
         let binding: String = input.analysis.local_bindings.names[local_row];
         build = SelfMirRoutineAddLocal(
             build, binding, element_type, 0,
-            SelfMirLocalRef("destructure", node_id, i)
+            SelfMirLocalRef("destructure", input.analysis.local_bindings.node_ids[local_row],
+                input.analysis.local_bindings.binding_indices[local_row])
         );
         if !build.ok { return build; }
         ArrayPush(bindings, binding);
@@ -83,6 +87,7 @@ func SelfMirLowerDestructureFromArtifact(
         build, "destructure", "destructure", "", "", "",
         expression, "", "AST_LET_DESTRUCTURE", uses
     );
+    build = SelfMirRoutineAttachLastSourceStatement(build, node_id);
     build = SelfMirRoutineAttachLastExpressionGraph(
         build, initializer_graph, input.machine_declaration
     );

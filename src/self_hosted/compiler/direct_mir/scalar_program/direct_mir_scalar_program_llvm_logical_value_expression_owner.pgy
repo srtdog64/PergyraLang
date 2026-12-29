@@ -14,7 +14,7 @@ func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
     ref arguments: Array<String>, ref argument_types: Array<String>,
     member_ordinal: Int
 ) -> DirectMirScalarProgramLlvmStringExpression {
-    if kind == DirectMirScalarProgramExprArrayIntIndex() || kind ==
+    if kind == DirectMirFloatingArrayIndex() || kind == DirectMirScalarProgramExprArrayIntIndex() || kind ==
             DirectMirScalarProgramExprArrayBoolIndex() {
         let typed: DirectMirScalarProgramExpressionKindFact =
             DirectMirScalarProgramCollectionExpressionKindFact(
@@ -24,6 +24,11 @@ func DirectMirScalarProgramLlvmLogicalValueExpressionAt(
             ArrayLength(argument_types) != 0 || member_ordinal != -1 {
             return DirectMirScalarProgramLlvmStringExpression(
                 true, false, "", "");
+        }
+        if kind == DirectMirFloatingArrayIndex() {
+            let code: String = "  " + result + " = call " + DirectMirFloatingArrayScalar(left_type) +
+                " @pgy.local.get." + node_type + "(%pgy.array." + node_type + " " + left + ", i64 " + right + ")\n";
+            return DirectMirScalarProgramLlvmStringExpression(true, true, code, result);
         }
         let runtime_kind: Int = CollectionRuntimeKindCode(CollectionRuntimeKindFromTypeName(left_type));
         let llvm_type: String = DirectMirScalarProgramLlvmType(node_type);

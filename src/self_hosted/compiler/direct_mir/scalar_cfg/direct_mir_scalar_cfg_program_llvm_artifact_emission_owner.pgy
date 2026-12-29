@@ -41,8 +41,7 @@ func DirectMirScalarCfgEmitProgramLlvm(
         TextBuilderAppend(output,
             "@pgy.scalar.owned.push.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n");
     }
-    TextBuilderAppend(output, DirectMirScalarProgramLlvmArrayLongPreamble(
-        plan.local_types, plan.program.expressions, target));
+    TextBuilderAppend(output, DirectMirLlvmNumericBufferRuntime(plan.local_types, plan.program.expressions, target));
     let reached: Array<Bool> = DirectMirScalarProgramTaggedWrapperReach(plan);
     let array_string_projection: Option<DirectMirArrayStringAbiProjection> = DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target);
     let array_int_projection: Option<DirectMirArrayIntAbiProjection> =

@@ -1,3 +1,4 @@
+#include "hir_intent_using.h"
 #include "../hir.h"
 #include "hir_collection_owned_local_transition_adapter.h"
 #include "hir_nominal_layer_capacity.h"
@@ -423,6 +424,13 @@ hir_lower_with_semantic_facts(const SemanticResult *semantic,
     }
     if (!hir_nominal_layer_capacity_attach(hir, semantic, error_message)) {
         if (failure != NULL) *failure = HIR_SEMANTIC_PROJECTION_NOMINAL_LAYER_CAPACITY;
+        hir_destroy(hir);
+        return NULL;
+    }
+    if (!hir_intent_using_attach(hir, semantic)) {
+        if (failure != NULL) *failure = HIR_SEMANTIC_PROJECTION_VALIDATE;
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("HIR intent using snapshot invalid");
         hir_destroy(hir);
         return NULL;
     }

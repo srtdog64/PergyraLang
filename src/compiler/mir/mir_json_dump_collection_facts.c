@@ -57,6 +57,17 @@ mir_json_emit_source_locals(FILE *out, const MIRRoutine *routine)
             mir_routine_source_local_type_name_at(routine, s));
         fprintf(out, ",\"binding_syntax_id\":%u",
                 routine->source_local_types[s].binding_syntax_id);
+        /* The checked native binding is a leaf. Preserve its declaration
+         * and slot so the common reader can join either identity model. */
+        const uint32_t id = routine->source_local_types[s].binding_syntax_id;
+        for (size_t i = 0; id && i < routine->destructure_type_fact_count; ++i) {
+            const MIRDestructureTypeFact *fact = &routine->destructure_type_facts[i];
+            if (fact->binding_syntax_id != id)
+                continue;
+            fprintf(out, ",\"destructure_syntax_id\":%u,\"binding_index\":%zu",
+                    fact->destructure_syntax_id, fact->binding_index);
+            break;
+        }
         fputc('}', out);
     }
     fputc(']', out);

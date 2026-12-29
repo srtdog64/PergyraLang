@@ -1,0 +1,59 @@
+// Current-source production MIR path (not a new producer). The source is
+// parsed with its expression graph; mutations stop at the canonical evidence validator.
+import "../../compiler/driver/driver_source_verified_projection_owner.pgy";
+
+func CheckCanonical(ref inventory: SelfRirIntentZoneInventory,ref facts: SelfMirProgramFacts,
+    digest: Int,count: Int,intents: Int,ordinary: Int) -> Bool {
+    return SelfAirRirZoneCleanupCurrentForCanonical(inventory,true,digest,count,intents,ordinary,facts);
+}
+func Main() -> Void with caps env, io_read {
+    let args: Array<String> = Args();
+    if ArrayLength(args)!=1 { Die("production probe expects one source path"); }
+    let artifact: AstTreeArtifact=CompileSourceToAstArtifactForPublicDiagnosticRequest(args[0],false);
+    let verified: DriverRung2VerifiedFacts=VerifyArtifactForMirProduction(artifact);
+    let digest: Int=artifact.identity_digest; let count: Int=artifact.count;
+    let intents: Int=SemanticAstIntentSignatureCount(verified.analysis.intent_signatures);
+    let ordinary: Int=SelfRirIntentRequiredOrdinaryCount(verified.analysis.intent_signatures);
+    var evidence: SelfMirCurrentSourceEvidenceCandidate=SelfMirCurrentSourceEvidenceCandidateEmpty();
+    var facts: SelfMirProgramFacts=SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
+        artifact,verified.analysis,verified.body_types.initializer_types,
+        verified.body_types.iteration_types,verified.body_types.assignment_types,
+        verified.body_types.match_materializations,verified.body_types.statement_types,
+        verified.body_types.collection_ownership,verified.body_types.generic_specializations,
+        verified.body_types.loop_flow_flags,SelfHostMachineLayerDeclarationEmpty(),
+        false,true,false,true,verified.body_types.zone_carriage,evidence);
+    if !facts.ok { Die(facts.diagnostic_message); }
+    facts=SelfMirCanonicalInstructionIds(facts);
+    let error: String=SelfMirProgramFactsValidationErrorObserved(facts,false);
+    if error!="" { Die(error); }
+    if intents!=1 || ordinary!=1 || evidence.zone_inventory.status!=2 ||
+        !CheckCanonical(evidence.zone_inventory,facts,digest,count,intents,ordinary) {
+        Die("production source evidence positive rejected");
+    }
+    Log("actual source DIR -> canonical RIR evidence accepted");
+    let absent: SelfRirIntentZoneInventory=SelfRirIntentZoneInventoryEmpty(1);
+    if CheckCanonical(absent,facts,digest,count,intents,ordinary) ||
+        CheckCanonical(evidence.zone_inventory,facts,digest+1,count,intents,ordinary) {
+        Die("production absence or stale inventory admitted");
+    }
+    var step: Int=-1; var special: Bool=false; var i: Int=0;
+    while i<ArrayLength(facts.cfg.instructions.names) {
+        if facts.cfg.instructions.names[i]=="DetachInvalidation" &&
+            facts.cfg.instructions.source_types[i]=="AST_INTENT_STEP" &&
+            (facts.cfg.instructions.arg1s[i]=="ForwardA" || facts.cfg.instructions.arg1s[i]=="ZoneHandle") {
+            if step>=0 { Die("ambiguous fixture step cleanup"); }
+            step=i; special=facts.cfg.instructions.arg1s[i]=="ZoneHandle";
+        }
+        i=i+1;
+    }
+    if step<0 { Die("production fixture missing expected step cleanup"); }
+    if special {
+        ArraySet(facts.cfg.instructions.arg0s,step,"shadow_work");
+        ArraySet(facts.cfg.instructions.slot_anchors,step,"shadow_work");
+    } else { ArraySet(facts.cfg.instructions.arg1s,step,"ZoneHandle"); }
+    // Never lower these malformed rows as executable MIR.
+    if CheckCanonical(evidence.zone_inventory,facts,digest,count,intents,ordinary) {
+        Die("production retagged or wrong-alias zone step cleanup admitted");
+    }
+    Log("production absence/stale and retagged or wrong-alias cleanup refused");
+}

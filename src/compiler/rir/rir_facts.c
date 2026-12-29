@@ -237,8 +237,8 @@ add_resource_fact(RIRScope *scope,
     return scope_add_fact(scope, fact);
 }
 
-static bool
-add_param_resource_fact_for_kind(RIRScope *scope, const char *name,
+bool
+rir_add_typed_param_resource_fact(RIRScope *scope, const char *name,
                                  const char *parameter_type_name,
                                  ParamMode mode, RIRResourceKind kind, ASTNode *ast)
 {
@@ -260,7 +260,7 @@ add_param_resource_fact_from_name(RIRScope *scope, const char *name,
 {
     RIRResourceKind kind = resource_kind_from_name(scope->program_root, parameter_type_name);
     return kind == RIR_RESOURCE_UNKNOWN ||
-        add_param_resource_fact_for_kind(scope, name, parameter_type_name, mode, kind, ast);
+        rir_add_typed_param_resource_fact(scope, name, parameter_type_name, mode, kind, ast);
 }
 
 struct RIRParameterTextOwner {
@@ -297,7 +297,7 @@ add_hir_param_resource_fact(RIRProgram *rir, RIRScope *scope,
     if (!rir_parameter_text_copy(rir->parameter_text_owner, name, &owned_name) ||
         !rir_parameter_text_copy(rir->parameter_text_owner, parameter_type_name, &owned_type))
         return false;
-    return add_param_resource_fact_for_kind(scope, owned_name, owned_type, mode, kind, ast);
+    return rir_add_typed_param_resource_fact(scope, owned_name, owned_type, mode, kind, ast);
 }
 
 void

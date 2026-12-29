@@ -1,0 +1,49 @@
+// Local floating buffers use the runtime's four-field array descriptor.
+// Element type controls the exact runtime ABI, including the get/set width.
+import "direct_mir_array_captured_abi_fact_owner.pgy";
+
+func DirectMirFloatingArrayElement(name: String) -> String {
+    if name == "Array<Float>" { return "Float"; }
+    if name == "Array<Double>" { return "Double"; }
+    return "";
+}
+
+func DirectMirFloatingArray(name: String) -> Bool {
+    return DirectMirFloatingArrayElement(name) != "";
+}
+
+func DirectMirFloatingArrayScalar(name: String) -> String {
+    let element: String = DirectMirFloatingArrayElement(name);
+    if element == "Float" { return "float"; }
+    if element == "Double" { return "double"; }
+    Die("floating array element type required");
+    return "";
+}
+
+func DirectMirFloatingArrayHas(ref locals: Array<String>, name: String) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(locals) {
+        if locals[i] == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+func DirectMirFloatingArrayLayout(ref abi: MirAbiLayoutRowCapture, name: String) -> Bool {
+    if !DirectMirFloatingArray(name) { return false; }
+    let canonical: MirAbiLayoutRowCapture = DirectMirArrayCanonicalAbiRow(name,
+        "pgy_array_new_" + DirectMirFloatingArrayElement(name), DirectMirFloatingArrayScalar(name));
+    return DirectMirArrayCapturedAbiMatches(abi, canonical);
+}
+
+func DirectMirFloatingArrayLiteral() -> Int { return 230; }
+func DirectMirFloatingArrayIndex() -> Int { return 231; }
+func DirectMirFloatingArrayPush() -> Int { return 64; }
+func DirectMirFloatingArraySet() -> Int { return 65; }
+func DirectMirFloatingArrayRecipe() -> Int { return 15; }
+
+
+func DirectMirFloatingArrayReached(ref locals: Array<String>) -> Bool {
+    return DirectMirFloatingArrayHas(locals, "Array<Float>") ||
+        DirectMirFloatingArrayHas(locals, "Array<Double>");
+}

@@ -1,0 +1,238 @@
+// Source-only RIR zone resource inventory. Capture the checked semantic
+// binding declaration and its resolved nominal, once. This is not a read
+// event, runtime authority, or packed artifact certificate.
+import "../semantic/ast_intent_signature_fact_owner.pgy";
+import "../semantic/ast_nominal_constructor_lookup_owner.pgy";
+
+struct SelfRirIntentParticipantResource {
+    declaration_id: Int;
+    ordinal: Int;
+    alias: String;
+    type_name: String;
+    nominal_id: Int;
+    nominal_kind: String;
+}
+struct SelfRirIntentResourceGroup {
+    intent_id: Int;
+    start: Int;
+    count: Int;
+}
+// Only the ambiguous step name can collide with the zone cleanup carrier.
+// These rows come from the already checked DIR, not from MIR display text.
+struct SelfRirIntentZoneNamedStepCleanup {
+    intent_id: Int;
+    step_id: Int;
+    ordinal: Int;
+    binding_ordinal: Int;
+    binding_source_id: Int;
+}
+struct SelfRirIntentZoneInventory {
+    // 0 invalid, 1 unrequested, 2 current source inventory (ordinary only).
+    status: Int;
+    source_digest: Int;
+    source_count: Int;
+    intent_count: Int;
+    groups: Array<SelfRirIntentResourceGroup>;
+    bindings: Array<SelfRirIntentParticipantResource>;
+    step_dir_digest: Int;
+    zone_named_steps: Array<SelfRirIntentZoneNamedStepCleanup>;
+}
+
+func SelfRirIntentZoneInventoryEmpty(status: Int) -> SelfRirIntentZoneInventory {
+    return SelfRirIntentZoneInventory(status,0,0,0,[],[],0,[]);
+}
+func SelfRirIntentZoneInventoryUnrequestedReady(ref inventory: SelfRirIntentZoneInventory) -> Bool {
+    return inventory.status == 1 && inventory.source_count == 0 && inventory.source_digest == 0 &&
+        inventory.intent_count == 0 && inventory.step_dir_digest == 0 && ArrayLength(inventory.zone_named_steps) == 0 &&
+        ArrayLength(inventory.groups) == 0 &&
+        ArrayLength(inventory.bindings) == 0;
+}
+
+// Required coverage is captured from the trusted semantic signature owner
+// before source lifetime ends. A stripped inventory cannot claim absence.
+func SelfRirIntentRequiredOrdinaryCount(ref signatures: SemanticAstIntentSignatureFacts) -> Int {
+    var n: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(signatures.result_modes) {
+        if signatures.result_modes[i] == "legacy_bool" { n = n+1; }
+        i = i+1;
+    }
+    return n;
+}
+
+func SelfRirIntentZoneInventoryFromCheckedSource(ref artifact: AstTreeArtifact,
+    ref signatures: SemanticAstIntentSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts) -> SelfRirIntentZoneInventory {
+    let invalid: SelfRirIntentZoneInventory = SelfRirIntentZoneInventoryEmpty(0);
+    if !AstTreeArtifactReady(artifact) || !signatures.ok ||
+        signatures.artifact_node_count != artifact.count || !SemanticAstNominalConstructorRowsReady(constructors) ||
+        constructors.artifact_node_count != artifact.count { return invalid; }
+    let count: Int = SemanticAstIntentSignatureCount(signatures);
+    let parameters: Int = ArrayLength(signatures.param_node_ids);
+    if count != ArrayLength(signatures.result_modes) || count != ArrayLength(signatures.param_starts) ||
+        count != ArrayLength(signatures.param_counts) || parameters != ArrayLength(signatures.param_names) ||
+        parameters != ArrayLength(signatures.param_types) || parameters != ArrayLength(signatures.param_is_values) {
+        return invalid;
+    }
+    var groups: Array<SelfRirIntentResourceGroup> = [];
+    var bindings: Array<SelfRirIntentParticipantResource> = [];
+    var i: Int = 0; var cursor: Int = 0;
+    while i < count {
+        let id: Int = signatures.intent_node_ids[i];
+        let n: Int = signatures.param_counts[i];
+        if id <= 0 || id >= artifact.count || (i > 0 && id <= signatures.intent_node_ids[i-1]) ||
+            signatures.param_starts[i] != cursor || n < 0 || n > parameters - cursor { return invalid; }
+        let mode: String = signatures.result_modes[i];
+        if mode != "legacy_bool" && mode != "typed_enum" { return invalid; }
+        if mode == "legacy_bool" {
+            ArrayPush(groups,SelfRirIntentResourceGroup(id,ArrayLength(bindings),n));
+            var j: Int = 0;
+            while j < n {
+                let index: Int = cursor + j;
+                let binding: Int = signatures.param_node_ids[index];
+                let alias: String = signatures.param_names[index];
+                let kind_name: String = signatures.param_types[index];
+                if binding <= 0 || binding >= artifact.count || alias == "" || kind_name == "" {
+                    return invalid;
+                }
+                var nominal_id: Int = 0; var nominal_kind: String = "value";
+                if !signatures.param_is_values[index] {
+                    let target: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(
+                        constructors,signatures.param_types,index);
+                    if !IsSome(target) { return invalid; }
+                    let row: Int = UnwrapOption(target);
+                    nominal_id = constructors.node_ids[row]; nominal_kind = constructors.nominal_kinds[row];
+                    if nominal_id <= 0 || nominal_id >= artifact.count || nominal_kind == "" ||
+                        nominal_kind == "value" { return invalid; }
+                }
+                var prior: Int = 0;
+                while prior < ArrayLength(bindings) {
+                    if bindings[prior].declaration_id == binding { return invalid; }
+                    prior = prior + 1;
+                }
+                ArrayPush(bindings,SelfRirIntentParticipantResource(binding,j,Concat("",alias),
+                    Concat("",kind_name),nominal_id,Concat("",nominal_kind)));
+                j = j + 1;
+            }
+        }
+        cursor = cursor + n; i = i + 1;
+    }
+    if cursor != parameters { return invalid; }
+    return SelfRirIntentZoneInventory(2,artifact.identity_digest,artifact.count,count,groups,bindings,0,[]);
+}
+
+// DIR classification is checked against source-issued nominal identity.
+func SelfRirIntentResolvedNominalMatches(ref inventory: SelfRirIntentZoneInventory,
+    row: Int, nominal_id: Int, nominal_kind: String, type_name: String) -> Bool {
+    return inventory.status == 2 && row >= 0 && row < ArrayLength(inventory.bindings) &&
+        nominal_id > 0 && nominal_kind != "value" &&
+        nominal_id == inventory.bindings[row].nominal_id &&
+        nominal_kind == inventory.bindings[row].nominal_kind && type_name == inventory.bindings[row].type_name;
+}
+
+// Keep requiredness independent of the packet's own status. The canonical
+// consumer receives these counts from the live checked signature owner.
+func SelfRirIntentZoneScopeCurrent(ref inventory: SelfRirIntentZoneInventory,
+    current_source: Bool, source_digest: Int, source_count: Int,
+    source_intent_count: Int, ordinary_count: Int) -> Bool {
+    if !current_source { return SelfRirIntentZoneInventoryUnrequestedReady(inventory); }
+    return inventory.status == 2 && inventory.step_dir_digest > 0 && inventory.source_digest == source_digest &&
+        inventory.source_count == source_count && inventory.intent_count == source_intent_count &&
+        ordinary_count == ArrayLength(inventory.groups);
+}
+
+// Bind a scalar step reference to the already-owned zone participant row.
+func SelfRirIntentZoneBindingRow(ref inventory: SelfRirIntentZoneInventory,
+    resource_start: Int, resource_count: Int, ordinal: Int, binding_id: Int) -> Int {
+    let size: Int = ArrayLength(inventory.bindings);
+    if resource_start<0||resource_count<0||resource_start>size||resource_count>size-resource_start||
+        ordinal<0||ordinal>=resource_count||binding_id<=0 { return -1; }
+    let row: Int=resource_start+ordinal;
+    if inventory.bindings[row].ordinal!=ordinal||inventory.bindings[row].declaration_id!=binding_id||
+        inventory.bindings[row].nominal_kind!="zone"||inventory.bindings[row].nominal_id<=0||
+        inventory.bindings[row].alias=="" { return -1; }
+    return row;
+}
+
+// One shared column consumer: the caller passes the original canonical
+// ranges. No MIR or AST reconstruction and no second array descriptor store.
+func SelfRirIntentZoneCarrierRowsMatch(ref inventory: SelfRirIntentZoneInventory,
+    resource_start: Int, resource_count: Int, intent_id: Int, intent_name: String,
+    block_start: Int, block_count: Int, ref block_roles: Array<String>,
+    ref instruction_starts: Array<Int>, ref instruction_counts: Array<Int>,
+    ref names: Array<String>, ref kinds: Array<String>,
+    ref arg0s: Array<String>, ref arg1s: Array<String>, ref anchors: Array<String>,
+    ref source_types: Array<String>, ref binding_ids: Array<Int>) -> Bool {
+    let nc: Int = ArrayLength(names);
+    let nb: Int = ArrayLength(block_roles);
+    if inventory.status != 2 || intent_id <= 0 || intent_name == "" || resource_start < 0 || resource_count < 0 ||
+        resource_start > ArrayLength(inventory.bindings) ||
+        resource_count > ArrayLength(inventory.bindings)-resource_start ||
+        block_start < 0 || block_count <= 0 || block_start > nb || block_count > nb-block_start ||
+        nb != ArrayLength(instruction_starts) || nb != ArrayLength(instruction_counts) ||
+        nc != ArrayLength(kinds) || nc != ArrayLength(arg0s) || nc != ArrayLength(arg1s) ||
+        nc != ArrayLength(anchors) || nc != ArrayLength(source_types) || nc != ArrayLength(binding_ids) {
+        return false;
+    }
+    var binder: Int = 0; var mirror: Int = 0; var zone: Int = 0; var invalidation_count: Int = 0;
+    var step: Int = 0; var prior_step: Int = -1;
+    while step < ArrayLength(inventory.zone_named_steps) && inventory.zone_named_steps[step].intent_id < intent_id {
+        step=step+1;
+    }
+    var b: Int = block_start;
+    while b < block_start+block_count {
+        let role: String = block_roles[b];
+        if role == "invalidation" { invalidation_count = invalidation_count+1; }
+        let first: Int = instruction_starts[b];
+        let n: Int = instruction_counts[b];
+        if first < 0 || n < 0 || first > nc || n > nc-first { return false; }
+        var i: Int = first;
+        while i < first+n {
+            let is_binder: Bool = names[i] == "IntentBinding";
+            let is_mirror: Bool = names[i] == "IntentParticipant" || names[i] == "IntentValue";
+            if is_binder || is_mirror {
+                var ordinal: Int = mirror;
+                if is_binder { ordinal = binder; }
+                if ordinal >= resource_count || (role != "entry" && role != "body") { return false; }
+                let p: Int = resource_start+ordinal;
+                let value: Bool = inventory.bindings[p].nominal_kind == "value";
+                var source: String = "AST_INTENT_INVOLVES"; var anchor: String = "participant";
+                if value { source = "AST_INTENT_VALUE"; anchor = "value"; }
+                if is_mirror { anchor = intent_name; }
+                if inventory.bindings[p].ordinal != ordinal || binding_ids[i] != inventory.bindings[p].declaration_id ||
+                    kinds[i] != "stmt" || arg0s[i] != inventory.bindings[p].alias ||
+                    arg1s[i] != inventory.bindings[p].type_name || source_types[i] != source || anchors[i] != anchor ||
+                    (is_mirror && (names[i] == "IntentValue") != value) { return false; }
+                if is_binder { binder = binder+1; } else { mirror = mirror+1; }
+            }
+            if names[i] == "DetachInvalidation" && (source_types[i] == "AST_INTENT_INVOLVES" || arg1s[i] == "ZoneHandle") {
+                while zone < resource_count && inventory.bindings[resource_start+zone].nominal_kind != "zone" { zone=zone+1; }
+                if role != "invalidation" || kinds[i] != "cleanup" || arg1s[i] != "ZoneHandle" || binding_ids[i]!=0 { return false; }
+                if source_types[i] == "AST_INTENT_INVOLVES" {
+                    if zone >= resource_count || prior_step>=0 { return false; }
+                    let p: Int = resource_start+zone;
+                    if inventory.bindings[p].nominal_id <= 0 || arg0s[i] != inventory.bindings[p].alias ||
+                        anchors[i] != inventory.bindings[p].alias { return false; }
+                    zone = zone+1;
+                } else {
+                    // A real step named ZoneHandle may legitimately emit the
+                    // same arg1. Its exact checked DIR order/alias is required.
+                    if source_types[i] != "AST_INTENT_STEP" || zone != resource_count ||
+                        step >= ArrayLength(inventory.zone_named_steps) ||
+                        inventory.zone_named_steps[step].intent_id != intent_id ||
+                        inventory.zone_named_steps[step].step_id <= 0 ||
+                        inventory.zone_named_steps[step].ordinal <= prior_step { return false; }
+                    let binding: Int=SelfRirIntentZoneBindingRow(inventory,resource_start,resource_count,
+                        inventory.zone_named_steps[step].binding_ordinal,inventory.zone_named_steps[step].binding_source_id);
+                    if binding<0||arg0s[i]!=inventory.bindings[binding].alias||anchors[i]!=inventory.bindings[binding].alias { return false; }
+                    prior_step=inventory.zone_named_steps[step].ordinal; step=step+1;
+                }
+            }
+            i=i+1;
+        }
+        b=b+1;
+    }
+    while zone < resource_count && inventory.bindings[resource_start+zone].nominal_kind != "zone" { zone=zone+1; }
+    return invalidation_count == 1 && binder == resource_count && mirror == resource_count && zone == resource_count &&
+        (step==ArrayLength(inventory.zone_named_steps) || inventory.zone_named_steps[step].intent_id != intent_id);
+}

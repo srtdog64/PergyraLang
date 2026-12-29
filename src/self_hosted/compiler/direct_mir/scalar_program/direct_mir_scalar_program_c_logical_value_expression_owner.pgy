@@ -14,7 +14,7 @@ func DirectMirScalarProgramCLogicalValueExpression(
     arguments: Array<String>, argument_rows: Array<Int>, node: Int,
     member_ordinal: Int
 ) -> Option<String> {
-    if kind == DirectMirScalarProgramExprArrayIntIndex() || kind ==
+    if kind == DirectMirFloatingArrayIndex() || kind == DirectMirScalarProgramExprArrayIntIndex() || kind ==
             DirectMirScalarProgramExprArrayBoolIndex() || kind ==
             DirectMirScalarProgramExprArrayLongIndex() {
         let typed: DirectMirScalarProgramExpressionKindFact =
@@ -23,6 +23,9 @@ func DirectMirScalarProgramCLogicalValueExpression(
         if !typed.valid || typed.kind != kind || typed.type_name != node_type ||
             left == "" || right == "" || ArrayLength(arguments) != 0 ||
             member_ordinal != -1 { return None; }
+        if kind == DirectMirFloatingArrayIndex() {
+            return Some("pgy_array_get_" + node_type + "((PgyArray_" + node_type + "[]){" + left + "}, " + right + ")");
+        }
         let runtime_kind: Int = CollectionRuntimeKindCode(CollectionRuntimeKindFromTypeName(left_type));
         return Some(Concat(CollectionRuntimeCGetFn(runtime_kind),
             Concat("(", Concat(left, Concat(", ", Concat(right, ")"))))));

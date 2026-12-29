@@ -1,0 +1,9 @@
+// prints 9
+func Main() -> Void {
+    let wide: Double = 16777217.0;
+    let one: Double = 1.0;
+    var values: Array<Double> = [wide];
+    ArrayPush(values, one);
+    ArraySet(values, 1, values[0] - values[1]);
+    if values[0] - values[1] == one { Log(9); } else { Log(-1); }
+}

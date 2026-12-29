@@ -196,6 +196,12 @@ static const MIRResourceRuntimeRow k_abi_resource_runtime_fn_table[] = {
 #define MAP_STRING_RELEASE(key) \
     ABI_RESOURCE_OP("HashMap<" key ",String>", "ReleaseStorage", \
                     "pgy_map_drop_string", "owned_string_map_ptr_to_void")
+/* Like map releases, this constructed operation is selected only by a
+ * proven element-ownership plan. A shallow descriptor has no such right. */
+static const MIRResourceRuntimeRow owned_element_releases[] = {
+    ABI_RESOURCE_OP("Array<String>", "ReleaseOwnedStorage",
+                    "pgy_array_drop_owned_String", "container_ptr_to_void")
+};
 static const MIRResourceRuntimeRow map_releases[] = {
     MAP_STRING_RELEASE("Int"), MAP_STRING_RELEASE("Long"),
     MAP_STRING_RELEASE("Bool"), MAP_STRING_RELEASE("String"),
@@ -319,6 +325,13 @@ mir_abi_resource_runtime_row_for_type_name(const char *abi_type_name,
         abi_type_name, resource_op_name);
     if (row != NULL)
         return row;
+
+    if (strcmp(resource_op_name, "ReleaseOwnedStorage") == 0) {
+        for (size_t i = 0; i < sizeof(owned_element_releases) / sizeof(owned_element_releases[0]); ++i)
+            if (!strcmp(abi_type_name, owned_element_releases[i].abi_type_name))
+                return &owned_element_releases[i];
+        return NULL;
+    }
 
     if (strncmp(abi_type_name, "HashMap<", 8) == 0 &&
         strcmp(resource_op_name, "ReleaseStorage") == 0) {

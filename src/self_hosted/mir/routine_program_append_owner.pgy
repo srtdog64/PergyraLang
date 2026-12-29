@@ -149,6 +149,7 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
         );
         ArrayPush(facts.routines.local_binding_syntax_ids,
             inventory.binding_syntax_ids[local_i]);
+        ArrayPush(facts.routines.local_binding_indices, inventory.binding_indices[local_i]);
         local_i = local_i + 1;
     }
     ArrayPush(

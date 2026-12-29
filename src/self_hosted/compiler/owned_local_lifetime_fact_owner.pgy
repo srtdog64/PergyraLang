@@ -1,0 +1,35 @@
+// Shared local retirement evidence indexed by GraphPlan rows.
+import "owned_return_parameter_origin_owner.pgy";
+import "owned_record_array_loan_owner.pgy";
+import "owned_member_replacement_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_cleanup_policy_owner.pgy";
+import "owned_storage_release_plan_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_derived_lifetime_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_region_scope_owner.pgy";
+
+struct DirectMirOwnedLocalLifetimeFact {
+    // Empty when every owned local has a proof; otherwise why one has none.
+    let refusal: String;
+    let plan_digest: Int;
+    let local_modes: Array<Int>;
+    let fresh_returns: Array<Bool>;
+    let transferred: Array<Bool>;
+    let local_recipes: Array<Int>;
+    let return_clones: Array<Bool>;
+    let text_copyouts: Array<Bool>;
+    let payload_parameter_consuming: Array<Bool>;
+    let payload_parameter_recipes: Array<Int>;
+    let formal_exit_retirements: Array<DirectMirOwnedFormalExitRetirement>;
+    // Per operation: the old storage it retires, or -1 when it cannot.
+    let displaced: Array<Int>;
+    let moved_from: Array<Int>;
+    let record_loans: DirectMirOwnedRecordArrayLoans;
+    let members: DirectMirOwnedMemberReplacements;
+    let array_exits: DirectMirLocalArrayExitPlan;
+    let release: DirectMirOwnedStorageReleasePlan;
+    // Per block: a String local its exit returns and so does not release.
+    let exit_kept: Array<Int>;
+    // Values an expression makes and its own reader releases.
+    let operand_retirements: Array<DirectMirOwnedOperandRetirement>;
+    let regions: Array<DirectMirScalarCfgRegions>;
+}

@@ -128,7 +128,7 @@ func DirectMirScalarCfgTypedPlanFailure(
         if plan.program.valid {
             let hashmap: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(type_name);
             type_ready = DirectMirScalarCfgScalarTypeSupported(type_name) ||
-                hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
+                DirectMirFloatingArray(type_name) || hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
                 DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
                 program_collection_ready || program_array_int_ready ||
                 program_array_bool_ready ||

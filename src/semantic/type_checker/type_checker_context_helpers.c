@@ -249,6 +249,8 @@ semantic_context_destroy(SemanticContext *ctx)
     for (size_t i = 0; i < ctx->stdlib_use_module_count; i++)
         free(ctx->stdlib_use_module_names[i]);
     free(ctx->stdlib_use_module_names);
+    free(ctx->intent_using_facts);
+    free(ctx->intent_participants);
     pgy_resource_flow_facts_destroy(
         ctx->resource_flow_facts,
         ctx->resource_flow_fact_count);

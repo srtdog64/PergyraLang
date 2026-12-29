@@ -1,4 +1,6 @@
 #include "air_internal.h"
+#include "../air_shared.h"
+#include "../rir/rir_intent_projection.h"
 
 #include "../../semantic/semantic.h"
 
@@ -134,10 +136,22 @@ air_collect_dag_evidence(AIRProgram *air, const SemanticResult *sem,
     if (native_source &&
         (sem == NULL || sem->annotated_ast == NULL ||
          !air_source_program_current(air, sem->annotated_ast) ||
+         (air->source_origin->intent_receipt &&
+          (!pgy_using_semantic_current(sem) ||
+           !pgy_using_snapshots_match(sem->intent_using_snapshot,
+               rir_intent_snapshot(air->source_origin->intent_receipt), sem->annotated_ast))) ||
          !semantic_collection_effect_snapshot_current(
              sem->collection_effect_snapshot, sem->annotated_ast, NULL))) {
         air_set_error(error_message,
                       "AIR DAG evidence has a missing or foreign source program");
+        return false;
+    }
+
+    const PgyUsingSnapshot *snapshot = air->source_origin
+        ? rir_intent_snapshot(air->source_origin->intent_receipt) : NULL;
+    bool explicit_scope = pgy_using_explicit_scope(snapshot);
+    if (explicit_scope && (!sem || !pgy_using_same_epoch(snapshot, sem->intent_using_snapshot))) {
+        air_set_error(error_message, "AIR intent evidence belongs to a different analysis");
         return false;
     }
 
@@ -202,5 +216,6 @@ air_collect_dag_evidence(AIRProgram *air, const SemanticResult *sem,
             return false;
         }
     }
+    if (explicit_scope) air->source_origin->intent_epoch_checked = true;
     return true;
 }

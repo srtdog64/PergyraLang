@@ -147,5 +147,31 @@ func DriverSourceMirAdmitProjection(
     if !MirMachineLayerAttachCurrentReturnedFormal(admitted, storage, returned_formal) { Die("verified source returned-formal receipt rejected"); }
     let boundary: SelfMirCurrentProjectionBoundary = SelfMirCurrentProjectionBoundaryBind(projection.current_projection_boundary, storage);
     if !MirMachineLayerAttachCurrentSourceProjectionBoundary(admitted, boundary) { Die("verified source projection boundary rejected"); }
+    if projection.domain_scope_required != IsSome(projection.domain_scope) { Die("missing source domain scope"); }
+    if IsSome(projection.domain_scope) {
+        let witness: SelfAirDomainScope = UnwrapOption(projection.domain_scope);
+        let assignments: MirDomainRuntimeAssignmentFacts = admitted.domain_runtime_assignments;
+        if witness.source.revision != returned_formal.origins.source_digest ||
+            !DriverSourceDomainCanonical(witness.source, projection.facts) ||
+            !assignments.valid || !assignments.present ||
+            assignments.program_syntax_id != ToString(witness.source.program_id) ||
+            !DriverIndexedDomainJoin(witness.source, assignments.participant_roles, admitted.domain_topology) {
+            Die("indexed MIR participant evidence differs from checked source");
+        }
+        admitted.current_domain_scope = Some(witness);
+    }
     return admitted;
+}
+
+func DriverIndexedDomainJoin(
+    ref source: SemanticDomainParticipants, roles: MirDomainParticipantRoleFacts,
+    graph: MirDomainTopologyFacts
+) -> Bool {
+    return roles.valid && graph.valid && graph.present &&
+        SelfAirDomainRolesMatch(source, roles.roles, roles.owner_syntax_ids,
+            roles.field_syntax_ids, roles.field_type_names) &&
+        SelfAirDomainTopologyMatches(source, graph.kinds, graph.source_syntax_ids,
+            graph.owner_source_syntax_ids, graph.layer_slot_source_syntax_ids,
+            graph.target_slot_source_syntax_ids, graph.left_slot_source_syntax_ids,
+            graph.right_slot_source_syntax_ids);
 }

@@ -103,6 +103,16 @@ func DirectMirScalarProgramLlvmArrayMutation(ref plan: DirectMirScalarCfgGraphPl
             plan, lifetime, operation, record_target, target, index,
             expression_type, value, target_projection);
     }
+    if kind == DirectMirFloatingArraySet() || kind == DirectMirFloatingArrayPush() {
+        let e: String = DirectMirFloatingArrayElement(root_type);
+        let scalar: String = DirectMirFloatingArrayScalar(root_type);
+        var call: String = "push_" + e + "(ptr " + target + ", ";
+        if kind == DirectMirFloatingArraySet() {
+            if index == "" { Die("missing floating array set index"); }
+            call = "set_" + e + "(ptr " + target + ", i64 " + index + ", ";
+        }
+        return "  call void @pgy_array_" + call + scalar + " " + value + ")\n";
+    }
     var symbol: String = "@pgy_as_push"; var value_type: String = "ptr";
     if kind == DirectMirScalarCfgOpArrayIntPush() ||
         kind == DirectMirScalarCfgOpLocalArrayIntSet() ||

@@ -1,0 +1,59 @@
+// Current-source-only canonical join. Cleanup carries a display alias in
+// v2, so require its exact ordered source binder identity in the same
+// routine. The alias is never used to issue the resource inventory.
+// No typed cleanup wire, backend grant or RIR closure is claimed.
+import "../rir/intent_zone_resource_owner.pgy";
+import "../mir/program_fact_owner.pgy";
+
+func SelfAirRirZoneCleanupCurrentForCanonical(ref inventory: SelfRirIntentZoneInventory,
+    current_source: Bool, source_digest: Int, source_count: Int,
+    source_intent_count: Int, ordinary_count: Int,
+    ref facts: SelfMirProgramFacts) -> Bool {
+    if !SelfRirIntentZoneScopeCurrent(inventory,current_source,source_digest,source_count,source_intent_count,ordinary_count) {
+        return false;
+    }
+    if !current_source { return true; }
+    if facts.artifact_node_count != source_count { return false; }
+    var intent_count: Int = 0;
+    var r: Int = 0;
+    while r < ArrayLength(facts.routines.node_ids) {
+        if facts.routines.kinds[r] == "intent" { intent_count = intent_count + 1; }
+        r = r + 1;
+    }
+    if intent_count != inventory.intent_count { return false; }
+    var group: Int = 0; var cursor: Int = 0;
+    while group < ArrayLength(inventory.groups) {
+        let start: Int = inventory.groups[group].start;
+        let count: Int = inventory.groups[group].count;
+        let owner: Int = inventory.groups[group].intent_id;
+        if start != cursor || count < 0 || count > ArrayLength(inventory.bindings)-cursor ||
+            owner <= 0 || (group > 0 && owner <= inventory.groups[group-1].intent_id) {
+            return false;
+        }
+        var routine: Int = -1;
+        r = 0;
+        while r < ArrayLength(facts.routines.node_ids) {
+            if facts.routines.node_ids[r] == owner && facts.routines.kinds[r] == "intent" {
+                if routine >= 0 { return false; }
+                routine = r;
+            }
+            r = r + 1;
+        }
+        if routine < 0 || !SelfAirRirZoneRoutineMatches(inventory,start,count,facts.routines,facts.cfg.blocks,facts.cfg.instructions,routine) { return false; }
+        cursor = cursor + count; group = group + 1;
+    }
+    return cursor == ArrayLength(inventory.bindings);
+}
+
+func SelfAirRirZoneRoutineMatches(ref inventory: SelfRirIntentZoneInventory,
+    resource_start: Int, resource_count: Int, ref routines: SelfMirRoutineRows,
+    ref blocks: SelfMirBlockRows, ref ins: SelfMirInstructionRows, routine: Int) -> Bool {
+    // Intent routine parameters are synthesized by the checked binding
+    // carriers, not routine.params. Keep that existing wire contract.
+    if routines.param_counts[routine] != 0 { return false; }
+    return SelfRirIntentZoneCarrierRowsMatch(inventory,resource_start,resource_count,
+        routines.node_ids[routine],routines.names[routine],routines.block_starts[routine],routines.block_counts[routine],
+        blocks.intent_roles,blocks.instruction_starts,blocks.instruction_counts,
+        ins.names,ins.kinds,ins.arg0s,ins.arg1s,ins.slot_anchors,ins.source_types,
+        ins.binding_source_syntax_ids);
+}

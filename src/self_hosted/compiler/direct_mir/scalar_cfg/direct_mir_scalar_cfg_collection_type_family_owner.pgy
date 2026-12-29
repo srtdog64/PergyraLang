@@ -1,3 +1,4 @@
+import "../direct_mir_floating_array_owner.pgy";
 // Scalar-CFG collection, iteration, and local type families.
 
 import "../../abi_layout_row_owner.pgy";
@@ -18,7 +19,7 @@ func DirectMirScalarCfgCollectionTypeSupported(type_name: String) -> Bool {
 func DirectMirScalarCfgSourceLocalTypeSupported(type_name: String) -> Bool {
     let hashmap: CollectionHashMapLlvmFact = CollectionHashMapLlvmFactFromTypeName(type_name);
     return DirectMirScalarCfgScalarTypeSupported(type_name) ||
-        hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
+        DirectMirFloatingArray(type_name) || hashmap.ok || type_name == CompilerAbiLayoutArrayLongTypeName() ||
         DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
         DirectMirScalarCfgCollectionTypeSupported(type_name) ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||

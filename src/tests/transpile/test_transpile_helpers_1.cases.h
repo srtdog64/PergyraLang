@@ -259,6 +259,21 @@ make_program(ASTNode **stmts, size_t count)
 static MIRProgram *
 mir_program_from_ast(ASTNode *program);
 
+/* Exercise the driver's checked ingress. Raw RIR has no intent receipt. */
+static RIRProgram *
+test_checked_rir(SemanticResult *sem, HIRProgram *hir, DIRProgram *dir,
+                 char **error)
+{
+    RIRProgram *rir = rir_lower_with_hir_facts(sem->annotated_ast, hir, error);
+    if (rir != NULL && (!rir_enrich_with_hir_flow(rir, hir, error)
+        || !rir_validate_semantic_hir_flow_coverage(rir, hir, sem, error)
+        || !rir_validate(rir, error) || !rir_validate_against_dir(rir, dir, error))) {
+        rir_destroy(rir);
+        return NULL;
+    }
+    return rir;
+}
+
 static MIRProgram *
 lower_program_to_mir_ex(ASTNode *program,
                         HIRProgram **hir_out,
@@ -289,14 +304,9 @@ lower_program_to_mir_ex(ASTNode *program,
             dir = dir_lower_with_hir_facts(
                 sem->annotated_ast, *hir_out, &dir_error);
         }
-        if (rir_out != NULL)
-            *rir_out = rir_lower(sem->annotated_ast, &rir_error);
-        if (hir_out != NULL && rir_out != NULL
-            && *hir_out != NULL && *rir_out != NULL)
-            (void)rir_enrich_with_hir_flow(*rir_out, *hir_out, &rir_error);
-        if (hir_out != NULL && rir_out != NULL && dir != NULL
-            && *hir_out != NULL && *rir_out != NULL
-            && dir_validate(dir, &dir_error)) {
+        if (rir_out != NULL && dir != NULL && dir_validate(dir, &dir_error))
+            *rir_out = test_checked_rir(sem, *hir_out, dir, &rir_error);
+        if (rir_out != NULL && *rir_out != NULL) {
             MIRLowerRequest mir_request;
             mir_lower_request_init(&mir_request, *hir_out, *rir_out, sem);
             mir_lower_request_bind_dir(&mir_request, dir);

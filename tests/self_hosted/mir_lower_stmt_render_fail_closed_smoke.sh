@@ -265,8 +265,8 @@ expect_line "$BUILD_DIR/defer_multipart.reast" 'Log(current)' "second defer body
 
 # Each row: mutation name, required diagnostic fragment.
 negative_rows=(
-    "destructure.hollow-binding|destructure binding-name fact is empty"
-    "destructure.non-string-binding|destructure instruction is missing binding-name facts"
+    "destructure.hollow-binding|routine MIR fact index is incomplete: Main [destructure positional binding identity]"
+    "destructure.non-string-binding|routine MIR fact index is incomplete: Main [destructure positional binding identity]"
     "destructure.unknown-element|destructure initializer element type is unknown"
     "destructure_hygiene.rootless-graph|destructure temporary cannot be decided from its facts"
     # Field absence reads as an empty array and the routine fact index then

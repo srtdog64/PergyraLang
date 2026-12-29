@@ -1,0 +1,78 @@
+// Boss-tier: Simplex Method for Linear Programming (Float 2D flat tableau pivoting).
+// Maximize z = 3*x1 + 2*x2
+// Subject to:
+//   x1 + x2 <= 4
+//   2*x1 + x2 <= 6
+//   x1, x2 >= 0
+// Optimal solution: x1 = 2, x2 = 2, z = 10.
+
+func Main() -> Void {
+    // Standard tableau: 3 rows (2 constraints + objective), 6 cols (x1, x2, s1, s2, rhs) -> 5 cols
+    let rows: Int = 3;
+    let cols: Int = 5;
+    var tab: Array<Float> = [
+         1.0,  1.0, 1.0, 0.0, 4.0,
+         2.0,  1.0, 0.0, 1.0, 6.0,
+        -3.0, -2.0, 0.0, 0.0, 0.0
+    ];
+
+    var iter: Int = 0;
+    while iter < 20 {
+        // Choose entering column (Bland's rule: first negative coefficient in objective row)
+        var enter: Int = -1;
+        var c: Int = 0;
+        while c < cols - 1 {
+            if tab[(rows - 1) * cols + c] < -0.000001 {
+                enter = c;
+                break;
+            }
+            c = c + 1;
+        }
+        if enter == -1 { break; }
+
+        // Choose leaving row (minimum positive ratio rhs / a[r][enter])
+        var leave: Int = -1;
+        var min_ratio: Float = 1000000000.0;
+        var r: Int = 0;
+        while r < rows - 1 {
+            let a_re: Float = tab[r * cols + enter];
+            if a_re > 0.000001 {
+                let ratio: Float = tab[r * cols + (cols - 1)] / a_re;
+                if ratio < min_ratio {
+                    min_ratio = ratio;
+                    leave = r;
+                }
+            }
+            r = r + 1;
+        }
+        if leave == -1 { break; }
+
+        // Pivot on (leave, enter)
+        let piv: Float = tab[leave * cols + enter];
+        c = 0;
+        while c < cols {
+            ArraySet(tab, leave * cols + c, tab[leave * cols + c] / piv);
+            c = c + 1;
+        }
+        r = 0;
+        while r < rows {
+            if r != leave {
+                let factor: Float = tab[r * cols + enter];
+                c = 0;
+                while c < cols {
+                    let cur: Float = tab[r * cols + c];
+                    let sub: Float = factor * tab[leave * cols + c];
+                    ArraySet(tab, r * cols + c, cur - sub);
+                    c = c + 1;
+                }
+            }
+            r = r + 1;
+        }
+        iter = iter + 1;
+    }
+
+    // Optimal objective value z = 10.0 -> check integer-scaled value = 1000
+    let z: Float = tab[(rows - 1) * cols + (cols - 1)];
+    if z > 9.999 && z < 10.001 { Log(10); } else { Log(-1); }
+    if iter > 0 && iter <= 5 { Log(1); } else { Log(0); }
+}

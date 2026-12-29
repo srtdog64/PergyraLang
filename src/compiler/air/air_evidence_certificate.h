@@ -22,4 +22,12 @@ bool pgy_air_evidence_certificate_issue(AIRProgram *air,
 bool pgy_air_evidence_certificate_ready(const AIRProgram *air,
                                         const char **error_out);
 
+/* Optional, exact native section. Caller owns the exported copy. Untrusted
+ * input is diagnostic only without a live source and semantic authority. */
+struct SemanticResult;
+uint8_t *pgy_air_intent_export(const AIRProgram *, const MIRProgram *,
+                               const struct SemanticResult *, size_t *);
+bool pgy_air_intent_admit(const AIRProgram *, const MIRProgram *,
+                          const struct SemanticResult *, const uint8_t *, size_t);
+
 #endif /* PERGYRA_AIR_EVIDENCE_CERTIFICATE_H */

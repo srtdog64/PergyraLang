@@ -72,6 +72,28 @@ func DirectMirStorageFlowPlaceWrite(ref plan: DirectMirScalarCfgGraphPlan, ref p
     DirectMirStorageFlowStore(values, shapes, run, name, path, value);
 }
 
+// An empty literal replaces the whole local descriptor. Advance only
+// this local's direct push sites. All surviving aliases advance together,
+// including aliases reached through a field. No release is implied.
+func DirectMirStorageFlowEmptyRebind(ref plan: DirectMirScalarCfgGraphPlan,
+    inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, local_row: Int) -> Void {
+    let start: Int = DirectMirStorageFlowSite(plan, 0);
+    let run_operation_start: Int = plan.routines.operation_starts[run.routine];
+    let run_operation_end: Int = run_operation_start + plan.routines.operation_counts[run.routine];
+    var row: Int = 0;
+    while row < run.token_count {
+        let site: Int = run.token_sites[row];
+        let operation: Int = site - start;
+        if operation >= run_operation_start && operation < run_operation_end &&
+            plan.operation_left_locals[operation] == local_row &&
+            DirectMirScalarProgramArrayPushKind(plan.operation_kinds[operation]) &&
+            plan.program.operation_target_paths.counts[operation] == 0 {
+            DirectMirStorageFlowAgeTo(values, run, site, 2);
+        }
+        row = row + 1;
+    }
+}
+
 func DirectMirStorageFlowOperation(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
     ref shapes: DirectMirStorageShapes, inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
     inout summaries: DirectMirStorageFlowSummaries, operation: Int) -> Void {
@@ -97,7 +119,13 @@ func DirectMirStorageFlowOperation(ref plan: DirectMirScalarCfgGraphPlan, ref pr
     // It updates a scalar in place: the local keeps the storage it holds.
     if MirCompoundAssignmentPlanOperation(kind) > 0 { return; }
     if kind != DirectMirScalarCfgOpExpressionDefinition() { DirectMirStorageFlowUnplaced(run); return; }
-    ArraySet(run.now, run.names[DirectMirStorageLocalBinding(plan, program, run.routine, plan.value_local_rows[result])], value);
+    let local_row: Int = plan.value_local_rows[result];
+    let expression: Int = plan.program.operation_expression_rows[operation];
+    if program.local_formals[local_row] < 0 && expression >= 0 &&
+        DirectMirStorageEmptyLiteral(plan.program.expressions, plan.program.expressions.graph_roots[expression]) {
+        DirectMirStorageFlowEmptyRebind(plan, values, run, local_row);
+    }
+    ArraySet(run.now, run.names[DirectMirStorageLocalBinding(plan, program, run.routine, local_row)], value);
 }
 
 func DirectMirStorageFlowNameAdd(ref plan: DirectMirScalarCfgGraphPlan, ref program: DirectMirStorageShareProgram,
@@ -263,10 +291,10 @@ func DirectMirStorageFlowLead(ref values: DirectMirStorageValues, ref run: Direc
         let born: Int = values.entry_tokens[entry] - run.first_born;
         if born >= 0 {
             let lead: Int = place * 1048576 + values.entry_ats[entry];
-            let before: Int = leads[born / 2];
+            let before: Int = leads[born / DirectMirStorageBirthWidth()];
             if before < 0 || values.path_depths[values.entry_ats[entry]] < values.path_depths[before % 1048576] ||
                 (values.path_depths[values.entry_ats[entry]] == values.path_depths[before % 1048576] && lead < before) {
-                ArraySet(leads, born / 2, lead);
+                ArraySet(leads, born / DirectMirStorageBirthWidth(), lead);
             }
         }
         item = item + 1;
@@ -281,7 +309,7 @@ func DirectMirStorageFlowLeft(ref values: DirectMirStorageValues, ref run: Direc
     while item < end {
         let entry: Int = values.items[item];
         var token: Int = values.entry_tokens[entry];
-        if token >= run.first_born { token = leads[(token - run.first_born) / 2]; }
+        if token >= run.first_born { token = leads[(token - run.first_born) / DirectMirStorageBirthWidth()]; }
         head = DirectMirStorageSummaryNoted(summaries, head, values.entry_ats[entry], token, values.entry_inners[entry]);
         item = item + 1;
     }

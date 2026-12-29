@@ -48,6 +48,7 @@ func DirectMirScalarCfgProgramCType(type_name: String, int_c_type: String,
     if type_name == CompilerAbiLayoutArrayIntTypeName() {
         return CompilerAbiLayoutArrayIntCValueType();
     }
+    if DirectMirFloatingArray(type_name) { return "PgyArray_" + DirectMirFloatingArrayElement(type_name); }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() {
         return CompilerAbiLayoutArrayBoolCValueType();
     }

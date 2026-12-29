@@ -11,6 +11,7 @@ import "map_storage_birth_receipt_owner.pgy";
 import "../mir/required_map_backing_projection_schema_owner.pgy";
 import "../mir/returned_formal_origin_projection_schema_owner.pgy";
 import "../mir/current_projection_boundary_schema_fact_owner.pgy";
+import "../air/domain_participant_scope_owner.pgy";
 import "domain_topology_fact_owner.pgy";
 import "domain_topology_graph_plan_owner.pgy";
 import "domain_runtime_assignment_fact_owner.pgy";
@@ -58,6 +59,8 @@ struct MirMachineLayerAdmittedJsonInput {
     var current_required_map_backing: SelfMirRequiredMapBackingProjection;
     var current_returned_formal: Option<DirectMirReturnedFormalCurrentPayload>;
     var current_projection_boundary: SelfMirCurrentProjectionBoundary;
+    // Never populated by a JSON or packed document alone.
+    var current_domain_scope: Option<SelfAirDomainScope>;
 }
 
 func MirDomainRuntimeAdmitDocumentWithTopologyAndDeclarations(
@@ -441,7 +444,7 @@ func MirMachineLayerAdmitIndexedProgram(
         machine_declaration, document, domain_admission.domain_topology,
         domain_admission.domain_topology_plan, domain_admission.domain_runtime_assignments,
         domain_admission.domain_runtime_plan, routines, intent_execution_plan,
-        domain_admission, SelfMirRequiredMapBackingProjectionEmpty(), None,SelfMirCurrentProjectionBoundaryEmpty()
+        domain_admission, SelfMirRequiredMapBackingProjectionEmpty(), None,SelfMirCurrentProjectionBoundaryEmpty(),None
     ));
 }
 

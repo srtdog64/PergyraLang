@@ -14,7 +14,7 @@ func DirectMirScalarProgramCExtendedExpression(
     array_string_projection: Option<DirectMirArrayStringAbiProjection>
 ) -> Option<String> {
     let populated_literal: Option<String> =
-        DirectMirScalarProgramCPopulatedScalarArrayExpression(kind, expression_row, arguments);
+        DirectMirScalarProgramCPopulatedScalarArrayExpression(kind, expression_row, result_type, arguments);
     if IsSome(populated_literal) { return populated_literal; }
     let literal: Option<String> = DirectMirScalarProgramCArrayStringLiteralExpression(
         kind, left, right, arguments, owns_array_string_elements,

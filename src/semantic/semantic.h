@@ -19,6 +19,7 @@
 #include "lifecycle_state.h"
 #include "parallel_capture_facts.h"
 #include "resource_flow_fact.h"
+#include "intent_using_fact.h"
 #include "loop_flow_fact.h"
 #include "function_param_flow/function_param_flow_fact.h"
 #include "iteration_type_fact.h"
@@ -133,6 +134,9 @@ typedef struct SemanticResult
      * landing owner rewrites the lets that hold one. */
     AstTryRow    *try_rows;
     size_t       try_row_count;
+    PgyIntentUsingFact *intent_using_facts;
+    size_t intent_using_count;
+    PgyUsingSnapshot *intent_using_snapshot;
 } SemanticResult;
 
 /* -----------------------------------------------------------------

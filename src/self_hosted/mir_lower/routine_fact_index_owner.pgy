@@ -36,6 +36,8 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     var source_local_names: Array<String> = [];
     var source_local_types: Array<String> = [];
     var source_local_binding_syntax_ids: Array<Int> = [];
+    var source_positions: Array<Int> = [];
+    var source_owners: Array<Int> = [];
     var source_local_binding_ids_valid: Bool = true;
     var source_syntax_id: Int = -1;
     if routine_row_ready {
@@ -43,7 +45,8 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     }
     // One walk reads the routine members below; it jumps over "blocks".
     let routine_fields: Array<String> = ["function_param_flow_summary_count",
-        "resource_flow_symbol_count", "function_param_flow_summaries", "source_locals"];
+        "resource_flow_symbol_count", "function_param_flow_summaries", "source_locals",
+        "destructure_type_fact_count", "destructure_type_facts"];
     var member_row: Int = 0 - 1;
     if routine_row_ready { member_row = routine_row; }
     let routine_members: MirProgramSealedMembers =
@@ -251,6 +254,22 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
             } else {
                 ArrayPush(source_local_binding_syntax_ids, UnwrapOption(binding_id));
             }
+            var position: Int = -1;
+            var owner: Int = -1;
+            if MirObjectFieldOccurrenceCountAtBounds(routines.source_json, routines.source_json_extent,
+                local_bounds[0], local_bounds[1], "binding_index") > 0 ||
+                MirObjectFieldOccurrenceCountAtBounds(routines.source_json, routines.source_json_extent,
+                local_bounds[0], local_bounds[1], "destructure_syntax_id") > 0 {
+                let index: Option<Int> = MirObjectUniqueIntFactAtBounds(
+                    routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1], "binding_index");
+                let declaration: Option<Int> = MirObjectUniqueIntFactAtBounds(
+                    routines.source_json, routines.source_json_extent, local_bounds[0], local_bounds[1], "destructure_syntax_id");
+                if !IsSome(index) || UnwrapOption(index) < 0 || !IsSome(declaration) ||
+                    UnwrapOption(declaration) <= 0 { source_local_binding_ids_valid = false; }
+                else { position = UnwrapOption(index); owner = UnwrapOption(declaration); }
+            }
+            ArrayPush(source_positions, position);
+            ArrayPush(source_owners, owner);
             local_cursor = local_bounds[1];
         }
     }
@@ -267,6 +286,13 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
     } else if !collection_ownership_facts.valid {
         valid = false;
         validation_stage = collection_ownership_facts.validation_stage;
+    }
+    var destructure_plan: MirDestructureBindingPlan = MirDestructureBindingPlanEmpty();
+    if valid {
+        let error: String = MirDestructureReadPlan(destructure_plan, routines, routine_members,
+            routine_fields, instruction_facts, source_syntax_id, source_local_binding_syntax_ids,
+            source_owners, source_positions, source_local_names, source_local_types);
+        if error != "" { valid = false; validation_stage = error; }
     }
     let collection_cleanup_facts: MirCollectionCleanupFacts =
         BuildMirCollectionCleanupFacts(
@@ -295,7 +321,7 @@ func BuildMirRoutineFactIndex(ref routines: MirProgramRoutineIndex, routine_row:
         block_immediate_dominators, block_instruction_starts,
         block_instruction_counts, instruction_facts,
         match_locals.names, match_locals.types,
-        source_local_binding_syntax_ids, declared_source_local_count,
+        source_local_binding_syntax_ids, destructure_plan, declared_source_local_count,
         source_syntax_id, iteration_type_facts, collection_ownership_facts,
         collection_cleanup_facts,
         match_locals.origins,

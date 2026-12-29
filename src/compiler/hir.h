@@ -9,6 +9,7 @@
 #include "../parser/ast.h"
 #include "../common/arena.h"
 #include "../semantic/resource_flow_fact.h"
+#include "../semantic/intent_using_fact.h"
 #include "../semantic/loop_flow_fact.h"
 #include "../semantic/function_param_flow/function_param_flow_fact.h"
 #include "../semantic/iteration_type_fact.h"
@@ -186,6 +187,9 @@ typedef struct
      * binds to the enclosing HIRRoutine — initialised at construction,
      * destroyed in hir_destroy(). */
     PgyArena         scratch;
+    PgyIntentUsingFact *intent_using;
+    size_t intent_using_count;
+    bool ordinary_intent_checked;
 } HIRRoutine;
 
 typedef struct
@@ -341,6 +345,7 @@ typedef struct
 struct HIRProgram
 {
     HIRProgramExecutionWitness *execution_census;
+    PgyUsingSnapshot *intent_using_snapshot;
     const struct PgyNominalLayerSnapshot *nominal_layer_snapshot; /* borrowed semantic owner identity */
     HIRTopLevelItem  *items;
     size_t            item_count;

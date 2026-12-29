@@ -45,6 +45,22 @@ test_intent_compression_semantics(void)
 
         EXPECT(!parser_has_error(parser));
         EXPECT(result != NULL && result->error_count == 0);
+        EXPECT(result && result->intent_using_count == 1);
+        if (result && result->intent_using_count == 1 && step) {
+            const PgyIntentUsingFact *r = result->intent_using_facts;
+            ASTNode *use = ast_intent_step_using_expr(step);
+            ASTNode *participant = ast_intent_decl_involves(intent, NULL)[0];
+            EXPECT(r->kind == PGY_USING_EXPLICIT_ZONE_READ);
+            EXPECT(r->intent_id == ast_node_stable_id(intent) &&
+                   r->step_id == ast_node_stable_id(step) &&
+                   r->step_index == 0 && r->step_count == 1);
+            EXPECT(r->expression_id && r->expression_id == ast_node_stable_id(use));
+            EXPECT(r->participant_index == 0 && r->participant_decl_id &&
+                   r->participant_decl_id == ast_node_stable_id(participant) &&
+                   r->participant_decl_id == ast_identifier_binding_syntax_id(use));
+            EXPECT(r->zone_decl_id && r->zone_decl_id ==
+                   ast_node_stable_id(ast_program_statement(program, 2)));
+        }
         EXPECT(step != NULL && step->data.intent_step.derived_who_from_single_participant);
         EXPECT(step != NULL && step->data.intent_step.who_count == 1);
         EXPECT(step != NULL && strcmp(step->data.intent_step.who_names[0], "player") == 0);
@@ -52,6 +68,29 @@ test_intent_compression_semantics(void)
         EXPECT(step != NULL && step->data.intent_step.authorized_by_count == 1);
         EXPECT(step != NULL && strcmp(step->data.intent_step.authorized_by[0], "player") == 0);
 
+        semantic_result_destroy(result);
+        ast_destroy(program);
+        parser_destroy(parser);
+        lexer_destroy(lexer);
+    }
+
+    TEST("invalid second using discards the first checked read");
+    {
+        const char *source =
+            "subject Buyer { var hp: Int; }\n"
+            "zone Desk { subject slot buyer: Buyer }\n"
+            "intent Visit(desk: Desk, buyer: Buyer) {\n"
+            " step A { where: Desk; using: desk; who: buyer; expect: true; }\n"
+            " step B { where: Desk; using: buyer; who: buyer; expect: true; }\n"
+            "}\n";
+        Lexer *lexer = lexer_create(source);
+        Parser *parser = parser_create(lexer);
+        ASTNode *program = parser_parse_program(parser);
+        SemanticResult *result = semantic_analyze(program);
+        EXPECT(!parser_has_error(parser));
+        EXPECT(result && !result->success && result->error_count > 0);
+        EXPECT(ctx_has_diagnostic_substring_from_result(result, "using binding must match zone type"));
+        EXPECT(result && !result->intent_using_facts && !result->intent_using_count);
         semantic_result_destroy(result);
         ast_destroy(program);
         parser_destroy(parser);
@@ -209,6 +248,9 @@ test_intent_compression_semantics(void)
         EXPECT(step != NULL && step->data.intent_step.derived_who_from_on_receiver);
         EXPECT(step != NULL && step->data.intent_step.inherited_where_from_action);
         EXPECT(step != NULL && step->data.intent_step.derived_using_from_where);
+        EXPECT(result && result->intent_using_count == 1 &&
+               result->intent_using_facts[0].kind == PGY_USING_DERIVED_WHERE &&
+               !result->intent_using_facts[0].expression_id);
         EXPECT(step != NULL && step->data.intent_step.inherited_authorized_by_from_action);
         EXPECT(step != NULL && step->data.intent_step.where_type != NULL);
         EXPECT(step != NULL && step->data.intent_step.where_type->type == AST_TYPE);

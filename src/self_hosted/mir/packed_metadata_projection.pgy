@@ -403,6 +403,8 @@ func SelfMirPackedDestructureTypeFacts(
             ),
             MirPackedFieldValue("!@D\t=", MirPackedNumber(facts.destructure_syntax_ids[row])
             ),
+            MirPackedFieldValue("!?X\t=", MirPackedNumber(facts.binding_syntax_ids[row])
+            ),
             MirPackedFieldValue("!?T\t=", MirPackedNumber(facts.binding_indices[row])
             ),
             MirPackedFieldValue("!?S\t=", MirPackedNumber(facts.binding_counts[row])

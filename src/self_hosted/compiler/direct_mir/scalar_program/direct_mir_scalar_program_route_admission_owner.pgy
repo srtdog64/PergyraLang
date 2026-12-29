@@ -5,7 +5,6 @@ import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "../direct_mir_projection_normalization_scope_fact_owner.pgy";
 import "direct_mir_scalar_program_array_bool_abi_capture_owner.pgy";
 import "direct_mir_scalar_program_array_abi_routine_pass_owner.pgy";
-import "direct_mir_scalar_program_callable_route_envelope_owner.pgy";
 import "direct_mir_scalar_program_callable_signature_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_type_family_owner.pgy";
@@ -126,22 +125,22 @@ func DirectMirScalarProgramRouteAdmissionWithNormalizationScope(
                 signature.name, -1, signature.return_type, "");
         }
         if row > 0 {
-            let assessment:
-                DirectMirScalarProgramCallableRouteEnvelopeAssessment =
-                    DirectMirScalarProgramCallableRouteEnvelopeAssessWithReferencedEnum(
-                        signature, logical_record,
-                        payload_free_enum, referenced_enum,
-                        opaque_readonly_zones);
-            if !DirectMirScalarProgramCallableRouteEnvelopeAssessmentReady(
-                    assessment) || !assessment.supported {
+            let checked: DirectMirCheckedCallable = DirectMirCheckCallable(signature, logical_record,
+                payload_free_enum, referenced_enum, opaque_readonly_zones);
+            if checked.stage != "ready" {
+                let ordinal: Int = checked.parameter_ordinal;
+                var type_name: String = "";
+                var carriage: String = "";
+                if checked.stage == "return-type" { type_name = signature.return_type; }
+                if ordinal >= 0 {
+                    type_name = signature.parameters.type_names[ordinal];
+                    carriage = signature.parameters.carriages[ordinal];
+                }
                 return DirectMirScalarProgramRouteAdmissionRejected(
-                    "callable-route-envelope", assessment.stage, row,
-                    signature.name, assessment.parameter_ordinal,
-                    assessment.type_name, assessment.carriage);
+                    "callable-route-envelope", checked.stage, row,
+                    signature.name, ordinal, type_name, carriage);
             }
-            if !DirectMirScalarProgramCallableSignatureSupportedWithReferencedEnum(
-                    signature, logical_record, payload_free_enum,
-                    referenced_enum, opaque_readonly_zones) {
+            if !checked.roles.valid {
                 return DirectMirScalarProgramRouteAdmissionRejected(
                     "callable-signature", "signature-family", row,
                     signature.name, -1, signature.return_type, "");

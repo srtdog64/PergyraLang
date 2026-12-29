@@ -122,6 +122,9 @@ typedef struct
     const char *subject_type_name;
     size_t      subject_type_node_id;
     bool        is_value_binding;
+    uint32_t    checked_target_id; /* absent on the raw DIR path */
+    size_t      ordinal;
+    uint32_t    declaration_id, type_ref_id;
 } DIRIntentParticipant;
 
 typedef struct

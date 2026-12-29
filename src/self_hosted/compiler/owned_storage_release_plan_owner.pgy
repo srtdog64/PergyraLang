@@ -63,6 +63,7 @@ func DirectMirOwnedKnownScalarType(type_name: String) -> Bool {
 func DirectMirOwnedLocalStorageMode(ref plan: DirectMirScalarCfgGraphPlan,
     type_name: String, depth: Int) -> Int {
     if type_name == CompilerAbiLayoutStringTypeName() { return 1; }
+    if DirectMirFloatingArray(type_name) { return DirectMirFloatingArrayRecipe(); }
     if type_name == CompilerAbiLayoutArrayIntTypeName() { return 2; }
     if type_name == CompilerAbiLayoutArrayBoolTypeName() { return 3; }
     if type_name == CompilerAbiLayoutArrayStringTypeName() { return 5; }

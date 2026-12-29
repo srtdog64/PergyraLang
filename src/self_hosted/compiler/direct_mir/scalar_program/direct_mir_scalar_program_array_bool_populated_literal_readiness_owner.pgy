@@ -18,9 +18,12 @@ func DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(
 func DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(
     ref facts: DirectMirScalarProgramExpressionSet, node: Int
 ) -> Bool {
-    if facts.node_kinds[node] !=
-            DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
-        facts.node_types[node] != CompilerAbiLayoutArrayBoolTypeName() ||
+    var element: String = CompilerAbiLayoutBoolTypeName();
+    if facts.node_kinds[node] == DirectMirFloatingArrayLiteral() {
+        element = DirectMirFloatingArrayElement(facts.node_types[node]);
+    } else if facts.node_kinds[node] != DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
+        facts.node_types[node] != CompilerAbiLayoutArrayBoolTypeName() { return false; }
+    if element == "" ||
         facts.node_local_rows[node] != -1 ||
         facts.node_parameter_ordinals[node] != -1 ||
         facts.node_member_ordinals[node] != -1 ||
@@ -41,7 +44,7 @@ func DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(
     while row < ArrayLength(operands) {
         let operand: Int = operands[row];
         if operand < 0 || operand >= node ||
-            facts.node_types[operand] != CompilerAbiLayoutBoolTypeName() {
+            facts.node_types[operand] != element {
             return false;
         }
         row = row + 1;

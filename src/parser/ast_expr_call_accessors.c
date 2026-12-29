@@ -139,6 +139,7 @@ ast_call_clear_semantic_value_type_name(ASTNode *node)
 {
     if (node == NULL || node->type != AST_CALL)
         return false;
+    node->data.call.semantic_owns_string_array = false;
     free(node->data.call.semantic_value_type_name);
     node->data.call.semantic_value_type_name = NULL;
     return true;
@@ -156,9 +157,25 @@ ast_call_set_semantic_value_type_name_copy(ASTNode *node,
     copy = pergyra_strdup(type_name);
     if (copy == NULL)
         return false;
+    node->data.call.semantic_owns_string_array = false;
     free(node->data.call.semantic_value_type_name);
     node->data.call.semantic_value_type_name = copy;
     return true;
+}
+
+bool
+ast_call_set_owned_string_array_result(ASTNode *node, const char *type_name)
+{
+    if (!type_name || strcmp(type_name, "Array<String>") ||
+        !ast_call_set_semantic_value_type_name_copy(node, type_name)) return false;
+    node->data.call.semantic_owns_string_array = true;
+    return true;
+}
+
+bool
+ast_call_owns_string_array(const ASTNode *node)
+{
+    return node && node->type == AST_CALL && node->data.call.semantic_owns_string_array;
 }
 
 size_t

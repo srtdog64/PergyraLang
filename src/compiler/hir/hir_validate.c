@@ -1,3 +1,4 @@
+#include "hir_intent_using.h"
 /*
  * Copyright (c) 2026 Pergyra Language Project
  * HIR validation pass.
@@ -678,6 +679,21 @@ hir_validate(const HIRProgram *hir, char **error_message)
         }
     }
 
+    if (!hir->intent_using_snapshot) {
+        for (size_t i = 0; i < hir->routine_count; ++i) {
+            const HIRRoutine *r = &hir->routines[i];
+            if (r->ordinary_intent_checked || r->intent_using || r->intent_using_count) {
+                if (error_message != NULL)
+                    *error_message = pergyra_strdup("HIR intent using snapshot missing");
+                return false;
+            }
+        }
+    }
+    if (hir->intent_using_snapshot && !hir_intent_using_current(hir, NULL)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("HIR intent using identity is stale");
+        return false;
+    }
     if ((hir->source_program_syntax_id != 0 || hir->execution_census != NULL) &&
         !hir_cfg_program_execution_current(hir, NULL)) {
         if (error_message != NULL)

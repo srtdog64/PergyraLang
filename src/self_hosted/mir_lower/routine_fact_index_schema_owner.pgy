@@ -5,6 +5,7 @@
 // immutable carrier.
 import "loop_flow_fact_owner.pgy";
 import "iteration_type_fact_owner.pgy";
+import "destructure_binding_plan_owner.pgy";
 import "match_binding_local_fact_owner.pgy";
 import "routine_instruction_fact_bundle_owner.pgy";
 import "collection_ownership_fact_owner.pgy";
@@ -32,6 +33,7 @@ struct MirRoutineFactIndex {
     let source_local_names: Array<String>;
     let source_local_types: Array<String>;
     let source_local_binding_syntax_ids: Array<Int>;
+    let destructure_plan: MirDestructureBindingPlan;
     let declared_source_local_count: Int;
     let source_syntax_id: Int;
     let iteration_type_facts: MirIterationTypeFacts;

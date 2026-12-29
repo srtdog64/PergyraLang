@@ -3,8 +3,8 @@
 // stale until it is written again. Tokens: 0 an empty literal, which has no
 // backing; 1 a backing grown under another name; 2 a backing given to a call
 // that grew it; 3 at the elements of an Array, a text one of them lent; then
-// the routine's formals; then two per birth site, for its newest pass and its
-// earlier ones.
+// the routine's formals; then three per birth site: current, earlier in the same
+// binding lifetime, and previous lifetimes. All three have one summary lead.
 import "direct_mir_storage_value_owner.pgy";
 import "direct_mir_storage_shape_owner.pgy";
 
@@ -92,11 +92,11 @@ func DirectMirStorageSummaryNoted(inout summaries: DirectMirStorageFlowSummaries
     return ArrayLength(summaries.row_ats) - 1;
 }
 
-// The token of a birth: its newest pass. The next row is its earlier passes.
+func DirectMirStorageBirthWidth() -> Int { return 3; }
 func DirectMirStorageFlowToken(inout run: DirectMirStorageFlowRun, site: Int, sub: Int) -> Int {
     var born: Int = run.site_tokens[site];
     while born >= 0 {
-        if run.token_subs[born] == sub { return run.first_born + 2 * born; }
+        if run.token_subs[born] == sub { return run.first_born + DirectMirStorageBirthWidth() * born; }
         born = run.token_nexts[born];
     }
     born = run.token_count;
@@ -108,11 +108,18 @@ func DirectMirStorageFlowToken(inout run: DirectMirStorageFlowRun, site: Int, su
     }
     ArraySet(run.site_tokens, site, born);
     run.token_count = born + 1;
-    return run.first_born + 2 * born;
+    return run.first_born + DirectMirStorageBirthWidth() * born;
 }
 
-// A birth site runs again: what names hold from it is from an earlier pass.
+// Revisiting a push ages only its current birth. An empty redefinition
+// also ages earlier births in the same lifetime. Stale markers survive.
 func DirectMirStorageFlowAge(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun, site: Int) -> Void {
+    DirectMirStorageFlowAgeTo(values, run, site, 1);
+}
+
+func DirectMirStorageFlowAgeTo(inout values: DirectMirStorageValues, inout run: DirectMirStorageFlowRun,
+    site: Int, age: Int) -> Void {
+    let width: Int = DirectMirStorageBirthWidth();
     if run.site_tokens[site] < 0 { return; }
     var name: Int = 0;
     while name < run.name_count {
@@ -122,7 +129,7 @@ func DirectMirStorageFlowAge(inout values: DirectMirStorageValues, inout run: Di
         var aged: Bool = false;
         while item < end && !aged {
             let born: Int = values.entry_tokens[values.items[item]] - run.first_born;
-            aged = born >= 0 && born % 2 == 0 && run.token_sites[born / 2] == site;
+            aged = born >= 0 && born % width < age && run.token_sites[born / width] == site;
             item = item + 1;
         }
         if aged {
@@ -132,7 +139,9 @@ func DirectMirStorageFlowAge(inout values: DirectMirStorageValues, inout run: Di
                 let entry: Int = values.items[item];
                 var token: Int = values.entry_tokens[entry];
                 let born: Int = token - run.first_born;
-                if born >= 0 && born % 2 == 0 && run.token_sites[born / 2] == site { token = token + 1; }
+                if born >= 0 && born % width < age && run.token_sites[born / width] == site {
+                    token = token - (born % width) + age;
+                }
                 let at: Int = values.entry_ats[entry];
                 let inner: Int = values.entry_inners[entry];
                 DirectMirStorageValueAdd(values, DirectMirStorageEntry(values, at, token, inner));

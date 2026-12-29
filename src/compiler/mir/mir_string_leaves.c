@@ -216,7 +216,10 @@ bool mir_string_clone_leaves(const MIRProgram *program, const char *type, size_t
  * through all local uses, including key replacement and early returns. */
 bool mir_plan_stored_array(MIRRoutine *r, MIRInstruction *inst, const ASTNode *root, const char *type)
 {
-    if (!mir_abi_resource_runtime_row_for_type_name(type, "ReleaseStorage")) return true;
+    const char *operation = inst->kind == MIR_INST_DESTRUCTURE
+        ? "ReleaseOwnedStorage" : "ReleaseStorage";
+    if (!mir_abi_resource_runtime_row_for_type_name(type, operation))
+        return inst->kind != MIR_INST_DESTRUCTURE;
     if (!r->stored_array_rows) {
         if (r->instruction_count > SIZE_MAX / sizeof(*r->stored_array_rows)) return false;
         r->stored_array_rows = pgy_arena_calloc(&r->scratch,
@@ -224,7 +227,7 @@ bool mir_plan_stored_array(MIRRoutine *r, MIRInstruction *inst, const ASTNode *r
     }
     if (!r->stored_array_rows || r->stored_array_count >= r->instruction_count) return false;
     MIRResourceRuntimeRow *row = &r->stored_array_rows[r->stored_array_count];
-    if (!mir_materialize_resource_runtime_row(r, type, "ReleaseStorage", row) ||
+    if (!mir_materialize_resource_runtime_row(r, type, operation, row) ||
         !row->runtime_call_abi_id) return false;
     inst->stored_array_site = root;
     inst->stored_array_slot = r->stored_array_count++;

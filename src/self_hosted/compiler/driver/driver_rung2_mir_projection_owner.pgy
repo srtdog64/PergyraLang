@@ -4,6 +4,7 @@ import "../../mir/program_json_memory_projection.pgy";
 import "../../mir/returned_formal_origin_canonical_projection_owner.pgy";
 import "../../mir/current_projection_boundary_schema_fact_owner.pgy";
 import "../../air/typed_intent_source_obligation_owner.pgy";
+import "../../air/domain_participant_scope_owner.pgy";
 
 struct DriverRung2MirProjection {
     facts: SelfMirProgramFacts;
@@ -11,6 +12,8 @@ struct DriverRung2MirProjection {
     returned_formal_origins: Option<SelfMirReturnedFormalOriginProjection>;
     current_projection_boundary: SelfMirCurrentProjectionBoundary;
     air_intents: SelfAirIntentObligations;
+    domain_scope_required: Bool;
+    domain_scope: Option<SelfAirDomainScope>;
 }
 
 func DriverRung2PressureStage(enabled: Bool, stage: String) -> Void {
@@ -26,4 +29,71 @@ func DriverRung2MirProjectionJson(ref projection: DriverRung2MirProjection,
     if json == "" { Log("self-host MIR JSON projection failed closed"); Exit(1); }
     DriverRung2PressureStage(observe_pressure, "json:done");
     return json;
+}
+
+// The generic MIR verifier runs before this join. Revalidate against the
+// separately owned obligations, including the type declaration behind a name.
+func DriverSourceDomainCanonical(
+    ref source: SemanticDomainParticipants, ref facts: SelfMirProgramFacts
+) -> Bool {
+    if !source.ok || source.scope != 1 || source.node_count != facts.artifact_node_count ||
+        !facts.domain_runtime_assignments.present || !facts.domain_topology.present ||
+        facts.domain_runtime_assignments.program_source_syntax_id != source.program_id {
+        return false;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(source.rows) {
+        var hits: Int = 0;
+        var j: Int = 0;
+        while j < ArrayLength(facts.declarations.source_syntax_ids) {
+            if facts.declarations.source_syntax_ids[j] == source.rows[i].type_id {
+                if facts.declarations.nominal_kinds[j] != "subject" ||
+                    facts.declarations.names[j] != source.rows[i].type_name { return false; }
+                hits = hits + 1;
+            }
+            j = j + 1;
+        }
+        if hits != 1 { return false; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < ArrayLength(source.events) {
+        var layer_hits: Int = 0;
+        var owner: Int = 0;
+        while owner < ArrayLength(facts.declarations.source_syntax_ids) {
+            if facts.declarations.source_syntax_ids[owner] == source.events[i].layer_type_id {
+                let kind: String = facts.declarations.nominal_kinds[owner];
+                if (source.events[i].kind == "apply-effect" && kind != "effect") ||
+                    (source.events[i].kind == "link-relation" && kind != "relation") { return false; }
+                var field: Int = 0;
+                while field < ArrayLength(facts.declarations.field_source_syntax_ids) {
+                    if facts.declarations.field_source_syntax_ids[field] == source.events[i].layer_field_id &&
+                        facts.declarations.field_types[field] == facts.declarations.names[owner] {
+                        layer_hits = layer_hits + 1;
+                    }
+                    field = field + 1;
+                }
+            }
+            owner = owner + 1;
+        }
+        if layer_hits != 1 { return false; }
+        i = i + 1;
+    }
+    return DriverSourceDomainJoin(source, facts.domain_runtime_assignments.participant_roles,
+        facts.domain_topology);
+}
+
+// Only direct member reads of the two original carriers. The AIR join
+// borrows each column for this call and retains no array descriptor.
+func DriverSourceDomainJoin(
+    ref source: SemanticDomainParticipants, roles: SelfMirDomainParticipantRoleFacts,
+    graph: SelfMirDomainTopologyFacts
+) -> Bool {
+    let owners: Array<String> = SelfMirDomainTopologySyntaxIdRows(roles.owner_source_syntax_ids);
+    let fields: Array<String> = SelfMirDomainTopologySyntaxIdRows(roles.field_source_syntax_ids);
+    return SelfAirDomainRolesMatch(source, roles.roles, owners, fields, roles.field_type_names) &&
+        SelfAirDomainTopologyMatches(source, graph.kinds, graph.source_syntax_ids,
+            graph.owner_source_syntax_ids, graph.layer_slot_source_syntax_ids,
+            graph.target_slot_source_syntax_ids, graph.left_slot_source_syntax_ids,
+            graph.right_slot_source_syntax_ids);
 }

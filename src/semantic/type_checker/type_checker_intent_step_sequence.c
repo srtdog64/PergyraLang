@@ -8,6 +8,7 @@
 #include "type_checker_intent_internal.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 /* The intent a step hands its purpose to: the callee of its `intent:` gate,
  * or of a bound `on <binding>:` call to a declared intent (docs/34 9.2.1 (a)).
@@ -140,8 +141,11 @@ type_check_intent_step_sequence(
         ASTNode *expect_expr;
         const char *causes_effect;
 
-        if (step == NULL || step->type != AST_INTENT_STEP)
+        if (step == NULL || step->type != AST_INTENT_STEP) {
+            if (!typed_result)
+                semantic_error(ctx, node, "Missing ordinary intent step");
             continue;
+        }
 
         child_intent = intent_step_on_child_intent_decl(step, ctx);
         if (child_intent == NULL) {
@@ -279,6 +283,10 @@ type_check_intent_step_sequence(
                     type_name_or_unknown(zone_type));
             }
         }
+
+        if (!typed_result && !ctx->has_error &&
+            !intent_record_using(ctx, node, step, i, step_count, zone_decl, using_expr))
+            semantic_error(ctx, step, "Cannot establish unique intent using identity");
 
         type_check_intent_step_transfer_contract(node, step, ctx);
 

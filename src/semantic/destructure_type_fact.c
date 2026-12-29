@@ -64,6 +64,15 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
         || binding_count != ast_let_destructure_name_count(destructure_node))
         return false;
     type_name = type_name_or_unknown(binding_type);
+    const ASTNode *init = ast_let_destructure_initializer(destructure_node);
+    uint32_t owned_call = 0;
+    if (ast_call_owns_string_array(init)) {
+        owned_call = ast_node_stable_id(init);
+        if (!owned_call || !type_name || strcmp(type_name, "String") ||
+            !ast_call_semantic_value_type_name(init) ||
+            strcmp(ast_call_semantic_value_type_name(init), "Array<String>"))
+            return false;
+    }
     if (destructure_id == 0 || type_name == NULL || type_name[0] == '\0'
         || strcmp(type_name, "Unknown") == 0
         || strcmp(type_name, "<unknown>") == 0)
@@ -74,7 +83,7 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
         if (fact->function_syntax_id != function_id
             || fact->destructure_syntax_id != destructure_id)
             continue;
-        if (fact->binding_count != binding_count)
+        if (fact->binding_count != binding_count || fact->owned_string_array_call_id != owned_call)
             return false;
         if (fact->binding_index != binding_index) {
             if (fact->binding_syntax_id == binding_id)
@@ -93,6 +102,7 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
     fact->destructure_syntax_id = destructure_id;
     fact->binding_index = binding_index;
     fact->binding_syntax_id = binding_id;
+    fact->owned_string_array_call_id = owned_call;
     fact->binding_count = binding_count;
     fact->binding_type_name = pergyra_strdup(type_name);
     if (fact->binding_type_name == NULL)

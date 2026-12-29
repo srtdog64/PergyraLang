@@ -1,4 +1,5 @@
 #include "../mir.h"
+#include "../rir/rir_intent_projection.h"
 #include "mir_base_helpers.h"
 #include "mir_decl_headers.h"
 #include "mir_decl_header_authority.h"
@@ -55,6 +56,7 @@ mir_destroy(MIRProgram *mir)
 
     if (mir == NULL)
         return;
+    rir_intent_receipt_destroy(mir->intent_receipt);
     decl_header_layout_matches =
         MIR_DECL_HEADER_STORAGE_LAYOUT_MATCHES_LOCAL();
     if (mir->routines != NULL) {

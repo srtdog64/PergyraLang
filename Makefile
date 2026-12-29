@@ -514,6 +514,8 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_domain_slots.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_intent_decl.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_intent_step_sequence.c \
+                   $(SEMANTIC_DIR)/intent_using_fact_owner.c \
+                   $(SEMANTIC_DIR)/intent_using_snapshot.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_intent_step_outcome.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_intent_compensation_coverage.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_intent_typed_outcome.c \
@@ -1089,6 +1091,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/air/air_evidence_ast.c \
                    $(COMPILER_DIR)/air/air_evidence_hir.c \
                    $(COMPILER_DIR)/air/air_evidence_mir.c \
+                   $(COMPILER_DIR)/air/air_intent_certificate.c \
                    $(COMPILER_DIR)/air/air_evidence_mir_facts.c \
                    $(COMPILER_DIR)/air/air_evidence_mir_pin.c \
                    $(COMPILER_DIR)/air/air_evidence_runtime.c \
@@ -1132,6 +1135,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/hir/hir_routine_cfg.c \
                    $(COMPILER_DIR)/hir/hir_callgraph.c \
                    $(COMPILER_DIR)/hir/hir_nominal_layer_capacity.c \
+                   $(COMPILER_DIR)/hir/hir_intent_using.c \
                    $(COMPILER_DIR)/hir/hir_semantic_fact_projection.c \
                    $(COMPILER_DIR)/hir/hir_domain_runtime_fact_projection.c \
                    $(COMPILER_DIR)/hir/hir_region_escape_facts.c \
@@ -1718,6 +1722,7 @@ HIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/hir/hir_analysis.o \
                    $(BUILD_DIR)/compiler/hir/hir_routine_cfg.o \
                    $(BUILD_DIR)/compiler/hir/hir_callgraph.o \
                    $(BUILD_DIR)/compiler/hir/hir_nominal_layer_capacity.o \
+                   $(BUILD_DIR)/compiler/hir/hir_intent_using.o \
                    $(BUILD_DIR)/compiler/hir/hir_semantic_fact_projection.o \
                    $(BUILD_DIR)/compiler/hir/hir_domain_runtime_fact_projection.o \
                    $(BUILD_DIR)/compiler/collection_owned_local_transition_owner.o \
@@ -1771,6 +1776,7 @@ AIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/air/air_names.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_ast.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_hir.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_mir.o \
+                   $(BUILD_DIR)/compiler/air/air_intent_certificate.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_mir_facts.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_mir_pin.o \
                    $(BUILD_DIR)/compiler/air/air_evidence_runtime.o \

@@ -57,6 +57,7 @@ func DirectMirOwnedStorageImmediateRecipeMode(kind: Int, type_name: String) -> I
     // An Array<Int> Clone owns a new buffer, like the literals and combinators.
     if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() || kind == DirectMirScalarProgramExprArrayIntEmptyLiteral() || DirectMirScalarProgramArrayIntCombinatorKind(kind) ||
         (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayIntTypeName()) { return 2; }
+    if kind == DirectMirFloatingArrayLiteral() && DirectMirFloatingArray(type_name) { return DirectMirFloatingArrayRecipe(); }
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() ||
         kind == DirectMirScalarProgramExprArrayBoolEmptyLiteral() ||
         (kind == DirectMirScalarProgramExprArrayClone() && type_name == CompilerAbiLayoutArrayBoolTypeName()) { return 3; }

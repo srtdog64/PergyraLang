@@ -432,6 +432,10 @@ func SelfMirJsonInstructionWriteFile(
     if !SelfMirJsonMatchFieldsWriteFile(
         rows, instruction_index, output
     ) { return false; }
+    if rows.kinds[instruction_index] == "destructure" {
+        CompilerArtifactWrite(output, ",\"destructure_syntax_id\":");
+        CompilerArtifactWrite(output, ToString(facts.cfg.local_refs.source_statement_syntax_ids[instruction_index]));
+    }
     if !SelfMirJsonDestructureFieldsWriteFile(
         rows, instruction_index, output
     ) { return false; }

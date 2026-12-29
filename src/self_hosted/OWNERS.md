@@ -4541,7 +4541,7 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   storage. No same-type parameter guess, second literal decoder, tag-name table,
   empty-literal fallback, or backend MIR reread is permitted.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_parameter_policy_owner.pgy`,
-  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_route_envelope_owner.pgy`,
+  `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_callable_signature_owner.pgy`,
   and
   `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_readonly_string_parameter_owner.pgy`
   -- one
@@ -4985,18 +4985,14 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- canonical receipt-set aggregation of per-block C/LLVM range effects.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_operand_owner.pgy` -- C
   spelling for sealed ValueId/LocalRef/literal operands.
-- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_c_emission_owner.pgy` --
-  final C label/goto projection from the immutable scalar CFG plan. Operation
-  spelling is delegated to the type-directed operation owner; MIR is never
-  reread.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_checked_runtime_owner.pgy` --
+  checks the sealed graph, formatted print ABI, line formats and runtime
+  projection before either target emits its operations.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_string_c_materialization_owner.pgy`
   -- the bounded concat runtime block selected solely by the sealed plan and
   runtime ABI receipt.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_array_c_materialization_owner.pgy`
   -- canonical public four-field C String-array storage materialization.
-- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_llvm_emission_owner.pgy` --
-  final textual LLVM block projection from that same plan. Operation spelling
-  is delegated to the type-directed operation owner; it owns no admission.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_string_llvm_materialization_owner.pgy`
   -- the selected LLVM concat helper body from sealed receipts.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_local_emission_owner.pgy`

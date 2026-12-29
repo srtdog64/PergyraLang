@@ -1,0 +1,130 @@
+// Transfer one frame-local plain array into a second local at its final use.
+// Every other definition must be empty, every other use must be non-retaining.
+// The CFG check ends the source lifetime only at its exact creation on re-entry.
+import "owned_local_replacement_owner.pgy";
+
+func DirectMirOwnedBufferUses(ref plan: DirectMirScalarCfgGraphPlan,
+    ref preserving: HashMap<String, Int>, routine: Int, binding: Int, move_op: Int
+) -> Bool {
+    let start: Int = plan.routines.operation_starts[routine];
+    let end: Int = start + plan.routines.operation_counts[routine];
+    var op: Int = start;
+    while op < end {
+        let kind: Int = plan.operation_kinds[op];
+        let graph: Int = plan.program.operation_expression_rows[op];
+        let result: Int = plan.operation_result_values[op];
+        if DirectMirScalarCfgDeferredOperation(plan.deferred_operations, op) { return false; }
+        if plan.operation_left_locals[op] == binding {
+            if !DirectMirScalarProgramArrayPushKind(kind) || plan.program.operation_target_paths.counts[op] != 0 { return false; }
+        }
+        if plan.operation_right_locals[op] == binding { return false; }
+        if op != move_op {
+            if result >= 0 && plan.value_local_rows[result] == binding && kind != DirectMirScalarCfgOpPhiValue() {
+                if kind != DirectMirScalarCfgOpExpressionDefinition() || graph < 0 ||
+                    !DirectMirStorageEmptyLiteral(plan.program.expressions, plan.program.expressions.graph_roots[graph]) { return false; }
+            }
+            if !DirectMirOwnedReplacementRead(plan, preserving, routine, binding, graph, false) { return false; }
+        }
+        if !DirectMirOwnedReplacementRead(plan, preserving, routine, binding,
+            plan.program.operation_secondary_expression_rows[op], false) { return false; }
+        op = op + 1;
+    }
+    var block: Int = plan.routines.block_starts[routine];
+    while block < plan.routines.block_starts[routine] + plan.routines.block_counts[routine] {
+        if !DirectMirOwnedReplacementRead(plan, preserving, routine, binding, plan.program.block_condition_expression_rows[block], false) ||
+            !DirectMirOwnedReplacementRead(plan, preserving, routine, binding, plan.program.block_return_expression_rows[block], false) { return false; }
+        block = block + 1;
+    }
+    return true;
+}
+
+func DirectMirOwnedBufferLocal(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, binding: Int,
+    ref release: DirectMirOwnedStorageReleasePlan, ref modes: Array<Int>, ref recipes: Array<Int>,
+    ref transferred: Array<Bool>, ref lent: Array<Bool>) -> Bool {
+    return binding >= 0 && DirectMirScalarCfgRoutinePartitionLocalOwner(plan.routines, binding) == routine &&
+        plan.local_ref_kinds[binding] == DirectMirScalarCfgLocalRefValue() &&
+        SelfMirLocalRefParameterOrdinalForOwner(plan.local_ref_value_ids[binding], plan.routines.source_syntax_ids[routine]) < 0 &&
+        !transferred[binding] && !lent[binding] && modes[binding] == 0 && recipes[binding] < 0 &&
+        DirectMirOwnedWithheldFirst(release, binding) < 0;
+}
+
+// A transfer must be the only holder edge for both local rows and have
+// exactly one producing operation. Ordinary borrows remain open.
+func DirectMirOwnedBufferEdge(ref holders: DirectMirOwnedHolders, src: Int, dest: Int, op: Int) -> Bool {
+    let edge: Int = holders.firsts_out[src];
+    if edge < 0 || holders.firsts_in[dest] != edge ||
+        holders.firsts_in[src] >= 0 || holders.firsts_out[dest] >= 0 ||
+        holders.nexts_out[edge] >= 0 || holders.nexts_in[edge] >= 0 ||
+        holders.sources[edge] != src || holders.targets[edge] != dest ||
+        holders.callees[edge] >= 0 || holders.exits[edge] != -1 || holders.stored[edge] { return false; }
+    let made: Int = holders.made_lasts[edge];
+    return made >= 0 && holders.made_at[made] == op && holders.made_nexts[made] < 0;
+}
+
+func DirectMirOwnedBufferMoves(inout holders: DirectMirOwnedHolders, ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>,
+    ref preserving: HashMap<String, Int>, ref transferred: Array<Bool>, ref lent: Array<Bool>,
+    inout modes: Array<Int>, inout recipes: Array<Int>, inout release: DirectMirOwnedStorageReleasePlan
+) -> Array<Int> {
+    var moves: Array<Int> = [];
+    var op: Int = 0;
+    while op < ArrayLength(plan.operation_kinds) {
+        ArrayPush(moves, -1);
+        let graph: Int = plan.program.operation_expression_rows[op];
+        let result: Int = plan.operation_result_values[op];
+        if result >= 0 && graph >= 0 && plan.operation_kinds[op] == DirectMirScalarCfgOpExpressionDefinition() {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            let dest: Int = plan.value_local_rows[result];
+            if dest >= 0 && definitions[dest] == -2 && plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() {
+                let src: Int = plan.program.expressions.node_local_rows[root];
+                let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, op);
+                let mode: Int = DirectMirOwnedLocalStorageMode(plan, plan.local_types[dest], 0);
+                if (mode == 2 || mode == 3) && routine >= 0 && src >= 0 && src != dest &&
+                    definitions[src] >= 0 && definitions[src] < op && holders.births[src] == definitions[src] &&
+                    holders.births[dest] >= 0 && holders.births[dest] < op &&
+                    plan.local_types[src] == plan.local_types[dest] &&
+                    DirectMirOwnedBufferLocal(plan, routine, src, release, modes, recipes, transferred, lent) &&
+                    DirectMirOwnedBufferLocal(plan, routine, dest, release, modes, recipes, transferred, lent) &&
+                    DirectMirOwnedBufferEdge(holders, src, dest, op) &&
+                    DirectMirOwnedBufferUses(plan, preserving, routine, src, op) &&
+                    DirectMirOwnedBufferUses(plan, preserving, routine, dest, op) &&
+                    DirectMirArrayStorageAfterDropReady(plan, op, src, false, routine, definitions[src]) {
+                    let children: Array<Int> = [];
+                    let recipe: Int = DirectMirOwnedStorageReleaseAppend(release, mode, plan.local_types[src], children);
+                    ArraySet(modes, src, mode); ArraySet(modes, dest, mode);
+                    ArraySet(recipes, src, recipe); ArraySet(recipes, dest, recipe);
+                    ArraySet(moves, op, src);
+                    ArraySet(holders.moved, holders.firsts_out[src], true);
+                }
+            }
+        }
+        op = op + 1;
+    }
+    return moves;
+}
+
+// A later holder veto withdraws both halves of the move.
+func DirectMirOwnedBufferMovesSettle(ref plan: DirectMirScalarCfgGraphPlan, inout moves: Array<Int>,
+    inout modes: Array<Int>, inout recipes: Array<Int>) -> Void {
+    var op: Int = 0;
+    while op < ArrayLength(moves) {
+        let src: Int = moves[op];
+        if src >= 0 {
+            let dest: Int = plan.value_local_rows[plan.operation_result_values[op]];
+            if modes[src] == 0 || modes[dest] == 0 || recipes[src] < 0 || recipes[dest] != recipes[src] {
+                ArraySet(modes, src, 0); ArraySet(modes, dest, 0);
+                ArraySet(recipes, src, -1); ArraySet(recipes, dest, -1);
+                ArraySet(moves, op, -1);
+            }
+        }
+        op = op + 1;
+    }
+}
+
+func DirectMirOwnedHasBufferMove(ref moves: Array<Int>) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(moves) {
+        if moves[i] >= 0 { return true; }
+        i = i + 1;
+    }
+    return false;
+}

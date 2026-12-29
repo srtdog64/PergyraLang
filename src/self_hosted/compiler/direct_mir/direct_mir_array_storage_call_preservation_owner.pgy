@@ -31,7 +31,7 @@ import "../../mir/local_ref_identity_owner.pgy";
 func DirectMirArrayStorageReceiverObserves(kind: Int, string_elements: Bool) -> Bool {
     return kind == DirectMirScalarProgramExprArrayStringLength() ||
         kind == DirectMirScalarProgramExprArrayIntIndex() ||
-        kind == DirectMirScalarProgramExprArrayBoolIndex() ||
+        kind == DirectMirFloatingArrayIndex() || kind == DirectMirScalarProgramExprArrayBoolIndex() ||
         kind == DirectMirScalarProgramExprArrayLongIndex() ||
         kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() ||
         kind == DirectMirScalarProgramExprArrayClone() || kind == DirectMirScalarProgramExprLogicalRecordArrayClone() ||

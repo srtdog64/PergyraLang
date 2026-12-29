@@ -101,6 +101,7 @@ struct SelfMirRoutineRows {
     local_names: Array<String>;
     local_types: Array<String>;
     local_binding_syntax_ids: Array<Int>;
+    local_binding_indices: Array<Int>;
     iteration_starts: Array<Int>;
     iteration_counts: Array<Int>;
     iteration_node_ids: Array<Int>;
@@ -210,7 +211,7 @@ func SelfMirRoutineRowsEmpty() -> SelfMirRoutineRows {
         ints, strings, strings, strings, strings, strings, strings,
         ints, ints, strings, strings, ints, ints, strings,
         ints, strings, ints, ints, ints, ints, ints, ints, strings, strings,
-        ints, ints, ints, ints, strings, strings, ints,
+        ints, ints, ints, ints, ints, strings, strings, ints,
         SelfMirCollectionOwnershipFactRowsEmpty(),
         SelfMirDestructureTypeFactRowsEmpty(),
         SelfMirLoopFlowRowsEmpty(),

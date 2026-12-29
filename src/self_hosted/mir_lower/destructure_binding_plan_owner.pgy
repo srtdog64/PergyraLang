@@ -1,0 +1,157 @@
+// Both JSON and indexed packed MIR enter through the sealed member reader.
+// A slot is addressed by its routine, declaration and semantic position.
+// The name is a consistency check, never a key for choosing that declaration.
+import "program_sealed_member_read_owner.pgy";
+import "destructure_temporary_owner.pgy";
+import "routine_instruction_fact_bundle_owner.pgy";
+import "../mir/destructure_position_owner.pgy";
+import "../mir/local_ref_identity_owner.pgy";
+
+struct MirDestructureBindingPlan {
+    instructions: Array<Int>;
+    positions: Array<Int>;
+    sources: Array<Int>;
+    identities: Array<String>;
+    temporary_ids: Array<String>;
+}
+
+func MirDestructureBindingPlanEmpty() -> MirDestructureBindingPlan {
+    let ints: Array<Int> = [];
+    let texts: Array<String> = [];
+    return MirDestructureBindingPlan(ints, ints, ints, texts, texts);
+}
+
+func MirDestructureSlot(ref plan: MirDestructureBindingPlan, instruction: Int, position: Int) -> Int {
+    var i: Int = 0;
+    while i < ArrayLength(plan.instructions) {
+        if plan.instructions[i] == instruction && plan.positions[i] == position { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func MirDestructureSourceForIdentity(ref plan: MirDestructureBindingPlan, identity: String) -> Int {
+    if identity == "" { return -1; }
+    var i: Int = 0;
+    while i < ArrayLength(plan.identities) {
+        if plan.identities[i] == identity { return plan.sources[i]; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func MirDestructureTemporarySource(ref plan: MirDestructureBindingPlan, identity: String) -> Int {
+    if identity == "" { return -1; }
+    var i: Int = 0;
+    while i < ArrayLength(plan.temporary_ids) {
+        if plan.temporary_ids[i] == identity { return plan.sources[i]; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func MirDestructureAttachPosition(
+    inout plan: MirDestructureBindingPlan, instruction: Int, owner: Int,
+    position: Int, arity: Int, source: Int, has_temporary: Bool
+) -> Bool {
+    let identity: String = SelfMirLocalRef("destructure", owner, position);
+    if source < 0 || identity == "" || MirDestructureSlot(plan, instruction, position) >= 0 ||
+        MirDestructureSourceForIdentity(plan, identity) >= 0 { return false; }
+    var temporary: String = "";
+    if has_temporary && position == 0 { temporary = SelfMirLocalRef("destructure", owner, arity); }
+    ArrayPush(plan.instructions, instruction);
+    ArrayPush(plan.positions, position);
+    ArrayPush(plan.sources, source);
+    ArrayPushOwnedString(plan.identities, identity);
+    ArrayPushOwnedString(plan.temporary_ids, temporary);
+    return true;
+}
+
+func MirDestructureReadLiveGroup(
+    inout plan: MirDestructureBindingPlan, json: String, extent: Int,
+    instruction: Int, start: Int, end: Int, function_id: Int, has_temporary: Bool,
+    ref bounds: Array<Int>, declared: Int, ref ids: Array<Int>, ref owners: Array<Int>,
+    ref positions: Array<Int>, ref names: Array<String>, ref types: Array<String>
+) -> String {
+    let bad: String = "destructure positional binding identity";
+    let element: String = MirObjectStringFactAtBounds(json, extent, start, end, "destructure_element_type");
+    if element == "" || element == "Unknown" { return "destructure initializer element type is unknown"; }
+    let syntax: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, start, end, "destructure_syntax_id");
+    var binding_bounds: Array<Int> = [0, 0];
+    if !IsSome(syntax) || UnwrapOption(syntax) <= 0 || function_id <= 0 ||
+        MirObjectFieldOccurrenceCountAtBounds(json, extent, start, end, "destructure_element_type") != 1 ||
+        MirObjectFieldOccurrenceCountAtBounds(json, extent, start, end, "destructure_bindings") != 1 ||
+        !MirObjectArrayBoundsAtBounds(json, extent, start, end, "destructure_bindings", binding_bounds) { return bad; }
+    let owner: Int = UnwrapOption(syntax);
+    let count: Int = JsonArrayStringCount(json, extent, binding_bounds[0], binding_bounds[1]);
+    if count <= 0 || count > declared { return bad; }
+    var cursor: Int = bounds[0] + 1;
+    var row: Array<Int> = [0, 0];
+    var actual: Int = 0;
+    var matched: Int = 0;
+    while JsonArrayNextObjectBounds(json, extent, cursor, bounds[1], row) {
+        let node: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, row[0], row[1], "destructure_syntax_id");
+        if !IsSome(node) { return bad; }
+        if UnwrapOption(node) == owner {
+            if !MirDestructureReadPosition(plan, json, extent, row[0], row[1], instruction, function_id,
+                owner, count, element, has_temporary, binding_bounds, ids, owners, positions, names, types) { return bad; }
+            matched = matched + 1;
+        }
+        actual = actual + 1;
+        cursor = row[1];
+    }
+    if actual != declared || matched != count { return bad; }
+    return "";
+}
+
+func MirDestructureReadPosition(
+    inout plan: MirDestructureBindingPlan, json: String, extent: Int, start: Int, end: Int,
+    instruction: Int, function_id: Int, owner: Int, count: Int, element: String, has_temporary: Bool,
+    ref bindings: Array<Int>, ref ids: Array<Int>, ref owners: Array<Int>, ref positions: Array<Int>,
+    ref names: Array<String>, ref types: Array<String>
+) -> Bool {
+    let fn: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, start, end, "function_syntax_id");
+    let id: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, start, end, "binding_syntax_id");
+    let slot: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, start, end, "binding_index");
+    let arity: Option<Int> = MirObjectUniqueIntFactAtBounds(json, extent, start, end, "binding_count");
+    if !IsSome(fn) || UnwrapOption(fn) != function_id || !IsSome(id) || UnwrapOption(id) <= 0 ||
+        !IsSome(slot) || UnwrapOption(slot) < 0 || UnwrapOption(slot) >= count ||
+        !IsSome(arity) || UnwrapOption(arity) != count ||
+        MirObjectFieldOccurrenceCountAtBounds(json, extent, start, end, "binding_type") != 1 ||
+        MirObjectStringFactAtBounds(json, extent, start, end, "binding_type") != element { return false; }
+    let index: Int = UnwrapOption(slot);
+    let name: String = JsonArrayStringAt(json, extent, bindings[0], bindings[1], index);
+    let source: Int = SelfMirDestructurePositionSource(
+        owners, positions, names, types, 0, ArrayLength(names), owner, index, name, element);
+    if source < 0 || source >= ArrayLength(ids) || ids[source] != UnwrapOption(id) { return false; }
+    return MirDestructureAttachPosition(plan, instruction, owner, index, count, source, has_temporary);
+}
+
+func MirDestructureReadPlan(
+    inout plan: MirDestructureBindingPlan, ref routines: MirProgramRoutineIndex,
+    ref members: MirProgramSealedMembers, ref fields: Array<String>,
+    ref instructions: MirRoutineInstructionFactBundle, function_id: Int,
+    ref ids: Array<Int>, ref owners: Array<Int>, ref positions: Array<Int>, ref names: Array<String>, ref types: Array<String>
+) -> String {
+    var i: Int = 0;
+    while i < ArrayLength(instructions.starts) {
+        let global_row: Int = instructions.global_start + i;
+        if global_row < 0 || global_row >= ArrayLength(routines.instruction_kinds) { return "instruction range"; }
+        if routines.instruction_kinds[global_row] == "destructure" {
+            let count: Option<Int> = MirProgramSealedMemberUniqueInt(
+                routines, members, fields, "destructure_type_fact_count");
+            var bounds: Array<Int> = [0, 0];
+            if !IsSome(count) || MirProgramSealedMemberCount(members, fields, "destructure_type_facts") != 1 ||
+                !MirProgramSealedMemberArrayBounds(routines, members, fields, "destructure_type_facts", bounds) {
+                return "destructure type facts missing";
+            }
+            let error: String = MirDestructureReadLiveGroup(plan, routines.source_json,
+                routines.source_json_extent, global_row, instructions.starts[i], instructions.ends[i],
+                function_id, MirDestructureTemporaryTextAt(routines, global_row, "destructure") != "",
+                bounds, UnwrapOption(count), ids, owners, positions, names, types);
+            if error != "" { return error; }
+        }
+        i = i + 1;
+    }
+    return "";
+}

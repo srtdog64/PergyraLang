@@ -2,6 +2,7 @@
 #include "rir_internal.h"
 #include "../decl_field_model.h"
 #include "../hir/hir_cfg.h"
+#include "../hir/hir_intent_using.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,8 +12,9 @@
 
 typedef struct {
     HIRRoutineInventory inventory;
+    const PgyUsingSnapshot *intent_snapshot;
     size_t next;
-    bool strict, identity_error;
+    bool strict, intent_only, identity_error;
 } RIRRoutineCursor;
 
 /* A linear source-order join. The HIR program witness has already been
@@ -431,10 +433,21 @@ rir_lower_with_cursor(ASTNode *annotated_ast, RIRRoutineCursor *cursor,
             case AST_WORLD_DECL:
                 ok = rir_collect_zone_like_scope(rir, cursor, node, RIR_SCOPE_WORLD, ast_world_name(node));
                 break;
-            case AST_INTENT_DECL:
-                ok = (!cursor->strict || rir_take_current_routine(cursor, node, node) != NULL)
-                    && rir_collect_intent_scope(rir, node);
+            case AST_INTENT_DECL: {
+                bool checked = cursor->strict || cursor->intent_only;
+                if (cursor->intent_only) {
+                    while (cursor->next < cursor->inventory.count) {
+                        const HIRRoutine *row = hir_routine_inventory_get(
+                            &cursor->inventory, cursor->next);
+                        if (!row || row->kind == HIR_TOPLEVEL_INTENT) break;
+                        ++cursor->next;
+                    }
+                }
+                const HIRRoutine *intent = checked
+                    ? rir_take_current_routine(cursor, node, node) : NULL;
+                ok = (!checked || intent) && rir_collect_intent_scope(rir, node, intent, cursor->intent_snapshot);
                 break;
+            }
             default:
                 break;
         }
@@ -473,9 +486,15 @@ rir_lower_with_hir_facts(ASTNode *annotated_ast, const HIRProgram *hir,
             *error_message = pergyra_strdup("RIR lowering requires current HIR source-program identity");
         return NULL;
     }
+    if (hir->intent_count && !hir_intent_using_current(hir, annotated_ast)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR requires current checked intent identities");
+        return NULL;
+    }
     /* Synthetic executable ownership is not yet joined to RIR. Preserve
      * legacy collection here rather than claiming HIR-driven scope closure. */
     RIRRoutineCursor cursor = {0};
+    cursor.intent_snapshot = hir->intent_using_snapshot;
     hir_routine_inventory_from_program(hir, &cursor.inventory);
     if (hir->synthetic_executable_func != NULL) {
         const HIRRoutine *last = cursor.inventory.count == 0 ? NULL :
@@ -488,8 +507,16 @@ rir_lower_with_hir_facts(ASTNode *annotated_ast, const HIRProgram *hir,
                 *error_message = pergyra_strdup("RIR synthetic executable has no sealed HIR row");
             return NULL;
         }
-        return rir_lower(annotated_ast, error_message);
+        cursor.intent_only = true;
+    } else {
+        cursor.strict = true;
     }
-    cursor.strict = true;
-    return rir_lower_with_cursor(annotated_ast, &cursor, error_message);
+    RIRProgram *rir = rir_lower_with_cursor(annotated_ast, &cursor, error_message);
+    if (rir && hir->intent_count && !rir_intent_events_consistent(rir, hir)) {
+        if (error_message != NULL)
+            *error_message = pergyra_strdup("RIR intent read identity mismatch");
+        rir_destroy(rir);
+        return NULL;
+    }
+    return rir;
 }

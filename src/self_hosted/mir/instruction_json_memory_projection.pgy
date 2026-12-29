@@ -533,6 +533,10 @@ func SelfMirJsonInstructionWriteMemory(
         let part15: Option<String> = SelfMirJsonMatchFieldsWriteMemory(rows, instruction_index);
         if !IsSome(part15) { break; }
         TextBuilderAppend(output, UnwrapOption(part15));
+        if rows.kinds[instruction_index] == "destructure" {
+            TextBuilderAppend(output, ",\"destructure_syntax_id\":");
+            TextBuilderAppend(output, ToString(facts.cfg.local_refs.source_statement_syntax_ids[instruction_index]));
+        }
         let part16: Option<String> = SelfMirJsonDestructureFieldsWriteMemory(rows, instruction_index);
         if !IsSome(part16) { break; }
         TextBuilderAppend(output, UnwrapOption(part16));

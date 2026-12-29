@@ -1,0 +1,8 @@
+func Main() -> Void {
+    let (left, right) = Split("left,right,extra", ",");
+    let (other, last) = StringSplit("other:last", ":");
+    Log(last);
+    Log(left);
+    Log(other);
+    Log(right);
+}

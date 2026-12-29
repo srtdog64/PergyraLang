@@ -1,4 +1,5 @@
 // Admission ends at the canonical MIR projection, before any target is selected.
+import "../../air/intent_zone_cleanup_canonical_owner.pgy";
 import "driver_source_tree_owner.pgy";
 import "../../semantic/ast_initializer_type_fact_owner.pgy";
 import "../../semantic/ast_assignment_type_fact_owner.pgy";
@@ -122,6 +123,8 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
     let source_count: Int = artifact.count;
     let source_graph_count: Int = verified.body_type_admission.expression_graph_node_count;
     let current_source: Bool = verified.require_source_body_flow;
+    let source_intent_count: Int = SemanticAstIntentSignatureCount(verified.analysis.intent_signatures);
+    let source_ordinary_count: Int = SelfRirIntentRequiredOrdinaryCount(verified.analysis.intent_signatures);
     if current_source {
         origins = SemanticAstReturnedFormalOriginsFromVerifiedSource(
             artifact, verified.analysis, verified.body_types, verified.body_type_admission);
@@ -129,6 +132,17 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
         origin_count = ArrayLength(origins.rows);
     }
     DriverRung2PressureStage(observe_pressure, "mir-facts:start");
+    var domain_scope: Option<SelfAirDomainScope> = None;
+    let required_scope: Bool = current_source && SemanticDomainScopeKind(artifact) == 1;
+    if required_scope {
+        let packet: SelfAirDomainScope = SelfAirDomainScopeFromChecked(
+            artifact, verified.analysis.constructors, verified.analysis.participants);
+        if !packet.source.ok || packet.source.revision != source_digest ||
+            packet.source.node_count != source_count {
+            Die("AIR participant evidence missing or stale");
+        }
+        domain_scope = Some(packet);
+    }
     var source_evidence: SelfMirCurrentSourceEvidenceCandidate=SelfMirCurrentSourceEvidenceCandidateEmpty();
     var mir_facts: SelfMirProgramFacts = SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
         artifact, verified.analysis, verified.body_types.initializer_types,
@@ -165,11 +179,21 @@ func DriverRung2MirProjectionFromVerifiedFactsObservedWithBoundary(
     if !SelfAirIntentScopeCurrentForCanonical(source_evidence.air_intents,current_source,source_digest,source_count,mir_facts.intent_execution) {
         Die("AIR current source intent/canonical MIR join rejected");
     }
+    if !SelfAirRirZoneCleanupCurrentForCanonical(source_evidence.zone_inventory,current_source,source_digest,source_count,
+            source_intent_count,source_ordinary_count,mir_facts) {
+        Die("RIR source zone inventory does not match canonical MIR cleanup");
+    }
+    if IsSome(domain_scope) {
+        let checked: SelfAirDomainScope = UnwrapOption(domain_scope);
+        if !DriverSourceDomainCanonical(checked.source, mir_facts) {
+            Die("AIR participant or zone obligation does not match canonical MIR");
+        }
+    }
     var boundary: SelfMirCurrentProjectionBoundary=SelfMirCurrentProjectionBoundaryEmpty();
     if source_evidence.boundary.valid{
         boundary=SelfMirCurrentProjectionBoundaryFromCanonical(mir_facts,source_evidence.boundary);
     } else if !SelfMirCurrentProjectionCandidateInvalidReady(source_evidence.boundary){Die("invalid source projection sentinel");}
-    return DriverRung2MirProjection(mir_facts, backing, canonical_origins,boundary,source_evidence.air_intents);
+    return DriverRung2MirProjection(mir_facts, backing, canonical_origins,boundary,source_evidence.air_intents,required_scope,domain_scope);
 }
 
 // Preserve the existing verified/O4 entry; no projection shape is issued.

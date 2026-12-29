@@ -111,7 +111,7 @@ func DirectMirScalarProgramLogicalRecordReadyForExpressions(
             if left < 0 || left >= node { return false; }
             let left_type: String = expressions.node_types[left];
             let builtin_array: Bool = left_type == CompilerAbiLayoutArrayStringTypeName() || left_type == CompilerAbiLayoutArrayIntTypeName() ||
-                left_type == CompilerAbiLayoutArrayLongTypeName() || left_type == CompilerAbiLayoutArrayBoolTypeName();
+                DirectMirFloatingArray(left_type) || left_type == CompilerAbiLayoutArrayLongTypeName() || left_type == CompilerAbiLayoutArrayBoolTypeName();
             let builtin_slice: Bool =
                 left_type == CompilerAbiLayoutSliceIntTypeName() ||
                 left_type == CompilerAbiLayoutSliceStringTypeName();

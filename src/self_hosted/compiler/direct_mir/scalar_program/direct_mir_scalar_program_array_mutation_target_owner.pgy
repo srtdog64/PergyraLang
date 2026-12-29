@@ -55,29 +55,32 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
     let set: Bool = operation_name == "ArraySet";
     let pop: Bool = operation_name == "ArrayPop";
     if operation_name != "ArrayPush" && !set && !pop { return invalid; }
-    if path.final_type == CompilerAbiLayoutArrayIntTypeName() {
-        var kind: Int = DirectMirScalarCfgOpArrayIntPush();
-        if set { kind = DirectMirScalarCfgOpLocalArrayIntSet(); }
-        if pop { kind = DirectMirScalarCfgOpScalarArrayPop(); }
-        return DirectMirScalarProgramArrayMutationTarget(
-            true, kind, local_row, parameter_ordinal,
-            CompilerAbiLayoutIntTypeName(), path.member_ordinals);
+    var primitive: Int = -1;
+    var element_type: String = "";
+    if DirectMirFloatingArray(path.final_type) {
+        if pop || local_row < 0 || path.member_count != 0 { return invalid; }
+        primitive = DirectMirFloatingArrayPush();
+        if set { primitive = DirectMirFloatingArraySet(); }
+        element_type = DirectMirFloatingArrayElement(path.final_type);
+    } else if path.final_type == CompilerAbiLayoutArrayIntTypeName() {
+        primitive = DirectMirScalarCfgOpArrayIntPush();
+        if set { primitive = DirectMirScalarCfgOpLocalArrayIntSet(); }
+        if pop { primitive = DirectMirScalarCfgOpScalarArrayPop(); }
+        element_type = CompilerAbiLayoutIntTypeName();
+    } else if path.final_type == CompilerAbiLayoutArrayStringTypeName() {
+        primitive = DirectMirScalarCfgOpLocalArrayStringPush();
+        if set { primitive = DirectMirScalarCfgOpArrayStringSet(); }
+        if pop { primitive = DirectMirScalarCfgOpArrayStringPop(); }
+        element_type = CompilerAbiLayoutStringTypeName();
+    } else if path.final_type == CompilerAbiLayoutArrayBoolTypeName() {
+        primitive = DirectMirScalarCfgOpArrayBoolPush();
+        if set { primitive = DirectMirScalarCfgOpArrayBoolSet(); }
+        if pop { primitive = DirectMirScalarCfgOpScalarArrayPop(); }
+        element_type = CompilerAbiLayoutBoolTypeName();
     }
-    if path.final_type == CompilerAbiLayoutArrayStringTypeName() {
-        var kind: Int = DirectMirScalarCfgOpLocalArrayStringPush();
-        if set { kind = DirectMirScalarCfgOpArrayStringSet(); }
-        if pop { kind = DirectMirScalarCfgOpArrayStringPop(); }
-        return DirectMirScalarProgramArrayMutationTarget(
-            true, kind, local_row, parameter_ordinal,
-            CompilerAbiLayoutStringTypeName(), path.member_ordinals);
-    }
-    if path.final_type == CompilerAbiLayoutArrayBoolTypeName() {
-        var kind: Int = DirectMirScalarCfgOpArrayBoolPush();
-        if set { kind = DirectMirScalarCfgOpArrayBoolSet(); }
-        if pop { kind = DirectMirScalarCfgOpScalarArrayPop(); }
-        return DirectMirScalarProgramArrayMutationTarget(
-            true, kind, local_row, parameter_ordinal,
-            CompilerAbiLayoutBoolTypeName(), path.member_ordinals);
+    if primitive >= 0 {
+        return DirectMirScalarProgramArrayMutationTarget(true, primitive,
+            local_row, parameter_ordinal, element_type, path.member_ordinals);
     }
     let record_element: Option<String> =
         DirectMirScalarProgramLogicalRecordArrayElementType(

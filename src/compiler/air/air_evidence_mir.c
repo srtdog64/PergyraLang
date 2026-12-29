@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "air_internal.h"
+#include "../air_shared.h"
 #include "../../semantic/slot_summary.h"
 #include "../../semantic/collection_ownership_fact.h"
 
@@ -364,26 +365,6 @@ air_collect_mir_value_capture_evidence(AIRProgram *air)
 }
 
 bool
-air_mir_source_current(const AIRProgram *air, const MIRProgram *mir)
-{
-    if (air == NULL || mir == NULL)
-        return false;
-
-    bool native_source = air->source_program_syntax_id != 0 ||
-        air->source_origin != NULL ||
-        mir->collection_effect_source_program != NULL ||
-        mir->collection_effect_snapshot != NULL;
-    if (!native_source)
-        return true;
-
-    const ASTNode *source = mir->collection_effect_source_program;
-    return source != NULL && mir->collection_effect_snapshot != NULL &&
-        air_source_program_current(air, source) &&
-        semantic_collection_effect_snapshot_current(
-            mir->collection_effect_snapshot, source, NULL);
-}
-
-bool
 air_mir_evidence_binding_current(const AIRProgram *air,
                                  const MIRProgram *mir)
 {
@@ -397,7 +378,8 @@ air_mir_evidence_binding_current(const AIRProgram *air,
         return false;
     current = air_mir_evidence_binding_fingerprint(mir);
     return current != 0
-        && current == air->mir_evidence_binding_fingerprint;
+        && current == air->mir_evidence_binding_fingerprint
+        && air_intent_certificate_current(air, mir);
 }
 
 bool
@@ -619,6 +601,10 @@ air_collect_mir_evidence(AIRProgram *air,
 
     air_collect_mir_value_capture_evidence(air);
     air_refresh_execution_lane_facts(air);
+    if (!air_capture_intent_certificate(air, mir)) {
+        air_set_error(error_message, "AIR explicit intent evidence does not match checked MIR");
+        return false;
+    }
     air->mir_evidence_binding_fingerprint = binding_fingerprint;
     air->mir_evidence_bound = true;
     return true;

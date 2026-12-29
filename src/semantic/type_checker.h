@@ -21,6 +21,7 @@
 #include "boundary_witness.h"
 #include "parallel_capture_facts.h"
 #include "resource_flow_fact.h"
+#include "intent_using_fact.h"
 #include "loop_flow_fact.h"
 #include "function_param_flow/function_param_flow_fact.h"
 #include "iteration_type_fact.h"
@@ -408,6 +409,11 @@ struct SemanticContext
     size_t parallel_capture_boundary_capacity;
 
     bool         has_error;
+    PgyIntentUsingFact *intent_using_facts;
+    size_t intent_using_count;
+    size_t intent_using_capacity;
+    PgyIntentParticipant *intent_participants;
+    size_t intent_participant_count, intent_participant_capacity;
 };
 
 /* -----------------------------------------------------------------

@@ -424,6 +424,8 @@ mir_json_emit_instruction(FILE *out, const MIRRoutine *routine,
     }
     fputc(']', out);
     mir_json_emit_match_variant_facts(out, inst);
+    if (inst->kind == MIR_INST_DESTRUCTURE)
+        fprintf(out, ",\"destructure_syntax_id\":%u", inst->source_stable_id);
     fputs(",\"destructure_element_type\":", out);
     mir_json_emit_str_or_null(out, inst->destructure_element_type_name);
     fputs(",\"destructure_bindings\":[", out);

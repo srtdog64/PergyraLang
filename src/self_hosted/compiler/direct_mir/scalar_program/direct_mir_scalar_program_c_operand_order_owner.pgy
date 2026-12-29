@@ -109,7 +109,7 @@ func DirectMirScalarProgramCOperandRows(
     if kind == DirectMirScalarProgramExprArrayIntPopulatedLiteral() {
         return DirectMirScalarProgramArrayIntPopulatedLiteralOperandRows(expressions, node);
     }
-    if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
+    if kind == DirectMirFloatingArrayLiteral() || kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {
         return DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(expressions, node);
     }
     return DirectMirScalarProgramCCollectionProtocolArgumentRows(

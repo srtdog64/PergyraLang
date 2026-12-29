@@ -1,4 +1,21 @@
 #include "air_shared.h"
+#include "rir/rir_intent_projection.h"
+#include "hir/hir_intent_using.h"
+
+/* Detached AIR may await its RIR only when the complete checked inventory
+ * contains no explicit read. Never interpret stripped rows as an empty set. */
+static bool
+air_may_defer_intent_rir(const HIRProgram *hir, const DIRProgram *dir)
+{
+    if (!hir || hir->intent_count != dir->intent_count ||
+        !hir_intent_using_current(hir, dir->program_root)) return false;
+    size_t count = 0;
+    const PgyIntentUsingFact *rows = pgy_using_rows(hir->intent_using_snapshot, &count);
+    for (size_t i = 0; i < count; ++i)
+        if (rows[i].kind == PGY_USING_EXPLICIT_ZONE_READ) return false;
+    return true;
+}
+
 
 size_t
 air_drift_count(const AIRProgram *air)
@@ -46,6 +63,13 @@ air_synthesize(const HIRProgram *hir,
            !dir_source_program_current(dir, rir->program_root))))) {
         air_set_error(error_message,
                       "AIR inputs lack one original source program identity");
+        return NULL;
+    }
+
+    if (native_source && (dir->intent_count || (hir && hir->intent_count)) &&
+        !(rir ? rir_intent_projection_current(rir, hir, dir, NULL)
+              : air_may_defer_intent_rir(hir, dir))) {
+        air_set_error(error_message, "AIR intent event mismatch");
         return NULL;
     }
 
@@ -314,6 +338,15 @@ air_synthesize(const HIRProgram *hir,
         origin->program_id = dir->source_program_syntax_id;
         air->source_program_syntax_id = origin->program_id;
         air->source_origin = origin;
+        origin->intent_count = air->intent_count;
+        if (hir && hir->intent_count) {
+            origin->intent_receipt = rir_intent_receipt_create(rir, hir, dir);
+            if (!origin->intent_receipt || !air_source_program_current(air, origin->program)) {
+                air_destroy(air);
+                air_set_error(error_message, "AIR intent receipt mismatch");
+                return NULL;
+            }
+        }
     }
 
     if (!air_verify(air, code_out, error_message)) {
@@ -336,6 +369,8 @@ air_destroy(AIRProgram *air)
     if (air == NULL)
         return;
     air_clear_drifts(air);
+    if (air->source_origin) free(air->source_origin->intent_wire);
+    if (air->source_origin) rir_intent_receipt_destroy(air->source_origin->intent_receipt);
     free(air->source_origin);
     for (size_t i = 0; i < air->boundary_count; i++) {
         free((void *)air->boundaries[i].authority_names);

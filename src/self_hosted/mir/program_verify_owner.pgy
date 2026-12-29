@@ -277,6 +277,7 @@ func SelfMirRoutineRowsReady(
         ArrayLength(rows.local_names) != ArrayLength(rows.local_types) ||
         ArrayLength(rows.local_names) !=
             ArrayLength(rows.local_binding_syntax_ids) ||
+        ArrayLength(rows.local_names) != ArrayLength(rows.local_binding_indices) ||
         !SelfMirCollectionOwnershipFactRowsReady(
             rows.collection_ownership_facts, count
         ) ||
@@ -314,7 +315,8 @@ func SelfMirRoutineRowsReady(
             rows.param_starts[i] != param_cursor || rows.param_counts[i] < 0 ||
             rows.block_starts[i] != block_cursor || rows.block_counts[i] <= 0 ||
             rows.block_counts[i] > ArrayLength(blocks.ids) - block_cursor ||
-            rows.local_starts[i] != local_cursor || rows.local_counts[i] < 0 {
+            rows.local_starts[i] != local_cursor || rows.local_counts[i] < 0 ||
+            rows.local_counts[i] > ArrayLength(rows.local_names) - local_cursor {
             return false;
         }
         var entry_count: Int = 0; var cleanup_count: Int = 0;
@@ -402,6 +404,57 @@ func SelfMirRoutineRowsReady(
         local_cursor == ArrayLength(rows.local_names);
 }
 
+// Validate only emitted instructions, leaving unrelated semantic groups alone.
+func SelfMirDestructureInstructionsReady(ref rows: SelfMirRoutineRows, ref cfg: SelfMirCfgRows) -> Bool {
+    if ArrayLength(cfg.instructions.destructure_facts.instruction_indices) == 0 { return true; }
+    var routine: Int = 0;
+    var fact: Int = 0;
+    while fact < ArrayLength(cfg.instructions.destructure_facts.instruction_indices) {
+        let instruction: Int = cfg.instructions.destructure_facts.instruction_indices[fact];
+        while routine < ArrayLength(rows.node_ids) {
+            let last: Int = rows.block_starts[routine] + rows.block_counts[routine] - 1;
+            if instruction < cfg.blocks.instruction_starts[last] + cfg.blocks.instruction_counts[last] { break; }
+            routine = routine + 1;
+        }
+        if routine >= ArrayLength(rows.node_ids) ||
+            cfg.instructions.kinds[instruction] != "destructure" ||
+            !SelfMirDestructureInstructionReady(rows, routine, cfg.instructions.destructure_facts,
+                fact, cfg.local_refs.source_statement_syntax_ids[instruction]) {
+            return false;
+        }
+        fact = fact + 1;
+    }
+    return true;
+}
+
+func SelfMirDestructureInstructionReady(
+    ref rows: SelfMirRoutineRows, routine: Int, ref output: SelfMirDestructureFactRows,
+    fact: Int, owner: Int
+) -> Bool {
+    if owner <= 0 { return false; }
+    let arity: Int = output.binding_counts[fact];
+    var matched: Int = 0;
+    var i: Int = rows.destructure_type_facts.routine_starts[routine];
+    let end: Int = i + rows.destructure_type_facts.routine_counts[routine];
+    while i < end {
+        if rows.destructure_type_facts.destructure_syntax_ids[i] == owner {
+            let index: Int = rows.destructure_type_facts.binding_indices[i];
+            if rows.destructure_type_facts.binding_counts[i] != arity ||
+                rows.destructure_type_facts.binding_types[i] != output.element_types[fact] ||
+                SelfMirDestructurePositionSource(rows.local_binding_syntax_ids,
+                    rows.local_binding_indices, rows.local_names, rows.local_types,
+                    rows.local_starts[routine], rows.local_counts[routine],
+                    rows.destructure_type_facts.binding_syntax_ids[i], index,
+                    output.bindings[output.binding_starts[fact] + index],
+                    rows.destructure_type_facts.binding_types[i]) < 0 { return false; }
+            matched = matched + 1;
+        }
+        i = i + 1;
+    }
+    // The routine validator has already rejected duplicate and out-of-range positions.
+    return matched == arity;
+}
+
 func SelfMirProgramFactsValidationErrorObserved(facts: SelfMirProgramFacts, observe_pressure: Bool) -> String {
     if !facts.ok {
         if facts.diagnostic_message != "" { return facts.diagnostic_message; }
@@ -470,6 +523,9 @@ func SelfMirProgramFactsValidationErrorObserved(facts: SelfMirProgramFacts, obse
         facts.routines, facts.cfg.blocks, facts.declarations
     ) {
         return "MIR routine rows are invalid";
+    }
+    if !SelfMirDestructureInstructionsReady(facts.routines, facts.cfg) {
+        return "MIR destructure positional identity is invalid";
     }
     if ArrayLength(facts.routines.node_ids) == 0 {
         return "MIR routine inventory is empty";

@@ -306,12 +306,16 @@ func SelfMirJsonRoutineWriteFile(
     while local_i < rows.local_counts[routine_index] {
         if local_i > 0 { CompilerArtifactWrite(output, ","); }
         let local_row: Int = rows.local_starts[routine_index] + local_i;
-        CompilerArtifactWrite(output, JsonEmitObject([
+        var local_fields: Array<String> = [
             JsonEmitFieldString("name", rows.local_names[local_row]),
             JsonEmitFieldString("type", rows.local_types[local_row]),
             JsonEmitFieldNumber("binding_syntax_id", ToString(
-                rows.local_binding_syntax_ids[local_row]))
-        ]));
+                rows.local_binding_syntax_ids[local_row]))];
+        if rows.local_binding_indices[local_row] >= 0 {
+            ArrayPush(local_fields, JsonEmitFieldNumber("destructure_syntax_id", ToString(rows.local_binding_syntax_ids[local_row])));
+            ArrayPush(local_fields, JsonEmitFieldNumber("binding_index", ToString(rows.local_binding_indices[local_row])));
+        }
+        CompilerArtifactWrite(output, JsonEmitObject(local_fields));
         local_i = local_i + 1;
     }
     CompilerArtifactWrite(output, "]}");

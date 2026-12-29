@@ -1,0 +1,112 @@
+// Boss-tier: Suffix Automaton (SAM, O(N) online construction with state cloning)
+// Computes distinct substring count and Longest Common Substring (LCS) of two strings.
+
+func AlphaIdx(ch: String) -> Int {
+    let alpha: String = "abcdefghijklmnopqrstuvwxyz";
+    return StringIndexOf(alpha, ch);
+}
+
+func SamNewState(
+    inout trans: Array<Int>,
+    inout link: Array<Int>,
+    inout slen: Array<Int>,
+    length_val: Int
+) -> Int {
+    let id: Int = ArrayLength(link);
+    ArrayPush(link, -1);
+    ArrayPush(slen, length_val);
+    var c: Int = 0;
+    while c < 26 {
+        ArrayPush(trans, -1);
+        c = c + 1;
+    }
+    return id;
+}
+
+func SamExtend(
+    inout trans: Array<Int>,
+    inout link: Array<Int>,
+    inout slen: Array<Int>,
+    inout last: Int,
+    c: Int
+) -> Void {
+    let cur: Int = SamNewState(trans, link, slen, slen[last] + 1);
+    var p: Int = last;
+    while p != -1 && trans[p * 26 + c] == -1 {
+        ArraySet(trans, p * 26 + c, cur);
+        p = link[p];
+    }
+    if p == -1 {
+        ArraySet(link, cur, 0);
+    } else {
+        let q: Int = trans[p * 26 + c];
+        if slen[p] + 1 == slen[q] {
+            ArraySet(link, cur, q);
+        } else {
+            // Clone state q
+            let clone_id: Int = SamNewState(trans, link, slen, slen[p] + 1);
+            var ch: Int = 0;
+            while ch < 26 {
+                ArraySet(trans, clone_id * 26 + ch, trans[q * 26 + ch]);
+                ch = ch + 1;
+            }
+            ArraySet(link, clone_id, link[q]);
+            while p != -1 && trans[p * 26 + c] == q {
+                ArraySet(trans, p * 26 + c, clone_id);
+                p = link[p];
+            }
+            ArraySet(link, q, clone_id);
+            ArraySet(link, cur, clone_id);
+        }
+    }
+    last = cur;
+}
+
+func Main() -> Void {
+    var trans: Array<Int> = [];
+    var link: Array<Int> = [];
+    var slen: Array<Int> = [];
+    let root: Int = SamNewState(trans, link, slen, 0);
+    if root != 0 { Log(-1); }
+    var last: Int = 0;
+
+    let s1: String = "abacabadabacaba";
+    let n1: Int = StringLength(s1);
+    var i: Int = 0;
+    while i < n1 {
+        SamExtend(trans, link, slen, last, AlphaIdx(Substring(s1, i, 1)));
+        i = i + 1;
+    }
+
+    // Distinct substrings of s1 = sum(slen[v] - slen[link[v]]) for v >= 1
+    var distinct_cnt: Int = 0;
+    var st: Int = 1;
+    while st < ArrayLength(link) {
+        distinct_cnt = distinct_cnt + (slen[st] - slen[link[st]]);
+        st = st + 1;
+    }
+
+    // Longest Common Substring with s2 = "zzcabadaqqq" -> "cabada" (len 6)
+    let s2: String = "zzcabadaqqq";
+    let n2: Int = StringLength(s2);
+    var v: Int = 0;
+    var cur_len: Int = 0;
+    var best_lcs: Int = 0;
+    i = 0;
+    while i < n2 {
+        let c: Int = AlphaIdx(Substring(s2, i, 1));
+        while v != 0 && trans[v * 26 + c] == -1 {
+            v = link[v];
+            cur_len = slen[v];
+        }
+        if trans[v * 26 + c] != -1 {
+            v = trans[v * 26 + c];
+            cur_len = cur_len + 1;
+        }
+        if cur_len > best_lcs { best_lcs = cur_len; }
+        i = i + 1;
+    }
+
+    Log(distinct_cnt); // 85
+    Log(best_lcs);     // 6
+}

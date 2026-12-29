@@ -9,6 +9,7 @@ func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
     if lifetime.refusal != "" { Die(lifetime.refusal); }
     if lifetime.plan_digest != plan.digest ||
         ArrayLength(lifetime.regions) != ArrayLength(plan.routines.names) ||
+        ArrayLength(lifetime.moved_from) != ArrayLength(plan.operation_kinds) ||
         ArrayLength(lifetime.displaced) != ArrayLength(plan.operation_kinds) ||
         ArrayLength(lifetime.record_loans.slots) != ArrayLength(plan.operation_kinds) ||
         ArrayLength(lifetime.record_loans.borrowed) != ArrayLength(plan.operation_kinds) ||
@@ -29,6 +30,42 @@ func DirectMirOwnedLocalLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
             ArrayLength(plan.routines.parameter_types) {
         Die("owned local lifetime does not belong to this admitted program");
     }
+}
+
+func DirectMirOwnedBufferTransfersRequire(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Void {
+    DirectMirOwnedLocalLifetimeRequire(plan, lifetime);
+    var op: Int = 0;
+    while op < ArrayLength(lifetime.moved_from) {
+        let source: Int = lifetime.moved_from[op];
+        if source < -1 || (source >= 0 && !DirectMirOwnedBufferTransferReady(plan, lifetime, op, source)) {
+            Die("owned local transfer differs from the checked definition");
+        }
+        op = op + 1;
+    }
+}
+
+// A cleared descriptor must be the source of this exact definition. Neither
+// a matching element type nor a valid recipe alone identifies that local.
+func DirectMirOwnedBufferTransferReady(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact, op: Int, source: Int
+) -> Bool {
+    let result: Int = plan.operation_result_values[op];
+    let graph: Int = plan.program.operation_expression_rows[op];
+    let recipe: Int = lifetime.displaced[op];
+    if plan.operation_kinds[op] != DirectMirScalarCfgOpExpressionDefinition() ||
+        source >= ArrayLength(plan.local_types) || result < 0 || graph < 0 ||
+        recipe < 0 || recipe >= ArrayLength(lifetime.release.modes) { return false; }
+    let dest: Int = plan.value_local_rows[result];
+    let root: Int = plan.program.expressions.graph_roots[graph];
+    let mode: Int = lifetime.release.modes[recipe];
+    return dest >= 0 && dest != source && (mode == 2 || mode == 3) &&
+        plan.program.expressions.node_kinds[root] == DirectMirScalarProgramExprLocal() &&
+        plan.program.expressions.node_local_rows[root] == source &&
+        plan.local_types[source] == plan.local_types[dest] &&
+        plan.local_types[source] == lifetime.release.types[recipe] &&
+        lifetime.local_modes[source] == mode && lifetime.local_modes[dest] == mode &&
+        lifetime.local_recipes[source] == recipe && lifetime.local_recipes[dest] == recipe;
 }
 
 func DirectMirOwnedArrayStringModeCRelease(value: String, selector: String) -> String {
@@ -235,6 +272,7 @@ func DirectMirOwnedLocalCStorageType(
     if mode == 8 { t = DirectMirScalarProgramCPayloadEnumTypeName(plan.program.referenced_enum, name); }
     else if mode == 9 { t = DirectMirScalarProgramCLogicalRecordArrayTypeName(plan.program.logical_record, name); }
     else if mode == DirectMirOwnedStorageElementCollectionRecipe() { t = DirectMirScalarProgramElementCollectionCValueType(name); }
+    else if mode == DirectMirFloatingArrayRecipe() { t = "PgyArray_" + DirectMirFloatingArrayElement(name); }
     else if mode == DirectMirOwnedMapKeysLongLocalRecipe() { t = CompilerAbiLayoutArrayLongCValueType(); }
     else { t = DirectMirScalarProgramCLogicalRecordFieldType(plan.program.logical_record, name); }
     if t == "" { Die("owned local C storage type is missing"); }
@@ -256,4 +294,87 @@ func DirectMirOwnedArrayBufferLlvmRelease(mode: Int, address: String, prefix: St
     return "  " + prefix + ".descriptor = load " + llvm_type + ", ptr " + address +
         "\n  " + prefix + ".data = extractvalue " + llvm_type + " " + prefix +
         ".descriptor, " + ToString(data_index) + "\n  call void @free(ptr " + prefix + ".data)\n";
+}
+
+func DirectMirOwnedBufferMoveLlvmClear(ref lifetime: DirectMirOwnedLocalLifetimeFact,
+    operation: Int, llvm_type: String, storage_align: String) -> String {
+    let source_row: Int = lifetime.moved_from[operation];
+    if source_row < 0 { return ""; }
+    return "  store " + llvm_type + " zeroinitializer, ptr %pgy.local.${source_row}, align " + storage_align + "\n";
+}
+
+// Only owned local buffers qualify. A borrowed view, escaped descriptor
+// or discarded temporary requires its own producer and cleanup proof.
+func DirectMirFloatingArrayLifetimeRequire(ref plan: DirectMirScalarCfgGraphPlan,
+    ref lifetime: DirectMirOwnedLocalLifetimeFact) -> Void {
+    var row: Int = 0;
+    while row < ArrayLength(plan.local_types) {
+        let name: String = plan.local_types[row];
+        if DirectMirFloatingArray(name) {
+            let recipe: Int = lifetime.local_recipes[row];
+            if lifetime.transferred[row] || lifetime.local_modes[row] != DirectMirFloatingArrayRecipe() ||
+                recipe < 0 || recipe >= ArrayLength(lifetime.release.modes) ||
+                lifetime.release.modes[recipe] != DirectMirFloatingArrayRecipe() || lifetime.release.types[recipe] != name {
+                Die("floating array has no exclusive local retirement");
+            }
+        }
+        row = row + 1;
+    }
+    // Prefix nodes survive normalization but are never executed. Only
+    // graph roots can define buffers; an operand would be a temporary.
+    var node: Int = 0;
+    var present: Bool = false;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirFloatingArrayLiteral() { present = true; }
+        node = node + 1;
+    }
+    if !present { return; }
+    node = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        let left: Int = plan.program.expressions.node_lefts[node];
+        let right: Int = plan.program.expressions.node_rights[node];
+        if (left >= 0 && plan.program.expressions.node_kinds[left] == DirectMirFloatingArrayLiteral()) ||
+            (right >= 0 && plan.program.expressions.node_kinds[right] == DirectMirFloatingArrayLiteral()) {
+            Die("floating array temporary needs a local owner");
+        }
+        node = node + 1;
+    }
+    var arg: Int = 0;
+    while arg < ArrayLength(plan.program.expressions.nary_operands.operand_rows) {
+        let child: Int = plan.program.expressions.nary_operands.operand_rows[arg];
+        if plan.program.expressions.node_kinds[child] == DirectMirFloatingArrayLiteral() {
+            Die("floating array argument needs a local owner");
+        }
+        arg = arg + 1;
+    }
+    var claimed: Array<Bool> = [];
+    var g: Int = 0;
+    while g < ArrayLength(plan.program.expressions.graph_roots) {
+        let root: Int = plan.program.expressions.graph_roots[g];
+        ArrayPush(claimed, plan.program.expressions.node_kinds[root] != DirectMirFloatingArrayLiteral());
+        g = g + 1;
+    }
+    var op: Int = 0;
+    while op < ArrayLength(plan.operation_kinds) {
+        let graph: Int = plan.program.operation_expression_rows[op];
+        if graph >= 0 {
+            let root: Int = plan.program.expressions.graph_roots[graph];
+            if plan.program.expressions.node_kinds[root] == DirectMirFloatingArrayLiteral() {
+                let result: Int = plan.operation_result_values[op];
+                if plan.operation_kinds[op] != DirectMirScalarCfgOpExpressionDefinition() || result < 0 ||
+                    plan.value_local_rows[result] < 0 ||
+                    plan.local_types[plan.value_local_rows[result]] != plan.program.expressions.node_types[root] {
+                    Die("floating array requires an owned definition");
+                }
+                if claimed[graph] { Die("floating array definition reused"); }
+                ArraySet(claimed, graph, true);
+            }
+        }
+        op = op + 1;
+    }
+    g = 0;
+    while g < ArrayLength(claimed) {
+        if !claimed[g] { Die("floating array requires a local retirement owner"); }
+        g = g + 1;
+    }
 }

@@ -48,7 +48,7 @@ func DirectMirRoutineInstanceFactIndex(
         index.block_structural_merges, index.block_immediate_dominators,
         index.block_instruction_starts, index.block_instruction_counts,
         instructions, index.source_local_names, local_types,
-        index.source_local_binding_syntax_ids,
+        index.source_local_binding_syntax_ids, index.destructure_plan,
         index.declared_source_local_count, index.source_syntax_id,
         index.iteration_type_facts, index.collection_ownership_facts,
         index.collection_cleanup_facts,

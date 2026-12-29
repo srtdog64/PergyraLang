@@ -112,3 +112,26 @@ func SemanticAstLocalBindingIdentityEqual(
         left.declaration_node_id == right.declaration_node_id &&
         left.binding_index == right.binding_index;
 }
+
+// The self-host syntax owner denotes a declaration, not a native parser
+// binding number. Only (function, declaration, position) identifies a slot.
+func SemanticAstDestructureIdentityAt(
+    ref locals: SemanticAstLocalBindingFacts, ref inferred: Array<String>,
+    function_id: Int, row: Int
+) -> SemanticAstLocalBindingIdentity {
+    if !SemanticAstLocalBindingIdentityRowsReady(locals, inferred) ||
+       row < 0 || row >= ArrayLength(locals.node_ids) ||
+       ArrayLength(locals.binding_kinds) != ArrayLength(locals.node_ids) ||
+       ArrayLength(locals.binding_arities) != ArrayLength(locals.node_ids) ||
+       locals.binding_kinds[row] != SemanticAstLocalBindingKindDestructure() ||
+       function_id <= 0 || locals.function_node_ids[row] != function_id ||
+       locals.node_ids[row] <= 0 || locals.binding_indices[row] < 0 ||
+       locals.binding_indices[row] >= locals.binding_arities[row] ||
+       locals.names[row] == "" || inferred[row] == "" ||
+       inferred[row] == "Unknown" || inferred[row] == "<unknown>" {
+        return SemanticAstLocalBindingIdentityUnresolved();
+    }
+    return SemanticAstLocalBindingIdentity(
+        true, row, function_id, locals.node_ids[row], locals.binding_indices[row],
+        Concat("", inferred[row]));
+}

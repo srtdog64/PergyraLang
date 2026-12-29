@@ -12,6 +12,36 @@
 #include "../codegen/transpiler.h"
 #include "../common/string_compat.h"
 
+const char *compiler_prepare_backend_plans(
+    const CompilerIRBundle *bundle, const PgyAirVerification *air,
+    PgyProjectionTarget target, CompilerBackendPlans *plans)
+{
+    const char *error = NULL;
+    PgyVerifiedProjectionPlanRow row;
+    *plans = (CompilerBackendPlans){0};
+    if (bundle == NULL || bundle->dir == NULL || bundle->rir == NULL ||
+        bundle->mir == NULL || air == NULL)
+        return "IR bundle is incomplete";
+    if (!pgy_verified_projection_plan_intent_observability_with_air(
+            air, bundle->mir, target, &row, &error))
+        return error != NULL ? error : "verified projection plan failed";
+    plans->projection = row;
+    if (!pgy_verified_spawn_lane_plan_from_air(air, &plans->spawn, &error))
+        return error != NULL ? error : "verified spawn-lane plan failed";
+    if (!pgy_verified_parallel_capture_plan_from_air(
+            air, bundle->mir, &plans->capture, &error)) {
+        pgy_verified_spawn_lane_plan_dispose(&plans->spawn);
+        return error != NULL ? error : "verified parallel-capture plan failed";
+    }
+    return NULL;
+}
+
+void compiler_release_backend_plans(CompilerBackendPlans *plans)
+{
+    pgy_verified_spawn_lane_plan_dispose(&plans->spawn);
+    pgy_verified_parallel_capture_plan_dispose(&plans->capture);
+}
+
 static int
 invoke_c_backend(const CompilerIRBundle *bundle,
                  const PgyAirVerification *air,
@@ -24,9 +54,7 @@ invoke_c_backend(const CompilerIRBundle *bundle,
                  bool *uses_intent_observability)
 {
     TranspileResult *transpile_result;
-    PgyVerifiedProjectionPlanRow projection_plan;
-    PgyVerifiedParallelCapturePlan parallel_capture_plan = {0};
-    const char *projection_error = NULL;
+    CompilerBackendPlans plans;
     if (error_code != NULL)
         *error_code = NULL;
     if (error_cause_ir != NULL)
@@ -39,46 +67,13 @@ invoke_c_backend(const CompilerIRBundle *bundle,
         memset(projection_plan_out, 0, sizeof(*projection_plan_out));
     if (uses_intent_observability != NULL)
         *uses_intent_observability = false;
-    if (bundle == NULL || bundle->dir == NULL
-        || bundle->rir == NULL || bundle->mir == NULL
-        || air == NULL) {
-        if (error_message != NULL)
-            *error_message = pergyra_strdup("IR bundle is incomplete");
-        return 1;
-    }
-
-    if (!pgy_verified_projection_plan_intent_observability_with_air(
-            air, bundle->mir, PGY_PROJECTION_TARGET_C,
-            &projection_plan, &projection_error)) {
-        if (error_message != NULL)
-            *error_message = pergyra_strdup(
-                projection_error != NULL
-                    ? projection_error
-                    : "verified projection plan failed");
-        return 1;
-    }
+    const char *error = compiler_prepare_backend_plans(
+        bundle, air, PGY_PROJECTION_TARGET_C, &plans);
     if (projection_plan_out != NULL)
-        *projection_plan_out = projection_plan;
-
-    PgySpawnLanePlan spawn_lane_plan;
-    if (!pgy_verified_spawn_lane_plan_from_air(air, &spawn_lane_plan,
-            &projection_error)) {
+        *projection_plan_out = plans.projection;
+    if (error != NULL) {
         if (error_message != NULL)
-            *error_message = pergyra_strdup(
-                projection_error != NULL
-                    ? projection_error
-                    : "verified spawn-lane plan failed");
-        return 1;
-    }
-
-    if (!pgy_verified_parallel_capture_plan_from_air(
-            air, bundle->mir, &parallel_capture_plan, &projection_error)) {
-        pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-        if (error_message != NULL)
-            *error_message = pergyra_strdup(
-                projection_error != NULL
-                    ? projection_error
-                    : "verified parallel-capture plan failed");
+            *error_message = pergyra_strdup(error);
         return 1;
     }
 
@@ -92,14 +87,12 @@ invoke_c_backend(const CompilerIRBundle *bundle,
         bool runtime_inline = force_inline_env != NULL
             && force_inline_env[0] == '1';
         if (runtime_inline) {
-            for (size_t i = 0; i < spawn_lane_plan.row_count; i++) {
-                if (spawn_lane_plan.rows[i].lane
+            for (size_t i = 0; i < plans.spawn.row_count; i++) {
+                if (plans.spawn.rows[i].lane
                     != PGY_LANE_MOVABLE_SCHEDULER) {
                     continue;
                 }
-                pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-                pgy_verified_parallel_capture_plan_dispose(
-                    &parallel_capture_plan);
+                compiler_release_backend_plans(&plans);
                 if (error_message != NULL) {
                     *error_message = pergyra_strdup(
                         "movable execution lane requires the extern runtime; "
@@ -111,11 +104,10 @@ invoke_c_backend(const CompilerIRBundle *bundle,
     }
 
     transpile_result = transpile_from_mir_with_projection_plans(
-        bundle->mir, &projection_plan, &parallel_capture_plan,
-        &spawn_lane_plan, bundle->region_plan,
+        bundle->mir, &plans.projection, &plans.capture,
+        &plans.spawn, bundle->region_plan,
         bundle->collection_effect_receipt, output_c_path);
-    pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-    pgy_verified_parallel_capture_plan_dispose(&parallel_capture_plan);
+    compiler_release_backend_plans(&plans);
     if (transpile_result == NULL) {
         *error_message = pergyra_strdup("Out of memory");
         return 1;

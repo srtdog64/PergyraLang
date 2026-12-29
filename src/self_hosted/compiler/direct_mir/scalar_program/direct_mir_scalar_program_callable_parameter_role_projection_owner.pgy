@@ -7,17 +7,18 @@ import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_role_schema_owner.pgy";
 import "direct_mir_scalar_program_opaque_readonly_zone_fact_owner.pgy";
 
-func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedEnum(
+func DirectMirScalarProgramCheckedParameterRoles(
     ref signature: DirectMirRoutineSignatureFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
     ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
     ref opaque_readonly_zones:
-        DirectMirScalarProgramOpaqueReadonlyZoneFact
+        DirectMirScalarProgramOpaqueReadonlyZoneFact,
+    inout unsupported: Int
 ) -> DirectMirScalarProgramCallableParameterRolePlan {
-    if !DirectMirRoutineSignatureFactReady(signature) {
-        return DirectMirScalarProgramCallableParameterRolePlanInvalid();
-    }
+    // The signature owner checks the header and return layout once. Keep
+    // the first unsupported parameter even when a different role overlaps.
+    var unique_roles: Bool = true;
     var direct_value_count: Int = 0;
     var callable_function_value_count: Int = 0;
     var logical_record_input_count: Int = 0;
@@ -35,8 +36,9 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
     var opaque_readonly_zone_count: Int = 0; var resource_slot_count: Int = 0;
     var ordinal: Int = 0;
     while ordinal < signature.param_count {
-        let direct_value: Bool =
-            DirectMirScalarProgramDirectValueParameterReady(
+        let value_supported: Bool = DirectMirScalarProgramCallableParameterSupported(signature, ordinal);
+        let direct_value: Bool = value_supported &&
+            DirectMirScalarProgramDirectValueParameterShape(
                 signature, ordinal);
         let callable_function_value: Bool = DirectMirScalarProgramCallableFunctionParameterReady(signature, ordinal);
         let logical_record_input: Bool = DirectMirScalarProgramLogicalRecordParameterReady(
@@ -50,8 +52,8 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         let logical_record_array_value: Bool = DirectMirScalarProgramLogicalRecordArrayValueParameterReady(
             signature, ordinal, logical_record);
         let collection_handle_parameter: Bool = DirectMirScalarProgramCollectionHandleParameterReady(signature, ordinal);
-        let abi_value: Bool =
-            DirectMirScalarProgramAbiValueParameterReady(
+        let abi_value: Bool = value_supported &&
+            DirectMirScalarProgramAbiValueParameterShape(
                 signature, ordinal);
         let payload_free_enum_parameter: Bool =
             DirectMirScalarProgramPayloadFreeEnumParameterReady(
@@ -59,13 +61,15 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         let payload_enum: Bool =
             DirectMirScalarProgramPayloadEnumParameterReady(
                 signature, ordinal, referenced_enum);
-        let plain_array_value_result: Bool =
-            DirectMirScalarProgramPlainArrayValueResultParameterReady(
+        let plain_array_value_result: Bool = value_supported &&
+            DirectMirScalarProgramPlainArrayValueResultParameterShape(
                 signature, ordinal);
-        let array_string_value_result: Bool = DirectMirScalarProgramArrayStringValueResultParameterReady(signature, ordinal);
-        let array_readonly_ref: Bool =
-            DirectMirScalarProgramArrayReadonlyRefParameterReady(signature, ordinal) ||
+        let array_string_value_result: Bool = value_supported &&
+            DirectMirScalarProgramArrayStringValueResultParameterShape(signature, ordinal);
+        let record_array_ref: Bool =
             DirectMirScalarProgramLogicalRecordArrayReadonlyRefParameterReady(signature, ordinal, logical_record);
+        let array_readonly_ref: Bool = record_array_ref ||
+            DirectMirScalarProgramArrayReadonlyRefParameterReady(signature, ordinal);
         var claim_count: Int = 0;
         let identity_cell: Bool = DirectMirScalarProgramIdentityCellParameterRoleReady(
             signature, ordinal, logical_record.identity_cells);
@@ -74,6 +78,13 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
                 signature, ordinal, opaque_readonly_zones);
         // A task handle takes the same single claim as a slot.
         let resource_slot: Bool = DirectMirScalarProgramResourceSlotParameterReady(signature, ordinal) || DirectMirScalarProgramTaskHandleParameterReady(signature, ordinal);
+        // The broad envelope includes record-array refs explicitly. A plain
+        // array ref must still pass the value policy's resource and ABI checks.
+        let supported: Bool = value_supported || record_array_ref || collection_handle_parameter ||
+            identity_cell || logical_record_input || logical_record_value_result ||
+            logical_record_array_value_result || logical_record_array_value ||
+            payload_free_enum_parameter || payload_enum || opaque_readonly_zone || resource_slot;
+        if unsupported < 0 && !supported { unsupported = ordinal; }
         if identity_cell { claim_count = claim_count + 1; }
         if resource_slot { claim_count = claim_count + 1; }
         if opaque_readonly_zone { claim_count = claim_count + 1; }
@@ -90,9 +101,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
         if plain_array_value_result { claim_count = claim_count + 1; }
         if array_string_value_result { claim_count = claim_count + 1; }
         if array_readonly_ref { claim_count = claim_count + 1; }
-        if claim_count != 1 {
-            return DirectMirScalarProgramCallableParameterRolePlanInvalid();
-        }
+        if claim_count != 1 { unique_roles = false; }
         if direct_value { direct_value_count = direct_value_count + 1; }
         if identity_cell { identity_cell_count = identity_cell_count + 1; }
         if opaque_readonly_zone { opaque_readonly_zone_count = opaque_readonly_zone_count + 1; }
@@ -143,7 +152,7 @@ func DirectMirScalarProgramCallableParameterRolePlanFromSignatureWithReferencedE
             plain_array_value_result_count, array_string_value_result_count,
             array_readonly_ref_count,
             identity_cell_count, opaque_readonly_zone_count, resource_slot_count);
-    if !DirectMirScalarProgramCallableParameterRolePlanReady(
+    if !unique_roles || !DirectMirScalarProgramCallableParameterRolePlanReady(
             plan, signature.param_count) {
         return DirectMirScalarProgramCallableParameterRolePlanInvalid();
     }

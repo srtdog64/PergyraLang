@@ -65,7 +65,7 @@ func DirectMirScalarCfgValueTypePlanFromOwnersWithReferencedEnum(ref index: MirR
         // A destructure local's synthetic value has no MIR definition row.
         if DirectMirScalarCfgDestructureLocal(locals.local_ref_kinds[local_binding], local_ref) {
             type_name = DirectMirScalarCfgDestructureLocalType(
-                index, locals.local_names, locals.local_ref_value_ids, local_binding);
+                index, local_ref);
         } else if locals.local_ref_kinds[local_binding] ==
                 DirectMirScalarCfgLocalRefValue() {
             var value: Int = 0;

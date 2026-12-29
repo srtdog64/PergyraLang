@@ -33,6 +33,8 @@ bool add_resource_fact(RIRScope *scope,
                        RIRResourceState state,
                        uint32_t declaration_syntax_id,
                        ASTNode *ast);
+bool rir_add_typed_param_resource_fact(RIRScope *, const char *, const char *,
+                                       ParamMode, RIRResourceKind, ASTNode *);
 bool add_param_resource_fact(RIRScope *scope, const char *name, ASTNode *type_node,
                              ParamMode mode, ASTNode *ast);
 bool add_param_resource_fact_from_name(RIRScope *scope, const char *name,
@@ -96,6 +98,8 @@ void rir_apply_op_to_state(RIRResourceKind resource_kind,
 
 bool rir_walk_node(RIRScope *scope, ASTNode *node);
 bool rir_walk_block_node(RIRScope *scope, ASTNode *node);
-bool rir_collect_intent_scope(RIRProgram *rir, ASTNode *node);
+bool rir_intent_events_consistent(const RIRProgram *, const HIRProgram *);
+bool rir_collect_intent_scope(RIRProgram *rir, ASTNode *node, const HIRRoutine *routine,
+                         const PgyUsingSnapshot *snapshot);
 
 #endif /* PGY_RIR_INTERNAL_H */

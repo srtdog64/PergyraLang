@@ -1,0 +1,20 @@
+// refused direct MIR storage is reached through a name after its backing was grown or released under another
+// An empty redefinition does not detach the two surviving holders.
+struct Bucket { var items: Array<Int>; }
+func Keep(inout bucket: Bucket, input: Array<Int>) -> Void {
+    bucket.items = input;
+}
+func Main() -> Void {
+    let a: Array<Int> = [];
+    let b: Array<Int> = [];
+    var writer: Bucket = Bucket(a);
+    var reader: Bucket = Bucket(b);
+    var buffer: Array<Int> = [];
+    ArrayPush(buffer, 1);
+    Keep(writer, buffer);
+    Keep(reader, buffer);
+    buffer = [];
+    ArrayPush(buffer, 7);
+    ArrayPush(writer.items, 2);
+    Log(reader.items[0]);
+}

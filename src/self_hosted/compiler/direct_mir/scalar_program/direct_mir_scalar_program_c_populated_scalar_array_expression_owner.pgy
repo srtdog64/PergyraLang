@@ -1,9 +1,13 @@
+import "direct_mir_scalar_program_floating_array_c_owner.pgy";
 // C evaluates every element once, in source order, before materialization.
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 
 func DirectMirScalarProgramCPopulatedScalarArrayExpression(
-    kind: Int, expression_node: Int, arguments: Array<String>
+    kind: Int, expression_node: Int, result_type: String, arguments: Array<String>
 ) -> Option<String> {
+    if kind == DirectMirFloatingArrayLiteral() {
+        return Some(DirectMirFloatingArrayCValues(result_type, arguments, expression_node));
+    }
     var element_type: String = "int64_t";
     var materializer: String = "pgy_array_int_populated_literal_";
     if kind == DirectMirScalarProgramExprArrayBoolPopulatedLiteral() {

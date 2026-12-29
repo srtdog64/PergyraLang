@@ -41,7 +41,7 @@ func DirectMirScalarProgramCollectionExpressionNodeReady(ref facts: DirectMirSca
              DirectMirScalarProgramExprArrayStringIndex() && kind !=
             DirectMirScalarProgramExprArrayIntIndex() && kind !=
             DirectMirScalarProgramExprArrayLongIndex() && kind !=
-            DirectMirScalarProgramExprArrayBoolIndex() { return None; }
+            DirectMirFloatingArrayIndex() && kind != DirectMirScalarProgramExprArrayBoolIndex() { return None; }
     let type_name: String = facts.node_types[node];
     let left: Int = facts.node_lefts[node];
     let right: Int = facts.node_rights[node];

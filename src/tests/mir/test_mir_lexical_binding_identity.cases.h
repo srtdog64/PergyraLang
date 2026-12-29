@@ -543,7 +543,7 @@ test_mir_destructure_invalid_joins(void)
             locals[i].type_name=i==1 ? "String" : "Int";
             locals[i].binding_syntax_id=ids[i];
             defs[i]=(MIRLocalBinding){names[i],ids[i]};
-            facts[i]=(MIRDestructureTypeFact){2,26,i,count,locals[i].type_name, (uint32_t)(100+i)};
+            facts[i]=(MIRDestructureTypeFact){2,26,i,count,locals[i].type_name, (uint32_t)(100+i), 0};
         }
         EXPECT(READY());
         MIRDestructureTypeFact tmp=facts[1]; facts[1]=facts[0]; facts[0]=tmp;

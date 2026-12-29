@@ -1,0 +1,242 @@
+// Boss-tier: Implicit Treap with Lazy Propagation (O(log N) range reverse + range sum)
+// implemented over flat index arenas, cross-checked against naive array simulation.
+
+func TreapSize(ref sz: Array<Int>, t: Int) -> Int {
+    if t == -1 { return 0; }
+    return sz[t];
+}
+
+func TreapSum(ref sm: Array<Int>, t: Int) -> Int {
+    if t == -1 { return 0; }
+    return sm[t];
+}
+
+func TreapPush(
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    inout rev: Array<Int>,
+    t: Int
+) -> Void {
+    if t == -1 || rev[t] == 0 { return; }
+    let l: Int = left[t];
+    let r: Int = right[t];
+    ArraySet(left, t, r);
+    ArraySet(right, t, l);
+    if l != -1 { ArraySet(rev, l, 1 - rev[l]); }
+    if r != -1 { ArraySet(rev, r, 1 - rev[r]); }
+    ArraySet(rev, t, 0);
+}
+
+func TreapPull(
+    ref left: Array<Int>,
+    ref right: Array<Int>,
+    ref val: Array<Int>,
+    inout sz: Array<Int>,
+    inout sm: Array<Int>,
+    t: Int
+) -> Void {
+    if t == -1 { return; }
+    ArraySet(sz, t, 1 + TreapSize(sz, left[t]) + TreapSize(sz, right[t]));
+    ArraySet(sm, t, val[t] + TreapSum(sm, left[t]) + TreapSum(sm, right[t]));
+}
+
+func TreapSplit(
+    t: Int,
+    k: Int,
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    ref val: Array<Int>,
+    inout sz: Array<Int>,
+    inout sm: Array<Int>,
+    inout rev: Array<Int>,
+    inout out_l: Int,
+    inout out_r: Int
+) -> Void {
+    if t == -1 {
+        out_l = -1;
+        out_r = -1;
+        return;
+    }
+    TreapPush(left, right, rev, t);
+    let lsz: Int = TreapSize(sz, left[t]);
+    if k <= lsz {
+        var sl: Int = -1;
+        var sr: Int = -1;
+        TreapSplit(left[t], k, left, right, val, sz, sm, rev, sl, sr);
+        ArraySet(left, t, sr);
+        TreapPull(left, right, val, sz, sm, t);
+        out_l = sl;
+        out_r = t;
+    } else {
+        var sl: Int = -1;
+        var sr: Int = -1;
+        TreapSplit(right[t], k - lsz - 1, left, right, val, sz, sm, rev, sl, sr);
+        ArraySet(right, t, sl);
+        TreapPull(left, right, val, sz, sm, t);
+        out_l = t;
+        out_r = sr;
+    }
+}
+
+func TreapMerge(
+    a: Int,
+    b: Int,
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    ref val: Array<Int>,
+    ref prio: Array<Int>,
+    inout sz: Array<Int>,
+    inout sm: Array<Int>,
+    inout rev: Array<Int>
+) -> Int {
+    if a == -1 { return b; }
+    if b == -1 { return a; }
+    TreapPush(left, right, rev, a);
+    TreapPush(left, right, rev, b);
+    if prio[a] > prio[b] {
+        let nr: Int = TreapMerge(right[a], b, left, right, val, prio, sz, sm, rev);
+        ArraySet(right, a, nr);
+        TreapPull(left, right, val, sz, sm, a);
+        return a;
+    }
+    let nl: Int = TreapMerge(a, left[b], left, right, val, prio, sz, sm, rev);
+    ArraySet(left, b, nl);
+    TreapPull(left, right, val, sz, sm, b);
+    return b;
+}
+
+func TreapReverseRange(
+    inout root: Int,
+    l: Int,
+    r: Int,
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    ref val: Array<Int>,
+    ref prio: Array<Int>,
+    inout sz: Array<Int>,
+    inout sm: Array<Int>,
+    inout rev: Array<Int>
+) -> Void {
+    var a: Int = -1;
+    var bc: Int = -1;
+    TreapSplit(root, l, left, right, val, sz, sm, rev, a, bc);
+    var b: Int = -1;
+    var c: Int = -1;
+    TreapSplit(bc, r - l + 1, left, right, val, sz, sm, rev, b, c);
+    if b != -1 { ArraySet(rev, b, 1 - rev[b]); }
+    let ab: Int = TreapMerge(a, b, left, right, val, prio, sz, sm, rev);
+    root = TreapMerge(ab, c, left, right, val, prio, sz, sm, rev);
+}
+
+func TreapRangeSum(
+    inout root: Int,
+    l: Int,
+    r: Int,
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    ref val: Array<Int>,
+    ref prio: Array<Int>,
+    inout sz: Array<Int>,
+    inout sm: Array<Int>,
+    inout rev: Array<Int>
+) -> Int {
+    var a: Int = -1;
+    var bc: Int = -1;
+    TreapSplit(root, l, left, right, val, sz, sm, rev, a, bc);
+    var b: Int = -1;
+    var c: Int = -1;
+    TreapSplit(bc, r - l + 1, left, right, val, sz, sm, rev, b, c);
+    let ans: Int = TreapSum(sm, b);
+    let ab: Int = TreapMerge(a, b, left, right, val, prio, sz, sm, rev);
+    root = TreapMerge(ab, c, left, right, val, prio, sz, sm, rev);
+    return ans;
+}
+
+func TreapCollect(
+    t: Int,
+    inout left: Array<Int>,
+    inout right: Array<Int>,
+    ref val: Array<Int>,
+    inout rev: Array<Int>,
+    inout out_arr: Array<Int>
+) -> Void {
+    if t == -1 { return; }
+    TreapPush(left, right, rev, t);
+    TreapCollect(left[t], left, right, val, rev, out_arr);
+    ArrayPush(out_arr, val[t]);
+    TreapCollect(right[t], left, right, val, rev, out_arr);
+}
+
+func NaiveReverse(inout arr: Array<Int>, l_in: Int, r_in: Int) -> Void {
+    var l: Int = l_in;
+    var r: Int = r_in;
+    while l < r {
+        let tmp: Int = arr[l];
+        ArraySet(arr, l, arr[r]);
+        ArraySet(arr, r, tmp);
+        l = l + 1;
+        r = r - 1;
+    }
+}
+
+func Main() -> Void {
+    var left: Array<Int> = [];
+    var right: Array<Int> = [];
+    var val: Array<Int> = [];
+    var prio: Array<Int> = [];
+    var sz: Array<Int> = [];
+    var sm: Array<Int> = [];
+    var rev: Array<Int> = [];
+    var naive: Array<Int> = [];
+
+    var root: Int = -1;
+    var seed: Int = 1337;
+    var i: Int = 0;
+    while i < 12 {
+        seed = (seed * 1103 + 12345) % 65521;
+        let node: Int = ArrayLength(val);
+        let v: Int = (i + 1) * 10;
+        ArrayPush(left, -1);
+        ArrayPush(right, -1);
+        ArrayPush(val, v);
+        ArrayPush(prio, seed);
+        ArrayPush(sz, 1);
+        ArrayPush(sm, v);
+        ArrayPush(rev, 0);
+        ArrayPush(naive, v);
+        root = TreapMerge(root, node, left, right, val, prio, sz, sm, rev);
+        i = i + 1;
+    }
+
+    // 3 overlapping range reverses
+    TreapReverseRange(root, 2, 8, left, right, val, prio, sz, sm, rev);
+    NaiveReverse(naive, 2, 8);
+
+    TreapReverseRange(root, 0, 5, left, right, val, prio, sz, sm, rev);
+    NaiveReverse(naive, 0, 5);
+
+    TreapReverseRange(root, 4, 11, left, right, val, prio, sz, sm, rev);
+    NaiveReverse(naive, 4, 11);
+
+    let q_sum: Int = TreapRangeSum(root, 3, 9, left, right, val, prio, sz, sm, rev);
+    var naive_sum: Int = 0;
+    i = 3;
+    while i <= 9 {
+        naive_sum = naive_sum + naive[i];
+        i = i + 1;
+    }
+
+    var collected: Array<Int> = [];
+    TreapCollect(root, left, right, val, rev, collected);
+    var all_equal: Int = 1;
+    if ArrayLength(collected) != ArrayLength(naive) { all_equal = 0; }
+    i = 0;
+    while i < ArrayLength(naive) && all_equal == 1 {
+        if collected[i] != naive[i] { all_equal = 0; }
+        i = i + 1;
+    }
+
+    Log(all_equal);
+    Log(q_sum);
+    if q_sum == naive_sum { Log(1); } else { Log(0); }
+}

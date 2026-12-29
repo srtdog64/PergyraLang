@@ -1,3 +1,4 @@
+import "../direct_mir_floating_array_owner.pgy";
 // The ordered admitted element expressions of a nested array literal spine
 // (`[] -> [a] -> [a, b]`), and the populated literal kind the spine
 // normalizes to: Array<String>, Array<Int>, Array<Bool>, or an Array of an
@@ -61,16 +62,7 @@ func DirectMirScalarProgramNestedArrayLiteralFromGraph(
         sequence, node, source_rows, types);
     if ArrayLength(strings) > 0 { return DirectMirScalarProgramNestedArrayLiteral(
         strings, DirectMirScalarProgramExprArrayStringLiteral(), CompilerAbiLayoutArrayStringTypeName()); }
-    let ints: Array<Int> = DirectMirScalarProgramNestedArrayLiteralOperandRows(
-        sequence, node, source_rows, types, CompilerAbiLayoutIntTypeName());
-    if ArrayLength(ints) > 0 { return DirectMirScalarProgramNestedArrayLiteral(
-        ints, DirectMirScalarProgramExprArrayIntPopulatedLiteral(), CompilerAbiLayoutArrayIntTypeName()); }
-    let bools: Array<Int> = DirectMirScalarProgramNestedArrayLiteralOperandRows(
-        sequence, node, source_rows, types, CompilerAbiLayoutBoolTypeName());
-    if ArrayLength(bools) > 0 { return DirectMirScalarProgramNestedArrayLiteral(
-        bools, DirectMirScalarProgramExprArrayBoolPopulatedLiteral(), CompilerAbiLayoutArrayBoolTypeName()); }
-    // A record element: the spine's last element names the element type,
-    // and every element must be that record.
+    // Select by the final element, then check the entire spine against it.
     let none: Array<Int> = [];
     if node < 0 || node >= ArrayLength(sequence.arena.topology.node_kinds) ||
         sequence.arena.topology.node_kinds[node] != AstExpressionNodeArrayElement() {
@@ -81,14 +73,21 @@ func DirectMirScalarProgramNestedArrayLiteralFromGraph(
         return DirectMirScalarProgramNestedArrayLiteral(none, -1, ""); }
     let element: String = types[source_rows[last]];
     let array_type: String = Concat("Array<", Concat(element, ">"));
-    if !DirectMirScalarProgramLogicalRecordTypeReady(logical_record, element) ||
+    var kind: Int = DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral();
+    if element == CompilerAbiLayoutIntTypeName() {
+        kind = DirectMirScalarProgramExprArrayIntPopulatedLiteral();
+    } else if element == CompilerAbiLayoutBoolTypeName() {
+        kind = DirectMirScalarProgramExprArrayBoolPopulatedLiteral();
+    } else if DirectMirFloatingArray(array_type) {
+        kind = DirectMirFloatingArrayLiteral();
+    } else if !DirectMirScalarProgramLogicalRecordTypeReady(logical_record, element) ||
         !DirectMirScalarProgramLogicalRecordArrayTypeReady(logical_record, array_type) {
-        return DirectMirScalarProgramNestedArrayLiteral(none, -1, ""); }
-    let records: Array<Int> = DirectMirScalarProgramNestedArrayLiteralOperandRows(
+        return DirectMirScalarProgramNestedArrayLiteral(none, -1, "");
+    }
+    let rows: Array<Int> = DirectMirScalarProgramNestedArrayLiteralOperandRows(
         sequence, node, source_rows, types, element);
-    if ArrayLength(records) == 0 { return DirectMirScalarProgramNestedArrayLiteral(none, -1, ""); }
-    return DirectMirScalarProgramNestedArrayLiteral(
-        records, DirectMirScalarProgramExprLogicalRecordArrayPopulatedLiteral(), array_type);
+    if ArrayLength(rows) == 0 { return DirectMirScalarProgramNestedArrayLiteral(none, -1, ""); }
+    return DirectMirScalarProgramNestedArrayLiteral(rows, kind, array_type);
 }
 
 // Every operand of a populated Array<Record> literal is the array's element

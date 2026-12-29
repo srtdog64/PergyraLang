@@ -3,6 +3,7 @@
 
 #include "../mir.h"
 
+bool mir_plan_destructure_storage(MIRRoutine *, MIRInstruction *);
 bool mir_destructure_bindings_ready(const MIRRoutine *routine,
                                      const MIRBasicBlock *block,
                                      const MIRInstruction *inst);

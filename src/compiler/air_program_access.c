@@ -1,4 +1,42 @@
 #include "air_shared.h"
+#include "rir/rir_intent_projection.h"
+#include "mir/mir_intent_events.h"
+#include "../semantic/collection_ownership_fact.h"
+#include <string.h>
+
+static bool
+air_intent_steps_current(const AIRProgram *air, const AIRSourceOriginWitness *w)
+{
+    if (w->intent_count != air->intent_count || (air->intent_count && !air->intents))
+        return false;
+    const PgyUsingSnapshot *snapshot = rir_intent_snapshot(w->intent_receipt);
+    if (!snapshot) return !air->intent_count;
+    if (!pgy_using_current(snapshot, w->program)) return false;
+    size_t count = 0, next = 0;
+    const PgyIntentUsingFact *rows = pgy_using_rows(snapshot, &count);
+    for (size_t i = 0; i < ast_program_statement_count(w->program); ++i) {
+        ASTNode *intent = ast_program_statement(w->program, i);
+        if (!intent || intent->type != AST_INTENT_DECL) continue;
+        size_t n = 0;
+        ASTNode **steps = ast_intent_decl_steps(intent, &n);
+        for (size_t j = 0; j < n; ++j) {
+            if (next >= air->intent_count || !steps || !steps[j]) return false;
+            const AIRIntentNode *node = &air->intents[next++];
+            if (node->ast != steps[j] || node->step_index != j) return false;
+            if (ast_intent_decl_has_typed_result(intent)) continue;
+            if (!count || rows->step_id != ast_node_stable_id(node->ast) ||
+                rows->intent_id != ast_node_stable_id(intent) ||
+                !node->step_name || !ast_intent_step_name(node->ast) ||
+                strcmp(node->step_name, ast_intent_step_name(node->ast)) ||
+                !node->intent_owner || !ast_intent_decl_name(intent) ||
+                strcmp(node->intent_owner, ast_intent_decl_name(intent))) return false;
+            ++rows;
+            --count;
+        }
+    }
+    return !count && next == air->intent_count;
+}
+
 
 bool
 air_source_program_current(const AIRProgram *air,
@@ -9,8 +47,32 @@ air_source_program_current(const AIRProgram *air,
         w->program->type == AST_PROGRAM && w->program_id != 0 &&
         air->source_program_syntax_id == w->program_id &&
         ast_node_stable_id(w->program) == w->program_id &&
+        air_intent_steps_current(air, w) &&
         (expected_program == NULL || (expected_program == w->program &&
             ast_node_stable_id(expected_program) == w->program_id));
+}
+
+bool
+air_mir_source_current(const AIRProgram *air, const MIRProgram *mir)
+{
+    if (air == NULL || mir == NULL)
+        return false;
+
+    bool native_source = air->source_program_syntax_id != 0 ||
+        air->source_origin != NULL ||
+        mir->collection_effect_source_program != NULL ||
+        mir->collection_effect_snapshot != NULL;
+    if (!native_source)
+        return true;
+
+    const ASTNode *source = mir->collection_effect_source_program;
+    return source != NULL && mir->collection_effect_snapshot != NULL &&
+        air_source_program_current(air, source) &&
+        rir_intent_receipts_match(air->source_origin->intent_receipt,
+                                  mir->intent_receipt, source) &&
+        mir_intent_events_current(mir) &&
+        semantic_collection_effect_snapshot_current(
+            mir->collection_effect_snapshot, source, NULL);
 }
 
 const char *

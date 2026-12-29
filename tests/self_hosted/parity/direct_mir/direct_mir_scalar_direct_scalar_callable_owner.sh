@@ -34,9 +34,36 @@ grep -Fq '"expr0":"Print(EchoAt(\"nested\", 0))"' "$MIR" ||
     fail "producer omitted nested Print"
 printf 'print:nesteddirect-scalar-ready\nline\nquote"slash\\x\n7\n' >"$WORK_DIR/expected.run"
 
+# A direct String ref is a supported ABI. Compare the one-field mutation
+# against both verified sources at exactly the same relative module path.
+mkdir -p "$WORK_DIR/borrow/${SOURCE_REL%/*}"
+sed 's/func EchoAt(text:/func EchoAt(ref text:/' "$ROOT_DIR/$SOURCE_REL" >"$WORK_DIR/borrow/$SOURCE_REL"
+(cd "$WORK_DIR/borrow" && "$DRIVER" --emit-mir-json-verified "$SOURCE_REL" -o ref.mir.json)
+python "$MUTATIONS" "$MIR" carriage "$WORK_DIR/stale.mir.json"
+python - "$WORK_DIR" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+def read(name):
+    return json.loads((root / name).read_bytes())
+value, ref, stale = (read(n) for n in ("program.mir.json", "borrow/ref.mir.json", "stale.mir.json"))
+def formal(doc):
+    row, = [r for r in doc["routines"] if r["name"] == "EchoAt"]
+    return row["params"][0]
+if formal(value)["carriage"] != "value" or formal(ref)["carriage"] != "readonly-ref":
+    raise SystemExit("checked source formal drift")
+if stale == value or stale != ref:
+    raise SystemExit("the mutated formal must disagree with value source and match only ref source")
+for name, doc, key, val in (("carriage", value, "carriage", "value-result"),
+                            ("borrow-indirect", ref, "pass", "indirect")):
+    formal(doc)[key] = val
+    (root / (name + ".mir.json")).write_text(json.dumps(doc, separators=(",", ":")) + "\n")
+PY
+
+for source in program borrow/ref; do
+MIR_REL="$WORK_REL/$source.mir.json"
 for backend in c llvm; do
-    artifact_rel="$WORK_REL/program.$backend"; artifact="$ROOT_DIR/$artifact_rel"
-    bin="$WORK_DIR/program-$backend.exe"
+    artifact_rel="$WORK_REL/$source.$backend"; artifact="$ROOT_DIR/$artifact_rel"
+    bin="$WORK_DIR/$source-$backend.exe"
     (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$MIR_REL" -o "$artifact_rel") \
         >"$WORK_DIR/$backend.project.out" 2>"$WORK_DIR/$backend.project.err" || fail "$backend projection failed"
     [[ -s "$artifact" ]] || fail "$backend projection emitted no artifact"
@@ -55,15 +82,19 @@ for backend in c llvm; do
         grep -Eq '^define internal i64 @pgy\.scalar\.routine\.[0-9]+\(ptr %pgy\.param\.0, i64 %pgy\.param\.1, i64 %pgy\.param\.2\)' "$artifact" || fail "LLVM direct scalar Int signature drifted"
         "$CLANG" -x ir "$artifact" -o "$bin" >/dev/null 2>"$WORK_DIR/llvm.compile.err" || fail "LLVM artifact did not compile"
     fi
-    "$bin" | tr -d '\r' >"$WORK_DIR/$backend.run"
-    cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/$backend.run" || fail "$backend runtime output drifted"
+    "$bin" | tr -d '\r' >"$WORK_DIR/$source.$backend.run"
+    cmp -s "$WORK_DIR/expected.run" "$WORK_DIR/$source.$backend.run" || fail "$backend runtime output drifted"
 done
 
-for mutation in carriage pass resource abi-required discarded-extra-use \
+done
+
+for mutation in carriage borrow-indirect pass resource abi-required discarded-extra-use \
         discarded-noncall print-wrong-type print-wrong-arity \
         print-forged-target print-extra-use; do
     mutated_rel="$WORK_REL/$mutation.mir.json"
-    python "$MUTATIONS" "$MIR" "$mutation" "$ROOT_DIR/$mutated_rel"
+    if [[ "$mutation" != carriage && "$mutation" != borrow-indirect ]]; then
+        python "$MUTATIONS" "$MIR" "$mutation" "$ROOT_DIR/$mutated_rel"
+    fi
     for backend in c llvm; do
         output_rel="$WORK_REL/$mutation.$backend"
         if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$mutated_rel" -o "$output_rel") >"$WORK_DIR/$mutation.$backend.out" 2>"$WORK_DIR/$mutation.$backend.err"; then

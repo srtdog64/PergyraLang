@@ -78,14 +78,7 @@ func DirectMirScalarCfgProgramLlvmOperation(
                 plan, plan.program.expressions, expression_row, runtime, plan.program.logical_record,
                 plan.program.payload_free_enum, plan.program.referenced_enum, plan.routines, routine, plan.program.array_string_abi,
                 array_string_projection, plan.program.array_int_value_result, array_int_projection, target);
-        var expected: String = CompilerAbiLayoutStringTypeName();
-        if kind == DirectMirScalarCfgOpLocalArrayIntSet() || kind == DirectMirScalarCfgOpLocalSliceIntSet() ||
-            kind == DirectMirScalarCfgOpArrayIntValueResultSet() {
-            expected = CompilerAbiLayoutIntTypeName();
-        }
-        if kind == DirectMirScalarCfgOpArrayBoolSet() {
-            expected = CompilerAbiLayoutBoolTypeName();
-        }
+        let expected: String = DirectMirArrayMutationElement(plan, operation);
         if !index.valid || !value.valid || index.type_name != CompilerAbiLayoutIntTypeName() ||
             (!DirectMirScalarProgramLogicalRecordArrayMutationKind(kind) && value.type_name != expected) {
             Die("direct MIR scalar CFG LLVM local array set expression is invalid");
@@ -159,7 +152,8 @@ func DirectMirScalarCfgProgramLlvmOperation(
         let slot_storage: String = DirectMirScalarProgramLlvmResourceSlotDefinitionStorage(plan, expression_row, plan.value_types[result]); if slot_storage != "" { llvm_type = slot_storage; }
         output = output + "  store " + llvm_type + " " + expression.value + ", ptr %pgy.local." + ToString(plan.value_local_rows[result]);
         if llvm_type == "i1" { storage_align = "1"; }
-        return output + ", align " + storage_align + "\n";
+        return output + ", align " + storage_align + "\n" +
+            DirectMirOwnedBufferMoveLlvmClear(lifetime, operation, llvm_type, storage_align);
     }
     return DirectMirScalarCfgProgramLlvmLogLineOperation(
         plan, lifetime, operation, formatted_print, int_line_format,

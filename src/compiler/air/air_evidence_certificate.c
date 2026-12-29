@@ -1,6 +1,7 @@
 #include "air_evidence_certificate.h"
 
 #include "air_internal.h"
+#include "../air_shared.h"
 
 #include <stddef.h>
 
@@ -107,6 +108,13 @@ pgy_air_evidence_certificate_fingerprint(const AIRProgram *air)
     mix_bool(&hash, air->mir_evidence_collection_started);
     mix_bool(&hash, air->mir_evidence_bound);
     mix_u64(&hash, air->mir_evidence_binding_fingerprint);
+    if (air->source_origin && air->source_origin->intent_wire) {
+        const AIRSourceOriginWitness *w = air->source_origin;
+        mix_text(&hash, "pgy.air.ordinary.explicit.v1");
+        mix_u64(&hash, w->intent_wire_size);
+        for (size_t i = 0; i < w->intent_wire_size; ++i)
+            mix_byte(&hash, w->intent_wire[i]);
+    }
     mix_u64(&hash, intent_count);
     mix_u64(&hash, boundary_count);
     mix_u64(&hash, drift_count);

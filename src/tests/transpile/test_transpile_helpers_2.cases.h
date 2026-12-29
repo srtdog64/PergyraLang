@@ -31,11 +31,9 @@ lower_pipeline_from_source_ex(const char *source,
             dir = dir_lower_with_hir_facts(
                 sem->annotated_ast, *hir_out, &dir_error);
         }
-        *rir_out = rir_lower(sem->annotated_ast, &rir_error);
-        if (*hir_out != NULL && *rir_out != NULL)
-            (void)rir_enrich_with_hir_flow(*rir_out, *hir_out, &rir_error);
-        if (*hir_out != NULL && dir != NULL && *rir_out != NULL
-            && dir_validate(dir, &dir_error)) {
+        if (dir != NULL && dir_validate(dir, &dir_error))
+            *rir_out = test_checked_rir(sem, *hir_out, dir, &rir_error);
+        if (*rir_out != NULL) {
             MIRLowerRequest mir_request;
             mir_lower_request_init(&mir_request, *hir_out, *rir_out, sem);
             mir_lower_request_bind_dir(&mir_request, dir);

@@ -16,41 +16,17 @@ compiler_emit_llvm_ir(const CompilerIRBundle *bundle,
                       const AIRProgram *air,
                       const char *module_name)
 {
-    PgyVerifiedProjectionPlanRow projection_plan;
-    const char *projection_error = NULL;
-    if (bundle == NULL || bundle->dir == NULL
-        || bundle->rir == NULL || bundle->mir == NULL
-        || air == NULL) {
-        return compiler_error("IR bundle is incomplete");
-    }
-
-    if (!pgy_verified_projection_plan_intent_observability_with_air(
-            air, bundle->mir, PGY_PROJECTION_TARGET_LLVM,
-            &projection_plan, &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified projection plan failed");
-    }
-    PgySpawnLanePlan spawn_lane_plan;
-    PgyVerifiedParallelCapturePlan parallel_capture_plan = {0};
-    if (!pgy_verified_spawn_lane_plan_from_air(air, &spawn_lane_plan,
-            &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified spawn-lane plan failed");
-    }
-
-    if (!pgy_verified_parallel_capture_plan_from_air(
-            air, bundle->mir, &parallel_capture_plan, &projection_error)) {
-        pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified parallel-capture plan failed");
-    }
+    CompilerBackendPlans plans;
+    const char *error = compiler_prepare_backend_plans(
+        bundle, air, PGY_PROJECTION_TARGET_LLVM, &plans);
+    if (error != NULL)
+        return compiler_error(error);
 
     LLVMGenResult *gen = llvm_codegen_from_mir_with_projection_plans(
-        bundle->mir, &projection_plan, &parallel_capture_plan,
-        &spawn_lane_plan, bundle->region_plan,
+        bundle->mir, &plans.projection, &plans.capture,
+        &plans.spawn, bundle->region_plan,
         bundle->collection_effect_receipt, module_name);
-    pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-    pgy_verified_parallel_capture_plan_dispose(&parallel_capture_plan);
+    compiler_release_backend_plans(&plans);
     if (gen == NULL)
         return compiler_error("Out of memory");
 
@@ -74,7 +50,7 @@ compiler_emit_llvm_ir(const CompilerIRBundle *bundle,
     if (result == NULL)
         return NULL;
     if (!compiler_result_bind_artifact_identity(
-            result, &projection_plan, "emitted_llvm")) {
+            result, &plans.projection, "emitted_llvm")) {
         compiler_result_destroy(result);
         return compiler_error(
             "LLVM artifact identity could not bind the verified projection plan");
@@ -88,43 +64,19 @@ compiler_emit_llvm_ir_to_file(const CompilerIRBundle *bundle,
                               const char *module_name,
                               const char *output_ir_path)
 {
-    PgyVerifiedProjectionPlanRow projection_plan;
-    const char *projection_error = NULL;
     if (!pgy_path_is_safe(output_ir_path))
         return compiler_error("Unsafe characters in file path");
-    if (bundle == NULL || bundle->dir == NULL
-        || bundle->rir == NULL || bundle->mir == NULL
-        || air == NULL) {
-        return compiler_error("IR bundle is incomplete");
-    }
-
-    if (!pgy_verified_projection_plan_intent_observability_with_air(
-            air, bundle->mir, PGY_PROJECTION_TARGET_LLVM,
-            &projection_plan, &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified projection plan failed");
-    }
-    PgySpawnLanePlan spawn_lane_plan;
-    PgyVerifiedParallelCapturePlan parallel_capture_plan = {0};
-    if (!pgy_verified_spawn_lane_plan_from_air(air, &spawn_lane_plan,
-            &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified spawn-lane plan failed");
-    }
-
-    if (!pgy_verified_parallel_capture_plan_from_air(
-            air, bundle->mir, &parallel_capture_plan, &projection_error)) {
-        pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified parallel-capture plan failed");
-    }
+    CompilerBackendPlans plans;
+    const char *error = compiler_prepare_backend_plans(
+        bundle, air, PGY_PROJECTION_TARGET_LLVM, &plans);
+    if (error != NULL)
+        return compiler_error(error);
 
     LLVMGenResult *gen = llvm_codegen_from_mir_with_projection_plans(
-        bundle->mir, &projection_plan, &parallel_capture_plan,
-        &spawn_lane_plan, bundle->region_plan,
+        bundle->mir, &plans.projection, &plans.capture,
+        &plans.spawn, bundle->region_plan,
         bundle->collection_effect_receipt, module_name);
-    pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-    pgy_verified_parallel_capture_plan_dispose(&parallel_capture_plan);
+    compiler_release_backend_plans(&plans);
     if (gen == NULL)
         return compiler_error("Out of memory");
 
@@ -155,7 +107,7 @@ compiler_emit_llvm_ir_to_file(const CompilerIRBundle *bundle,
     if (result == NULL)
         return NULL;
     if (!compiler_result_bind_artifact_identity(
-            result, &projection_plan, "emitted_llvm")) {
+            result, &plans.projection, "emitted_llvm")) {
         compiler_result_destroy(result);
         return compiler_error(
             "LLVM artifact identity could not bind the verified projection plan");
@@ -177,48 +129,26 @@ compiler_build_native_llvm(const CompilerIRBundle *bundle,
     bool compiled_runtime = false;
     bool uses_intent_observability = false;
     const char *runtime_error = NULL;
-    PgyVerifiedProjectionPlanRow projection_plan;
-    PgyVerifiedParallelCapturePlan parallel_capture_plan = {0};
-    const char *projection_error = NULL;
+    CompilerBackendPlans plans;
+    const char *error = compiler_prepare_backend_plans(
+        bundle, air, PGY_PROJECTION_TARGET_LLVM, &plans);
+    if (error != NULL)
+        return compiler_error(error);
 
-    if (bundle == NULL || bundle->dir == NULL
-        || bundle->rir == NULL || bundle->mir == NULL
-        || air == NULL) {
-        return compiler_error("IR bundle is incomplete");
-    }
-    if (!pgy_verified_projection_plan_intent_observability_with_air(
-            air, bundle->mir, PGY_PROJECTION_TARGET_LLVM,
-            &projection_plan, &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified projection plan failed");
-    }
-    PgySpawnLanePlan spawn_lane_plan;
-    if (!pgy_verified_spawn_lane_plan_from_air(air, &spawn_lane_plan,
-            &projection_error)) {
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified spawn-lane plan failed");
-    }
-    if (!pgy_verified_parallel_capture_plan_from_air(
-            air, bundle->mir, &parallel_capture_plan, &projection_error)) {
-        pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-        return compiler_error(projection_error != NULL
-            ? projection_error : "verified parallel-capture plan failed");
-    }
     if (verbose)
         printf("pgy: LLVM codegen -> %s\n", output_obj_path);
 
     compiler_debug_llvm_host_stage("codegen_begin");
     phase_start = compiler_now_seconds();
     LLVMGenResult *gen = llvm_codegen_to_object_from_mir_with_projection_plans(
-        bundle->mir, &projection_plan, &parallel_capture_plan,
-        &spawn_lane_plan,
+        bundle->mir, &plans.projection, &plans.capture,
+        &plans.spawn,
         bundle->region_plan,
         bundle->collection_effect_receipt,
         "pergyra_module",
         output_obj_path,
         opt_profile == PGY_OPT_RELEASE);
-    pgy_verified_spawn_lane_plan_dispose(&spawn_lane_plan);
-    pgy_verified_parallel_capture_plan_dispose(&parallel_capture_plan);
+    compiler_release_backend_plans(&plans);
     if (gen == NULL)
         return compiler_error("Out of memory");
 
@@ -256,7 +186,7 @@ compiler_build_native_llvm(const CompilerIRBundle *bundle,
     if (result == NULL)
         return NULL;
     if (!compiler_result_bind_artifact_identity(
-            result, &projection_plan, "emitted_llvm")) {
+            result, &plans.projection, "emitted_llvm")) {
         compiler_result_destroy(result);
         return compiler_error(
             "LLVM artifact identity could not bind the verified projection plan");

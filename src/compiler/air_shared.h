@@ -21,7 +21,15 @@ struct AIRSourceOriginWitness {
     const AIRProgram *owner;
     const ASTNode *program;
     uint32_t program_id;
+    struct RIRIntentReceipt *intent_receipt;
+    size_t intent_count;
+    bool intent_epoch_checked;
+    uint8_t *intent_wire;
+    size_t intent_wire_size;
 };
+
+bool air_capture_intent_certificate(AIRProgram *, const MIRProgram *);
+bool air_intent_certificate_current(const AIRProgram *, const MIRProgram *);
 
 const char *
 air_routine_boundary_owner_name(const ASTNode *routine);

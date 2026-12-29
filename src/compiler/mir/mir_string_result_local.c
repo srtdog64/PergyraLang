@@ -1,5 +1,6 @@
 /* Local and loop-carried String ownership plans. */
 #include "mir_string_result_internal.h"
+#include "mir_destructure_type_facts.h"
 #include "mir_call_fact.h"
 #include "mir_loop_collection_cleanup.h"
 #include "../hir/hir_cfg.h"
@@ -373,6 +374,10 @@ bool mir_string_result_local_results(MIRRoutine *r)
         for (size_t i = 0; i < block->instruction_count; ++i) {
             MIRInstruction *inst = &block->instructions[i];
             const ASTNode *root = inst->expr0;
+            if (inst->kind == MIR_INST_DESTRUCTURE) {
+                if (!mir_plan_destructure_storage(r, inst)) return false;
+                continue;
+            }
             if (inst->kind != MIR_INST_DEF) {
                 if (!mir_private_map_effect(r, inst) || ast_call_arg_count(root) != 3 ||
                     (mir_string_result_site(r, root) & PGY_STRING_MAP_COPY)) continue;

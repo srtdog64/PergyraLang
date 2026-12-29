@@ -23,6 +23,9 @@ func SelfMirJsonDestructureTypeFacts(
                 ToString(facts.destructure_syntax_ids[row])
             ),
             JsonEmitFieldNumber(
+                "binding_syntax_id", ToString(facts.binding_syntax_ids[row])
+            ),
+            JsonEmitFieldNumber(
                 "binding_index",
                 ToString(facts.binding_indices[row])
             ),

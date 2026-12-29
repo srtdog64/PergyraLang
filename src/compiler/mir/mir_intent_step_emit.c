@@ -160,14 +160,14 @@ mir_append_intent_outcome_binding(MIRRoutine *routine,
     return true;
 }
 
-bool
-mir_append_intent_stmt(MIRRoutine *routine,
+static bool
+mir_append_bound_intent_stmt(MIRRoutine *routine,
                        MIRBasicBlock *block,
                        const char *name,
                        const char *slot_anchor,
                        const char *arg0,
                        const char *arg1,
-                       ASTNode *ast)
+                       ASTNode *ast, uint32_t binding)
 {
     MIRInstruction inst;
 
@@ -175,6 +175,7 @@ mir_append_intent_stmt(MIRRoutine *routine,
         return false;
 
     memset(&inst, 0, sizeof(inst));
+    inst.binding_syntax_id = binding;
     inst.kind = MIR_INST_STMT;
     inst.name = name;
     inst.slot_anchor = slot_anchor;
@@ -188,6 +189,18 @@ mir_append_intent_stmt(MIRRoutine *routine,
         inst.expr0 = ast;
     }
     return mir_intent_commit_instruction(routine, block, &inst);
+}
+
+bool
+mir_append_intent_stmt(MIRRoutine *routine,
+                       MIRBasicBlock *block,
+                       const char *name,
+                       const char *slot_anchor,
+                       const char *arg0,
+                       const char *arg1,
+                       ASTNode *ast)
+{
+    return mir_append_bound_intent_stmt(routine, block, name, slot_anchor, arg0, arg1, ast, 0);
 }
 
 static bool
@@ -270,6 +283,7 @@ mir_append_intent_invalidation_markers(MIRRoutine *routine, MIRBasicBlock *block
             inst.slot_anchor = src->arg0;
             inst.arg0 = src->arg0;
             inst.arg1 = src->arg1;
+            inst.binding_syntax_id = src->binding_syntax_id;
             inst.ast = src->ast;
             mir_instruction_capture_source_provenance(&inst, src->ast);
             if (!mir_intent_commit_instruction(routine, block, &inst))
@@ -316,43 +330,61 @@ mir_append_intent_step_header(MIRRoutine *routine, MIRBasicBlock *block, ASTNode
 }
 
 static bool
-mir_append_intent_step_zone(MIRRoutine *routine, MIRBasicBlock *block, ASTNode *step)
+mir_append_intent_step_zone(MIRRoutine *routine, MIRBasicBlock *block,
+                            ASTNode *step, size_t step_index)
 {
     const char *effective_zone_alias = NULL;
     const char *invalidation_target = NULL;
+    uint32_t binding = 0;
 
-    if (ast_intent_step_using_expr(step) != NULL
+    const HIRRoutine *hir = routine->hir_routine;
+    if (hir && hir->ordinary_intent_checked && step_index < hir->intent_using_count &&
+        hir->intent_using[step_index].kind == PGY_USING_EXPLICIT_ZONE_READ) {
+        const RIRScope *scope = routine->rir_scope;
+        if (!scope) return false;
+        for (size_t i = 0; i < scope->op_count; ++i) {
+            const RIROp *op = &scope->ops[i];
+            if (!pgy_using_same(&op->intent_read, &hir->intent_using[step_index])) continue;
+            const RIRFact *zone = rir_explicit_zone_for_read(scope, op);
+            if (!zone || effective_zone_alias) return false;
+            effective_zone_alias = invalidation_target = zone->name;
+            binding = zone->declaration_syntax_id;
+        }
+        if (!effective_zone_alias) return false;
+    } else if (ast_intent_step_using_expr(step) != NULL
         && ast_intent_step_using_expr(step)->type == AST_IDENTIFIER) {
         effective_zone_alias = ast_identifier_name(ast_intent_step_using_expr(step));
     } else if (ast_intent_step_transfer_to_alias(step) != NULL) {
         effective_zone_alias = ast_intent_step_transfer_to_alias(step);
     }
     if (effective_zone_alias != NULL) {
-        if (!mir_append_intent_stmt(routine,
+        if (!mir_append_bound_intent_stmt(routine,
                                     block,
                                     "IntentZoneAlias",
                                     ast_intent_step_name(step),
                                     effective_zone_alias,
                                     ast_intent_step_name(step),
-                                    step)) {
+                                    step, binding)) {
             return false;
         }
     }
 
-    if (ast_intent_step_using_expr(step) != NULL)
-        invalidation_target = mir_intent_node_name(ast_intent_step_using_expr(step));
-    else if (ast_intent_step_transfer_to_alias(step) != NULL)
-        invalidation_target = ast_intent_step_transfer_to_alias(step);
-    else if (ast_intent_step_transfer_from_alias(step) != NULL)
-        invalidation_target = ast_intent_step_transfer_from_alias(step);
+    if (!invalidation_target) {
+        if (ast_intent_step_using_expr(step) != NULL)
+            invalidation_target = mir_intent_node_name(ast_intent_step_using_expr(step));
+        else if (ast_intent_step_transfer_to_alias(step) != NULL)
+            invalidation_target = ast_intent_step_transfer_to_alias(step);
+        else if (ast_intent_step_transfer_from_alias(step) != NULL)
+            invalidation_target = ast_intent_step_transfer_from_alias(step);
+    }
     if (invalidation_target != NULL) {
-        if (!mir_append_intent_stmt(routine,
+        if (!mir_append_bound_intent_stmt(routine,
                                     block,
                                     "IntentInvalidationTarget",
                                     ast_intent_step_name(step),
                                     invalidation_target,
                                     ast_intent_step_name(step),
-                                    step)) {
+                                    step, binding)) {
             return false;
         }
     }
@@ -508,7 +540,7 @@ mir_append_intent_step_facts(MIRRoutine *routine,
     }
     if (!mir_append_intent_step_header(routine, block, step))
         return false;
-    if (!mir_append_intent_step_zone(routine, block, step))
+    if (!mir_append_intent_step_zone(routine, block, step, step_index))
         return false;
     if (!mir_append_intent_step_authority(routine, block, step))
         return false;

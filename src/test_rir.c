@@ -582,12 +582,14 @@ test_rir_rejects_missing_dir_owner_identity(void)
 
 #include "tests/rir/test_rir_lowering_1.cases.h"
 #include "tests/rir/test_rir_lowering_2.cases.h"
+#include "tests/rir/test_rir_intent_using.cases.h"
 
 int
 main(void)
 {
     printf("=== Pergyra RIR Lowering Test Suite ===\n");
     test_rir_lowering();
+    test_checked_intent_using();
     test_rir_carries_function_param_flow_summary();
     test_rir_rejects_unknown_resource_flow_identity();
     test_rir_rejects_duplicate_resource_flow_identity();

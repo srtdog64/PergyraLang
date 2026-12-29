@@ -36,6 +36,7 @@
 #include "mir/mir_base_helpers.h"
 #include "mir/mir_cleanup.h"
 #include "mir/mir_intent.h"
+#include "rir/rir_intent_projection.h"
 #include "mir/mir_hir_fact_transfer.h"
 #include "mir/mir_surface_usage.h"
 #include "mir/mir_stmt_population.h"
@@ -160,6 +161,11 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         return NULL;
     }
 
+    if (!rir_intent_projection_current(rir, hir, dir, semantic)) {
+        if (error_message) *error_message = pergyra_strdup("MIR intent event mismatch");
+        return NULL;
+    }
+
     debug_mir_lower = getenv("PGY_DEBUG_MIR_LOWER");
 
     mir_abi_table_init();
@@ -169,6 +175,14 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         if (error_message != NULL)
             *error_message = pergyra_strdup("out of memory");
         return NULL;
+    }
+    if (hir->intent_count) {
+        mir->intent_receipt = rir_intent_receipt_create(rir, hir, dir);
+        if (!mir->intent_receipt) {
+            if (error_message) *error_message = pergyra_strdup("MIR intent receipt missing");
+            mir_destroy(mir);
+            return NULL;
+        }
     }
     mir->has_function_param_flow_facts = hir->has_function_param_flow_facts;
     mir->has_resource_flow_facts = hir->has_resource_flow_facts;

@@ -469,6 +469,10 @@ func SelfMirPackedInstructionWriteMemory(
         let part15: Option<String> = SelfMirPackedMatchFieldsWriteMemory(rows, instruction_index);
         if !IsSome(part15) { break; }
         TextBuilderAppend(output, UnwrapOption(part15));
+        if rows.kinds[instruction_index] == "destructure" {
+            TextBuilderAppend(output, ";!@D\t=");
+            TextBuilderAppend(output, MirPackedNumber(facts.cfg.local_refs.source_statement_syntax_ids[instruction_index]));
+        }
         let part16: Option<String> = SelfMirPackedDestructureFieldsWriteMemory(rows, instruction_index);
         if !IsSome(part16) { break; }
         TextBuilderAppend(output, UnwrapOption(part16));

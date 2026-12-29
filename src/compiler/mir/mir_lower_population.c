@@ -328,6 +328,8 @@ mir_add_resource_instruction(MIRRoutine *routine,
 
     memset(&inst, 0, sizeof(inst));
     inst.kind = MIR_INST_RESOURCE_OP;
+    if (op->intent_read.kind == PGY_USING_EXPLICIT_ZONE_READ)
+        inst.binding_syntax_id = op->intent_read.participant_decl_id;
     inst.name = rir_op_kind_name(op->kind);
     inst.slot_anchor = op->slot_anchor;
     inst.resource_owner_slot_anchor = resource_owner_slot_anchor;
@@ -462,6 +464,14 @@ mir_populate_instructions(MIRRoutine *routine, const DIRProgram *dir)
             resource_owner_layout =
                 mir_resource_layout_for_slot_fact(routine, rir_scope,
                     op->subject, &resource_owner_abi_type_name);
+        } else if (op->intent_read.kind == PGY_USING_EXPLICIT_ZONE_READ) {
+            const RIRFact *zone = rir_explicit_zone_for_read(rir_scope, op);
+            if (zone) resource_owner_layout = mir_resource_layout_from_fact(
+                routine, zone, &resource_owner_abi_type_name);
+            if (!zone || !resource_owner_abi_type_name) {
+                free(borrow_facts);
+                return false;
+            }
         } else if (op->kind == RIR_OP_READ
                    || op->kind == RIR_OP_WRITE
                    || op->kind == RIR_OP_RELEASE
@@ -564,6 +574,8 @@ mir_populate_instructions(MIRRoutine *routine, const DIRProgram *dir)
                 : fact->name;
             inst.arg0 = fact->name;
             inst.arg1 = rir_resource_kind_name(fact->resource_kind);
+            if (routine->kind == MIR_SCOPE_INTENT && fact->resource_kind == RIR_RESOURCE_ZONE_HANDLE)
+                inst.binding_syntax_id = fact->declaration_syntax_id;
             inst.ast = fact->ast;
             mir_instruction_capture_source_provenance(&inst, fact->ast);
             if (!mir_commit_instruction(routine, invalidation, &inst))

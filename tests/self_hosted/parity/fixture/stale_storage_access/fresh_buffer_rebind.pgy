@@ -1,0 +1,20 @@
+// prints 5|4
+// Each iteration observes the preceding buffer, then hands off the new one.
+func Main() -> Void {
+    var previous: Array<Int> = [];
+    ArrayPush(previous, 1);
+    var i: Int = 0;
+    while i < 4 {
+        var current: Array<Int> = [];
+        var j: Int = 0;
+        while j < 4 {
+            ArrayPush(current, previous[0] + 1);
+            j = j + 1;
+        }
+        if i == 1 { ArrayPush(current, 0); }
+        previous = current;
+        i = i + 1;
+    }
+    Log(previous[0]);
+    Log(ArrayLength(previous));
+}

@@ -587,5 +587,9 @@ rir_validate_semantic_hir_flow_coverage(const RIRProgram *rir,
             *error_message = pergyra_strdup("RIR semantic ResourceFlow source is missing");
         return false;
     }
+    if (!rir_intent_inputs_current(rir, hir, semantic)) {
+        if (error_message) *error_message = pergyra_strdup("RIR intent event mismatch");
+        return false;
+    }
     return rir_validate_hir_flow_coverage_impl(rir, hir, semantic, error_message);
 }

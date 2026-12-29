@@ -1,0 +1,327 @@
+// Only the checked constructor owner assigns participant roles. The program
+// root identifies the wire program. The artifact revision is checked separately.
+import "nominal_constructor_argument_policy_owner.pgy";
+import "ast_nominal_constructor_lookup_owner.pgy";
+
+// Program is arena node zero and has wire syntax ID one.
+func SemanticDomainProgramSyntaxId(ref artifact: AstTreeArtifact) -> Int {
+    if !AstTreeArtifactReady(artifact) || artifact.count <= 0 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, 0, TypedAstKindProgramTag()) { return 0; }
+    return 1;
+}
+
+struct SemanticDomainParticipant {
+    role: String;
+    owner_id: Int;
+    owner_name: String;
+    owner_kind: String;
+    field_id: Int;
+    field_name: String;
+    field_kind: String;
+    type_name: String;
+    ordinal: Int;
+    type_id: Int;
+}
+
+// This receipt describes a static zone directive, never execution, authority
+// to write a slot, an RIR transition or an obligation to detach.
+struct SemanticZoneParticipantEvent {
+    node_id: Int;
+    kind: String;
+    zone_id: Int;
+    layer_field_id: Int;
+    layer_type_id: Int;
+    first_field_id: Int;
+    second_field_id: Int;
+}
+
+struct SemanticDomainParticipants {
+    ok: Bool;
+    program_id: Int;
+    rows: Array<SemanticDomainParticipant>;
+    scope: Int;
+    node_count: Int;
+    revision: Int;
+    text: String;
+    events: Array<SemanticZoneParticipantEvent>;
+}
+
+func SemanticDomainParticipantsInvalid() -> SemanticDomainParticipants {
+    let empty: Array<SemanticDomainParticipant> = [];
+    return SemanticDomainParticipants(false, 0, empty, 0, 0, 0, "", []);
+}
+
+func SemanticDomainParticipantsFromCheckedConstructors(
+    ref facts: SemanticAstNominalConstructorFacts, ref artifact: AstTreeArtifact
+) -> SemanticDomainParticipants {
+    let program_id: Int = SemanticDomainProgramSyntaxId(artifact);
+    if program_id <= 0 || !SemanticAstNominalConstructorRowsReady(facts) {
+        return SemanticDomainParticipantsInvalid();
+    }
+    var rows: Array<SemanticDomainParticipant> = [];
+    var owner: Int = 0;
+    while owner < ArrayLength(facts.names) {
+        let kind: String = facts.nominal_kinds[owner];
+        let required: Int = SemanticDomainParticipantCount(kind);
+        if required > 0 {
+            let unique: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(
+                facts, facts.names, owner);
+            let count: Option<Int> = SemanticAstNominalConstructorArgumentCountAt(facts, owner);
+            if !IsSome(unique) || UnwrapOption(unique) != owner ||
+                facts.node_ids[owner] <= 0 || !IsSome(count) || UnwrapOption(count) != required {
+                return SemanticDomainParticipantsInvalid();
+            }
+            var argument: Int = 0;
+            while argument < required {
+                let offset: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(
+                    facts, owner, argument);
+                if !IsSome(offset) { return SemanticDomainParticipantsInvalid(); }
+                let field: Int = facts.param_starts[owner] + UnwrapOption(offset);
+                let role: String = SemanticDomainParticipantRole(kind, argument);
+                let declared: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(
+                    facts, facts.param_type_names, field);
+                let named: Option<Int> = SemanticAstNominalConstructorFieldRowForName(
+                    facts, owner, facts.field_names[field]);
+                if !IsSome(declared) || !IsSome(named) || UnwrapOption(named) != field ||
+                    facts.node_ids[UnwrapOption(declared)] <= 0 ||
+                    role == "" || facts.field_names[field] == "" ||
+                    facts.field_source_syntax_ids[field] <= 0 || facts.param_type_names[field] == "" {
+                    return SemanticDomainParticipantsInvalid();
+                }
+                ArrayPush(rows, SemanticDomainParticipant(
+                    role, facts.node_ids[owner], Concat("", facts.names[owner]), kind,
+                    facts.field_source_syntax_ids[field], Concat("", facts.field_names[field]),
+                    Concat("", facts.field_kinds[field]), Concat("", facts.param_type_names[field]),
+                    argument, facts.node_ids[UnwrapOption(declared)]
+                ));
+                argument = argument + 1;
+            }
+        }
+        owner = owner + 1;
+    }
+    let scope: Int = SemanticDomainScopeKind(artifact);
+    var events: Array<SemanticZoneParticipantEvent> = [];
+    var text: String = "";
+    if scope == 1 {
+        text = Concat("", artifact.tree_text);
+        var id: Int = 1;
+        while id < artifact.count {
+            let tag: Int = artifact.arena.kinds[id];
+            if tag == TypedAstKindDomainApplyTag() || tag == TypedAstKindDomainLinkTag() {
+                let row: Option<SemanticZoneParticipantEvent> =
+                    SemanticZoneParticipantEventAt(artifact, facts, id);
+                if !IsSome(row) { return SemanticDomainParticipantsInvalid(); }
+                ArrayPush(events, UnwrapOption(row));
+            }
+            id = id + 1;
+        }
+    }
+    return SemanticDomainParticipants(true, program_id, rows, scope,
+        artifact.count, artifact.identity_digest, text, events);
+}
+
+// DIR checks the published set against its checked constructor scope, not
+// against another enumeration of roles. The row list may be permuted.
+func SemanticDomainParticipantsMatch(
+    ref facts: SemanticAstNominalConstructorFacts, ref artifact: AstTreeArtifact,
+    ref participants: SemanticDomainParticipants
+) -> Bool {
+    let program_id: Int = SemanticDomainProgramSyntaxId(artifact);
+    if !facts.ok || !participants.ok || program_id <= 0 ||
+        !SemanticAstNominalConstructorRowsReady(facts) ||
+        !SemanticDomainScopeCurrent(artifact, facts, participants) ||
+        participants.program_id != program_id { return false; }
+    var expected: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(facts.nominal_kinds) {
+        expected = expected + SemanticDomainParticipantCount(facts.nominal_kinds[i]);
+        i = i + 1;
+    }
+    if expected != ArrayLength(participants.rows) { return false; }
+    i = 0;
+    while i < expected {
+        let index: Option<Int> = SemanticAstNominalConstructorIndexForNode(facts, participants.rows[i].owner_id);
+        if !IsSome(index) { return false; }
+        let owner: Int = UnwrapOption(index);
+        if facts.names[owner] != participants.rows[i].owner_name ||
+            facts.nominal_kinds[owner] != participants.rows[i].owner_kind {
+            return false;
+        }
+        let slot: Option<Int> = SemanticAstNominalConstructorFieldRowForName(
+            facts, owner, Concat("", participants.rows[i].field_name));
+        if !IsSome(slot) { return false; }
+        let field: Int = UnwrapOption(slot);
+        let declared: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(
+            facts, facts.param_type_names, field);
+        if !IsSome(declared) || facts.node_ids[UnwrapOption(declared)] != participants.rows[i].type_id ||
+            participants.rows[i].ordinal < 0 ||
+            SemanticDomainParticipantRole(facts.nominal_kinds[owner], participants.rows[i].ordinal) !=
+                participants.rows[i].role ||
+            (participants.scope == 1 && !SemanticDomainFieldCurrent(artifact, facts, owner, field)) {
+            return false;
+        }
+        if facts.field_source_syntax_ids[field] != participants.rows[i].field_id ||
+            facts.field_kinds[field] != participants.rows[i].field_kind ||
+            facts.param_type_names[field] != participants.rows[i].type_name ||
+            !SemanticDomainParticipantBindingMatches(participants.rows[i].owner_kind, facts.field_kinds,
+                facts.param_starts[owner], facts.param_counts[owner], field, participants.rows[i].role) {
+            return false;
+        }
+        var j: Int = 0;
+        while j < i {
+            if participants.rows[j].field_id == participants.rows[i].field_id { return false; }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+func SemanticZoneField(
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstNominalConstructorFacts,
+    owner: Int, label: String, kind: String
+) -> Int {
+    let field: Option<Int> = SemanticAstNominalConstructorFieldRowForName(facts, owner, label);
+    if !IsSome(field) { return -1; }
+    let row: Int = UnwrapOption(field);
+    if facts.field_kinds[row] != kind || !SemanticDomainFieldCurrent(artifact, facts, owner, row) {
+        return -1;
+    }
+    return row;
+}
+
+func SemanticDomainFieldCurrent(
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstNominalConstructorFacts,
+    owner: Int, field: Int
+) -> Bool {
+    let id: Int = facts.field_source_syntax_ids[field];
+    if id <= 0 || id >= artifact.count ||
+        !TypedAstArenaNodeKindIs(artifact.arena, id, TypedAstKindFieldTag()) ||
+        artifact.arena.parents[id] != facts.node_ids[owner] { return false; }
+    let name: Option<String> = TypedAstArenaAtomText(artifact.arena, id);
+    let kind: Option<String> = TypedAstArenaAuxValueText(artifact.arena, id);
+    let declared: Option<String> = TypedAstArenaTypeName(artifact.arena, id);
+    // The arena already resolved transparent aliases. Never equate a raw
+    // spelling with the checked nominal by doing a second alias search.
+    return IsSome(name) && UnwrapOption(name) == facts.field_names[field] &&
+        IsSome(kind) && UnwrapOption(kind) == facts.field_kinds[field] &&
+        IsSome(declared) && SemanticCanonicalTypeName(UnwrapOption(declared)) ==
+            facts.param_type_names[field];
+}
+
+func SemanticZoneArgumentCurrent(
+    ref facts: SemanticAstNominalConstructorFacts, layer: Int, ordinal: Int, slot: Int
+) -> Bool {
+    let position: Option<Int> = SemanticAstNominalConstructorArgumentFieldIndexAt(facts, layer, ordinal);
+    if !IsSome(position) { return false; }
+    let field: Int = facts.param_starts[layer] + UnwrapOption(position);
+    let expected: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(facts, facts.param_type_names, field);
+    let actual: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(facts, facts.param_type_names, slot);
+    return IsSome(expected) && IsSome(actual) && UnwrapOption(actual) == UnwrapOption(expected) &&
+        facts.nominal_kinds[UnwrapOption(actual)] == "subject";
+}
+
+func SemanticZoneParticipantEventAt(
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstNominalConstructorFacts, id: Int
+) -> Option<SemanticZoneParticipantEvent> {
+    let owner: Option<Int> = SemanticAstNominalConstructorIndexForNode(facts, artifact.arena.parents[id]);
+    if !IsSome(owner) { return None; }
+    let zone: Int = UnwrapOption(owner);
+    let primary: Option<String> = TypedAstArenaAtomText(artifact.arena, id);
+    let secondary: Option<String> = TypedAstArenaTypeName(artifact.arena, id);
+    if facts.nominal_kinds[zone] != "zone" || !IsSome(primary) || !IsSome(secondary) { return None; }
+    let link: Bool = artifact.arena.kinds[id] == TypedAstKindDomainLinkTag();
+    var kind: String = "apply-effect";
+    var field_kind: String = NominalFieldKindEffectSlot();
+    var layer_kind: String = "effect";
+    if link {
+        kind = "link-relation";
+        field_kind = NominalFieldKindRelationSlot();
+        layer_kind = "relation";
+    }
+    let layer: Int = SemanticZoneField(artifact, facts, zone, UnwrapOption(primary), field_kind);
+    let first: Int = SemanticZoneField(artifact, facts, zone, UnwrapOption(secondary), NominalFieldKindSubjectSlot());
+    if layer < 0 || first < 0 { return None; }
+    let target: Option<Int> = SemanticAstNominalConstructorIndexForNameAt(facts, facts.param_type_names, layer);
+    if !IsSome(target) { return None; }
+    let index: Int = UnwrapOption(target);
+    if facts.nominal_kinds[index] != layer_kind ||
+        !SemanticZoneArgumentCurrent(facts, index, 0, first) { return None; }
+    var second_id: Int = 0;
+    if link {
+        let third: Option<String> = TypedAstArenaValueText(artifact.arena, id);
+        if !IsSome(third) { return None; }
+        let second: Int = SemanticZoneField(artifact, facts, zone, UnwrapOption(third), NominalFieldKindSubjectSlot());
+        if second < 0 || !SemanticZoneArgumentCurrent(facts, index, 1, second) { return None; }
+        second_id = facts.field_source_syntax_ids[second];
+    }
+    return Some(SemanticZoneParticipantEvent(id, kind, facts.node_ids[zone],
+        facts.field_source_syntax_ids[layer], facts.node_ids[index],
+        facts.field_source_syntax_ids[first], second_id));
+}
+
+// Segment deliberately excludes generic nominal declarations. An unavailable
+// scope may use the old declaration checks but cannot issue a source witness.
+func SemanticDomainScopeKind(ref artifact: AstTreeArtifact) -> Int {
+    var active: Bool = false;
+    var node: Int = 1;
+    while node < artifact.count {
+        let kind: Int = artifact.arena.kinds[node];
+        if kind == TypedAstKindGenericParamsTag() {
+            let parent: Int = artifact.arena.parents[node];
+            if parent >= 0 && TypedAstArenaNodeKindIs(artifact.arena, parent, TypedAstKindNominalDeclTag()) {
+                return 0;
+            }
+        }
+        if kind == TypedAstKindDomainLinkTag() || kind == TypedAstKindDomainApplyTag() {
+            active = true;
+        }
+        node = node + 1;
+    }
+    if active { return 1; }
+    return 0;
+}
+
+func SemanticDomainScopeCurrent(
+    ref artifact: AstTreeArtifact, ref facts: SemanticAstNominalConstructorFacts,
+    ref packet: SemanticDomainParticipants
+) -> Bool {
+    if packet.node_count != artifact.count || packet.revision != artifact.identity_digest ||
+        facts.artifact_node_count != artifact.count ||
+        packet.scope != SemanticDomainScopeKind(artifact) { return false; }
+    if packet.scope == 0 { return ArrayLength(packet.events) == 0 && packet.text == ""; }
+    if packet.text == "" || packet.text != artifact.tree_text ||
+        ArrayLength(packet.rows) == 0 || ArrayLength(packet.events) == 0 { return false; }
+    var event: Int = 0;
+    var owner: Int = 0;
+    var id: Int = 1;
+    while id < artifact.count {
+        let kind: Int = artifact.arena.kinds[id];
+        if kind == TypedAstKindNominalDeclTag() {
+            let name: Option<String> = TypedAstArenaAtomText(artifact.arena, id);
+            let subkind: Option<Int> = TypedAstArenaNominalSubkind(artifact.arena, id);
+            if owner >= ArrayLength(facts.node_ids) || facts.node_ids[owner] != id ||
+                !IsSome(name) || !IsSome(subkind) || facts.names[owner] != UnwrapOption(name) ||
+                facts.nominal_kinds[owner] != TypedAstNominalSubkindName(UnwrapOption(subkind)) {
+                return false;
+            }
+            owner = owner + 1;
+        }
+        if kind == TypedAstKindDomainLinkTag() || kind == TypedAstKindDomainApplyTag() {
+            if event >= ArrayLength(packet.events) { return false; }
+            let checked: Option<SemanticZoneParticipantEvent> =
+                SemanticZoneParticipantEventAt(artifact, facts, id);
+            if !IsSome(checked) { return false; }
+            let row: SemanticZoneParticipantEvent = UnwrapOption(checked);
+            if row.node_id != packet.events[event].node_id || row.kind != packet.events[event].kind ||
+                row.zone_id != packet.events[event].zone_id ||
+                row.layer_field_id != packet.events[event].layer_field_id ||
+                row.layer_type_id != packet.events[event].layer_type_id ||
+                row.first_field_id != packet.events[event].first_field_id ||
+                row.second_field_id != packet.events[event].second_field_id { return false; }
+            event = event + 1;
+        }
+        id = id + 1;
+    }
+    return event == ArrayLength(packet.events) && owner == ArrayLength(facts.node_ids);
+}

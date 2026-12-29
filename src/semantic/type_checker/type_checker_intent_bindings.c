@@ -213,6 +213,38 @@ type_check_intent_resolve_binding_types(ASTNode *intent, SemanticContext *ctx)
     }
 }
 
+/* Capture at declaration, while the symbol and checked metadata are live.
+ * Do not derive the inventory from the subset mentioned by using clauses. */
+static bool
+record_participant(SemanticContext *ctx, ASTNode *intent, size_t ordinal,
+                   ASTNode *param, const Symbol *sym)
+{
+    if (!sym || !sym->is_parameter || !sym->type || sym->type == TYPE_UNKNOWN ||
+        !sym->decl_syntax_id || sym->decl_syntax_id != ast_node_stable_id(param))
+        return false;
+    ASTNode *zone = intent_find_zone_decl_for_type(sym->type, ctx);
+    ASTNode *decl = zone ? zone : semantic_host_decl_for_type(ctx, sym->type);
+    PgyIntentParticipant row = {
+        ast_node_stable_id(ctx->program_root), ast_node_stable_id(intent),
+        sym->decl_syntax_id, ast_node_stable_id(ast_intent_involves_subject_type(param)),
+        ordinal, zone ? PGY_INVOLVES_ZONE : PGY_INVOLVES_NONZONE,
+        decl ? ast_node_stable_id(decl) : 0, decl
+    };
+    if (!row.program_id || !row.intent_id || !row.type_ref_id ||
+        (decl && !row.target_decl_id) || (zone && zone->type != AST_ZONE_DECL)) return false;
+    if (ctx->intent_participant_count == ctx->intent_participant_capacity) {
+        size_t n = ctx->intent_participant_count;
+        if (n > SIZE_MAX / sizeof(row) / 2) return false;
+        size_t cap = n ? 2 * n : 8;
+        PgyIntentParticipant *next = realloc(ctx->intent_participants, cap * sizeof(row));
+        if (!next) return false;
+        ctx->intent_participants = next;
+        ctx->intent_participant_capacity = cap;
+    }
+    ctx->intent_participants[ctx->intent_participant_count++] = row;
+    return true;
+}
+
 void
 type_check_intent_declare_binding_symbols(ASTNode *intent,
                                           SemanticContext *ctx)
@@ -241,7 +273,10 @@ type_check_intent_declare_binding_symbols(ASTNode *intent,
             subject_type, involves->line, involves->column);
         symbol_mark_declaration(participant_sym, ast_node_stable_id(involves), false);
         participant_sym->is_parameter = true;
-        scope_declare(ctx->scope, participant_sym);
+        bool bound = scope_declare(ctx->scope, participant_sym);
+        if (!ctx->has_error && !ast_intent_decl_has_typed_result(intent) &&
+            (!bound || !record_participant(ctx, intent, i, involves, participant_sym)))
+            semantic_error(ctx, involves, "Cannot record checked intent participant");
     }
 
     for (size_t i = 0; i < value_count; i++) {

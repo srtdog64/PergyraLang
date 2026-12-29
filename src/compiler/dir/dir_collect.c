@@ -320,7 +320,8 @@ dir_collect_world_edges(DIRProgram *dir, size_t from_id, ASTNode *node)
 }
 
 static bool
-dir_collect_edges_for_node(DIRProgram *dir, ASTNode *program, ASTNode *node)
+dir_collect_edges_for_node(DIRProgram *dir, ASTNode *program, ASTNode *node,
+                           const HIRProgram *hir)
 {
     if (dir == NULL || program == NULL || node == NULL)
         return false;
@@ -388,9 +389,20 @@ dir_collect_edges_for_node(DIRProgram *dir, ASTNode *program, ASTNode *node)
                     return false;
                 break;
             case AST_INTENT_DECL:
-                from = dir_find_node_by_name_kind(
-                    dir, ast_intent_decl_name(node), DIR_NODE_INTENT);
-                if (from >= 0 && !dir_collect_intent_info(dir, (size_t)from, node))
+                if (hir && hir->intent_using_snapshot && !ast_intent_decl_has_typed_result(node)) {
+                    from = -1;
+                    for (size_t i = 0; i < dir->node_count; ++i) {
+                        if (dir->nodes[i].kind != DIR_NODE_INTENT || dir->nodes[i].ast != node) continue;
+                        if (from >= 0 || dir->nodes[i].source_syntax_id != ast_node_stable_id(node))
+                            return false;
+                        from = (ssize_t)i;
+                    }
+                    if (from < 0) return false;
+                } else {
+                    from = dir_find_node_by_name_kind(
+                        dir, ast_intent_decl_name(node), DIR_NODE_INTENT);
+                }
+                if (from >= 0 && !dir_collect_intent_info(dir, (size_t)from, node, hir))
                     return false;
                 break;
             default:
@@ -404,7 +416,7 @@ dir_collect_edges_and_intents(DIRProgram *dir, ASTNode *program)
 {
     for (size_t i = 0; i < ast_program_statement_count(program); i++) {
         if (!dir_collect_edges_for_node(
-                dir, program, ast_program_statement(program, i)))
+                dir, program, ast_program_statement(program, i), NULL))
             return false;
     }
     return true;
@@ -417,8 +429,10 @@ dir_collect_edges_and_intents_from_hir(DIRProgram *dir,
 {
     if (dir == NULL || program == NULL || hir == NULL)
         return false;
+    if (hir->intent_using_snapshot && !pgy_using_current(hir->intent_using_snapshot, program))
+        return false;
     for (size_t i = 0; i < hir->decl_count; i++) {
-        if (!dir_collect_edges_for_node(dir, program, hir->decls[i].ast))
+        if (!dir_collect_edges_for_node(dir, program, hir->decls[i].ast, hir))
             return false;
     }
     return true;

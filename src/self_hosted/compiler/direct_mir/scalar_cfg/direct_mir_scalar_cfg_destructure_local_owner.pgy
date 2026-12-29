@@ -26,34 +26,19 @@ struct DirectMirScalarCfgDestructureRow {
     let temporary: String;
     let bindings: Array<String>;
     let element_type: String;
-    let owner_syntax_id: Int;
+    let identities: Array<String>;
+    let temporary_id: String;
 }
 
-func DirectMirScalarCfgUniqueSourceLocalRow(ref index: MirRoutineFactIndex, name: String) -> Int {
-    if ArrayLength(index.source_local_binding_syntax_ids) != ArrayLength(index.source_local_names) ||
-        ArrayLength(index.source_local_types) != ArrayLength(index.source_local_names) { return -1; }
-    var found: Int = -1;
-    var row: Int = 0;
-    while row < ArrayLength(index.source_local_names) {
-        if index.source_local_names[row] == name {
-            if found >= 0 { return -1; }
-            found = row;
-        }
-        row = row + 1;
-    }
-    return found;
-}
-
-// The bindings share their destructure's syntax node, which owns their
-// LocalRefs (binding i is `destructure:<node>:i`; the temporary takes the
-// binding count as its index).
+// The shared routine index has already resolved the checked positional
+// LocalRef. Retain spelling ambiguity refusal for use-less reads.
 func DirectMirScalarCfgDestructureRowAt(
     ref routines: MirProgramRoutineIndex, ref index: MirRoutineFactIndex, global_row: Int
 ) -> DirectMirScalarCfgDestructureRow {
     let none: Array<String> = [];
     let invalid: DirectMirScalarCfgDestructureRow =
-        DirectMirScalarCfgDestructureRow(false, "", none, "", -1);
-    if global_row < 0 || global_row >= ArrayLength(routines.instruction_starts) ||
+        DirectMirScalarCfgDestructureRow(false, "", none, "", none, "");
+    if !index.valid || global_row < 0 || global_row >= ArrayLength(routines.instruction_starts) ||
         routines.instruction_kinds[global_row] != "destructure" { return invalid; }
     let start: Int = routines.instruction_starts[global_row];
     let end: Int = routines.instruction_ends[global_row];
@@ -71,20 +56,27 @@ func DirectMirScalarCfgDestructureRowAt(
     if count <= 0 || element_type == "" || !IsSome(needs) ||
         UnwrapOption(needs) != (temporary != "") { return invalid; }
     var bindings: Array<String> = [];
-    var owner: Int = -1;
+    var identities: Array<String> = [];
+    var temporary_id: String = "";
     var binding: Int = 0;
     while binding < count {
-        let name: String = JsonArrayStringAt(
-            routines.source_json, routines.source_json_extent, bounds[0], bounds[1], binding);
-        let source: Int = DirectMirScalarCfgUniqueSourceLocalRow(index, name);
-        if name == "" || source < 0 ||
-            (owner >= 0 && index.source_local_binding_syntax_ids[source] != owner) { return invalid; }
-        owner = index.source_local_binding_syntax_ids[source];
-        ArrayPushOwnedString(bindings, name);
+        let slot: Int = MirDestructureSlot(index.destructure_plan, global_row, binding);
+        if slot < 0 { return invalid; }
+        let source: Int = index.destructure_plan.sources[slot];
+        if source < 0 || source >= index.declared_source_local_count { return invalid; }
+        let name: String = index.source_local_names[source];
+        if name == "" || index.source_local_types[source] != element_type { return invalid; }
+        var other: Int = 0;
+        while other < ArrayLength(index.source_local_names) {
+            if other != source && index.source_local_names[other] == name { return invalid; }
+            other = other + 1;
+        }
+        if binding == 0 { temporary_id = Concat("", index.destructure_plan.temporary_ids[slot]); }
+        ArrayPushOwnedString(bindings, Concat("", name));
+        ArrayPushOwnedString(identities, Concat("", index.destructure_plan.identities[slot]));
         binding = binding + 1;
     }
-    if owner <= 0 { return invalid; }
-    return DirectMirScalarCfgDestructureRow(true, temporary, bindings, element_type, owner);
+    return DirectMirScalarCfgDestructureRow(true, temporary, bindings, element_type, identities, temporary_id);
 }
 
 // The rows the route emits: scalar or String elements read in place, or
@@ -178,13 +170,12 @@ func DirectMirScalarCfgAppendDestructureLocals(
     var occurrence: Int = 0;
     while occurrence <= count {
         var name: String = row.temporary;
-        var binding_index: Int = count;
+        var identity: String = row.temporary_id;
         if occurrence > 0 {
             name = row.bindings[occurrence - 1];
-            binding_index = occurrence - 1;
+            identity = row.identities[occurrence - 1];
         }
         if name != "" {
-            let identity: String = SelfMirLocalRef("destructure", row.owner_syntax_id, binding_index);
             var prior: Int = 0;
             while prior < ArrayLength(local_names) {
                 if local_names[prior] == name || local_ref_value_ids[prior] == identity { return false; }
@@ -194,7 +185,7 @@ func DirectMirScalarCfgAppendDestructureLocals(
             ArrayPush(value_local_rows, ArrayLength(local_names));
             ArrayPushOwnedString(local_names, Concat("", name));
             ArrayPush(local_ref_kinds, DirectMirScalarCfgLocalRefValue());
-            ArrayPushOwnedString(local_ref_value_ids, identity);
+            ArrayPushOwnedString(local_ref_value_ids, Concat("", identity));
             ArrayPush(local_ref_syntax_ids, -1);
             ArrayPushOwnedString(value_names, DirectMirScalarCfgDestructureValueName(name));
             ArrayPush(value_definition_blocks, block);
@@ -208,36 +199,15 @@ func DirectMirScalarCfgDestructureLocal(kind: Int, identity: String) -> Bool {
     return kind == DirectMirScalarCfgLocalRefValue() && StartsWith(identity, "destructure:");
 }
 
-// A destructure local with no source local of its spelling is the
-// temporary; a binding is its own source local.
-func DirectMirScalarCfgDestructureTemporaryLocal(
-    ref index: MirRoutineFactIndex, kind: Int, identity: String, name: String
-) -> Bool {
-    return DirectMirScalarCfgDestructureLocal(kind, identity) &&
-        DirectMirScalarCfgUniqueSourceLocalRow(index, name) < 0;
-}
-
-// A binding's type is its source local's; the temporary holds an Array of
-// its first binding's type. "" when the facts cannot decide.
+// The plan identifies the temporary separately from its binding slots.
 func DirectMirScalarCfgDestructureLocalType(
-    ref index: MirRoutineFactIndex, ref local_names: Array<String>,
-    ref local_ref_value_ids: Array<String>, local_row: Int
+    ref index: MirRoutineFactIndex, identity: String
 ) -> String {
-    let source: Int = DirectMirScalarCfgUniqueSourceLocalRow(index, local_names[local_row]);
+    let source: Int = MirDestructureSourceForIdentity(index.destructure_plan, identity);
     if source >= 0 { return Concat("", index.source_local_types[source]); }
-    let parts: Array<String> = Split(local_ref_value_ids[local_row], ":");
-    if ArrayLength(parts) != 3 { return ""; }
-    let first: String = SelfMirLocalRef("destructure", ToInt(parts[1]), 0);
-    var row: Int = 0;
-    while row < ArrayLength(local_ref_value_ids) {
-        if local_ref_value_ids[row] == first {
-            let binding: Int = DirectMirScalarCfgUniqueSourceLocalRow(index, local_names[row]);
-            if binding < 0 { return ""; }
-            return Concat("Array<", Concat(index.source_local_types[binding], ">"));
-        }
-        row = row + 1;
-    }
-    return "";
+    let first: Int = MirDestructureTemporarySource(index.destructure_plan, identity);
+    if first < 0 { return ""; }
+    return Concat("Array<", Concat(index.source_local_types[first], ">"));
 }
 
 // The destructure local a use-less read names: its spelling must belong to

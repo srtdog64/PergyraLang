@@ -29,9 +29,21 @@ func DirectMirScalarCfgLocalInventoryReadyWithReferencedEnum(
     while row < ArrayLength(local_names) {
         // A collection iteration cursor and a destructure temporary have no
         // source local.
-        if local_ref_kinds[row] == DirectMirScalarCfgLocalRefIterationCursor() ||
-            DirectMirScalarCfgDestructureTemporaryLocal(index, local_ref_kinds[row],
-                local_ref_value_ids[row], local_names[row]) { row = row + 1; continue; }
+        if local_ref_kinds[row] == DirectMirScalarCfgLocalRefIterationCursor() { row = row + 1; continue; }
+        if DirectMirScalarCfgDestructureLocal(local_ref_kinds[row], local_ref_value_ids[row]) {
+            let identity: String = local_ref_value_ids[row];
+            if MirDestructureTemporarySource(index.destructure_plan, identity) >= 0 { row = row + 1; continue; }
+            let exact: Int = MirDestructureSourceForIdentity(index.destructure_plan, identity);
+            if exact < 0 || exact >= ArrayLength(consumed) || consumed[exact] ||
+                index.source_local_names[exact] != local_names[row] ||
+                !DirectMirScalarCfgSourceLocalTypeMatchesAdmitted(
+                    index.source_local_types[exact], local_types[row], referenced_enum) ||
+                DirectMirScalarCfgValueTypeProject(local_types[row], logical_record, referenced_enum) !=
+                    local_types[row] { return false; }
+            ArraySet(consumed, exact, true);
+            row = row + 1;
+            continue;
+        }
         var found: Int = -1; var source: Int = 0;
         while source < ArrayLength(index.source_local_names) {
             if !consumed[source] && index.source_local_names[source] ==
