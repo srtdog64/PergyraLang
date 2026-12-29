@@ -1,6 +1,10 @@
 # Claude lane
 
-- **Since 2026-11-19: also the GPT root lane's work.** By the user's
+- **Since 2026-12-29: inactive.** By the user's
+  [decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md) GPT
+  implements the rest, from this
+  [handoff](../../agent_work_directives/native_and_selfhost_handoff_claude_to_gpt_2026-12-29.md).
+- **2026-11-19 to 2026-12-29: also the GPT root lane's work.** By the user's
   [decision](../decisions/2026-11-19_claude_takes_over_gpt_root_lane.md)
   Claude continues the self-compile memory and MIR lifetime plan and edits
   main's `state/` files. Edits land in `D:\PergyraLang` on `main`; WSL

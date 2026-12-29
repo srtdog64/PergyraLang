@@ -1,6 +1,8 @@
 # Current blocker
 
-Main integration owner is the Claude lane. Checked 2026-12-28 KST.
+Main integration owner is GPT ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)).
+Checked 2026-12-29 KST. Open candidates and their order:
+[handoff](../../agent_work_directives/native_and_selfhost_handoff_claude_to_gpt_2026-12-29.md).
 [Published jobs](main.md) · [Local measurements](measurements.md) ·
 [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md)
 

@@ -25,13 +25,13 @@ The installed driver compiles its own source in one request, under the same limi
 
 ## Default-route parity
 
-2,746-program sweep on `acf012fd0` ([run](../evidence/2026-12-27_growth_after_record.md#integration)). The rows on `41de78aa5` were C 1,672 / 353 / 3 / 63 and LLVM 1,622 / 403 / 3 / 48 ([run](../evidence/2026-12-26_parallel_join_and_caller_storage.md#integration)). The rows on `dd8683aeb` were C 1,655 / 370 / 3 / 87 and LLVM 1,602 / 425 / 1 / 66 ([run](../evidence/2026-12-24_channels_and_parallel.md#integration)). The rows on `57598a885` were C 1,615 / 410 / 3 / 83 and LLVM 1,562 / 465 / 1 / 62 ([run](../evidence/2026-12-24_static_text_and_loans.md#integration)). The rows on `2d296c23c` were C 1,607 / 418 / 3 / 81 and LLVM 1,556 / 471 / 1 / 62 ([run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration)).
+2,746-program sweep on `f8981f20c` ([run](../evidence/2026-12-29_ci_memory_limit.md)). The rows on `41de78aa5` and `acf012fd0` were C 1,672 / 353 / 3 / 63 and LLVM 1,622 / 403 / 3 / 48 ([run](../evidence/2026-12-26_parallel_join_and_caller_storage.md#integration)). The rows on `dd8683aeb` were C 1,655 / 370 / 3 / 87 and LLVM 1,602 / 425 / 1 / 66 ([run](../evidence/2026-12-24_channels_and_parallel.md#integration)). The rows on `57598a885` were C 1,615 / 410 / 3 / 83 and LLVM 1,562 / 465 / 1 / 62 ([run](../evidence/2026-12-24_static_text_and_loans.md#integration)). The rows on `2d296c23c` were C 1,607 / 418 / 3 / 81 and LLVM 1,556 / 471 / 1 / 62 ([run](../evidence/2026-12-24_tagged_fields_and_array_bounds.md#integration)).
 Columns cover the 2,028 programs the 2026-11-24 native rows admit.
 
 | Target | Runtime equal | Refused by self-host | Other output | Admitted though native refuses |
 |---|---:|---:|---:|---:|
-| Default C | 1,672 | 353 | 3 | 63 |
-| Default LLVM | 1,622 | 403 | 3 | 48 |
+| Default C | 1,693 | 332 | 3 | 58 |
+| Default LLVM | 1,652 | 373 | 3 | 47 |
 
 The other output of `panic_stencil_alias.pgy` is a copy the self-host lands. In the last column, `array_destructure.pgy` (LLVM) and `string_utils.pgy` are stale native rows, and two LLVM `_invalid` programs take a copy the self-host lands. `direct_mir_*` sources, general emitter owners included: 782 files, 73,083 lines at `47007573c` (755, 70,422 at `dd8683aeb`; 745, 69,536 at `57598a885`; 808, 73,956 at `1c7d88cfc`).
 
