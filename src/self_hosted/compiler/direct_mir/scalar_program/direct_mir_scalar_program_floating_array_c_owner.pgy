@@ -3,7 +3,8 @@ import "../direct_mir_floating_array_owner.pgy";
 // Each argument is evaluated once, even when it reads another array.
 func DirectMirFloatingArrayCValues(name: String, ref args: Array<String>, node: Int) -> String {
     let e: String = DirectMirFloatingArrayElement(name);
-    if e == "" || ArrayLength(args) == 0 { Die("floating array literal has no typed elements"); }
+    if e == "" { Die("floating array literal has no element type"); }
+    if ArrayLength(args) == 0 { return "((PgyArray_" + e + "){0})"; }
     let slot: String = "pgy_real_values_" + ToString(node);
     var code: String = "({ PgyArray_" + e + " " + slot + " = {0}; ";
     var i: Int = 0;

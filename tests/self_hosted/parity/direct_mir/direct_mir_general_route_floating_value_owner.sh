@@ -31,8 +31,8 @@
 # general C, after the output before it; default C's round trip drops the
 # buffered output at the panic, so it is not a leg here.
 # The refused neighbour runs on native LLVM and stays refused by the
-# default LLVM route with a CODEGEN ERROR naming what it does not emit: an
-# Array<Float>, which has no ABI layout row.
+# default LLVM route with a CODEGEN ERROR naming what it cannot prove: which
+# of two names of one Array<Float> buffer releases it.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -311,6 +311,17 @@ func Main() -> Void {
 }
 PGY
 
+cat >"$WORK_DIR/float_array_two_holders.pgy" <<'PGY'
+func Main() -> Void {
+    var xs: Array<Float> = [1.5, 2.25];
+    let kept: Array<Float> = xs;
+    xs = [];
+    ArrayPush(xs, 0.5);
+    Log(kept[1]);
+    Log(ArrayLength(xs));
+}
+PGY
+
 cat >"$WORK_DIR/float_record.pgy" <<'PGY'
 struct Sample {
     weight: Float;
@@ -517,6 +528,7 @@ expect_run float_record $'3.000000\n1\n3.25\n2.250000'
 expect_run double_record $'150.000000\n-0.500000' native-c default-c default-llvm direct-c
 expect_run long_literal $'5\n14\n-3'
 expect_run float_option '1.500000'
+expect_run float_array $'2.250000\n3'
 
 # The original corpus refusal and observable f32 -> f64 probe are both
 # required. Each expect_run executes both native oracles first.
@@ -530,6 +542,6 @@ bash "$ROOT_DIR/tests/self_hosted/parity/direct_mir/direct_mir_float_widening_co
 
 expect_panic float_cast_range '1' 'float-to-int conversion out of range' native-c native-llvm default-llvm direct-c
 
-expect_named_refusal float_array $'2.250000\n3' 'type=Array<Float>'
+expect_named_refusal float_array_two_holders $'2.250000\n1' 'floating array has no exclusive local retirement'
 
-echo "[$LABEL] 17 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 1 neighbour refused by name: PASS"
+echo "[$LABEL] 18 programs equal on their legs and leak-free under ASan on general C and LLVM; out-of-range Float as Int panics on 4 legs; 1 neighbour refused by name: PASS"

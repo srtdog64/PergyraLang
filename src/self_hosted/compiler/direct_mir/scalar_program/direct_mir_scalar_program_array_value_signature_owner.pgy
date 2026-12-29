@@ -1,5 +1,6 @@
 // Exact ArrayDrop/ArrayLength value signature projection. Canonical callable
 // identity is already admitted; this type view grants no storage/lifetime proof.
+import "../direct_mir_floating_array_owner.pgy";
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
 import "../../../semantic/array_type_shape_owner.pgy";
@@ -29,7 +30,7 @@ func DirectMirScalarProgramArrayValueSignatureForCall(
             actual_type != CompilerAbiLayoutArrayIntTypeName() &&
             actual_type != CompilerAbiLayoutArrayLongTypeName() &&
             actual_type != CompilerAbiLayoutArrayBoolTypeName() &&
-            !builtin_slice && !record_array { return invalid; }
+            !DirectMirFloatingArray(actual_type) && !builtin_slice && !record_array { return invalid; }
         result_type = CompilerAbiLayoutIntTypeName();
     } else { return invalid; }
     let parameters: Array<String> = [actual_type];

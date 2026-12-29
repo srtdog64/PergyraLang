@@ -52,6 +52,11 @@ func DirectMirScalarProgramLlvmSliceExpressionAt(
         left_type != CompilerAbiLayoutSliceStringTypeName() {
         return DirectMirScalarProgramLlvmStringExpressionMissing();
     }
+    if kind == DirectMirScalarProgramExprArrayClone() && DirectMirFloatingArray(left_type) {
+        return DirectMirScalarProgramLlvmStringExpression(
+            true, left != "" && right == "" && result_type == left_type && ArrayLength(arguments) == 0,
+            DirectMirFloatingArrayLlvmClone(left_type, result, left), result);
+    }
     var slice_type: String = result_type;
     if kind == DirectMirScalarProgramExprSliceCopy() ||
         kind == DirectMirScalarProgramExprArrayClone() ||

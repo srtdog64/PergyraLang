@@ -1,4 +1,5 @@
 // C syntax for registry-owned String/Array<String> builtin expressions.
+import "../direct_mir_floating_array_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
 import "../../../codegen/runtime_abi/collection_runtime_owner.pgy";
@@ -42,7 +43,7 @@ func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: Str
     if kind == DirectMirScalarProgramExprStringJoin() { return Some(Concat(runtime.string_join.symbol,
         Concat("(", Concat(left, Concat(", ", Concat(right, ")")))))); }
     if kind == DirectMirScalarProgramExprArrayStringLength() {
-        if left_type == CompilerAbiLayoutArrayIntTypeName() || left_type == CompilerAbiLayoutArrayBoolTypeName() {
+        if left_type == CompilerAbiLayoutArrayIntTypeName() || left_type == CompilerAbiLayoutArrayBoolTypeName() || DirectMirFloatingArray(left_type) {
             return Some(Concat("((long long)(", Concat(left, ").length)")));
         }
         if left_type == CompilerAbiLayoutArrayLongTypeName() || DirectMirScalarProgramCLogicalRecordArrayTypeName(logical_record, left_type) != "" {
@@ -50,8 +51,7 @@ func DirectMirScalarProgramCStringCollectionExpression(kind: Int, left_type: Str
         }
         return Some(Concat(runtime.array_string_length.symbol, Concat("(", Concat(left, ")"))));
     }
-    if kind == DirectMirScalarProgramExprToIntString() { return Some(Concat(
-        runtime.string_to_int.symbol, Concat("(", Concat(left, ")")))); }
+    if kind == DirectMirScalarProgramExprToIntString() { return Some(Concat(runtime.string_to_int.symbol, Concat("(", Concat(left, ")")))); }
     if kind == DirectMirScalarProgramExprArrayStringIndex() { return Some(Concat(
         runtime.array_string_get.symbol, Concat("(", Concat(left, Concat(", ", Concat(right, ")")))))); }
     return None;

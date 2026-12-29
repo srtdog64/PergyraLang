@@ -36,6 +36,9 @@ func DirectMirScalarProgramLlvmBuiltinExpressionAt(
             owns_array_string_elements, array_string_abi,
             array_string_projection);
     if literal.matched { return literal; }
+    if kind == DirectMirFloatingArrayLiteral() && left == "" && ArrayLength(arguments) == 0 {
+        return DirectMirScalarProgramLlvmStringExpression(true, true, "", "zeroinitializer");
+    }
     if kind == DirectMirFloatingArrayLiteral() {
         return DirectMirScalarProgramLlvmStringExpression(true, true,
             DirectMirFloatingArrayLlvmValues(result_type, result, left, right, arguments), result);

@@ -58,9 +58,10 @@ func DirectMirScalarProgramArrayMutationTargetFromTypedPath(
     var primitive: Int = -1;
     var element_type: String = "";
     if DirectMirFloatingArray(path.final_type) {
-        if pop || local_row < 0 || path.member_count != 0 { return invalid; }
+        if local_row < 0 || path.member_count != 0 { return invalid; }
         primitive = DirectMirFloatingArrayPush();
         if set { primitive = DirectMirFloatingArraySet(); }
+        if pop { primitive = DirectMirScalarCfgOpScalarArrayPop(); }
         element_type = DirectMirFloatingArrayElement(path.final_type);
     } else if path.final_type == CompilerAbiLayoutArrayIntTypeName() {
         primitive = DirectMirScalarCfgOpArrayIntPush();

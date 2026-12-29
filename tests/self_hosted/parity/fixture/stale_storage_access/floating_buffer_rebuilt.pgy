@@ -1,0 +1,31 @@
+// prints 4|2|3|0|2|1|40
+func Main() -> Void {
+    let half: Double = 0.5;
+    let last: Double = 2.5;
+    var data: Array<Double> = [];
+    ArrayPush(data, half);
+    ArrayPush(data, half + half);
+    var kept: Array<Double> = Clone(data);
+    var i: Int = 0;
+    while i < 3 {
+        data = [];
+        ArrayPush(data, kept[1]);
+        data = [kept[0], kept[1], data[0]];
+        ArrayPush(data, last);
+        i = i + 1;
+    }
+    ArraySet(kept, 0, data[3]);
+    Log(ArrayLength(data));
+    Log(ArrayLength(kept));
+    ArrayPop(data);
+    Log(ArrayLength(data));
+    data = [];
+    Log(ArrayLength(data));
+    if kept[0] == last { Log(2); } else { Log(-1); }
+    var narrow: Array<Float> = [];
+    while ArrayLength(narrow) < 40 { ArrayPush(narrow, 0.25); }
+    let copy: Array<Float> = Clone(narrow);
+    ArrayPop(narrow);
+    if ArrayLength(narrow) == 39 && copy[39] == 0.25 { Log(1); } else { Log(-1); }
+    Log(ArrayLength(copy));
+}

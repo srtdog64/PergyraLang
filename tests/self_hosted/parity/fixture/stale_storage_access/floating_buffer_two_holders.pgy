@@ -1,0 +1,9 @@
+// refused floating array has no exclusive local retirement
+func Main() -> Void {
+    var data: Array<Float> = [0.5];
+    let kept: Array<Float> = data;
+    data = [];
+    ArrayPush(data, 1.5);
+    Log(ToString(kept[0]));
+    Log(ToString(data[0]));
+}

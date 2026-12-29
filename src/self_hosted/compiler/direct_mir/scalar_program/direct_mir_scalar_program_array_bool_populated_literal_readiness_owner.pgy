@@ -32,9 +32,11 @@ func DirectMirScalarProgramArrayBoolPopulatedLiteralNodeReady(
     let operands: Array<Int> =
         DirectMirScalarProgramArrayBoolPopulatedLiteralOperandRows(
             facts, node);
-    if ArrayLength(operands) < 1 { return false; }
     let nary: Bool = DirectMirScalarProgramNaryOperandEntry(
         facts.nary_operands, node) >= 0;
+    if ArrayLength(operands) < 1 {
+        return !nary && facts.node_kinds[node] == DirectMirFloatingArrayLiteral();
+    }
     if nary && (ArrayLength(operands) < 3 ||
             facts.node_lefts[node] != -1 ||
             facts.node_rights[node] != -1) { return false; }

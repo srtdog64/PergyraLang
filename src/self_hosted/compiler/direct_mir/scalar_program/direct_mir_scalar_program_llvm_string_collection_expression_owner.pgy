@@ -1,4 +1,5 @@
 // LLVM expression projection for String/Array<String> runtime receipts.
+import "../direct_mir_floating_array_owner.pgy";
 import "direct_mir_scalar_program_llvm_string_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_runtime_abi_projection_owner.pgy";
 import "direct_mir_scalar_program_logical_record_array_target_owner.pgy";
@@ -53,6 +54,8 @@ func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
             llvm_type = "%pgy.array.bool";
         } else if left_type == CompilerAbiLayoutArrayLongTypeName() {
             llvm_type = "%pgy.array.long";
+        } else if DirectMirFloatingArray(left_type) {
+            llvm_type = "%pgy.array." + DirectMirFloatingArrayElement(left_type);
         }
         if left_type == CompilerAbiLayoutArrayStringTypeName() {
             call = Concat("call i64 @", Concat(
@@ -60,7 +63,8 @@ func DirectMirScalarProgramLlvmStringCollectionExpressionAt(
                 Concat("(%pgy.array.string ", Concat(left, ")"))));
         } else if left_type == CompilerAbiLayoutArrayIntTypeName() ||
                 left_type == CompilerAbiLayoutArrayLongTypeName() ||
-                left_type == CompilerAbiLayoutArrayBoolTypeName() {
+                left_type == CompilerAbiLayoutArrayBoolTypeName() ||
+                DirectMirFloatingArray(left_type) {
             call = Concat("extractvalue ", Concat(llvm_type, Concat(" ",
                 Concat(left, ", 1"))));
         } else {

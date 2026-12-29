@@ -24,7 +24,21 @@ func DirectMirFloatingArrayLlvmRuntime(ref locals: Array<String>, name: String,
         "  %val = call " + t + " @pgy_array_get_" + e + "(ptr %slot, i64 %i)\n  ret " + t + " %val\n}\n" +
         "define internal " + a + " @pgy.local.append." + e + "(" + a + " %a, " + t + " %v) {\n" + slot +
         "  call void @pgy_array_push_" + e + "(ptr %slot, " + t + " %v)\n" +
-        "  %out = load " + a + ", ptr %slot, align 8\n  ret " + a + " %out\n}\n";
+        "  %out = load " + a + ", ptr %slot, align 8\n  ret " + a + " %out\n}\n" +
+        "define internal " + a + " @pgy.local.clone." + e + "(" + a + " %a) {\nentry:\n" + slot +
+        "  %count = extractvalue " + a + " %a, " + ToString(storage.length_index) + "\n  br label %head\nhead:\n" +
+        "  %i = phi i64 [ 0, %entry ], [ %next, %body ]\n" +
+        "  %copy = phi " + a + " [ zeroinitializer, %entry ], [ %grown, %body ]\n" +
+        "  %more = icmp ult i64 %i, %count\n  br i1 %more, label %body, label %done\nbody:\n" +
+        "  %val = call " + t + " @pgy_array_get_" + e + "(ptr %slot, i64 %i)\n" +
+        "  %grown = call " + a + " @pgy.local.append." + e + "(" + a + " %copy, " + t + " %val)\n" +
+        "  %next = add i64 %i, 1\n  br label %head\ndone:\n  ret " + a + " %copy\n}\n";
+}
+
+func DirectMirFloatingArrayLlvmClone(name: String, result: String, source: String) -> String {
+    let e: String = DirectMirFloatingArrayElement(name);
+    let a: String = "%pgy.array." + e;
+    return "  " + result + " = call " + a + " @pgy.local.clone." + e + "(" + a + " " + source + ")\n";
 }
 
 func DirectMirFloatingArrayLlvmValues(name: String, result: String, left: String,

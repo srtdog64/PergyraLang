@@ -72,7 +72,8 @@ func DirectMirScalarProgramSliceExpressionNodeReady(
              facts.node_types[node] ==
                 CompilerAbiLayoutArrayBoolTypeName() ||
              facts.node_types[node] ==
-                CompilerAbiLayoutArrayStringTypeName())
+                CompilerAbiLayoutArrayStringTypeName() ||
+             DirectMirFloatingArray(facts.node_types[node]))
         );
     }
     return Some(

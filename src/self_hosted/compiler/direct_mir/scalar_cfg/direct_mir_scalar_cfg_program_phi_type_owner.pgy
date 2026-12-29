@@ -1,5 +1,6 @@
 // Common type admission for program CFG phi values.
 
+import "../direct_mir_floating_array_owner.pgy";
 import "direct_mir_scalar_cfg_op_code_owner.pgy";
 import "../../abi_layout_row_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_value_result_policy_owner.pgy";
@@ -24,6 +25,7 @@ func DirectMirScalarCfgProgramPhiValueTypeReady(
         type_name == CompilerAbiLayoutArrayIntTypeName() ||
         type_name == CompilerAbiLayoutArrayBoolTypeName() ||
         type_name == CompilerAbiLayoutArrayStringTypeName() ||
+        DirectMirFloatingArray(type_name) ||
         DirectMirScalarProgramElementCollectionTypeReady(type_name) ||
         DirectMirScalarProgramHashMapTypeReady(type_name) ||
         DirectMirScalarProgramPayloadFreeEnumTypeReady(payload_free_enum, type_name) ||

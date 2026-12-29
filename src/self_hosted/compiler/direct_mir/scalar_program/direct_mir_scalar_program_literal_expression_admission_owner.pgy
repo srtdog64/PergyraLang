@@ -26,6 +26,11 @@ func DirectMirScalarProgramEmptyArrayLiteralKind(
             true, DirectMirScalarProgramExprArrayBoolEmptyLiteral(),
             expected_type, "");
     }
+    // An empty floating literal is the populated kind without operands.
+    if DirectMirFloatingArray(expected_type) {
+        return DirectMirScalarProgramExpressionKindFact(
+            true, DirectMirFloatingArrayLiteral(), expected_type, "");
+    }
     if DirectMirScalarProgramLogicalRecordArrayTypeReady(
             logical_record, expected_type) {
         return DirectMirScalarProgramExpressionKindFact(

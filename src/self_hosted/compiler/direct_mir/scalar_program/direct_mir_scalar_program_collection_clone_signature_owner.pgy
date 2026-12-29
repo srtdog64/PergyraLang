@@ -3,6 +3,7 @@
 import "direct_mir_scalar_program_builtin_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
+import "../direct_mir_floating_array_owner.pgy";
 
 func DirectMirScalarProgramCollectionCloneSignature(
     ref fact: DirectMirScalarProgramBuiltinSignatureFact,
@@ -19,7 +20,8 @@ func DirectMirScalarProgramCollectionCloneSignature(
         expression_kind = DirectMirScalarProgramExprStringClone();
     } else if actual_types[0] != CompilerAbiLayoutArrayIntTypeName() &&
             actual_types[0] != CompilerAbiLayoutArrayBoolTypeName() &&
-            actual_types[0] != CompilerAbiLayoutArrayStringTypeName() {
+            actual_types[0] != CompilerAbiLayoutArrayStringTypeName() &&
+            !DirectMirFloatingArray(actual_types[0]) {
         if !DirectMirScalarProgramHashMapCloneTypeReady(actual_types[0]) {
             return DirectMirScalarProgramBuiltinSignatureFactInvalid();
         }

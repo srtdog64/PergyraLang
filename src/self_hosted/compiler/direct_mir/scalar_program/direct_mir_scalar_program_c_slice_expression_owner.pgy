@@ -90,6 +90,13 @@ func DirectMirScalarProgramCSliceExpression(
         left_type != CompilerAbiLayoutSliceStringTypeName() { return None; }
     var slice_type: String = result_type;
     if kind != DirectMirScalarProgramExprArraySlice() { slice_type = left_type; }
+    if kind == DirectMirScalarProgramExprArrayClone() && DirectMirFloatingArray(left_type) {
+        if left == "" || right != "" || ArrayLength(arguments) != 0 || result_type != left_type || retire_clone_literal {
+            Die("floating array Clone operands are invalid");
+        }
+        let e: String = DirectMirFloatingArrayElement(left_type);
+        return Some("({ PgyArray_${e} _pgy_clone_source = ${left}; pgy_array_clone_${e}(&_pgy_clone_source); })");
+    }
     if kind == DirectMirScalarProgramExprArrayClone() {
         let element: Option<String> = SemanticArrayElementType(left_type);
         let c_type: String = CompilerAbiLayoutRowCValueTypeFor(left_type);
@@ -183,7 +190,7 @@ func DirectMirScalarProgramCSlicePreamble(
                 bool_clone_reached = true;
             } else if clone_type == CompilerAbiLayoutArrayStringTypeName() {
                 string_clone_reached = true;
-            } else {
+            } else if !DirectMirFloatingArray(clone_type) {
                 Die("direct MIR C Array Clone preamble type is invalid");
             }
         }

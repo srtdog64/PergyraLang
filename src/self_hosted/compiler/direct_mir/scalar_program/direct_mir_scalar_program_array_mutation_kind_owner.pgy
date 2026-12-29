@@ -74,7 +74,8 @@ func DirectMirScalarProgramArrayMutationTargetTypeReady(
             type_name == CompilerAbiLayoutSliceIntTypeName()) ||
         (kind == DirectMirScalarCfgOpScalarArrayPop() &&
             (type_name == CompilerAbiLayoutArrayIntTypeName() ||
-             type_name == CompilerAbiLayoutArrayBoolTypeName())) ||
+             type_name == CompilerAbiLayoutArrayBoolTypeName() ||
+             DirectMirFloatingArray(type_name))) ||
         ((kind == DirectMirScalarCfgOpArrayIntPush() ||
              kind == DirectMirScalarCfgOpLocalArrayIntSet()) &&
             type_name == CompilerAbiLayoutArrayIntTypeName()) ||
