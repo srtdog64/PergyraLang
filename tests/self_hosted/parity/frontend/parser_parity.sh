@@ -14,6 +14,8 @@ source "$ROOT_DIR/tests/self_hosted/parity/parser_tool_build_leg.sh"
 source "$ROOT_DIR/tests/self_hosted/parity/frontend/parser_import_membership_leg.sh"
 pgy_prepend_windows_runtime_paths
 
+"$BASH" "$ROOT_DIR/tests/self_hosted/parity/frontend/parser_tool_cache_probe.sh"
+
 PGY="${PGY_BIN:-$ROOT_DIR/bin/pgy}"
 if [[ "$PGY" != *.exe ]] && pgy_binary_expects_windows_paths "${PGY}.exe"; then
     PGY="${PGY}.exe"

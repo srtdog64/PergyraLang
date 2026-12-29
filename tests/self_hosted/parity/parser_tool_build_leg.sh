@@ -46,6 +46,7 @@ pgy_selfhost_compile_parser_tool() {
     local source_rel
     local source_set
     local build_key
+    local output_hash
 
     mkdir -p "$cache_dir" "$(dirname "$output")" "$(dirname "$compile_log")"
     compiler_exec="$(pgy_path_for_bash_tool "$PGY")"
@@ -53,10 +54,14 @@ pgy_selfhost_compile_parser_tool() {
     if command -v sha256sum >/dev/null 2>&1; then
         source_set="$(parser_tool_source_set_fingerprint "$cache_dir")"
         build_key="$PARSER_TOOL_CACHE_SCHEMA|backend=$backend|source-set=$source_set|source=${source#"$ROOT_DIR"/}|source-hash=$(parser_tool_sha256_file "$source")|compiler-executable=$(parser_tool_sha256_file "$PGY")"
+        # Bind the input key to the bytes produced by the last successful build.
+        # Legacy input-only stamps and damaged outputs both require a rebuild.
         if [[ -f "$shared_bin" && -f "$stamp" ]] \
-            && grep -Fxq "$build_key" "$stamp"; then
+            && output_hash="$(parser_tool_sha256_file "$shared_bin")" \
+            && [[ "$output_hash" =~ ^[0-9a-f]{64}$ ]] \
+            && printf '%s|output-sha256=%s\n' "$build_key" "$output_hash" | cmp -s - "$stamp"; then
             if [[ "$output" != "$shared_bin" ]]; then
-                cp -f "$shared_bin" "$output"
+                cp -f "$shared_bin" "$output" || return $?
             fi
             echo "[$label] reusing fingerprinted parser backend=$backend"
             return 0
@@ -65,19 +70,26 @@ pgy_selfhost_compile_parser_tool() {
         build_key=""
     fi
 
+    if [[ -f "$stamp" ]]; then rm -f "$stamp" || return $?; fi
     if ! (cd "$ROOT_DIR" && "$compiler_exec" \
         "$source_rel" \
         --native-pipeline \
         --backend="$backend" \
         -o "$(pgy_path_for_compiler "$PGY" "$shared_bin")" \
         >"$compile_log" 2>&1); then
-        rm -f "$stamp"
         return 1
     fi
-    if [[ -n "$build_key" ]]; then
-        printf '%s\n' "$build_key" >"$stamp"
-    fi
+    # Publish the stamp only after the requested output has been delivered.
     if [[ "$output" != "$shared_bin" ]]; then
-        cp -f "$shared_bin" "$output"
+        cp -f "$shared_bin" "$output" || return $?
+    fi
+    if [[ -n "$build_key" ]]; then
+        output_hash="$(parser_tool_sha256_file "$shared_bin")" || return 1
+        [[ "$output_hash" =~ ^[0-9a-f]{64}$ ]] || return 1
+        printf '%s|output-sha256=%s\n' "$build_key" "$output_hash" >"$stamp" || {
+            local write_status=$?
+            if [[ -f "$stamp" ]]; then rm -f "$stamp"; fi
+            return "$write_status"
+        }
     fi
 }
