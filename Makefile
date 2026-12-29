@@ -1155,6 +1155,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_collection_owned_birth.c \
                    $(COMPILER_DIR)/mir/mir_collection_deferred_retirements.c \
                    $(COMPILER_DIR)/mir/mir_collection_transition_validation.c \
+                   $(COMPILER_DIR)/mir/mir_loop_bindings.c \
                    $(COMPILER_DIR)/mir/mir_loop_collection_cleanup.c \
                    $(COMPILER_DIR)/mir/mir_loop_collection_cleanup_synthesis.c \
                    $(COMPILER_DIR)/mir/mir_inout_member_copyout_owner.c \
@@ -1810,6 +1811,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_collection_owned_birth.o \
                    $(BUILD_DIR)/compiler/mir/mir_collection_deferred_retirements.o \
                    $(BUILD_DIR)/compiler/mir/mir_collection_transition_validation.o \
+                   $(BUILD_DIR)/compiler/mir/mir_loop_bindings.o \
                    $(BUILD_DIR)/compiler/mir/mir_loop_collection_cleanup.o \
                    $(BUILD_DIR)/compiler/mir/mir_loop_collection_cleanup_synthesis.o \
                    $(BUILD_DIR)/compiler/mir/mir_inout_member_copyout_owner.o \

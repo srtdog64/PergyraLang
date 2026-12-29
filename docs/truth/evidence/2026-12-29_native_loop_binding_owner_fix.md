@@ -1,0 +1,7 @@
+# Native loop binding declaration-only owner correction (2026-12-29)
+
+Base for correction: `6d4cded6ee4ca717c1b83135c9bbeb048bb2328e`. The earlier loop commit `79afcbefd` introduced a header with inline bodies. Actual local official `tests/repo/test_inc_size_smoke.sh` failed rc 1 at mir_loop_bindings.h lines 27, 34, 44, 50 (compiler headers declaration-only), despite the earlier scoped worker checks. This receipt supersedes that gate portion of the earlier evidence; the original review's runtime evidence is unchanged.
+
+Exact correction patch 7,051 bytes SHA256 `7556cb08511d11be4d11a7c0959699c2d73b94b78d031637cbf5cf210322f4ab`. One existing owner header converted to declarations, two function bodies moved byte-identically to mir_loop_bindings.c; Makefile adds COMPILER_SOURCES and MIR_CORE_OBJECTS entries; no gate edits. Postblobs Makefile `a1b13981358858da7751aecf7a6712c023fcc98b`, owner .c `efba69be8152368e361aa226bf530f889ab4e78e`, header `ebbc6bcc7a31a46eb0ab58aa71692fd1f247927d`. Independent worker source/partial object-link review found two owner exports and four caller translation units with undefined references; no complete clean build/link claimed.
+
+Actual local static checks rc 0: test_inc_size_smoke, build_source_inventory_smoke, semantic_tu_size_smoke, production_header_size_smoke, gate_script_reachability_smoke. Final staged diff check passed. Full clean compiler build, runtime and hosted CI pending; no SoT closure.
