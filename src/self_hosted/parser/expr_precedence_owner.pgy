@@ -167,9 +167,10 @@ func ParseMulFact(
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         let op_byte: Int = CharCode(content, content_extent, i);
         var op: String = "";
-        if op_byte == SourceByteOf("*") { op = "*"; }
-        else if op_byte == SourceByteOf("/") { op = "/"; }
-        else if op_byte == SourceByteOf("%") { op = "%"; }
+        var kind: Int = 0;
+        if op_byte == SourceByteOf("*") { op = "*"; kind = AstExpressionNodeMultiply(); }
+        else if op_byte == SourceByteOf("/") { op = "/"; kind = AstExpressionNodeDivide(); }
+        else if op_byte == SourceByteOf("%") { op = "%"; kind = AstExpressionNodeModulo(); }
         if op == "" {
             ArraySet(cursor_out, 0, before_ws);
             return left;
@@ -178,9 +179,6 @@ func ParseMulFact(
         let right: ParserExpressionFact = ParseCastFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
-        var kind: Int = AstExpressionNodeMultiply();
-        if op == "/" { kind = AstExpressionNodeDivide(); }
-        else if op == "%" { kind = AstExpressionNodeModulo(); }
         let text: String = Concat(
             "(", Concat(left.text, Concat(" ", Concat(
                 op, Concat(" ", Concat(right.text, ")"))
@@ -205,8 +203,9 @@ func ParseAdditiveFact(
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         let op_byte: Int = CharCode(content, content_extent, i);
         var op: String = "";
-        if op_byte == SourceByteOf("+") { op = "+"; }
-        else if op_byte == SourceByteOf("-") { op = "-"; }
+        var kind: Int = 0;
+        if op_byte == SourceByteOf("+") { op = "+"; kind = AstExpressionNodeAdd(); }
+        else if op_byte == SourceByteOf("-") { op = "-"; kind = AstExpressionNodeSubtract(); }
         if op == "" {
             ArraySet(cursor_out, 0, before_ws);
             return left;
@@ -215,8 +214,6 @@ func ParseAdditiveFact(
         let right: ParserExpressionFact = ParseMulFact(bindings, content, content_extent, i, cursor_out);
         if !right.ok { return right; }
         i = cursor_out[0];
-        var kind: Int = AstExpressionNodeAdd();
-        if op == "-" { kind = AstExpressionNodeSubtract(); }
         let text: String = Concat(
             "(", Concat(left.text, Concat(" ", Concat(
                 op, Concat(" ", Concat(right.text, ")"))
@@ -448,7 +445,7 @@ func ParseExprFact(content: String, content_extent: Int, start: Int,
 }
 
 func ParserExpressionPrecedenceGraphContractReady() -> Bool {
-    let source: String = "1 + 2 * 3 >= 7 && 5 % 2 != 0";
+    let source: String = "8 - 1 + 2 * 3 >= 7 && 10 / 2 % 2 != 0";
     let source_extent: Int = StringLength(source);
     let cursor: Array<Int> = [0];
     let fact: ParserExpressionFact = ParseExprFact(source, source_extent, 0, cursor);
@@ -490,7 +487,11 @@ func ParserExpressionPrecedenceGraphContractReady() -> Bool {
     return fact.arena.node_kinds[addition] == AstExpressionNodeAdd() &&
         fact.arena.node_kinds[fact.arena.right_children[addition]] ==
             AstExpressionNodeMultiply() &&
-        fact.arena.node_kinds[modulo] == AstExpressionNodeModulo();
+        fact.arena.node_kinds[fact.arena.left_children[addition]] ==
+            AstExpressionNodeSubtract() &&
+        fact.arena.node_kinds[modulo] == AstExpressionNodeModulo() &&
+        fact.arena.node_kinds[fact.arena.left_children[modulo]] ==
+            AstExpressionNodeDivide();
 }
 
 func ParserExpressionCastGraphContractReady() -> Bool {
