@@ -8,9 +8,34 @@ import "../../parser/expression_graph_contract_owner.pgy";
 import "../../parser/expression_set_literal_contract_owner.pgy";
 import "../../parser/ast_text_lane_contract_owner.pgy";
 
+func ProbeComparisonShape(source: String, root_kind: Int, child_kind: Int, child_on_right: Bool) -> Bool {
+    let cursor: Array<Int> = [0];
+    let fact: ParserExpressionFact = ParseExprFact(source, StringLength(source), 0, cursor);
+    if !fact.ok || cursor[0] != StringLength(source) ||
+        fact.arena.node_kinds[fact.root] != root_kind { return false; }
+    var child: Int = fact.arena.left_children[fact.root];
+    if child_on_right { child = fact.arena.right_children[fact.root]; }
+    return child >= 0 && child < ArrayLength(fact.arena.node_kinds) &&
+        fact.arena.node_kinds[child] == child_kind;
+}
+
+func ProbeComparisonPrecedence() -> Bool {
+    let bad: String = "true == 1 <";
+    let cursor: Array<Int> = [0];
+    let invalid: ParserExpressionFact = ParseExprFact(bad, StringLength(bad), 0, cursor);
+    if invalid.ok { return false; }
+    return ProbeComparisonShape("true == 1 < 2", AstExpressionNodeEquality(), AstExpressionNodeLess(), true) &&
+        ProbeComparisonShape("true == (1 < 2)", AstExpressionNodeEquality(), AstExpressionNodeLess(), true) &&
+        ProbeComparisonShape("(true == 1) < 2", AstExpressionNodeLess(), AstExpressionNodeEquality(), false) &&
+        ProbeComparisonShape("false != 2 >= 1", AstExpressionNodeInequality(), AstExpressionNodeGreaterEqual(), true) &&
+        ProbeComparisonShape("1 <= 2 == true", AstExpressionNodeEquality(), AstExpressionNodeLessEqual(), false) &&
+        ProbeComparisonShape("true == 2 > 1 != false", AstExpressionNodeInequality(), AstExpressionNodeEquality(), false);
+}
+
 func Main() -> Void {
     if !ParserExpressionGraphContractReady() ||
         !ParserExpressionPrecedenceGraphContractReady() ||
+        !ProbeComparisonPrecedence() ||
         !ParserExpressionCastGraphContractReady() ||
         !ParserExpressionUnaryGraphContractReady() ||
         !ParserExpressionPipeGraphContractReady() ||

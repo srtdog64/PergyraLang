@@ -297,37 +297,38 @@ func ParsePipeFact(
     return left;
 }
 
-func ParseComparisonFact(
-    ref bindings: ParserModuleBindings,
-    content: String, content_extent: Int,
-    start: Int,
-    inout cursor_out: Array<Int>
-) -> ParserExpressionFact {
-    var left: ParserExpressionFact = ParsePipeFact(bindings, content, content_extent, start, cursor_out);
-    if !left.ok { return left; }
-    var i: Int = cursor_out[0];
+func ParseComparisonFact(ref bindings: ParserModuleBindings, content: String,
+    content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> ParserExpressionFact {
+    let first: ParserExpressionFact = ParsePipeFact(bindings, content, content_extent, start, cursor_out);
+    return ParseComparisonTailFact(bindings, content, content_extent, first, true, cursor_out);
+}
+
+// docs/grammar/02_grammar.md §2.3: equality takes a complete relational
+// operand. The inner loop stops before the next equality, keeping both levels left associative.
+func ParseComparisonTailFact(ref bindings: ParserModuleBindings, content: String,
+    content_extent: Int, first: ParserExpressionFact, allow_equality: Bool,
+    inout cursor_out: Array<Int>) -> ParserExpressionFact {
+    if !first.ok { return first; }
+    var left: ParserExpressionFact = first;
     while true {
-        let before_ws: Int = i;
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        let i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
         let c0: Int = CharCode(content, content_extent, i);
         let c1_is_eq: Bool = ParserByteIsWithin(content, content_extent, i + 1, "=");
-        // The operator bytes decide the spelling and the node kind together.
         var op: String = "";
         var kind: Int = 0;
-        if c0 == SourceByteOf("=") && c1_is_eq { op = "=="; kind = AstExpressionNodeEquality(); }
-        else if c0 == SourceByteOf("!") && c1_is_eq { op = "!="; kind = AstExpressionNodeInequality(); }
+        if allow_equality && c0 == SourceByteOf("=") && c1_is_eq { op = "=="; kind = AstExpressionNodeEquality(); }
+        else if allow_equality && c0 == SourceByteOf("!") && c1_is_eq { op = "!="; kind = AstExpressionNodeInequality(); }
         else if c0 == SourceByteOf("<") && c1_is_eq { op = "<="; kind = AstExpressionNodeLessEqual(); }
         else if c0 == SourceByteOf(">") && c1_is_eq { op = ">="; kind = AstExpressionNodeGreaterEqual(); }
         else if c0 == SourceByteOf("<") { op = "<"; kind = AstExpressionNodeLess(); }
         else if c0 == SourceByteOf(">") { op = ">"; kind = AstExpressionNodeGreater(); }
-        if op == "" {
-            ArraySet(cursor_out, 0, before_ws);
-            return left;
-        }
-        i = i + StringLength(op);
-        let right: ParserExpressionFact = ParseAdditiveFact(bindings, content, content_extent, i, cursor_out);
+        if op == "" { return left; }
+        var right: ParserExpressionFact = ParseAdditiveFact(bindings, content, content_extent, i + StringLength(op), cursor_out);
         if !right.ok { return right; }
-        i = cursor_out[0];
+        if kind == AstExpressionNodeEquality() || kind == AstExpressionNodeInequality() {
+            right = ParseComparisonTailFact(bindings, content, content_extent, right, false, cursor_out);
+            if !right.ok { return right; }
+        }
         let text: String = Concat("(", Concat(left.text, Concat(
             " ", Concat(op, Concat(" ", Concat(right.text, ")")))
         )));
