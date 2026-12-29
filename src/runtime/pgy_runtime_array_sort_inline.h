@@ -1,5 +1,6 @@
 #ifndef PGY_RUNTIME_ARRAY_SORT_INLINE_H
 #define PGY_RUNTIME_ARRAY_SORT_INLINE_H
+#include "pgy_runtime_bool_sort_core.h"
 #include "pgy_runtime_string_sort_core.h"
 /* =================================================================
  * AlphaDev-optimized sort kernels (sort3, sort4, sort5)
@@ -107,7 +108,8 @@ PGY_ARRAY_SORT_DEFINE(Int,    int32_t, pgy_cmp_Int)
 PGY_ARRAY_SORT_DEFINE(Long,   int64_t, pgy_cmp_Long)
 PGY_ARRAY_SORT_DEFINE(Float,  float,   pgy_cmp_Float)
 PGY_ARRAY_SORT_DEFINE(Double, double,  pgy_cmp_Double)
-PGY_ARRAY_SORT_DEFINE(Bool,   bool,    pgy_cmp_Bool)
+PGY_RT_DECL void pgy_array_sort_Bool(bool *arr, size_t n)
+PGY_RT_MACRO_BODY({ pgy_bool_sort_range(arr, n); })
 /* String sort is a 3-way radix quicksort over the string bytes: it does
  * not depend on the C library's qsort algorithm and does not rescan a
  * shared prefix per comparison. */

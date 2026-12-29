@@ -2,6 +2,7 @@
  * Array operations - extern wrappers for LLVM linker
  * ================================================================= */
 
+#include "pgy_runtime_bool_sort_core.h"
 #include "pgy_runtime_string_sort_core.h"
 
 #define PGY_ARRAY_EXPORT_COPY_VALUE_Int(value)    (value)
@@ -322,8 +323,6 @@ static int pgy_array_sort_export_cmp_Float(const void *a, const void *b)
 static int pgy_array_sort_export_cmp_Double(const void *a, const void *b)
 { double x = *(const double *)a, y = *(const double *)b;
   return (x > y) - (x < y); }
-static int pgy_array_sort_export_cmp_Bool(const void *a, const void *b)
-{ return (int)(*(const bool *)a) - (int)(*(const bool *)b); }
 
 void pgy_array_sort_Int(int32_t *arr, size_t n)
 { if (n > 1) qsort(arr, n, sizeof(int32_t), pgy_array_sort_export_cmp_Int); }
@@ -336,7 +335,7 @@ void pgy_array_sort_Double(double *arr, size_t n)
 void pgy_array_sort_String(char **arr, size_t n)
 { if (n > 1) pgy_string_sort_range((const char **)arr, 0, n - 1, 0); }
 void pgy_array_sort_Bool(bool *arr, size_t n)
-{ if (n > 1) qsort(arr, n, sizeof(bool), pgy_array_sort_export_cmp_Bool); }
+{ pgy_bool_sort_range(arr, n); }
 
 /* Reverse, like sort, mutates element storage without replacing the descriptor. */
 #define PGY_DEFINE_ARRAY_REVERSE_EXPORT(type, suffix) \
