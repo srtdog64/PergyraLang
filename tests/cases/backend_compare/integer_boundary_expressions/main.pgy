@@ -1,0 +1,38 @@
+// Keep both subtractions in Int range. Widen before negating the minimum.
+func CheckBounds(lo: Int, hi: Int, bottom: Long, top: Long) -> Void {
+    Log(ToString(lo));
+    Log(ToString(hi));
+    Log(ToString(lo < hi));
+    Log(ToString(hi < lo));
+    Log(ToString(lo + hi));
+    Log(ToString(hi - (hi - 7)));
+    Log(ToString((hi - hi) - 7));
+
+    let wideLo: Long = lo as Long;
+    let wideHi: Long = hi as Long;
+    let span: Long = wideHi - wideLo;
+    let scale: Long = -wideLo;
+    Log(ToString(span));
+    Log(ToString(scale));
+    Log(ToString(bottom));
+    Log(ToString(top));
+    Log(ToString(bottom + top));
+    Log(ToString(bottom < wideHi));
+    Log(ToString(top < wideLo));
+
+    // (2^32 - 1) * 2^31 = 2^63 - 2^31, leaving a gap of 2^31 - 1 to the Long maximum.
+    let scaled: Long = span * scale;
+    Log(ToString(scaled));
+    Log(ToString(scaled / span));
+    Log(ToString(top % scale));
+    Log(ToString((scaled + wideHi) == top));
+    let residual: Long = top - scaled;
+    let backLo: Int = wideLo as Int;
+    let backHi: Int = residual as Int;
+    Log(ToString(backLo));
+    Log(ToString(backHi));
+}
+
+func Main() -> Void {
+    CheckBounds(-2147483648, 2147483647, -9223372036854775808L, 9223372036854775807L);
+}
