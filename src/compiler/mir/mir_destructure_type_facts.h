@@ -3,6 +3,9 @@
 
 #include "../mir.h"
 
+bool mir_destructure_bindings_ready(const MIRRoutine *routine,
+                                     const MIRBasicBlock *block,
+                                     const MIRInstruction *inst);
 bool mir_copy_destructure_type_facts(MIRRoutine *routine,
                                      const HIRRoutine *hir_routine,
                                      char **error_message);

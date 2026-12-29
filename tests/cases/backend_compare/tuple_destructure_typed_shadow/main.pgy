@@ -1,0 +1,1 @@
+func Main() -> Void { let first: (Int,String) = (7,"inner"); let second: (Int,String) = (42,"outer"); unsafe { let (n, s) = first; Log(n); Log(s); } let (n, s) = second; Log(n); Log(s); }

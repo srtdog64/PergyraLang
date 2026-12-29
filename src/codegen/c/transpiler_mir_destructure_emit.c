@@ -7,6 +7,7 @@
 
 #include "../../common/string_compat.h"
 #include "../../parser/ast_api.h"
+#include "../../compiler/mir/mir_destructure_type_facts.h"
 #include "../../compiler/mir/mir_source_local_expr_binding_facts.h"
 #include "../../semantic/diag_codes.h"
 
@@ -74,8 +75,12 @@ transpiler_emit_mir_let_destructure_stmt(CodeBuf *buf,
     }
 
     binding_count = mir_instruction_destructure_binding_count(inst);
-    if (binding_count == 0)
+    const MIRRoutine *routine = ctx->active_mir_routine;
+    if (!mir_destructure_bindings_ready(routine, block, inst)) {
+        transpiler_set_mir_topology_invalid(ctx,
+            "destructuring has missing or conflicting MIR binding facts");
         return false;
+    }
 
     init = inst->expr0;
     claim_abi_type_name = inst->abi_type_name != NULL
@@ -200,90 +205,34 @@ transpiler_emit_mir_let_destructure_stmt(CodeBuf *buf,
     }
 
     if (init_type_name != NULL && init_type_name[0] == '(') {
-        char elem_names[8][64];
-        size_t arity = 0;
-        char *rhs_t;
-        int tmp_id;
-
-        {
-            size_t ti = 1;
-            size_t tlen = strlen(init_type_name);
-            while (ti < tlen && init_type_name[ti] != ')' && arity < 8) {
-                size_t eo = 0;
-                int depth = 0;
-                while (ti < tlen
-                       && (init_type_name[ti] == ' '
-                           || init_type_name[ti] == '\t')) {
-                    ti++;
-                }
-                while (ti < tlen && eo + 1 < sizeof(elem_names[0])) {
-                    char c = init_type_name[ti];
-                    if (depth == 0 && (c == ',' || c == ')'))
-                        break;
-                    if (c == '<' || c == '(')
-                        depth++;
-                    if (c == '>' || c == ')')
-                        depth--;
-                    elem_names[arity][eo++] = c;
-                    ti++;
-                }
-                elem_names[arity][eo] = '\0';
-                while (eo > 0
-                       && (elem_names[arity][eo - 1] == ' '
-                           || elem_names[arity][eo - 1] == '\t')) {
-                    elem_names[arity][--eo] = '\0';
-                }
-                arity++;
-                if (ti < tlen && init_type_name[ti] == ',')
-                    ti++;
-            }
-        }
-        if (arity != binding_count) {
-            transpiler_set_mir_topology_invalid(
-                ctx,
-                "tuple destructuring arity mismatch: binding %llu, tuple arity %llu",
-                (unsigned long long) binding_count,
-                (unsigned long long) arity);
+        if (c_init_type == NULL || binding_count < 2) {
+            transpiler_set_mir_topology_invalid(ctx,
+                "tuple destructuring has missing or conflicting MIR binding facts");
             return false;
         }
-        rhs_t = emit_expression_with_ssa_map(init, ctx, ssa_map_out);
+        char *rhs_t = emit_expression_with_ssa_map(init, ctx, ssa_map_out);
         if (rhs_t == NULL)
             return false;
-        tmp_id = ++ctx->tmp_counter;
+        int tmp_id = ++ctx->tmp_counter;
         write_indent_to(buf, ctx->indent);
         codebuf_write(buf, "%s _pgy_destr_%d = %s;\n",
                       c_init_type, tmp_id, rhs_t);
         free(rhs_t);
-        for (size_t dn = 0; dn < binding_count; dn++) {
-            const char *bname =
-                mir_instruction_destructure_binding_name_at(inst, dn);
-            char ssa_versioned_tmp[192];
-            char *ssa_versioned;
-            char *ssa_lhs;
-
-            if (bname == NULL)
-                continue;
-            if (!transpiler_mir_destructure_ssa_local(
-                    ssa_versioned_tmp, sizeof(ssa_versioned_tmp), bname)) {
-                transpiler_set_mir_topology_invalid(
-                    ctx,
-                    "tuple destructuring SSA binding name is too long");
+        for (size_t dn = 0; dn < binding_count; ++dn) {
+            const MIRDestructureTypeFact *fact =
+                mir_routine_destructure_type_fact(routine, inst->source_stable_id, dn);
+            const char *bname = mir_instruction_destructure_binding_name_at(inst, dn);
+            const char *result = inst->destructure_result_names[dn];
+            char *ssa_lhs = transpiler_render_ssa_name(ctx, result);
+            if (ssa_lhs == NULL)
                 return false;
-            }
-            ssa_versioned = pergyra_strdup(ssa_versioned_tmp);
-            if (ssa_versioned == NULL)
-                return false;
-            ssa_lhs = transpiler_render_ssa_name(ctx, ssa_versioned);
-            if (ssa_lhs == NULL) {
-                free(ssa_versioned);
-                continue;
-            }
             write_indent_to(buf, ctx->indent);
             codebuf_write(buf, "%s = _pgy_destr_%d.f%zu;\n",
                           ssa_lhs, tmp_id, dn);
             free(ssa_lhs);
-            register_typed_var(ctx, bname, elem_names[dn]);
-            transpiler_ssa_name_map_set(ssa_map_out, bname, ssa_versioned);
+            register_typed_var(ctx, bname, fact->binding_type_name);
+            if (!transpiler_ssa_name_map_set(ssa_map_out, bname, result))
+                return false;
         }
         return true;
     }

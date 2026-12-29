@@ -222,12 +222,14 @@ mir_source_local_type_capture_node(const MIRProgram *program,
             const MIRDestructureTypeFact *fact =
                 mir_routine_destructure_type_fact(routine, destructure_id, i);
             if (fact == NULL || fact->binding_count != name_count
+                || fact->binding_syntax_id == 0
+                || fact->binding_syntax_id != ast_let_destructure_binding_stable_id(node, i)
                 || fact->binding_type_name == NULL)
                 return false;
             if (!mir_source_local_type_append_name(
                     program, routine,
                     ast_let_destructure_name(node, i),
-                    fact->binding_type_name, ast_let_destructure_binding_stable_id(node, i))) {
+                    fact->binding_type_name, fact->binding_syntax_id)) {
                 return false;
             }
         }

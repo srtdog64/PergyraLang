@@ -1,0 +1,12 @@
+func Main() -> Void {
+    let value: (Int, Int, Int, Int, Int, Int, Int, Int) = (1, 2, 3, 4, 5, 6, 7, 8);
+    let (v1, v2, v3, v4, v5, v6, v7, v8) = value;
+    Log(ToString(v1));
+    Log(ToString(v2));
+    Log(ToString(v3));
+    Log(ToString(v4));
+    Log(ToString(v5));
+    Log(ToString(v6));
+    Log(ToString(v7));
+    Log(ToString(v8));
+}

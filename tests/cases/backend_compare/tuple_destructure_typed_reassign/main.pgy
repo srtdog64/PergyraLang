@@ -1,0 +1,1 @@
+func Main() -> Void { var x: Int = 1; let pair: (Int,Int) = (7,11); let (a,b) = pair; x = a + b; Log(x); x = x + a; Log(x); }

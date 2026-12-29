@@ -124,11 +124,13 @@ mir_json_emit_destructure_type_facts(FILE *out, const MIRRoutine *routine)
             fputc(',', out);
         fprintf(out, "{\"function_syntax_id\":%u"
                      ",\"destructure_syntax_id\":%u"
+                     ",\"binding_syntax_id\":%u"
                      ",\"binding_index\":%zu"
                      ",\"binding_count\":%zu"
                      ",\"binding_type\":",
                 fact->function_syntax_id,
                 fact->destructure_syntax_id,
+                fact->binding_syntax_id,
                 fact->binding_index,
                 fact->binding_count);
         mir_json_emit_str_or_null(out, fact->binding_type_name);

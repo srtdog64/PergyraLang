@@ -1,4 +1,5 @@
 #include "mir_validation.h"
+#include "mir_destructure_type_facts.h"
 
 #include <stdarg.h>
 #include <stdint.h>
@@ -243,6 +244,13 @@ mir_validate_instruction_uses(const MIRRoutine *routine,
             if (error_message != NULL)
                 *error_message = mir_validation_strdup_fmt(
                     "MIR routine '%s' destructure instruction[%zu] has incomplete SSA output facts",
+                    routine->name != NULL ? routine->name : "(anonymous)", inst->id);
+            return false;
+        }
+        if (!mir_destructure_bindings_ready(routine, block, inst)) {
+            if (error_message != NULL)
+                *error_message = mir_validation_strdup_fmt(
+                    "MIR routine '%s' destructure instruction[%zu] has inconsistent positional binding identity",
                     routine->name != NULL ? routine->name : "(anonymous)", inst->id);
             return false;
         }

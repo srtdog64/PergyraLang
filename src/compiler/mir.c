@@ -318,6 +318,13 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
                 mir_destroy(mir);
                 return NULL;
             }
+        } else if (hir_routine->destructure_type_fact_count != 0) {
+            if (error_message != NULL)
+                *error_message = pergyra_strdup(
+                    "MIR destructure facts require a function or method body");
+            pgy_arena_destroy(&routine.scratch);
+            mir_destroy(mir);
+            return NULL;
         } else if (routine.kind == MIR_SCOPE_INTENT) {
             if (!mir_intent_capture_signature(&routine, dir, error_message)) {
                 mir_routine_signature_metadata_clear(&routine);

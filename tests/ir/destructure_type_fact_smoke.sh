@@ -81,6 +81,12 @@ if main is None or main.get("destructure_type_fact_count") != 2 \
         f"rows={actual!r}"
     )
 
+binding_ids = [row.get("binding_syntax_id")
+               for row in main["destructure_type_facts"]]
+if not all(type(i) is int and i > 0 for i in binding_ids) \
+        or len(set(binding_ids)) != len(binding_ids):
+    raise SystemExit(f"secure destructure declaration identities drifted: {binding_ids!r}")
+
 with open(sys.argv[3], encoding="utf-8") as stream:
     field_document = json.load(stream)
 field_rows = [

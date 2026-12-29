@@ -1,6 +1,7 @@
 #include "mir_stmt_population_internal.h"
 
 #include "mir_abi_layout.h"
+#include "mir_destructure_type_facts.h"
 #include "mir_nominal_abi_layout.h"
 #include "mir_resource_runtime_population.h"
 #include "mir_source_local_type_shape.h"
@@ -337,14 +338,16 @@ mir_make_destructure_instruction(MIRRoutine *routine,
                 for (size_t i = 0; i < name_count; i++) {
                     inst.destructure_binding_names[i] =
                         ast_let_destructure_name(stmt, i);
-                    inst.destructure_binding_ids[i] =
-                        ast_let_destructure_binding_stable_id(stmt, i);
+                    const MIRDestructureTypeFact *fact =
+                        mir_routine_destructure_type_fact(routine, inst.source_stable_id, i);
+                    if (fact != NULL && fact->binding_count == name_count) {
+                        inst.destructure_binding_ids[i] = fact->binding_syntax_id;
+                        if (i == 0)
+                            inst.destructure_element_type_name = fact->binding_type_name;
+                    }
                 }
                 inst.destructure_binding_count = name_count;
             }
-            inst.destructure_element_type_name =
-                mir_routine_source_local_type_name(
-                    routine, ast_let_destructure_name(stmt, 0));
         }
     }
     mir_attach_statement_call_fact(&inst, stmt);

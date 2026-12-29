@@ -17,7 +17,7 @@ hir_append_destructure_type_fact(HIRRoutine *routine,
 
     if (routine == NULL || fact == NULL
         || fact->function_syntax_id != routine->source_syntax_id
-        || fact->destructure_syntax_id == 0
+        || fact->destructure_syntax_id == 0 || fact->binding_syntax_id == 0
         || fact->binding_count == 0
         || fact->binding_index >= fact->binding_count
         || fact->binding_type_name == NULL
@@ -27,7 +27,9 @@ hir_append_destructure_type_fact(HIRRoutine *routine,
         const HIRDestructureTypeFact *existing =
             &routine->destructure_type_facts[i];
         if (existing->destructure_syntax_id == fact->destructure_syntax_id
-            && existing->binding_index == fact->binding_index) {
+            && (existing->binding_index == fact->binding_index
+                || existing->binding_syntax_id == fact->binding_syntax_id
+                || existing->binding_count != fact->binding_count)) {
             if (error_message != NULL)
                 *error_message = pergyra_strdup(
                     "duplicate HIR destructure type fact identity");

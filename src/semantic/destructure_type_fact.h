@@ -19,6 +19,7 @@ typedef struct PgyDestructureTypeFact
     size_t   binding_index;
     size_t   binding_count;
     char    *binding_type_name;
+    uint32_t binding_syntax_id; /* declaration selected by this position */
 } PgyDestructureTypeFact;
 
 bool semantic_destructure_type_fact_record(

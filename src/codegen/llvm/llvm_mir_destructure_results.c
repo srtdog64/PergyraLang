@@ -22,8 +22,8 @@ llvm_mir_allocate_destructure_results(const MIRRoutine *routine,
             const MIRInstruction *inst = &block->instructions[i];
             if (inst->kind != MIR_INST_DESTRUCTURE)
                 continue;
-            if (inst->destructure_result_names == NULL || inst->destructure_binding_count == 0) {
-                llvm_set_mir_inventory_missing(ctx, "LLVM MIR destructure is missing SSA output identities");
+            if (!mir_destructure_bindings_ready(routine, block, inst)) {
+                llvm_set_mir_inventory_missing(ctx, "LLVM MIR destructure has missing or conflicting binding facts");
                 return false;
             }
             for (size_t d = 0; d < inst->destructure_binding_count; d++) {

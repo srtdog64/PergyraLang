@@ -46,7 +46,7 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
                                       const Type *binding_type)
 {
     uint32_t function_id;
-    uint32_t destructure_id;
+    uint32_t destructure_id, binding_id;
     const char *type_name;
     PgyDestructureTypeFact *fact;
 
@@ -59,6 +59,10 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
         return true;
     function_id = ast_node_stable_id(ctx->current_function_decl);
     destructure_id = ast_node_stable_id(destructure_node);
+    binding_id = ast_let_destructure_binding_stable_id(destructure_node, binding_index);
+    if (function_id == 0 || binding_id == 0
+        || binding_count != ast_let_destructure_name_count(destructure_node))
+        return false;
     type_name = type_name_or_unknown(binding_type);
     if (destructure_id == 0 || type_name == NULL || type_name[0] == '\0'
         || strcmp(type_name, "Unknown") == 0
@@ -68,10 +72,16 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
     for (size_t i = 0; i < ctx->destructure_type_fact_count; i++) {
         fact = &ctx->destructure_type_facts[i];
         if (fact->function_syntax_id != function_id
-            || fact->destructure_syntax_id != destructure_id
-            || fact->binding_index != binding_index)
+            || fact->destructure_syntax_id != destructure_id)
             continue;
-        return fact->binding_count == binding_count
+        if (fact->binding_count != binding_count)
+            return false;
+        if (fact->binding_index != binding_index) {
+            if (fact->binding_syntax_id == binding_id)
+                return false;
+            continue;
+        }
+        return fact->binding_syntax_id == binding_id
             && strcmp(fact->binding_type_name, type_name) == 0;
     }
 
@@ -82,6 +92,7 @@ semantic_destructure_type_fact_record(SemanticContext *ctx,
     fact->function_syntax_id = function_id;
     fact->destructure_syntax_id = destructure_id;
     fact->binding_index = binding_index;
+    fact->binding_syntax_id = binding_id;
     fact->binding_count = binding_count;
     fact->binding_type_name = pergyra_strdup(type_name);
     if (fact->binding_type_name == NULL)
