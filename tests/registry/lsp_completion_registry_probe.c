@@ -9,7 +9,7 @@
 #define COMPLETION_JSON_CAPACITY 65536u
 #define COMPLETION_LABEL_CAPACITY 128u
 #define COMPLETION_DETAIL_CAPACITY 128u
-#define EXPECTED_COMPLETION_COUNT 28u
+#define EXPECTED_COMPLETION_COUNT 29u
 
 static const char *
 skip_space(const char *cursor)
@@ -142,6 +142,24 @@ expected_axis_name(PgyLanguageKeywordAxis axis)
     return NULL;
 }
 
+/* Completion projects the registry globally. Both declaration heads are
+ * offered, but the contextual modifier in "let mut" is not a standalone head. */
+static bool
+binding_completion_matches(const PgyLanguageKeywordRow *row,
+                           const char *spelling, PgyTokenType token)
+{
+    const bool head = token != PGY_KEYWORD_TOKEN_NONE;
+    const uint32_t contexts = PGY_KEYWORD_CONTEXT_DECLARATION
+        | (head ? PGY_KEYWORD_CONTEXT_STATEMENT : 0u);
+
+    return row != NULL && row->spelling != NULL
+        && row->axis == PGY_KEYWORD_AXIS_GENERAL && strcmp(row->spelling, spelling) == 0
+        && row->token_type == token && row->context_mask == contexts
+        && row->keyword_class == (head ? PGY_KEYWORD_CLASS_RESERVED
+                                       : PGY_KEYWORD_CLASS_CONTEXTUAL)
+        && ((row->tooling_flags & PGY_KEYWORD_TOOLING_COMPLETION) != 0) == head;
+}
+
 static const PgyLanguageKeywordRow *
 next_completion_row(size_t *registry_index)
 {
@@ -238,6 +256,15 @@ main(void)
 
     if (!lsp_build_completion_items_json(json, sizeof(json), &built_count)) {
         fprintf(stderr, "completion JSON build failed\n");
+        return 1;
+    }
+    if (!binding_completion_matches(lexer_language_word_row(PGY_LANGUAGE_WORD_LET),
+                                    "let", TOKEN_LET)
+        || !binding_completion_matches(lexer_language_word_row(PGY_LANGUAGE_WORD_VAR),
+                                       "var", TOKEN_VAR)
+        || !binding_completion_matches(lexer_language_word_row(PGY_LANGUAGE_WORD_MUT),
+                                       "mut", PGY_KEYWORD_TOKEN_NONE)) {
+        fprintf(stderr, "binding completion exposure or context mismatch\n");
         return 1;
     }
     if (built_count != EXPECTED_COMPLETION_COUNT) {
