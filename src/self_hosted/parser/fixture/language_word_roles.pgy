@@ -1,4 +1,8 @@
 type Count = Int;
+type RecordShape = {
+    count: Count,
+    names: Array<String>
+};
 
 ability Ready {
     func Read(ref value: Count) -> Count

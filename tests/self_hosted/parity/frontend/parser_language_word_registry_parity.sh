@@ -11,7 +11,10 @@ pgy_prepend_windows_runtime_paths
 PGY="${PGY_BIN:-$ROOT_DIR/bin/pgy.exe}"
 BUILD_DIR="${PGY_SELFHOST_BUILD_DIR:-$ROOT_DIR/.tmp/self_hosted/parser_language_word_registry}"
 POSITIVE_REL="src/self_hosted/parser/fixture/language_word_roles.pgy"
-NEGATIVE_REL="src/self_hosted/parser/reject_fixture/systemic_slot.pgy"
+NEGATIVE_CASES=(
+    "src/self_hosted/parser/reject_fixture/systemic_slot.pgy"
+    "src/self_hosted/parser/reject_fixture/record_alias_reserved_field.pgy"
+)
 SELF_BIN="$BUILD_DIR/parser_c.exe"
 mkdir -p "$BUILD_DIR"
 
@@ -39,26 +42,28 @@ if ! cmp -s "$BUILD_DIR/positive.native.norm" "$BUILD_DIR/positive.self.norm"; t
     exit 1
 fi
 
-set +e
-(cd "$ROOT_DIR" && "$PGY_EXEC" --native-pipeline --ast \
-    "$(pgy_path_for_compiler "$PGY" "$ROOT_DIR/$NEGATIVE_REL")") \
-    >"$BUILD_DIR/systemic.native.out" 2>"$BUILD_DIR/systemic.native.err"
-native_rc=$?
-(cd "$ROOT_DIR" && "$SELF_BIN" "$NEGATIVE_REL") \
-    >"$BUILD_DIR/systemic.self.out" 2>"$BUILD_DIR/systemic.self.err"
-self_rc=$?
-set -e
-
-if [[ "$native_rc" -ne 1 || "$self_rc" -ne 1 ]]; then
-    echo "[self-host-parity:parser-language-word] systemic slot rejection boundary drifted (native=$native_rc self=$self_rc)" >&2
-    cat "$BUILD_DIR/systemic.native.out" "$BUILD_DIR/systemic.native.err" \
-        "$BUILD_DIR/systemic.self.out" "$BUILD_DIR/systemic.self.err" >&2
-    exit 1
-fi
-if grep -Fq "Program:" "$BUILD_DIR/systemic.native.out" \
-    "$BUILD_DIR/systemic.self.out"; then
-    echo "[self-host-parity:parser-language-word] systemic rejection emitted an AST" >&2
-    exit 1
-fi
+for negative_rel in "${NEGATIVE_CASES[@]}"; do
+    label="$(basename "$negative_rel" .pgy)"
+    set +e
+    (cd "$ROOT_DIR" && "$PGY_EXEC" --native-pipeline --ast \
+        "$(pgy_path_for_compiler "$PGY" "$ROOT_DIR/$negative_rel")") \
+        >"$BUILD_DIR/$label.native.out" 2>"$BUILD_DIR/$label.native.err"
+    native_rc=$?
+    (cd "$ROOT_DIR" && "$SELF_BIN" "$negative_rel") \
+        >"$BUILD_DIR/$label.self.out" 2>"$BUILD_DIR/$label.self.err"
+    self_rc=$?
+    set -e
+    if [[ "$native_rc" -ne 1 || "$self_rc" -ne 1 ]]; then
+        echo "[self-host-parity:parser-language-word] $label rejection drifted (native=$native_rc self=$self_rc)" >&2
+        cat "$BUILD_DIR/$label.native.out" "$BUILD_DIR/$label.native.err" \
+            "$BUILD_DIR/$label.self.out" "$BUILD_DIR/$label.self.err" >&2
+        exit 1
+    fi
+    if grep -Fq "Program:" "$BUILD_DIR/$label.native.out" \
+        "$BUILD_DIR/$label.self.out"; then
+        echo "[self-host-parity:parser-language-word] $label rejection emitted an AST" >&2
+        exit 1
+    fi
+done
 
 echo "[self-host-parity:parser-language-word] typed selectors and parser boundaries ok"
