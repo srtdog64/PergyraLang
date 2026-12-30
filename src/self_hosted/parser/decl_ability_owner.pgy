@@ -38,7 +38,7 @@ func ParseAbilityDecl(
     }
     ArraySet(cursor_out, 0, i);
     let generic_parameters: String = ParseGenericParameterListText(
-        content, n, i, cursor_out
+        location_context, content, n, i, cursor_out
     );
     i = cursor_out[0];
     if generic_parameters != "" {

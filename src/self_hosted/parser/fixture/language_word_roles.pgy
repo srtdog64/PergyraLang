@@ -58,11 +58,11 @@ func Consume(own value: Count) -> Count {
 }
 
 // A single ordered where grammar serves both declaration families.
-ability BatchProtocol<T, U> where T : Ready /* second bound */ + BatchReady<U>, U : Ready {
+ability BatchProtocol<T, U,> where T : Ready /* second bound */ + BatchReady<U>, U : Ready {
     func Accept(value: T) -> Void;
 }
 
-func ConsumeBound<T, U>(value: T) -> Void
+func ConsumeBound<T, U,>(value: T) -> Void
     where T : Ready + BatchReady<U>, U : Ready {
     return;
 }
@@ -74,3 +74,5 @@ func TypeWords(value: action, callback: func(Int) -> Int, item: slot<Int>, idle:
 func GroupedTypes(value: ((Int)), optional: (Int,), callback: (Int) -> Int, empty: ( )) -> (Void) {
     return;
 }
+
+class GenericMarker<T = Int,> { let value: T; }

@@ -23,6 +23,9 @@ NEGATIVE_CASES=(
     "src/self_hosted/parser/reject_fixture/function_type_extra_comma.pgy"
     "src/self_hosted/parser/reject_fixture/grouped_type_extra_comma.pgy"
     "src/self_hosted/parser/reject_fixture/grouped_type_reserved_name.pgy"
+    "src/self_hosted/parser/reject_fixture/generic_parameter_reserved_name.pgy"
+    "src/self_hosted/parser/reject_fixture/generic_parameter_placeholder.pgy"
+    "src/self_hosted/parser/reject_fixture/generic_parameter_numeric_name.pgy"
 )
 SELF_BIN="$BUILD_DIR/parser_c.exe"
 mkdir -p "$BUILD_DIR"

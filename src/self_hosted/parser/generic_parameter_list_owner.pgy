@@ -1,11 +1,29 @@
 // Parser owner for declaration-site generic parameter lists and defaults.
 
 import "cursor_owner.pgy";
-import "error_owner.pgy";
 import "type_name_owner.pgy";
 
+// Both declarations and where references use the same written identifier
+// rule. Type parameter elision remains unsupported by the checked grammar.
+func ReadGenericParameterName(
+    context: ParserSourceLocationContext, content: String, content_extent: Int,
+    start: Int, construct: String, inout cursor_out: Array<Int>
+) -> String {
+    let at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
+    ArraySet(cursor_out, 0, at);
+    let name: String = ReadIdentWithin(content, content_extent, at, cursor_out);
+    if name == "" || name == "_" ||
+        !SourceByteIsAlpha(SourceByteAt(content, content_extent, content_extent, at)) ||
+        ParserDeclarationNameReserved(name) {
+        ParseRefuse(context, at, "expected_token",
+            "expected", "generic parameter name", "construct", construct);
+    }
+    return name;
+}
+
 func ParseGenericParameterListText(
-    content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>
+    context: ParserSourceLocationContext, content: String, content_extent: Int,
+    start: Int, inout cursor_out: Array<Int>
 ) -> String {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     if !ParserByteIsWithin(content, content_extent, i, "<") {
@@ -15,22 +33,19 @@ func ParseGenericParameterListText(
     i = i + 1;
     var parameters: String = "";
     while true {
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        ArraySet(cursor_out, 0, i);
-        let name: String = ReadIdentWithin(content, content_extent, i, cursor_out);
+        let name: String = ReadGenericParameterName(
+            context, content, content_extent, i, "generic_parameters", cursor_out);
         i = cursor_out[0];
-        if name == "" {
-            Fail("expected generic parameter name", content, i);
-        }
         var parameter: String = name;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         if ParserByteIsWithin(content, content_extent, i, "=") {
             i = i + 1;
             ArraySet(cursor_out, 0, i);
-            let default_type: String = ReadType(content, content_extent, i, cursor_out);
+            let default_type: String = ReadTypeIn(context, content, content_extent, i, cursor_out);
             i = cursor_out[0];
             if default_type == "" {
-                Fail("expected generic parameter default type", content, i);
+                ParseRefuse(context, i, "type_name_invalid",
+                    "construct", "generic_parameter_default", "source_offset", ToString(i));
             }
             parameter = Concat(parameter, Concat(" = ", default_type));
         }
@@ -41,11 +56,16 @@ func ParseGenericParameterListText(
         }
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         if ParserByteIsWithin(content, content_extent, i, ",") {
-            i = i + 1;
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+            if ParserByteIsWithin(content, content_extent, i, ">") {
+                i = i + 1;
+                break;
+            }
             continue;
         }
         if !ParserByteIsWithin(content, content_extent, i, ">") {
-            Fail("expected ',' or '>' in generic parameter list", content, i);
+            ParseRefuse(context, i, "expected_token",
+                "expected", "comma or >", "construct", "generic_parameters");
         }
         i = i + 1;
         break;
@@ -65,17 +85,9 @@ func ParseGenericWhereClauseText(
     var result: String = "where ";
     var first_constraint: Bool = true;
     while true {
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        let name_at: Int = i;
-        ArraySet(cursor_out, 0, i);
-        let name: String = ReadIdentWithin(content, content_extent, i, cursor_out);
+        let name: String = ReadGenericParameterName(
+            context, content, content_extent, i, "where", cursor_out);
         i = cursor_out[0];
-        if name == "" || name == "_" ||
-            !SourceByteIsAlpha(SourceByteAt(content, content_extent, content_extent, name_at)) ||
-            ParserDeclarationNameReserved(name) {
-            ParseRefuse(context, name_at, "expected_token",
-                "expected", "generic parameter name", "construct", "where");
-        }
         i = ParseExpectInWithin(context, content, content_extent, i, ":", "where");
         if !first_constraint { result = Concat(result, ", "); }
         first_constraint = false;

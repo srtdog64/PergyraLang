@@ -200,7 +200,7 @@ func ParseFunctionObserved(
     // a `    Generic params: <T, U>` line after `Function: NAME`.
     ArraySet(cursor_out, 0, i);
     let generic_params: String = ParseGenericParameterListText(
-        content, content_extent, i, cursor_out
+        location_context, content, content_extent, i, cursor_out
     );
     i = cursor_out[0];
     i = ParseExpectInWithin(location_context, content, content_extent, i, "(", "function");

@@ -1,0 +1,1 @@
+class Broken<123> { let value: Int; }

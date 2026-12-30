@@ -1,0 +1,1 @@
+ability Broken<_> { func Accept() -> Void; }
