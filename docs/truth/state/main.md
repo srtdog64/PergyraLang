@@ -2,12 +2,13 @@
 
 GPT owns main ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)). Checked 2026-12-31 KST.
 
-## Current checkpoint (2026-12-31 01:50 KST)
+## Current checkpoint (2026-12-31 02:50 KST)
 
 - Published/local-tracking `main`: `b63acc44513fbd4007a65cc2986982fbd9d2646b`; sole remote branch. The [push CI](https://github.com/srtdog64/PergyraLang/actions/runs/52545337798) is terminal, 31 success / 5 failure / 1 skipped.
 - Last fully green push CI: [run 52458953217](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217) on `15d4987d742f8f4c5ecb977f4f212b50f7a33887`, 37/37. Later [Fuzz rotation](https://github.com/srtdog64/PergyraLang/actions/runs/52632150417) on b63 is not full push CI.
-- Local sole `main` before this state-only update: `fa6c0ad6e0e7b7ecaad19add90ef7008adab6863`, tree `4893b3932302ebd353690aaebf91cc3cd73597b4`; eight commits ahead, zero behind, tracked clean. No new remote push.
+- Local sole `main` before this state-only update: `84295792b04c43d309182ef93739c6b0093d3589`, tree `1d66781ef493af97696377599409849ec6644718`; twelve commits ahead, zero behind, tracked clean. No new remote push.
 - Local corrections: [C declarations](../../agent_work_directives/review_c_forward_declaration_2026-12-30.md), [LLVM intent symbols](../../agent_work_directives/review_llvm_intent_symbol_2026-12-30.md), [generated keyword inventory](../../agent_work_directives/review_keyword_inventory_regeneration_2026-12-30.md), lexer fixture expectations, [slice cast syntax](../../agent_work_directives/review_native_slice_cast_range_2026-12-31.md), [shared Slice/runtime rows](../../agent_work_directives/review_native_slice_runtime_inventory_2026-12-31.md), [checked Now return](../../agent_work_directives/review_native_checked_now_return_2026-12-31.md).
+- Source parser corrections: [requires lists and logistics AST](../../agent_work_directives/review_selfhost_requires_list_logistics_2026-12-31.md), [unused classifier removal](../../agent_work_directives/review_remove_unused_intent_classifier_2026-12-31.md), [immutable record shorthand](../../agent_work_directives/review_selfhost_immutable_record_shorthand_2026-12-31.md). Both source seeds match native AST for the 198 manifest rows and 13 ordinary/async examples; 12/13 domain examples match, with zone vessel still unsupported. No installed-driver or semantic authority closure implied.
 - Exact local gate results and incomplete installed-driver check: [gates](gates.md). No full CI or same-commit V1 closure. No known-red push.
 - SoT remains 67 CLOSED / 11 BRIDGE / 2 ACTIVE (80). No row closed by these changes.
 
