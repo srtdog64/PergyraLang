@@ -1,0 +1,7 @@
+func Count(values: Slice<Long>, first: Long, last: Long) -> Int {
+    return ArrayLength(values[(first as Int)..(last as Int)]);
+}
+func Main() -> Void {
+    let values: Array<Long> = [3L, 5L, 8L];
+    Log(Count(values[..], 1L, 3L));
+}

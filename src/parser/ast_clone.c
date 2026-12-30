@@ -138,6 +138,26 @@ ast_clone(ASTNode* node)
             clone = ast_create_unary(ast_clone_token(node->data.unary.op),
                 ast_clone(node->data.unary.operand));
             break;
+        case AST_CAST: {
+            /* Slice bounds can contain a cast. A syntax clone must retain
+             * the target spelling and a new operand, not semantic facts. */
+            if (node->data.cast.operand == NULL
+                || node->data.cast.target_type == NULL)
+                return NULL;
+            ASTNode* operand = ast_clone(node->data.cast.operand);
+            if (operand == NULL)
+                return NULL;
+            clone = ast_create_cast(operand, node->data.cast.target_type);
+            if (clone == NULL) {
+                ast_destroy(operand);
+                return NULL;
+            }
+            if (clone->data.cast.target_type == NULL) {
+                ast_destroy(clone);
+                return NULL;
+            }
+            break;
+        }
         case AST_MEMBER_ACCESS:
             clone = ast_create_member_access(ast_clone(node->data.member.object),
                 node->data.member.name);
