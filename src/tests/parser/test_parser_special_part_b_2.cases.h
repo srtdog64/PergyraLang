@@ -413,6 +413,8 @@ run_integral_float_ast_print_test(void)
         "    let i: Int = 16;\n"
         "    let precise: Float = 1.2345678;\n"
         "    let large: Float = 2147483520.0;\n"
+        "    let tiny: Float = 0.000001;\n"
+        "    let scale: Float = 1000000000.0;\n"
         "}\n";
     int failed = 0;
     Lexer *lexer = lexer_create(code);
@@ -431,7 +433,9 @@ run_integral_float_ast_print_test(void)
     if (!ast_print_contains(ast, "Let: f : Float = 16.0")
         || !ast_print_contains(ast, "Let: i : Int = 16")
         || !ast_print_contains(ast, "Let: precise : Float = 1.2345678")
-        || !ast_print_contains(ast, "Let: large : Float = 2147483520.0")) {
+        || !ast_print_contains(ast, "Let: large : Float = 2147483520.0")
+        || !ast_print_contains(ast, "Let: tiny : Float = 0.000001")
+        || !ast_print_contains(ast, "Let: scale : Float = 1000000000.0")) {
         printf("[FAIL] AST print changed numeric literal value or erased Float spelling\n");
         failed = 1;
     }
