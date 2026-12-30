@@ -157,76 +157,77 @@ func LanguageKeywordDebugIdentityAt(index: Int) -> String {
 }
 
 func LanguageKeywordDebugIdentity(text: String) -> String {
-    if text == "ability" { return "ABILITY"; }
-    if text == "as" { return "AS"; }
-    if text == "async" { return "ASYNC"; }
-    if text == "await" { return "AWAIT"; }
-    if text == "bind" { return "BIND"; }
-    if text == "break" { return "BREAK"; }
-    if text == "case" { return "CASE"; }
-    if text == "class" { return "CLASS"; }
-    if text == "collapse" { return "COLLAPSE"; }
-    if text == "compensate" { return "COMPENSATE"; }
-    if text == "continue" { return "CONTINUE"; }
-    if text == "default" { return "DEFAULT"; }
-    if text == "defer" { return "DEFER"; }
-    if text == "dyn" { return "DYN"; }
-    if text == "effect" { return "EFFECT"; }
-    if text == "else" { return "ELSE"; }
-    if text == "enum" { return "ENUM"; }
-    if text == "event" { return "EVENT"; }
-    if text == "export" { return "EXPORT"; }
-    if text == "extends" { return "EXTENDS"; }
-    if text == "extern" { return "EXTERN"; }
-    if text == "fail" { return "FAIL"; }
-    if text == "false" { return "FALSE"; }
-    if text == "for" { return "FOR"; }
-    if text == "func" { return "FUNC"; }
-    if text == "if" { return "IF"; }
-    if text == "impl" { return "IMPL"; }
-    if text == "import" { return "IMPORT"; }
-    if text == "in" { return "IN"; }
-    if text == "include" { return "INCLUDE"; }
-    if text == "innate" { return "INNATE"; }
-    if text == "intent" { return "INTENT"; }
-    if text == "let" { return "LET"; }
-    if text == "local" { return "LOCAL"; }
-    if text == "match" { return "MATCH"; }
-    if text == "namespace" { return "NAMESPACE"; }
-    if text == "nondeterministic" { return "NONDETERMINISTIC"; }
-    if text == "object" { return "OBJECT"; }
-    if text == "override" { return "OVERRIDE"; }
-    if text == "own" { return "OWN"; }
-    if text == "parallel" { return "PARALLEL"; }
-    if text == "party" { return "PARTY"; }
-    if text == "private" { return "PRIVATE"; }
-    if text == "public" { return "PUBLIC"; }
-    if text == "ref" { return "REF"; }
-    if text == "reflect" { return "REFLECT"; }
-    if text == "relation" { return "RELATION"; }
-    if text == "remote" { return "REMOTE"; }
-    if text == "return" { return "RETURN"; }
-    if text == "role" { return "ROLE"; }
-    if text == "roster" { return "ROSTER"; }
-    if text == "secure" { return "SECURE"; }
-    if text == "select" { return "SELECT"; }
-    if text == "shared" { return "SHARED"; }
-    if text == "slot" { return "SLOT"; }
-    if text == "spawn" { return "SPAWN"; }
-    if text == "struct" { return "STRUCT"; }
-    if text == "subject" { return "SUBJECT"; }
-    if text == "tobject" { return "TOBJECT"; }
-    if text == "transaction" { return "TRANSACTION"; }
-    if text == "true" { return "TRUE"; }
-    if text == "type" { return "TYPE"; }
-    if text == "unsafe" { return "UNSAFE"; }
-    if text == "use" { return "USE"; }
-    if text == "var" { return "VAR"; }
-    if text == "vessel" { return "VESSEL"; }
-    if text == "where" { return "WHERE"; }
-    if text == "while" { return "WHILE"; }
-    if text == "with" { return "WITH"; }
-    if text == "world" { return "WORLD"; }
-    if text == "zone" { return "ZONE"; }
+    let extent: Int = StringLength(text);
+    if extent == 2 && text == "as" { return "AS"; }
+    if extent == 2 && text == "if" { return "IF"; }
+    if extent == 2 && text == "in" { return "IN"; }
+    if extent == 3 && text == "dyn" { return "DYN"; }
+    if extent == 3 && text == "for" { return "FOR"; }
+    if extent == 3 && text == "let" { return "LET"; }
+    if extent == 3 && text == "own" { return "OWN"; }
+    if extent == 3 && text == "ref" { return "REF"; }
+    if extent == 3 && text == "use" { return "USE"; }
+    if extent == 3 && text == "var" { return "VAR"; }
+    if extent == 4 && text == "bind" { return "BIND"; }
+    if extent == 4 && text == "case" { return "CASE"; }
+    if extent == 4 && text == "else" { return "ELSE"; }
+    if extent == 4 && text == "enum" { return "ENUM"; }
+    if extent == 4 && text == "fail" { return "FAIL"; }
+    if extent == 4 && text == "func" { return "FUNC"; }
+    if extent == 4 && text == "impl" { return "IMPL"; }
+    if extent == 4 && text == "role" { return "ROLE"; }
+    if extent == 4 && text == "slot" { return "SLOT"; }
+    if extent == 4 && text == "true" { return "TRUE"; }
+    if extent == 4 && text == "type" { return "TYPE"; }
+    if extent == 4 && text == "with" { return "WITH"; }
+    if extent == 4 && text == "zone" { return "ZONE"; }
+    if extent == 5 && text == "async" { return "ASYNC"; }
+    if extent == 5 && text == "await" { return "AWAIT"; }
+    if extent == 5 && text == "break" { return "BREAK"; }
+    if extent == 5 && text == "class" { return "CLASS"; }
+    if extent == 5 && text == "defer" { return "DEFER"; }
+    if extent == 5 && text == "event" { return "EVENT"; }
+    if extent == 5 && text == "false" { return "FALSE"; }
+    if extent == 5 && text == "local" { return "LOCAL"; }
+    if extent == 5 && text == "match" { return "MATCH"; }
+    if extent == 5 && text == "party" { return "PARTY"; }
+    if extent == 5 && text == "spawn" { return "SPAWN"; }
+    if extent == 5 && text == "where" { return "WHERE"; }
+    if extent == 5 && text == "while" { return "WHILE"; }
+    if extent == 5 && text == "world" { return "WORLD"; }
+    if extent == 6 && text == "effect" { return "EFFECT"; }
+    if extent == 6 && text == "export" { return "EXPORT"; }
+    if extent == 6 && text == "extern" { return "EXTERN"; }
+    if extent == 6 && text == "import" { return "IMPORT"; }
+    if extent == 6 && text == "innate" { return "INNATE"; }
+    if extent == 6 && text == "intent" { return "INTENT"; }
+    if extent == 6 && text == "object" { return "OBJECT"; }
+    if extent == 6 && text == "public" { return "PUBLIC"; }
+    if extent == 6 && text == "remote" { return "REMOTE"; }
+    if extent == 6 && text == "return" { return "RETURN"; }
+    if extent == 6 && text == "roster" { return "ROSTER"; }
+    if extent == 6 && text == "secure" { return "SECURE"; }
+    if extent == 6 && text == "select" { return "SELECT"; }
+    if extent == 6 && text == "shared" { return "SHARED"; }
+    if extent == 6 && text == "struct" { return "STRUCT"; }
+    if extent == 6 && text == "unsafe" { return "UNSAFE"; }
+    if extent == 6 && text == "vessel" { return "VESSEL"; }
+    if extent == 7 && text == "ability" { return "ABILITY"; }
+    if extent == 7 && text == "default" { return "DEFAULT"; }
+    if extent == 7 && text == "extends" { return "EXTENDS"; }
+    if extent == 7 && text == "include" { return "INCLUDE"; }
+    if extent == 7 && text == "private" { return "PRIVATE"; }
+    if extent == 7 && text == "reflect" { return "REFLECT"; }
+    if extent == 7 && text == "subject" { return "SUBJECT"; }
+    if extent == 7 && text == "tobject" { return "TOBJECT"; }
+    if extent == 8 && text == "collapse" { return "COLLAPSE"; }
+    if extent == 8 && text == "continue" { return "CONTINUE"; }
+    if extent == 8 && text == "override" { return "OVERRIDE"; }
+    if extent == 8 && text == "parallel" { return "PARALLEL"; }
+    if extent == 8 && text == "relation" { return "RELATION"; }
+    if extent == 9 && text == "namespace" { return "NAMESPACE"; }
+    if extent == 10 && text == "compensate" { return "COMPENSATE"; }
+    if extent == 11 && text == "transaction" { return "TRANSACTION"; }
+    if extent == 16 && text == "nondeterministic" { return "NONDETERMINISTIC"; }
     return "IDENTIFIER";
 }

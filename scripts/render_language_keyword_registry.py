@@ -490,9 +490,12 @@ def _render_compatibility_projection(rows: list[KeywordRow]) -> str:
         lambda row: row.debug_identity,
     )
     lines.extend(["", "func LanguageKeywordDebugIdentity(text: String) -> String {"])
-    for row in legacy:
+    # Reserved spellings are ASCII. An extent guard eliminates impossible
+    # string comparisons without changing the authoritative registry rows.
+    lines.append("    let extent: Int = StringLength(text);")
+    for row in sorted(legacy, key=lambda row: len(row.spelling)):
         lines.append(
-            f'    if text == "{row.spelling}" '
+            f'    if extent == {len(row.spelling)} && text == "{row.spelling}" '
             f'{{ return "{row.debug_identity}"; }}'
         )
     lines.extend(['    return "IDENTIFIER";', "}", ""])
