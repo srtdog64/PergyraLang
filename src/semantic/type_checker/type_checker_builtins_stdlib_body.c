@@ -254,6 +254,12 @@ type_check_resolved_stdlib_call(ASTNode *expr, const char *name,
             return TYPE_UNKNOWN;
         semantic_record_builtin_effect(ctx, expr, name);
         semantic_record_capability(ctx, capability_for_builtin("Now"));
+        /* Carry the checked clock result, rather than asking a backend to
+         * infer its width from the builtin spelling. */
+        if (!ast_call_set_semantic_value_type_name_copy(expr, TYPE_LONG->name)) {
+            semantic_error(ctx, expr, "Now result type receipt could not be recorded");
+            return TYPE_UNKNOWN;
+        }
         return TYPE_LONG;
     case BUILTIN_SLEEP:
         return type_check_builtin_sleep(expr, ctx);

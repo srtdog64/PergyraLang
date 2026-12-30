@@ -1,6 +1,9 @@
 func Main() -> Void {
     let t: Long = Now();
     Log(t >= 0L);
+    let inferred = Now();
+    let checked: Long = inferred;
+    Log(checked >= t);
     Sleep(0);
     Log("timer-ok");
 }
