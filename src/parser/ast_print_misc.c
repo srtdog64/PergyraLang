@@ -1,6 +1,7 @@
 ﻿#include "ast_print_internal.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 void
@@ -23,6 +24,13 @@ ast_print_number_text(const ASTNode *node, char *buffer, size_t capacity)
 
     const char *format = ast_number_is_float(node) ? "%g" : "%.0f";
     int written = snprintf(buffer, capacity, format, node->data.number.value);
+    /* Keep the compact spelling when it round-trips. A six-digit %g
+     * projection must never change the parsed numeric value. */
+    if (ast_number_is_float(node)
+        && written >= 0 && (size_t)written < capacity
+        && strtod(buffer, NULL) != node->data.number.value) {
+        written = snprintf(buffer, capacity, "%.17g", node->data.number.value);
+    }
     if (written < 0 || (size_t)written >= capacity) {
         buffer[0] = '\0';
         return;
