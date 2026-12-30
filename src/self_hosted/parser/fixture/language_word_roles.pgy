@@ -66,3 +66,7 @@ func ConsumeBound<T, U>(value: T) -> Void
     where T : Ready + BatchReady<U>, U : Ready {
     return;
 }
+
+func TypeWords(value: action, callback: func(Int) -> Int, item: slot<Int>) -> Void {
+    return;
+}

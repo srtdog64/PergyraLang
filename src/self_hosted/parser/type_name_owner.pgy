@@ -26,18 +26,25 @@ func ReadTypeFact(ref bindings: ParserModuleBindings,
         ArraySet(cursor_out, 0, i);
         return base;
     }
-    if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordSlot) {
-        base = "Slot";
-    }
+    let slot_word: Bool = MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordSlot);
+    let function_word: Bool = MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordFunc);
+    let after_ws: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordImpl) {
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-        ArraySet(cursor_out, 0, i);
-        return ReadTypeFact(bindings, content, content_extent, i, cursor_out);
+        ArraySet(cursor_out, 0, after_ws);
+        return ReadTypeFact(bindings, content, content_extent, after_ws, cursor_out);
     }
+    // A written type name uses the lexer registry's identifier identity.
+    // The existing slot and function productions are the reserved forms.
+    if base == "_" ||
+        !SourceByteIsAlpha(SourceByteAt(content, content_extent, content_extent, base_start)) ||
+        (!slot_word && !function_word && ParserDeclarationNameReserved(base)) ||
+        (function_word && !ParserByteIsWithin(content, content_extent, after_ws, "(")) {
+        return "";
+    }
+    if slot_word { base = "Slot"; }
     base = ParserBoundType(bindings, base);
     var type_text: String = base;
-    let after_ws: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-    if MatchLanguageWordWithin(content, content_extent, base_start, LanguageWordId.WordFunc) && ParserByteIsWithin(content, content_extent, after_ws, "(") {
+    if function_word {
         i = after_ws + 1;
         var params: String = "";
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
