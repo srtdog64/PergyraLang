@@ -28,6 +28,12 @@ func AppendLine(acc: String, line: String) -> String {
     return Concat(acc, Concat("\n", line));
 }
 
+// Omit an absent AST field; present fields use the same line join owner.
+func AppendPresentAstLine(acc: String, prefix: String, value: String) -> String {
+    if value == "" { return acc; }
+    return AppendLine(acc, Concat(prefix, value));
+}
+
 func AppendImplicitMain(decls: String, body: String) -> String {
     if StringLength(body) == 0 {
         return decls;

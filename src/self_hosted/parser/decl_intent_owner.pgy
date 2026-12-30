@@ -380,7 +380,11 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 }
                 i = ParseExpectInWithin(location_context, content, n, i, ":", "intent_step_clause");
                 var val: String = "";
-                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordTransfer) {
+                if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordRequires) {
+                    val = ReadRequiredTypeListIn(location_context, content, n, i,
+                        "intent_step_clause", cursor_out);
+                    i = cursor_out[0];
+                } else if MatchLanguageWordWithin(content, n, clause_start, LanguageWordId.WordTransfer) {
                     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                     let t_start: Int = i;
                     while i < n && !ParserByteIsWithin(content, n, i, ";") {
@@ -492,30 +496,16 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 step_out = AppendLine(step_out, Concat("      Compensate: ", s_compensates[compensate_i]));
                 compensate_i = compensate_i + 1;
             }
-            if StringLength(s_guard) > 0 {
-                step_out = AppendLine(step_out, Concat("      Guard: ", s_guard));
-            }
-            if StringLength(s_post) > 0 {
-                step_out = AppendLine(step_out, Concat("      Post: ", s_post));
-            }
-            if s_pre != "" {
-                step_out = AppendLine(step_out, Concat("      Pre: ", s_pre));
-            }
-            if s_invariant != "" {
-                step_out = AppendLine(step_out, Concat("      Invariant: ", s_invariant));
-            }
-            if StringLength(s_requires) > 0 {
-                step_out = AppendLine(step_out, Concat("      Requires: ", s_requires));
-            }
-            if StringLength(s_auth) > 0 {
-                step_out = AppendLine(step_out, Concat("      AuthorizedBy: ", s_auth));
-            }
-            if StringLength(s_causes) > 0 {
-                step_out = AppendLine(step_out, Concat("      Causes: ", s_causes));
-            }
-            if StringLength(s_expect) > 0 {
-                step_out = AppendLine(step_out, Concat("      Expect: ", s_expect));
-            }
+            // Canonical AST order matches the native intent step printer and
+            // its corresponding expression graph lanes, independent of clause order.
+            step_out = AppendPresentAstLine(step_out, "      Pre: ", s_pre);
+            step_out = AppendPresentAstLine(step_out, "      Guard: ", s_guard);
+            step_out = AppendPresentAstLine(step_out, "      Post: ", s_post);
+            step_out = AppendPresentAstLine(step_out, "      Invariant: ", s_invariant);
+            step_out = AppendPresentAstLine(step_out, "      Requires: ", s_requires);
+            step_out = AppendPresentAstLine(step_out, "      AuthorizedBy: ", s_auth);
+            step_out = AppendPresentAstLine(step_out, "      Causes: ", s_causes);
+            step_out = AppendPresentAstLine(step_out, "      Expect: ", s_expect);
             if defaults.provenance_text != "" {
                 step_out = AppendLine(step_out, Concat("      ContractProvenance: ", defaults.provenance_text));
             }
@@ -526,6 +516,10 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
                 );
             }
             ParserExpressionGraphsAppendRowsInto(intent_expression_graphs, s_compensate_graphs);
+            if s_pre != "" {
+                ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepPreTag(),
+                    AstExpressionLaneAtom(), s_pre_fact);
+            }
             if StringLength(s_guard) > 0 {
                 ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepGuardTag(),
                     AstExpressionLaneAtom(), s_guard_fact);
@@ -533,10 +527,6 @@ func ParseIntentDecl(content: String, start: Int, inout cursor_out: Array<Int>, 
             if StringLength(s_post) > 0 {
                 ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepPostTag(),
                     AstExpressionLaneAtom(), s_post_fact);
-            }
-            if s_pre != "" {
-                ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepPreTag(),
-                    AstExpressionLaneAtom(), s_pre_fact);
             }
             if s_invariant != "" {
                 ParserExpressionGraphsAppendInto(intent_expression_graphs, TypedAstKindIntentStepInvariantTag(),

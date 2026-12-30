@@ -318,22 +318,9 @@ func ParseFunctionObserved(
             saw_requires = true;
             i = LanguageWordEnd(i, LanguageWordId.WordRequires);
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-            ArraySet(cursor_out, 0, i);
-            req_type = ReadTypeIn(location_context, content, content_extent, i, cursor_out);
+            req_type = ReadRequiredTypeListIn(location_context, content, content_extent,
+                i, "action_requires", cursor_out);
             i = cursor_out[0];
-            while true {
-                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                if ParserByteIsWithin(content, content_extent, i, ",") {
-                    i = i + 1;
-                    i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                    ArraySet(cursor_out, 0, i);
-                    let next_req: String = ReadTypeIn(location_context, content, content_extent, i, cursor_out);
-                    i = cursor_out[0];
-                    req_type = Concat(req_type, Concat(", ", next_req));
-                    continue;
-                }
-                break;
-            }
             continue;
         }
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordWithin) {

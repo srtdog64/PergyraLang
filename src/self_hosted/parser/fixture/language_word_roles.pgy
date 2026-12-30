@@ -4,8 +4,15 @@ ability Ready {
     func Read(ref value: Count) -> Count
 }
 
+ability BatchReady<T> {
+    func Mark(value: T) -> Bool;
+}
+
 subject Worker {
-    action Touch(self) -> Void {}
+    action Touch(self) -> Void
+        requires Ready, BatchReady<Int>
+        within CheckZone
+        authorized by self {}
 }
 
 role Reader for Worker {
@@ -13,6 +20,32 @@ role Reader for Worker {
         func Read(ref value: Count) -> Count {
             return value;
         }
+    }
+    impl ability BatchReady<Int> {
+        func Mark(value: Int) -> Bool {
+            return true;
+        }
+    }
+}
+
+zone CheckZone {
+    subject slot worker: Worker
+    authority worker requires Ready, BatchReady<Int>
+}
+
+intent Check(area: CheckZone, worker: Worker) {
+    step touch {
+        where: CheckZone;
+        using: area;
+        who: worker;
+        requires: Ready, BatchReady<Int>;
+        authorized by: worker;
+        on: worker.Touch();
+        post: true;
+        guard: true;
+        pre: true;
+        invariant: true;
+        expect: true;
     }
 }
 

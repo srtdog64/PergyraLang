@@ -188,6 +188,32 @@ func ReadTypeIn(
     return type_text;
 }
 
+// All requires clauses carry the same ordered, non-empty list of written
+// types. Read each full type before looking for a list separator, so commas
+// in generic arguments remain inside their owning type.
+func ReadRequiredTypeListIn(
+    context: ParserSourceLocationContext, content: String, content_extent: Int,
+    start: Int, construct: String, inout cursor_out: Array<Int>
+) -> String {
+    var i: Int = start;
+    var types: String = "";
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        ArraySet(cursor_out, 0, i);
+        let item: String = ReadTypeIn(context, content, content_extent, i, cursor_out);
+        if item == "" {
+            ParseRefuse(context, i, "type_name_invalid", "construct", construct,
+                "source_offset", ToString(i));
+        }
+        if types == "" { types = item; } else { types = Concat(types, Concat(", ", item)); }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+        if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+        i = i + 1;
+    }
+    ArraySet(cursor_out, 0, i);
+    return types;
+}
+
 // Context-free callers keep the old contract (a malformed type stops the
 // parse) and now name the code; they have no position to give.
 func ReadType(content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {

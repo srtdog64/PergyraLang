@@ -398,21 +398,9 @@ func ParseZoneDecl(
                 i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
                 ArraySet(cursor_out, 0, i);
                 let requires_location: Int = ParserSourceLocationReserve(location_context, i, source_locations);
-                auth_req = ReadTypeIn(location_context, content, n, i, cursor_out);
+                auth_req = ReadRequiredTypeListIn(location_context, content, n,
+                    i, "zone_authority", cursor_out);
                 i = cursor_out[0];
-                while true {
-                    i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                    if ParserByteIsWithin(content, n, i, ",") {
-                        i = i + 1;
-                        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-                        ArraySet(cursor_out, 0, i);
-                        let next_req: String = ReadTypeIn(location_context, content, n, i, cursor_out);
-                        i = cursor_out[0];
-                        auth_req = Concat(auth_req, Concat(", ", next_req));
-                        continue;
-                    }
-                    break;
-                }
                 ParserSourceLocationCommit(requires_location, TypedAstKindActionRequiresTag(), auth_req, source_locations);
             }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
