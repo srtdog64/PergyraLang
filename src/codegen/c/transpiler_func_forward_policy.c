@@ -18,6 +18,7 @@
 #include "transpiler_mir_inventory_intent_collect.h"
 #include "transpiler_mir_signature.h"
 #include "../../parser/ast_api.h"
+#include "../../runtime/pgy_runtime_builtin_array_types.h"
 
 static int
 transpiler_forward_allowed_type_compare(const void *key, const void *entry)
@@ -72,9 +73,11 @@ static bool
 transpiler_forward_runtime_slice_is_predeclared(TranspilerCtx *ctx,
                                                 const char *type_name)
 {
+#define PGY_SLICE_NAME(Suffix, Ctype) #Suffix,
     static const char *const elements[] = {
-        "Bool", "Double", "Float", "Int", "Long", "String",
+        PGY_RUNTIME_BUILTIN_ARRAY_TYPES(PGY_SLICE_NAME)
     };
+#undef PGY_SLICE_NAME
     if (type_name == NULL || strncmp(type_name, "Slice<", 6) != 0)
         return false;
     const char *inner = type_name + 6;

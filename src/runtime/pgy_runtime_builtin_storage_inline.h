@@ -38,12 +38,9 @@ PGY_BOX_DEFINE(String, char*)
  * Instantiate Array / Slice / Rc / Weak / BoxArray for Built-ins
  * ================================================================= */
 
-PGY_ARRAY_DEFINE(Int,    int32_t)
-PGY_ARRAY_DEFINE(Long,   int64_t)
-PGY_ARRAY_DEFINE(Float,  float)
-PGY_ARRAY_DEFINE(Double, double)
-PGY_ARRAY_DEFINE(Bool,   bool)
-PGY_ARRAY_DEFINE(String, char*)
+#include "pgy_runtime_builtin_array_types.h"
+
+PGY_RUNTIME_BUILTIN_ARRAY_TYPES(PGY_ARRAY_DEFINE)
 
 /* Explicit owner pair for compiler semantic scratch arrays. The ordinary
  * Array<String> beta surface remains no-free; these helpers are valid only
