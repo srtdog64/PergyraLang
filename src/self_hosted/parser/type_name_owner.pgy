@@ -128,12 +128,12 @@ func ReadTypePrimaryFact(ref bindings: ParserModuleBindings,
                 ArraySet(cursor_out, 0, i);
                 return "";
             }
-            var label: String = "";
-            var label_i: Int = 0;
-            while label_i < StringLength(arg) && ParserCharAt(arg, label_i) != "<" {
-                label = Concat(label, ParserCharAt(arg, label_i));
-                label_i = label_i + 1;
-            }
+            // The existing label is the prefix before the first generic
+            // opener. Copy that window once instead of allocating each byte.
+            let arg_extent: Int = StringLength(arg);
+            var label_extent: Int = StringIndexOf(arg, "<");
+            if label_extent < 0 { label_extent = arg_extent; }
+            let label: String = SubstringWithLen(arg, arg_extent, 0, label_extent);
             let printed: String = Concat(label, Concat(": ", arg));
             if StringLength(args) == 0 {
                 args = printed;
