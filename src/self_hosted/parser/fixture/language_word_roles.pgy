@@ -70,3 +70,7 @@ func ConsumeBound<T, U>(value: T) -> Void
 func TypeWords(value: action, callback: func(Int) -> Int, item: slot<Int>, idle: func(), notify: func(Int,)) -> Void {
     return;
 }
+
+func GroupedTypes(value: ((Int)), optional: (Int,), callback: (Int) -> Int, empty: ( )) -> (Void) {
+    return;
+}

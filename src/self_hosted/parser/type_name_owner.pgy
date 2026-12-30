@@ -10,12 +10,29 @@ import "source_refusal_owner.pgy";
 // Returns "" in two cases: no type name at `start` (cursor unmoved), or a
 // malformed type (cursor left where it went wrong). It never stops the
 // process; ReadType/ReadTypeIn decide that for their callers.
-func ReadTypeFact(ref bindings: ParserModuleBindings,
+func ReadTypePrimaryFact(ref bindings: ParserModuleBindings,
     content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
-    if ParserByteIsWithin(content, content_extent, i, "(") && ParserByteIsWithin(content, content_extent, i + 1, ")") {
-        ArraySet(cursor_out, 0, i + 2);
-        return "Void";
+    if ParserByteIsWithin(content, content_extent, i, "(") {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+        var grouped: String = "Void";
+        if !ParserByteIsWithin(content, content_extent, i, ")") {
+            ArraySet(cursor_out, 0, i);
+            grouped = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+            if grouped == "" { return ""; }
+            if ParserByteIsWithin(content, content_extent, i, ",") {
+                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+            }
+        }
+        // Empty parentheses and one grouped type carry existing type
+        // identities. More than one element still has no tuple carrier.
+        if !ParserByteIsWithin(content, content_extent, i, ")") {
+            ArraySet(cursor_out, 0, i);
+            return "";
+        }
+        ArraySet(cursor_out, 0, i + 1);
+        return grouped;
     }
     ArraySet(cursor_out, 0, i);
     let base_start: Int = i;
@@ -134,6 +151,17 @@ func ReadTypeFact(ref bindings: ParserModuleBindings,
         i = i + 1;
         type_text = Concat(base, Concat("<", Concat(args, ">")));
     }
+    ArraySet(cursor_out, 0, i);
+    return type_text;
+}
+
+// All written type primaries, including an empty or single-type group,
+// flow through the same arrow/intersection suffix reader.
+func ReadTypeFact(ref bindings: ParserModuleBindings,
+    content: String, content_extent: Int, start: Int, inout cursor_out: Array<Int>) -> String {
+    var type_text: String = ReadTypePrimaryFact(bindings, content, content_extent, start, cursor_out);
+    if type_text == "" { return ""; }
+    var i: Int = cursor_out[0];
     let arrow_i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if ParserByteIsWithin(content, content_extent, arrow_i, "-") && ParserByteIsWithin(content, content_extent, arrow_i + 1, ">") {
         i = arrow_i + 2;
