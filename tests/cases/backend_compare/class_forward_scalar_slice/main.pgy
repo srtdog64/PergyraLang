@@ -1,0 +1,21 @@
+class Probe {
+    let base: Long;
+    func LongResult(self, delta: Long) -> Long {
+        return AddLong(base, delta);
+    }
+    func SliceResult(self, ids: Slice<Int>) -> Int {
+        return FirstInt(ids);
+    }
+}
+func AddLong(x: Long, y: Long) -> Long {
+    return x + y;
+}
+func FirstInt(ids: Slice<Int>) -> Int {
+    return ids[0];
+}
+func Main() -> Void {
+    let p = Probe(4L);
+    let ids: Array<Int> = [9, 2];
+    Log(p.LongResult(3L));
+    Log(p.SliceResult(ids[..]));
+}

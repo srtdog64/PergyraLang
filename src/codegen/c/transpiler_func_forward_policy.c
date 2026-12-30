@@ -33,15 +33,12 @@ transpiler_forward_type_name_is_allowed(const char *name)
 {
     static const char *allowed_names[] = {
         "Array",
-        "Bool",
         "Box",
         "Byte",
         "Channel",
         "Char",
         "DeviceSlot",
-        "Float",
         "Future",
-        "Int",
         "Option",
         "Qubit",
         "Rc",
@@ -50,20 +47,46 @@ transpiler_forward_type_name_is_allowed(const char *name)
         "SecureSlot",
         "Slice",
         "Slot",
-        "String",
-        "Void",
         "Weak",
     };
     const char **match;
 
     if (name == NULL)
         return false;
+    /* Primitive C spellings do not depend on a generated nominal layout.
+     * The mapping owner returns the input pointer for unknown names. */
+    if (pergyra_primitive_to_c(name) != name)
+        return true;
     match = (const char **)bsearch(&name,
         allowed_names,
         sizeof(allowed_names) / sizeof(allowed_names[0]),
         sizeof(allowed_names[0]),
         transpiler_forward_allowed_type_compare);
     return match != NULL;
+}
+
+/* These exact Slice instances are published by the runtime's
+ * PGY_ARRAY_DEFINE builtin rows. Do not admit arbitrary Slice<T> before
+ * its specialization exists, or nominal names that shadow a builtin. */
+static bool
+transpiler_forward_runtime_slice_is_predeclared(TranspilerCtx *ctx,
+                                                const char *type_name)
+{
+    static const char *const elements[] = {
+        "Bool", "Double", "Float", "Int", "Long", "String",
+    };
+    if (type_name == NULL || strncmp(type_name, "Slice<", 6) != 0)
+        return false;
+    const char *inner = type_name + 6;
+    for (size_t i = 0; i < sizeof(elements) / sizeof(elements[0]); i++) {
+        size_t len = strlen(elements[i]);
+        if (strncmp(inner, elements[i], len) == 0
+            && inner[len] == '>' && inner[len + 1] == '\0') {
+            return !transpiler_decl_exists_local(ctx, AST_ENUM_DECL, elements[i])
+                && !transpiler_decl_exists_local(ctx, AST_CLASS_DECL, elements[i]);
+        }
+    }
+    return false;
 }
 
 bool
@@ -91,6 +114,8 @@ transpiler_can_forward_declare_type_name_early(TranspilerCtx *ctx,
     /* A user enum may take a builtin type's spelling (`enum Result`); its
      * typedef is emitted with the user enums, after the early prototypes,
      * so the builtin early-forward row does not cover it. */
+    if (transpiler_forward_runtime_slice_is_predeclared(ctx, type_name))
+        return true;
     if (transpiler_forward_type_name_is_allowed(type_name))
         return !transpiler_decl_exists_local(ctx, AST_ENUM_DECL, type_name);
     return transpiler_decl_exists_local(ctx, AST_CLASS_DECL, type_name);
@@ -199,6 +224,8 @@ transpiler_forward_type_name_stage(TranspilerCtx *ctx,
                 depth + 1);
     }
     /* A user `enum Result` / `enum Option` takes the enum row below. */
+    if (transpiler_forward_runtime_slice_is_predeclared(ctx, type_name))
+        return TRANSPILER_FUNC_FORWARD_STAGE_EARLY;
     if (transpiler_forward_type_name_is_allowed(type_name)
         && !transpiler_decl_exists_local(ctx, AST_ENUM_DECL, type_name))
         return TRANSPILER_FUNC_FORWARD_STAGE_EARLY;

@@ -1434,6 +1434,7 @@ main() {
         "tests/cases/backend_compare/channel_send_recv_basic"
         "tests/cases/backend_compare/class_alive_while_loop"
         "tests/cases/backend_compare/class_arg_helper_loop"
+        "tests/cases/backend_compare/class_forward_scalar_slice"
         "tests/cases/backend_compare/class_as_strategy"
         "tests/cases/backend_compare/class_bool_method_filter"
         "tests/cases/backend_compare/class_bump_option_match"
