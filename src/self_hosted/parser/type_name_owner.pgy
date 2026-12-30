@@ -65,6 +65,7 @@ func ReadTypeFact(ref bindings: ParserModuleBindings,
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
                 if ParserByteIsWithin(content, content_extent, i, ",") {
                     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+                    if ParserByteIsWithin(content, content_extent, i, ")") { break; }
                     continue;
                 }
                 break;
@@ -74,18 +75,21 @@ func ReadTypeFact(ref bindings: ParserModuleBindings,
             ArraySet(cursor_out, 0, i);
             return "";
         }
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
-        if !ParserByteIsWithin(content, content_extent, i, "-") || !ParserByteIsWithin(content, content_extent, i + 1, ">") {
+        // A written func type without a return arrow has the same Void
+        // result as the native type production. An explicit arrow still
+        // requires a complete written return type.
+        i = i + 1;
+        let return_at: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        var ret_type: String = "Void";
+        if ParserByteIsWithin(content, content_extent, return_at, "-") && ParserByteIsWithin(content, content_extent, return_at + 1, ">") {
+            i = return_at + 2;
             ArraySet(cursor_out, 0, i);
-            return "";
-        }
-        i = i + 2;
-        ArraySet(cursor_out, 0, i);
-        let ret_type: String = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
-        i = cursor_out[0];
-        if StringLength(ret_type) == 0 {
-            ArraySet(cursor_out, 0, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i));
-            return "";
+            ret_type = ReadTypeFact(bindings, content, content_extent, i, cursor_out);
+            i = cursor_out[0];
+            if StringLength(ret_type) == 0 {
+                ArraySet(cursor_out, 0, SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i));
+                return "";
+            }
         }
         type_text = Concat("func(", Concat(params, Concat(") -> ", ret_type)));
     } else if ParserByteIsWithin(content, content_extent, after_ws, "<") {

@@ -67,6 +67,6 @@ func ConsumeBound<T, U>(value: T) -> Void
     return;
 }
 
-func TypeWords(value: action, callback: func(Int) -> Int, item: slot<Int>) -> Void {
+func TypeWords(value: action, callback: func(Int) -> Int, item: slot<Int>, idle: func(), notify: func(Int,)) -> Void {
     return;
 }
