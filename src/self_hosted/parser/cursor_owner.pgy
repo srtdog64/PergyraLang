@@ -167,22 +167,16 @@ func ReadNumberWithin(
         }
     }
     ArraySet(cursor_out, 0, i);
-    var text: String = SubstringWithLen(content, n, start, i - start);
+    // Preserve the source-consumption extent independently of the emitted
+    // spelling. Keep one fractional digit and copy the final window once.
+    var trim_to: Int = i;
     if has_frac {
-        // dot_idx in `text` is (frac_start - start).
-        let dot_idx: Int = frac_start - start;
-        var trim_to: Int = StringLength(text);
-        // `text` mirrors content[start, i); read its digits in place.
-        while trim_to > dot_idx + 1 &&
-            SourceByteAt(content, n, n, start + trim_to - 1) == SourceByteOf("0") {
+        while trim_to > frac_start + 2 &&
+            SourceByteAt(content, n, n, trim_to - 1) == SourceByteOf("0") {
             trim_to = trim_to - 1;
         }
-        if trim_to == dot_idx + 1 {
-            return Concat(Substring(text, 0, dot_idx), ".0");
-        }
-        text = Substring(text, 0, trim_to);
     }
-    return text;
+    return SubstringWithLen(content, n, start, trim_to - start);
 }
 
 func ParserNumberSpellingContractReady() -> Bool {
@@ -196,6 +190,18 @@ func ParserNumberSpellingContractReady() -> Bool {
     }
     ArraySet(cursor, 0, 0);
     if ReadNumber("16", 0, cursor) != "16" || cursor[0] != 2 {
+        return false;
+    }
+    ArraySet(cursor, 0, 0);
+    if ReadNumber("1.0000", 0, cursor) != "1.0" || cursor[0] != 6 {
+        return false;
+    }
+    ArraySet(cursor, 0, 0);
+    if ReadNumber("0.120000", 0, cursor) != "0.12" || cursor[0] != 8 {
+        return false;
+    }
+    ArraySet(cursor, 0, 0);
+    if ReadNumber("0..10", 0, cursor) != "0" || cursor[0] != 1 {
         return false;
     }
     ArraySet(cursor, 0, 0);
