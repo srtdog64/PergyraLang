@@ -1,6 +1,14 @@
 # Main and CI
 
-GPT owns main ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)). Checked 2026-12-29 KST.
+GPT owns main ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)). Checked 2026-12-30 KST.
+
+## Current checkpoint (2026-12-30 20:00 KST)
+
+- Published/local-tracking `main`: `b63acc44513fbd4007a65cc2986982fbd9d2646b`; sole remote branch. The [push CI](https://github.com/srtdog64/PergyraLang/actions/runs/52545337798) is terminal, 31 success / 5 failure / 1 skipped.
+- Last fully green push CI: [run 52458953217](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217) on `15d4987d742f8f4c5ecb977f4f212b50f7a33887`, 37/37. Later [Fuzz rotation](https://github.com/srtdog64/PergyraLang/actions/runs/52632150417) on b63 is not full push CI.
+- Local main has three reviewed, unpushed changes through `b9f2616a1c6d89940967e1f3a6c82e34b8029a70` before this record update: [C declarations](../../agent_work_directives/review_c_forward_declaration_2026-12-30.md), [LLVM intent symbols](../../agent_work_directives/review_llvm_intent_symbol_2026-12-30.md), [generated keyword inventory](../../agent_work_directives/review_keyword_inventory_regeneration_2026-12-30.md).
+- Local evidence only: scoped regressions 74/74 and 17/17, independent positive/negative runs, keyword registry gate passes. No full CI or same-commit V1 closure. No known-red push.
+- SoT remains 67 CLOSED / 11 BRIDGE / 2 ACTIVE (80). No row closed by these changes.
 
 | Revision | Evidence |
 |---|---|
