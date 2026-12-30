@@ -1,0 +1,1 @@
+ability Broken<T> where T: { func Accept(value: T) -> Void; }

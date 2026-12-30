@@ -14,6 +14,8 @@ POSITIVE_REL="src/self_hosted/parser/fixture/language_word_roles.pgy"
 NEGATIVE_CASES=(
     "src/self_hosted/parser/reject_fixture/systemic_slot.pgy"
     "src/self_hosted/parser/reject_fixture/record_alias_reserved_field.pgy"
+    "src/self_hosted/parser/reject_fixture/generic_where_ability_missing_bound.pgy"
+    "src/self_hosted/parser/reject_fixture/generic_where_function_trailing_plus.pgy"
 )
 SELF_BIN="$BUILD_DIR/parser_c.exe"
 mkdir -p "$BUILD_DIR"

@@ -56,3 +56,13 @@ intent Check(area: CheckZone, worker: Worker) {
 func Consume(own value: Count) -> Count {
     return value;
 }
+
+// A single ordered where grammar serves both declaration families.
+ability BatchProtocol<T, U> where T : Ready /* second bound */ + BatchReady<U>, U : Ready {
+    func Accept(value: T) -> Void;
+}
+
+func ConsumeBound<T, U>(value: T) -> Void
+    where T : Ready + BatchReady<U>, U : Ready {
+    return;
+}

@@ -435,13 +435,9 @@ func ParseFunctionObserved(
             }
         }
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordWhere) {
-            let where_start: Int = i;
-            i = LanguageWordEnd(i, LanguageWordId.WordWhere);
-            let n_content: Int = StringLength(content);
-            while i < n_content && !ParserByteIsWithin(content, content_extent, i, "{") && !ParserByteIsWithin(content, content_extent, i, ";") {
-                i = i + 1;
-            }
-            constraint_clause = StringTrim(Substring(content, where_start, i - where_start));
+            constraint_clause = ParseGenericWhereClauseText(
+                location_context, content, content_extent, i, cursor_out);
+            i = cursor_out[0];
             continue;
         }
         break;

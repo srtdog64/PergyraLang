@@ -47,13 +47,9 @@ func ParseAbilityDecl(
     var constraint_clause: String = "";
     i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
-        let where_start: Int = i;
-        while i < n && !ParserByteIsWithin(content, n, i, "{") {
-            i = i + 1;
-        }
-        constraint_clause = StringTrim(Substring(
-            content, where_start, i - where_start
-        ));
+        constraint_clause = ParseGenericWhereClauseText(
+            location_context, content, n, i, cursor_out);
+        i = cursor_out[0];
     }
     let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
     i = ParseExpectInWithin(location_context, content, n, i, "{", "ability");

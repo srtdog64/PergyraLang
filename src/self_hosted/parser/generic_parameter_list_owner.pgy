@@ -53,3 +53,52 @@ func ParseGenericParameterListText(
     ArraySet(cursor_out, 0, i);
     return Concat("<", Concat(parameters, ">"));
 }
+
+// A written where clause is an ordered list of named type parameters, each
+// with a non-empty ordered list of type bounds. Reuse the written type owner
+// before inspecting the outer separators, including nested generic commas.
+func ParseGenericWhereClauseText(
+    context: ParserSourceLocationContext, content: String, content_extent: Int,
+    start: Int, inout cursor_out: Array<Int>
+) -> String {
+    var i: Int = LanguageWordEnd(start, LanguageWordId.WordWhere);
+    var result: String = "where ";
+    var first_constraint: Bool = true;
+    while true {
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+        let name_at: Int = i;
+        ArraySet(cursor_out, 0, i);
+        let name: String = ReadIdentWithin(content, content_extent, i, cursor_out);
+        i = cursor_out[0];
+        if name == "" || name == "_" ||
+            !SourceByteIsAlpha(SourceByteAt(content, content_extent, content_extent, name_at)) ||
+            ParserDeclarationNameReserved(name) {
+            ParseRefuse(context, name_at, "expected_token",
+                "expected", "generic parameter name", "construct", "where");
+        }
+        i = ParseExpectInWithin(context, content, content_extent, i, ":", "where");
+        if !first_constraint { result = Concat(result, ", "); }
+        first_constraint = false;
+        result = Concat(result, Concat(name, ": "));
+        var first_bound: Bool = true;
+        while true {
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
+            ArraySet(cursor_out, 0, i);
+            let bound: String = ReadTypeIn(context, content, content_extent, i, cursor_out);
+            if bound == "" {
+                ParseRefuse(context, i, "type_name_invalid",
+                    "construct", "where", "source_offset", ToString(i));
+            }
+            if !first_bound { result = Concat(result, " + "); }
+            first_bound = false;
+            result = Concat(result, bound);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+            if !ParserByteIsWithin(content, content_extent, i, "+") { break; }
+            i = i + 1;
+        }
+        if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+        i = i + 1;
+    }
+    ArraySet(cursor_out, 0, i);
+    return result;
+}
