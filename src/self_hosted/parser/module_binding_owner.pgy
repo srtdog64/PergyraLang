@@ -5,15 +5,20 @@ import "decl_export_owner.pgy";
 
 struct ParserModuleBindings {
     prefix: String;
+    public_prefix: String;
     serialized: Bool;
     type_names: Array<String>;
     call_names: Array<String>;
+    public_type_names: Array<String>;
+    public_call_names: Array<String>;
 }
 
 func ParserModuleBindingsEmpty() -> ParserModuleBindings {
     let types: Array<String> = [];
     let calls: Array<String> = [];
-    return ParserModuleBindings("", false, types, calls);
+    let public_types: Array<String> = [];
+    let public_calls: Array<String> = [];
+    return ParserModuleBindings("", "", false, types, calls, public_types, public_calls);
 }
 
 func ParserBoundName(ref names: Array<String>, prefix: String, name: String) -> String {
@@ -26,21 +31,27 @@ func ParserBoundName(ref names: Array<String>, prefix: String, name: String) -> 
 }
 
 func ParserBoundType(ref bindings: ParserModuleBindings, name: String) -> String {
-    return ParserBoundName(bindings.type_names, bindings.prefix, name);
+    let private_name: String = ParserBoundName(bindings.type_names, bindings.prefix, name);
+    if private_name != name { return private_name; }
+    return ParserBoundName(bindings.public_type_names, bindings.public_prefix, name);
 }
 
 func ParserBoundCall(ref bindings: ParserModuleBindings, name: String) -> String {
-    return ParserBoundName(bindings.call_names, bindings.prefix, name);
+    let private_name: String = ParserBoundName(bindings.call_names, bindings.prefix, name);
+    if private_name != name { return private_name; }
+    return ParserBoundName(bindings.public_call_names, bindings.public_prefix, name);
 }
 
 // Index only the headers in this scope. Forward references need the complete
 // inventory before a body builds its expression graph. Nested scopes have
 // their own declaration cursor and do not contribute names to their parent.
 func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
-    imported: Bool, has_exports: Bool) -> ParserModuleBindings {
+    public_prefix: String, imported: Bool, has_exports: Bool) -> ParserModuleBindings {
     var types: Array<String> = [];
     var calls: Array<String> = [];
-    if prefix == "" { return ParserModuleBindingsEmpty(); }
+    var public_types: Array<String> = [];
+    var public_calls: Array<String> = [];
+    if prefix == "" && public_prefix == "" { return ParserModuleBindingsEmpty(); }
     let n: Int = StringLength(content);
     var cursor: Array<Int> = [start];
     var i: Int = start;
@@ -86,13 +97,21 @@ func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
             let name: String = ReadIdentWithin(content, n, i, cursor);
             i = cursor[0];
             let visible: Bool = ParserModuleDeclarationExported(imported, has_exports, published, hidden, word == "ability");
-            if name != "" && (!imported || !visible) {
-                if type_decl { ArrayPush(types, name); }
-                if callable { ArrayPush(calls, name); }
+            if name != "" {
+                // Declaration emission uses the namespace prefix for a
+                // visible imported declaration, and its private prefix
+                // otherwise. The same header verdict binds its references.
+                if !imported || !visible {
+                    if type_decl { ArrayPush(types, name); }
+                    if callable { ArrayPush(calls, name); }
+                } else if public_prefix != "" {
+                    if type_decl { ArrayPush(public_types, name); }
+                    if callable { ArrayPush(public_calls, name); }
+                }
             }
         }
         published = false;
         hidden = false;
     }
-    return ParserModuleBindings(prefix, false, types, calls);
+    return ParserModuleBindings(prefix, public_prefix, false, types, calls, public_types, public_calls);
 }

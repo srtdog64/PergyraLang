@@ -15,6 +15,14 @@ Program:
     Body:
       Block:
         Return: __imp0_Math_HiddenAdd(a, b)
+  [export] Function: Math_AddAgain
+    Parameters:
+      a: Int
+      b: Int
+    Returns: Int
+    Body:
+      Block:
+        Return: Math_Add(a, b)
   Function: Identity
     Generic params: <T>
     Parameters:
@@ -28,7 +36,7 @@ Program:
     Returns: Void
     Body:
       Block:
-        Let: sum : Int = Math.Add(2, 5)
+        Let: sum : Int = Math.AddAgain(2, 5)
         Let: echoed : Int = Identity(sum)
         Log(echoed)
 

@@ -6,4 +6,8 @@ namespace Math {
     export func Add(a: Int, b: Int) -> Int {
         return HiddenAdd(a, b);
     }
+
+    export func AddAgain(a: Int, b: Int) -> Int {
+        return Add(a, b);
+    }
 }

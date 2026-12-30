@@ -6,7 +6,7 @@ func Identity<T>(x: T) -> T {
 }
 
 func Main() -> Void {
-    let sum: Int = Math.Add(2, 5);
+    let sum: Int = Math.AddAgain(2, 5);
     let echoed: Int = Identity(sum);
     Log(echoed);
 }

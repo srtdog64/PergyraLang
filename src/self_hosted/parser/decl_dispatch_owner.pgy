@@ -64,7 +64,7 @@ func ParseDeclsInto(
     if is_imported {
         private_prefix = Concat(ImportPrivatePrefix(MapGet(import_paths, source_path)), name_prefix);
     }
-    location_context.bindings = ParserModuleBindingsAt(content, start, private_prefix, is_imported, has_exports);
+    location_context.bindings = ParserModuleBindingsAt(content, start, private_prefix, name_prefix, is_imported, has_exports);
 
     while true {
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);

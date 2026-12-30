@@ -15,4 +15,12 @@ Program:
     Body:
       Block:
         Return: Math_HiddenAdd(a, b)
+  [export] Function: Math_AddAgain
+    Parameters:
+      a: Int
+      b: Int
+    Returns: Int
+    Body:
+      Block:
+        Return: Math_Add(a, b)
 

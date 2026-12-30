@@ -11,7 +11,9 @@ import "../hir/ast_expression_lane_policy_owner.pgy";
 func ParserSerializedExpressionGraph(text: String, extent: Int, cursor: Array<Int>) -> ParserExpressionFact {
     let types: Array<String> = [];
     let calls: Array<String> = [];
-    let bindings: ParserModuleBindings = ParserModuleBindings("", true, types, calls);
+    let public_types: Array<String> = [];
+    let public_calls: Array<String> = [];
+    let bindings: ParserModuleBindings = ParserModuleBindings("", "", true, types, calls, public_types, public_calls);
     return ParseBoundExprFact(bindings, text, extent, 0, cursor);
 }
 

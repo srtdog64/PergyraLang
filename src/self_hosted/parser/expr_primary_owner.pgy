@@ -461,7 +461,7 @@ func ParsePrimaryFact(
                 ArraySet(cursor_out, 0, i);
             }
         }
-        if ArrayLength(bindings.call_names) > 0 {
+        if ArrayLength(bindings.call_names) > 0 || ArrayLength(bindings.public_call_names) > 0 {
             let after_name: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if ParserByteIsWithin(content, content_extent, after_name, "(") {
                 base = ParserBoundCall(bindings, base);
