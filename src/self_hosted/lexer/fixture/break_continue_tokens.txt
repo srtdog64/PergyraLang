@@ -6,7 +6,7 @@
    5  Token{type: ->, text: "->", line: 2, col: 13}
    6  Token{type: IDENTIFIER, text: "Void", line: 2, col: 16}
    7  Token{type: {, text: "{", line: 2, col: 21}
-   8  Token{type: LET, text: "let", line: 3, col: 5}
+   8  Token{type: VAR, text: "var", line: 3, col: 5}
    9  Token{type: IDENTIFIER, text: "sum", line: 3, col: 9}
   10  Token{type: :, text: ":", line: 3, col: 12}
   11  Token{type: IDENTIFIER, text: "Int", line: 3, col: 14}

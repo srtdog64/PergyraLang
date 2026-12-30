@@ -30,14 +30,14 @@
   29  Token{type: NUMBER, text: "55", line: 7, col: 52}
   30  Token{type: ], text: "]", line: 7, col: 54}
   31  Token{type: ;, text: ";", line: 7, col: 55}
-  32  Token{type: LET, text: "let", line: 10, col: 5}
+  32  Token{type: VAR, text: "var", line: 10, col: 5}
   33  Token{type: IDENTIFIER, text: "left", line: 10, col: 9}
   34  Token{type: :, text: ":", line: 10, col: 13}
   35  Token{type: IDENTIFIER, text: "Int", line: 10, col: 15}
   36  Token{type: =, text: "=", line: 10, col: 19}
   37  Token{type: NUMBER, text: "0", line: 10, col: 21}
   38  Token{type: ;, text: ";", line: 10, col: 22}
-  39  Token{type: LET, text: "let", line: 11, col: 5}
+  39  Token{type: VAR, text: "var", line: 11, col: 5}
   40  Token{type: IDENTIFIER, text: "right", line: 11, col: 9}
   41  Token{type: :, text: ":", line: 11, col: 14}
   42  Token{type: IDENTIFIER, text: "Int", line: 11, col: 16}
@@ -56,7 +56,7 @@
   55  Token{type: =, text: "=", line: 12, col: 21}
   56  Token{type: NUMBER, text: "21", line: 12, col: 23}
   57  Token{type: ;, text: ";", line: 12, col: 25}
-  58  Token{type: LET, text: "let", line: 13, col: 5}
+  58  Token{type: VAR, text: "var", line: 13, col: 5}
   59  Token{type: IDENTIFIER, text: "found", line: 13, col: 9}
   60  Token{type: :, text: ":", line: 13, col: 14}
   61  Token{type: IDENTIFIER, text: "Int", line: 13, col: 16}
@@ -154,7 +154,7 @@
  153  Token{type: =, text: "=", line: 36, col: 29}
  154  Token{type: NUMBER, text: "7", line: 36, col: 31}
  155  Token{type: ;, text: ";", line: 36, col: 32}
- 156  Token{type: LET, text: "let", line: 37, col: 5}
+ 156  Token{type: VAR, text: "var", line: 37, col: 5}
  157  Token{type: IDENTIFIER, text: "missing", line: 37, col: 9}
  158  Token{type: :, text: ":", line: 37, col: 16}
  159  Token{type: IDENTIFIER, text: "Int", line: 37, col: 18}

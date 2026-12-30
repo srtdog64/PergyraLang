@@ -6,7 +6,7 @@
    5  Token{type: ->, text: "->", line: 8, col: 13}
    6  Token{type: IDENTIFIER, text: "Void", line: 8, col: 16}
    7  Token{type: {, text: "{", line: 8, col: 21}
-   8  Token{type: LET, text: "let", line: 9, col: 5}
+   8  Token{type: VAR, text: "var", line: 9, col: 5}
    9  Token{type: IDENTIFIER, text: "heap", line: 9, col: 9}
   10  Token{type: :, text: ":", line: 9, col: 13}
   11  Token{type: IDENTIFIER, text: "Array", line: 9, col: 15}
@@ -31,7 +31,7 @@
   30  Token{type: NUMBER, text: "4", line: 15, col: 21}
   31  Token{type: ), text: ")", line: 15, col: 22}
   32  Token{type: ;, text: ";", line: 15, col: 23}
-  33  Token{type: LET, text: "let", line: 16, col: 5}
+  33  Token{type: VAR, text: "var", line: 16, col: 5}
   34  Token{type: IDENTIFIER, text: "i", line: 16, col: 9}
   35  Token{type: :, text: ":", line: 16, col: 10}
   36  Token{type: IDENTIFIER, text: "Int", line: 16, col: 12}
@@ -331,7 +331,7 @@
  330  Token{type: IDENTIFIER, text: "heap", line: 64, col: 14}
  331  Token{type: ), text: ")", line: 64, col: 18}
  332  Token{type: ;, text: ";", line: 64, col: 19}
- 333  Token{type: LET, text: "let", line: 67, col: 5}
+ 333  Token{type: VAR, text: "var", line: 67, col: 5}
  334  Token{type: IDENTIFIER, text: "cur", line: 67, col: 9}
  335  Token{type: :, text: ":", line: 67, col: 12}
  336  Token{type: IDENTIFIER, text: "Int", line: 67, col: 14}
@@ -373,7 +373,7 @@
  372  Token{type: +, text: "+", line: 71, col: 34}
  373  Token{type: NUMBER, text: "2", line: 71, col: 36}
  374  Token{type: ;, text: ";", line: 71, col: 37}
- 375  Token{type: LET, text: "let", line: 72, col: 9}
+ 375  Token{type: VAR, text: "var", line: 72, col: 9}
  376  Token{type: IDENTIFIER, text: "largest", line: 72, col: 13}
  377  Token{type: :, text: ":", line: 72, col: 20}
  378  Token{type: IDENTIFIER, text: "Int", line: 72, col: 22}

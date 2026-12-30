@@ -18,21 +18,21 @@
   17  Token{type: IDENTIFIER, text: "n", line: 9, col: 16}
   18  Token{type: ;, text: ";", line: 9, col: 17}
   19  Token{type: }, text: "}", line: 10, col: 5}
-  20  Token{type: LET, text: "let", line: 12, col: 5}
+  20  Token{type: VAR, text: "var", line: 12, col: 5}
   21  Token{type: IDENTIFIER, text: "previous", line: 12, col: 9}
   22  Token{type: :, text: ":", line: 12, col: 17}
   23  Token{type: IDENTIFIER, text: "Int", line: 12, col: 19}
   24  Token{type: =, text: "=", line: 12, col: 23}
   25  Token{type: NUMBER, text: "0", line: 12, col: 25}
   26  Token{type: ;, text: ";", line: 12, col: 26}
-  27  Token{type: LET, text: "let", line: 13, col: 5}
+  27  Token{type: VAR, text: "var", line: 13, col: 5}
   28  Token{type: IDENTIFIER, text: "current", line: 13, col: 9}
   29  Token{type: :, text: ":", line: 13, col: 16}
   30  Token{type: IDENTIFIER, text: "Int", line: 13, col: 18}
   31  Token{type: =, text: "=", line: 13, col: 22}
   32  Token{type: NUMBER, text: "1", line: 13, col: 24}
   33  Token{type: ;, text: ";", line: 13, col: 25}
-  34  Token{type: LET, text: "let", line: 14, col: 5}
+  34  Token{type: VAR, text: "var", line: 14, col: 5}
   35  Token{type: IDENTIFIER, text: "index", line: 14, col: 9}
   36  Token{type: :, text: ":", line: 14, col: 14}
   37  Token{type: IDENTIFIER, text: "Int", line: 14, col: 16}
