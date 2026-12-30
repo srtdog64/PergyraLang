@@ -26,6 +26,8 @@ NEGATIVE_CASES=(
     "src/self_hosted/parser/reject_fixture/generic_parameter_reserved_name.pgy"
     "src/self_hosted/parser/reject_fixture/generic_parameter_placeholder.pgy"
     "src/self_hosted/parser/reject_fixture/generic_parameter_numeric_name.pgy"
+    "src/self_hosted/parser/reject_fixture/container_type_intersection.pgy"
+    "src/self_hosted/parser/reject_fixture/container_grouped_intersection.pgy"
 )
 SELF_BIN="$BUILD_DIR/parser_c.exe"
 mkdir -p "$BUILD_DIR"

@@ -76,3 +76,5 @@ func GroupedTypes(value: ((Int)), optional: (Int,), callback: (Int) -> Int, empt
 }
 
 class GenericMarker<T = Int,> { let value: T; }
+
+func ContainerArgs(values: Array<Int,>, nested: HashMap<Int, Array<String,>,>) -> Void { return; }
