@@ -3,26 +3,6 @@
 import "cursor_owner.pgy";
 import "source_refusal_owner.pgy";
 
-// True if `base_type` is a builtin/primitive type that the C printer
-// classifies as a value (`IntentValue:`) in intent declarations. User-defined
-// types fall outside this set and are emitted as `IntentInvolves:`.
-func IsPrimitiveType(base_type: String) -> Bool {
-    let prims: Array<String> = [
-        "Int", "Long", "Float", "Double", "String", "Bool", "Char",
-        "Byte", "Array", "Map", "Set", "Vector", "Option", "Result",
-        "Channel", "Slot", "Future", "Void"
-    ];
-    let n: Int = ArrayLength(prims);
-    var i: Int = 0;
-    while i < n {
-        if base_type == prims[i] {
-            return true;
-        }
-        i = i + 1;
-    }
-    return false;
-}
-
 // Read a type annotation, supporting nested generic args like
 // `HashMap<String, List<Int>>`. The C parser's text-tree printer emits each
 // type argument as `Label: FullType`, so we mirror that quirk exactly.
