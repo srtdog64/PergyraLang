@@ -241,7 +241,7 @@ llvm_emit_typed_intent_execution(ASTNode *node,
         }
     }
 
-    entry = llvm_lookup_function(ctx, mir_routine_name(routine));
+    entry = llvm_lookup_intent_function(ctx, mir_routine_name(routine));
     enter_fn = llvm_lookup_function(ctx, "pgy_intent_enter_export");
     exit_fn = llvm_lookup_function(ctx, "pgy_intent_exit_export");
     trace_step_fn = ctx->uses_intent_observability

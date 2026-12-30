@@ -198,8 +198,10 @@ emit_declared_callable:;
         }
     }
 
-    predeclared_func = llvm_resolve_callee_entry(ctx, node, callee_name,
-        &bound_generic_routine);
+    predeclared_func = intent_decl != NULL
+        ? llvm_lookup_intent_function(ctx, callee_name)
+        : llvm_resolve_callee_entry(ctx, node, callee_name,
+            &bound_generic_routine);
     if (ctx->has_error) goto cleanup;
     if (predeclared_func != NULL) predeclared_value = predeclared_func->fn;
     if (decl != NULL || bound_generic_routine != NULL)
@@ -383,7 +385,9 @@ emit_declared_callable:;
     const MIRRoutine *callee_routine = NULL;
     LLVMFuncEntry *func = predeclared_value != NULL
         ? llvm_lookup_function(ctx, LLVMGetValueName(predeclared_value))
-        : llvm_lookup_function(ctx, callee_name);
+        : (intent_decl != NULL
+            ? llvm_lookup_intent_function(ctx, callee_name)
+            : llvm_lookup_function(ctx, callee_name));
     if (func == NULL && decl != NULL && decl->type == AST_FUNC_DECL) {
         if (llvm_active_has_mir(ctx)
             && !decl_is_generic_func
@@ -522,9 +526,12 @@ emit_declared_callable:;
 
         fn_type = LLVMFunctionType(ctx->type_i1, param_types,
             (unsigned)forward_param_count, 0);
-        fn = LLVMAddFunction(ctx->module, callee_name, fn_type);
-        llvm_register_function(ctx, callee_name, fn, fn_type, ctx->type_i1);
-        func = llvm_lookup_function(ctx, callee_name);
+        const char *symbol = llvm_intent_symbol_name(ctx, callee_name);
+        if (symbol == NULL)
+            goto cleanup;
+        fn = LLVMAddFunction(ctx->module, symbol, fn_type);
+        llvm_register_function(ctx, symbol, fn, fn_type, ctx->type_i1);
+        func = llvm_lookup_function(ctx, symbol);
         if (func == NULL && mir_only_intent) {
             llvm_set_mir_inventory_missing(ctx,
                 "MIR-only LLVM path missing registered intent call target '%s'",

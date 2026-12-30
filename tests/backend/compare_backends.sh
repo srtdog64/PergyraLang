@@ -1519,6 +1519,7 @@ main() {
         "tests/cases/backend_compare/inline_ctor_for_range"
         "tests/cases/backend_compare/intent_minimal"
         "tests/cases/backend_compare/intent_no_step_call"
+        "tests/cases/backend_compare/intent_runtime_name_collision"
         "tests/cases/backend_compare/intent_with_step"
         "tests/cases/backend_compare/item_chain_in_for"
         "tests/cases/backend_compare/list_set_basics"

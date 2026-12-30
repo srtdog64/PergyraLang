@@ -27,6 +27,8 @@ typedef struct LLVMIntentStepContext {
 } LLVMIntentStepContext;
 
 const char *llvm_intent_involves_type_name(ASTNode *involves);
+const char *llvm_intent_symbol_name(LLVMGenCtx *ctx, const char *name);
+LLVMFuncEntry *llvm_lookup_intent_function(LLVMGenCtx *ctx, const char *name);
 const char *llvm_intent_step_effective_zone_alias(ASTNode *step);
 ASTNode   **llvm_build_mir_intent_step_sources(ASTNode *intent,
                                                const char **step_names,

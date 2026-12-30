@@ -11,6 +11,36 @@
 
 #include <string.h>
 
+/* Source identifiers cannot contain a dot. Keep intent symbols separate
+ * from the runtime registry and source-level function namespace. */
+const char *
+llvm_intent_symbol_name(LLVMGenCtx *ctx, const char *name)
+{
+    static const char prefix[] = "pgy.intent.";
+    if (ctx == NULL || name == NULL)
+        return NULL;
+    size_t len = strlen(name);
+    if (len > SIZE_MAX - sizeof(prefix)) {
+        llvm_set_error(ctx, "LLVM intent symbol name is too long");
+        return NULL;
+    }
+    char *symbol = pgy_arena_calloc(&ctx->scratch, sizeof(prefix) + len);
+    if (symbol == NULL) {
+        llvm_set_error(ctx, "LLVM intent symbol allocation failed");
+        return NULL;
+    }
+    memcpy(symbol, prefix, sizeof(prefix) - 1);
+    memcpy(symbol + sizeof(prefix) - 1, name, len + 1);
+    return symbol;
+}
+
+LLVMFuncEntry *
+llvm_lookup_intent_function(LLVMGenCtx *ctx, const char *name)
+{
+    const char *symbol = llvm_intent_symbol_name(ctx, name);
+    return symbol != NULL ? llvm_lookup_function(ctx, symbol) : NULL;
+}
+
 static const char *
 llvm_forward_intent_involves_type_name(ASTNode *involves)
 {
@@ -48,7 +78,10 @@ llvm_forward_declare_intent_from_mir_routine(LLVMGenCtx *ctx,
             "MIR-only LLVM path has unnamed intent routine inventory row");
         return false;
     }
-    if (llvm_lookup_function(ctx, name) != NULL)
+    const char *symbol = llvm_intent_symbol_name(ctx, name);
+    if (symbol == NULL)
+        return false;
+    if (llvm_lookup_function(ctx, symbol) != NULL)
         return true;
 
     return_type = pergyra_type_to_llvm(
@@ -106,7 +139,7 @@ llvm_forward_declare_intent_from_mir_routine(LLVMGenCtx *ctx,
 
     fn_type = LLVMFunctionType(return_type, param_types,
         (unsigned)param_count, 0);
-    fn = LLVMAddFunction(ctx->module, name, fn_type);
+    fn = LLVMAddFunction(ctx->module, symbol, fn_type);
     {
         unsigned attr_kind = LLVMGetEnumAttributeKindForName(
             "no-stack-arg-probe", 18);
@@ -115,7 +148,7 @@ llvm_forward_declare_intent_from_mir_routine(LLVMGenCtx *ctx,
                 LLVMCreateEnumAttribute(ctx->context, attr_kind, 0));
         }
     }
-    llvm_register_function(ctx, name, fn, fn_type, return_type);
+    llvm_register_function(ctx, symbol, fn, fn_type, return_type);
     return !ctx->has_error;
 }
 
@@ -144,7 +177,10 @@ llvm_forward_declare_intent(ASTNode *node, LLVMGenCtx *ctx)
     if (node == NULL || node->type != AST_INTENT_DECL || ctx == NULL)
         return;
     name = ast_intent_decl_name(node);
-    if (name == NULL || llvm_lookup_function(ctx, name) != NULL)
+    if (name == NULL)
+        return;
+    const char *symbol = llvm_intent_symbol_name(ctx, name);
+    if (symbol == NULL || llvm_lookup_function(ctx, symbol) != NULL)
         return;
     intent_step_count = ast_intent_decl_step_count(node);
     mir_requires_routine = llvm_active_has_mir(ctx) && intent_step_count > 0;
@@ -270,7 +306,7 @@ llvm_forward_declare_intent(ASTNode *node, LLVMGenCtx *ctx)
 
     fn_type = LLVMFunctionType(return_type, param_types,
         (unsigned)param_count, 0);
-    fn = LLVMAddFunction(ctx->module, name, fn_type);
+    fn = LLVMAddFunction(ctx->module, symbol, fn_type);
     {
         unsigned attr_kind = LLVMGetEnumAttributeKindForName(
             "no-stack-arg-probe", 18);
@@ -279,7 +315,7 @@ llvm_forward_declare_intent(ASTNode *node, LLVMGenCtx *ctx)
                 LLVMCreateEnumAttribute(ctx->context, attr_kind, 0));
         }
     }
-    llvm_register_function(ctx, name, fn, fn_type, return_type);
+    llvm_register_function(ctx, symbol, fn, fn_type, return_type);
 }
 
 void

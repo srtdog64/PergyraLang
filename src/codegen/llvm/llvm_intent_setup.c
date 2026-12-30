@@ -57,6 +57,14 @@ llvm_emit_intent_entry_bindings(LLVMGenCtx *ctx,
         *subject_count_out = 0;
     if (ctx == NULL || node == NULL || fn == NULL)
         return;
+    if ((size_t)LLVMCountParams(fn) != param_count) {
+        llvm_set_error_at_with_hints(ctx, node,
+            PGY_CODE_LLVM_TYPE_UNSUPPORTED,
+            PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
+            PGY_FIX_ANNOTATE_BINDING_TYPE,
+            "LLVM intent entry signature argument count disagrees with its binding metadata");
+        return;
+    }
 
     size_t binding_count = 0;
     size_t involve_count = 0;
@@ -153,8 +161,18 @@ llvm_emit_intent_entry_bindings(LLVMGenCtx *ctx,
                 i + 1);
             return;
         }
+        LLVMValueRef param = LLVMGetParam(fn, (unsigned)i);
+        if (param == NULL || LLVMTypeOf(param) != pt) {
+            llvm_set_error_at_with_hints(ctx, node,
+                PGY_CODE_LLVM_TYPE_UNSUPPORTED,
+                PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
+                PGY_FIX_ANNOTATE_BINDING_TYPE,
+                "LLVM intent entry argument %zu disagrees with its binding type",
+                i + 1);
+            return;
+        }
         LLVMValueRef a = llvm_create_entry_alloca(ctx, pt, alias);
-        LLVMBuildStore(ctx->builder, LLVMGetParam(fn, (unsigned)i), a);
+        LLVMBuildStore(ctx->builder, param, a);
         llvm_scope_declare(ctx, alias, a, pt);
         if (type_name != NULL)
             llvm_register_var_class(ctx, alias, type_name);

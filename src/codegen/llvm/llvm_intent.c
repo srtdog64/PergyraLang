@@ -185,7 +185,7 @@ llvm_emit_intent_decl(ASTNode *node, LLVMGenCtx *ctx)
     }
     if (rollback_policy == INTENT_ROLLBACK_NONE)
         has_compensate_steps = false;
-    entry = llvm_lookup_function(ctx, intent_name);
+    entry = llvm_lookup_intent_function(ctx, intent_name);
     if (entry == NULL)
         return;
     enter_fn = llvm_lookup_function(ctx, "pgy_intent_enter_export");
@@ -237,6 +237,8 @@ llvm_emit_intent_decl(ASTNode *node, LLVMGenCtx *ctx)
     llvm_emit_intent_entry_bindings(ctx, node, fn, &binding_metadata,
         param_count, mir_only_intent,
         &subjects_ptr, &subject_count);
+    if (ctx->has_error)
+        goto intent_emit_fail;
 
     result_alloca = llvm_create_entry_alloca(ctx, ctx->type_i1, "__intent_result");
     LLVMBuildStore(ctx->builder, LLVMConstInt(ctx->type_i1, 0, 0), result_alloca);

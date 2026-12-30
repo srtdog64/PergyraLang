@@ -1,0 +1,22 @@
+subject Meter { var value: Int; action Bump(self) -> Void { value = value + 3; } }
+zone Bench { subject slot meter: Meter
+    authority meter
+}
+intent Sin(bench: Bench, meter: Meter, expected: Int) {
+    step First {
+        using: bench;
+        who: meter;
+        authorized by: meter;
+        on: meter.Bump();
+        expect: meter.value == expected;
+    }
+    success: meter.value == expected;
+    failure: false;
+}
+func Main() -> Void {
+    let meter = Meter(5);
+    let bench = Bench(Clone(meter));
+    let ok = Sin(bench, meter, 8);
+    Log("ok=" + ToString(ok));
+    Log("meter=" + ToString(meter.value));
+}
