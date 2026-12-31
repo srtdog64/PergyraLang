@@ -1,0 +1,14 @@
+# Native diagnostic JSON string owner
+
+Checked 2026-12-31 20:46 KST, Windows. Source commit `369785ba2b1d2dcc1aa81eaac18c3e9fc986de03`, tree `e64a59c5471883e8e2139c327c15a05262df0ad6`, base `c55a866728d42f68c6668939e77bd80fc69bdac9`.
+
+Two identical private native JSON string emitters are replaced by one `static inline` emitter in `src/common/diagnostic_json.h`. Fifteen call sites use this implementation. The output stream, escaped bytes, null/empty behavior, payload iteration, field order, optional fields, diagnostic codes, layer and admission behavior are unchanged; no new diagnostic or semantic authority is introduced. Source diff +51/-71, net -20 lines. The isolated patch SHA-256 is `55615efe7458edf473fa7d06382cacfa03784e1392bcc7e058b57f04a686f4ee`; other handoff patches are excluded.
+
+## Actual focused C verification
+
+- Source archives: old private emitter files SHA-256 `1edd49410f5b598cdb4c595412aa1b79803a79917ea01064ce5d273e8a2cb7a9`; exact candidate source `fa68ce5475558f8bddc4950c905cf8008b585496a113721a0eb9f6ad6bf9582f`. Old/new Git blobs and SHA-256 checked pre/post each completed build; provenance `3f730a5e89f88ac00d008d53d1bb6952577b5c52101f203ef3227a44def18766`.
+- Isolated C harness contains the literal two private emitter definitions extracted from the exact old source and includes the actual new header. Harness SHA-256 `cdfc027aef2e655b52b2420b06494cf574f1b14aac12ae6ef2fd9f7af30dc5c1`; compiled exe `bb65b50fa240ad5e53a50cd56eda76c4fc22956b713ea1bcf79a9eb9e0241efc`. Null, empty, control, single-byte, escaped-pair and UTF-8 inputs: 549 output records, old driver/old semantic/new common raw stdout identical SHA-256 `d328359ecf456eb9a61cd92178f0a8ab0cf889c1e8f88b4f29c6506cddfcaf3c`, all exit 0, empty stderr. 293 valid UTF-8 JSON strings were parsed, 256 deliberately invalid-byte records were only compared as bytes, not claimed JSON-valid.
+- Actual candidate production translation units compiled with C11 and implicit declaration/int error flags: driver object SHA-256 `a9997ff3ef2652377f72314392be74ff0a5608e15c1fde90840fd86421d434ab`; semantic object `dcee6f77133a52725ac641775bb4887d62d1af3185c1e9510f3e11b5cf2b69f4`. This is not a linked whole driver build. All compilation stderr records are empty. Every completed stage used a guarded Windows job and verified source before and after.
+- Independent final reviewer verified exact member hashes, old function extraction, all three executable output records and both actual production objects; bounded local source commit GO only. Raw receipts `.tmp/dot-diagnostic-json-2043/`, `unit-receipt.json` SHA-256 `c198bd9f82385e6081dbca8769c955449e928dae2bca53b54f6d859e86aea548`.
+
+Full linked native driver/semantic diagnostics JSON and layered diagnostics smoke, whole CI, performance timing, SoT-row closure and remote publication remain unverified. No claim of those results.
