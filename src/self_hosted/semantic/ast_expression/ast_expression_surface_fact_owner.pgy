@@ -381,6 +381,19 @@ func SemanticAstExpressionSurfaceFactsWithGraph(
                 sealed, SemanticAstExpressionSurfaceCount(facts) * 3
             )
         );
+        var scan: Int = 0;
+        while scan < ArrayLength(sealed.arena.topology.node_kinds) {
+            let kind: Int = sealed.arena.topology.node_kinds[scan];
+            if AstExpressionNodeIsTupleSpine(kind) {
+                failure_lane = "tuple_literal_semantic_not_supported";
+                break;
+            }
+            if kind == AstExpressionNodeReflect() {
+                failure_lane = "reflect_semantic_not_supported";
+                break;
+            }
+            scan = scan + 1;
+        }
     }
     var migrated_root_count: Int = 0;
     var i: Int = 0;

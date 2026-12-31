@@ -31,9 +31,8 @@ ast_print_expr_node(ASTNode *node, int indent)
             break;
 
         case AST_TYPE:
-            printf("%s", node->data.type.name);
-            if (node->data.type.generic_args)
-                print_generic_params_inline(node->data.type.generic_args);
+        case AST_TUPLE_LITERAL:
+            ast_print_inline(node);
             break;
 
         case AST_CALL:

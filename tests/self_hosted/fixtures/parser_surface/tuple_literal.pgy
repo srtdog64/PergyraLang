@@ -1,4 +1,4 @@
-// Native prints a tuple literal as its AST node number, `<node:27>`.
+// The product and the ordered destructure pattern both survive the AST wire.
 func Main() -> Void {
     let pair = (3, 4);
     let (a, b) = pair;

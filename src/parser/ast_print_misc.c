@@ -130,6 +130,7 @@ ast_print_needs_trailing_newline(ASTNodeType type)
         case AST_STRING:
         case AST_BOOLEAN:
         case AST_TYPE:
+        case AST_TUPLE_LITERAL:
         case AST_CHANNEL_TYPE:
         case AST_FUTURE_TYPE:
         case AST_CALL:

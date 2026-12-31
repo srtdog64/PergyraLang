@@ -26,6 +26,14 @@ func SemanticExpressionGraphBuildFromParserFact(
         parsed.root >= AstExpressionArenaNodeCount(parsed.arena) {
         return SemanticExpressionGraphInvalidBuild();
     }
+    // Unsupported parser-only syntax never appends a partial semantic graph.
+    var scan: Int = 0;
+    while scan < AstExpressionArenaNodeCount(parsed.arena) {
+        if !AstExpressionNodeSemanticKindKnown(parsed.arena.node_kinds[scan]) {
+            return SemanticExpressionGraphInvalidBuild();
+        }
+        scan = scan + 1;
+    }
     let offset: Int = ArrayLength(node_kinds);
     var i: Int = 0;
     while i < AstExpressionArenaNodeCount(parsed.arena) {
@@ -42,7 +50,7 @@ func SemanticExpressionGraphBuildFromParserFact(
             ArrayLength(right_children) != root_id ||
             ArrayLength(call_target_kinds) != root_id ||
             ArrayLength(call_target_names) != root_id || text == "" ||
-            !AstExpressionNodeKindKnown(kind) ||
+            !AstExpressionNodeSemanticKindKnown(kind) ||
             (arity == 0 && (left != 0 || right != 0)) ||
             (arity >= 1 && (left < 0 || left >= root_id)) ||
             (arity == 1 && right != 0) ||

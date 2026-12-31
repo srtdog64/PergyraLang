@@ -151,6 +151,8 @@ const char* ast_print_operator_to_string(PgyTokenType type) {
         case TOKEN_NOT: return "!";
         case TOKEN_ASSIGN: return "=";
         case TOKEN_COALESCE: return "??";
+        /* Reflect has its own prefix spelling, unlike postfix Try. */
+        case TOKEN_REFLECT: return "reflect ";
         default: return "?";
     }
 }
@@ -238,6 +240,19 @@ print_where_clause_inline(WhereClause* clause)
     }
 }
 
+/* Preserve order and the comma that distinguishes a singleton from grouping. */
+static void
+print_tuple_inline(ASTNode *const *items, size_t count)
+{
+    inline_emitf("(");
+    for (size_t i = 0; i < count; ++i) {
+        if (i != 0)
+            inline_emitf(", ");
+        ast_print_inline(items[i]);
+    }
+    inline_emitf(count == 1 ? ",)" : ")");
+}
+
 static void
 ast_print_compact(ASTNode* node)
 {
@@ -266,7 +281,17 @@ ast_print_compact(ASTNode* node)
             inline_emitf("%s", node->data.boolean.value ? "true" : "false");
             break;
 
+        case AST_TUPLE_LITERAL:
+            print_tuple_inline(node->data.tuple_literal.elements,
+                               node->data.tuple_literal.count);
+            break;
+
         case AST_TYPE:
+            if (node->data.type.tuple_element_count > 0) {
+                print_tuple_inline(node->data.type.tuple_elements,
+                                   node->data.type.tuple_element_count);
+                break;
+            }
             inline_emitf("%s", node->data.type.name);
             if (node->data.type.generic_args)
                 print_generic_params_inline(node->data.type.generic_args);
@@ -584,7 +609,11 @@ ast_print_compact(ASTNode* node)
             for (size_t i = 0; i < node->data.lambda_expr.param_count; i++) {
                 if (i > 0)
                     inline_emitf(", ");
-                ast_print_compact(node->data.lambda_expr.params[i]);
+                /* A tuple binding is not a tuple passed to a function named lambda. */
+                ASTNode *param = node->data.lambda_expr.params[i];
+                if (param != NULL && param->type == AST_TUPLE_LITERAL)
+                    inline_emitf("let ");
+                ast_print_compact(param);
             }
             inline_emitf(")");
             if (node->data.lambda_expr.return_type != NULL) {

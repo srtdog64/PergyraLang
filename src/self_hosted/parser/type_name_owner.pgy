@@ -16,24 +16,28 @@ func ReadTypePrimaryFact(ref bindings: ParserModuleBindings,
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     if ParserByteIsWithin(content, content_extent, i, "(") {
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
-        var grouped: String = "Void";
-        if !ParserByteIsWithin(content, content_extent, i, ")") {
+        // Only two or more written types form a product. A grouped
+        // type retains its identity, including the trailing-comma case.
+        var product_text: String = "Void";
+        var count: Int = 0;
+        while !ParserByteIsWithin(content, content_extent, i, ")") {
             ArraySet(cursor_out, 0, i);
-            grouped = ReadTypeFactInContext(bindings, content, content_extent, i, allow_intersection, cursor_out);
+            let part: String = ReadTypeFactInContext(bindings, content, content_extent, i, allow_intersection, cursor_out);
+            if part == "" || cursor_out[0] <= i { return ""; }
+            if count == 0 { product_text = part; }
+            else { product_text = Concat(product_text, Concat(", ", part)); }
+            count = count + 1;
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
-            if grouped == "" { return ""; }
-            if ParserByteIsWithin(content, content_extent, i, ",") {
-                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+            if ParserByteIsWithin(content, content_extent, i, ")") { break; }
+            if !ParserByteIsWithin(content, content_extent, i, ",") {
+                ArraySet(cursor_out, 0, i);
+                return "";
             }
-        }
-        // Empty parentheses and one grouped type carry existing type
-        // identities. More than one element still has no tuple carrier.
-        if !ParserByteIsWithin(content, content_extent, i, ")") {
-            ArraySet(cursor_out, 0, i);
-            return "";
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
         }
         ArraySet(cursor_out, 0, i + 1);
-        return grouped;
+        if count > 1 { return Concat("(", Concat(product_text, ")")); }
+        return product_text;
     }
     ArraySet(cursor_out, 0, i);
     let base_start: Int = i;
@@ -119,6 +123,16 @@ func ReadTypePrimaryFact(ref bindings: ParserModuleBindings,
                 i = LanguageWordEnd(i, LanguageWordId.WordAny);
                 i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             }
+            // Only the compact AST carries a redundant label. Recompute
+            // it from the parsed type and reject a disagreement below.
+            var written_label: String = "";
+            if bindings.serialized && SourceByteIsAlpha(CharCode(content, content_extent, i)) {
+                let possible: String = ReadIdentWithin(content, content_extent, i, cursor_out);
+                if ParserByteIsWithin(content, content_extent, cursor_out[0], ":") {
+                    written_label = possible;
+                    i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0] + 1);
+                }
+            }
             ArraySet(cursor_out, 0, i);
             // Container arguments use the ordinary written type grammar
             // without the outer role-slot intersection suffix.
@@ -133,7 +147,10 @@ func ReadTypePrimaryFact(ref bindings: ParserModuleBindings,
             let arg_extent: Int = StringLength(arg);
             var label_extent: Int = StringIndexOf(arg, "<");
             if label_extent < 0 { label_extent = arg_extent; }
-            let label: String = SubstringWithLen(arg, arg_extent, 0, label_extent);
+            var label: String = SubstringWithLen(arg, arg_extent, 0, label_extent);
+            if StartsWith(arg, "(") { label = "Tuple"; }
+            if StartsWith(arg, "func(") { label = "func"; }
+            if written_label != "" && written_label != label { return ""; }
             let printed: String = Concat(label, Concat(": ", arg));
             if StringLength(args) == 0 {
                 args = printed;

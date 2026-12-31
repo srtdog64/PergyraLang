@@ -240,7 +240,9 @@ func TypedAstTextKindOf(text: String) -> Int {
     if SubStartsWithLen(text, text_extent, 0, "Let: ") {
         return TypedAstKindLetStmtTag();
     }
-    if text == "AST node type 6" {
+    // The old payload-free row still names a required pair of lanes.
+    // Without them serialized admission refuses it.
+    if SubStartsWithLen(text, text_extent, 0, "let (") || text == "AST node type 6" {
         return TypedAstKindDestructureStmtTag();
     }
     if SubStartsWithLen(text, text_extent, 0, "Assign: ") {
@@ -528,6 +530,10 @@ func CodegenAstTextPayloadFor(text: String, kind: Int) -> String {
         if CodegenCharCodeAt(text, n, n, n - 1) == 41 {
             return Substring(text, 10, StringLength(text) - 11);
         }
+    }
+    if kind == TypedAstKindDestructureStmtTag() {
+        if !StartsWith(text, "let (") { return ""; }
+        return Substring(text, 4, StringLength(text) - 4);
     }
     if kind == TypedAstKindLetStmtTag() {
         return Substring(text, 5, StringLength(text) - 5);

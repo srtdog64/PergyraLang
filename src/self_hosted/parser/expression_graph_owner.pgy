@@ -1,6 +1,7 @@
 // Recursive expression graph construction over parser-owned expression facts.
 
 import "expression_scalar_fact_owner.pgy";
+import "cursor_owner.pgy";
 
 func ParserExpressionStructFieldName(text: String) -> ParserExpressionFact {
     if text == "" { return ParserExpressionInvalid(); }
@@ -110,6 +111,56 @@ func ParserExpressionCallArgument(
     return ParserExpressionBinary(
         AstExpressionNodeCallArgument(), text, call, argument
     );
+}
+
+func ParserExpressionTry(operand: ParserExpressionFact) -> ParserExpressionFact {
+    var fact: ParserExpressionFact = ParserExpressionUnary(
+        AstExpressionNodeTry(), Concat("?", operand.text), operand
+    );
+    if fact.ok { fact.text = AstExpressionChildSpelling(AstExpressionNodeTry(), fact.text); }
+    return fact;
+}
+
+func ParserExpressionEmptyTuple() -> ParserExpressionFact {
+    return ParserExpressionFact(true, "()", 0,
+        AstExpressionArena([AstExpressionNodeTupleLiteral()], ["()"], [0], [0]), -1, "");
+}
+
+// Source binding patterns and serialized Atom lanes share the identifier
+// grammar. They never admit arbitrary value expressions as binding names.
+func ParserBindingPatternFact(
+    content: String, extent: Int, start: Int, inout cursor: Array<Int>
+) -> ParserExpressionFact {
+    var closer: String = ")";
+    if ParserByteIsWithin(content, extent, start, "[") { closer = "]"; }
+    else if !ParserByteIsWithin(content, extent, start, "(") {
+        return ParserExpressionInvalidAt(start, "expected_token");
+    }
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, extent, extent, start + 1);
+    var pattern: ParserExpressionFact = ParserExpressionArrayLiteral("[]");
+    var names: String = "";
+    while !ParserByteIsWithin(content, extent, i, closer) {
+        if !SourceByteIsAlpha(CharCode(content, extent, i)) {
+            return ParserExpressionInvalidAt(i, "expected_token");
+        }
+        let name: String = ReadIdentWithin(content, extent, i, cursor);
+        if ParserBindingNameReserved(name) {
+            return ParserExpressionInvalidAt(i, "binding_name_reserved");
+        }
+        if names != "" { names = Concat(names, ", "); }
+        names = Concat(names, name);
+        pattern = ParserExpressionArrayElement(
+            Concat("[", Concat(names, "]")), pattern, ParserExpressionLeaf(name));
+        if !pattern.ok { return pattern; }
+        i = SkipWhitespaceAndCommentsWithin(content, extent, extent, cursor[0]);
+        if ParserByteIsWithin(content, extent, i, closer) { break; }
+        if !ParserByteIsWithin(content, extent, i, ",") {
+            return ParserExpressionInvalidAt(i, "expected_token");
+        }
+        i = SkipWhitespaceAndCommentsWithin(content, extent, extent, i + 1);
+    }
+    ArraySet(cursor, 0, i + 1);
+    return pattern;
 }
 
 func ParserExpressionArrayLiteral(text: String) -> ParserExpressionFact {

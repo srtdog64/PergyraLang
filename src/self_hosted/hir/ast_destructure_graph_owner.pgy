@@ -1,10 +1,9 @@
 // Parser-owned destructure pattern and initializer facts.
 //
-// The native AST printer preserves AST_LET_DESTRUCTURE as `AST node type 6`.
-// That text is provenance only. The parser carries the pattern and initializer
-// as typed graph rows, and this owner binds those rows to the typed arena node.
+// Both source and serialized artifacts carry the same Atom/Value pair.
+// The expression rows own the pattern and initializer, not a row ordinal.
 
-import "ast_text_arena_projection_owner.pgy";
+import "ast_expression_owner_kind_binding.pgy";
 
 struct AstDestructureGraphView {
     ok: Bool;
@@ -102,8 +101,8 @@ func AstDestructurePatternBindingNames(
         AstExpressionNodeArrayElement() {
         let left: Int = rows.arena.left_children[spine];
         let right: Int = rows.arena.right_children[spine];
-        if left < 0 || left >= AstExpressionArenaNodeCount(rows.arena) ||
-            right < 0 || right >= AstExpressionArenaNodeCount(rows.arena) ||
+        // Each binding appends one identifier and one array-spine row.
+        if left < 0 || left != spine - 2 || right != spine - 1 ||
             rows.arena.node_kinds[right] != AstExpressionNodeLeaf() ||
             rows.arena.node_texts[right] == "" {
             ok = false;
@@ -120,112 +119,48 @@ func AstDestructurePatternBindingNames(
     }
     var i: Int = 0;
     if ok { i = ArrayLength(reversed); }
+    var spelling: String = "[";
     while ok && i > 0 {
+        if ArrayLength(names) > 0 { spelling = Concat(spelling, ", "); }
+        spelling = Concat(spelling, rows.arena.node_texts[reversed[i - 1]]);
         ArrayPushOwnedString(
             names, rows.arena.node_texts[reversed[i - 1]]
         );
         i = i - 1;
     }
+    if ok && rows.arena.node_texts[pattern_root] != Concat(spelling, "]") { ok = false; }
     return AstDestructurePatternBindingNameRows(ok, names);
 }
 
 func AstTreeArtifactBindDestructurePayloads(
     artifact: AstTreeArtifact
 ) -> AstTreeArtifact {
-    let arena: AstArena = artifact.arena;
     if !AstExpressionGraphRowsReady(artifact.expression_graphs) {
-        let invalid_rows0: AstExpressionGraphRows = AstExpressionGraphRows(
-            false, artifact.expression_graphs.root_owner_kinds,
-            artifact.expression_graphs.root_lanes,
-            artifact.expression_graphs.roots,
-            artifact.expression_graphs.arena
-        );
-        return AstTreeArtifact(
-            artifact.tree_text, artifact.arena, artifact.count,
-            invalid_rows0, artifact.source_modules,
-            AstTreeArtifactIdentityDigest(
-                artifact.tree_text, artifact.count, invalid_rows0,
-                artifact.source_modules
-            )
-        );
+        return AstExpressionOwnerKindBindingInvalid(artifact);
     }
-    var atoms: Array<Int> = arena.atoms;
-    var has_atoms: Array<Int> = arena.has_atoms;
-    var values: Array<Int> = arena.values;
-    var has_values: Array<Int> = arena.has_values;
-    let atom_table: Array<String> = arena.atom_table;
-    // Once the atom table grows, the admitted arena names released storage:
-    // every exit from here carries the bound arena, failed or not.
-    var bound_ok: Bool = true;
+    // A mismatching presentation must not overwrite a different graph row.
     var ordinal: Int = 0;
     var node_id: Int = 0;
-    while node_id < artifact.count && bound_ok {
-        if !TypedAstArenaNodeKindIs(
-            arena, node_id, TypedAstKindDestructureStmtTag()
-        ) {
-            node_id = node_id + 1;
-            continue;
-        }
-        let view: AstDestructureGraphView =
-            AstDestructureGraphViewForOrdinalFromReadyRows(
-                artifact.expression_graphs, ordinal
-            );
-        bound_ok = view.ok;
-        if view.ok {
-            let pattern_atom: Option<Int> =
-                AstTreeArtifactExpressionGraphTextAtomIndex(
-                    artifact, view.pattern_root
-                );
-            let initializer_atom: Option<Int> =
-                AstTreeArtifactExpressionGraphTextAtomIndex(
-                    artifact, view.initializer_root
-                );
-            if !IsSome(pattern_atom) || !IsSome(initializer_atom) {
-                bound_ok = false;
-                continue;
+    while node_id < artifact.count {
+        if TypedAstArenaNodeKindIs(artifact.arena, node_id, TypedAstKindDestructureStmtTag()) {
+            let view: AstDestructureGraphView =
+                AstDestructureGraphViewForOrdinalFromReadyRows(artifact.expression_graphs, ordinal);
+            let pattern: Option<String> = TypedAstArenaAtomText(artifact.arena, node_id);
+            let initializer: Option<String> = TypedAstArenaValueText(artifact.arena, node_id);
+            if !view.ok || !IsSome(pattern) || !IsSome(initializer) ||
+                UnwrapOption(pattern) != artifact.expression_graphs.arena.node_texts[view.pattern_root] ||
+                UnwrapOption(initializer) != AstExpressionChildSpelling(
+                    artifact.expression_graphs.arena.node_kinds[view.initializer_root],
+                    artifact.expression_graphs.arena.node_texts[view.initializer_root]) {
+                return AstExpressionOwnerKindBindingInvalid(artifact);
             }
-            ArraySet(
-                atoms, node_id, UnwrapOption(pattern_atom)
-            );
-            ArraySet(has_atoms, node_id, 1);
-            ArraySet(
-                values, node_id, UnwrapOption(initializer_atom)
-            );
-            ArraySet(has_values, node_id, 1);
             ordinal = ordinal + 1;
         }
         node_id = node_id + 1;
     }
-    let graph_count: Option<Int> = AstDestructureGraphCountFromReadyRows(
-        artifact.expression_graphs
-    );
-    bound_ok = bound_ok && IsSome(graph_count) && UnwrapOption(graph_count) == ordinal;
-    let bound_arena: AstArena = AstArena(
-        arena.kinds, arena.nominal_subkinds, atoms, has_atoms,
-        arena.type_names, arena.has_type_names, values, has_values,
-        arena.aux_values, arena.has_aux_values, arena.modes,
-        arena.first_children, arena.child_counts, arena.parents,
-        arena.indents, arena.provenance_texts, arena.children, atom_table
-    );
-    if !bound_ok {
-        let invalid_rows: AstExpressionGraphRows = AstExpressionGraphRows(
-            false, artifact.expression_graphs.root_owner_kinds,
-            artifact.expression_graphs.root_lanes,
-            artifact.expression_graphs.roots,
-            artifact.expression_graphs.arena
-        );
-        return AstTreeArtifact(
-            artifact.tree_text, bound_arena, artifact.count,
-            invalid_rows, artifact.source_modules,
-            AstTreeArtifactIdentityDigest(
-                artifact.tree_text, artifact.count, invalid_rows,
-                artifact.source_modules
-            )
-        );
+    let graph_count: Option<Int> = AstDestructureGraphCountFromReadyRows(artifact.expression_graphs);
+    if !IsSome(graph_count) || UnwrapOption(graph_count) != ordinal {
+        return AstExpressionOwnerKindBindingInvalid(artifact);
     }
-    return AstTreeArtifact(
-        artifact.tree_text, bound_arena, artifact.count,
-        artifact.expression_graphs, artifact.source_modules,
-        artifact.identity_digest
-    );
+    return artifact;
 }

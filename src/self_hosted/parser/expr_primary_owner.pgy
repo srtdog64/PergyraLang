@@ -65,48 +65,30 @@ func ParsePrimaryFact(
         i = i + 1;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         var lam_params: String = "";
-        if ParserByteIsWithin(content, content_extent, i, "(") {
-            var pipe_pat_depth: Int = 1;
-            i = i + 1;
-            while i < content_extent && pipe_pat_depth > 0 {
-                if ParserByteIsWithin(content, content_extent, i, "(") {
-                    pipe_pat_depth = pipe_pat_depth + 1;
-                } else if ParserByteIsWithin(content, content_extent, i, ")") {
-                    pipe_pat_depth = pipe_pat_depth - 1;
-                }
-                i = i + 1;
-            }
-            if pipe_pat_depth != 0 {
-                return ParserExpressionInvalidAt(i, "expected_token");
-            }
-            lam_params = "<node:27>";
-        } else {
-            while true {
-                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                ArraySet(cursor_out, 0, i);
-                let pipe_start: Int = i;
-                let pipe_name: String = ReadIdentWithin(content, content_extent, i, cursor_out);
-                i = cursor_out[0];
-                if StringLength(pipe_name) == 0 {
-                    return ParserExpressionInvalidAt(i, "expected_token");
-                }
+        while true {
+            var pipe_name: String = "";
+            if ParserByteIsWithin(content, content_extent, i, "(") {
+                let pattern: ParserExpressionFact = ParserBindingPatternFact(content, content_extent, i, cursor_out);
+                if !pattern.ok { return pattern; }
+                let names: String = Substring(pattern.text, 1, StringLength(pattern.text) - 2);
+                var closer: String = ")";
+                if pattern.root > 0 && pattern.arena.left_children[pattern.root] == 0 { closer = ",)"; }
+                // The compact form omits the body. Mark this as binding
+                // syntax like a typed parameter, never as a callable value.
+                pipe_name = Concat("let (", Concat(names, closer));
+            } else {
+                pipe_name = ReadIdentWithin(content, content_extent, i, cursor_out);
+                if pipe_name == "" { return ParserExpressionInvalidAt(i, "expected_token"); }
                 if ParserBindingNameReserved(pipe_name) {
-                    return ParserExpressionInvalidAt(pipe_start, "binding_name_reserved");
+                    return ParserExpressionInvalidAt(i, "binding_name_reserved");
                 }
-                if StringLength(lam_params) == 0 {
-                    lam_params = pipe_name;
-                } else {
-                    lam_params = Concat(lam_params, Concat(", ", pipe_name));
-                }
-                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
-                if ParserByteIsWithin(content, content_extent, i, ",") {
-                    i = i + 1;
-                    continue;
-                }
-                break;
             }
+            if lam_params != "" { lam_params = Concat(lam_params, ", "); }
+            lam_params = Concat(lam_params, pipe_name);
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+            if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+            i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
         }
-        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         if !ParserByteIsWithin(content, content_extent, i, "|") {
             return ParserExpressionInvalidAt(i, "expected_token");
         }
@@ -279,57 +261,38 @@ func ParsePrimaryFact(
             }
             base = Concat("lambda(", Concat(lam_params, Concat(")", paren_return.shown)));
         } else {
-            if ParserByteIsWithin(content, content_extent, after_open, ")") {
-                i = after_open + 1;
-                base = "<node:27>";
+            // Only a comma left by the expression grammar starts a product.
+            // Commas consumed by calls, strings or containers stay with them.
+            i = after_open;
+            if ParserByteIsWithin(content, content_extent, i, ")") {
+                grouped = ParserExpressionEmptyTuple();
             } else {
-                var tuple_probe: Int = i + 1;
-                var tuple_depth: Int = 1;
-                var tuple_in_str: Bool = false;
-                var is_tuple_lit: Bool = false;
-                while tuple_probe < content_extent && tuple_depth > 0 {
-                    let tuple_ch: Int = CharCode(content, content_extent, tuple_probe);
-                    if tuple_in_str {
-                        if tuple_ch == SourceByteOf("\\") {
-                            tuple_probe = tuple_probe + 2;
-                            continue;
-                        }
-                        if tuple_ch == SourceByteOf("\"") {
-                            tuple_in_str = false;
-                        }
-                    } else if tuple_ch == SourceByteOf("\"") {
-                        tuple_in_str = true;
-                    } else if tuple_ch == SourceByteOf("(") {
-                        tuple_depth = tuple_depth + 1;
-                    } else if tuple_ch == SourceByteOf(")") {
-                        tuple_depth = tuple_depth - 1;
-                    } else if tuple_ch == SourceByteOf(",") && tuple_depth == 1 {
-                        is_tuple_lit = true;
+                var element: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
+                if !element.ok { return element; }
+                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+                if ParserByteIsWithin(content, content_extent, i, ",") {
+                    grouped = ParserExpressionEmptyTuple();
+                    while true {
+                        grouped = ParserExpressionBinary(AstExpressionNodeTupleElement(),
+                            AstExpressionTupleAppendText(grouped.text, element.text), grouped, element);
+                        if !grouped.ok { return grouped; }
+                        if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+                        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+                        if ParserByteIsWithin(content, content_extent, i, ")") { break; }
+                        element = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
+                        if !element.ok { return element; }
+                        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
                     }
-                    tuple_probe = tuple_probe + 1;
-                }
-                if tuple_depth != 0 {
-                    return ParserExpressionInvalidAt(i, "expected_token");
-                }
-                if is_tuple_lit {
-                    i = tuple_probe;
-                    base = "<node:27>";
                 } else {
-                    i = i + 1;
-                    grouped = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
-                    if !grouped.ok { return grouped; }
-                    base = grouped.text;
-                    preserves_grouped_graph = true;
-                    i = cursor_out[0];
-                    let group_close: Option<Int> = ExpectOptWithin(content, content_extent, i, ")");
-                    if !IsSome(group_close) {
-                        return ParserExpressionInvalidAt(
-                            SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i),
-                            "expected_token");
-                    }
-                    i = UnwrapOption(group_close);
+                    grouped = element;
                 }
             }
+            if !ParserByteIsWithin(content, content_extent, i, ")") {
+                return ParserExpressionInvalidAt(i, "expected_token");
+            }
+            i = i + 1;
+            base = grouped.text;
+            preserves_grouped_graph = true;
         }
     } else if (c == SourceByteOf("$") || c == SourceByteOf("f")) &&
         ParserByteIsWithin(content, content_extent, i + 1, "\"") {

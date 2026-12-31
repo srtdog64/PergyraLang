@@ -19,7 +19,7 @@ Program:
         For: word in words
           Block:
             Log(word)
-        AST node type 6
+        let (first, second, third) = words
         Log(first)
         Log(second)
         Log(third)

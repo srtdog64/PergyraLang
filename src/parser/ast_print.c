@@ -267,6 +267,11 @@ void ast_print(ASTNode* node, int indent) {
             }
             break;
 
+        case AST_LET_DESTRUCTURE:
+            ast_print_inline(node);
+            printf("\n");
+            break;
+
         case AST_LET_DECL:
             printf("Let: %s%s", ast_let_is_mutable(node) ? "mut " : "",
                 node->data.let_decl.name);
@@ -452,17 +457,7 @@ void ast_print(ASTNode* node, int indent) {
             break;
 
         case AST_LAMBDA_EXPR:
-            printf("%slambda(", node->data.lambda_expr.is_async ? "async " : "");
-            for (size_t i = 0; i < node->data.lambda_expr.param_count; i++) {
-                if (i > 0)
-                    printf(", ");
-                ast_print_inline(node->data.lambda_expr.params[i]);
-            }
-            printf(")");
-            if (node->data.lambda_expr.return_type != NULL) {
-                printf(" -> ");
-                ast_print_inline(node->data.lambda_expr.return_type);
-            }
+            ast_print_inline(node);
             printf("\n");
             ast_print(node->data.lambda_expr.body, indent + 1);
             break;

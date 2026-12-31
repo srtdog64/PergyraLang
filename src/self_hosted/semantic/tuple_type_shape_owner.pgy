@@ -2,6 +2,7 @@
 
 import "delimited_range_fact_owner.pgy";
 import "expression_normalization_owner.pgy";
+import "ast_type_name_canonical_owner.pgy";
 
 struct SemanticTupleElementTypeFact {
     ok: Bool;
@@ -23,13 +24,13 @@ func SemanticTupleElementTypeFactFrom(
     let ranges: SemanticDelimitedRangeFacts =
         SemanticNestedCommaRangeFactsFromSource(inner);
     let arity: Int = SemanticDelimitedRangeCount(ranges);
-    if arity == 0 ||
+    if arity < 2 ||
         SemanticDelimitedNonEmptyRangeCount(ranges) != arity ||
         element_index >= arity {
         return SemanticTupleElementTypeFact(false, arity, "");
     }
     let element_type: String =
-        SemanticDelimitedRangeText(ranges, inner, element_index);
+        SemanticCanonicalTypeName(SemanticDelimitedRangeText(ranges, inner, element_index));
     if StringLength(element_type) == 0 {
         return SemanticTupleElementTypeFact(false, arity, "");
     }
@@ -45,7 +46,12 @@ func SemanticTupleTypeShapeContractReady() -> Bool {
         SemanticTupleElementTypeFactFrom(
             "(HashMap<String, Int>, (Bool, Long))", 1
         );
+    let generic: SemanticTupleElementTypeFact =
+        SemanticTupleElementTypeFactFrom("(Bool, Array<Int: Int>, Long)", 1);
     return first.ok && first.arity == 2 && first.element_type == "Int" &&
+        generic.ok && generic.arity == 3 && generic.element_type == "Array<Int>" &&
+        !SemanticTupleElementTypeFactFrom("(Int)", 0).ok &&
+        !SemanticTupleElementTypeFactFrom("(Int, , Bool)", 0).ok &&
         second.ok && second.arity == 2 && second.element_type == "String" &&
         nested.ok && nested.arity == 2 &&
         nested.element_type == "(Bool, Long)" &&

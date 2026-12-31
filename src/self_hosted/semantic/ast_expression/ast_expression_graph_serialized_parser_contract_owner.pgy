@@ -1,6 +1,35 @@
 // Executable contracts for the serialized-AST parser expression boundary.
 
 import "ast_expression_graph_build_owner.pgy";
+import "ast_expression_typed_binding_owner.pgy";
+
+func SemanticExpressionGraphParserOnlyRefused(text: String, expected: Int, lane: String) -> Bool {
+    let prefix: String = "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        Let: v = ";
+    let artifact: AstTreeArtifact = ParserAstTreeArtifactFromText(Concat(prefix, Concat(text, "\n")));
+    if !AstTreeArtifactReady(artifact) { return false; }
+    let surface: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
+    if surface.ok || surface.failure_lane != lane { return false; }
+    let parsed: ParserExpressionFact = ParserSerializedExpressionFact(text);
+    if !parsed.ok || parsed.arena.node_kinds[parsed.root] != expected { return false; }
+    let rows: AstExpressionGraphRows = AstExpressionGraphRows(
+        true, [TypedAstKindLetStmtTag()], [AstExpressionLaneValue()], [parsed.root], parsed.arena);
+    if !AstExpressionGraphRowsReady(rows) { return false; }
+    var graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFactsFromAstRows(rows, [0], 1);
+    if graph.ok { return false; }
+    graph.arena.shape_ready = true;
+    if SemanticExpressionGraphArenaReady(graph.arena) { return false; }
+    var kinds: Array<Int> = [];
+    var texts: Array<String> = [];
+    var left: Array<Int> = [];
+    var right: Array<Int> = [];
+    var target_kinds: Array<Int> = [];
+    var target_names: Array<String> = [];
+    let imported: SemanticExpressionGraphBuild = SemanticExpressionGraphImportSerializedParserFact(
+        kinds, texts, left, right, target_kinds, target_names, text);
+    return !imported.ok && ArrayLength(kinds) == 0 && ArrayLength(texts) == 0 &&
+        ArrayLength(left) == 0 && ArrayLength(right) == 0 &&
+        ArrayLength(target_kinds) == 0 && ArrayLength(target_names) == 0;
+}
 
 func SemanticExpressionGraphSerializedParserTryContractReady() -> Bool {
     var prefix_kinds: Array<Int> = [];
@@ -56,7 +85,15 @@ func SemanticExpressionGraphSerializedParserTryContractReady() -> Bool {
     let postfix_operand: Int = postfix_left[postfix_try];
     return postfix_kinds[postfix_operand] ==
             AstExpressionNodeLeaf() &&
-        postfix_texts[postfix_operand] == "value";
+        postfix_texts[postfix_operand] == "value" &&
+        SemanticExpressionGraphParserOnlyRefused("(reflect Account)", AstExpressionNodeReflect(),
+            "reflect_semantic_not_supported") &&
+        SemanticExpressionGraphParserOnlyRefused("()", AstExpressionNodeTupleLiteral(),
+            "tuple_literal_semantic_not_supported") &&
+        SemanticExpressionGraphParserOnlyRefused("(7, true)", AstExpressionNodeTupleElement(),
+            "tuple_literal_semantic_not_supported") &&
+        SemanticExpressionGraphParserOnlyRefused("Pick((7, true))", AstExpressionNodeCallArgument(),
+            "tuple_literal_semantic_not_supported");
 }
 
 func SemanticExpressionGraphSerializedParserImportContractReady() -> Bool {

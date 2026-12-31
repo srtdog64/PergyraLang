@@ -12,8 +12,19 @@ func ParseUnaryFact(
     inout cursor_out: Array<Int>
 ) -> ParserExpressionFact {
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
-    // Native reads `reflect X` as a compile-time projection; not covered yet.
-    if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordReflect) { return ParserExpressionInvalidAt(i, "surface_not_covered"); }
+    // The compact AST spells postfix Try as a prefix, also inside a
+    // product. A leading question mark is never an ordinary source token.
+    if bindings.serialized && ParserByteIsWithin(content, content_extent, i, "?") &&
+        !ParserByteIsWithin(content, content_extent, i + 1, "?") {
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i + 1, cursor_out);
+        return ParserExpressionTry(operand);
+    }
+    // Native owns prefix-unary syntax; semantic projection remains refused.
+    if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordReflect) {
+        i = LanguageWordEnd(i, LanguageWordId.WordReflect);
+        let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
+        return ParserExpressionUnary(AstExpressionNodeReflect(), AstExpressionReflectText(operand.text), operand);
+    }
     if ParserByteIsWithin(content, content_extent, i, "!") && !ParserByteIsWithin(content, content_extent, i + 1, "=") {
         i = i + 1;
         let operand: ParserExpressionFact = ParseUnaryFact(bindings, content, content_extent, i, cursor_out);
@@ -507,52 +518,6 @@ func ParserExpressionCastGraphContractReady() -> Bool {
             AstExpressionNodeTypeName() &&
         fact.arena.node_texts[target_node] == "Float" &&
         string_fact.arena.node_texts[string_fact.root] == "ToString(i)";
-}
-
-func ParserExpressionUnaryGraphContractReady() -> Bool {
-    let logical_cursor: Array<Int> = [0];
-    let logical: ParserExpressionFact = ParseExprFact(
-        "!!flag", 6, 0, logical_cursor
-    );
-    let numeric_cursor: Array<Int> = [0];
-    let numeric: ParserExpressionFact = ParseExprFact(
-        "-(-value)", 9, 0, numeric_cursor
-    );
-    let await_cursor: Array<Int> = [0];
-    let awaited: ParserExpressionFact = ParseExprFact(
-        "await pending", 13, 0, await_cursor
-    );
-    let spawn_cursor: Array<Int> = [0];
-    let spawned: ParserExpressionFact = ParseExprFact(
-        "spawn Inc(4)", 12, 0, spawn_cursor
-    );
-    if !logical.ok || !numeric.ok || !awaited.ok || !spawned.ok ||
-        logical_cursor[0] != 6 || numeric_cursor[0] != 9 ||
-        await_cursor[0] != 13 ||
-        spawn_cursor[0] != 12 ||
-        logical.arena.node_kinds[logical.root] !=
-            AstExpressionNodeLogicalNot() ||
-        numeric.arena.node_kinds[numeric.root] != AstExpressionNodeNegate() ||
-        awaited.arena.node_kinds[awaited.root] != AstExpressionNodeAwait() ||
-        spawned.arena.node_kinds[spawned.root] != AstExpressionNodeSpawn() ||
-        logical.arena.right_children[logical.root] != 0 ||
-        numeric.arena.right_children[numeric.root] != 0 ||
-        awaited.arena.right_children[awaited.root] != 0 {
-        return false;
-    }
-    let logical_operand: Int = logical.arena.left_children[logical.root];
-    let numeric_operand: Int = numeric.arena.left_children[numeric.root];
-    let await_operand: Int = awaited.arena.left_children[awaited.root];
-    let spawn_operand: Int = spawned.arena.left_children[spawned.root];
-    return logical.arena.node_kinds[logical_operand] ==
-            AstExpressionNodeLogicalNot() &&
-        numeric.arena.node_kinds[numeric_operand] ==
-            AstExpressionNodeNegate() &&
-        awaited.arena.node_kinds[await_operand] == AstExpressionNodeLeaf() &&
-        awaited.arena.node_texts[await_operand] == "pending" &&
-        spawned.arena.node_kinds[spawn_operand] ==
-            AstExpressionNodeCallArgument() &&
-        spawned.arena.node_texts[spawned.root] == "spawn Inc(4)";
 }
 
 func ParserExpressionPipeGraphContractReady() -> Bool {

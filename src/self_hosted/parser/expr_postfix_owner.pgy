@@ -369,12 +369,8 @@ func ApplyPostfixFact(
         }
         if nc == SourceByteOf("?") && !ParserByteIsWithin(content, content_extent, after_ws + 1, "?") {
             i = after_ws + 1;
-            let try_text: String = Concat("?", base.text);
-            base = ParserExpressionUnary(
-                AstExpressionNodeTry(), try_text, base
-            );
+            base = ParserExpressionTry(base);
             if !base.ok { return base; }
-            base.text = Concat("(", Concat(try_text, ")"));
             continue;
         }
         if nc == SourceByteOf(".") && !ParserByteIsWithin(content, content_extent, after_ws + 1, ".") {

@@ -32,7 +32,7 @@ Program:
           Block:
             Log(e)
         Let: parts : Array<String: String> = Split("hello world foo", " ")
-        AST node type 6
+        let (first, second, third) = parts
         Log(first)
         Log(second)
         Log(third)

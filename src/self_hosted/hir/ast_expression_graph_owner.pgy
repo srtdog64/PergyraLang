@@ -62,6 +62,35 @@ func AstExpressionNodeSetElement() -> Int { return 40; }
 func AstExpressionNodeReceive() -> Int { return 41; }
 func AstExpressionNodeTypeTest() -> Int { return 42; }
 func AstExpressionNodeDurationLiteral() -> Int { return 43; }
+// Structurally parsed, not yet admitted to semantic expression execution.
+func AstExpressionNodeReflect() -> Int { return 44; }
+func AstExpressionNodeTupleLiteral() -> Int { return 45; }
+func AstExpressionNodeTupleElement() -> Int { return 46; }
+
+func AstExpressionNodeIsTupleSpine(kind: Int) -> Bool {
+    return kind == AstExpressionNodeTupleLiteral() || kind == AstExpressionNodeTupleElement();
+}
+
+// Try retains its graph spelling ?operand inside the compact (?operand).
+func AstExpressionChildSpelling(kind: Int, text: String) -> String {
+    if kind == AstExpressionNodeTry() { return Concat("(", Concat(text, ")")); }
+    return text;
+}
+
+// A trailing comma belongs to the singleton only. The left child stores
+// the preceding product, the right child the newly appended expression.
+func AstExpressionTupleAppendText(prior: String, child: String) -> String {
+    if prior == "()" { return Concat("(", Concat(child, ",)")); }
+    let n: Int = StringLength(prior);
+    if n < 3 { return ""; }
+    var keep: Int = n - 1;
+    if CodegenCharAt(prior, n - 2) == "," { keep = keep - 1; }
+    return Concat(SubstringWithLen(prior, n, 0, keep), Concat(", ", Concat(child, ")")));
+}
+
+func AstExpressionReflectText(operand: String) -> String {
+    return Concat("(reflect ", Concat(operand, ")"));
+}
 
 // The scalar family `value is Type` compares, "" for a type it has no test
 // for. A Double is a Float value here, as in the native compiler.
@@ -73,7 +102,13 @@ func AstExpressionTypeTestCategory(name: String) -> String {
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
     return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeDurationLiteral();
+        kind <= AstExpressionNodeTupleElement();
+}
+
+// Parser-only kinds must not become semantic or MIR values by recognition.
+func AstExpressionNodeSemanticKindKnown(kind: Int) -> Bool {
+    return AstExpressionNodeKindKnown(kind) && kind != AstExpressionNodeReflect() &&
+        !AstExpressionNodeIsTupleSpine(kind);
 }
 
 func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
@@ -198,7 +233,7 @@ func AstExpressionNodeIsUnaryOperator(kind: Int) -> Bool {
         kind == AstExpressionNodeTry() ||
         kind == AstExpressionNodeAwait() ||
         kind == AstExpressionNodeSpawn() ||
-        kind == AstExpressionNodeReceive();
+        kind == AstExpressionNodeReceive() || kind == AstExpressionNodeReflect();
 }
 
 func AstExpressionNodeIsCallSpine(kind: Int) -> Bool {
@@ -234,6 +269,7 @@ func AstExpressionNodeArityOpt(kind: Int) -> Option<Int> {
         kind == AstExpressionNodeGenericTypeActual() ||
         kind == AstExpressionNodeTypeName() ||
         kind == AstExpressionNodeArrayLiteral() ||
+        kind == AstExpressionNodeTupleLiteral() ||
         kind == AstExpressionNodeSetLiteral() {
         return Some(0);
     }
@@ -317,6 +353,25 @@ func AstExpressionArenaRowsReady(
             if right != 0 { return false; }
         } else if right < 0 || right >= i {
             return false;
+        }
+        if kind == AstExpressionNodeReflect() &&
+            arena.node_texts[i] != AstExpressionReflectText(
+                AstExpressionChildSpelling(arena.node_kinds[left], arena.node_texts[left])) {
+            return false;
+        }
+        if kind == AstExpressionNodeTupleLiteral() && arena.node_texts[i] != "()" { return false; }
+        if kind == AstExpressionNodeTupleElement() {
+            if left >= right || right != i - 1 ||
+                !AstExpressionNodeIsTupleSpine(arena.node_kinds[left]) ||
+                arena.node_kinds[right] == AstExpressionNodeTypeName() ||
+                arena.node_kinds[right] == AstExpressionNodeStructFieldName() ||
+                arena.node_kinds[right] == AstExpressionNodeStructFieldBinding() ||
+                arena.node_kinds[right] == AstExpressionNodeGenericTypeActual() ||
+                arena.node_texts[i] != AstExpressionTupleAppendText(
+                    arena.node_texts[left],
+                    AstExpressionChildSpelling(arena.node_kinds[right], arena.node_texts[right])) {
+                return false;
+            }
         }
         if kind == AstExpressionNodeCall() &&
             !AstExpressionNodeIsCallableCallee(arena.node_kinds[left]) {

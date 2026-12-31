@@ -151,6 +151,11 @@ func CodegenAstTextNameFactFor(input: CodegenAstTextRowFactInput) -> String {
         }
         return "";
     }
+    if kind == TypedAstKindDestructureStmtTag() {
+        let end: Int = StringIndexOf(payload, ") = ");
+        if end < 1 || !StartsWith(payload, "(") { return ""; }
+        return Concat("[", Concat(Substring(payload, 1, end - 1), "]"));
+    }
     if kind == TypedAstKindLetStmtTag() {
         if input.mode == 1 {
             payload = Substring(payload, 4, StringLength(payload) - 4);
@@ -263,7 +268,7 @@ func CodegenAstTextValueFactFor(input: CodegenAstTextRowFactInput) -> String {
     let kind: Int = input.kind;
     let payload: String = input.payload;
     if kind == TypedAstKindMatchCaseStmtTag() { return input.aux_payload; }
-    if kind == TypedAstKindLetStmtTag() {
+    if kind == TypedAstKindLetStmtTag() || kind == TypedAstKindDestructureStmtTag() {
         let pos: Option<Int> = FindTextFrom(payload, " = ", 0);
         if IsSome(pos) {
             let start: Int = UnwrapOption(pos) + 3;

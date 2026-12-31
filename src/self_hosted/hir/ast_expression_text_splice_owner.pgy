@@ -17,6 +17,8 @@ func AstExpressionTextLeftOffset(kind: Int) -> Int {
     if kind == AstExpressionNodeLogicalNot() || kind == AstExpressionNodeNegate() ||
         kind == AstExpressionNodeReceive() { return 2; }
     if kind == AstExpressionNodeAwait() || kind == AstExpressionNodeSpawn() { return 6; }
+    if kind == AstExpressionNodeReflect() { return 9; }
+    if kind == AstExpressionNodeTupleElement() { return -1; }
     if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
         kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() { return -1; }
     return -2;
@@ -37,6 +39,11 @@ func AstExpressionTextRightSuffix(kind: Int, parent: String) -> Int {
     if kind >= AstExpressionNodeLogicalOr() && kind <= AstExpressionNodeModulo() { return 1; }
     if kind == AstExpressionNodeCoalesce() || kind == AstExpressionNodeIndex() { return 1; }
     if kind == AstExpressionNodeStructFieldBinding() { return 0; }
+    if kind == AstExpressionNodeTupleElement() {
+        let n: Int = StringLength(parent);
+        if n > 1 && CodegenCharAt(parent, n - 2) == "," { return 2; }
+        return 1;
+    }
     if kind == AstExpressionNodeCallArgument() || kind == AstExpressionNodeArrayElement() ||
         kind == AstExpressionNodeSetElement() || kind == AstExpressionNodeStructField() {
         return AstExpressionTextCloserLength(parent);
