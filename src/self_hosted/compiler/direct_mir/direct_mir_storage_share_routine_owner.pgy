@@ -398,7 +398,8 @@ func DirectMirStorageShareOperation(ref plan: DirectMirScalarCfgGraphPlan, ref p
     let kind: Int = plan.operation_kinds[operation];
     if kind == DirectMirScalarCfgOpPhiValue() { return; }
     let stores: Bool = kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
-        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() || kind == DirectMirScalarCfgOpIdentityCellStore();
+        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() ||
+        kind == DirectMirScalarCfgOpIndexedPlaceStore() || kind == DirectMirScalarCfgOpIdentityCellStore();
     let value: Int = DirectMirStorageShareExpression(plan, program, graph, run, trace,
         plan.program.operation_expression_rows[operation], operation, false);
     let second: Int = DirectMirStorageShareExpression(plan, program, graph, run, trace,

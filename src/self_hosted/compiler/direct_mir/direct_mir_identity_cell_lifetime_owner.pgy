@@ -181,8 +181,8 @@ func DirectMirIdentityCellLifetimeReady(ref plan: DirectMirScalarCfgGraphPlan) -
                 continue;
             }
             if DirectMirIdentityCellPhiReady(plan, operation) { operation = operation + 1; continue; }
-            // It updates a scalar field in place; its own readiness checks the place.
-            if MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]) > 0 {
+            // It writes below the cell; its own readiness checks the place.
+            if MirPlaceAssignmentKind(plan.operation_kinds[operation]) {
                 operation = operation + 1;
                 continue;
             }

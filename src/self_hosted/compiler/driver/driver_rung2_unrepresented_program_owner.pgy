@@ -3,6 +3,8 @@
 import "../../codegen/runtime_abi/channel_runtime_owner.pgy";
 import "../../mir_lower/mir_json_input_owner.pgy";
 import "../../mir/packed_value_owner.pgy";
+import "../../hir/assignment_operation_owner.pgy";
+import "../mir_assignment_place_owner.pgy";
 
 func DriverRung2ChannelLocalDeclared(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
     // The type's text comes first, so other programs build no routine facts.
@@ -45,4 +47,34 @@ func DriverRung2ParallelRunCalled(ref admitted: MirMachineLayerAdmittedJsonInput
     return DriverRung2StringFieldHeld(admitted, "call_target_name", "Parallel_Run") ||
         DriverRung2StringFieldHeld(admitted, "call_target_name", "Parallel_Each") ||
         DriverRung2StringFieldHeld(admitted, "call_target_name", "Parallel_First");
+}
+
+// Whether an assignment combines its value with what the place holds, or
+// writes below an array element, as in `rows[i].hp = v`. The round trip
+// writes neither.
+func DriverRung2PlaceUpdateAssigned(ref admitted: MirMachineLayerAdmittedJsonInput) -> Bool {
+    var operation: Int = 1;
+    while operation <= 5 {
+        let name: Option<String> = AssignmentOperationMirName(operation);
+        if IsSome(name) && DriverRung2StringFieldHeld(admitted, "name", UnwrapOption(name)) { return true; }
+        operation = operation + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(admitted.routines.instruction_source_types) {
+        if admitted.routines.instruction_source_types[row] == "AST_ASSIGNMENT" {
+            var slot: Int = 1;
+            if admitted.routines.instruction_kinds[row] == "assign" { slot = 0; }
+            let expression: MirProgramInstructionExpressionFact =
+                MirProgramInstructionExpressionIndexAt(admitted.routines.instruction_expressions, row);
+            // A target as long as the assigned name is that name.
+            if !expression.valid || slot == 0 || expression.expr1_end - expression.expr1_start != expression.arg0_end - expression.arg0_start {
+                let graph: MirExpressionGraphSequence = MirExpressionGraphSequenceAppend(
+                    MirExpressionGraphSequenceEmpty(), MirProgramInstructionExpressionGraphTable(
+                        admitted.routines.source_json, admitted.routines.source_json_extent, expression, slot));
+                if MirAssignmentTargetGraphIndexed(graph, true) { return true; }
+            }
+        }
+        row = row + 1;
+    }
+    return false;
 }

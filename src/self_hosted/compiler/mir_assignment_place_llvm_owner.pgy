@@ -1,0 +1,156 @@
+// The LLVM address of the place an assignment writes.
+import "mir_compound_assignment_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_llvm_logical_record_assignment_owner.pgy";
+
+struct MirAssignmentPlaceLlvm {
+    let instructions: String;
+    let address: String;
+}
+
+// Walks from the binding to LAST. With EVALUATE it computes each index on the
+// way; without, the indexes were computed before and only the address is
+// taken again, since a call in the value may have moved an array.
+func MirAssignmentPlaceLlvmAt(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, target_row: Int, last: Int, stem: String, evaluate: Bool,
+    ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+) -> MirAssignmentPlaceLlvm {
+    var steps: Array<Int> = [];
+    var node: Int = last;
+    while MirAssignmentPlaceStepKind(plan.program.expressions.node_kinds[node]) {
+        ArrayPush(steps, node); node = plan.program.expressions.node_lefts[node];
+    }
+    var address: String = "%pgy.local.${plan.program.expressions.node_local_rows[node]}";
+    // A subject formal is the cell itself; every other binding, member and
+    // element that is a cell holds a pointer to it.
+    var cell: Bool = false;
+    if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprParameter() {
+        let ordinal: Int = plan.program.expressions.node_parameter_ordinals[node];
+        address = "%pgy.param.${ordinal}.local";
+        cell = DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[node]) >= 0;
+        if cell { address = "%pgy.param.${ordinal}"; }
+    }
+    var output: String = "";
+    var left: Int = ArrayLength(steps);
+    while left > 0 {
+        left = left - 1; node = steps[left];
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let holder_type: String = plan.program.expressions.node_types[plan.program.expressions.node_lefts[node]];
+        let next: String = "%${stem}.step.${left}";
+        if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() {
+            let index: Int = plan.program.expressions.node_rights[node];
+            if evaluate {
+                let read: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionNodeAt(
+                    plan, plan.program.expressions, target_row, runtime, plan.program.logical_record,
+                    plan.program.payload_free_enum, plan.program.referenced_enum, plan.routines, routine,
+                    plan.program.array_string_abi, array_string_projection, plan.program.array_int_value_result,
+                    array_int_projection, target, index);
+                if !read.valid { Die("assignment place LLVM index is invalid"); }
+                output = output + read.instructions;
+            }
+            let array: DirectMirScalarProgramLogicalRecordArrayTarget =
+                DirectMirScalarProgramLogicalRecordArrayTargetFromType(plan.program.logical_record, holder_type, target);
+            if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(array, CompilerTargetCpuLlvmProjection()) {
+                Die("assignment place LLVM record array layout is missing");
+            }
+            output = output + "  ${next}.array = load ${array.llvm_type_name}, ptr ${address}\n  ${next} = call ptr ${DirectMirScalarProgramLlvmLogicalRecordArrayAddressFn(array.record_row)}(${array.llvm_type_name} ${next}.array, i64 ${DirectMirScalarProgramLlvmExpressionNodeValue(plan, target_row, index, routine)})\n";
+        } else {
+            var holder: String = DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, holder_type);
+            if kind == DirectMirScalarProgramExprIdentityCellMember() {
+                holder = DirectMirIdentityCellLlvmType(plan.program.logical_record.identity_cells, holder_type);
+                if !cell { output = output + "  ${next}.cell = load ptr, ptr ${address}\n"; address = "${next}.cell"; }
+            }
+            if holder == "" { Die("assignment place LLVM layout is missing"); }
+            output = output + "  ${next} = getelementptr ${holder}, ptr ${address}, i32 0, i32 ${plan.program.expressions.node_member_ordinals[node]}\n";
+        }
+        address = Concat("", next); cell = false;
+    }
+    return MirAssignmentPlaceLlvm(output, address);
+}
+
+// The type the written place has in memory.
+func MirAssignmentPlaceLlvmStorageType(ref plan: DirectMirScalarCfgGraphPlan, node: Int) -> String {
+    let kind: Int = plan.program.expressions.node_kinds[node];
+    let type_name: String = plan.program.expressions.node_types[node];
+    if MirAssignmentPlaceElementKind(kind) {
+        if type_name == "Int" { return "i32"; }
+        if type_name == "Bool" { return "i8"; }
+        return DirectMirScalarProgramLlvmType(type_name);
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+        return DirectMirScalarProgramLlvmLogicalRecordStorageFieldType(plan.program.logical_record,
+            plan.program.expressions.node_types[plan.program.expressions.node_lefts[node]], plan.program.expressions.node_member_ordinals[node]);
+    }
+    if kind == DirectMirScalarProgramExprIdentityCellMember() {
+        return DirectMirIdentityCellLlvmFieldType(plan.program.logical_record, plan.program.referenced_enum, type_name);
+    }
+    if kind == DirectMirScalarProgramExprLogicalRecordArrayIndex() {
+        return DirectMirScalarProgramLlvmLogicalRecordTypeName(plan.program.logical_record, type_name);
+    }
+    return DirectMirScalarProgramLlvmType(type_name);
+}
+
+// Stores VALUE at ADDRESS, or at element INDEX of the array there.
+func MirAssignmentPlaceLlvmStore(ref plan: DirectMirScalarCfgGraphPlan, target_row: Int,
+    address: String, index: String, value: String, stem: String) -> String {
+    let root: Int = plan.program.expressions.graph_roots[target_row];
+    let storage: String = MirAssignmentPlaceLlvmStorageType(plan, root);
+    let value_type: String = DirectMirScalarProgramLlvmTypeForProgramWithReferencedEnum(plan.program.expressions.node_types[root],
+        plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum);
+    var output: String = "";
+    var slot: String = Concat("", address);
+    if index != "" {
+        let array: String = DirectMirScalarProgramLlvmType(
+            plan.program.expressions.node_types[plan.program.expressions.node_lefts[root]]);
+        output = "  %${stem}.len.ptr = getelementptr ${array}, ptr ${address}, i32 0, i32 1\n  %${stem}.len = load i64, ptr %${stem}.len.ptr\n  %${stem}.negative = icmp slt i64 ${index}, 0\n  %${stem}.past = icmp sge i64 ${index}, %${stem}.len\n  %${stem}.invalid = or i1 %${stem}.negative, %${stem}.past\n  br i1 %${stem}.invalid, label %${stem}.panic, label %${stem}.write\n${stem}.panic:\n  call void @${CollectionRuntimeLlvmBoundsPanicFn()}(ptr null)\n  unreachable\n${stem}.write:\n  %${stem}.data.ptr = getelementptr ${array}, ptr ${address}, i32 0, i32 0\n  %${stem}.data = load ptr, ptr %${stem}.data.ptr\n  %${stem}.slot = getelementptr ${storage}, ptr %${stem}.data, i64 ${index}\n";
+        slot = "%${stem}.slot";
+    }
+    var stored: String = Concat("", value);
+    if storage != value_type {
+        stored = "%${stem}.stored";
+        if value_type == "i64" && storage == "i32" { output = output + "  ${stored} = trunc i64 ${value} to i32\n"; }
+        else if value_type == "i1" && storage == "i8" { output = output + "  ${stored} = zext i1 ${value} to i8\n"; }
+        else { Die("assignment place LLVM storage differs from its value"); }
+    }
+    if storage == "" { Die("assignment place LLVM storage type is missing"); }
+    return output + "  store ${storage} ${stored}, ptr ${slot}\n";
+}
+
+func MirIndexedPlaceStoreLlvm(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, operation: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    if !MirIndexedPlaceStoreReady(plan, operation, routine) { Die("indexed place LLVM store facts are invalid"); }
+    let target_row: Int = plan.program.operation_secondary_expression_rows[operation];
+    let root: Int = plan.program.expressions.graph_roots[target_row];
+    let stem: String = "pgy.store.${operation}";
+    var last: Int = root;
+    var index: String = "";
+    var output: String = "";
+    if MirAssignmentPlaceElementKind(plan.program.expressions.node_kinds[root]) { last = plan.program.expressions.node_lefts[root]; }
+    let before: MirAssignmentPlaceLlvm = MirAssignmentPlaceLlvmAt(plan, routine, target_row, last, "${stem}.before", true,
+        runtime, array_string_projection, array_int_projection, target);
+    output = Concat("", before.instructions);
+    if last != root {
+        let read: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionNodeAt(
+            plan, plan.program.expressions, target_row, runtime, plan.program.logical_record,
+            plan.program.payload_free_enum, plan.program.referenced_enum, plan.routines, routine,
+            plan.program.array_string_abi, array_string_projection, plan.program.array_int_value_result,
+            array_int_projection, target, plan.program.expressions.node_rights[root]);
+        if !read.valid { Die("indexed place LLVM index is invalid"); }
+        output = output + read.instructions;
+        index = DirectMirScalarProgramLlvmExpressionNodeValue(plan, target_row, plan.program.expressions.node_rights[root], routine);
+    }
+    let value: DirectMirScalarProgramLlvmExpression = DirectMirScalarProgramLlvmExpressionAt(
+        plan, plan.program.expressions, plan.program.operation_expression_rows[operation], runtime, plan.program.logical_record,
+        plan.program.payload_free_enum, plan.program.referenced_enum, plan.routines, routine,
+        plan.program.array_string_abi, array_string_projection, plan.program.array_int_value_result,
+        array_int_projection, target);
+    if !value.valid || value.type_name != plan.program.expressions.node_types[root] { Die("indexed place LLVM value is invalid"); }
+    let written: MirAssignmentPlaceLlvm = MirAssignmentPlaceLlvmAt(plan, routine, target_row, last, stem, false,
+        runtime, array_string_projection, array_int_projection, target);
+    return output + value.instructions + written.instructions +
+        MirAssignmentPlaceLlvmStore(plan, target_row, written.address, index, value.value, stem);
+}

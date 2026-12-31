@@ -28,7 +28,8 @@ func DirectMirOwnedFormalMemberLoanMisplaced(
     while operation < ArrayLength(plan.operation_kinds) {
         let graph: Int = plan.program.operation_expression_rows[operation];
         let routine: Int = DirectMirScalarCfgRoutinePartitionOperationOwner(plan.routines, operation);
-        if plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind() && graph >= 0 && routine >= 0 {
+        if (plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpIndexedPlaceStore()) && graph >= 0 && routine >= 0 {
             var value: Int = plan.program.expressions.graph_roots[graph];
             if plan.program.expressions.node_kinds[value] == DirectMirScalarProgramExprLocal() {
                 value = DirectMirOwnedLocalDefinitionRoot(plan, routine, plan.program.expressions.node_local_rows[value]);

@@ -1,0 +1,16 @@
+// prints s7|s1
+// stops out-of-bounds
+// The last index is checked after the value ran.
+struct P { var hp: Int; var name: String; var items: Array<Int>; }
+struct B { var rows: Array<P>; var k: Int; }
+func Mk(n: Int) -> P { return P(n, "n${n}", [n, n + 1]); }
+func Show(ref rows: Array<P>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(rows) { Log("${rows[i].hp} ${rows[i].name} ${rows[i].items[0]}"); i = i + 1; }
+}
+func Say(n: Int) -> Int { Log("s${n}"); return n; }
+func Main() -> Void {
+    var rows: Array<P> = [Mk(1), Mk(2)];
+    rows[1].items[Say(7)] = Say(1);
+    Log("after");
+}

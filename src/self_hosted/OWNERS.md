@@ -32,11 +32,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_formal_descriptor_retention_owner.pgy` -- Fixed-point formal descriptor-retention summary. Terminal paths contribute callee effects without invalidating an untaken continuation; a successful continuing retention removes later caller reuse permission.
 - `src/self_hosted/semantic/ast_collection/ast_collection_descriptor_retention_entry_owner.pgy` -- Reached call-entry rejection for repeated retention or observed definition-bound reuse, plus the successful continuing-call permission transition.
 - `src/self_hosted/semantic/ast_collection/ast_collection_terminal_storage_effect_owner.pgy` -- Terminal tail restriction and the exact unshared current-descriptor proof for an owned-content mutation followed by a read. Consumes definition/storage and constructor-input facts; does not rescan source roots or infer exclusivity from a type.
+- `src/self_hosted/semantic/ast_collection/ast_collection_part_source_owner.pgy` -- the match subject or loop collection a payload or loop variable is a part of.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_permission_owner.pgy` -- Borrow-only current formal-field reads and negative whole-root forwarding closure, consumed from the existing member-transition pass.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_read_local_root_owner.pgy` -- Borrow-only direct `Array<String>` field reads of a local struct root; any whole-root alias, writable or consuming argument, sequence-field copy or deferred use blocks the root for the body, and a returned aggregate may capture it only in the terminal tail.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_capture_obligation_owner.pgy` -- Carried nominal-place capture obligations at reached initializer/assignment Value, return Atom, typed array-store Value, canonical constructor field and literal-element edges. Exact source identity and readonly origin are required; a new local identity is not independent storage or cleanup authority. A destination-less store still publishes an escape witness.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_capture_source_owner.pgy` -- Nominal source and readonly binding projected through the existing decreasing member/index receiver spine and field/element type owner. No lexical recovery, blanket constructor exemption or arbitrary argument-to-return alias.
-- `src/self_hosted/semantic/ast_collection/ast_collection_member_capture_provenance_owner.pgy` -- Storage root of a capture source: its local or formal declaration, or for a binding without one its admitted provenance (an implicit receiver field is rooted in the `self` formal with its mode; a match payload binding in its match subject). Loop bindings and unresolved names stay invalid.
+- `src/self_hosted/semantic/ast_collection/ast_collection_member_capture_provenance_owner.pgy` -- Storage root of a capture source: its local or formal declaration, or for a binding without one its admitted provenance (an implicit receiver field is rooted in the `self` formal with its mode; a match payload binding in its match subject; a loop variable in its loop's collection). Unresolved names stay invalid.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_capture_site_owner.pgy` -- Exact capture occurrence at typed statement lanes, parser-owned array/struct binding edges, canonical constructor stores, physical owning/mutable formal boundaries and sealed collection value-store ordinals. Default/ref calls and collection queries are not stores; missing selected facts fail closed. Destructure marks initialization of bindings from the original sequence/tuple place.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_place_owner.pgy` -- Exact member place identity: one root binding plus the declared type of a field path at any depth. A generic or unresolved step keeps only the root identity, so every consumer fails closed on that root.
 - `src/self_hosted/semantic/ast_collection/ast_collection_member_place_use_owner.pgy` -- Per-occurrence member place classification inside the member-transition pass: String element and nominal sub-place escapes with their lending edges, nested `Array<String>` read candidates of readonly formal or local roots, and the alias, write, consume or release hazards that block those reads. Grants no storage or release authority.
@@ -1023,6 +1024,12 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_given_value_copy_owner.pgy`
   -- the Clone of a part taken out of a value that a call takes by value and
   grows or writes, while the part is still read.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_element_write_fact_owner.pgy`
+  -- the writes that reach storage an Array element holds, in the routine that
+  writes and in every routine that hands it the argument.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_element_write_copy_owner.pgy`
+  -- the Clones of values that share storage with such a write and are read
+  after it. A value Clone cannot copy whole refuses the write.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_argument_copy_owner.pgy`
   -- the Clones of call arguments: a place that a later argument of the same
   expression changes, and a value read out of a container that stays in use.
@@ -1304,6 +1311,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- versioned fixed-size admission receipt field order and schema identity.
 - `src/self_hosted/semantic/ast_body_call_target_resolution_owner.pgy` --
   body-fixpoint resolution of canonical expression call-target rows.
+- `src/self_hosted/semantic/ast_body_binding_type_owner.pgy` -- types of a body's locals and
+  loop variables, read again while one gives the other its type
 - `src/self_hosted/semantic/ast_body_receiver_call_resolution_owner.pgy` --
   resolves a body's call targets with the receiver of an `inout self` method
   spelled as the method's first argument.
@@ -3678,10 +3687,23 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_direct_local_operand_owner.pgy`
   -- exact `(instruction,node)` LocalRef-to-iteration-slot resolution after
   ValueId admission; duplicate or missing identities fail closed.
+- `src/self_hosted/compiler/mir_assignment_place_owner.pgy` -- the place an assignment
+  writes: its root, the index and member steps on the way, and whether a
+  routine may store there.
+- `src/self_hosted/compiler/mir_assignment_place_c_owner.pgy` and
+  `src/self_hosted/compiler/mir_assignment_place_llvm_owner.pgy` -- the address of
+  that place with each index evaluated once and checked, and the plain store.
+- `src/self_hosted/compiler/mir_place_assignment_admission_owner.pgy` -- typed
+  admission of a store or an update at such a place.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_llvm_expression_value_owner.pgy`
+  -- the value an LLVM expression leaves and the names of its nodes and locals.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_scoped_match_binding_operand_owner.pgy`
   -- instruction-scoped match-binding resolution through the true-successor
   CFG scope and the existing dominance fact. Same-spelled bindings select only
   the unique innermost dominating scope; incomparable candidates fail closed.
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_named_iteration_local_owner.pgy`
+  -- the loop variable of a name at one instruction, which a match payload in
+  the same routine may share.
 - `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_wire_local_ref_owner.pgy` --
   exact conditional LocalRef wire decoding and shape admission. Owned-local
   identity publication uses the existing MIR fact owner's

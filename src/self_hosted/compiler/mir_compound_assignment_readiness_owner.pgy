@@ -1,4 +1,5 @@
-import "mir_compound_assignment_admission_owner.pgy";
+import "mir_place_assignment_admission_owner.pgy";
+import "../semantic/ast_collection/ast_collection_aggregate_carrier_identity_owner.pgy";
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_expression_row_readiness_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_coalesce_expression_kind_owner.pgy";
 
@@ -7,7 +8,7 @@ func MirCompoundAssignmentReady(ref plan: DirectMirScalarCfgGraphPlan,
     let code: Int = MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]);
     let target: Int = plan.program.operation_secondary_expression_rows[operation];
     let value: Int = plan.program.operation_expression_rows[operation];
-    let root: Int = MirCompoundAssignmentPlaceRoot(plan.program.expressions, target);
+    let root: Int = MirAssignmentPlaceRoot(plan.program.expressions, target);
     if code < 1 || root < 0 || value < 0 ||
         value >= ArrayLength(plan.program.expressions.graph_roots) { return false; }
     let target_root: Int = plan.program.expressions.graph_roots[target];
@@ -15,25 +16,25 @@ func MirCompoundAssignmentReady(ref plan: DirectMirScalarCfgGraphPlan,
     if !MirCompoundAssignmentScalarType(type_name, code) ||
         !DirectMirScalarCfgProgramExpressionRowReady(plan, target, type_name, routine) ||
         !DirectMirScalarCfgProgramExpressionRowReady(plan, value, type_name, routine) { return false; }
-    let kind: Int = plan.program.expressions.node_kinds[root];
-    let result: Int = plan.operation_result_values[operation];
-    if kind == DirectMirScalarProgramExprLocal() {
-        return result < 0 || (result < ArrayLength(plan.value_local_rows) &&
-            plan.value_local_rows[result] == plan.program.expressions.node_local_rows[root]);
-    }
-    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[root];
-    let parameter: Int = plan.routines.parameter_starts[routine] + ordinal;
-    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
-    let carriage: String = plan.routines.parameter_carriages[parameter];
-    // A scalar value formal may update its local copy. Aggregate mutation and
-    // writable views retain their existing admitted call-boundary authority.
-    if carriage == "readonly-ref" { return false; }
-    // A field reached through a subject the routine shares with its caller.
-    if carriage == "mutable-identity" {
-        return root != target_root && DirectMirIdentityCellRow(
-            plan.program.logical_record.identity_cells, plan.program.expressions.node_types[root]) >= 0;
-    }
-    return carriage == "value" || carriage == "value-result" || carriage == "owner-handle";
+    return MirAssignmentPlaceWritable(plan, operation, routine);
+}
+
+// A plain store at a place an index is part of.
+func MirIndexedPlaceStoreReady(ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int) -> Bool {
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    let value: Int = plan.program.operation_expression_rows[operation];
+    let binding: Int = MirAssignmentPlaceRoot(plan.program.expressions, target);
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpIndexedPlaceStore() || binding < 0 || value < 0 ||
+        value >= ArrayLength(plan.program.expressions.graph_roots) ||
+        MirAssignmentPlaceFirstIndex(plan.program.expressions, target) < 0 { return false; }
+    let type_name: String = plan.program.expressions.node_types[plan.program.expressions.graph_roots[target]];
+    if !DirectMirScalarCfgProgramExpressionRowReady(plan, target, type_name, routine) ||
+        !DirectMirScalarCfgProgramExpressionRowReady(plan, value, type_name, routine) { return false; }
+    if !SemanticAstCollectionAggregateStorageFreeScalarField(type_name) &&
+        MirAssignmentPlaceKeepsOwnText(plan, target) { return false; }
+    if plan.program.expressions.node_kinds[binding] == DirectMirScalarProgramExprLocal() &&
+        plan.local_ref_kinds[plan.program.expressions.node_local_rows[binding]] != DirectMirScalarCfgLocalRefValue() { return false; }
+    return MirAssignmentPlaceWritable(plan, operation, routine);
 }
 
 func MirCompoundAssignmentHasOperation(ref plan: DirectMirScalarCfgGraphPlan, code: Int) -> Bool {
@@ -50,7 +51,7 @@ func MirCompoundAssignmentIndexedElement(ref plan: DirectMirScalarCfgGraphPlan, 
     let row: Int = plan.program.operation_secondary_expression_rows[operation];
     if row < 0 || row >= ArrayLength(plan.program.expressions.graph_roots) { return ""; }
     let root: Int = plan.program.expressions.graph_roots[row];
-    if !MirCompoundAssignmentIndexedKind(plan.program.expressions.node_kinds[root]) { return ""; }
+    if !MirAssignmentPlaceElementKind(plan.program.expressions.node_kinds[root]) { return ""; }
     return plan.program.expressions.node_types[root];
 }
 
@@ -79,7 +80,7 @@ func MirCompoundAssignmentPreservesPlainArrayBinding(
     if plan.program.expressions.node_kinds[root] != DirectMirScalarProgramExprArrayIntIndex() { return false; }
     let receiver: Int = plan.program.expressions.node_lefts[root];
     let index: Int = plan.program.expressions.node_rights[root];
-    if receiver != MirCompoundAssignmentPlaceRoot(plan.program.expressions, target) ||
+    if receiver != MirAssignmentPlaceRoot(plan.program.expressions, target) ||
         plan.program.expressions.node_kinds[receiver] != DirectMirScalarProgramExprLocal() ||
         plan.program.expressions.node_local_rows[receiver] != local_row ||
         plan.program.expressions.node_types[receiver] != plan.local_types[local_row] { return false; }

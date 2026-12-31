@@ -1,0 +1,268 @@
+// Compiler Clones for values that share storage an element holds with a write
+// (docs/semantics/27_ownership_clean.md section 2.1):
+//
+//     let p: P = rows[0];           // takes a Clone
+//     rows[0].items[0] = 9;
+//     Log(p.items[0]);              // still the old value
+//
+// The copy sites beside the classification follow bindings and member paths
+// and stop at an index. The holding rows go on through elements, so the walk
+// here starts from each write below an index and follows the written storage
+// to every other binding that holds it and is read later.
+import "ast_collection_exclusive_element_write_fact_owner.pgy";
+import "ast_collection_exclusive_one_holder_owner.pgy";
+
+// Whether a value of `type_name` at `from` takes the written Array along: the
+// Array sits inside it, reached through structs and classes. A subject on the
+// way is one object under several names, which the write is meant to reach.
+func SemanticAstCollectionExclusiveTakesWritten(
+    ref constructors: SemanticAstNominalConstructorFacts, from: String, type_name: String, path: String, written: String
+) -> Bool {
+    if !SemanticAstCollectionExclusiveHeldCovers(from, path) { return false; }
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    if from == path { return StringIndexOf(canonical.canonical_name, written) >= 0; }
+    var at: Int = StringLength(from);
+    while at < StringLength(path) {
+        var stop: Int = at;
+        while Substring(path, stop, 1) != "/" { stop = stop + 1; }
+        let field: Int = ToInt(Substring(path, at, stop - at));
+        var owner: Int = ArrayLength(constructors.param_starts) - 1;
+        while owner >= 0 && (field < constructors.param_starts[owner] ||
+                field >= constructors.param_starts[owner] + constructors.param_counts[owner]) { owner = owner - 1; }
+        if owner < 0 || (constructors.nominal_kinds[owner] != "struct" && constructors.nominal_kinds[owner] != "class") { return false; }
+        at = stop + 1;
+    }
+    return true;
+}
+
+// Whether the storage the row `other` moves names is the one a write at
+// `written_at` changes, as the binding held it at `time`: the row ran before
+// the write, in straight line or in an earlier pass of a loop.
+func SemanticAstCollectionExclusiveRowBeforeWrite(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings, function_key: String,
+    other: Int, puts: Bool, binding: Int, path: String, time: Int, put: Bool, into: Int, written_at: Int
+) -> Bool {
+    let there: Int = holdings.syntax_ids[other];
+    if there >= written_at {
+        // Only a holder that outlives the pass still has what this one put there.
+        var kept: Int = into;
+        if puts { kept = binding; }
+        if !SemanticAstCollectionExclusiveLoopCarries(artifact, kept, there, written_at) { return false; }
+    }
+    if !SemanticAstCollectionExclusiveHeldSame(
+            artifact, holdings, function_key, binding, path, time, put, there, puts) { return false; }
+    var earlier: Int = there;
+    if written_at < there { earlier = written_at; }
+    let leaves: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, earlier);
+    var scope: Int = 0;
+    if IsSome(leaves) { scope = UnwrapOption(leaves); }
+    return !SemanticAstCollectionExclusiveHeldApart(artifact, binding, written_at, there, scope);
+}
+
+// Whether someone reads `binding` once the write at `syntax_id` has run: the
+// caller of a formal it did not give away, or a later statement.
+func SemanticAstCollectionExclusiveReadPastWrite(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref values: SemanticAstCollectionExclusiveValueFacts,
+    function_id: Int, syntax_id: Int, binding: Int
+) -> Bool {
+    let mode: Int = SemanticAstCollectionExclusiveRootMode(signatures, function_id, binding);
+    if mode >= 0 && mode != 2 { return true; }
+    let key: String = ToString(function_id);
+    // A deferred statement leaves the routine without an order.
+    if !MapHas(values.surface_starts, key) || !MapHas(values.surface_ends, key) ||
+        MapGet(values.surface_starts, key) < 0 { return true; }
+    let leaves: Option<Int> = SemanticAstCollectionExclusiveExitScope(artifact, syntax_id);
+    var scope: Int = 0;
+    if IsSome(leaves) { scope = UnwrapOption(leaves); }
+    let no_uses: Array<Int> = [];
+    return !SemanticAstCollectionExclusiveBindingUnreadAfter(artifact, signatures, locals, inferred_types, surfaces,
+        MapGet(values.surface_starts, key), MapGet(values.surface_ends, key), function_id, syntax_id,
+        IsSome(leaves), scope, no_uses, false, binding);
+}
+
+// The row at the written value's side of a path to another binding that is
+// read after the write `write`, or -1.
+func SemanticAstCollectionExclusiveSharedWithWrite(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref values: SemanticAstCollectionExclusiveValueFacts, ref holdings: SemanticAstCollectionExclusiveHoldings,
+    ref writes: SemanticAstCollectionExclusiveElementWrites, ref field_rows: Array<Int>, ref clone_nodes: Array<Int>,
+    write: Int
+) -> Int {
+    let function_id: Int = writes.function_ids[write];
+    let syntax_id: Int = writes.syntax_ids[write];
+    let function_key: String = ToString(function_id);
+    if !MapHas(holdings.last_rows, function_key) { return -1; }
+    var bindings: Array<Int> = [writes.roots[write]];
+    var paths: Array<String> = [Concat("", writes.paths[write])];
+    var times: Array<Int> = [syntax_id];
+    var stored: Array<Int> = [0];
+    var firsts: Array<Int> = [-1];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let path: String = Concat("", paths[next]);
+        let time: Int = times[next];
+        let put: Bool = stored[next] == 1;
+        let first: Int = firsts[next];
+        next = next + 1;
+        var row: Int = MapGet(holdings.last_rows, function_key);
+        while row >= 0 {
+            let other: Int = row;
+            row = holdings.previous[row];
+            if holdings.roots[other] == holdings.holders[other] || holdings.holders[other] == function_id ||
+                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, holdings.nodes[other]) { continue; }
+            // The row reads the storage out of `binding`, or put it there.
+            let puts: Bool = holdings.holders[other] == binding;
+            if !puts && holdings.roots[other] != binding { continue; }
+            var into: Int = holdings.holders[other];
+            var from_path: String = Concat("", holdings.root_paths[other]);
+            var into_path: String = Concat("", holdings.paths[other]);
+            if puts {
+                into = holdings.roots[other];
+                from_path = Concat("", holdings.paths[other]);
+                into_path = Concat("", holdings.root_paths[other]);
+            }
+            if into == writes.roots[write] ||
+                !SemanticAstCollectionExclusiveTakesWritten(
+                    constructors, from_path, holdings.types[other], path, writes.types[write]) ||
+                !SemanticAstCollectionExclusiveRowBeforeWrite(artifact, holdings, function_key, other, puts,
+                    binding, path, time, put, into, syntax_id) { continue; }
+            var start: Int = first;
+            if start < 0 { start = other; }
+            if SemanticAstCollectionExclusiveReadPastWrite(artifact, signatures, locals, inferred_types, surfaces,
+                    values, function_id, syntax_id, into) { return start; }
+            let reached: String = SemanticAstCollectionExclusiveHeldMoved(field_rows, path, from_path, into_path);
+            var leaves: Int = 1;
+            if puts { leaves = 0; }
+            if !SemanticAstCollectionExclusiveHeldSeen(
+                    bindings, paths, times, stored, into, reached, holdings.syntax_ids[other], leaves) {
+                ArrayPush(bindings, into);
+                ArrayPush(paths, reached);
+                ArrayPush(times, holdings.syntax_ids[other]);
+                ArrayPush(stored, leaves);
+                ArrayPush(firsts, start);
+            }
+        }
+    }
+    return -1;
+}
+
+// Whether a value of the type holds an Array that some routine writes below
+// an index: at one of the written fields, or by its type alone.
+func SemanticAstCollectionExclusiveHoldsWritten(
+    ref constructors: SemanticAstNominalConstructorFacts, ref writes: SemanticAstCollectionExclusiveElementWrites,
+    type_name: String, depth: Int
+) -> Bool {
+    if depth > 16 { return true; }
+    let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
+    var write: Int = 0;
+    while write < ArrayLength(writes.roots) {
+        if writes.below_index[write] && StringIndexOf(canonical.canonical_name, writes.types[write]) >= 0 { return true; }
+        write = write + 1;
+    }
+    let record: Option<Int> = SemanticAstNominalConstructorIndexForName(
+        constructors, SemanticAstCollectionExclusiveHeldRecord(type_name));
+    if !IsSome(record) || (constructors.nominal_kinds[UnwrapOption(record)] != "struct" &&
+            constructors.nominal_kinds[UnwrapOption(record)] != "class") { return false; }
+    var field: Int = constructors.param_starts[UnwrapOption(record)];
+    let end: Int = field + constructors.param_counts[UnwrapOption(record)];
+    while field < end {
+        if SemanticAstCollectionExclusiveHoldsWritten(constructors, writes, constructors.param_type_names[field], depth + 1) { return true; }
+        field = field + 1;
+    }
+    return false;
+}
+
+// Whether the element the row `start` stores came out of the same Array, so
+// two of its elements would name one storage. A write to one of them may
+// happen in any routine the Array goes to.
+func SemanticAstCollectionExclusiveStoresOwnElement(
+    ref artifact: AstTreeArtifact, ref holdings: SemanticAstCollectionExclusiveHoldings, ref clone_nodes: Array<Int>, start: Int
+) -> Bool {
+    if holdings.element[start] != 1 { return false; }
+    let holder: Int = holdings.holders[start];
+    let function_key: String = ToString(holdings.function_ids[start]);
+    var bindings: Array<Int> = [holdings.roots[start]];
+    var times: Array<Int> = [holdings.syntax_ids[start]];
+    var next: Int = 0;
+    while next < ArrayLength(bindings) {
+        let binding: Int = bindings[next];
+        let time: Int = times[next];
+        next = next + 1;
+        if binding == holder { return true; }
+        var row: Int = MapGet(holdings.last_rows, function_key);
+        while row >= 0 {
+            let other: Int = row;
+            row = holdings.previous[row];
+            if holdings.holders[other] != binding || holdings.roots[other] == binding ||
+                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, holdings.nodes[other]) ||
+                (holdings.syntax_ids[other] >= time && !SemanticAstCollectionExclusiveLoopCarries(
+                    artifact, binding, holdings.syntax_ids[other], time)) { continue; }
+            var known: Int = 0;
+            while known < ArrayLength(bindings) && bindings[known] != holdings.roots[other] { known = known + 1; }
+            if known == ArrayLength(bindings) {
+                ArrayPush(bindings, holdings.roots[other]);
+                ArrayPush(times, holdings.syntax_ids[other]);
+            }
+        }
+    }
+    return false;
+}
+
+// Selects the Clones and lands them for the next analysis. Returns the write
+// whose storage another value keeps and Clone cannot copy whole, or 0.
+func SemanticAstCollectionExclusiveSelectElementWriteCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts,
+    ref values: SemanticAstCollectionExclusiveValueFacts, ref holdings: SemanticAstCollectionExclusiveHoldings,
+    inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Int {
+    let writes: SemanticAstCollectionExclusiveElementWrites = SemanticAstCollectionExclusiveElementWritesFrom(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, statements, assignments);
+    if ArrayLength(writes.roots) == 0 { return 0; }
+    let field_rows: Array<Int> = SemanticAstCollectionExclusiveHeldFieldRows(constructors);
+    var write: Int = 0;
+    while write < ArrayLength(writes.roots) {
+        if writes.below_index[write] ||
+            !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, writes.types[write], 0) {
+            var twin: Int = 0;
+            while twin >= 0 {
+                twin = SemanticAstCollectionExclusiveSharedWithWrite(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, values, holdings, writes, field_rows, clone_nodes, write);
+                if twin >= 0 {
+                    if !SemanticAstCollectionExclusiveRowTakesClone(signatures, constructors, surfaces, holdings, twin) {
+                        return writes.syntax_ids[write];
+                    }
+                    SemanticAstCollectionExclusiveLandElementCopy(holdings.nodes[twin], clone_nodes, landed);
+                }
+            }
+        }
+        write = write + 1;
+    }
+    var row: Int = 0;
+    while row < ArrayLength(holdings.nodes) {
+        if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, holdings.nodes[row]) &&
+            SemanticAstCollectionExclusiveHoldsWritten(constructors, writes, holdings.types[row], 0) &&
+            SemanticAstCollectionExclusiveStoresOwnElement(artifact, holdings, clone_nodes, row) {
+            if !SemanticAstCollectionExclusiveRowTakesClone(signatures, constructors, surfaces, holdings, row) {
+                return holdings.syntax_ids[row];
+            }
+            SemanticAstCollectionExclusiveLandElementCopy(holdings.nodes[row], clone_nodes, landed);
+        }
+        row = row + 1;
+    }
+    return 0;
+}
+
+func SemanticAstCollectionExclusiveLandElementCopy(node: Int, inout clone_nodes: Array<Int>, inout landed: Array<Int>) -> Void {
+    SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, node);
+    if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) {
+        SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, node);
+    }
+}

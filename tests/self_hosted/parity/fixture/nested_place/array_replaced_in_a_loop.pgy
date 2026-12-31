@@ -1,0 +1,15 @@
+// prints 1 n1 1|2 n2 2
+// leaves 238/8
+// Each Array put into an element field replaces the one before it.
+struct P { var hp: Int; var name: String; var items: Array<Int>; }
+struct B { var rows: Array<P>; var k: Int; }
+func Mk(n: Int) -> P { return P(n, "n${n}", [n, n + 1]); }
+func Show(ref rows: Array<P>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(rows) { Log("${rows[i].hp} ${rows[i].name} ${rows[i].items[0]}"); i = i + 1; }
+}
+func Main() -> Void {
+    var rows: Array<P> = [Mk(1), Mk(2)];
+    for i in 0..3 { let next: Array<Int> = [i, 7]; rows[1].items = next; }
+    Show(rows);
+}

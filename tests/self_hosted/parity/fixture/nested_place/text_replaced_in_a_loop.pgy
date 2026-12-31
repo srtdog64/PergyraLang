@@ -1,0 +1,15 @@
+// prints 1 n1xxx 1|2 n2 2
+// leaves 229/8
+// Each String put into an element field replaces the one before it.
+struct P { var hp: Int; var name: String; var items: Array<Int>; }
+struct B { var rows: Array<P>; var k: Int; }
+func Mk(n: Int) -> P { return P(n, "n${n}", [n, n + 1]); }
+func Show(ref rows: Array<P>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(rows) { Log("${rows[i].hp} ${rows[i].name} ${rows[i].items[0]}"); i = i + 1; }
+}
+func Main() -> Void {
+    var rows: Array<P> = [Mk(1), Mk(2)];
+    for i in 0..3 { rows[0].name = Concat(rows[0].name, "x"); }
+    Show(rows);
+}

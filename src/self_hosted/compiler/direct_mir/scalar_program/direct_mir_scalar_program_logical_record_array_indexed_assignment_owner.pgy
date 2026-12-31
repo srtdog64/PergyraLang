@@ -158,9 +158,9 @@ func DirectMirScalarProgramLogicalRecordArrayIndexedAssignmentFactsFromOwners(
                     DirectMirScalarProgramLogicalRecordArrayIndexedTargetElementType(
                         target, capture.arg0, capture.abi_type_name,
                         capture.arg1, ordinal, signature, record);
-                if element_type == "" {
-                    return invalid;
-                }
+                // An element of anything but a member's scalar or String
+                // array is an indexed place store.
+                if element_type == "" { instruction = instruction + 1; continue; }
                 var prefix: Int = 0;
                 if capture.arg1 == "inout_param" {
                     prefix = DirectMirScalarProgramLogicalRecordMemberRebindUsePrefix(

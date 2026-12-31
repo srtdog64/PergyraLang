@@ -687,6 +687,7 @@ src/self_hosted/mir_lower/defer_part_fact_owner.pgy | MirDeferPartFact | mir.exe
 src/self_hosted/semantic/ast_body_termination_fact_owner.pgy | SemanticAstBodyTerminationFactsFromFacts | hir.typed_control_flow | projection
 src/self_hosted/semantic/ast_collection/ast_collection_aggregate_named_input_reservation_fact_owner.pgy | SemanticAstCollectionAggregateNamedInputKind | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_copy_landing_fact_owner.pgy | SemanticAstCollectionExclusiveCopyLanding | semantic.hashmap_collection_ownership | local_view
+src/self_hosted/semantic/ast_collection/ast_collection_exclusive_element_write_fact_owner.pgy | SemanticAstCollectionExclusiveElementWrites | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_holding_fact_owner.pgy | SemanticAstCollectionExclusiveHoldings | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_exclusive_member_store_fact_owner.pgy | SemanticAstCollectionExclusiveMemberStoresFrom | semantic.hashmap_collection_ownership | local_view
 src/self_hosted/semantic/ast_collection/ast_collection_list_element_release_fact_owner.pgy | SemanticAstCollectionListElementReleaseFacts | semantic.hashmap_collection_ownership | local_view

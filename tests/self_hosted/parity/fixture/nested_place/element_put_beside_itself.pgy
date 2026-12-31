@@ -1,0 +1,17 @@
+// prints 1 n1 44|3 n1 1
+// leaves 225/7
+// Two elements never name one buffer.
+struct P { var hp: Int; var name: String; var items: Array<Int>; }
+struct B { var rows: Array<P>; var k: Int; }
+func Mk(n: Int) -> P { return P(n, "n${n}", [n, n + 1]); }
+func Show(ref rows: Array<P>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(rows) { Log("${rows[i].hp} ${rows[i].name} ${rows[i].items[0]}"); i = i + 1; }
+}
+func Deep(inout rows: Array<P>) -> Void { rows[0].items[0] = 44; rows[1].hp = 3; }
+func Main() -> Void {
+    var rows: Array<P> = [Mk(1), Mk(2)];
+    rows[1] = rows[0];
+    Deep(rows);
+    Show(rows);
+}

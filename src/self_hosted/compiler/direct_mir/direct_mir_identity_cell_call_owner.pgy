@@ -211,7 +211,7 @@ func DirectMirIdentityCellObserverAmong(
     while operation < operation_end {
         let kind: Int = plan.operation_kinds[operation];
         if kind == DirectMirScalarCfgOpIdentityCellStore() || DirectMirScalarCfgOpIsIntent(kind) ||
-            MirCompoundAssignmentPlanOperation(kind) > 0 ||
+            MirPlaceAssignmentKind(kind) ||
             !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,
                 plan.program.operation_expression_rows[operation], subject_row, asked) ||
             !DirectMirIdentityCellReceiverReadGraph(plan, plan.program.expressions,

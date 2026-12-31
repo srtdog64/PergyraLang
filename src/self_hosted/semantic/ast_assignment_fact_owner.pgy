@@ -16,6 +16,10 @@ import "diagnostic_owner.pgy";
 import "expression_normalization_owner.pgy";
 import "ast_receiver_signature_owner.pgy";
 
+// `target_is_indexed` is 1 for a target that ends in an index, whose base and
+// index texts follow, 2 for one that goes on from an element to its members
+// (`rows[i].hp`), and 0 for a plain binding or member path. Any but 0 writes
+// storage the target's root holds and leaves the root bound as it was.
 struct SemanticAstAssignmentFacts {
     ok: Bool;
     diagnostic_code: String;
@@ -54,20 +58,38 @@ func SemanticAstAssignmentStructuralError(
     );
 }
 
+// Where the index a target ends in opens: `rows[i].items[n]` ends in `[n]`.
 func SemanticAstAssignmentIndexOpen(target: String) -> Option<Int> {
-    let open: Int = StringIndexOf(target, "[");
-    if open <= 0 || StringLength(target) <= open + 1 ||
-        SourceCharAt(target, StringLength(target) - 1) != "]" {
-        return None;
+    let length: Int = StringLength(target);
+    if length == 0 || SourceCharAt(target, length - 1) != "]" { return None; }
+    var open: Int = -1;
+    var depth: Int = 0;
+    var quoted: Bool = false;
+    var i: Int = 0;
+    while i < length {
+        let c: String = SourceCharAt(target, i);
+        if quoted {
+            if c == "\\" { i = i + 1; } else if c == "\"" { quoted = false; }
+        } else if c == "\"" {
+            quoted = true;
+        } else if c == "[" || c == "(" || c == "{" {
+            if depth == 0 { open = i; }
+            depth = depth + 1;
+        } else if c == "]" || c == ")" || c == "}" {
+            depth = depth - 1;
+        }
+        i = i + 1;
     }
+    if quoted || depth != 0 || open <= 0 || open + 1 >= length - 1 ||
+        SourceCharAt(target, open) != "[" { return None; }
     return Some(open);
 }
 
 func SemanticAstAssignmentRootName(target_base: String) -> Option<String> {
-    let dot: Int = StringIndexOf(target_base, ".");
-    var root: String = target_base;
-    if dot == 0 { return None; }
-    if dot > 0 { root = Substring(target_base, 0, dot); }
+    var end: Int = 0;
+    while end < StringLength(target_base) && SourceCharAt(target_base, end) != "." &&
+        SourceCharAt(target_base, end) != "[" { end = end + 1; }
+    let root: String = Substring(target_base, 0, end);
     if root == "" || !IsIdentifier(root) { return None; }
     return Some(root);
 }
@@ -164,6 +186,8 @@ func SemanticAstAssignmentFactsFromArtifact(
                 );
             }
             is_indexed = 1;
+        } else if StringIndexOf(target, "[") >= 0 {
+            is_indexed = 2;
         }
         let root_name_opt: Option<String> =
             SemanticAstAssignmentRootName(base_name);

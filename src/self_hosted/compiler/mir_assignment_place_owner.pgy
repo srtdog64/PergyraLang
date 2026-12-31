@@ -1,0 +1,132 @@
+// The place an assignment writes: a binding, then the members and array
+// elements that lead from it to the written value.
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_instruction_graph_owner.pgy";
+import "direct_mir/direct_mir_identity_cell_state_owner.pgy";
+import "direct_mir/direct_mir_floating_array_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_expression_kind_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_array_bool_expression_kind_owner.pgy";
+
+// An element whose storage is the scalar or String itself. It ends a place;
+// a record element is a step to its members.
+func MirAssignmentPlaceElementKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprArrayIntIndex() ||
+        kind == DirectMirScalarProgramExprArrayLongIndex() ||
+        kind == DirectMirScalarProgramExprArrayBoolIndex() ||
+        kind == DirectMirScalarProgramExprArrayStringIndex() ||
+        kind == DirectMirFloatingArrayIndex() ||
+        kind == DirectMirScalarProgramExprSliceIntIndex();
+}
+
+func MirAssignmentPlaceStepKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprLogicalRecordMember() ||
+        kind == DirectMirScalarProgramExprIdentityCellMember() ||
+        kind == DirectMirScalarProgramExprLogicalRecordArrayIndex();
+}
+
+// The node of the binding a place starts from, or -1.
+func MirAssignmentPlaceRoot(ref expressions: DirectMirScalarProgramExpressionSet, row: Int) -> Int {
+    if row < 0 || row >= ArrayLength(expressions.graph_roots) { return -1; }
+    let start: Int = expressions.graph_starts[row];
+    var node: Int = expressions.graph_roots[row];
+    if MirAssignmentPlaceElementKind(expressions.node_kinds[node]) { node = expressions.node_lefts[node]; }
+    while node >= start && MirAssignmentPlaceStepKind(expressions.node_kinds[node]) {
+        node = expressions.node_lefts[node];
+    }
+    if node < start { return -1; }
+    if expressions.node_kinds[node] != DirectMirScalarProgramExprLocal() &&
+        expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() { return -1; }
+    return node;
+}
+
+// The step nearest the binding that reads an array element, or -1.
+func MirAssignmentPlaceFirstIndex(ref expressions: DirectMirScalarProgramExpressionSet, row: Int) -> Int {
+    let binding: Int = MirAssignmentPlaceRoot(expressions, row);
+    if binding < 0 { return -1; }
+    var first: Int = -1;
+    var node: Int = expressions.graph_roots[row];
+    while node != binding {
+        if MirAssignmentPlaceElementKind(expressions.node_kinds[node]) ||
+            expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordArrayIndex() { first = node; }
+        node = expressions.node_lefts[node];
+    }
+    return first;
+}
+
+// Whether the routine may write at the binding a place starts from.
+func MirAssignmentPlaceWritable(ref plan: DirectMirScalarCfgGraphPlan, operation: Int, routine: Int) -> Bool {
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    let binding: Int = MirAssignmentPlaceRoot(plan.program.expressions, target);
+    if binding < 0 { return false; }
+    let result: Int = plan.operation_result_values[operation];
+    if plan.program.expressions.node_kinds[binding] == DirectMirScalarProgramExprLocal() {
+        return result < 0 || (result < ArrayLength(plan.value_local_rows) &&
+            plan.value_local_rows[result] == plan.program.expressions.node_local_rows[binding]);
+    }
+    let ordinal: Int = plan.program.expressions.node_parameter_ordinals[binding];
+    if ordinal < 0 || ordinal >= plan.routines.parameter_counts[routine] { return false; }
+    let carriage: String = plan.routines.parameter_carriages[plan.routines.parameter_starts[routine] + ordinal];
+    // A scalar value formal may update its local copy. Aggregate mutation and
+    // writable views retain their existing admitted call-boundary authority.
+    if carriage == "readonly-ref" { return false; }
+    // A field reached through a subject the routine shares with its caller.
+    if carriage == "mutable-identity" {
+        return binding != plan.program.expressions.graph_roots[target] && DirectMirIdentityCellRow(
+            plan.program.logical_record.identity_cells, plan.program.expressions.node_types[binding]) >= 0;
+    }
+    return carriage == "value" || carriage == "value-result" || carriage == "owner-handle";
+}
+
+// A class or subject copies a text it stores and ends the one it replaces.
+// A store below an index does neither, so storage may not go there.
+func MirAssignmentPlaceKeepsOwnText(ref plan: DirectMirScalarCfgGraphPlan, row: Int) -> Bool {
+    let binding: Int = MirAssignmentPlaceRoot(plan.program.expressions, row);
+    var node: Int = plan.program.expressions.graph_roots[row];
+    if binding < 0 || plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellMember() { return true; }
+    while node != binding {
+        let holder: Int = plan.program.expressions.node_lefts[node];
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellMember() &&
+            DirectMirIdentityCellSnapshotField(plan.program.logical_record, plan.program.referenced_enum,
+                DirectMirIdentityCellRow(plan.program.logical_record.identity_cells, plan.program.expressions.node_types[holder]),
+                plan.program.expressions.node_member_ordinals[node]) { return true; }
+        node = holder;
+    }
+    return false;
+}
+
+// The same question about the graph the MIR carries, before it is resolved:
+// how many array elements lead to the target below BELOW_ROOT's root.
+func MirAssignmentTargetGraphIndexed(ref graph: MirExpressionGraphSequence, below_root: Bool) -> Bool {
+    if !graph.ok || ArrayLength(graph.roots) != 1 { return false; }
+    let root: Int = graph.roots[0];
+    var node: Int = root;
+    while node >= 0 && node < graph.ready_node_count {
+        let kind: Int = graph.arena.topology.node_kinds[node];
+        if kind == AstExpressionNodeIndex() && (node != root || !below_root) { return true; }
+        if kind != AstExpressionNodeIndex() && kind != AstExpressionNodeMemberAccess() { return false; }
+        node = graph.arena.topology.left_children[node];
+    }
+    return false;
+}
+
+// Whether the target is a member of one Array element (`rows[i].hp`): the
+// write changes the element and no storage the element names.
+func MirAssignmentTargetElementMember(ref graph: MirExpressionGraphSequence) -> Bool {
+    if !MirAssignmentTargetGraphIndexed(graph, true) { return false; }
+    var node: Int = graph.roots[0];
+    if graph.arena.topology.node_kinds[node] != AstExpressionNodeMemberAccess() { return false; }
+    var indexes: Int = 0;
+    while node >= 0 && (graph.arena.topology.node_kinds[node] == AstExpressionNodeIndex() ||
+            graph.arena.topology.node_kinds[node] == AstExpressionNodeMemberAccess()) {
+        if graph.arena.topology.node_kinds[node] == AstExpressionNodeIndex() { indexes = indexes + 1; }
+        node = graph.arena.topology.left_children[node];
+    }
+    return indexes == 1;
+}
+
+func MirAssignmentTargetIndexed(ref instruction: JsonObjectFactTable, wire_kind: String) -> Bool {
+    var target_field: String = "expr1_graph";
+    if wire_kind == "assign" { target_field = "expr0_graph"; }
+    let graph: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(instruction, target_field);
+    return MirAssignmentTargetGraphIndexed(graph, false);
+}

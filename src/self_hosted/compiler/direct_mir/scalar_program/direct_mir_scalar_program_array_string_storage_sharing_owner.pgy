@@ -124,7 +124,7 @@ func DirectMirScalarProgramLocalArrayStorageSharedWithClosedSlice(
             defined = plan.value_local_rows[value];
         }
         let root_shares: Bool = kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
-            kind == DirectMirScalarCfgOpIdentityCellStore() ||
+            kind == DirectMirScalarCfgOpIdentityCellStore() || kind == DirectMirScalarCfgOpIndexedPlaceStore() ||
             (kind == DirectMirScalarCfgOpExpressionDefinition() && defined != target_local);
         var lane: Int = 0;
         while lane < 2 {

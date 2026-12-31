@@ -3,6 +3,7 @@
 // ast_collection_exclusive_value_mutation_owner.pgy.
 import "ast_collection_exclusive_argument_copy_owner.pgy";
 import "ast_collection_exclusive_given_value_copy_owner.pgy";
+import "ast_collection_exclusive_element_write_copy_owner.pgy";
 import "ast_collection_exclusive_one_holder_owner.pgy";
 import "ast_collection_exclusive_value_mutation_owner.pgy";
 import "ast_collection_call_effect_fact_owner.pgy";
@@ -134,6 +135,9 @@ func SemanticAstCollectionExclusivePlanMutationCopies(
     if held_twice > 0 { return held_twice; }
     SemanticAstCollectionExclusiveSelectGivenValueCopies(artifact, signatures, constructors, locals, inferred_types,
         surfaces, mutating, values, holdings, clone_nodes, landed);
+    let shared_element: Int = SemanticAstCollectionExclusiveSelectElementWriteCopies(artifact, signatures, constructors,
+        locals, inferred_types, surfaces, statements, assignments, values, holdings, clone_nodes, landed);
+    if shared_element > 0 { return shared_element; }
     let changed_argument: Int = SemanticAstCollectionExclusiveSelectArgumentCopies(artifact, signatures, constructors,
         locals, inferred_types, surfaces, mutating, values, clone_nodes, landed);
     if changed_argument > 0 { return changed_argument; }

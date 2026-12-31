@@ -91,7 +91,7 @@ func SemanticAstCollectionExclusiveSelectCopiesBeforeMutation(
             // too (ast_collection_exclusive_copy_family_owner.pgy).
             if other > 0 && (written || (!formal_changed && root != holder)) &&
                 ((written && SemanticAstCollectionExclusiveCallerReadsBinding(signatures, function_id, other)) ||
-                (!SemanticAstCollectionExclusiveDeclaredFrom(locals, other, syntax_id + 1) &&
+                (written && !SemanticAstCollectionExclusiveDeclaredFrom(locals, other, syntax_id + 1) &&
                  !SemanticAstCollectionExclusiveBindingUnreadAfter(
                     artifact, signatures, locals, inferred_types, surfaces,
                     MapGet(surface_starts, function_key),

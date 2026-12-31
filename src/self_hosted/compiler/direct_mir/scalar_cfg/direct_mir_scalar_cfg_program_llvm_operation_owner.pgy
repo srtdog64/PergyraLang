@@ -40,8 +40,8 @@ func DirectMirScalarCfgProgramLlvmOperation(
         return DirectMirScalarCfgIntentLlvmChildStep(plan, routine, operation, runtime,
             array_string_projection, array_int_projection, target);
     }
-    if MirCompoundAssignmentPlanOperation(kind) > 0 {
-        return MirCompoundAssignmentLlvm(plan, routine, operation, runtime, array_string_projection, array_int_projection, target);
+    if MirPlaceAssignmentKind(kind) {
+        return MirPlaceAssignmentLlvm(plan, routine, operation, runtime, array_string_projection, array_int_projection, target);
     }
     if kind == DirectMirScalarCfgOpIdentityCellStore() {
         return DirectMirIdentityCellLlvmStore(plan, lifetime.fresh_returns, routine, operation, runtime, array_string_projection, array_int_projection, target);

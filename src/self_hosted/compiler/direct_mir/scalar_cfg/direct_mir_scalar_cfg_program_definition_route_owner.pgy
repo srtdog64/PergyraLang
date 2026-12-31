@@ -6,7 +6,7 @@ import "../scalar_program/direct_mir_scalar_program_logical_record_member_rebind
 import "../scalar_program/direct_mir_scalar_program_logical_record_array_indexed_assignment_owner.pgy";
 import "../direct_mir_routine_instance_type_owner.pgy";
 import "../direct_mir_identity_cell_store_admission_owner.pgy";
-import "../../mir_compound_assignment_admission_owner.pgy";
+import "../../mir_place_assignment_admission_owner.pgy";
 
 struct DirectMirScalarCfgProgramDefinitionRoute {
     let valid: Bool;
@@ -47,14 +47,16 @@ func DirectMirScalarCfgProgramRouteDefinition(operations: DirectMirScalarCfgProg
     if source == "AST_ASSIGNMENT" {
         let operation: Option<Int> = AssignmentOperationFromMirName(capture.name);
         if !IsSome(operation) { return DirectMirScalarCfgProgramDefinitionRouteInvalid("assignment_operation", operations, expressions); }
-        if UnwrapOption(operation) != 0 {
-            let compound: DirectMirScalarCfgProgramDefinitionAdmission = MirCompoundAssignmentAppend(
-                operations, expressions, failure, UnwrapOption(operation), result, wire_kind,
-                instruction, uses, index, global_row, local_instruction, locals, types, wire,
-                local_offset, value_offset, parameter_types, signature, callables,
-                routine_instances, caller_ordinal, logical_record, payload_free_enum, referenced_enum);
-            return DirectMirScalarCfgProgramDefinitionRoute(compound.valid,
-                "compound_assignment", compound.operations, compound.expressions);
+        // The other owners below take a plain member path and an element of a
+        // plain array; an index anywhere else on the way is this store's.
+        let indexed_place: Bool = UnwrapOption(operation) == 0 && !member_rebind.valid && !nested_indexed.valid && !indexed_assignment.valid &&
+            DirectMirScalarProgramLocalIndexedAssignmentElementType(capture.abi_type_name) == "" && MirAssignmentTargetIndexed(instruction, wire_kind);
+        if UnwrapOption(operation) != 0 || indexed_place {
+            let placed: DirectMirScalarCfgProgramDefinitionAdmission = MirPlaceAssignmentAppend(
+                operations, expressions, failure, UnwrapOption(operation), result, wire_kind, instruction, uses, index,
+                global_row, local_instruction, locals, types, wire, local_offset, value_offset, parameter_types, signature,
+                callables, routine_instances, caller_ordinal, logical_record, payload_free_enum, referenced_enum);
+            return DirectMirScalarCfgProgramDefinitionRoute(placed.valid, MirPlaceAssignmentStage(indexed_place), placed.operations, placed.expressions);
         }
     }
     if source == "AST_LET_DECL" && DirectMirScalarProgramLogicalRecordTypeReady(

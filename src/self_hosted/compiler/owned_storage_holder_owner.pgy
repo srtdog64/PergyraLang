@@ -319,7 +319,8 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
                         plan.program.expressions.graph_roots[graph], leaves, callees);
                 }
                 let stored: Bool = DirectMirScalarProgramArrayMutationKind(plan.operation_kinds[operation]) ||
-                    plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment();
+                    plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() ||
+                    plan.operation_kinds[operation] == DirectMirScalarCfgOpIndexedPlaceStore();
                 if ArrayLength(leaves) > 0 {
                     DirectMirOwnedHolderLinkAll(holders, leaves, callees, target, stored, -1, operation);
                     if stored { ArraySet(holders.written, target, true); }

@@ -1,0 +1,100 @@
+// Writes at places an index leads to: rows[i].field, rows[i].items[k], and
+// the same through a record field, a class, an inout parameter and a loop.
+// A value taken out of an element keeps what it had.
+struct Unit { var hp: Int; var name: String; var items: Array<Int>; var tags: Array<String>; }
+struct Point { var x: Int; var y: Int; var alive: Bool; }
+struct Field { var points: Array<Point>; var score: Int; }
+struct Mix { var speed: Float; var on: Bool; var home: Point; var path: Array<Point>; var pick: Option<Int>; }
+class Squad { var units: Array<Unit>; var round: Int; }
+
+func MakeUnit(n: Int) -> Unit { return Unit(n, "u${n}", [n, n + 1], ["t${n}"]); }
+
+func Show(label: String, ref units: Array<Unit>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(units) {
+        Log("${label} ${units[i].hp} ${units[i].name} ${units[i].items[0]} ${units[i].items[1]} ${units[i].tags[0]}");
+        i = i + 1;
+    }
+}
+
+func Step(inout field: Field) -> Void {
+    for i in 0..ArrayLength(field.points) {
+        if !field.points[i].alive { continue; }
+        field.points[i].x += 1;
+        field.points[i].y -= 2;
+        if field.points[i].y < 0 {
+            field.points[i].alive = false;
+            field.score += 10;
+        }
+    }
+}
+
+func Refit(inout units: Array<Unit>, at: Int) -> Void {
+    units[at].items[0] = units[at].items[0] * 10;
+    units[at].tags[0] = Concat(units[at].tags[0], "!");
+    units[at].items = [units[at].items[0], 77];
+}
+
+func Swap(inout units: Array<Unit>, i: Int, j: Int) -> Void {
+    let kept: Unit = units[i];
+    units[i] = units[j];
+    units[j] = kept;
+    units[i].items[1] = 70;
+}
+
+func Main() -> Void {
+    var units: Array<Unit> = [MakeUnit(1), MakeUnit(2)];
+    let taken: Unit = units[0];
+    units[0].hp = 40;
+    units[0].items[0] = 41;
+    units[0].name = "first";
+    units[1].tags[0] = units[0].tags[0];
+    Show("set", units);
+    Log("taken ${taken.hp} ${taken.name} ${taken.items[0]}");
+
+    Refit(units, 0);
+    Show("refit", units);
+    Swap(units, 0, 1);
+    Show("swap", units);
+
+    var copies: Array<Unit> = [];
+    for i in 0..2 { ArrayPush(copies, units[i]); }
+    copies[0].items[0] = 500;
+    copies[1].tags[0] = "copy";
+    Show("copies", copies);
+    Show("units", units);
+
+    for i in 0..3 {
+        units[0].name = Concat(units[0].name, "x");
+        units[1].items[1] += units[0].items[0];
+        units[1].hp *= 2;
+    }
+    Show("loop", units);
+
+    var field: Field = Field([Point(1, 2, true), Point(3, 9, true)], 0);
+    for turn in 0..3 { Step(field); }
+    Log("field ${field.score} ${field.points[0].x} ${field.points[1].x} ${field.points[1].alive}");
+    var total: Int = 0;
+    for point in field.points { field.points[0].x += point.y; total += point.x; }
+    Log("sum ${total} ${field.points[0].x}");
+
+    var mixes: Array<Mix> = [Mix(1.5, false, Point(1, 2, true), [Point(3, 4, true)], None)];
+    mixes[0].speed += 0.25;
+    mixes[0].on = !mixes[0].on;
+    mixes[0].home.y = 5;
+    mixes[0].path[0].x = 6;
+    mixes[0].pick = Some(7);
+    Log("mix ${mixes[0].speed} ${mixes[0].on} ${mixes[0].home.y} ${mixes[0].path[0].x}");
+    match mixes[0].pick {
+        case Some(picked): Log("pick ${picked}");
+        case None: Log("none");
+    }
+
+    var squad: Squad = Squad([MakeUnit(5), MakeUnit(6)], 0);
+    let before: Unit = squad.units[1];
+    squad.units[1].items[0] = 60;
+    squad.units[1].hp -= 1;
+    squad.round += 1;
+    Show("squad", squad.units);
+    Log("before ${before.hp} ${before.items[0]} round ${squad.round}");
+}

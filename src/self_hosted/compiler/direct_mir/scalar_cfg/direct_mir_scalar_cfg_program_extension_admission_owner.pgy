@@ -129,6 +129,8 @@ func DirectMirScalarCfgProgramExtensionReadinessCode(
             }
         } else if MirCompoundAssignmentPlanOperation(kind) > 0 {
             if !MirCompoundAssignmentReady(plan, operation, routine) { return 25; }
+        } else if kind == DirectMirScalarCfgOpIndexedPlaceStore() {
+            if !MirIndexedPlaceStoreReady(plan, operation, routine) { return 31; }
         } else if kind == DirectMirScalarCfgOpIdentityCellStore() {
             if !DirectMirIdentityCellStoreReady(plan, operation, routine) { return 24; }
         } else if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||

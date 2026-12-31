@@ -5,6 +5,7 @@
 import "owned_withheld_element_owner.pgy";
 import "owned_result_lifetime_owner.pgy";
 import "owned_returned_member_growth_owner.pgy";
+import "mir_assignment_place_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_array_string_literal_readiness_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_owned_string_result_fact_owner.pgy";
@@ -507,6 +508,29 @@ func DirectMirOwnedStoreKeepsText(ref plan: DirectMirScalarCfgGraphPlan, ref rel
     return false;
 }
 
+// A store below an index says which array it changed and not which element, so
+// a caller stops releasing the whole array when the value brings storage.
+func DirectMirOwnedStoreWithholdIndexed(ref plan: DirectMirScalarCfgGraphPlan, routine: Int, operation: Int,
+    inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
+    let graph: Int = plan.program.operation_expression_rows[operation];
+    let target: Int = plan.program.operation_secondary_expression_rows[operation];
+    if plan.operation_kinds[operation] != DirectMirScalarCfgOpIndexedPlaceStore() || SemanticAstCollectionAggregateStorageFreeScalarField(
+            plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]]) { return false; }
+    let binding: Int = MirAssignmentPlaceRoot(plan.program.expressions, target);
+    let place: Int = DirectMirOwnedInoutPlaceOf(plan, routine, binding);
+    if place < ArrayLength(plan.local_types) { return false; }
+    var inward: Array<Int> = [];
+    var node: Int = plan.program.expressions.node_lefts[MirAssignmentPlaceFirstIndex(plan.program.expressions, target)];
+    while node != binding {
+        ArrayPush(inward, plan.program.expressions.node_member_ordinals[node]);
+        node = plan.program.expressions.node_lefts[node];
+    }
+    var path: Array<Int> = [];
+    var left: Int = ArrayLength(inward);
+    while left > 0 { left = left - 1; ArrayPush(path, inward[left]); }
+    return DirectMirOwnedWithheldAdd(release, ArrayLength(plan.local_types) + ArrayLength(plan.routines.parameter_types), place, path, false);
+}
+
 // One reading of every store into an inout formal.
 func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref definitions: Array<Int>, ref text_copyouts: Array<Bool>,
     ref result_parameters: Array<Int>, ref results: DirectMirOwnedResultLifetimes, inout release: DirectMirOwnedStorageReleasePlan) -> Bool {
@@ -524,6 +548,7 @@ func DirectMirOwnedStoresJudge(ref plan: DirectMirScalarCfgGraphPlan, ref defini
             let kind: Int = plan.operation_kinds[operation];
             let graph: Int = plan.program.operation_expression_rows[operation];
             var formal: Int = -1;
+            if DirectMirOwnedStoreWithholdIndexed(plan, routine, operation, release) { changed = true; stores = true; }
             if value >= 0 && plan.value_local_rows[value] >= 0 && graph >= 0 &&
                 (kind == DirectMirScalarCfgOpExpressionDefinition() || kind == DirectMirScalarCfgOpLogicalRecordMemberRebind()) {
                 formal = DirectMirOwnedInoutFormalOrdinal(plan, routine, plan.value_local_rows[value]);

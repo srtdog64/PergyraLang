@@ -83,7 +83,7 @@ func SemanticAstCollectionOwnFormalStatementMutationUnproved(
         if !IsSome(assigned) || ArrayLength(assignments.function_node_ids) != count ||
             ArrayLength(assignments.target_is_indexed) != count ||
             assignments.function_node_ids[UnwrapOption(assigned)] != function_id { return Err("statement_mutation_identity"); }
-        if assignments.target_is_indexed[UnwrapOption(assigned)] == 0 { return Ok(false); }
+        if assignments.target_is_indexed[UnwrapOption(assigned)] != 1 { return Ok(false); }
         let kind: Option<Int> = SemanticExpressionGraphNodeKind(graph, root);
         if !IsSome(kind) || UnwrapOption(kind) != AstExpressionNodeIndex() { return Err("statement_mutation_identity"); }
         let base: Option<Int> = SemanticExpressionGraphLeftChild(graph, root);

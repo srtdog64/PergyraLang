@@ -13,6 +13,7 @@ import "direct_mir_scalar_cfg_program_graph_storage_mutation_owner.pgy";
 import "direct_mir_scalar_cfg_program_expression_diagnostic_owner.pgy";
 import "direct_mir_scalar_cfg_iteration_element_owner.pgy";
 import "../../../mir/local_ref_identity_owner.pgy";
+import "../../mir_assignment_place_owner.pgy";
 import "../../../mir_lower/program_sealed_member_read_owner.pgy";
 
 // The bound is any Int expression the header row carries; like the native
@@ -294,16 +295,16 @@ func DirectMirScalarCfgProgramAppendCollectionElement(
     if !range.valid { return ""; }
     var failure: DirectMirScalarProgramExpressionAdmissionFailure =
         DirectMirScalarProgramExpressionAdmissionFailureEmpty();
+    let instruction: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
+        admitted.routines.source_json_extent, admitted.routines.instruction_starts[range.branch_global_row],
+        MirProgramInstructionObjectEnd(admitted.routines, range.branch_global_row));
     let element_type: String = DirectMirScalarCfgProgramCollectionRangeElementType(
-        index, range, logical_record, wire, locals, types, signature);
+        index, range, logical_record, wire, locals, types, signature, instruction);
     let value: Int = DirectMirScalarCfgGraphValueRow(
         locals.value_names, DirectMirScalarCfgIterationElementValueName(range.loop_syntax_id));
     if element_type == "" || value < 0 {
         failure = DirectMirScalarProgramExpressionAdmissionFailureAt("collection_range", -1);
     } else {
-        let instruction: JsonObjectFactTable = JsonObjectFactTable(true, admitted.routines.source_json,
-            admitted.routines.source_json_extent, admitted.routines.instruction_starts[range.branch_global_row],
-            MirProgramInstructionObjectEnd(admitted.routines, range.branch_global_row));
         let row: Option<Int> = DirectMirScalarCfgProgramAppendCollectionRangeExpression(
             expressions, failure, instruction, uses, index, range.branch_global_row,
             range.branch_global_row - index.instruction_facts.global_start,
@@ -353,7 +354,7 @@ func DirectMirScalarCfgProgramAppendRangeHeader(
             referenced_enum, range);
     }
     let element_type: String = DirectMirScalarCfgProgramCollectionRangeElementType(
-        index, range, logical_record, wire, locals, types, signature);
+        index, range, logical_record, wire, locals, types, signature, instruction);
     if element_type == "" {
         if !failure.present {
             failure = DirectMirScalarProgramExpressionAdmissionFailureAt("collection_range", -1);
@@ -373,14 +374,16 @@ func DirectMirScalarCfgProgramAppendRangeHeader(
 // release it while the binding is still read; the walk is refused rather
 // than trusting the front end's verdict on that borrow. A receiver the
 // producer's LocalRef declares an Array of Int, Bool or Long owns no released
-// storage; any other receiver, or one with no LocalRef, counts. The body is
+// storage; any other receiver, or one with no LocalRef, counts. A store to a
+// member of an element releases nothing. The body is
 // the natural loop: blocks reached from the body block and reaching a
 // backedge, neither path through the header. Without a backedge the body runs
 // once, and every block it reaches counts.
 func DirectMirScalarCfgCollectionBodyReleasesElements(
     ref index: MirRoutineFactIndex, ref range: DirectMirScalarCfgRangeIterationFact,
     ref wire: DirectMirScalarCfgWireLocalRefs, ref locals: DirectMirScalarCfgLocalRefPlan,
-    ref types: DirectMirScalarCfgValueTypePlan, ref signature: DirectMirRoutineSignatureFact
+    ref types: DirectMirScalarCfgValueTypePlan, ref signature: DirectMirRoutineSignatureFact,
+    ref header: JsonObjectFactTable
 ) -> Bool {
     let blocks: Int = ArrayLength(index.block_succ_true);
     var forward: Array<Bool> = [];
@@ -421,12 +424,21 @@ func DirectMirScalarCfgCollectionBodyReleasesElements(
             if (result == "" && (arg0 == "ArrayPop" || arg0 == "ArraySet") &&
                     !DirectMirScalarCfgScalarArrayReceiver(
                         wire, locals, types, signature, instruction)) ||
-                (result != "" && arg0 == iterable) { return true; }
+                (result != "" && arg0 == iterable && !DirectMirScalarCfgStoresElementMember(index, header, instruction)) { return true; }
             row = row + 1;
         }
         block = block + 1;
     }
     return false;
+}
+
+func DirectMirScalarCfgStoresElementMember(
+    ref index: MirRoutineFactIndex, ref header: JsonObjectFactTable, instruction: Int
+) -> Bool {
+    let stored: JsonObjectFactTable = JsonObjectFactTable(true, header.json, header.json_extent,
+        index.instruction_facts.starts[instruction], index.instruction_facts.ends[instruction]);
+    let target: MirExpressionGraphSequence = DirectMirScalarCfgInstructionGraphAt(stored, "expr1_graph");
+    return MirAssignmentTargetElementMember(target);
 }
 
 // Whether the mutation receiver of local `instruction` is a local or
@@ -464,7 +476,7 @@ func DirectMirScalarCfgScalarArrayReceiver(
 }
 
 // The element type of a collection iteration the program route emits, or ""
-// to refuse it: an Array of Int, Bool, String or admitted record elements,
+// to refuse it: an Array of numbers, Bool, String or admitted record elements,
 // whose body block is entered only from the header, so the element bound at
 // body entry is the one the header admitted, and, for String and record
 // elements, whose body cannot release the borrowed element (a record binding
@@ -475,7 +487,8 @@ func DirectMirScalarCfgProgramCollectionRangeElementType(
     ref index: MirRoutineFactIndex, ref range: DirectMirScalarCfgRangeIterationFact,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref wire: DirectMirScalarCfgWireLocalRefs, ref locals: DirectMirScalarCfgLocalRefPlan,
-    ref types: DirectMirScalarCfgValueTypePlan, ref signature: DirectMirRoutineSignatureFact
+    ref types: DirectMirScalarCfgValueTypePlan, ref signature: DirectMirRoutineSignatureFact,
+    ref header: JsonObjectFactTable
 ) -> String {
     var type_row: Int = -1;
     var row: Int = 0;
@@ -495,6 +508,10 @@ func DirectMirScalarCfgProgramCollectionRangeElementType(
         element_type = CompilerAbiLayoutIntTypeName();
     } else if range.iterable_type == CompilerAbiLayoutArrayBoolTypeName() {
         element_type = CompilerAbiLayoutBoolTypeName();
+    } else if range.iterable_type == CompilerAbiLayoutArrayLongTypeName() {
+        element_type = CompilerAbiLayoutLongTypeName();
+    } else if DirectMirFloatingArray(range.iterable_type) {
+        element_type = DirectMirFloatingArrayElement(range.iterable_type);
     } else if range.iterable_type == CompilerAbiLayoutArrayStringTypeName() {
         element_type = CompilerAbiLayoutStringTypeName();
     } else if DirectMirScalarProgramListElementType(range.iterable_type) != "" {
@@ -506,10 +523,10 @@ func DirectMirScalarCfgProgramCollectionRangeElementType(
     }
     if element_type == "" ||
         index.iteration_type_facts.binding_types[type_row] != element_type ||
-        (element_type != CompilerAbiLayoutIntTypeName() &&
-         element_type != CompilerAbiLayoutBoolTypeName() &&
+        (!SemanticAstCollectionAggregateStorageFreeScalarField(element_type) &&
+         !DirectMirScalarProgramLogicalRecordStorageFree(logical_record, element_type) &&
          DirectMirScalarCfgCollectionBodyReleasesElements(
-             index, range, wire, locals, types, signature)) { return ""; }
+             index, range, wire, locals, types, signature, header)) { return ""; }
     var block: Int = 0;
     while block < ArrayLength(index.block_succ_true) {
         if block != range.header_block && (index.block_succ_true[block] == range.body_block ||

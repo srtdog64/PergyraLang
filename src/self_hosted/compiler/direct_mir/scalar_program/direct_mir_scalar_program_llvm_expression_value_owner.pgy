@@ -1,0 +1,16 @@
+// What an expression leaves for the code around it: its instructions, the
+// value they form, and the names its nodes and the locals go by.
+struct DirectMirScalarProgramLlvmExpression {
+    let valid: Bool;
+    let instructions: String;
+    let value: String;
+    let type_name: String;
+}
+
+func DirectMirScalarProgramLlvmNodeName(expression_row: Int, node: Int) -> String {
+    return Concat("%pgy.expr.", Concat(ToString(expression_row), Concat(".", ToString(node))));
+}
+
+func DirectMirScalarProgramLlvmLocalName(row: Int) -> String {
+    return Concat("%pgy.local.", ToString(row));
+}

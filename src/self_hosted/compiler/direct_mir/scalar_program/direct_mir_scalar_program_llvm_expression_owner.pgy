@@ -29,19 +29,9 @@ import "direct_mir_scalar_program_backend_value_result_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_parameter_read_storage_owner.pgy";
 import "direct_mir_scalar_program_llvm_resource_slot_owner.pgy";
 import "direct_mir_scalar_program_static_text_owner.pgy";
-struct DirectMirScalarProgramLlvmExpression {
-    let valid: Bool;
-    let instructions: String;
-    let value: String;
-    let type_name: String;
-}
-func DirectMirScalarProgramLlvmNodeName(expression_row: Int, node: Int) -> String {
-    return Concat("%pgy.expr.", Concat(ToString(expression_row), Concat(".", ToString(node))));
-}
-func DirectMirScalarProgramLlvmLocalName(row: Int) -> String {
-    return Concat("%pgy.local.", ToString(row));
-}
-func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+import "direct_mir_scalar_program_llvm_expression_value_owner.pgy";
+// The value of one node of a graph: a place reads its indexes one by one.
+func DirectMirScalarProgramLlvmExpressionNodeAt(ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
     expression_row: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
     ref logical_record: DirectMirScalarProgramLogicalRecordFact,
     ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
@@ -49,7 +39,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
     ref routines: DirectMirScalarCfgRoutinePartitionFact, routine: Int, ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
     array_string_projection: Option<DirectMirArrayStringAbiProjection>,
     ref array_int_abi: DirectMirScalarProgramArrayIntValueResultFact,
-    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact, root_node: Int
 ) -> DirectMirScalarProgramLlvmExpression {
     let start: Int = expressions.graph_starts[expression_row];
     let count: Int = expressions.graph_counts[expression_row];
@@ -64,7 +54,6 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
     var live: Array<Bool> = [];
     var offset: Int = 0;
     while offset < count { ArrayPush(live, false); offset = offset + 1; }
-    let root_node: Int = expressions.graph_roots[expression_row];
     if root_node < start || root_node >= start + count {
         return DirectMirScalarProgramLlvmExpression(false, "", "", "");
     }
@@ -411,9 +400,21 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         ArrayPush(chunks, node_instructions);
         ArrayPush(values, value); node = node + 1;
     }
-    let instructions: String = DirectMirScalarProgramLlvmExpressionChunksJoin(chunks);
-    let root: Int = expressions.graph_roots[expression_row] - start;
-    return DirectMirScalarProgramLlvmExpression(
-        true, instructions, values[root],
-        expressions.node_types[expressions.graph_roots[expression_row]]);
+    return DirectMirScalarProgramLlvmExpression(true, DirectMirScalarProgramLlvmExpressionChunksJoin(chunks),
+        values[root_node - start], expressions.node_types[root_node]);
+}
+
+func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPlan, ref expressions: DirectMirScalarProgramExpressionSet,
+    expression_row: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    ref logical_record: DirectMirScalarProgramLogicalRecordFact,
+    ref payload_free_enum: DirectMirScalarProgramPayloadFreeEnumFact,
+    ref referenced_enum: DirectMirScalarProgramReferencedEnumFact,
+    ref routines: DirectMirScalarCfgRoutinePartitionFact, routine: Int, ref array_string_abi: DirectMirScalarProgramArrayStringAbiFact,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>,
+    ref array_int_abi: DirectMirScalarProgramArrayIntValueResultFact,
+    array_int_projection: Option<DirectMirArrayIntAbiProjection>, target: CompilerTargetProjectionFact
+) -> DirectMirScalarProgramLlvmExpression {
+    return DirectMirScalarProgramLlvmExpressionNodeAt(plan, expressions, expression_row, runtime, logical_record,
+        payload_free_enum, referenced_enum, routines, routine, array_string_abi, array_string_projection,
+        array_int_abi, array_int_projection, target, expressions.graph_roots[expression_row]);
 }

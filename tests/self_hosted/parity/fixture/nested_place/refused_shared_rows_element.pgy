@@ -1,0 +1,15 @@
+// unproduced borrow_boundary_escape
+// The same with a whole element.
+struct P { var hp: Int; var name: String; var items: Array<Int>; }
+struct B { var rows: Array<P>; var k: Int; }
+func Mk(n: Int) -> P { return P(n, "n${n}", [n, n + 1]); }
+func Show(ref rows: Array<P>) -> Void {
+    var i: Int = 0;
+    while i < ArrayLength(rows) { Log("${rows[i].hp} ${rows[i].name} ${rows[i].items[0]}"); i = i + 1; }
+}
+func Main() -> Void {
+    var rows: Array<P> = [Mk(1), Mk(2)];
+    var b: B = B(rows, 1);
+    b.rows[1] = Mk(9);
+    Show(b.rows); Show(rows);
+}

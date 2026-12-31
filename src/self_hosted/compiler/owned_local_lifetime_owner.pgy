@@ -122,7 +122,8 @@ func DirectMirOwnedLocalLifetimeFromPlan(ref plan: DirectMirScalarCfgGraphPlan
                     definitions[local_row] = operation;
                 } else if !(definitions[local_row] >= 0 &&
                     MirCompoundAssignmentPreservesPlainArrayBinding(plan, operation, local_row)) &&
-                    (operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() || graph < 0 ||
+                    ((operation_kind != DirectMirScalarCfgOpLogicalRecordMemberRebind() &&
+                        operation_kind != DirectMirScalarCfgOpIndexedPlaceStore()) || graph < 0 ||
                     !SemanticAstCollectionAggregateStorageFreeScalarField(
                         plan.program.expressions.node_types[plan.program.expressions.graph_roots[graph]])) {
                     sibling_borrow = operation_kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() && graph >= 0 &&

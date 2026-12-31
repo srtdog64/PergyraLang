@@ -1,0 +1,76 @@
+// The C text of the place an assignment writes.
+import "mir_compound_assignment_readiness_owner.pgy";
+import "direct_mir/scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
+import "../codegen/runtime_abi/collection_bounds_owner.pgy";
+
+// SETUP reads each index on the way once, in order, and checks it. PLACE may
+// be written out again after the value was computed: a call in that value may
+// have moved the array, so the text looks the element up each time.
+struct MirAssignmentPlaceC {
+    let setup: String;
+    let place: String;
+}
+
+func MirAssignmentPlaceCFrom(ref plan: DirectMirScalarCfgGraphPlan, ref values: Array<String>,
+    target_row: Int, last: Int, stem: String, ref target: CompilerTargetProjectionFact
+) -> MirAssignmentPlaceC {
+    let start: Int = plan.program.expressions.graph_starts[target_row];
+    var steps: Array<Int> = [];
+    var node: Int = last;
+    while MirAssignmentPlaceStepKind(plan.program.expressions.node_kinds[node]) {
+        ArrayPush(steps, node); node = plan.program.expressions.node_lefts[node];
+    }
+    var setup: String = "";
+    var place: String = Concat("", values[node - start]);
+    var left: Int = ArrayLength(steps);
+    while left > 0 {
+        left = left - 1; node = steps[left];
+        let kind: Int = plan.program.expressions.node_kinds[node];
+        let member: Int = plan.program.expressions.node_member_ordinals[node];
+        if kind == DirectMirScalarProgramExprLogicalRecordMember() {
+            place = "(${place}).field_${member}";
+        } else if kind == DirectMirScalarProgramExprIdentityCellMember() {
+            place = "(${place})->field_${member}";
+        } else {
+            let array_type: String = plan.program.expressions.node_types[plan.program.expressions.node_lefts[node]];
+            let array: DirectMirScalarProgramLogicalRecordArrayTarget =
+                DirectMirScalarProgramLogicalRecordArrayTargetFromType(plan.program.logical_record, array_type, target);
+            if !DirectMirScalarProgramLogicalRecordArrayTargetReadyFor(array, CompilerTargetCpuCProjection()) {
+                Die("assignment place C record array layout is missing");
+            }
+            let index: String = values[plan.program.expressions.node_rights[node] - start];
+            place = "(*${DirectMirScalarProgramCLogicalRecordArrayAddressFn(array.record_row)}(${place}, ${stem}_at_${left}))";
+            setup = setup + "    long long ${stem}_at_${left} = ${index};\n    (void)&${place};\n";
+        }
+    }
+    return MirAssignmentPlaceC(setup, place);
+}
+
+func MirAssignmentPlaceCElementCheck(place: String, index: String) -> String {
+    return "    if (${index} < 0 || (size_t)${index} >= (${place}).length) { ${CollectionRuntimeCBoundsPanic()}; }\n";
+}
+
+func MirIndexedPlaceStoreC(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, operation: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    if !MirIndexedPlaceStoreReady(plan, operation, routine) { Die("indexed place C store facts are invalid"); }
+    let target_row: Int = plan.program.operation_secondary_expression_rows[operation];
+    let root: Int = plan.program.expressions.graph_roots[target_row];
+    let values: Array<String> = DirectMirScalarProgramCExpressionValues(plan, plan.program.expressions,
+        target_row, runtime, plan.program.logical_record, plan.program.referenced_enum,
+        plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
+    let value: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
+        plan.program.operation_expression_rows[operation], runtime, plan.program.logical_record, plan.program.referenced_enum,
+        plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
+    let stem: String = "pgy_store_${operation}";
+    if !MirAssignmentPlaceElementKind(plan.program.expressions.node_kinds[root]) {
+        let written: MirAssignmentPlaceC = MirAssignmentPlaceCFrom(plan, values, target_row, root, stem, target);
+        return written.setup + "    __auto_type ${stem}_value = ${value};\n    ${written.place} = ${stem}_value;\n";
+    }
+    let array: MirAssignmentPlaceC = MirAssignmentPlaceCFrom(
+        plan, values, target_row, plan.program.expressions.node_lefts[root], stem, target);
+    let index: String = values[plan.program.expressions.node_rights[root] - plan.program.expressions.graph_starts[target_row]];
+    return array.setup + "    long long ${stem}_index = ${index};\n    __auto_type ${stem}_value = ${value};\n" +
+        MirAssignmentPlaceCElementCheck(array.place, "${stem}_index") + "    (${array.place}).data[${stem}_index] = ${stem}_value;\n";
+}

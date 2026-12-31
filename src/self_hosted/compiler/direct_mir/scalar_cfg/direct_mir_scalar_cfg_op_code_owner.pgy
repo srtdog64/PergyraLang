@@ -66,6 +66,9 @@ func DirectMirScalarCfgOpIntentPlace() -> Int { return 60; }
 func DirectMirScalarCfgOpIntentWriteback() -> Int { return 61; }
 func DirectMirScalarCfgOpIntentRestore() -> Int { return 62; }
 func DirectMirScalarCfgOpIntentAuthorize() -> Int { return 63; }
+// 64 and 65 are the floating array kinds. This one stores a value at a place
+// that an index is part of, such as `rows[i].hp`.
+func DirectMirScalarCfgOpIndexedPlaceStore() -> Int { return 66; }
 func DirectMirScalarCfgIntentSlotOperation(kind: Int) -> Bool {
     return kind >= DirectMirScalarCfgOpIntentPlace() && kind <= DirectMirScalarCfgOpIntentAuthorize();
 }
@@ -97,6 +100,10 @@ func MirCompoundAssignmentPlanKind(operation: Int) -> Int {
 func MirCompoundAssignmentPlanOperation(kind: Int) -> Int {
     if kind < 46 || kind > 50 { return -1; }
     return kind - 45;
+}
+// The kinds whose secondary graph is the place they write.
+func MirPlaceAssignmentKind(kind: Int) -> Bool {
+    return MirCompoundAssignmentPlanOperation(kind) > 0 || kind == DirectMirScalarCfgOpIndexedPlaceStore();
 }
 func DirectMirScalarCfgVoidReturnExpressionRow() -> Int { return -2; }
 func DirectMirScalarCfgConditionNone() -> Int { return 0; }

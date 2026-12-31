@@ -1,0 +1,207 @@
+// The in-place writes that reach storage an Array element holds.
+//
+//     rows[i].items[k] = v;     // writes the buffer rows[i].items names
+//     Refill(rows[i]);          // so does a routine given the element
+//
+// Each row is one such write in one routine: the binding it starts from, the
+// path (ast_collection_exclusive_held_path_owner.pgy) and type of the Array
+// whose elements change, and whether an index is on the way to that Array. A
+// write below a formal is a write in every routine that hands it an argument.
+import "ast_collection_exclusive_held_path_owner.pgy";
+
+struct SemanticAstCollectionExclusiveElementWrites {
+    function_ids: Array<Int>;
+    syntax_ids: Array<Int>;
+    roots: Array<Int>;
+    paths: Array<String>;
+    types: Array<String>;
+    below_index: Array<Bool>;
+}
+
+// Adds the write of the Array at `node`, with `rest` from there to the Array
+// a callee writes and its type `written` ("" for the Array at `node`).
+func SemanticAstCollectionExclusiveAddElementWrite(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int, node: Int, rest: String, written: String, below: Bool,
+    inout known: HashMap<String, Int>, inout writes: SemanticAstCollectionExclusiveElementWrites
+) -> Void {
+    let place: SemanticAstCollectionExclusiveHeldPlace = SemanticAstCollectionExclusiveHeldPlaceAt(
+        artifact, signatures, constructors, locals, inferred_types, surfaces, function_id, syntax_id, node);
+    if place.root <= 0 { return; }
+    var type_name: String = Concat("", written);
+    if type_name == "" {
+        type_name = SemanticAstCollectionExclusiveElementPathType(artifact, signatures, constructors, locals,
+            inferred_types, surfaces, function_id, syntax_id, node, 0);
+    }
+    var path: String = Concat("", place.path);
+    var at: Int = 0;
+    while at < StringLength(rest) {
+        var stop: Int = at;
+        while Substring(rest, stop, 1) != "/" { stop = stop + 1; }
+        path = SemanticAstCollectionExclusiveHeldInto(path, ToInt(Substring(rest, at, stop - at)));
+        at = stop + 1;
+    }
+    let key: String = "${syntax_id}:${place.root}:${path}:${type_name}";
+    let indexed: Bool = below || place.indexed;
+    if MapHas(known, key) {
+        let row: Int = MapGet(known, key);
+        if indexed { ArraySet(writes.below_index, row, true); }
+        return;
+    }
+    MapSet(known, key, ArrayLength(writes.roots));
+    ArrayPush(writes.function_ids, function_id);
+    ArrayPush(writes.syntax_ids, syntax_id);
+    ArrayPush(writes.roots, place.root);
+    ArrayPush(writes.paths, path);
+    ArrayPush(writes.types, SemanticCanonicalTypeNameFactFrom(type_name).canonical_name);
+    ArrayPush(writes.below_index, indexed);
+}
+
+// The Array whose element an assignment target writes last, or -1.
+func SemanticAstCollectionExclusiveWrittenArrayNode(ref surfaces: SemanticAstExpressionSurfaceFacts, target: Int) -> Int {
+    var node: Int = target;
+    var kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+    while IsSome(kind) && (UnwrapOption(kind) == AstExpressionNodeIndex() ||
+            UnwrapOption(kind) == AstExpressionNodeMemberAccess()) {
+        let left: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, node);
+        if !IsSome(left) { return -1; }
+        node = UnwrapOption(left);
+        if UnwrapOption(kind) == AstExpressionNodeIndex() { return node; }
+        kind = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
+    }
+    return -1;
+}
+
+// Whether the written Array at `node` is one Clone cannot copy whole. The copy
+// sites name no Clone for it, so its writes are followed here.
+func SemanticAstCollectionExclusiveWritesUncopied(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    function_id: Int, syntax_id: Int, node: Int
+) -> Bool {
+    let type_name: String = SemanticAstCollectionExclusiveElementPathType(artifact, signatures, constructors, locals,
+        inferred_types, surfaces, function_id, syntax_id, node, 0);
+    return type_name != "" && !SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, type_name, 0);
+}
+
+// The rows of a program that has a write below an index or into an Array
+// Clone cannot copy, or none at all: any other program keeps the answer the
+// copy sites give.
+func SemanticAstCollectionExclusiveElementWritesFrom(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref statements: SemanticAstStatementFacts, ref assignments: SemanticAstAssignmentFacts
+) -> SemanticAstCollectionExclusiveElementWrites {
+    var writes: SemanticAstCollectionExclusiveElementWrites =
+        SemanticAstCollectionExclusiveElementWrites([], [], [], [], [], []);
+    // Where each write starts: a routine, a statement and the written Array.
+    var functions: Array<Int> = [];
+    var sites: Array<Int> = [];
+    var nodes: Array<Int> = [];
+    var below: Bool = false;
+    var row: Int = 0;
+    while row < ArrayLength(assignments.node_ids) {
+        if assignments.target_is_indexed[row] != 0 {
+            let target: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, assignments.node_ids[row], AstExpressionLaneAtom());
+            if IsSome(target) {
+                let array: Int = SemanticAstCollectionExclusiveWrittenArrayNode(surfaces, UnwrapOption(target));
+                if array >= 0 {
+                    ArrayPush(functions, assignments.function_node_ids[row]);
+                    ArrayPush(sites, assignments.node_ids[row]);
+                    ArrayPush(nodes, array);
+                    below = below || SemanticAstCollectionExclusiveWrittenArrayNode(surfaces, array) >= 0;
+                }
+            }
+        }
+        row = row + 1;
+    }
+    var asked: Int = 0;
+    while !below && asked < ArrayLength(nodes) {
+        below = SemanticAstCollectionExclusiveWritesUncopied(artifact, signatures, constructors, locals,
+            inferred_types, surfaces, functions[asked], sites[asked], nodes[asked]);
+        asked = asked + 1;
+    }
+    row = 0;
+    while row < ArrayLength(statements.node_ids) {
+        let kind: Int = statements.kind_tags[row];
+        if kind == TypedAstKindArrayPushStmtTag() || kind == TypedAstKindArrayPopStmtTag() || kind == TypedAstKindArraySetStmtTag() {
+            let receiver: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, statements.node_ids[row], AstExpressionLaneAtom());
+            if IsSome(receiver) {
+                ArrayPush(functions, statements.function_node_ids[row]);
+                ArrayPush(sites, statements.node_ids[row]);
+                ArrayPush(nodes, UnwrapOption(receiver));
+                below = below || SemanticAstCollectionExclusiveWrittenArrayNode(surfaces, UnwrapOption(receiver)) >= 0;
+            }
+        }
+        row = row + 1;
+    }
+    // The arguments a callee may write: linked from the formal they go to.
+    var last_argument: HashMap<String, Int> = MapNew();
+    var argument_nodes: Array<Int> = [];
+    var argument_slots: Array<Int> = [];
+    var argument_previous: Array<Int> = [];
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        let at: Int = slot;
+        slot = slot + 1;
+        if !surfaces.expression_graph.has_roots[at] { continue; }
+        let root: Int = surfaces.expression_graph.roots[at];
+        let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+        if !IsSome(start) { continue; }
+        var node: Int = UnwrapOption(start);
+        while node <= root {
+            let argument: Int = node;
+            node = node + 1;
+            if surfaces.expression_graph.arena.topology.node_kinds[argument] != AstExpressionNodeCallArgument() { continue; }
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, argument);
+            if !edge.ok { continue; }
+            let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+            if !formal.ok { continue; }
+            let mode: Int = signatures.param_modes[signatures.param_starts[formal.signature_row] + formal.ordinal];
+            if mode != 0 && mode != 1 { continue; }
+            let key: String = ToString(formal.syntax_id);
+            var before: Int = -1;
+            if MapHas(last_argument, key) { before = MapGet(last_argument, key); }
+            MapSet(last_argument, key, ArrayLength(argument_nodes));
+            ArrayPush(argument_nodes, edge.argument_node);
+            ArrayPush(argument_slots, at);
+            ArrayPush(argument_previous, before);
+            below = below || (mode == 1 &&
+                SemanticAstCollectionExclusiveWrittenArrayNode(surfaces, edge.argument_node) >= 0);
+        }
+    }
+    if !below { return writes; }
+    var known: HashMap<String, Int> = MapNew();
+    row = 0;
+    while row < ArrayLength(nodes) {
+        SemanticAstCollectionExclusiveAddElementWrite(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, functions[row], sites[row], nodes[row], "", "", false, known, writes);
+        row = row + 1;
+    }
+    // A write in a callee is a write where its argument is handed over.
+    row = 0;
+    while row < ArrayLength(writes.roots) {
+        let formal_key: String = ToString(writes.roots[row]);
+        let path: String = Concat("", writes.paths[row]);
+        let type_name: String = Concat("", writes.types[row]);
+        let deep: Bool = writes.below_index[row];
+        row = row + 1;
+        if !MapHas(last_argument, formal_key) { continue; }
+        var argument: Int = MapGet(last_argument, formal_key);
+        while argument >= 0 {
+            let surface: Int = argument_slots[argument] / 3;
+            SemanticAstCollectionExclusiveAddElementWrite(artifact, signatures, constructors, locals, inferred_types,
+                surfaces, surfaces.function_node_ids[surface], surfaces.node_ids[surface], argument_nodes[argument],
+                path, type_name, deep, known, writes);
+            argument = argument_previous[argument];
+        }
+    }
+    return writes;
+}

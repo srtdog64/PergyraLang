@@ -49,7 +49,8 @@ func DirectMirScalarCfgLlvmForeignDeclarations(ref plan: DirectMirScalarCfgGraph
     var operation: Int = 0;
     while operation < ArrayLength(plan.operation_kinds) {
         if DirectMirScalarProgramArraySetKind(plan.operation_kinds[operation]) ||
-            plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() {
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() ||
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpIndexedPlaceStore() {
             bounded_array_set = true;
         }
         operation = operation + 1;

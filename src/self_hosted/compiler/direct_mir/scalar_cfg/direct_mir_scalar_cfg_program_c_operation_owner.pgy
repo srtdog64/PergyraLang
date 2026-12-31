@@ -36,8 +36,8 @@ func DirectMirScalarCfgProgramCOperation(ref plan: DirectMirScalarCfgGraphPlan, 
     if kind == DirectMirScalarCfgOpIntentChildStep() {
         return DirectMirScalarCfgIntentCChildStep(plan, routine, operation, runtime, array_string_projection, target);
     }
-    if MirCompoundAssignmentPlanOperation(kind) > 0 {
-        return MirCompoundAssignmentC(plan, routine, operation, runtime, array_string_projection, target);
+    if MirPlaceAssignmentKind(kind) {
+        return MirPlaceAssignmentC(plan, routine, operation, runtime, array_string_projection, target);
     }
     let expression_row: Int = plan.program.operation_expression_rows[operation];
     if kind == DirectMirScalarCfgOpIdentityCellStore() {

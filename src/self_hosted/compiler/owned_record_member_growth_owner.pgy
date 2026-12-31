@@ -40,7 +40,7 @@ func DirectMirOwnedRecordMemberSetShared(
     while operation < ArrayLength(plan.operation_kinds) {
         let value: Int = plan.operation_result_values[operation];
         if (plan.operation_kinds[operation] == DirectMirScalarCfgOpExpressionDefinition() ||
-            plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind()) &&
+            plan.operation_kinds[operation] == DirectMirScalarCfgOpLogicalRecordMemberRebind() || plan.operation_kinds[operation] == DirectMirScalarCfgOpIndexedPlaceStore()) &&
             plan.program.operation_expression_rows[operation] >= 0 && value >= 0 && value < ArrayLength(plan.value_local_rows) && plan.value_local_rows[value] >= 0 {
             let key: String = ToString(plan.value_local_rows[value]);
             var count: Int = 0;

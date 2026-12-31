@@ -106,7 +106,8 @@ func DirectMirStorageFlowOperation(ref plan: DirectMirScalarCfgGraphPlan, ref pr
     let second: Int = DirectMirStorageFlowExpression(plan, program, shapes, values, run, summaries,
         plan.program.operation_secondary_expression_rows[operation]);
     if kind == DirectMirScalarCfgOpLogicalRecordMemberRebind() ||
-        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() || kind == DirectMirScalarCfgOpIdentityCellStore() {
+        kind == DirectMirScalarCfgOpLogicalRecordArrayIndexedAssignment() ||
+        kind == DirectMirScalarCfgOpIndexedPlaceStore() || kind == DirectMirScalarCfgOpIdentityCellStore() {
         DirectMirStorageFlowPlaceWrite(plan, program, shapes, values, run, operation, value);
         return;
     }

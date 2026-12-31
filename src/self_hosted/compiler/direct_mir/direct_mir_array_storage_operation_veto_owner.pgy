@@ -3,7 +3,7 @@ import "scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_array_mutation_kind_owner.pgy";
 import "scalar_program/direct_mir_scalar_program_value_result_union_owner.pgy";
 import "../../mir/local_ref_identity_owner.pgy";
-import "../mir_compound_assignment_admission_owner.pgy";
+import "../mir_assignment_place_owner.pgy";
 
 func DirectMirArrayStorageOperationVetoes(ref plan: DirectMirScalarCfgGraphPlan, inout blocked: Array<Bool>) -> Void {
     var flat: Int = 0;
@@ -30,10 +30,10 @@ func DirectMirArrayStorageOperationVetoes(ref plan: DirectMirScalarCfgGraphPlan,
                     plan.local_ref_value_ids[plan.value_local_rows[result]], plan.routines.source_syntax_ids[routine]);
                 if rebound >= 0 { blocked[plan.routines.parameter_starts[routine] + rebound] = true; }
             }
-            // Compound secondary graphs are writable places, including a
-            // field or scalar array element whose value carries no storage.
-            if MirCompoundAssignmentPlanOperation(plan.operation_kinds[operation]) >= 1 {
-                let place: Int = MirCompoundAssignmentPlaceRoot(plan.program.expressions,
+            // Their secondary graphs are writable places, including a field
+            // or scalar array element whose value carries no storage.
+            if MirPlaceAssignmentKind(plan.operation_kinds[operation]) {
+                let place: Int = MirAssignmentPlaceRoot(plan.program.expressions,
                     plan.program.operation_secondary_expression_rows[operation]);
                 var ordinal: Int = -1;
                 if place < 0 { unknown_definition = true; }

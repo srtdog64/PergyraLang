@@ -1,5 +1,6 @@
 // Exact member-rebind facts for direct logical-record parameters and locals.
 import "../scalar_cfg/direct_mir_scalar_cfg_instruction_graph_owner.pgy";
+import "../../mir_assignment_place_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_expression_base_owner.pgy";
 import "../direct_mir_routine_signature_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
@@ -150,7 +151,8 @@ func DirectMirScalarProgramLogicalRecordMemberRebindFactSetFromOwners(
                 if target_root >= 0 &&
                         target_root + 1 == target_graph.ready_node_count &&
                         target_graph.arena.topology.node_kinds[target_root] ==
-                            AstExpressionNodeMemberAccess() {
+                            AstExpressionNodeMemberAccess() &&
+                        !MirAssignmentTargetGraphIndexed(target_graph, false) {
                     let target: DirectMirScalarProgramLogicalRecordMemberPathFact =
                         DirectMirScalarProgramLogicalRecordMemberPathFromGraphRoot(
                             target_graph, target_root, capture.arg0,

@@ -263,7 +263,8 @@ func SemanticAstCollectionExclusiveRootGrowsAfter(
 
 // The receiver a statement-form ArrayPush, ArrayPop or ArraySet changes, as a
 // place: its binding root (a local or a formal) and the member path below it.
-// An indexed receiver names its base. Not ok when the receiver is no place.
+// An indexed receiver names its base: the write changes what the outermost
+// Array on the way holds. Not ok when the receiver is no place.
 func SemanticAstCollectionExclusiveStatementTargetPlace(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
@@ -273,11 +274,15 @@ func SemanticAstCollectionExclusiveStatementTargetPlace(
     let target_root: Option<Int> = SemanticAstExpressionGraphRootForNode(surfaces, syntax_id, AstExpressionLaneAtom());
     if !IsSome(target_root) { return SemanticAstCollectionAggregateSinkPlace(false, false, 0, -1, -1, no_chain); }
     var node: Int = UnwrapOption(target_root);
-    let kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, node);
-    if IsSome(kind) && UnwrapOption(kind) == AstExpressionNodeIndex() {
-        let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, node);
+    var walked: Int = node;
+    var kind: Option<Int> = SemanticExpressionGraphNodeKind(surfaces.expression_graph, walked);
+    while IsSome(kind) && (UnwrapOption(kind) == AstExpressionNodeIndex() ||
+            UnwrapOption(kind) == AstExpressionNodeMemberAccess()) {
+        let base: Option<Int> = SemanticExpressionGraphLeftChild(surfaces.expression_graph, walked);
         if !IsSome(base) { return SemanticAstCollectionAggregateSinkPlace(false, false, 0, -1, -1, no_chain); }
-        node = UnwrapOption(base);
+        walked = UnwrapOption(base);
+        if UnwrapOption(kind) == AstExpressionNodeIndex() { node = walked; }
+        kind = SemanticExpressionGraphNodeKind(surfaces.expression_graph, walked);
     }
     return SemanticAstCollectionAggregateSinkPlaceForNode(
         artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, node);

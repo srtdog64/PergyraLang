@@ -1,9 +1,11 @@
-// Typed MIR assignment admission. The existing expression owner resolves both
-// graphs; the target remains a place and is never duplicated into the RHS.
+// Typed admission of an assignment that writes at a place. The existing
+// expression owner resolves both graphs; the target remains a place and is
+// never duplicated into the value.
 import "direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_definition_admission_owner.pgy";
 import "direct_mir/direct_mir_receiver_field_binding_owner.pgy";
 import "direct_mir/scalar_program/direct_mir_scalar_program_logical_record_member_rebind_owner.pgy";
 import "../hir/assignment_operation_owner.pgy";
+import "mir_assignment_place_owner.pgy";
 
 func MirCompoundAssignmentScalarType(type_name: String, operation: Int) -> Bool {
     return operation >= 1 && operation <= 5 &&
@@ -11,32 +13,13 @@ func MirCompoundAssignmentScalarType(type_name: String, operation: Int) -> Bool 
          ((type_name == "Float" || type_name == "Double") && operation != 5));
 }
 
-func MirCompoundAssignmentIndexedKind(kind: Int) -> Bool {
-    return kind == DirectMirScalarProgramExprArrayIntIndex() ||
-        kind == DirectMirScalarProgramExprArrayLongIndex() ||
-        kind == DirectMirScalarProgramExprSliceIntIndex();
+func MirPlaceAssignmentStage(store: Bool) -> String {
+    if store { return "indexed_place_store"; }
+    return "compound_assignment";
 }
 
-func MirCompoundAssignmentPlaceRoot(ref expressions: DirectMirScalarProgramExpressionSet,
-    row: Int) -> Int {
-    if row < 0 || row >= ArrayLength(expressions.graph_roots) { return -1; }
-    let start: Int = expressions.graph_starts[row];
-    var node: Int = expressions.graph_roots[row];
-    if MirCompoundAssignmentIndexedKind(expressions.node_kinds[node]) {
-        node = expressions.node_lefts[node];
-    }
-    while node >= start &&
-        (expressions.node_kinds[node] == DirectMirScalarProgramExprLogicalRecordMember() ||
-         expressions.node_kinds[node] == DirectMirScalarProgramExprIdentityCellMember()) {
-        node = expressions.node_lefts[node];
-    }
-    if node < start { return -1; }
-    if expressions.node_kinds[node] != DirectMirScalarProgramExprLocal() &&
-        expressions.node_kinds[node] != DirectMirScalarProgramExprParameter() { return -1; }
-    return node;
-}
-
-func MirCompoundAssignmentAppend(
+// OPERATION 0 stores the value; 1 to 5 combine it with what the place holds.
+func MirPlaceAssignmentAppend(
     operations: DirectMirScalarCfgProgramOperationStorage,
     expressions: DirectMirScalarProgramExpressionSet,
     inout failure: DirectMirScalarProgramExpressionAdmissionFailure,
@@ -66,8 +49,8 @@ func MirCompoundAssignmentAppend(
     // The value parse below may grow expressions.node_types. Snapshot this
     // element before that growth so the local never aliases retired storage.
     let type_name: String = Clone(expressions.node_types[target_root]);
-    if !MirCompoundAssignmentScalarType(type_name, operation) ||
-        MirCompoundAssignmentPlaceRoot(expressions, target_row) < 0 {
+    if (operation != 0 && !MirCompoundAssignmentScalarType(type_name, operation)) ||
+        MirAssignmentPlaceRoot(expressions, target_row) < 0 {
         return DirectMirScalarCfgProgramDefinitionAdmission(false, operations, expressions);
     }
     // The place's own version comes first: the latest one, or none for a
@@ -97,7 +80,9 @@ func MirCompoundAssignmentAppend(
     if !IsSome(value) { return DirectMirScalarCfgProgramDefinitionAdmission(false, operations, expressions); }
     var stored_result: Int = -1;
     if result >= 0 { stored_result = result + value_offset; }
+    var kind: Int = DirectMirScalarCfgOpIndexedPlaceStore();
+    if operation != 0 { kind = MirCompoundAssignmentPlanKind(operation); }
     operations = DirectMirScalarCfgProgramOperationsAppendExpression(operations,
-        MirCompoundAssignmentPlanKind(operation), stored_result, UnwrapOption(value), target_row);
+        kind, stored_result, UnwrapOption(value), target_row);
     return DirectMirScalarCfgProgramDefinitionAdmission(operations.valid, operations, expressions);
 }

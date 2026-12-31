@@ -1,7 +1,5 @@
-import "mir_compound_assignment_readiness_owner.pgy";
+import "mir_assignment_place_c_owner.pgy";
 import "mir_compound_arithmetic_projection_owner.pgy";
-import "direct_mir/scalar_program/direct_mir_scalar_program_c_expression_owner.pgy";
-import "../codegen/runtime_abi/collection_bounds_owner.pgy";
 
 func MirCompoundAssignmentC(ref plan: DirectMirScalarCfgGraphPlan,
     routine: Int, operation: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
@@ -19,24 +17,21 @@ func MirCompoundAssignmentC(ref plan: DirectMirScalarCfgGraphPlan,
     let rhs: String = DirectMirScalarProgramCExpressionAt(plan, plan.program.expressions,
         value_row, runtime, plan.program.logical_record, plan.program.referenced_enum,
         plan.routines, routine, target, plan.program.array_string_abi, array_string_projection);
-    let indexed: Bool = MirCompoundAssignmentIndexedKind(plan.program.expressions.node_kinds[root]);
+    let indexed: Bool = MirAssignmentPlaceElementKind(plan.program.expressions.node_kinds[root]);
     let stem: String = "pgy_update_${operation}";
-    var place: String = values[root - start]; var index_value: String = "";
-    var old: String = "*${stem}_place";
+    var last: Int = root;
+    if indexed { last = plan.program.expressions.node_lefts[root]; }
+    let written: MirAssignmentPlaceC = MirAssignmentPlaceCFrom(plan, values, target_row, last, stem, target);
+    var old: String = Concat("", written.place);
     var scalar_type: String = "long long";
     if type_name == "Float" { scalar_type = CompilerAbiLayoutFloatCValueType(); }
     if type_name == "Double" { scalar_type = CompilerAbiLayoutDoubleCValueType(); }
     if type_name == "Long" { scalar_type = "int64_t"; }
-    var output: String = "";
+    var output: String = Concat("", written.setup);
     if indexed {
-        let receiver: Int = plan.program.expressions.node_lefts[root];
-        let index: Int = plan.program.expressions.node_rights[root];
-        place = values[receiver - start]; index_value = values[index - start];
-        output = "    __auto_type ${stem}_place = &(${place});\n    long long ${stem}_index = ${index_value};\n";
-        output = output + "    if (${stem}_index < 0 || (size_t)${stem}_index >= ${stem}_place->length) { ${CollectionRuntimeCBoundsPanic()}; }\n";
-        old = "${stem}_place->data[${stem}_index]";
-    } else {
-        output = "    __auto_type ${stem}_place = &(${place});\n";
+        let index_value: String = values[plan.program.expressions.node_rights[root] - start];
+        output = output + "    long long ${stem}_index = ${index_value};\n" + MirAssignmentPlaceCElementCheck(written.place, "${stem}_index");
+        old = "(${written.place}).data[${stem}_index]";
     }
     output = output + "    ${scalar_type} ${stem}_old = ${old};\n    ${scalar_type} ${stem}_rhs = ${rhs};\n";
     let next: String = MirCompoundArithmeticC(type_name,
@@ -44,17 +39,25 @@ func MirCompoundAssignmentC(ref plan: DirectMirScalarCfgGraphPlan,
         DirectMirScalarProgramSafeLiteralDivisor(plan.program.expressions, type_name,
             plan.program.expressions.graph_roots[value_row]));
     output = output + "    ${scalar_type} ${stem}_next = ${next};\n";
-    if indexed {
-        // Revalidate after the RHS: it may have grown or replaced the backing
-        // storage. Only the descriptor address and index survive that call.
-        output = output + "    if (${stem}_index < 0 || (size_t)${stem}_index >= ${stem}_place->length) { ${CollectionRuntimeCBoundsPanic()}; }\n";
-        output = output + "    ${stem}_place->data[${stem}_index] = ${stem}_next;\n";
-    } else {
-        output = output + "    *${stem}_place = ${stem}_next;\n";
-        let result: Int = plan.operation_result_values[operation];
-        if result >= 0 && root == MirCompoundAssignmentPlaceRoot(plan.program.expressions, target_row) {
-            output = output + "    pgy_local_${plan.value_local_rows[result]} = *${stem}_place;\n";
-        }
+    // The value may have grown or replaced the backing storage: look the
+    // place up again and check the index against what is there now.
+    if indexed { output = output + MirAssignmentPlaceCElementCheck(written.place, "${stem}_index"); }
+    output = output + "    ${old} = ${stem}_next;\n";
+    let result: Int = plan.operation_result_values[operation];
+    if result >= 0 && root == MirAssignmentPlaceRoot(plan.program.expressions, target_row) {
+        output = output + "    pgy_local_${plan.value_local_rows[result]} = ${old};\n";
     }
     return output;
+}
+
+// The C of an assignment that writes at a place: a plain store there, or an
+// update of what the place holds.
+func MirPlaceAssignmentC(ref plan: DirectMirScalarCfgGraphPlan,
+    routine: Int, operation: Int, ref runtime: DirectMirScalarProgramRuntimeAbiProjection,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>, target: CompilerTargetProjectionFact
+) -> String {
+    if plan.operation_kinds[operation] == DirectMirScalarCfgOpIndexedPlaceStore() {
+        return MirIndexedPlaceStoreC(plan, routine, operation, runtime, array_string_projection, target);
+    }
+    return MirCompoundAssignmentC(plan, routine, operation, runtime, array_string_projection, target);
 }
