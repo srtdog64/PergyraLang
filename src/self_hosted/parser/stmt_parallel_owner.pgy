@@ -71,3 +71,20 @@ func ParseParallelStmt(
     ArraySet(cursor_out, 0, i);
     return pout;
 }
+
+// Async statement bodies use the shared block parser, without a Block AST row.
+func ParserAsyncBlockStarts(content: String, content_extent: Int, after_head: Int) -> Bool {
+    let body_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_head);
+    return ParserByteIsWithin(content, content_extent, body_start, "{");
+}
+
+func ParseAsyncBlockStmt(content: String, content_extent: Int, after_head: Int,
+    inout cursor_out: Array<Int>, stmt_indent: Int, inout expression_graphs: AstExpressionGraphRows,
+    location_context: ParserSourceLocationContext, inout source_locations: Array<ParserSourceLocationObservation>) -> String {
+    let body_start: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_head);
+    let body: String = ParseBlockStatementsObserved(content, content_extent, body_start,
+        cursor_out, stmt_indent + 2, expression_graphs, location_context, source_locations);
+    let header: String = Concat(IndentStr(stmt_indent), "AsyncBlock:");
+    if body != "" { return AppendLine(header, body); }
+    return header;
+}

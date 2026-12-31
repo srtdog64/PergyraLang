@@ -2,4 +2,12 @@ async func Compute(x: Int) -> Int {
     return x + 1;
 }
 
-func Main() -> Void { Log("ok"); }
+func Main() -> Void {
+    async {}
+    async {
+        Log(1);
+        async { Log(2); }
+        Log(3);
+    }
+    Log(4);
+}

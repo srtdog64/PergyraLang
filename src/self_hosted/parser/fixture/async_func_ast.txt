@@ -11,5 +11,11 @@ Program:
     Returns: Void
     Body:
       Block:
-        Log("ok")
+        AsyncBlock:
+        AsyncBlock:
+          Log(1)
+          AsyncBlock:
+            Log(2)
+          Log(3)
+        Log(4)
 

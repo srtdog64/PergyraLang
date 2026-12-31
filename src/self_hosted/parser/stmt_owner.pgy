@@ -169,6 +169,10 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
         if body != "" { output = AppendLine(output, body); }
         return output;
     }
+    if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordAsync) && ParserAsyncBlockStarts(content, content_extent, i) {
+        return ParseAsyncBlockStmt(content, content_extent, i, cursor_out, stmt_indent, expression_graphs,
+            location_context, source_locations);
+    }
     if MatchLanguageWordWithin(content, content_extent, head_start, LanguageWordId.WordParallel) {
         return ParseParallelStmt(
             content, content_extent, i, cursor_out, stmt_indent, expression_graphs,
