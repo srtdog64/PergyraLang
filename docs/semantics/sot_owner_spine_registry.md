@@ -667,6 +667,7 @@ src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_exp
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_record_abi_fact_owner.pgy | DirectMirScalarProgramRecordAbiCarriage | abi.layout_rows | projection
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy | direct_mir_scalar_program_array_int_value_result_schema_owner.pgy | abi.layout_rows | bridge
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_logical_record_fact_owner.pgy | DirectMirScalarProgramLogicalRecordFact | semantic.nominal_field_kind | projection
+src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_extern_callable_fact_owner.pgy | DirectMirExternCallableFact | selfhost.function_declaration_rows | projection
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_referenced_enum_fact_owner.pgy | DirectMirScalarProgramReferencedEnumFactFromAdmitted | selfhost.enum_declaration_rows | projection
 src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_payload_free_enum_fact_owner.pgy | DirectMirScalarProgramPayloadFreeEnumFactFromAdmitted | selfhost.enum_declaration_rows | projection
 src/self_hosted/mir/instruction_abi_receipt_fact_owner.pgy | SelfMirInstructionAbiReceiptRows | abi.layout_rows | projection
