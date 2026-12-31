@@ -4,6 +4,7 @@ import "typed_ast_arena_owner.pgy";
 import "ast_type_alias_owner.pgy";
 import "ast_text_inventory_owner.pgy";
 import "ast_expression_graph_owner.pgy";
+import "ast_duration_lane_binding_owner.pgy";
 import "ast_source_module_fact_owner.pgy";
 
 func CodegenAstTextArenaAtomFor(node: CodegenAstTextNode) -> String {
@@ -456,10 +457,13 @@ func AstTreeArtifactFromTextWithExpressionGraphs(
     own expression_graphs: AstExpressionGraphRows
 ) -> AstTreeArtifact {
     var count_box: Array<Int> = [0];
-    let arena: AstArena = AstTreeArtifactArenaFromText(
+    var arena: AstArena = AstTreeArtifactArenaFromText(
         tree_text, expression_graphs, count_box
     );
     let count: Int = count_box[0];
+    if AstExpressionHasDurationRoot(expression_graphs) && !AstBindDurationLanes(arena, expression_graphs) {
+        return AstTreeArtifact(tree_text, arena, count, expression_graphs, AstSourceModuleFactsUnknown(), 0);
+    }
     let source_modules: AstSourceModuleFacts = AstSourceModuleFactsUnknown();
     return AstTreeArtifact(
         tree_text, arena, count, expression_graphs, source_modules,
@@ -478,10 +482,13 @@ func AstTreeArtifactFromTextWithModulePaths(
     module_paths: Array<String>
 ) -> AstTreeArtifact {
     var count_box: Array<Int> = [0];
-    let arena: AstArena = AstTreeArtifactArenaFromText(
+    var arena: AstArena = AstTreeArtifactArenaFromText(
         tree_text, expression_graphs, count_box
     );
     let count: Int = count_box[0];
+    if AstExpressionHasDurationRoot(expression_graphs) && !AstBindDurationLanes(arena, expression_graphs) {
+        return AstTreeArtifact(tree_text, arena, count, expression_graphs, AstSourceModuleFactsUnknown(), 0);
+    }
     let source_modules: AstSourceModuleFacts =
         AstSourceModuleFactsFromTopLevelPaths(arena, module_paths);
     return AstTreeArtifact(

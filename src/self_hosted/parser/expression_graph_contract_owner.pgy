@@ -7,6 +7,7 @@ import "expr_precedence_owner.pgy";
 import "ast_text_artifact_parse_owner.pgy";
 import "../hir/ast_destructure_graph_owner.pgy";
 import "expression_product_wire_contract_owner.pgy";
+import "expression_duration_wire_contract_owner.pgy";
 
 func ParserExpressionDirectCallCalleeContractReady() -> Bool {
     let cursor: Array<Int> = [0];
@@ -177,5 +178,6 @@ func ParserExpressionGraphContractReady() -> Bool {
     );
     return fact.ok && fact.root == 2 && AstExpressionGraphRowsReady(rows) &&
         !AstExpressionGraphRowsReady(malformed) && ParserExpressionReflectGraphContractReady() &&
-        ParserProductGraphContractReady() && ParserDestructureWireContractReady();
+        ParserProductGraphContractReady() && ParserDurationWireContractReady() &&
+        ParserDestructureWireContractReady();
 }

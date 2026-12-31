@@ -1,0 +1,33 @@
+// Exercise the parser's compact Duration spelling and typed payload.
+import "expression_product_wire_contract_owner.pgy";
+
+func ParserDurationWireContractReady() -> Bool {
+    let kind: Int = AstExpressionNodeDurationLiteral();
+    let prefix: String = "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        Let: d : Duration = ";
+    let legacy: String = Concat(prefix, "7L\n");
+    let current: AstTreeArtifact = ParserAstTreeArtifactFromText(Concat(prefix, "7ns\n"));
+    let ordinary: AstTreeArtifact = ParserAstTreeArtifactFromText(legacy);
+    if !AstTreeArtifactReady(current) || !AstTreeArtifactReady(ordinary) ||
+        AstExpressionArenaNodeCount(current.expression_graphs.arena) != 1 ||
+        AstExpressionArenaNodeCount(ordinary.expression_graphs.arena) != 1 ||
+        current.expression_graphs.arena.node_kinds[0] != kind ||
+        current.expression_graphs.arena.node_texts[0] != "7L" ||
+        ordinary.expression_graphs.arena.node_kinds[0] != AstExpressionNodeLongLiteral() {
+        return false;
+    }
+    let rows: AstExpressionGraphRows = current.expression_graphs;
+    return !AstTreeArtifactReady(AstTreeArtifactFromTextWithExpressionGraphs(legacy, rows)) &&
+        ParserProductRoundTrip("7ns", "7ns", kind) &&
+        ParserProductRoundTrip("7L", "7L", AstExpressionNodeLongLiteral()) &&
+        ParserProductRoundTrip("1s", "1000000000ns", kind) &&
+        ParserProductRoundTrip("1000000000ns", "1000000000ns", kind) &&
+        ParserProductRoundTrip("007ms", "7000000ns", kind) &&
+        ParserProductRoundTrip("2min", "120000000000ns", kind) &&
+        ParserProductRoundTrip("25us", "25000ns", kind) &&
+        ParserProductRoundTrip("0ms", "0ns", kind) &&
+        ParserProductRoundTrip("9007199254740992ns", "9007199254740992ns", kind) &&
+        ParserProductRoundTrip("(7ns,7L)", "(7ns, 7L)", AstExpressionNodeTupleElement()) &&
+        !ParserSerializedExpressionFact("1s").ok && !ParserSerializedExpressionFact("07ns").ok &&
+        !ParserSerializedExpressionFact("F(1ms)").ok && !ParserSerializedExpressionFact("7Lns").ok &&
+        !ParserSerializedExpressionFact("9007199254740993ns").ok;
+}

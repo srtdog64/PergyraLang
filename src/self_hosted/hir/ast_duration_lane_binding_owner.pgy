@@ -1,0 +1,59 @@
+// Project checked Duration roots into the typed arena's graph atom prefix.
+// Only the compact representation uses the normalized ns suffix.
+import "typed_ast_arena_owner.pgy";
+import "ast_expression_graph_owner.pgy";
+import "ast_expression_lane_policy_owner.pgy";
+
+func AstExpressionHasDurationRoot(ref rows: AstExpressionGraphRows) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(rows.roots) {
+        let root: Int = rows.roots[i];
+        if root >= 0 && root < ArrayLength(rows.arena.node_kinds) &&
+            rows.arena.node_kinds[root] == AstExpressionNodeDurationLiteral() { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+// Keep the original wire in provenance. Only a matching graph root can
+// supply the typed lane's Long payload. Never recover kind from a type name.
+func AstBindDurationLanes(inout arena: AstArena, ref rows: AstExpressionGraphRows) -> Bool {
+    if !AstExpressionGraphRowsReady(rows) { return false; }
+    var row: Int = 0;
+    var i: Int = 0;
+    while i < ArrayLength(arena.kinds) {
+        let kind: Int = arena.kinds[i];
+        var lane: Int = AstExpressionLaneAtom();
+        while lane <= AstExpressionLaneAuxiliary() {
+            var needed: Bool = false;
+            var atom: Int = 0;
+            if lane == AstExpressionLaneAtom() {
+                needed = AstExpressionGraphAtomLaneRequiredForKind(kind) ||
+                    AstExpressionGraphAtomLaneProducerOnlyForKind(kind);
+                atom = arena.atoms[i];
+            } else if lane == AstExpressionLaneValue() {
+                needed = AstExpressionGraphValueLaneRequiredForRow(kind, TypedAstArenaValueText(arena, i));
+                atom = arena.values[i];
+            } else {
+                needed = AstExpressionGraphAuxiliaryLaneRequiredForRow(kind, TypedAstArenaAuxValueText(arena, i));
+                atom = arena.aux_values[i];
+            }
+            if needed {
+                if row >= ArrayLength(rows.roots) { return false; }
+                let root: Int = rows.roots[row];
+                if rows.arena.node_kinds[root] == AstExpressionNodeDurationLiteral() {
+                    if rows.root_owner_kinds[row] != kind || rows.root_lanes[row] != lane ||
+                        arena.atom_table[atom] != AstExpressionChildSpelling(
+                            rows.arena.node_kinds[root], rows.arena.node_texts[root]) { return false; }
+                    if lane == AstExpressionLaneAtom() { ArraySet(arena.atoms, i, root + 1); }
+                    else if lane == AstExpressionLaneValue() { ArraySet(arena.values, i, root + 1); }
+                    else { ArraySet(arena.aux_values, i, root + 1); }
+                }
+                row = row + 1;
+            }
+            lane = lane + 1;
+        }
+        i = i + 1;
+    }
+    return row == ArrayLength(rows.roots);
+}

@@ -330,8 +330,7 @@ func ParsePrimaryFact(
         preserves_integer_literal_fact = !preserves_float_literal_fact &&
             !preserves_long_literal_fact;
         // Native's lexer takes one `L` after an integer. A unit right after
-        // the number makes a Duration in nanoseconds (a Long literal in the
-        // tree); any other adjacent word is left for the grammar to refuse.
+        // the number makes a Duration in nanoseconds; any other adjacent word is left for the grammar to refuse.
         if preserves_long_literal_fact {
             i = i + 1;
         }
@@ -348,6 +347,11 @@ func ParsePrimaryFact(
             preserves_integer_literal_fact = false;
             preserves_duration_literal_fact = true;
             i = i + duration_unit.length;
+            // Check the token here so nested literals obey the same wire rule.
+            if bindings.serialized && SubstringWithLen(content, content_extent, number_start, i - number_start) !=
+                AstExpressionChildSpelling(AstExpressionNodeDurationLiteral(), Concat(base, "L")) {
+                return ParserExpressionInvalidAt(number_start, "duration_literal_invalid");
+            }
         }
         // The literal must fit its type; the codes' reasons carry native's words.
         if preserves_integer_literal_fact &&

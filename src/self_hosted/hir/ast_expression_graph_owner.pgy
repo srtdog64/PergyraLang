@@ -73,6 +73,10 @@ func AstExpressionNodeIsTupleSpine(kind: Int) -> Bool {
 
 // Try retains its graph spelling ?operand inside the compact (?operand).
 func AstExpressionChildSpelling(kind: Int, text: String) -> String {
+    if kind == AstExpressionNodeDurationLiteral() {
+        if !AstExpressionDurationLiteralPayloadReady(text) { return ""; }
+        return Concat(Substring(text, 0, StringLength(text) - 1), "ns");
+    }
     if kind == AstExpressionNodeTry() { return Concat("(", Concat(text, ")")); }
     return text;
 }
@@ -177,7 +181,7 @@ func AstExpressionLongLiteralPayloadReady(text: String) -> Bool {
     );
 }
 
-// The typed graph kind, not the compact L spelling, owns Duration.
+// The graph stores the exact Long payload. The compact spelling carries ns.
 func AstExpressionDurationLiteralPayloadReady(text: String) -> Bool {
     let n: Int = StringLength(text);
     return n >= 2 && CodegenCharAt(text, n - 1) == "L" && CodegenCharAt(text, 0) != "-" &&

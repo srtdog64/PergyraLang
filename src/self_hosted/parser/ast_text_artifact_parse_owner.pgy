@@ -40,6 +40,10 @@ func ParserSerializedExpressionFact(text: String) -> ParserExpressionFact {
     var parsed: ParserExpressionFact = ParserSerializedExpressionGraph(expression, expression_extent, cursor);
     if parsed.ok && cursor[0] == StringLength(expression) {
         let kind: Int = parsed.arena.node_kinds[parsed.root];
+        if kind == AstExpressionNodeDurationLiteral() {
+            if expression != parsed.text { return ParserExpressionInvalid(); }
+            return parsed;
+        }
         if kind == AstExpressionNodeTry() {
             parsed.text = parsed.arena.node_texts[parsed.root];
             return parsed;
@@ -90,6 +94,9 @@ func ParserAstTextArtifactAppendLane(
     return ParserExpressionGraphsAppend(rows, kind, lane, fact);
 }
 
+// This entry takes current compact text. It has no version field. A stored
+// pre-ns tree can spell either kind as 7L. Keep its checked graph or rebuild
+// from trusted source before this boundary if its format is unknown.
 func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
     let base: AstTreeArtifact = AstTreeArtifactFromText(tree_text);
     var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
@@ -145,6 +152,9 @@ func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
             );
         }
         node_id = node_id + 1;
+    }
+    if rows.ok && AstExpressionHasDurationRoot(rows) {
+        return AstTreeArtifactFromTextWithExpressionGraphs(tree_text, rows);
     }
     return AstTreeArtifact(
         base.tree_text, base.arena, base.count, rows, base.source_modules,

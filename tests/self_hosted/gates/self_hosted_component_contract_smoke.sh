@@ -570,6 +570,7 @@ require_max_lines "src/self_hosted/parallel/spawn_lane_plan_manifest.pgy" 600
 require_max_lines "src/self_hosted/compiler/reachability_owner.pgy" 600
 require_max_lines "src/self_hosted/compiler/reachability_manifest.pgy" 600
 require_max_lines "src/self_hosted/hir/ast_expression_graph_owner.pgy" 600
+require_max_lines "src/self_hosted/hir/ast_duration_lane_binding_owner.pgy" 600
 require_max_lines "src/self_hosted/codegen/emission/program_admitted_semantic_owner.pgy" 100
 require_max_lines "src/self_hosted/parser/expression_graph_owner.pgy" 600
 require_max_lines "src/self_hosted/parser/expression_fact_owner.pgy" 100
@@ -639,6 +640,7 @@ require_max_lines "src/self_hosted/compiler/driver/driver_rung2_readiness_owner.
 require_max_lines "src/self_hosted/compiler/driver/driver_rung2_semantic_fixture_manifest_owner.pgy" 80
 require_max_lines "src/self_hosted/parser/expression_graph_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/parser/expression_product_wire_contract_owner.pgy" 180
+require_max_lines "src/self_hosted/parser/expression_duration_wire_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/mir/expression_graph_fact_owner.pgy" 600
 require_max_lines "src/self_hosted/mir/expression_graph_kind_name_owner.pgy" 300
 require_max_lines "src/self_hosted/codegen/emission/function_binding_env_owner.pgy" 140

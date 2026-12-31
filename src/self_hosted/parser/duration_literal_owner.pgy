@@ -91,6 +91,6 @@ func ParserDurationNanosOpt(
 func ParserExpressionDurationLiteral(nanos: String) -> ParserExpressionFact {
     let source_text: String = Concat(nanos, "L");
     if !AstExpressionDurationLiteralPayloadReady(source_text) { return ParserExpressionInvalid(); }
-    return ParserExpressionFact(true, source_text, 0,
+    return ParserExpressionFact(true, AstExpressionChildSpelling(AstExpressionNodeDurationLiteral(), source_text), 0,
         AstExpressionArena([AstExpressionNodeDurationLiteral()], [source_text], [0], [0]), -1, "");
 }
