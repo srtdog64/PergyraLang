@@ -220,14 +220,14 @@ func SemanticAstExpressionExactDirectSignatureContractReady(
         !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "ExactProbe(1)", ["ExactProbe"], ["Int"], ["Int"],
         ["ExactProbe"], ["Int"], false, false, -1, "") { return false; }
-    // Suffix and namespace resolution retain their distinct original signature paths.
+    // The end of a declared name answers no call; a namespace path keeps its own signature path.
     if !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "AliasProbe(1)", ["Owner_AliasProbe"], ["Int"], ["Long"],
-        [], [], true, true, -1, "Long") ||
+        [], [], false, false, -1, "") ||
         !SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "Owner.AliasProbe(1)", ["Owner_AliasProbe"], ["Int"], ["Long"],
         [], [], true, true, -1, "Long") { return false; }
-    // Exact/suffix ambiguity and an invalid canonical source name cannot acquire a row.
+    // A name declared twice and an invalid canonical source name cannot acquire a row.
     return SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "ExactProbe(1)", ["ExactProbe", "ExactProbe"], ["Int", "Int"], ["Int", "Long"],
         [], [], false, false, -1, "") &&
@@ -236,7 +236,7 @@ func SemanticAstExpressionExactDirectSignatureContractReady(
         [], [], false, false, -1, "") &&
         SemanticAstExpressionExactDirectSignatureCase(constructors, signatures,
         "AliasProbe(1)", ["Bad!_AliasProbe"], ["Int"], ["Long"],
-        [], [], true, false, -1, "");
+        [], [], false, false, -1, "");
 }
 
 func SemanticExactDirectPhaseWitnessContractReady() -> Bool {
