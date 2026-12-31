@@ -605,9 +605,19 @@ for backend in c llvm; do
     grep -Fxq 'generic-default-selection-unit:PASS' "$WORK/$backend-generic-default.run"
     for input in "${INPUTS[@]}"; do
         name="${input##*/}"
-        timeout 30 "$WORK/$backend-source.exe" "$input" >"$WORK/$backend-$name.raw" 2>"$WORK/$backend-$name.err"
+        status=0
+        timeout 30 "$WORK/$backend-source.exe" "$input" >"$WORK/$backend-$name.raw" 2>"$WORK/$backend-$name.err" || status=$?
         tr -d '\r' <"$WORK/$backend-$name.raw" >"$WORK/$backend-$name.run"
         [[ ! -s "$WORK/$backend-$name.err" ]]
+        case "$name" in
+            descriptor_text_escape_opaque_negative.pgy|inout_index_string_lambda_negative.pgy)
+                # A lambda is an expression only the native pipeline runs, and
+                # it is refused by that name before the body is checked.
+                [[ "$status" == 2 ]]
+                printf 'expression_native_pipeline_only\n' | cmp - "$WORK/$backend-$name.run"
+                continue ;;
+        esac
+        [[ "$status" == 0 ]]
         case "$name" in
             member_completed_read_*_negative.pgy)
                 printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' >"$WORK/expected" ;;
@@ -674,10 +684,6 @@ for backend in c llvm; do
                 # leaves `borrowed` its own text; native and general C/LLVM
                 # print it clean under ASan.
                 printf 'body_ok=true\nbody_diagnostic=\n' >"$WORK/expected" ;;
-            descriptor_text_escape_opaque_negative.pgy|inout_index_string_lambda_negative.pgy)
-                # A lambda that captures a local: the self-host does not
-                # resolve the capture and native refuses lambda captures.
-                printf 'body_ok=false\nbody_diagnostic=undefined_symbol\n' >"$WORK/expected" ;;
             borrow_formal_alias_read_before_positive.pgy|borrow_formal_seed_read_before_positive.pgy|borrow_formal_assign_alias_before_positive.pgy|inout_index_before_unknown_positive.pgy)
                 # Both front ends refuse these since the 2026-11-08 binding
                 # rules made their locals `var` (native: a borrowed ref value

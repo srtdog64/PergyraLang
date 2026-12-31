@@ -40,10 +40,12 @@ for backend in c llvm; do
         collection-descriptor-effect-identity "$WORK/$backend-unit.exe"
     sha256sum "$WORK/$backend-source.exe" "$WORK/$backend-unit.exe" >>"$WORK/binaries.sha256"
     for input in "${inputs[@]}"; do
+        status=0
         timeout 30 "$WORK/$backend-source.exe" "$FIXTURES/$input" diagnostic \
-            >"$WORK/$backend-$input.raw" 2>"$WORK/$backend-$input.err"
+            >"$WORK/$backend-$input.raw" 2>"$WORK/$backend-$input.err" || status=$?
         tr -d '\r' <"$WORK/$backend-$input.raw" >"$WORK/$backend-$input.run"
         [[ ! -s "$WORK/$backend-$input.err" ]]
+        expected_status=0
         case "$input" in
             descriptor_text_escape_read_positive.pgy|descriptor_text_escape_loop_positive.pgy|descriptor_text_escape_forward_positive.pgy)
                 # Self-host generality gaps that collection_inout_effect_owner.sh
@@ -53,12 +55,14 @@ for backend in c llvm; do
                 # moves back to the positives and the identity input.
                 printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n- boundary: unproved_indexed_read_entry\n' ;;
             descriptor_text_escape_opaque_negative.pgy|inout_index_string_lambda_negative.pgy)
-                # A lambda capturing a local: the self-host does not resolve the
-                # capture; native refuses lambda captures.
-                printf 'body_ok=false\nbody_diagnostic=undefined_symbol\n' ;;
+                # A lambda is an expression only the native pipeline runs, and
+                # it is refused by that name before the body is checked.
+                expected_status=2
+                printf 'expression_native_pipeline_only\n' ;;
             *_positive.pgy) printf 'body_ok=true\n' ;;
             *) printf 'body_ok=false\nbody_diagnostic=borrow_boundary_escape\n' ;;
         esac >"$WORK/$backend-$input.expected"
+        [[ "$status" == "$expected_status" ]]
         while IFS= read -r line; do
             grep -Fxq -- "$line" "$WORK/$backend-$input.run"
         done <"$WORK/$backend-$input.expected"
