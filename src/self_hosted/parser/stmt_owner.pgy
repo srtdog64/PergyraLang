@@ -50,6 +50,24 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
             cursor_out, stmt_indent, expression_graphs);
     }
     if StringLength(head) == 0 {
+        // These primary expressions can start a receiver. Only a complete
+        // member call can use this path as a statement.
+        let first_byte: Int = SourceByteAt(content, content_extent, content_extent, head_start);
+        if ParserReceiverPrimaryStart(first_byte) {
+            let receiver_call: ParserExpressionFact = ParseBoundExprFact(
+                location_context.bindings, content, content_extent, head_start, cursor_out);
+            let kind: Int = ParserExpressionMemberCallStatementKind(receiver_call);
+            if kind == TypedAstKindBareCallStmtTag() {
+                // Require the documented code-statement terminator on these
+                // new starts. Leave legacy newline handling on existing starts.
+                let next: Option<Int> = ExpectOptWithin(content, content_extent, cursor_out[0], ";");
+                if IsSome(next) {
+                    ArraySet(cursor_out, 0, UnwrapOption(next));
+                    return ParserFinishExpressionStatement(
+                        stmt_indent, expression_graphs, owner_kind_out, receiver_call, kind);
+                }
+            }
+        }
         ParseRefuse(location_context, head_start, "statement_head_unexpected_token",
             "construct", "statement", "source_offset", ToString(head_start));
     }
@@ -480,44 +498,12 @@ func ParseExpressionStatementTail(
         location_context, content, content_extent, start, cursor_out
     );
     let owner_kind: Int = ParserExpressionCallStatementKind(expr_fact);
-    ArraySet(owner_kind_out, 0, owner_kind);
-    if owner_kind != TypedAstKindUnknownTag() {
-        if owner_kind == TypedAstKindLogStmtTag() {
-            let log_argument: ParserExpressionFact =
-                ParserExpressionNamedSingleCallArgument(expr_fact, "Log");
-            if log_argument.ok {
-                ParserExpressionGraphsAppendInto(
-                    expression_graphs, owner_kind,
-                    AstExpressionLaneAtom(), log_argument
-                );
-            }
-        } else if owner_kind == TypedAstKindExitStmtTag() {
-            let exit_argument: ParserExpressionFact =
-                ParserExpressionNamedSingleCallArgument(expr_fact, "Exit");
-            if !exit_argument.ok { Exit(1); }
-            ParserExpressionGraphsAppendInto(
-                expression_graphs, owner_kind,
-                AstExpressionLaneAtom(), exit_argument
-            );
-        } else if owner_kind == TypedAstKindArrayPopStmtTag() ||
-            owner_kind == TypedAstKindArrayPushStmtTag() ||
-            owner_kind == TypedAstKindArraySetStmtTag() {
-            ParserCollectionStatementGraphsAppend(
-                expression_graphs, owner_kind, expr_fact
-            );
-        } else if owner_kind == TypedAstKindBareCallStmtTag() {
-            ParserExpressionGraphsAppendInto(
-                expression_graphs, owner_kind,
-                AstExpressionLaneAtom(), expr_fact
-            );
-        }
-    }
-    let expr_text: String = expr_fact.text;
-    let i: Int = ParseStatementTerminatorInWithin(
+    let next: Int = ParseStatementTerminatorInWithin(
         location_context, content, content_extent, cursor_out[0],
         "expression_statement");
-    ArraySet(cursor_out, 0, i);
-    return Concat(IndentStr(stmt_indent), expr_text);
+    ArraySet(cursor_out, 0, next);
+    return ParserFinishExpressionStatement(
+        stmt_indent, expression_graphs, owner_kind_out, expr_fact, owner_kind);
 }
 
 // Parse a `{ stmt* }` block. Returns formatted lines joined by "\n".

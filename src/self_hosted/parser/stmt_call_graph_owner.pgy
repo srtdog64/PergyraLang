@@ -1,6 +1,8 @@
 // Graph-owned classification for expression statements that are calls.
 
 import "expr_owner.pgy";
+import "tree_text_owner.pgy";
+import "stmt_collection_graph_owner.pgy";
 import "../hir/ast_text_inventory_owner.pgy";
 
 func ParserExpressionCallStatementKind(
@@ -39,6 +41,50 @@ func ParserExpressionMemberCallStatementKind(fact: ParserExpressionFact) -> Int 
         return TypedAstKindBareCallStmtTag();
     }
     return TypedAstKindUnknownTag();
+}
+
+func ParserReceiverPrimaryStart(first: Int) -> Bool {
+    return first == SourceByteOf("\"") || first == SourceByteOf("(") ||
+        first == SourceByteOf("[");
+}
+
+func ParserFinishExpressionStatement(
+    stmt_indent: Int, inout expression_graphs: AstExpressionGraphRows,
+    inout owner_kind_out: Array<Int>, expr_fact: ParserExpressionFact, owner_kind: Int
+) -> String {
+    ArraySet(owner_kind_out, 0, owner_kind);
+    if owner_kind != TypedAstKindUnknownTag() {
+        if owner_kind == TypedAstKindLogStmtTag() {
+            let log_argument: ParserExpressionFact =
+                ParserExpressionNamedSingleCallArgument(expr_fact, "Log");
+            if log_argument.ok {
+                ParserExpressionGraphsAppendInto(
+                    expression_graphs, owner_kind,
+                    AstExpressionLaneAtom(), log_argument
+                );
+            }
+        } else if owner_kind == TypedAstKindExitStmtTag() {
+            let exit_argument: ParserExpressionFact =
+                ParserExpressionNamedSingleCallArgument(expr_fact, "Exit");
+            if !exit_argument.ok { Exit(1); }
+            ParserExpressionGraphsAppendInto(
+                expression_graphs, owner_kind,
+                AstExpressionLaneAtom(), exit_argument
+            );
+        } else if owner_kind == TypedAstKindArrayPopStmtTag() ||
+            owner_kind == TypedAstKindArrayPushStmtTag() ||
+            owner_kind == TypedAstKindArraySetStmtTag() {
+            ParserCollectionStatementGraphsAppend(
+                expression_graphs, owner_kind, expr_fact
+            );
+        } else if owner_kind == TypedAstKindBareCallStmtTag() {
+            ParserExpressionGraphsAppendInto(
+                expression_graphs, owner_kind,
+                AstExpressionLaneAtom(), expr_fact
+            );
+        }
+    }
+    return Concat(IndentStr(stmt_indent), expr_fact.text);
 }
 
 func ParserExpressionCallStatementKindContractReady() -> Bool {

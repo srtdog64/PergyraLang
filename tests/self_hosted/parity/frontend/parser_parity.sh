@@ -192,6 +192,35 @@ compile_parser_backend() {
     fi
 }
 
+run_receiver_statement_starts() {
+    local backend="$1" tool_bin="$2"
+    local prefix="$PERGYRA_TOOL_BUILD_DIR/receiver_${backend}"
+    local input="$prefix.pgy" stmt code rc
+    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
+    printf '%s\n' 'func Main() -> Void { "abc".Send(); (a+b).Send(); [1, 2].Send(); }' >"$input"
+    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
+    tr -d '\r' <"$prefix.raw" | sed -n 's/^        //p' >"$prefix.rows"
+    printf '%s\n' '"abc".Send()' '(a + b).Send()' '[1, 2].Send()' >"$prefix.expected"
+    diff -u "$prefix.expected" "$prefix.rows"
+
+    for stmt in 'arr[0];' 'Factory().field;' '"abc";' '(a+b);' '[1, 2];' \
+        '"abc".Send(;' '(a+b).Send() extra;' '"abc".Send()'; do
+        code=statement_head_unexpected_token
+        if [[ "$stmt" == 'arr[0];' || "$stmt" == 'Factory().field;' ]]; then
+            code=statement_kind_unsupported
+        fi
+        printf 'func Main() -> Void { %s }\n' "$stmt" >"$input"
+        rc=0
+        (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
+        tr -d '\r' <"$prefix.raw" >"$prefix.out"
+        if [[ "$rc" -ne 1 ]] || ! grep -Fxq "Code: $code" "$prefix.out"; then
+            echo "[self-host-parity:parser] backend=$backend unexpected result for $stmt (rc=$rc)" >&2
+            cat "$prefix.out" >&2
+            return 1
+        fi
+    done
+}
+
 run_parser_backend() {
     local backend="$1"
     local tool_bin="$2"
@@ -234,6 +263,7 @@ for backend in $BACKENDS; do
         compile_parser_backend "$backend" "$tool_bin"
     fi
     run_parser_backend "$backend" "$tool_bin"
+    run_receiver_statement_starts "$backend" "$tool_bin"
     run_parser_import_membership_leg "$backend" "$tool_bin"
 done
 
