@@ -151,13 +151,11 @@ func MirJsonAdmitBorrowedText(
     return MirJsonAdmitBorrowedTextObserved(json, declaration, false, true, false);
 }
 
-func MirJsonReadAdmittedInputUnderGraphPolicy(
-    path: String,
-    declaration: SelfHostMachineLayerDeclaration,
-    observe_pressure: Bool,
-    expression_graphs_required: Bool,
-    verify_sealed_reads: Bool
-) -> MirMachineLayerAdmittedJsonInput {
+// The text of a MIR document. It is returned, and not read in the function
+// that admits it, because the admitted input keeps the text: a local handed to
+// the admission would be copied, and a compiler-scale document would then live
+// twice.
+func MirJsonReadDocumentText(path: String, observe_pressure: Bool) -> String {
     // ReadFile returns no text both for a path that does not open and for a
     // file that reads empty. FileExists asks the same runtime file policy
     // whether the path opens, so the two failures are reported apart.
@@ -178,9 +176,19 @@ func MirJsonReadAdmittedInputUnderGraphPolicy(
     MirJsonInputPressureStage(
         observe_pressure, "consumer:input:file-read:done"
     );
+    return json;
+}
+
+func MirJsonReadAdmittedInputUnderGraphPolicy(
+    path: String,
+    declaration: SelfHostMachineLayerDeclaration,
+    observe_pressure: Bool,
+    expression_graphs_required: Bool,
+    verify_sealed_reads: Bool
+) -> MirMachineLayerAdmittedJsonInput {
     return MirJsonAdmitBorrowedTextObserved(
-        json, declaration, observe_pressure, expression_graphs_required,
-        verify_sealed_reads
+        MirJsonReadDocumentText(path, observe_pressure), declaration, observe_pressure,
+        expression_graphs_required, verify_sealed_reads
     );
 }
 
