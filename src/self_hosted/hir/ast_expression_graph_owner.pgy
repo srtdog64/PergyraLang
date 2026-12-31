@@ -162,7 +162,8 @@ func AstExpressionChildSpelling(kind: Int, text: String) -> String {
         return Concat(Substring(text, 0, StringLength(text) - 1), "ns");
     }
     if kind == AstExpressionNodeTry() { return Concat("(", Concat(text, ")")); }
-    return text;
+    // A new text here too: `text` may be a row of the caller's arena.
+    return Concat("", text);
 }
 
 // A trailing comma belongs to the singleton only. The left child stores
