@@ -1,0 +1,10 @@
+# Local scalar shadowing must not select an outer callable
+
+Checked December 31, 2026 KST. Source commit `8eea14dd71b26f238c0d48f07d4cd69d3d7619b4`, tree `201d1847c87f283c728d3260609c7140598cf29f`, base `127f69ae640449bf887464e10224f9de2f009363`. Exact patch SHA-256 `b562bfc5c3eac880d045390b150dbdc4da6cec00dcd28e3d6305f7baf1b851bd`. Candidate built on source checkpoint `6e0bdb4e3`; latest combined tree independently verified.
+
+The source call checker consumes the existing innermost EnvLookup, existing local callable shape, and existing concrete scalar predicate (moved unchanged to the common callable-resolution owner). A proven noncallable scalar local cannot fall through to an outer function signature. No new name resolver, call admission, diagnostic code, runtime, ABI, ownership, or termination policy. Existing undefined_function diagnostic includes local_type but its general wording still does not explain name shadowing.
+
+- Root replayed actual prior and candidate focused C checkers on 42 ordinary/group/double-group probes and six inside/restored-block cases; all recorded status and raw output hashes exactly matched. Thirty prior incorrect accepts now reject, 12 normal controls remain accepted; three inner-block shadow errors now reject and three valid restored outer calls remain accepted. Native verdict correspondence is the authored historical reference.
+- Root also replayed candidate on 57 prior return-type probes, 122 existing semantic fixture records, and 18 earlier grouped checks; all recorded hashes/status match. Extracted focused gate 98 checks passed in author receipt, baseline failed added checks. Owner counted sizes 585/353/380, all within 600. Independent scoped source and focused C GO.
+- This is only the existing complete call checker path for six concrete scalar types. Callable arity, unknown/other local types, chained calls, Never/Exit return and path termination remain separate, not claimed corrected. Full current C/LLVM production, installed driver, LSan, CI, and registry SoT row closure not demonstrated.
+- Local raw receipt `D:/pgy-group-0da56-f97/shadow6e/HANDOFF.md` and recorded hashes.
