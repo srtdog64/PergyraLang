@@ -2,6 +2,7 @@
 
 import "fixture_manifest_owner.pgy";
 import "char_owner.pgy";
+import "../lib/source_scan_owner.pgy";
 import "language_keyword_registry_projection_owner.pgy";
 import "../lib/string_window_within.pgy";
 
@@ -31,12 +32,12 @@ func LexerDocCommentExactLexemeReady(fact: LexerTokenFact) -> Bool {
 
 func LexerIdentifierExactLexemeReady(text: String) -> Bool {
     let length: Int = StringLength(text);
-    if length == 0 || !IsAlphaCode(CharCode(text, length, 0)) {
+    if length == 0 || !SourceByteIsAlpha(CharCode(text, length, 0)) {
         return false;
     }
     var index: Int = 1;
     while index < length {
-        if !IsAlphaNumCode(CharCode(text, length, index)) { return false; }
+        if !SourceByteIsAlphaNum(CharCode(text, length, index)) { return false; }
         index = index + 1;
     }
     return true;
@@ -44,19 +45,19 @@ func LexerIdentifierExactLexemeReady(text: String) -> Bool {
 
 func LexerNumberExactLexemeReady(text: String) -> Bool {
     let length: Int = StringLength(text);
-    if length == 0 || !IsDigitCode(CharCode(text, length, 0)) {
+    if length == 0 || !SourceByteIsDigit(CharCode(text, length, 0)) {
         return false;
     }
     var index: Int = 0;
-    while index < length && IsDigitCode(CharCode(text, length, index)) {
+    while index < length && SourceByteIsDigit(CharCode(text, length, index)) {
         index = index + 1;
     }
     if index < length && CharCode(text, length, index) == Ord(".") {
         index = index + 1;
-        if index >= length || !IsDigitCode(CharCode(text, length, index)) {
+        if index >= length || !SourceByteIsDigit(CharCode(text, length, index)) {
             return false;
         }
-        while index < length && IsDigitCode(CharCode(text, length, index)) {
+        while index < length && SourceByteIsDigit(CharCode(text, length, index)) {
             index = index + 1;
         }
     }

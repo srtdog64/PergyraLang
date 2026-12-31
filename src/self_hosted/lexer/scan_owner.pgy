@@ -1,6 +1,7 @@
 // Self-host lexer scan-loop owner.
 
 import "char_owner.pgy";
+import "../lib/source_scan_owner.pgy";
 import "public_diagnostic_receipt_owner.pgy";
 import "token_owner.pgy";
 
@@ -160,10 +161,10 @@ func LexerScanContentFacts(
             continue;
         }
 
-        if IsAlphaCode(c) {
+        if SourceByteIsAlpha(c) {
             let start: Int = i;
             let start_col: Int = col;
-            while IsAlphaNumCode(CharCode(content, n, i)) {
+            while SourceByteIsAlphaNum(CharCode(content, n, i)) {
                 i = i + 1;
                 col = col + 1;
             }
@@ -177,19 +178,19 @@ func LexerScanContentFacts(
             continue;
         }
 
-        if IsDigitCode(c) {
+        if SourceByteIsDigit(c) {
             let start: Int = i;
             let start_col: Int = col;
-            while IsDigitCode(CharCode(content, n, i)) {
+            while SourceByteIsDigit(CharCode(content, n, i)) {
                 i = i + 1;
                 col = col + 1;
             }
             // Float literal: digits . digits. We must NOT consume `..` here
             // (that's the range operator), only a single `.` followed by a digit.
-            if CharCode(content, n, i) == Ord(".") && IsDigitCode(CharCode(content, n, i + 1)) {
+            if CharCode(content, n, i) == Ord(".") && SourceByteIsDigit(CharCode(content, n, i + 1)) {
                 i = i + 1;
                 col = col + 1;
-                while IsDigitCode(CharCode(content, n, i)) {
+                while SourceByteIsDigit(CharCode(content, n, i)) {
                     i = i + 1;
                     col = col + 1;
                 }
