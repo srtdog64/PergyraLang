@@ -41,9 +41,12 @@ func ParsePrimaryFact(
         i = i + 1;
         i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
         var lam_params: String = "";
+        var pipe_header: ParserExpressionFact = ParserLambdaStart();
+        var has_pattern: Bool = false;
         while true {
             var pipe_name: String = "";
             if ParserByteIsWithin(content, content_extent, i, "(") {
+                has_pattern = true;
                 let pattern: ParserExpressionFact = ParserBindingPatternFact(content, content_extent, i, cursor_out);
                 if !pattern.ok { return pattern; }
                 let names: String = Substring(pattern.text, 1, StringLength(pattern.text) - 2);
@@ -58,6 +61,10 @@ func ParsePrimaryFact(
                 if ParserBindingNameReserved(pipe_name) {
                     return ParserExpressionInvalidAt(i, "binding_name_reserved");
                 }
+            }
+            if !has_pattern {
+                pipe_header = ParserLambdaAppend(pipe_header, ParserLambdaName(pipe_name));
+                if !pipe_header.ok { return pipe_header; }
             }
             if lam_params != "" { lam_params = Concat(lam_params, ", "); }
             lam_params = Concat(lam_params, pipe_name);
@@ -93,6 +100,11 @@ func ParsePrimaryFact(
             let pipe_body: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
             if !pipe_body.ok { return pipe_body; }
             i = cursor_out[0];
+        }
+        if !has_pattern {
+            let header: ParserExpressionFact = ParserLambdaFinish(pipe_header, pipe_return);
+            if !header.ok { return header; }
+            return ApplyPostfixFact(bindings, content, content_extent, header, i, cursor_out);
         }
         base = Concat("lambda(", Concat(lam_params, ")"));
         if pipe_return.name != "" { base = AstExpressionLambdaReturnText(base, pipe_return.name); }

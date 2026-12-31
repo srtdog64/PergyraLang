@@ -48,7 +48,7 @@ func ParserExpressionUnary(
     kind: Int, text: String, operand: ParserExpressionFact
 ) -> ParserExpressionFact {
     if !operand.ok { return operand; }
-    if text == "" || !AstExpressionNodeIsUnaryOperator(kind) {
+    if text == "" || (!AstExpressionNodeIsUnaryOperator(kind) && kind != AstExpressionNodeLambdaUntyped()) {
         return ParserExpressionInvalid();
     }
     var kinds: Array<Int> = operand.arena.node_kinds;

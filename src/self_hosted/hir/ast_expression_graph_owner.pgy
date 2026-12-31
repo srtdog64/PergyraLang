@@ -74,9 +74,10 @@ func AstExpressionNodeLambdaName() -> Int { return 48; }
 func AstExpressionNodeLambdaBinding() -> Int { return 49; }
 func AstExpressionNodeLambdaParameter() -> Int { return 50; }
 func AstExpressionNodeLambdaReturn() -> Int { return 51; }
+func AstExpressionNodeLambdaUntyped() -> Int { return 52; }
 
 func AstExpressionNodeIsLambdaPart(kind: Int) -> Bool {
-    return kind >= AstExpressionNodeLambdaStart() && kind <= AstExpressionNodeLambdaReturn();
+    return kind >= AstExpressionNodeLambdaStart() && kind <= AstExpressionNodeLambdaUntyped();
 }
 
 func AstExpressionLambdaParameterText(prior: String, parameter: String) -> String {
@@ -95,6 +96,27 @@ func AstExpressionLambdaReturnText(header: String, type_name: String) -> String 
     return Concat(header, Concat(" -> ", type_name));
 }
 
+// Only a completed, bare parameter spine needs disambiguation. Never
+// determine whether an arbitrary lambda(x) string denotes a lambda.
+func AstExpressionLambdaUntypedText(ref arena: AstExpressionArena, root: Int) -> String {
+    if !ProgramExpressionGraphStorageRowsAligned(arena) || root < 0 || root >= ArrayLength(arena.node_kinds) {
+        return "";
+    }
+    var i: Int = root;
+    while arena.node_kinds[i] == AstExpressionNodeLambdaParameter() {
+        if i < 2 || arena.left_children[i] != i - 2 || arena.right_children[i] != i - 1 ||
+            arena.node_kinds[i - 1] != AstExpressionNodeLambdaName() { return ""; }
+        i = i - 2;
+    }
+    if arena.node_kinds[i] != AstExpressionNodeLambdaStart() { return ""; }
+    if i == root { return "lambda(=>)"; }
+    let text: String = arena.node_texts[root];
+    let n: Int = StringLength(text);
+    let prefix: Int = StringLength("lambda(");
+    if n <= prefix { return ""; }
+    return Concat("lambda(=> ", SubstringWithLen(text, n, prefix, n - prefix));
+}
+
 // The arena has already checked arity and backward edges. Each appended
 // parameter is the immediately following subtree, not an earlier sibling.
 func AstExpressionLambdaRowReady(ref arena: AstExpressionArena, i: Int) -> Bool {
@@ -104,6 +126,9 @@ func AstExpressionLambdaRowReady(ref arena: AstExpressionArena, i: Int) -> Bool 
     if kind == AstExpressionNodeLambdaName() { return IsIdentifier(text); }
     let left: Int = arena.left_children[i];
     let right: Int = arena.right_children[i];
+    if kind == AstExpressionNodeLambdaUntyped() {
+        return left == i - 1 && text == AstExpressionLambdaUntypedText(arena, left);
+    }
     if right != i - 1 || left >= right { return false; }
     let lhs: Int = arena.node_kinds[left];
     let rhs: Int = arena.node_kinds[right];
@@ -165,7 +190,7 @@ func AstExpressionTypeTestCategory(name: String) -> String {
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
     return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeLambdaReturn();
+        kind <= AstExpressionNodeLambdaUntyped();
 }
 
 // Parser-only kinds must not become semantic or MIR values by recognition.
@@ -337,7 +362,7 @@ func AstExpressionNodeArityOpt(kind: Int) -> Option<Int> {
         kind == AstExpressionNodeSetLiteral() {
         return Some(0);
     }
-    if AstExpressionNodeIsUnaryOperator(kind) ||
+    if AstExpressionNodeIsUnaryOperator(kind) || kind == AstExpressionNodeLambdaUntyped() ||
         kind == AstExpressionNodeCall() ||
         kind == AstExpressionNodeStructLiteral() {
         return Some(1);

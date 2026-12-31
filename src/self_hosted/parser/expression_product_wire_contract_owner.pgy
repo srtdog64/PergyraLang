@@ -82,10 +82,12 @@ func ParserLambdaHeaderContractReady() -> Bool {
         wire.arena.node_kinds[4] != parameter || AstExpressionNodeSemanticKindKnown(parameter) {
         return false;
     }
-    let untyped: String = "(x) => x";
-    let direct: ParserExpressionFact = ParseExprFact(untyped, StringLength(untyped), 0, cursor);
-    if !direct.ok || direct.arena.node_kinds[direct.root] != parameter ||
-        direct.text != "lambda(x)" || ParserSerializedExpressionFact(untyped).ok { return false; }
+    let bare: Int = AstExpressionNodeLambdaUntyped();
+    let direct: ParserExpressionFact = ParserSerializedExpressionFact("lambda(=> x)");
+    if !direct.ok || AstExpressionNodeSemanticKindKnown(bare) { return false; }
+    var unmarked: AstExpressionArena = direct.arena;
+    ArraySet(unmarked.node_texts, direct.root, "lambda(x)");
+    if AstExpressionArenaReady(unmarked) { return false; }
     var stale: AstExpressionArena = wire.arena;
     ArraySet(stale.node_texts, 1, "other");
     return !AstExpressionArenaReady(stale) &&
@@ -94,6 +96,13 @@ func ParserLambdaHeaderContractReady() -> Bool {
             AstExpressionNodeLambdaReturn()) &&
         ParserProductRoundTrip("pick((n: Int) => n)", "pick(lambda(let n: Int))", AstExpressionNodeCallArgument()) &&
         ParserProductRoundTrip("(x: Long, y: Long) => y", "lambda(let x: Long, let y: Long)", parameter) &&
+        !ParserSerializedExpressionFact("(x) => x").ok &&
+        ParserProductRoundTrip("(x) => x", "lambda(=> x)", bare) &&
+        ParserProductRoundTrip("() => 7", "lambda(=>)", bare) &&
+        ParserProductRoundTrip("|x, y| x", "lambda(=> x, y)", bare) &&
+        ParserProductRoundTrip("(x) -> Int => x", "lambda(x) -> Int", AstExpressionNodeLambdaReturn()) &&
+        !ParserSerializedExpressionFact("lambda(=> let x: Int)").ok &&
+        !ParserSerializedExpressionFact("lambda(=> x) -> Int").ok &&
         ParserProductRoundTrip("lambda(x)", "lambda(x)", AstExpressionNodeCallArgument()) &&
         ParserProductRoundTrip("lambda()", "lambda()", AstExpressionNodeCall()) &&
         ParserProductRoundTrip("(p: Int) => {", "", parameter) &&

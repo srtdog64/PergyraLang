@@ -253,6 +253,21 @@ print_tuple_inline(ASTNode *const *items, size_t count)
     inline_emitf(count == 1 ? ",)" : ")");
 }
 
+/* Bare parameters and no result would print exactly like a call named
+ * lambda. Mark only this AST production, never an identifier at a call. */
+static bool
+lambda_needs_header_marker(const ASTNode *node)
+{
+    if (node->data.lambda_expr.return_type != NULL)
+        return false;
+    for (size_t i = 0; i < node->data.lambda_expr.param_count; ++i) {
+        const ASTNode *param = node->data.lambda_expr.params[i];
+        if (param == NULL || param->type != AST_IDENTIFIER)
+            return false;
+    }
+    return true;
+}
+
 static void
 ast_print_compact(ASTNode* node)
 {
@@ -606,6 +621,8 @@ ast_print_compact(ASTNode* node)
 
         case AST_LAMBDA_EXPR:
             inline_emitf("%slambda(", node->data.lambda_expr.is_async ? "async " : "");
+            if (lambda_needs_header_marker(node))
+                inline_emitf("%s", node->data.lambda_expr.param_count ? "=> " : "=>");
             for (size_t i = 0; i < node->data.lambda_expr.param_count; i++) {
                 if (i > 0)
                     inline_emitf(", ");

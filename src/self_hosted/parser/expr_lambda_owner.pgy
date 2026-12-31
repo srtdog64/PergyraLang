@@ -1,6 +1,6 @@
 // Parenthesized source and compact headers share the declaration/type grammar.
-// A bare lambda(x) on the wire is ordinary call syntax. Only a binding marker
-// or an explicit result arrow can select the compact header production.
+// A bare lambda(x) on the wire is ordinary call syntax. A compact header
+// needs a binding, a result arrow, or the explicit => marker for bare names.
 import "expression_graph_owner.pgy";
 import "type_name_owner.pgy";
 
@@ -34,6 +34,20 @@ func ParserLambdaStart() -> ParserExpressionFact {
         AstExpressionArena([AstExpressionNodeLambdaStart()], ["lambda()"], [0], [0]), -1, "");
 }
 
+func ParserLambdaName(name: String) -> ParserExpressionFact {
+    return ParserExpressionFact(true, name, 0,
+        AstExpressionArena([AstExpressionNodeLambdaName()], [name], [0], [0]), -1, "");
+}
+
+func ParserLambdaAppend(header: ParserExpressionFact, parameter: ParserExpressionFact) -> ParserExpressionFact {
+    return ParserExpressionBinary(AstExpressionNodeLambdaParameter(),
+        AstExpressionLambdaParameterText(header.text, parameter.text), header, parameter);
+}
+
+func ParserLambdaBareMarker(content: String, n: Int, i: Int) -> Bool {
+    return ParserByteIsWithin(content, n, i, "=") && ParserByteIsWithin(content, n, i + 1, ">");
+}
+
 func ParserLambdaParameter(
     ref bindings: ParserModuleBindings, content: String, n: Int, start: Int, inout cursor: Array<Int>
 ) -> ParserExpressionFact {
@@ -46,8 +60,7 @@ func ParserLambdaParameter(
     let name: String = ReadIdentWithin(content, n, i, cursor);
     if name == "" { return ParserExpressionInvalidAt(i, "expected_token"); }
     if ParserBindingNameReserved(name) { return ParserExpressionInvalidAt(i, "binding_name_reserved"); }
-    let binding: ParserExpressionFact = ParserExpressionFact(true, name, 0,
-        AstExpressionArena([AstExpressionNodeLambdaName()], [name], [0], [0]), -1, "");
+    let binding: ParserExpressionFact = ParserLambdaName(name);
     i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor[0]);
     let typed: Bool = ParserByteIsWithin(content, n, i, ":");
     if bindings.serialized && marked != typed { return ParserExpressionInvalidAt(i, "expected_token"); }
@@ -64,13 +77,15 @@ func ParserLambdaParametersAt(
 ) -> ParserExpressionFact {
     if !ParserByteIsWithin(content, n, open, "(") { return ParserExpressionInvalid(); }
     var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, open + 1);
+    if bindings.serialized && ParserLambdaBareMarker(content, n, i) {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i + 2);
+    }
     var header: ParserExpressionFact = ParserLambdaStart();
     if !ParserByteIsWithin(content, n, i, ")") {
         while true {
             let parameter: ParserExpressionFact = ParserLambdaParameter(bindings, content, n, i, cursor);
             if !parameter.ok { return parameter; }
-            header = ParserExpressionBinary(AstExpressionNodeLambdaParameter(),
-                AstExpressionLambdaParameterText(header.text, parameter.text), header, parameter);
+            header = ParserLambdaAppend(header, parameter);
             if !header.ok { return header; }
             i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor[0]);
             if !ParserByteIsWithin(content, n, i, ",") { break; }
@@ -87,12 +102,19 @@ func ParserLambdaHeaderResult(
     inout cursor: Array<Int>
 ) -> ParserExpressionFact {
     let result: ParserLambdaReturnType = ParserLambdaReturnTypeAt(bindings, content, n, cursor[0], cursor);
+    return ParserLambdaFinish(parameters, result);
+}
+
+func ParserLambdaFinish(parameters: ParserExpressionFact, result: ParserLambdaReturnType) -> ParserExpressionFact {
+    if !parameters.ok { return parameters; }
     if !result.ok { return ParserExpressionInvalidAt(result.at, "type_name_invalid"); }
     if result.name != "" {
         return ParserExpressionBinary(AstExpressionNodeLambdaReturn(),
             AstExpressionLambdaReturnText(parameters.text, result.name), parameters, ParserExpressionTypeName(result.name));
     }
-    return parameters;
+    let text: String = AstExpressionLambdaUntypedText(parameters.arena, parameters.root);
+    if text == "" { return parameters; }
+    return ParserExpressionUnary(AstExpressionNodeLambdaUntyped(), text, parameters);
 }
 
 func ParserCompactLambdaHeader(
@@ -105,13 +127,8 @@ func ParserCompactLambdaHeader(
     if !header.ok || header.text != SubstringWithLen(content, n, start, cursor[0] - start) {
         return ParserExpressionInvalid();
     }
-    if header.arena.node_kinds[header.root] == AstExpressionNodeLambdaReturn() { return header; }
-    var i: Int = 0;
-    while i < header.root {
-        if header.arena.node_kinds[i] == AstExpressionNodeLambdaBinding() { return header; }
-        i = i + 1;
-    }
-    return ParserExpressionInvalid();
+    // A missing, redundant or misplaced marker cannot round-trip exactly.
+    return header;
 }
 
 // Look only through a prefix of bare names. A source type annotation still
@@ -120,6 +137,7 @@ func ParserCompactLambdaHeader(
 func ParserLambdaHeaderStarts(content: String, n: Int, open: Int, wire: Bool) -> Bool {
     if !ParserByteIsWithin(content, n, open, "(") { return false; }
     var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, open + 1);
+    if wire && ParserLambdaBareMarker(content, n, i) { return true; }
     while i < n && !ParserByteIsWithin(content, n, i, ")") {
         if wire && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordLet) { return true; }
         if !SourceByteIsAlpha(CharCode(content, n, i)) { return false; }
