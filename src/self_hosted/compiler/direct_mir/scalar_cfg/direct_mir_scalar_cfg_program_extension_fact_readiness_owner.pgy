@@ -105,6 +105,7 @@ func DirectMirScalarCfgProgramExtensionFactReadinessCode(ref fact: DirectMirScal
             fact.array_string_abi, fact.expressions) { return 17; }
     if !DirectMirScalarProgramCollectionOwnershipTransitionFactReady(
             fact.collection_ownership) { return 21; }
+    if !DirectMirExternCallableFactReady(fact.extern_members) { return 24; }
     if !DirectMirScalarProgramOwnedArrayStringMoveReadyForAbi(
             fact.owned_array_string_move, fact.array_string_abi) { return 19; }
     return 0;

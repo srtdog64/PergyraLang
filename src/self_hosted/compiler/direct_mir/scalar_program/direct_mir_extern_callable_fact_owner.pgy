@@ -1,0 +1,134 @@
+// The extern "C" members a program declares, one row each.
+//
+// A member has no routine row: its symbol belongs to the linker and its body
+// is outside the program. The declaration is all the compiler knows, so each
+// row keeps the declared name, types and parameter carriages, and a call is
+// admitted against that row alone.
+import "../direct_mir_exact_json_array_cardinality_owner.pgy";
+import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
+import "../../../mir_lower/program_routine_index_owner.pgy";
+import "../../../semantic/ast_type_name_canonical_owner.pgy";
+
+struct DirectMirExternCallableFact {
+    let valid: Bool;
+    let digest: Int;
+    let source_syntax_ids: Array<Int>;
+    let names: Array<String>;
+    let return_types: Array<String>;
+    let parameter_starts: Array<Int>;
+    let parameter_counts: Array<Int>;
+    let parameter_types: Array<String>;
+    let parameter_carriages: Array<String>;
+}
+
+func DirectMirExternCallableFactInvalid() -> DirectMirExternCallableFact {
+    let ints: Array<Int> = [];
+    let strings: Array<String> = [];
+    return DirectMirExternCallableFact(false, 0, ints, strings, strings, ints, ints, strings, strings);
+}
+
+func DirectMirExternCallableFactDigest(ref fact: DirectMirExternCallableFact) -> Int {
+    if !fact.valid { return 0; }
+    var hash: Long = DirectMirCfgHashInt(349L, ArrayLength(fact.names));
+    hash = DirectMirScalarCfgHashInts(hash, fact.source_syntax_ids);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.names);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.return_types);
+    hash = DirectMirScalarCfgHashInts(hash, fact.parameter_starts);
+    hash = DirectMirScalarCfgHashInts(hash, fact.parameter_counts);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.parameter_types);
+    hash = DirectMirScalarCfgHashStrings(hash, fact.parameter_carriages);
+    return DirectMirCfgBoundedDigest(hash);
+}
+
+func DirectMirExternCallableFactReady(ref fact: DirectMirExternCallableFact) -> Bool {
+    return fact.valid && fact.digest != 0 && fact.digest == DirectMirExternCallableFactDigest(fact);
+}
+
+// Appends the parameters of one member; false when a row lacks its name, type
+// or carriage.
+func DirectMirExternCallableParametersAppend(ref member: JsonObjectFactTable,
+    inout types: Array<String>, inout carriages: Array<String>) -> Int {
+    let params: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(member, "params");
+    let count: Int = JsonArrayObjectFactCount(params);
+    if !DirectMirExactObjectArrayCount(params, count) { return -1; }
+    var row: Int = 0;
+    while row < count {
+        let param: JsonObjectFactTable = JsonArrayObjectFactAt(params, row);
+        let type_name: Option<String> = MirObjectUniqueStringFactAtBounds(
+            param.json, param.json_extent, param.start, param.end, "type");
+        let carriage: Option<String> = MirObjectUniqueStringFactAtBounds(
+            param.json, param.json_extent, param.start, param.end, "carriage");
+        if !IsSome(type_name) || UnwrapOption(type_name) == "" ||
+            !IsSome(carriage) || UnwrapOption(carriage) == "" { return -1; }
+        ArrayPush(types, SemanticCanonicalTypeName(UnwrapOption(type_name)));
+        ArrayPush(carriages, UnwrapOption(carriage));
+        row = row + 1;
+    }
+    return count;
+}
+
+func DirectMirExternCallableFactFromRoutines(ref routines: MirProgramRoutineIndex) -> DirectMirExternCallableFact {
+    var syntax_ids: Array<Int> = [];
+    var names: Array<String> = [];
+    var return_types: Array<String> = [];
+    var starts: Array<Int> = [];
+    var counts: Array<Int> = [];
+    var types: Array<String> = [];
+    var carriages: Array<String> = [];
+    var declaration: Int = 0;
+    while declaration < MirProgramDeclarationIndexCount(routines.declarations) {
+        if routines.declarations.kinds[declaration] != "extern" { declaration = declaration + 1; continue; }
+        let block: JsonObjectFactTable = JsonObjectFactTableFromBounds(
+            routines.source_json, routines.source_json_extent,
+            routines.declarations.starts[declaration], routines.declarations.ends[declaration]);
+        let members: JsonArrayObjectFactTable = JsonObjectFactArrayObjectTable(block, "methods");
+        let member_count: Int = JsonArrayObjectFactCount(members);
+        if !DirectMirExactObjectArrayCount(members, member_count) { return DirectMirExternCallableFactInvalid(); }
+        var member_row: Int = 0;
+        while member_row < member_count {
+            let member: JsonObjectFactTable = JsonArrayObjectFactAt(members, member_row);
+            let name: Option<String> = MirObjectUniqueStringFactAtBounds(
+                member.json, member.json_extent, member.start, member.end, "name");
+            let result: Option<String> = MirObjectUniqueStringFactAtBounds(
+                member.json, member.json_extent, member.start, member.end, "return");
+            let source: Option<Int> = MirObjectUniqueIntFactAtBounds(
+                member.json, member.json_extent, member.start, member.end, "source_syntax_id");
+            if !IsSome(name) || UnwrapOption(name) == "" || !IsSome(result) || UnwrapOption(result) == "" ||
+                !IsSome(source) || UnwrapOption(source) <= 0 { return DirectMirExternCallableFactInvalid(); }
+            let start: Int = ArrayLength(types);
+            let count: Int = DirectMirExternCallableParametersAppend(member, types, carriages);
+            if count < 0 { return DirectMirExternCallableFactInvalid(); }
+            ArrayPush(syntax_ids, UnwrapOption(source));
+            ArrayPush(names, UnwrapOption(name));
+            ArrayPush(return_types, SemanticCanonicalTypeName(UnwrapOption(result)));
+            ArrayPush(starts, start);
+            ArrayPush(counts, count);
+            member_row = member_row + 1;
+        }
+        declaration = declaration + 1;
+    }
+    let source: DirectMirExternCallableFact = DirectMirExternCallableFact(
+        true, 0, syntax_ids, names, return_types, starts, counts, types, carriages);
+    return DirectMirExternCallableFact(true, DirectMirExternCallableFactDigest(source),
+        syntax_ids, names, return_types, starts, counts, types, carriages);
+}
+
+// The member a call's target syntax id selects, or -1.
+func DirectMirExternCallableRow(ref fact: DirectMirExternCallableFact, syntax_id: Int) -> Int {
+    if !fact.valid || syntax_id <= 0 { return -1; }
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(fact.source_syntax_ids) {
+        if fact.source_syntax_ids[row] == syntax_id {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}
+
+func DirectMirExternCallableParameterType(ref fact: DirectMirExternCallableFact, row: Int, ordinal: Int) -> String {
+    if row < 0 || row >= ArrayLength(fact.names) || ordinal < 0 || ordinal >= fact.parameter_counts[row] { return ""; }
+    return fact.parameter_types[fact.parameter_starts[row] + ordinal];
+}

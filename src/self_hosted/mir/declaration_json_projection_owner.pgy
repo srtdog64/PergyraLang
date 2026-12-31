@@ -106,14 +106,18 @@ func SelfMirJsonDeclarationMethodParams(
     var param_i: Int = 0;
     while param_i < rows.method_param_counts[method_row] {
         let param_row: Int = rows.method_param_starts[method_row] + param_i;
-        ArrayPush(params, JsonEmitObject([
+        var fields: Array<String> = [
             JsonEmitFieldString("name", rows.method_param_names[param_row]),
             JsonEmitFieldRaw(
                 "type", SelfMirJsonOptionalString(
                     SelfMirOptionalString(rows.method_param_type_names[param_row])
                 )
             )
-        ]));
+        ];
+        if rows.method_param_carriages[param_row] != "" {
+            ArrayPush(fields, JsonEmitFieldString("carriage", rows.method_param_carriages[param_row]));
+        }
+        ArrayPush(params, JsonEmitObject(fields));
         param_i = param_i + 1;
     }
     return JsonEmitArray(params);

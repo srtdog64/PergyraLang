@@ -1,3 +1,4 @@
+import "../scalar_cfg/direct_mir_scalar_cfg_program_extern_declaration_owner.pgy";
 import "direct_mir_scalar_program_expression_consumer_owner.pgy";
 import "direct_mir_scalar_program_owned_frame_parameter_owner.pgy";
 import "../../owned_expression_temporary_owner.pgy";
@@ -115,9 +116,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
         var argument_types: Array<String> = [];
         var argument_kinds: Array<Int> = [];
         var argument_carriages: Array<String> = [];
-        var argument_rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(
-                expressions.nary_operands, node);
-        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() || DirectMirScalarProgramReadingCallKind(kind) {
+        var argument_rows: Array<Int> = DirectMirScalarProgramNaryOperandRows(expressions.nary_operands, node);
+        if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprExternCall() || kind == DirectMirScalarProgramExprCallableParameterCall() || DirectMirScalarProgramReadingCallKind(kind) {
             argument_rows = DirectMirScalarProgramDirectCallArgumentRows(expressions, node);
         } else if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
                 kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
@@ -183,6 +183,8 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
                 expressions.node_member_ordinals[node], expressions, argument_rows, users, start);
             if !cell.valid { return DirectMirScalarProgramLlvmExpression(false, "", "", ""); }
             value = cell.value; node_instructions = cell.instructions;
+        } else if kind == DirectMirScalarProgramExprExternCall() {
+            value = result; node_instructions = node_instructions + DirectMirScalarCfgProgramLlvmExternCall(plan, node, result, arguments);
         } else if DirectMirScalarProgramArrayTransformKind(kind) {
             let emitted: Option<String> = DirectMirScalarProgramLlvmArrayTransformExpression(
                 kind, expressions.node_types[node], DirectMirScalarProgramLlvmType(expressions.node_types[node]),
@@ -270,9 +272,7 @@ func DirectMirScalarProgramLlvmExpressionAt(ref plan: DirectMirScalarCfgGraphPla
             }
         } else if kind == DirectMirScalarProgramExprDeclaredCallable() {
             value = Concat("@pgy.scalar.routine.", ToString(expressions.node_callable_rows[node]));
-        } else if kind == DirectMirScalarProgramExprIntLiteral() || kind ==
-                DirectMirScalarProgramExprLongLiteral() ||
-                kind == DirectMirScalarProgramExprBoolLiteral() {
+        } else if kind == DirectMirScalarProgramExprIntLiteral() || kind == DirectMirScalarProgramExprLongLiteral() || kind == DirectMirScalarProgramExprBoolLiteral() {
             value = expressions.node_literals[node];
         } else if DirectMirScalarProgramFloatingNodeKind(kind) {
             node_instructions = DirectMirScalarProgramLlvmFloatingInstructions(expressions, node, result, left, right, arguments); value = result;

@@ -1,4 +1,5 @@
 // Whole-program LLVM materialization around the per-routine emitter.
+import "direct_mir_scalar_cfg_program_extern_declaration_owner.pgy";
 import "direct_mir_scalar_cfg_program_llvm_emission_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_tagged_wrapper_reach_owner.pgy";
 import "direct_mir_scalar_cfg_program_task_block_owner.pgy";
@@ -98,8 +99,8 @@ func DirectMirScalarCfgEmitProgramLlvm(
     TextBuilderAppend(output, "\\00\", align 1\n");
     TextBuilderAppend(output, DirectMirScalarProgramLlvmStaticTexts(plan.program.expressions));
     TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmLogStringPreamble(plan, formatted_print.symbol));
-    TextBuilderAppend(output,
-        DirectMirScalarCfgLlvmForeignDeclarations(plan, return_clone_required));
+    TextBuilderAppend(output, DirectMirScalarCfgLlvmForeignDeclarations(plan, return_clone_required));
+    TextBuilderAppend(output, DirectMirScalarCfgProgramLlvmExternDeclarations(plan));
     TextBuilderAppend(output, DirectMirScalarProgramLlvmCollectionCleanupDeclarations(lifetime.release));
     TextBuilderAppend(output, DirectMirOwnedOperandRetirementLlvmDefinitions(plan, lifetime,
         DirectMirScalarProgramArrayStringAbiProjectionFromFact(plan.program.array_string_abi, target)));

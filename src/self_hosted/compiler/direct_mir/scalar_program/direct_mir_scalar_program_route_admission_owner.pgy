@@ -165,9 +165,9 @@ func DirectMirScalarProgramRouteAdmissionWithNormalizationScope(
     }
     let array_int_value_result:
         DirectMirScalarProgramArrayIntValueResultFact =
-            DirectMirScalarProgramArrayIntAbiForHolders(
+            DirectMirScalarProgramArrayIntAbiDemanded(
                 DirectMirScalarProgramArrayIntValueResultScanFact(array_pass.int_scan),
-                logical_record, referenced_enum);
+                DirectMirScalarProgramHolderNamesType(logical_record, referenced_enum, CompilerAbiLayoutArrayIntTypeName()));
     if !DirectMirScalarProgramArrayIntValueResultFactReady(
             array_int_value_result) {
         return DirectMirScalarProgramRouteAdmissionRejected(
@@ -175,16 +175,16 @@ func DirectMirScalarProgramRouteAdmissionWithNormalizationScope(
             -1, "", -1, "", "");
     }
     let array_bool_abi: DirectMirScalarProgramArrayBoolAbiFact =
-        DirectMirScalarProgramArrayBoolAbiForHolders(
-            DirectMirScalarProgramArrayBoolAbiScanFact(array_pass.bool_scan), logical_record, referenced_enum);
+        DirectMirScalarProgramArrayBoolAbiDemanded(
+            DirectMirScalarProgramArrayBoolAbiScanFact(array_pass.bool_scan), DirectMirScalarProgramHolderNamesType(logical_record, referenced_enum, CompilerAbiLayoutArrayBoolTypeName()));
     if !DirectMirScalarProgramArrayBoolAbiFactReady(array_bool_abi) {
         return DirectMirScalarProgramRouteAdmissionRejected(
             "scalar-program-route", "array-bool-abi",
             -1, "", -1, "", "");
     }
     let array_string_abi: DirectMirScalarProgramArrayStringAbiFact =
-        DirectMirScalarProgramArrayStringAbiForHolders(
-            DirectMirScalarProgramArrayStringAbiScanFact(array_pass.string_scan), logical_record, referenced_enum);
+        DirectMirScalarProgramArrayStringAbiDemanded(
+            DirectMirScalarProgramArrayStringAbiScanFact(array_pass.string_scan), DirectMirScalarProgramHolderNamesType(logical_record, referenced_enum, CompilerAbiLayoutArrayStringTypeName()));
     if !DirectMirScalarProgramArrayStringAbiFactReady(array_string_abi) &&
         !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(
             array_string_abi) {

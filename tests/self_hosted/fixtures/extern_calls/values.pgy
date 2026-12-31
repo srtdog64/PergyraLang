@@ -1,0 +1,37 @@
+// Each value an extern "C" member takes or answers keeps its C width: Int is
+// int32_t on both sides, Bool a _Bool, and a callback is called by the host.
+extern "C" {
+    func host_negate(value: Int) -> Int;
+    func host_wide(a: Int, b: Long, c: Float, d: Double) -> Double;
+    func host_flip(flag: Bool) -> Bool;
+    func host_length(text: String) -> Int;
+    func host_name(id: Int) -> String;
+    func host_apply(body: func(Int) -> Int, value: Int) -> Int;
+    func host_test(body: func(Int, Bool) -> Bool, value: Int) -> Bool;
+    func host_each(body: func(Int, String) -> Void, count: Int) -> Void;
+    func host_step() -> Void;
+    func host_steps() -> Long;
+    func host_never_called() -> Int;
+}
+
+func Twice(value: Int) -> Int { return value * 2; }
+func Below(value: Int, flag: Bool) -> Bool { return value < 0 && flag; }
+func Show(index: Int, name: String) -> Void { Print("${index}:${name}\n"); }
+
+func Main() -> Void {
+    Print(ToString(host_negate(7)) + "\n");
+    Print(ToString(host_negate(-9)) + "\n");
+    let below: Bool = host_negate(1) < 0;
+    Print("${below}\n");
+    Print(ToString(host_wide(-1, 4294967296L, 0.5, 0.25)) + "\n");
+    Print("${host_flip(true)} ${host_flip(false)}\n");
+    Print(ToString(host_length("four")) + "\n");
+    Print(host_name(-3) + "\n");
+    Print(ToString(host_apply(Twice, -21)) + "\n");
+    Print("${host_test(Below, -5)} ${host_test(Below, 5)}\n");
+    host_each(Show, 2);
+    var i: Int = 0;
+    while i < 3 { host_step(); i = i + 1; }
+    host_negate(4);
+    Print(ToString(host_steps()) + "\n");
+}

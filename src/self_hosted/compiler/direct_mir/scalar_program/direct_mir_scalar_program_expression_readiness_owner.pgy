@@ -1,4 +1,5 @@
 // Exact schema and type invariants for normalized scalar-program expressions.
+import "direct_mir_scalar_program_extern_call_owner.pgy";
 import "direct_mir_scalar_program_expression_fact_owner.pgy";
 import "direct_mir_scalar_program_hashmap_owner.pgy";
 import "direct_mir_scalar_program_element_collection_literal_owner.pgy";
@@ -58,6 +59,7 @@ func DirectMirScalarProgramExpressionNodeReady(
     let floating_cast_ready: Option<Bool> = DirectMirScalarProgramFloatingCastNodeReady(facts, node); if IsSome(floating_cast_ready) { return UnwrapOption(floating_cast_ready); }
     let floating_math_ready: Option<Bool> = DirectMirScalarProgramFloatingMathNodeReady(facts, node); if IsSome(floating_math_ready) { return UnwrapOption(floating_math_ready); }
     if runtime_call_abi_id != -1 { return false; }
+    if kind == DirectMirScalarProgramExprExternCall() { return DirectMirScalarProgramExternCallNodeReady(facts, node); }
     if kind == DirectMirScalarProgramExprLogicalRecordConstructor() ||
         kind == DirectMirScalarProgramExprIdentityCellConstructor() ||
         kind == DirectMirScalarProgramExprIdentityCellMember() ||

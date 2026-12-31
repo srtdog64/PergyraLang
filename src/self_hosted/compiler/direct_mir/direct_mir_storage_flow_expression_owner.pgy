@@ -347,16 +347,16 @@ func DirectMirStorageFlowOtherValue(ref plan: DirectMirScalarCfgGraphPlan, ref p
         }
         return 0;
     }
-    if kind == DirectMirScalarProgramExprArrayDropStorage() || kind == DirectMirScalarProgramExprArrayStringDropOwned() ||
-        kind == DirectMirScalarProgramExprCallableParameterCall() {
+    let unknown_body: Bool = DirectMirScalarProgramUnknownBodyCallKind(kind);
+    if kind == DirectMirScalarProgramExprArrayDropStorage() || kind == DirectMirScalarProgramExprArrayStringDropOwned() || unknown_body {
         while ordinal < operands.count {
             let operand: Int = DirectMirScalarProgramArgumentViewAt(plan.program.expressions, operands, ordinal);
             if kind == DirectMirScalarProgramExprArrayStringDropOwned() {
                 DirectMirStorageFlowRetire(values, run, summaries, run.node_values[operand],
                     DirectMirStoragePathStep(values, 0, DirectMirStorageShareElement()));
             }
-            DirectMirStorageFlowSurrender(values, run, summaries, run.node_values[operand], kind == DirectMirScalarProgramExprCallableParameterCall());
-            if kind != DirectMirScalarProgramExprCallableParameterCall() {
+            DirectMirStorageFlowSurrender(values, run, summaries, run.node_values[operand], unknown_body);
+            if !unknown_body {
                 // A release leaves the place it names with an empty header.
                 let path: Int = DirectMirStorageFlowPlace(plan, program, values, run, operand);
                 let emptied: Int = DirectMirStorageValueSingle(values, DirectMirStorageTokenEmpty());

@@ -1,0 +1,46 @@
+// Arrays and records cross to a C host by value, with the storage they hold.
+struct Pair { lo: Int; hi: Int; }
+struct Card { name: String; tags: Array<String>; }
+extern "C" {
+    func host_total(values: Array<Int>) -> Int;
+    func host_hold(values: Array<Int>) -> Void;
+    func host_held(at: Int) -> Int;
+    func host_names(values: Array<String>) -> Void;
+    func host_first() -> String;
+    func host_card(card: Card) -> Void;
+    func host_tag() -> String;
+    func host_swap(pair: Pair) -> Pair;
+}
+
+func Keep(count: Int) -> Void {
+    var made: Array<Int> = [];
+    var i: Int = 0;
+    while i < count { ArrayPush(made, i * 10); i = i + 1; }
+    host_hold(made);
+}
+
+func Names(prefix: String) -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, prefix + "one");
+    ArrayPush(names, prefix + "two");
+    host_names(names);
+}
+
+func Cards(prefix: String) -> Void {
+    var tags: Array<String> = [];
+    ArrayPush(tags, prefix + "tag");
+    let card: Card = Card(prefix + "card", tags);
+    host_card(card);
+}
+
+func Main() -> Void {
+    Print(ToString(host_total([4, 5, 6])) + "\n");
+    Keep(4);
+    Print(ToString(host_held(3)) + "\n");
+    Names("n-");
+    Print(host_first() + "\n");
+    Cards("c-");
+    Print(host_tag() + "\n");
+    let pair: Pair = host_swap(Pair(1, 2));
+    Print("${pair.lo}${pair.hi}\n");
+}

@@ -1,0 +1,206 @@
+// The declarations a program's module needs for the extern "C" members it
+// calls. A member nothing calls is not declared.
+import "direct_mir_scalar_cfg_graph_fact_owner.pgy";
+import "direct_mir_scalar_cfg_program_c_type_owner.pgy";
+import "../scalar_program/direct_mir_extern_callable_fact_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_expression_kind_query_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_llvm_type_owner.pgy";
+import "../scalar_program/direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "../../../semantic/ast_callable_type_shape_owner.pgy";
+
+func DirectMirScalarCfgProgramExternMembersCalled(ref plan: DirectMirScalarCfgGraphPlan) -> Array<Bool> {
+    var called: Array<Bool> = [];
+    var row: Int = 0;
+    while row < ArrayLength(plan.program.extern_members.names) { ArrayPush(called, false); row = row + 1; }
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprExternCall() {
+            ArraySet(called, plan.program.expressions.node_member_ordinals[node], true);
+        }
+        node = node + 1;
+    }
+    return called;
+}
+
+func DirectMirScalarCfgProgramCExternDeclarations(ref plan: DirectMirScalarCfgGraphPlan, int_c_type: String,
+    array_string_projection: Option<DirectMirArrayStringAbiProjection>) -> String {
+    let called: Array<Bool> = DirectMirScalarCfgProgramExternMembersCalled(plan);
+    var output: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(called) {
+        if !called[row] { row = row + 1; continue; }
+        let member: String = plan.program.extern_members.names[row];
+        let result: String = DirectMirScalarCfgProgramCTypeWithReferencedEnum(
+            plan.program.extern_members.return_types[row], int_c_type, plan.program.logical_record,
+            plan.program.payload_free_enum, plan.program.referenced_enum, plan.program.array_string_abi,
+            array_string_projection);
+        if result == "" { Die("extern member result has no C type: " + member); }
+        var formals: String = "";
+        var ordinal: Int = 0;
+        while ordinal < plan.program.extern_members.parameter_counts[row] {
+            let type_name: String = DirectMirExternCallableParameterType(plan.program.extern_members, row, ordinal);
+            if ordinal > 0 { formals = formals + ", "; }
+            var formal: String = DirectMirScalarCfgProgramCCallableDeclaration(type_name, "",
+                int_c_type, plan.program.logical_record, plan.program.payload_free_enum);
+            if formal == "" {
+                formal = DirectMirScalarCfgProgramCTypeWithReferencedEnum(type_name, int_c_type,
+                    plan.program.logical_record, plan.program.payload_free_enum, plan.program.referenced_enum,
+                    plan.program.array_string_abi, array_string_projection);
+            }
+            if formal == "" { Die("extern member parameter has no C type: " + member); }
+            formals = formals + formal;
+            ordinal = ordinal + 1;
+        }
+        if formals == "" { formals = "void"; }
+        output = output + "extern ${result} ${member}(${formals});\n";
+        row = row + 1;
+    }
+    return output;
+}
+
+// The LLVM type of a value the C calling convention passes in one register,
+// or "". The program's own Int is an i64 here and C's int32_t is not, so the
+// call converts at the boundary. A struct is split or copied to memory by
+// rules each target sets; it has no spelling here and its call is refused.
+func DirectMirScalarCfgProgramLlvmExternScalar(type_name: String) -> String {
+    if type_name == "Void" { return "void"; }
+    if type_name == CompilerAbiLayoutBoolTypeName() { return "i1"; }
+    if type_name == CompilerAbiLayoutIntTypeName() { return "i32"; }
+    if CompilerAbiLayoutSignedI64TypeName(type_name) || type_name == CompilerAbiLayoutFloatTypeName() ||
+        type_name == CompilerAbiLayoutDoubleTypeName() || type_name == CompilerAbiLayoutStringTypeName() ||
+        DirectMirScalarProgramFirstOrderCallableTypeSupported(type_name) {
+        return DirectMirScalarProgramLlvmType(type_name);
+    }
+    return "";
+}
+
+// C sets the upper bits of a `_Bool` to zero and may read them.
+func DirectMirScalarCfgProgramLlvmExternParameter(type_name: String) -> String {
+    let spelled: String = DirectMirScalarCfgProgramLlvmExternScalar(type_name);
+    if spelled == "i1" { return "i1 zeroext"; }
+    return spelled;
+}
+
+func DirectMirScalarCfgProgramLlvmExternResult(type_name: String) -> String {
+    let spelled: String = DirectMirScalarCfgProgramLlvmExternScalar(type_name);
+    if spelled == "i1" { return "zeroext i1"; }
+    return spelled;
+}
+
+// Whether a routine of this callable type reads or answers a value C hands
+// over in another width, so C must call it through an adapter.
+func DirectMirScalarCfgProgramLlvmExternCallbackAdapted(type_name: String) -> Bool {
+    let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(type_name);
+    if !shape.ok { return false; }
+    if shape.return_type == CompilerAbiLayoutIntTypeName() || shape.return_type == CompilerAbiLayoutBoolTypeName() { return true; }
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(shape.parameter_types) {
+        if shape.parameter_types[ordinal] == CompilerAbiLayoutIntTypeName() ||
+            shape.parameter_types[ordinal] == CompilerAbiLayoutBoolTypeName() { return true; }
+        ordinal = ordinal + 1;
+    }
+    return false;
+}
+
+func DirectMirScalarCfgProgramLlvmExternCallbackAdapter(routine: Int, type_name: String) -> String {
+    let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(type_name);
+    var formals: String = "";
+    var body: String = "entry:\n";
+    var passed: String = "";
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(shape.parameter_types) {
+        let parameter: String = shape.parameter_types[ordinal];
+        if ordinal > 0 { formals = formals + ", "; passed = passed + ", "; }
+        formals = formals + DirectMirScalarCfgProgramLlvmExternParameter(parameter) + " %a${ordinal}";
+        var value: String = "%a${ordinal}";
+        if parameter == CompilerAbiLayoutIntTypeName() {
+            value = "%v${ordinal}";
+            body = body + "  %v${ordinal} = sext i32 %a${ordinal} to i64\n";
+        }
+        passed = passed + DirectMirScalarProgramLlvmType(parameter) + " " + value;
+        ordinal = ordinal + 1;
+    }
+    let returned: String = DirectMirScalarProgramLlvmType(shape.return_type);
+    let call: String = "call ${returned} @pgy.scalar.routine.${routine}(${passed})\n";
+    if returned == "void" { body = body + "  " + call + "  ret void\n"; }
+    else if shape.return_type == CompilerAbiLayoutIntTypeName() {
+        body = body + "  %r = " + call + "  %t = trunc i64 %r to i32\n  ret i32 %t\n";
+    } else { body = body + "  %r = " + call + "  ret ${returned} %r\n"; }
+    return "define internal " + DirectMirScalarCfgProgramLlvmExternResult(shape.return_type) +
+        " @pgy.extern.callback.${routine}(${formals}) {\n${body}}\n";
+}
+
+func DirectMirScalarCfgProgramLlvmExternDeclarations(ref plan: DirectMirScalarCfgGraphPlan) -> String {
+    let called: Array<Bool> = DirectMirScalarCfgProgramExternMembersCalled(plan);
+    var output: String = "";
+    var row: Int = 0;
+    while row < ArrayLength(called) {
+        if !called[row] { row = row + 1; continue; }
+        let member: String = plan.program.extern_members.names[row];
+        let result: String = DirectMirScalarCfgProgramLlvmExternResult(plan.program.extern_members.return_types[row]);
+        if result == "" { Die("extern member result has no LLVM C ABI rule: " + member); }
+        var formals: String = "";
+        var ordinal: Int = 0;
+        while ordinal < plan.program.extern_members.parameter_counts[row] {
+            let formal: String = DirectMirScalarCfgProgramLlvmExternParameter(
+                DirectMirExternCallableParameterType(plan.program.extern_members, row, ordinal));
+            if formal == "" { Die("extern member parameter has no LLVM C ABI rule: " + member); }
+            if ordinal > 0 { formals = formals + ", "; }
+            formals = formals + formal;
+            ordinal = ordinal + 1;
+        }
+        output = output + "declare ${result} @${member}(${formals})\n";
+        row = row + 1;
+    }
+    var adapted: Array<Int> = [];
+    var node: Int = 0;
+    while node < ArrayLength(plan.program.expressions.node_kinds) {
+        if plan.program.expressions.node_kinds[node] == DirectMirScalarProgramExprExternCall() {
+            let passed: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(plan.program.expressions, node);
+            for argument in passed {
+                if plan.program.expressions.node_kinds[argument] != DirectMirScalarProgramExprDeclaredCallable() ||
+                    !DirectMirScalarCfgProgramLlvmExternCallbackAdapted(plan.program.expressions.node_types[argument]) { continue; }
+                let routine: Int = plan.program.expressions.node_callable_rows[argument];
+                if DirectMirScalarProgramKindRowsContain(adapted, routine) { continue; }
+                ArrayPush(adapted, routine);
+                output = output + DirectMirScalarCfgProgramLlvmExternCallbackAdapter(routine, plan.program.expressions.node_types[argument]);
+            }
+        }
+        node = node + 1;
+    }
+    return output;
+}
+
+// The call at `node`; its value is `result` unless the member is Void.
+func DirectMirScalarCfgProgramLlvmExternCall(ref plan: DirectMirScalarCfgGraphPlan, node: Int, result: String,
+    ref arguments: Array<String>) -> String {
+    let row: Int = plan.program.expressions.node_member_ordinals[node];
+    let member: String = plan.program.extern_members.names[row];
+    let rows: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(plan.program.expressions, node);
+    var before: String = "";
+    var passed: String = "";
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(arguments) {
+        let type_name: String = DirectMirExternCallableParameterType(plan.program.extern_members, row, ordinal);
+        var value: String = arguments[ordinal];
+        if type_name == CompilerAbiLayoutIntTypeName() {
+            before = before + "  ${result}.extern.${ordinal} = trunc i64 ${value} to i32\n";
+            value = "${result}.extern.${ordinal}";
+        } else if DirectMirScalarCfgProgramLlvmExternCallbackAdapted(type_name) {
+            if plan.program.expressions.node_kinds[rows[ordinal]] != DirectMirScalarProgramExprDeclaredCallable() {
+                Die("extern member takes a function value whose width adapter is not known: " + member);
+            }
+            value = "@pgy.extern.callback." + ToString(plan.program.expressions.node_callable_rows[rows[ordinal]]);
+        }
+        if ordinal > 0 { passed = passed + ", "; }
+        passed = passed + DirectMirScalarCfgProgramLlvmExternParameter(type_name) + " " + value;
+        ordinal = ordinal + 1;
+    }
+    let return_type: String = plan.program.extern_members.return_types[row];
+    let call: String = "call " + DirectMirScalarCfgProgramLlvmExternResult(return_type) + " @${member}(${passed})\n";
+    if return_type == "Void" { return before + "  " + call; }
+    if return_type == CompilerAbiLayoutIntTypeName() {
+        return before + "  ${result}.extern.result = " + call + "  ${result} = sext i32 ${result}.extern.result to i64\n";
+    }
+    return before + "  ${result} = " + call;
+}

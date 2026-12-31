@@ -40,6 +40,25 @@
 #include "../../compiler/mir/mir_decl_headers.h"
 #include "../../parser/ast_api.h"
 
+/* C splits a struct over registers or copies it to memory by rules each
+ * target sets; a first-class LLVM aggregate follows none of them, so a host
+ * would read other registers than the call filled. */
+static bool
+llvm_extern_call_passes_aggregate(LLVMValueRef fn)
+{
+    if (fn == NULL)
+        return false;
+    if (LLVMGetTypeKind(LLVMGetReturnType(LLVMGlobalGetValueType(fn)))
+            == LLVMStructTypeKind)
+        return true;
+    for (unsigned i = 0; i < LLVMCountParams(fn); i++) {
+        if (LLVMGetTypeKind(LLVMTypeOf(LLVMGetParam(fn, i)))
+                == LLVMStructTypeKind)
+            return true;
+    }
+    return false;
+}
+
 LLVMValueRef
 llvm_emit_call(ASTNode *node, LLVMGenCtx *ctx)
 {
@@ -421,6 +440,16 @@ emit_declared_callable:;
                 callee_name != NULL ? callee_name : "(anonymous-function)");
             goto cleanup;
         }
+    }
+    if (decl_is_extern_func
+        && llvm_extern_call_passes_aggregate(func != NULL ? func->fn : NULL)) {
+        llvm_set_error_at_with_hints(ctx, node,
+            PGY_CODE_LLVM_TYPE_UNSUPPORTED,
+            PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
+            PGY_FIX_ALIGN_ARG_TYPE,
+            "extern member '%s' takes or returns a record or a collection by value; the LLVM backend does not follow the C calling convention for it, so pass its fields or compile with --backend=c",
+            callee_name != NULL ? callee_name : "(anonymous)");
+        goto cleanup;
     }
     if (func == NULL && intent_decl != NULL) {
         LLVMTypeRef *param_types = NULL;

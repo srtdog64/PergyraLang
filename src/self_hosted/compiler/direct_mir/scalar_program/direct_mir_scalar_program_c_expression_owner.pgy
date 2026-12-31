@@ -99,6 +99,8 @@ func DirectMirScalarProgramCExpressionValues(
             value = UnwrapOption(cell);
         } else if kind == DirectMirScalarProgramExprLocal() {
             value = DirectMirScalarProgramCResourceSlotLocalValue(plan.program.resource_slot, expressions.node_types[node], DirectMirScalarProgramCLocalName(expressions.node_local_rows[node]));
+        } else if kind == DirectMirScalarProgramExprExternCall() {
+            value = plan.program.extern_members.names[expressions.node_member_ordinals[node]] + "(" + StringJoin(arguments, ", ") + ")";
         } else if kind == DirectMirScalarProgramExprDeclaredCallable() {
             value = Concat("pgy_scalar_routine_", ToString(expressions.node_callable_rows[node]));
         } else if kind == DirectMirScalarProgramExprParameter() {

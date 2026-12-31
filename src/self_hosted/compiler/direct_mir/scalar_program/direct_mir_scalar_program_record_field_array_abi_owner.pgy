@@ -1,13 +1,15 @@
-// Array ABI facts demanded by the Arrays records, cells and enums hold.
+// Array ABI facts demanded by the Arrays records, cells and enums hold, and by
+// the Arrays only an expression makes.
 //
 // A field or an enum payload of type Array<Int>, Array<Bool> or
 // Array<String> needs that Array's ABI to lay its holder out. The program-wide
 // facts are captured from the MIR rows of routine parameters, results and
-// definitions, and a program that names such an Array only in a holder carries
-// no such row. Its fact is then built from the element's canonical row (the
-// storage layout contract and the element's runtime vocabulary), the row every
-// captured MIR row must equal. A fact captured from rows, a refused one, and
-// a program without such a holder keep the producer's fact.
+// definitions, and a program that names such an Array only in a holder, or only
+// in an operand such as `ArrayLength([1, 2])`, carries no such row. Its fact is
+// then built from the element's canonical row (the storage layout contract and
+// the element's runtime vocabulary), the row every captured MIR row must
+// equal. A fact captured from rows, a refused one, and a program that names
+// the Array nowhere keep the producer's fact.
 import "direct_mir_scalar_program_logical_record_fact_owner.pgy";
 import "direct_mir_scalar_program_referenced_enum_fact_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_schema_owner.pgy";
@@ -33,14 +35,12 @@ func DirectMirScalarProgramHolderFieldType(ref types: Array<String>, name: Strin
     return false;
 }
 
-func DirectMirScalarProgramArrayIntAbiForHolders(
-    fact: DirectMirScalarProgramArrayIntValueResultFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact,
-    ref enums: DirectMirScalarProgramReferencedEnumFact
+func DirectMirScalarProgramArrayIntAbiDemanded(
+    fact: DirectMirScalarProgramArrayIntValueResultFact, demanded: Bool
 ) -> DirectMirScalarProgramArrayIntValueResultFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayIntCanonicalAbi();
     if !DirectMirScalarProgramArrayIntValueResultFactReady(fact) || fact.present || !row.valid ||
-        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayIntTypeName()) {
+        !demanded {
         return fact;
     }
     let rows: Array<Int> = [];
@@ -54,14 +54,12 @@ func DirectMirScalarProgramArrayIntAbiForHolders(
         source.capacity_offset, source.allocator_offset, rows, rows, rows);
 }
 
-func DirectMirScalarProgramArrayBoolAbiForHolders(
-    fact: DirectMirScalarProgramArrayBoolAbiFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact,
-    ref enums: DirectMirScalarProgramReferencedEnumFact
+func DirectMirScalarProgramArrayBoolAbiDemanded(
+    fact: DirectMirScalarProgramArrayBoolAbiFact, demanded: Bool
 ) -> DirectMirScalarProgramArrayBoolAbiFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayBoolCanonicalAbi();
     if !DirectMirScalarProgramArrayBoolAbiFactReady(fact) || fact.present || !row.valid ||
-        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayBoolTypeName()) {
+        !demanded {
         return fact;
     }
     let rows: Array<Int> = [];
@@ -75,14 +73,12 @@ func DirectMirScalarProgramArrayBoolAbiForHolders(
         source.capacity_offset, source.allocator_offset, rows, rows, rows);
 }
 
-func DirectMirScalarProgramArrayStringAbiForHolders(
-    fact: DirectMirScalarProgramArrayStringAbiFact,
-    ref record: DirectMirScalarProgramLogicalRecordFact,
-    ref enums: DirectMirScalarProgramReferencedEnumFact
+func DirectMirScalarProgramArrayStringAbiDemanded(
+    fact: DirectMirScalarProgramArrayStringAbiFact, demanded: Bool
 ) -> DirectMirScalarProgramArrayStringAbiFact {
     let row: MirAbiLayoutRowCapture = DirectMirArrayStringCanonicalAbi();
     if !DirectMirScalarProgramArrayStringAbiFactCanonicalEmpty(fact) || !row.valid ||
-        !DirectMirScalarProgramHolderNamesType(record, enums, CompilerAbiLayoutArrayStringTypeName()) {
+        !demanded {
         return fact;
     }
     let rows: Array<Int> = [];

@@ -120,7 +120,7 @@ func DirectMirFreshEnumBorrowRoutineGraphs(ref plan: DirectMirScalarCfgGraphPlan
                     if !args.valid || args.count != 1 ||
                         plan.program.expressions.node_types[DirectMirScalarProgramArgumentViewAt(plan.program.expressions, args, 0)] != type_name { return false; }
                 }
-                if kind == DirectMirScalarProgramExprCallableParameterCall() ||
+                if DirectMirScalarProgramUnknownBodyCallKind(kind) ||
                     kind == DirectMirScalarProgramExprResourceSlotCall() ||
                     kind == DirectMirScalarProgramExprRuntimeValueCall() { return false; }
                 node = node + 1;

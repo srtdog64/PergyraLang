@@ -3,7 +3,7 @@
 import "../scalar_program/direct_mir_scalar_program_expression_readiness_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_runtime_abi_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
-import "../scalar_program/direct_mir_scalar_program_array_string_abi_owner.pgy";
+import "../scalar_program/direct_mir_extern_callable_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_owned_array_string_move_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_collection_ownership_transition_fact_owner.pgy";
 import "../scalar_program/direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
@@ -41,6 +41,7 @@ struct DirectMirScalarCfgProgramExtensionFact {
     let collection_ownership: DirectMirScalarProgramCollectionOwnershipTransitionFact;
     let owned_array_string_move: DirectMirScalarProgramOwnedArrayStringMoveFact;
     let resource_slot: DirectMirScalarProgramResourceSlotAbiFact;
+    let extern_members: DirectMirExternCallableFact;
 }
 
 func DirectMirScalarCfgProgramExtensionFactEmpty() -> DirectMirScalarCfgProgramExtensionFact {
@@ -59,7 +60,8 @@ func DirectMirScalarCfgProgramExtensionFactEmpty() -> DirectMirScalarCfgProgramE
         DirectMirScalarProgramArrayStringAbiFactEmpty(),
         DirectMirScalarProgramCollectionOwnershipTransitionFactWithDigest(
             DirectMirScalarProgramCollectionOwnershipTransitionFactEmpty()),
-        DirectMirScalarProgramOwnedArrayStringMoveFactCanonicalEmpty(), DirectMirScalarProgramResourceSlotAbiFactEmpty()
+        DirectMirScalarProgramOwnedArrayStringMoveFactCanonicalEmpty(), DirectMirScalarProgramResourceSlotAbiFactEmpty(),
+        DirectMirExternCallableFactInvalid()
     );
 }
 
@@ -89,6 +91,7 @@ func DirectMirScalarCfgProgramExtensionFactDigest(
     hash = DirectMirCfgHashInt(hash, fact.collection_ownership.digest);
     hash = DirectMirCfgHashInt(hash, fact.owned_array_string_move.digest);
     hash = DirectMirCfgHashInt(hash, fact.resource_slot.digest);
+    hash = DirectMirCfgHashInt(hash, fact.extern_members.digest);
     return DirectMirCfgBoundedDigest(hash);
 }
 
@@ -111,6 +114,6 @@ func DirectMirScalarCfgProgramExtensionFactWithDigest(
         fact.array_bool_abi,
         fact.array_string_abi,
         fact.collection_ownership,
-        fact.owned_array_string_move, fact.resource_slot
+        fact.owned_array_string_move, fact.resource_slot, fact.extern_members
     );
 }

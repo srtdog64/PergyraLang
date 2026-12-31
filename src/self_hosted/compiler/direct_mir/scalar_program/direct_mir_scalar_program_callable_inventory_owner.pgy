@@ -1,6 +1,7 @@
 // Program-wide typed callable inventory for declaration-free scalar GraphPlan.
 
 import "direct_mir_scalar_program_callable_signature_owner.pgy";
+import "direct_mir_extern_callable_fact_owner.pgy";
 import "../direct_mir_routine_instance_inventory_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_hash_owner.pgy";
 import "../scalar_cfg/direct_mir_scalar_cfg_program_parameter_identity_owner.pgy";
@@ -22,6 +23,8 @@ struct DirectMirScalarCfgProgramCallableInventory {
     // Builtin calls are the other callables an expression can target. The
     // semantic registry is seeded once per program, outside the digest.
     let builtin_signatures: SemanticBuiltinSignatureTable;
+    // The members of the program's extern "C" blocks, which have no routine.
+    let extern_members: DirectMirExternCallableFact;
 }
 
 func DirectMirScalarCfgProgramCallableInventoryDigest(
@@ -40,6 +43,7 @@ func DirectMirScalarCfgProgramCallableInventoryDigest(
     hash = DirectMirScalarCfgHashStrings(hash, inventory.parameter_carriages);
     hash = DirectMirScalarCfgHashInts(hash, inventory.signature_digests);
     hash = DirectMirScalarCfgHashStrings(hash, inventory.source_names);
+    hash = DirectMirCfgHashInt(hash, inventory.extern_members.digest);
     hash = DirectMirCfgHashInt(hash, routine_instances.digest);
     return DirectMirCfgBoundedDigest(hash);
 }
@@ -49,6 +53,7 @@ func DirectMirScalarCfgProgramCallableInventoryReady(
     ref routine_instances: DirectMirRoutineInstanceInventory,
     routine_count: Int) -> Bool {
     let count: Int = ArrayLength(inventory.routine_ordinals);
+    if !DirectMirExternCallableFactReady(inventory.extern_members) { return false; }
     if !inventory.valid || inventory.digest == 0 || routine_count < 1 || count != routine_count - 1 ||
         count != ArrayLength(inventory.source_syntax_ids) || count != ArrayLength(inventory.names) ||
         count != ArrayLength(inventory.source_names) ||
@@ -116,6 +121,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
     var parameter_carriages: Array<String> = [];
     var signature_digests: Array<Int> = [];
     let builtin_signatures: SemanticBuiltinSignatureTable = SemanticBuiltinSignatureTableSeeded();
+    let extern_members: DirectMirExternCallableFact = DirectMirExternCallableFactFromRoutines(admitted.routines);
     var ordinal: Int = 1;
     while ordinal < ArrayLength(routine_instances.source_rows) {
         let signature: DirectMirRoutineSignatureFact =
@@ -124,7 +130,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
                 payload_free_enum, referenced_enum, opaque_readonly_zones) {
             return DirectMirScalarCfgProgramCallableInventory(false, 0, ordinals, syntax_ids, names, return_types,
                 parameter_starts, parameter_counts, parameter_types,
-                parameter_carriages, signature_digests, source_names, builtin_signatures);
+                parameter_carriages, signature_digests, source_names, builtin_signatures, extern_members);
         }
         ArrayPush(ordinals, ordinal);
         ArrayPush(syntax_ids, signature.source_syntax_id);
@@ -136,7 +142,7 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
         if !DirectMirScalarCfgProgramAppendParameterTypes(parameter_types, signature) {
             return DirectMirScalarCfgProgramCallableInventory(false, 0, ordinals, syntax_ids, names, return_types,
                 parameter_starts, parameter_counts, parameter_types,
-                parameter_carriages, signature_digests, source_names, builtin_signatures);
+                parameter_carriages, signature_digests, source_names, builtin_signatures, extern_members);
         }
         var parameter: Int = 0;
         while parameter < signature.param_count {
@@ -148,21 +154,17 @@ func DirectMirScalarCfgProgramCallableInventoryFromAdmitted(
         ordinal = ordinal + 1;
     }
     let source: DirectMirScalarCfgProgramCallableInventory = DirectMirScalarCfgProgramCallableInventory(
-            true, 0, ordinals, syntax_ids, names, return_types,
-            parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names, builtin_signatures);
+            true, 0, ordinals, syntax_ids, names, return_types, parameter_starts, parameter_counts, parameter_types,
+            parameter_carriages, signature_digests, source_names, builtin_signatures, extern_members);
     let sealed: DirectMirScalarCfgProgramCallableInventory = DirectMirScalarCfgProgramCallableInventory(
-            true, DirectMirScalarCfgProgramCallableInventoryDigest(
-                source, routine_instances),
-            ordinals, syntax_ids, names, return_types,
-            parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names, builtin_signatures);
+            true, DirectMirScalarCfgProgramCallableInventoryDigest(source, routine_instances),
+            ordinals, syntax_ids, names, return_types, parameter_starts, parameter_counts, parameter_types,
+            parameter_carriages, signature_digests, source_names, builtin_signatures, extern_members);
     if !DirectMirScalarCfgProgramCallableInventoryReady(
             sealed, routine_instances, ArrayLength(routine_instances.source_rows)) {
         return DirectMirScalarCfgProgramCallableInventory(
-            false, 0, ordinals, syntax_ids, names, return_types,
-            parameter_starts, parameter_counts, parameter_types,
-            parameter_carriages, signature_digests, source_names, builtin_signatures);
+            false, 0, ordinals, syntax_ids, names, return_types, parameter_starts, parameter_counts, parameter_types,
+            parameter_carriages, signature_digests, source_names, builtin_signatures, extern_members);
     }
     return sealed;
 }

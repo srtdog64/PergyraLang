@@ -1,0 +1,39 @@
+// A host may keep every pointer it is given, so nothing passed to an extern
+// "C" member is released, and nothing it answers is either.
+extern "C" {
+    func host_keep(text: String) -> Void;
+    func host_kept(at: Int) -> String;
+    func host_static(id: Int) -> String;
+    func host_pick(first: String, second: String) -> String;
+}
+
+struct Label { text: String; }
+
+func Named(id: Int) -> String { return host_static(id); }
+
+func Send(name: String) -> Void { host_keep("sent " + name); }
+
+func Rewritten(name: String) -> String {
+    var text: String = "old " + name;
+    host_keep(text);
+    text = text + "!";
+    return text;
+}
+
+func Main() -> Void {
+    let made: String = Named(3);
+    let label: Label = Label(host_static(4));
+    Print(made + label.text + "\n");
+    Send(made);
+    Print(Rewritten(made) + "\n");
+    Print(host_kept(0) + "|" + host_kept(1) + "\n");
+    Print(host_pick("x" + made, "y" + made) + "\n");
+    var list: Array<String> = [];
+    ArrayPush(list, "w" + host_static(5));
+    ArrayPush(list, "z" + made);
+    Print(list[0] + list[1] + "\n");
+    var i: Int = 0;
+    var last: String = "";
+    while i < 3 { last = host_pick("p" + ToString(i), last); i = i + 1; }
+    Print(last + "\n");
+}

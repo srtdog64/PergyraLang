@@ -5,7 +5,7 @@ func SelfMirDeclarationAppendSignatureMethod(ref artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts, row: Int,
     inout method_names: Array<String>, inout method_source_syntax_ids: Array<Int>, inout method_returns: Array<String>,
     inout method_param_starts: Array<Int>, inout method_param_counts: Array<Int>, inout method_param_names: Array<String>,
-    inout method_param_types: Array<String>, inout method_is_actions: Array<Int>, inout method_requires_starts: Array<Int>,
+    inout method_param_types: Array<String>, inout method_param_carriages: Array<String>, inout method_is_actions: Array<Int>, inout method_requires_starts: Array<Int>,
     inout method_requires_counts: Array<Int>, inout method_requires_names: Array<String>, inout method_within_zone_names: Array<String>,
     inout method_causes_names: Array<String>, inout method_authorized_by_starts: Array<Int>, inout method_authorized_by_counts: Array<Int>,
     inout method_authorized_by_names: Array<String>, inout method_caps_present: Array<Int>, inout method_cap_starts: Array<Int>,
@@ -22,7 +22,7 @@ func SelfMirDeclarationAppendSignatureMethod(ref artifact: AstTreeArtifact,
         artifact, signatures,
         signatures.function_node_ids[row],
         method_param_starts, method_param_counts,
-        method_param_names, method_param_types
+        method_param_names, method_param_types, method_param_carriages
     ) {
         return false;
     }

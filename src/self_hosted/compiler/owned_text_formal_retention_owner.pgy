@@ -125,7 +125,7 @@ func DirectMirTextRetentionReadNodes(ref plan: DirectMirScalarCfgGraphPlan, inou
             let end: Int = binding + plan.program.referenced_enum.variant_param_counts[
                 plan.program.referenced_enum.variant_starts[enum_row] + plan.program.expressions.node_member_ordinals[node]];
             while binding < end { DirectMirTextRetentionLink(flow, flow.nodes + binding, receiver, -1); binding = binding + 1; }
-        } else if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() ||
+        } else if kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramUnknownBodyCallKind(kind) ||
             kind == DirectMirScalarProgramExprResourceSlotCall() ||
             (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
                 !CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) ||

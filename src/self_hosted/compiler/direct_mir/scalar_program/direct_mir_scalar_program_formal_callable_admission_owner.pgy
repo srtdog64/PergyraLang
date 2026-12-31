@@ -40,5 +40,5 @@ func DirectMirScalarProgramFormalCallableAdmission(
     }
     return DirectMirScalarProgramDirectCallFact(
         true, true, count == ArrayLength(shape.parameter_types), chain.argument_rows,
-        chain.call_node, -1, parameter_ordinal, shape.return_type);
+        chain.call_node, -1, parameter_ordinal, shape.return_type, -1);
 }

@@ -41,7 +41,8 @@ func SelfMirDeclarationAppendMethodParams(
     inout method_param_starts: Array<Int>,
     inout method_param_counts: Array<Int>,
     inout method_param_names: Array<String>,
-    inout method_param_types: Array<String>
+    inout method_param_types: Array<String>,
+    inout method_param_carriages: Array<String>
 ) -> Bool {
     let signature_index: Option<Int> =
         SelfMirDeclarationSignatureIndexForNode(
@@ -50,6 +51,9 @@ func SelfMirDeclarationAppendMethodParams(
     if !IsSome(signature_index) { return false; }
     let row: Int = UnwrapOption(signature_index);
     let start: Int = ArrayLength(method_param_names);
+    let owner: Option<Int> = TypedAstArenaParentId(artifact.arena, method_node_id);
+    let external: Bool = IsSome(owner) &&
+        TypedAstArenaNodeKindIs(artifact.arena, UnwrapOption(owner), TypedAstKindExternBlockTag());
     var p: Int = 0;
     while p < signatures.param_counts[row] {
         let param_row: Int = signatures.param_starts[row] + p;
@@ -61,6 +65,9 @@ func SelfMirDeclarationAppendMethodParams(
         if IsSome(raw_type_opt) { raw_type = UnwrapOption(raw_type_opt); }
         ArrayPush(method_param_names, signatures.param_names[param_row]);
         ArrayPush(method_param_types, raw_type);
+        var carriage: String = "";
+        if external { carriage = SelfMirParamCarriageName(signatures.param_modes[param_row]); }
+        ArrayPush(method_param_carriages, carriage);
         p = p + 1;
     }
     ArrayPush(method_param_starts, start);

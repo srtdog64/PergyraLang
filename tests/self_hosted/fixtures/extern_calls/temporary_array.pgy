@@ -1,0 +1,7 @@
+// The only arrays of this program are operands; no variable, parameter or
+// result has their type.
+func Main() -> Void {
+    Print(ToString(ArrayLength([1, 2])) + "\n");
+    Print(ToString(ArrayLength([true, false, true])) + "\n");
+    Print(ToString(ArrayLength(["a", "b", "c", "d"])) + "\n");
+}

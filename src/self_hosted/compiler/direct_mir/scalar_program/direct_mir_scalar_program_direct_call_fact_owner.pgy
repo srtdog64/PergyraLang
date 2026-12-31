@@ -1,4 +1,5 @@
 // Immutable direct-call admission receipt shared by argument-shape owners.
+import "direct_mir_scalar_program_expression_kind_id_owner.pgy";
 
 struct DirectMirScalarProgramDirectCallFact {
     let recognized: Bool;
@@ -9,12 +10,18 @@ struct DirectMirScalarProgramDirectCallFact {
     let callable_ordinal: Int;
     let callable_parameter_ordinal: Int;
     let return_type: String;
+    // The extern member the call names, or -1.
+    let extern_row: Int;
 }
 
-func DirectMirScalarProgramDirectCallFactInvalid(
-    recognized: Bool
-) -> DirectMirScalarProgramDirectCallFact {
+func DirectMirScalarProgramDirectCallFactInvalid(recognized: Bool) -> DirectMirScalarProgramDirectCallFact {
     let rows: Array<Int> = [];
     return DirectMirScalarProgramDirectCallFact(
-        recognized, false, false, rows, -1, -1, -1, "");
+        recognized, false, false, rows, -1, -1, -1, "", -1);
+}
+
+func DirectMirScalarProgramDirectCallNodeKind(ref call: DirectMirScalarProgramDirectCallFact) -> Int {
+    if call.extern_row >= 0 { return DirectMirScalarProgramExprExternCall(); }
+    if call.callable_parameter_ordinal >= 0 { return DirectMirScalarProgramExprCallableParameterCall(); }
+    return DirectMirScalarProgramExprDirectCall();
 }

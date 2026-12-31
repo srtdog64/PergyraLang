@@ -1,5 +1,6 @@
 // Admission for zero-argument direct calls.
 
+import "direct_mir_scalar_program_extern_call_owner.pgy";
 import "direct_mir_scalar_program_builtin_argument_chain_owner.pgy";
 import "direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_identity_owner.pgy";
@@ -52,7 +53,7 @@ func DirectMirScalarProgramZeroArgumentDirectCallFactFromGraph(
             return DirectMirScalarProgramDirectCallFactInvalid(true);
         }
         return DirectMirScalarProgramDirectCallFact(
-            true, true, true, rows, node, -1, parameter_ordinal, shape.return_type);
+            true, true, true, rows, node, -1, parameter_ordinal, shape.return_type, -1);
     }
     if !DirectMirScalarProgramDeclaredCallCalleeIdentityReady(sequence, node) {
         return DirectMirScalarProgramDirectCallFactInvalid(true);
@@ -60,7 +61,8 @@ func DirectMirScalarProgramZeroArgumentDirectCallFactFromGraph(
     let callable_ordinal: Int =
         DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, node);
     if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callable_ordinal) {
-        return DirectMirScalarProgramDirectCallFactInvalid(true);
+        let no_types: Array<String> = [];
+        return DirectMirScalarProgramExternCallFactFromGraph(callables.extern_members, sequence, node, rows, no_types);
     }
     let callable_row: Int = callable_ordinal - 1;
     if sequence.arena.call_target_names[node] != callables.source_names[callable_row] ||
@@ -69,5 +71,5 @@ func DirectMirScalarProgramZeroArgumentDirectCallFactFromGraph(
     }
     return DirectMirScalarProgramDirectCallFact(
         true, true, true, rows, node, callable_ordinal, -1,
-        callables.return_types[callable_row]);
+        callables.return_types[callable_row], -1);
 }

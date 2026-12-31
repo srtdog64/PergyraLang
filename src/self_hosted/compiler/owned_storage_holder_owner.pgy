@@ -350,7 +350,7 @@ func DirectMirOwnedHoldersFromPlan(ref plan: DirectMirScalarCfgGraphPlan, ref gr
         let end: Int = node + plan.program.expressions.graph_counts[graph];
         while node < end && routines[graph] >= 0 {
             let kind: Int = plan.program.expressions.node_kinds[node];
-            if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprCallableParameterCall() ||
+            if kind == DirectMirScalarProgramExprDirectCall() || DirectMirScalarProgramUnknownBodyCallKind(kind) ||
                 kind == DirectMirScalarProgramExprResourceSlotCall() || (kind == DirectMirScalarProgramExprRuntimeValueCall() &&
                     !CompilerRuntimeValueCallCopiesStringOperand(plan.program.expressions.node_runtime_call_abi_ids[node])) {
                 DirectMirOwnedHolderCall(plan, holders, result_parameters, preserving, plain_types, routines[graph], graph, node, order.graphs[graph]);

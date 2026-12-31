@@ -49,6 +49,13 @@ func DirectMirScalarProgramExprCompilerArtifactAbort() -> Int { return 118; }
 func DirectMirScalarProgramExprNotEqualPayloadFreeEnum() -> Int { return 119; }
 func DirectMirScalarProgramExprDeclaredCallable() -> Int { return 120; }
 func DirectMirScalarProgramExprCallableParameterCall() -> Int { return 121; }
+// A call to an extern "C" member.
+func DirectMirScalarProgramExprExternCall() -> Int { return 147; }
+// A call whose body the plan does not hold: it may keep, change or hand on
+// everything it is given.
+func DirectMirScalarProgramUnknownBodyCallKind(kind: Int) -> Bool {
+    return kind == DirectMirScalarProgramExprCallableParameterCall() || kind == DirectMirScalarProgramExprExternCall();
+}
 func DirectMirScalarProgramExprMapNew() -> Int { return 124; }
 func DirectMirScalarProgramExprMapSet() -> Int { return 125; }
 func DirectMirScalarProgramExprMapGet() -> Int { return 126; }

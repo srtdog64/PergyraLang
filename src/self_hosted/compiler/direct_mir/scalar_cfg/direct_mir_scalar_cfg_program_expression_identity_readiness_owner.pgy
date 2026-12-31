@@ -80,6 +80,7 @@ func DirectMirScalarCfgProgramExpressionIdentityReady(ref plan: DirectMirScalarC
     if kind == DirectMirScalarProgramExprResourceSlotCall() { return DirectMirScalarCfgProgramResourceSlotIdentityReady(plan, facts, node, routine, graph_start); }
     if kind == DirectMirScalarProgramExprDeclaredCallable() || kind == DirectMirScalarProgramExprCallableParameterCall() { return DirectMirScalarCfgProgramCallableExpressionIdentityReady(plan, facts, node, routine, graph_start); }
     if kind == DirectMirScalarProgramExprTaskSpawn() { return DirectMirScalarCfgProgramTaskSpawnIdentityReady(plan, facts, node); }
+    if kind == DirectMirScalarProgramExprExternCall() { return DirectMirScalarProgramExternCallIdentityReady(plan.program.extern_members, facts, node, graph_start); }
     if kind != DirectMirScalarProgramExprDirectCall() { return true; }
     let target: Int = facts.node_callable_rows[node];
     let arguments: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(facts, node);

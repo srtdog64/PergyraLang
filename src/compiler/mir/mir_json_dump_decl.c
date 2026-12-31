@@ -564,6 +564,12 @@ mir_json_emit_extern_block_decl(FILE *out, ASTNode *node)
             fputs(",\"type\":", out);
             mir_json_emit_str_or_null(out, param_type);
             free(param_type);
+            fputs(",\"carriage\":", out);
+            /* An extern member has no MIR routine: this row is the only
+             * place that records whether a parameter is passed by address. */
+            mir_json_emit_str(out, mir_param_carriage_name(
+                mir_param_carriage_from_source_mode(
+                    param != NULL ? param->mode : PARAM_MODE_DEFAULT)));
             fputc('}', out);
         }
         fputs("]}", out);

@@ -5,10 +5,8 @@
 # `C`, made the default route fail with "self-host C emission rejected invalid
 # machine-layer facts" while the native pipeline compiled it.
 # - two blocks in one file and two imported modules with a block each compile
-#   and run on native C, native LLVM and the default C route;
+#   and run on native C, native LLVM and both default routes;
 # - the default route's emitted C declares every prototype.
-# The default LLVM route refuses extern declarations before emission, with one
-# block or several, so it is not a leg here.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -34,6 +32,7 @@ leg_flags() {
         native-c) echo "--native-pipeline --backend=c" ;;
         native-llvm) echo "--native-pipeline --backend=llvm" ;;
         default-c) echo "--backend=c" ;;
+        default-llvm) echo "--backend=llvm" ;;
         *) fail "unknown leg $1" ;;
     esac
 }
@@ -42,7 +41,7 @@ leg_flags() {
 expect_run() {
     local name="$1" expected="$2" leg out_rel
     printf '%s\n' "$expected" >"$WORK_DIR/$name.expected"
-    for leg in native-c native-llvm default-c; do
+    for leg in native-c native-llvm default-c default-llvm; do
         out_rel="$WORK_REL/$name-$leg.exe"
         # shellcheck disable=SC2046
         (cd "$ROOT_DIR" && PGY_SELF_DRIVER_BIN="$DRIVER" \
@@ -76,4 +75,4 @@ expect_run two_modules $'module a\nmodule b'
 expect_prototypes two_blocks pgy_fixture_extern_a pgy_fixture_extern_b
 expect_prototypes two_modules pgy_fixture_module_a pgy_fixture_module_b
 
-echo "[$LABEL] two extern blocks in one file and one per imported module compile and run on native C, native LLVM and the default C route, with every prototype declared: PASS"
+echo "[$LABEL] two extern blocks in one file and one per imported module compile and run on native and default C and LLVM, with every prototype declared: PASS"

@@ -25,7 +25,7 @@ func DirectMirScalarCfgProgramExtensionFromPreparation(
             preparation.abi.array_bool,
             preparation.abi.array_string,
             collection_ownership, preparation.owned_array_string_move,
-            preparation.abi.resource_slot
+            preparation.abi.resource_slot, preparation.extern_members
         );
     let fact: DirectMirScalarCfgProgramExtensionFact =
         DirectMirScalarCfgProgramExtensionFactWithDigest(

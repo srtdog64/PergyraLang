@@ -156,7 +156,14 @@ func EmitAbilityMethodParams(
         let ptype: String = MirObjectStringFactAtBounds(
             json, json_extent, param_bounds[0], param_bounds[1], "type"
         );
-        out = Concat(out, Concat("        ", pname));
+        let carriage: String = MirObjectStringFactAtBounds(
+            json, json_extent, param_bounds[0], param_bounds[1], "carriage"
+        );
+        out = Concat(out, "        ");
+        if carriage == "value-result" { out = Concat(out, "inout "); }
+        if carriage == "owner-handle" { out = Concat(out, "own "); }
+        if carriage == "readonly-ref" { out = Concat(out, "ref "); }
+        out = Concat(out, pname);
         if StringLength(ptype) > 0 { out = Concat(out, Concat(": ", ptype)); }
         out = Concat(out, "\n");
         cursor = param_bounds[1];

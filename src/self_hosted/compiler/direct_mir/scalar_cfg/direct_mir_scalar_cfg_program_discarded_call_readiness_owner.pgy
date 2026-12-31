@@ -35,5 +35,5 @@ func DirectMirScalarCfgProgramDiscardedCallExpressionReady(
     if IsSome(artifact_ready) { return UnwrapOption(artifact_ready); }
     return expressions.node_types[root] == "Void" ||
         DirectMirScalarProgramChannelEffectKind(expressions.node_kinds[root]) ||
-        expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall();
+        expressions.node_kinds[root] == DirectMirScalarProgramExprExternCall() || expressions.node_kinds[root] == DirectMirScalarProgramExprDirectCall();
 }

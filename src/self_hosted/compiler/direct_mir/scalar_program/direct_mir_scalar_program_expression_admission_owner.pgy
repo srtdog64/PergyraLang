@@ -227,9 +227,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     failed_stage = "direct-call-consumption"; failed_node = node; break;
                 }
                 consumed_calls[direct.call_node] = true;
-                kind = DirectMirScalarProgramExprDirectCall();
-                if direct.callable_parameter_ordinal >= 0 {
-                    kind = DirectMirScalarProgramExprCallableParameterCall(); }
+                kind = DirectMirScalarProgramDirectCallNodeKind(direct); member_ordinal = direct.extern_row;
                 call_arguments = direct.argument_rows;
                 call_callable = direct.callable_ordinal;
                 param = direct.callable_parameter_ordinal;
@@ -323,9 +321,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
                     failed_stage = "direct-call-consumption"; failed_node = node; break;
                 }
                 consumed_calls[direct.call_node] = true;
-                kind = DirectMirScalarProgramExprDirectCall();
-                if direct.callable_parameter_ordinal >= 0 {
-                    kind = DirectMirScalarProgramExprCallableParameterCall(); }
+                kind = DirectMirScalarProgramDirectCallNodeKind(direct); member_ordinal = direct.extern_row;
                 call_arguments = direct.argument_rows;
                 call_callable = direct.callable_ordinal;
                 param = direct.callable_parameter_ordinal;

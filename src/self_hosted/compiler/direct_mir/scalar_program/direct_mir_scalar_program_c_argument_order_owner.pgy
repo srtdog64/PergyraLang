@@ -18,7 +18,7 @@ import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
 // or stop the program.
 func DirectMirScalarProgramCExpressionKindEffectful(kind: Int) -> Bool {
     return kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprRuntimeValueCall() ||
-        kind == DirectMirScalarProgramExprCallableParameterCall() || kind == DirectMirScalarProgramExprResourceSlotCall() ||
+        DirectMirScalarProgramUnknownBodyCallKind(kind) || kind == DirectMirScalarProgramExprResourceSlotCall() ||
         kind == DirectMirScalarProgramExprIntentObservabilityCall() || kind == DirectMirScalarProgramExprPrintString() ||
         kind == DirectMirScalarProgramExprReadFile() || kind == DirectMirScalarProgramExprReadStdin() || kind == DirectMirScalarProgramExprWriteFile() ||
         kind == DirectMirScalarProgramExprCompilerArtifactWrite() || kind == DirectMirScalarProgramExprCompilerArtifactAbort() ||

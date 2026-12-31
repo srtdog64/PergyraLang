@@ -78,6 +78,8 @@ func DirectMirScalarProgramDirectCallArgumentExpectedType(ref sequence:
                     sequence, left) { return ""; }
             let callable_ordinal: Int =
                 DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, left);
+            let extern_row: Int = DirectMirExternCallableRow(callables.extern_members, target_syntax_id);
+            if extern_row >= 0 { return DirectMirExternCallableParameterType(callables.extern_members, extern_row, argument_ordinal); }
             if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(
                     callables, callable_ordinal) ||
                 !DirectMirScalarProgramCallableSpelled(callables, callable_ordinal, sequence.arena.call_target_names[left]) {

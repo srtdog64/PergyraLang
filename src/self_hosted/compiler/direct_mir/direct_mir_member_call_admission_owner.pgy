@@ -99,5 +99,5 @@ func DirectMirMemberCallFromGraph(
     }
     return DirectMirScalarProgramDirectCallFact(
         true, true, ArrayLength(rows) == signature.param_count,
-        rows, call, ordinal, -1, signature.return_type);
+        rows, call, ordinal, -1, signature.return_type, -1);
 }

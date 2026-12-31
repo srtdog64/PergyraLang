@@ -42,9 +42,8 @@ func CodegenExternPrototypeBlock(
         );
         var pn: Int = 0;
         while pn < param_count {
-            if CodegenSemanticFunctionParamModeOrDie(
-                signatures, i, pn
-            ) != 0 {
+            let mode: Int = CodegenSemanticFunctionParamModeOrDie(signatures, i, pn);
+            if mode != 0 && mode != 1 && mode != 2 {
                 Die("extern member parameter mode is unsupported");
             }
             if pn > 0 { TextBuilderAppend(output, ", "); }
@@ -52,7 +51,9 @@ func CodegenExternPrototypeBlock(
                 CodegenSemanticFunctionParamTypeOrDie(signatures, i, pn),
                 struct_env
             ));
-            TextBuilderAppend(output, " ");
+            // An `inout` argument is the address of the caller's variable; an
+            // `own` one crosses by value, as native passes it.
+            if mode == 1 { TextBuilderAppend(output, " *"); } else { TextBuilderAppend(output, " "); }
             TextBuilderAppend(
                 output,
                 CompilerSymbolCBindingName(

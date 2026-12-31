@@ -57,6 +57,9 @@ struct SelfMirDeclarationRows {
     method_param_counts: Array<Int>;
     method_param_names: Array<String>;
     method_param_type_names: Array<String>;
+    // The carriage of an extern "C" member's parameter; "" for every other
+    // method, whose routine row carries it.
+    method_param_carriages: Array<String>;
     role_slot_starts: Array<Int>;
     role_slot_counts: Array<Int>;
     role_slot_names: Array<String>;
@@ -84,7 +87,7 @@ func SelfMirDeclarationRowsEmpty() -> SelfMirDeclarationRows {
         ints, ints, ints, strings,
         ints, ints, strings, ints, ints, strings,
         ints, ints, strings, strings, strings,
-        ints, ints, strings, strings,
+        ints, ints, strings, strings, strings,
         ints, ints, strings, strings, ints,
         ints, ints, strings, ints, ints,
         SelfMirDeclarationZoneAuthorityRowsEmpty(),

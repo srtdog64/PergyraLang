@@ -1,0 +1,64 @@
+// Admission and readiness of a call to an extern "C" member.
+import "direct_mir_extern_callable_fact_owner.pgy";
+import "direct_mir_scalar_program_direct_call_fact_owner.pgy";
+import "direct_mir_scalar_program_direct_call_readiness_owner.pgy";
+import "../../../mir_lower/expression_graph_sequence_owner.pgy";
+
+// An `inout` parameter hands the member the address of the caller's storage.
+// What the member stores there no ownership row describes, so the call is
+// refused until one does.
+func DirectMirScalarProgramExternCallFactFromGraph(
+    ref members: DirectMirExternCallableFact, ref sequence: MirExpressionGraphSequence,
+    call_node: Int, argument_rows: Array<Int>, ref normalized_types: Array<String>
+) -> DirectMirScalarProgramDirectCallFact {
+    let row: Int = DirectMirExternCallableRow(members, sequence.arena.identities.call_target_syntax_ids[call_node]);
+    let count: Int = ArrayLength(argument_rows);
+    if row < 0 || members.names[row] != sequence.arena.call_target_names[call_node] ||
+        count > members.parameter_counts[row] { return DirectMirScalarProgramDirectCallFactInvalid(true); }
+    var ordinal: Int = 0;
+    while ordinal < count {
+        let parameter: Int = members.parameter_starts[row] + ordinal;
+        if members.parameter_carriages[parameter] == "value-result" ||
+            normalized_types[argument_rows[ordinal]] != members.parameter_types[parameter] {
+            return DirectMirScalarProgramDirectCallFactInvalid(true);
+        }
+        ordinal = ordinal + 1;
+    }
+    return DirectMirScalarProgramDirectCallFact(true, true, count == members.parameter_counts[row], argument_rows,
+        call_node, -1, -1, members.return_types[row], row);
+}
+
+func DirectMirScalarProgramExternCallNodeReady(ref facts: DirectMirScalarProgramExpressionSet, node: Int) -> Bool {
+    let arguments: DirectMirScalarProgramArgumentView = DirectMirScalarProgramArgumentViewFromNode(facts, node);
+    if !arguments.valid || facts.node_types[node] == "" || facts.node_member_ordinals[node] < 0 ||
+        facts.node_local_rows[node] != -1 || facts.node_parameter_ordinals[node] != -1 ||
+        facts.node_literals[node] != "" || facts.node_callable_rows[node] != -1 ||
+        (arguments.nary && (facts.node_lefts[node] != -1 || facts.node_rights[node] != -1)) { return false; }
+    var ordinal: Int = 0;
+    while ordinal < arguments.count {
+        let argument: Int = DirectMirScalarProgramArgumentViewAt(facts, arguments, ordinal);
+        if argument < 0 || argument >= node || facts.node_types[argument] == "" { return false; }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}
+
+// The node names a member of the sealed declaration rows and passes exactly
+// the declared types.
+func DirectMirScalarProgramExternCallIdentityReady(ref members: DirectMirExternCallableFact,
+    ref facts: DirectMirScalarProgramExpressionSet, node: Int, graph_start: Int) -> Bool {
+    let row: Int = facts.node_member_ordinals[node];
+    if !DirectMirExternCallableFactReady(members) || row < 0 || row >= ArrayLength(members.names) ||
+        facts.node_types[node] != members.return_types[row] { return false; }
+    let arguments: Array<Int> = DirectMirScalarProgramDirectCallArgumentRows(facts, node);
+    if ArrayLength(arguments) != members.parameter_counts[row] { return false; }
+    var ordinal: Int = 0;
+    while ordinal < ArrayLength(arguments) {
+        if arguments[ordinal] < graph_start || arguments[ordinal] >= node ||
+            facts.node_types[arguments[ordinal]] != DirectMirExternCallableParameterType(members, row, ordinal) {
+            return false;
+        }
+        ordinal = ordinal + 1;
+    }
+    return true;
+}

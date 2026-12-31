@@ -1,5 +1,6 @@
 // Seals the runtime and collection layout facts a program extension carries.
 
+import "direct_mir_scalar_program_record_field_array_abi_owner.pgy";
 import "direct_mir_scalar_program_route_fact_owner.pgy";
 import "direct_mir_scalar_program_array_int_value_result_fact_owner.pgy";
 import "direct_mir_scalar_program_logical_record_collection_abi_owner.pgy";
@@ -30,7 +31,14 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
     let resource_slot: DirectMirScalarProgramResourceSlotAbiFact =
         DirectMirScalarProgramResourceSlotAbiFactFromAdmitted(admitted, route.routine_instances, route.routine_rows);
     let array_string: DirectMirScalarProgramArrayStringAbiFact =
-        route.array_string_abi;
+        DirectMirScalarProgramArrayStringAbiDemanded(route.array_string_abi,
+            DirectMirScalarProgramHolderFieldType(expressions.node_types, CompilerAbiLayoutArrayStringTypeName()));
+    let array_int: DirectMirScalarProgramArrayIntValueResultFact =
+        DirectMirScalarProgramArrayIntAbiDemanded(route.array_int_value_result,
+            DirectMirScalarProgramHolderFieldType(expressions.node_types, CompilerAbiLayoutArrayIntTypeName()));
+    let array_bool: DirectMirScalarProgramArrayBoolAbiFact =
+        DirectMirScalarProgramArrayBoolAbiDemanded(route.array_bool_abi,
+            DirectMirScalarProgramHolderFieldType(expressions.node_types, CompilerAbiLayoutArrayBoolTypeName()));
     var stage: String = "ready";
     if !DirectMirScalarProgramRuntimeAbiFactReadyForExpressions(
             runtime, expressions) {
@@ -49,17 +57,17 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
             route.payload_free_enum) {
         stage = "payload-free-enum";
     } else if !DirectMirScalarProgramArrayIntValueResultFactReady(
-            route.array_int_value_result) {
+            array_int) {
         stage = "array-int";
     } else if !DirectMirScalarProgramArrayBoolAbiFactReady(
-            route.array_bool_abi) {
+            array_bool) {
         stage = "array-bool";
     } else if !DirectMirScalarProgramArrayStringAbiReadyForExpressions(
             array_string, expressions) {
         stage = "array-string";
     } else if !DirectMirScalarProgramLogicalRecordCollectionAbiReady(
-            route.logical_record, route.array_int_value_result,
-            route.array_bool_abi, array_string) {
+            route.logical_record, array_int,
+            array_bool, array_string) {
         stage = "logical-record-collection";
     }
     if stage != "ready" {
@@ -69,7 +77,7 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
             route.referenced_enum,
             route.payload_free_enum,
             route.opaque_readonly_zones,
-            route.array_int_value_result, route.array_bool_abi, array_string,
+            array_int, array_bool, array_string,
             resource_slot);
     }
     return DirectMirScalarProgramExtensionAbiSeal(
@@ -78,6 +86,6 @@ func DirectMirScalarProgramExtensionAbiSealFromOwners(
         route.referenced_enum,
         route.payload_free_enum,
         route.opaque_readonly_zones,
-        route.array_int_value_result, route.array_bool_abi,
+        array_int, array_bool,
         array_string, resource_slot);
 }

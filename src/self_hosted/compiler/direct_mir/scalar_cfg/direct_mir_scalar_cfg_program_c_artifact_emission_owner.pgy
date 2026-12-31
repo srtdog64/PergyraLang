@@ -1,3 +1,4 @@
+import "direct_mir_scalar_cfg_program_extern_declaration_owner.pgy";
 import "../../owned_local_lifetime_emission_owner.pgy";
 // Direct scalar-C program artifact emission.
 import "direct_mir_scalar_cfg_program_extension_readiness_owner.pgy";
@@ -153,6 +154,7 @@ func DirectMirScalarCfgEmitProgramC(
         TextBuilderAppend(output, "#include <string.h>\n");
     }
     TextBuilderAppend(output, DirectMirOwnedStringObserverCPrelude(plan.program.expressions, runtime));
+    TextBuilderAppend(output, DirectMirScalarCfgProgramCExternDeclarations(plan, int_c_type, array_string_projection));
     var routine: Int = 0;
     while routine < ArrayLength(plan.routines.roles) {
         if routine != plan.routines.entrypoint_ordinal {
@@ -168,9 +170,7 @@ func DirectMirScalarCfgEmitProgramC(
     TextBuilderAppend(output,
         DirectMirScalarProgramCArrayBoolPopulatedLiteralMaterialization(
             plan));
-    TextBuilderAppend(output,
-        DirectMirScalarProgramCLocalArraySetMaterialization(
-            plan, array_string_projection, target));
+    TextBuilderAppend(output, DirectMirScalarProgramCLocalArraySetMaterialization(plan, array_string_projection, target));
     let mapping: DirectMirDeviceStartup = DirectMirScalarProgramCDeviceStartup(plan.program.resource_slot, machine);
     TextBuilderAppend(output, mapping.definition);
     routine = 0;

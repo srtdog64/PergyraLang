@@ -39,7 +39,7 @@ func DirectMirScalarProgramImmutableStringArrayExtents(
     while node < ArrayLength(plan.program.expressions.node_kinds) {
         let kind: Int = plan.program.expressions.node_kinds[node];
         if kind == DirectMirScalarProgramExprDirectCall() || kind == DirectMirScalarProgramExprDeclaredCallable() ||
-                kind == DirectMirScalarProgramExprCallableParameterCall() { exposed = true; }
+                DirectMirScalarProgramUnknownBodyCallKind(kind) { exposed = true; }
         if kind == DirectMirScalarProgramExprArrayStringPushOwned() || kind == DirectMirScalarProgramExprArrayStringDropOwned() {
             let left: Int = plan.program.expressions.node_lefts[node];
             if left >= 0 && plan.program.expressions.node_kinds[left] == DirectMirScalarProgramExprLocal() {

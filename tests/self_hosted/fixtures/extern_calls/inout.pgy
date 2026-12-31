@@ -1,0 +1,53 @@
+// An `inout` parameter of an extern "C" member is the address of the
+// caller's variable. What the host stores there is the host's.
+struct Pair { lo: Int; hi: Int; }
+extern "C" {
+    func host_number(inout value: Long) -> Void;
+    func host_count(inout value: Int, step: Int) -> Int;
+    func host_flag(inout value: Bool) -> Void;
+    func host_ratio(inout value: Double) -> Void;
+    func host_text(inout value: String) -> Void;
+    func host_pair(inout value: Pair) -> Void;
+    func host_fill(inout values: Array<Int>) -> Void;
+}
+
+func Through(inout count: Int) -> Void {
+    host_count(count, 10);
+    count = count + 1;
+}
+
+func Texts(name: String) -> String {
+    var text: String = "made " + name;
+    host_text(text);
+    return text + "!";
+}
+
+func Filled() -> Int {
+    var values: Array<Int> = [];
+    host_fill(values);
+    var total: Int = 0;
+    for value in values { total = total + value; }
+    return total + ArrayLength(values);
+}
+
+func Main() -> Void {
+    var number: Long = 1L;
+    host_number(number);
+    Print(ToString(number) + "\n");
+    var count: Int = 5;
+    let before: Int = host_count(count, -7);
+    Print("${before} ${count}\n");
+    Through(count);
+    Print("${count}\n");
+    var flag: Bool = false;
+    host_flag(flag);
+    if flag { Print("set\n"); } else { Print("clear\n"); }
+    var ratio: Double = 1.0;
+    host_ratio(ratio);
+    Print(ToString(ratio) + "\n");
+    Print(Texts("x") + "\n");
+    var pair: Pair = Pair(1, 2);
+    host_pair(pair);
+    Print("${pair.lo} ${pair.hi}\n");
+    Print(ToString(Filled()) + "\n");
+}

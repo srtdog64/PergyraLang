@@ -10,6 +10,7 @@ struct DirectMirScalarCfgProgramExtensionPreparation {
     let expressions: DirectMirScalarProgramExpressionSet;
     let abi: DirectMirScalarProgramExtensionAbiSeal;
     let owned_array_string_move: DirectMirScalarProgramOwnedArrayStringMoveFact;
+    let extern_members: DirectMirExternCallableFact;
 }
 
 func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
@@ -33,5 +34,6 @@ func DirectMirScalarCfgProgramExtensionPreparationFromOwners(
         DirectMirScalarProgramOwnedArrayStringMoveFactFromProgram(
             callables, storage, sealed_expressions, ownership, abi.array_string);
     return DirectMirScalarCfgProgramExtensionPreparation(
-        sealed_expressions, abi, owned_array_string_move);
+        sealed_expressions, abi, owned_array_string_move,
+        Clone(callables.extern_members));
 }

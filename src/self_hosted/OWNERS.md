@@ -3905,6 +3905,21 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   to `None`, is admitted as the absence of the expected Option by
   `direct_mir_scalar_program_builtin_call_owner.pgy`.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_builtin_call_fact_owner.pgy` -- common normalized builtin call receipt shared by Slice and other operations; no new operation or signature authority.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_extern_callable_fact_owner.pgy`
+  -- one row per member of an extern "C" block: name, result type, parameter
+  types and carriages, read from the MIR declaration rows and sealed in the
+  program extension fact. It has no routine row, because a host defines the
+  body.
+- `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_extern_call_owner.pgy`
+  -- the call of such a member (node kind 147): the member it names, the
+  match of its arguments and result, and the refusal of an `inout`
+  parameter. What the host does with a value is unknown, so the ownership
+  owners treat it as kept (`DirectMirScalarProgramUnknownBodyCallKind`).
+- `src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extern_declaration_owner.pgy`
+  -- the C prototypes, LLVM declarations and LLVM call of the members a
+  program calls. It converts Int to the C width, wraps a callback whose Int
+  or Bool has another width in this module, and refuses a struct by value on
+  LLVM, where it has no rule for the C convention.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_resource_slot_family_owner.pgy`
   -- ordinary and device resource slots with four shared container
   shapes. The registry owns runtime calls and the semantic reader

@@ -203,13 +203,17 @@ func SelfMirPackedDeclarationMethodParams(
     var param_i: Int = 0;
     while param_i < rows.method_param_counts[method_row] {
         let param_row: Int = rows.method_param_starts[method_row] + param_i;
-        ArrayPush(params, MirPackedRecord([
+        var fields: Array<String> = [
             MirPackedStringField("!Am\t=", rows.method_param_names[param_row]),
             MirPackedFieldValue("!C{\t=", SelfMirPackedOptionalString(
                     SelfMirOptionalString(rows.method_param_type_names[param_row])
                 )
             )
-        ]));
+        ];
+        if rows.method_param_carriages[param_row] != "" {
+            ArrayPush(fields, MirPackedStringField("!?l\t=", rows.method_param_carriages[param_row]));
+        }
+        ArrayPush(params, MirPackedRecord(fields));
         param_i = param_i + 1;
     }
     return MirPackedArray(params);

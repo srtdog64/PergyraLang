@@ -139,6 +139,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_CORE" == "1" ]]; then
     run 'bash tests/self_hosted/parity/semantic/default_route_method_receiver_order_owner.sh'
     run 'bash tests/self_hosted/parity/driver/parent_relative_output_path_owner.sh'
     run 'bash tests/self_hosted/parity/codegen/extern_block_identity_owner.sh'
+    run 'bash tests/self_hosted/parity/codegen/extern_member_call_owner.sh'
     run 'bash tests/self_hosted/parity/driver/single_owner_handle_owner.sh'
     run 'bash tests/self_hosted/parity/codegen/containment_embedding_copy_owner.sh'
     run 'make text-builder-owner-test-smoke'

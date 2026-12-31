@@ -4,6 +4,7 @@ import "direct_mir_scalar_program_callable_inventory_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_identity_owner.pgy";
 import "direct_mir_scalar_program_callable_parameter_policy_owner.pgy";
 import "direct_mir_scalar_program_direct_call_fact_owner.pgy";
+import "direct_mir_scalar_program_extern_call_owner.pgy";
 import "../direct_mir_member_call_admission_owner.pgy";
 import "direct_mir_scalar_program_formal_callable_admission_owner.pgy";
 func DirectMirScalarProgramDirectCallFactFromGraph(
@@ -56,7 +57,8 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
     let callable_ordinal: Int =
         DirectMirScalarProgramCallableOrdinalAtCall(callables, sequence, chain.call_node);
     if !DirectMirScalarCfgProgramCallableInventoryOrdinalReady(callables, callable_ordinal) {
-        return DirectMirScalarProgramDirectCallFactInvalid(true);
+        return DirectMirScalarProgramExternCallFactFromGraph(callables.extern_members, sequence,
+            chain.call_node, chain.argument_rows, normalized_types);
     }
     // A role body is not a free function. Its binding authority cannot be
     // manufactured by passing a concrete receiver as argument zero.
@@ -80,5 +82,5 @@ func DirectMirScalarProgramDirectCallFactFromGraph(
     }
     return DirectMirScalarProgramDirectCallFact(
         true, true, count == callables.parameter_counts[callable_row], chain.argument_rows,
-        chain.call_node, callable_ordinal, -1, callables.return_types[callable_row]);
+        chain.call_node, callable_ordinal, -1, callables.return_types[callable_row], -1);
 }

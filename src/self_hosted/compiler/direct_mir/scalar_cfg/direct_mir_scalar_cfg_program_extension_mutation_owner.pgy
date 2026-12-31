@@ -26,7 +26,7 @@ func DirectMirScalarCfgProgramExtensionMutationRejected() -> Bool {
             empty.array_int_value_result,
             empty.array_bool_abi,
             empty.array_string_abi, empty.collection_ownership,
-            empty.owned_array_string_move, empty.resource_slot);
+            empty.owned_array_string_move, empty.resource_slot, empty.extern_members);
     return !DirectMirScalarCfgProgramExtensionFactReady(expression_mutation) &&
         DirectMirScalarCfgProgramExtensionAbiMutationRejected(
             empty, empty_ints);
