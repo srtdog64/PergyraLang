@@ -154,6 +154,21 @@ func SemanticAstAbilityGenericParameterDefaultRowsFromNode(
     );
 }
 
+// `A + B` with each bound under its canonical name. The tree labels the
+// arguments of a constructed bound (`HashMap<String: String, Int: Int>`), and
+// a default type is compared with the bound by name.
+func SemanticAstGenericCanonicalBounds(bounds: String) -> String {
+    let parts: Array<String> = Split(bounds, "+");
+    var text: String = "";
+    var part: Int = 0;
+    while part < ArrayLength(parts) {
+        if part > 0 { text = Concat(text, " + "); }
+        text = Concat(text, SemanticCanonicalTypeName(parts[part]));
+        part = part + 1;
+    }
+    return text;
+}
+
 func SemanticAstGenericParameterFactRowsFromOwnerNode(
     ref arena: AstArena,
     owner_node_id: Int
@@ -237,9 +252,9 @@ func SemanticAstGenericParameterFactRowsFromOwnerNode(
                 continue;
             }
             let name: String = SemanticTrimSourceRangeReuse(part, 0, colon);
-            let bounds: String = SemanticTrimSourceRangeReuse(
+            let bounds: String = SemanticAstGenericCanonicalBounds(SemanticTrimSourceRangeReuse(
                 part, colon + 1, StringLength(part)
-            );
+            ));
             if bounds == "" {
                 ok = false;
                 continue;
