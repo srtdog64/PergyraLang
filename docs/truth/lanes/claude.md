@@ -1,9 +1,12 @@
 # Claude lane
 
-- **Since 2026-12-29: inactive.** By the user's
-  [decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md) GPT
-  implements the rest, from this
-  [handoff](../../agent_work_directives/native_and_selfhost_handoff_claude_to_gpt_2026-12-29.md).
+- **Since 2027-01-01: everything that is left.** By the user's
+  [decision](../decisions/2027-01-01_claude_takes_the_remaining_work_back.md)
+  Claude integrates and pushes `main`, keeps CI green, implements the rest
+  and edits every `state/` file. Edits are validated in WSL trees and land in
+  `D:\PergyraLang` on `main`.
+- **2026-12-29 to 2027-01-01: inactive.** GPT held the work
+  ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)).
 - **2026-11-19 to 2026-12-29: also the GPT root lane's work.** By the user's
   [decision](../decisions/2026-11-19_claude_takes_over_gpt_root_lane.md)
   Claude continues the self-compile memory and MIR lifetime plan and edits
@@ -23,12 +26,8 @@
   the user's request: native checker admission of the canonical program,
   then bootstrap, installed driver and required CI green
   ([decision](../decisions/2026-10-18_native_checker_in_v1.md)).
-- **Where:** branch `claude/p0-native-checker` in worktree
-  `C:\Users\user\pgy-wt\p0`; WSL build copies `/root/cc-main-1018`
-  (clean) and `/root/cc-instr-1018` (scratch census instrumentation, never
-  committed). The WSL distro is `Ubuntu-C-WSL` since 2026-10-23 (its disk
-  moved to `C:\WSL`); the `Ubuntu-E-WSL` registration names the removed
-  E: copy.
+- **Where:** WSL trees under `/root/rw`, in the distro `Ubuntu-C-WSL`. The
+  branch and build copies of October 2026 are gone or unused.
 - **Must not touch:** Codex worktrees, `bin/pgy.exe`,
   `bin/pgy-self-driver.exe`.
 - **Edits in `docs/truth/`:** this file, `decisions/`, `evidence/`,

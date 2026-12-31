@@ -1,6 +1,6 @@
 # Measurements
 
-Owner: Claude lane (GPT root lane's work since 2026-11-19).
+Owner: Claude.
 Checked 2026-12-31 KST. Each run records its own source and executable. Local parser-only measurements: [keyword classification](../../agent_work_directives/review_selfhost_keyword_extent_guard_2026-12-31.md) C/LLVM 0.57 to 0.10 s (5.7x component); [generic label copy](../../agent_work_directives/review_selfhost_type_label_window_perf_2026-12-31.md) synthetic 1,000 declarations C/LLVM 0.05 to 0.02 s (2.5x) and RSS 58,348/58,200 to 22,576/22,420 KiB (about 61% reduction); identical AST. Real parser root timings effectively unchanged. [Number window copy](../../agent_work_directives/review_selfhost_number_window_copy_2026-12-31.md) no meaningful speedup. Not whole-compiler or installed-driver performance.
 
 Additional focused measurements: [shared string cursor](../evidence/2026-12-31_parser_string_cursor.md) eight inputs, forty scanner repetitions per process, sum of medians 193.8964 to 184.3395 ms (4.93% reduction), maximum process working set 8,552,448 to 7,933,952 bytes; 134 and 396 paired output comparisons and 60 independently replayed paired controls matched. [Ordered AST comparison](../evidence/2026-12-31_ordered_products_reflect_ast_wire.md) eight inputs, 80 runs, sum of per-input medians 272.27 to 280.71 ms (+3.1%); this is correctness work, not a speedup. Neither is a whole-compiler performance result.
@@ -17,10 +17,7 @@ The [fixed input](../decisions/2026-12-17_fixed_drv2_input_owned_string_paths.md
 | `3afb6e74…` (`9b3375d6a`), release driver with tests at `fe1169f82` | C / LLVM | 1:06.77 / 1:14.68 | 48.52 / 48.99 s | 5,293,672 / 7,243,644 | Both emitted. See the [direct source failures](../evidence/2026-12-26_compiler_scale.md#direct-source-requests). |
 
 Runs on the previous input `3233381a…` ([decision](../decisions/2026-12-12_fixed_drv2_intent_clause_mir.md)): the [12-12 replay](../evidence/2026-12-12_opaque_zone_call_carriage.md) (106.90 / 106.62 s, before the release profile), the test-profile runs for [`375695df…`](../evidence/2026-12-14_queue_and_literal_general_emitter.md#drv-2), the [match guard pairs](../evidence/2026-12-16_match_guard_general_route.md#drv-2), the [lent result pairs](../evidence/2026-12-16_lent_string_result_formals.md#fixed-drv-2), the [12-17 pairs](../evidence/2026-12-17_returned_views_vacant_copies_and_envelope_revert.md#results), the [String result pairs](../evidence/2026-12-16_string_result_provenance_and_allocator_text.md#drv-2) and the [path pairs](../evidence/2026-12-17_string_result_field_paths.md#fixed-drv-2-input-3233381a); its production is in the [earlier replay](../evidence/2026-12-12_intent_clause_fixed_drv2.md).
-The input before it, `c5cfa16b…`, has separate records for
-[7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md),
-[8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), and
-[8891](../evidence/2026-12-11_general_mir_intent_writeback.md).
+The input before it, `c5cfa16b…`: [7703](../evidence/2026-12-10_fixed_drv2_input_regenerated_at_a1608bfb3.md), [8890](../evidence/2026-12-11_direct_mir_local_ref_lane_scan.md), [8891](../evidence/2026-12-11_general_mir_intent_writeback.md).
 
 ## Whole driver from source
 

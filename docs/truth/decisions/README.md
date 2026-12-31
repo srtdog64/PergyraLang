@@ -85,6 +85,7 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-26 | [One resource-flow authority, hybrid by default](2026-12-26_hybrid_resource_flow_and_static_research.md) | decided; static precision/performance OPEN |
 | 2026-12-29 | [One main, and a review by another AI before a change lands](2026-12-29_one_main_and_review_by_another_ai.md) | in force |
 | 2026-12-29 | [An element given to a call is copied when the Array later frees it](2026-12-29_element_given_to_a_call_is_copied.md) | in force |
-| 2026-12-29 | [GPT continues the remaining work](2026-12-29_gpt_continues_the_remaining_work.md) | in force |
-| 2026-12-29 | [What does a class method without `inout self` that changes a field mean?](2026-12-29_open_class_method_changes_a_field.md) | OPEN |
-| 2026-12-29 | [Is a loop variable or `match` payload a value or a name?](2026-12-29_open_loop_variable_value_or_name.md) | OPEN |
+| 2026-12-29 | [GPT continues the remaining work](2026-12-29_gpt_continues_the_remaining_work.md) | replaced 2027-01-01 |
+| 2026-12-29 | [What does a class method without `inout self` that changes a field mean?](2026-12-29_open_class_method_changes_a_field.md) | decided: `inout self`; not implemented |
+| 2026-12-29 | [Is a loop variable or `match` payload a value or a name?](2026-12-29_open_loop_variable_value_or_name.md) | decided: an independent value; not implemented |
+| 2027-01-01 | [Claude takes the remaining work back](2027-01-01_claude_takes_the_remaining_work_back.md) | in force |
