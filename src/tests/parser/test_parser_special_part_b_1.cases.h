@@ -424,3 +424,33 @@ cleanup:
     lexer_destroy(lexer);
     return failed;
 }
+
+static int
+run_zone_maintained_state_ast_print_test(void)
+{
+    const char *code =
+        "zone Battle {\n"
+        "    subject slot player: Player\n"
+        "    subject slot ally: Player\n"
+        "    effect slot poison: Poisoned\n"
+        "    relation slot trust: Trusted\n"
+        "    state poisoned: effect poison on player\n"
+        "    state allied: relation trust between player, ally\n"
+        "    maintain poisoned\n"
+        "    maintain allied by player\n"
+        "}\n";
+    Lexer *lexer = lexer_create(code);
+    Parser *parser = lexer ? parser_create(lexer) : NULL;
+    ASTNode *ast = parser ? parser_parse_program(parser) : NULL;
+    int failed = !ast || parser_has_error(parser)
+        || !ast_print_contains(ast, "    MaintainState: poisoned")
+        || !ast_print_contains(ast, "    MaintainState: allied by player");
+
+    printf("\n=== Test: Zone maintained state AST output ===\n");
+    if (failed)
+        printf("[FAIL] Missing maintained state name or participant in zone AST\n");
+    ast_destroy(ast);
+    if (parser) parser_destroy(parser);
+    if (lexer) lexer_destroy(lexer);
+    return failed;
+}

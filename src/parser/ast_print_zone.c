@@ -29,6 +29,8 @@ ast_print_zone_node(ASTNode *node, int indent)
                 ast_print(node->data.zone_decl.maintained_effects[i], indent + 1);
             for (size_t i = 0; i < node->data.zone_decl.maintained_relation_count; i++)
                 ast_print(node->data.zone_decl.maintained_relations[i], indent + 1);
+            for (size_t i = 0; i < node->data.zone_decl.maintained_state_count; i++)
+                ast_print(node->data.zone_decl.maintained_states[i], indent + 1);
             for (size_t i = 0; i < node->data.zone_decl.authority_count; i++)
                 ast_print(node->data.zone_decl.authorities[i], indent + 1);
             for (size_t i = 0; i < node->data.zone_decl.state_count; i++)

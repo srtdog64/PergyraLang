@@ -285,6 +285,8 @@ main(void)
     printf("\n");
     failures += run_lexical_zone_context_test();
     printf("\n");
+    failures += run_zone_maintained_state_ast_print_test();
+    printf("\n");
     failures += run_parser_reentry_cleanup_test();
     printf("\n");
     failures += run_parser_error_no_silent_truncation_test();
