@@ -303,6 +303,22 @@ read_semantic_fixture_manifest() {
     check_semantic_fixture_frontier "$frontier_count"
 }
 
+# The ordinary verdict manifest cannot express a malformed in-memory type row.
+# Run the same component assertions with each selected native backend.
+run_ordered_scalar_tuple_probe() {
+    local backend="$1"
+    local probe=tests/self_hosted/fixtures/ordered_scalar_tuple_type_probe.pgy
+    local bin="$PERGYRA_TOOL_BUILD_DIR/ordered_scalar_tuple_$backend.exe"
+    (cd "$ROOT_DIR" && "$PGY" --native-pipeline "$probe" --backend="$backend" \
+        --opt=dev -o "$(semantic_compiler_path "$bin")" >"$bin.compile.out")
+    (cd "$ROOT_DIR" && "$bin") >"$bin.out"
+    printf '%s\n' 'ordered scalar tuple types: PASS' >"$bin.expected"
+    pgy_selfhost_compare_expected_text_artifact_file_with_owner \
+        "self-host-parity:tuple-$backend" "$ARTIFACT_COMPARE_BUILD_DIR" \
+        "$bin.expected" "$bin.out" run_output
+    echo "[self-host-parity:semantic] backend=$backend ordered scalar tuple assertions passed"
+}
+
 run_semantic_backend() {
     local backend="$1"
     local tool_bin="$2"
@@ -400,6 +416,7 @@ for backend in $BACKENDS; do
         tool_bin="$PERGYRA_TOOL_BUILD_DIR/main_${backend}.exe"
         compile_semantic_backend "$backend" "$tool_bin"
     fi
+    run_ordered_scalar_tuple_probe "$backend"
     run_semantic_backend "$backend" "$tool_bin"
 done
 

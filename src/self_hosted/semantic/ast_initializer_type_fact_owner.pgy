@@ -140,6 +140,9 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             SemanticAstLocalBindingCount(locals)) {
         return SemanticAstInitializerTypeStructuralError(artifact);
     }
+    // Memoize only the pure type-name parse. Each binding still checks its own verdict and position.
+    var tuple_name: String = "";
+    var tuple_product: SemanticTupleTypeFact = SemanticTupleTypeInvalid(0);
     var i: Int = 0;
     while i < SemanticAstLocalBindingCount(locals) {
         SemanticAstInitializerTypePressureRow(
@@ -236,12 +239,13 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
             if IsSome(element_type) {
                 inferred = UnwrapOption(element_type);
             } else {
+                if tuple_name != inferred {
+                    tuple_name = inferred;
+                    tuple_product = SemanticTupleTypeFromName(inferred);
+                }
                 let tuple_element: SemanticTupleElementTypeFact =
-                    SemanticTupleElementTypeFactFrom(
-                        inferred, locals.binding_indices[i]
-                    );
-                if tuple_element.ok &&
-                    tuple_element.arity == locals.binding_arities[i] {
+                    SemanticTupleBindingTypeAt(tuple_product, locals.binding_indices[i], locals.binding_arities[i]);
+                if tuple_element.ok {
                     inferred = tuple_element.element_type;
                 } else {
                     destructure_element_missing = true;

@@ -1,6 +1,7 @@
 // Scalar result types projected from parser-owned expression graph nodes.
 
 import "ast_expression_graph_fact_owner.pgy";
+import "../scalar_literal_type_owner.pgy";
 import "ast_expression_graph_scalar_shape_owner.pgy";
 import "ast_expression_graph_call_view_owner.pgy";
 import "ast_expression_call_target_fact_owner.pgy";
@@ -51,12 +52,8 @@ func SemanticExpressionGraphScalarTypeName(
         if role_result != "" { return role_result; }
         return "Unknown";
     }
-    if kind == AstExpressionNodeIntegerLiteral() { return "Int"; }
-    if kind == AstExpressionNodeLongLiteral() { return "Long"; }
-    if kind == AstExpressionNodeDurationLiteral() { return "Duration"; }
-    if kind == AstExpressionNodeFloatLiteral() { return "Float"; }
-    if kind == AstExpressionNodeBoolLiteral() { return "Bool"; }
-    if kind == AstExpressionNodeStringLiteral() { return "String"; }
+    let literal_type_name: String = SemanticExpressionLiteralTypeName(kind);
+    if literal_type_name != "" { return literal_type_name; }
     if kind == AstExpressionNodeLeaf() {
         let text: Option<String> = SemanticExpressionGraphNodeText(
             graph, root_id

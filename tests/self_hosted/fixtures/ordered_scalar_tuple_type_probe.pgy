@@ -1,0 +1,80 @@
+// The tuple is input to the parser under test. It is never emitted as a value.
+import "../../../src/self_hosted/parser/ast_text_artifact_parse_owner.pgy";
+import "../../../src/self_hosted/semantic/scalar_tuple_literal_type_owner.pgy";
+
+func TupleProbeFail(message: String) -> Void { Log(message); Exit(1); }
+
+func TupleProbeRows(source: String) -> AstExpressionGraphRows {
+    let cursor: Array<Int> = [0];
+    let parsed: ParserExpressionFact = ParseExprFact(source, StringLength(source), 0, cursor);
+    if !parsed.ok || cursor[0] != StringLength(source) { TupleProbeFail("tuple source parse"); }
+    return AstExpressionGraphRows(true, [TypedAstKindLetStmtTag()], [AstExpressionLaneValue()],
+        [parsed.root], parsed.arena);
+}
+
+func TupleProbeDeclared(source: String) -> SemanticTupleTypeFact {
+    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
+    var cursor: Array<Int> = [0];
+    let name: String = ReadTypeFact(bindings, source, StringLength(source), 0, cursor);
+    if name == "" || cursor[0] != StringLength(source) { TupleProbeFail("tuple type parse"); }
+    return SemanticTupleTypeFromName(name);
+}
+
+func TupleProbePosition(ref product: SemanticTupleTypeFact, index: Int, expected: String) -> Bool {
+    let element: SemanticTupleElementTypeFact = SemanticTupleBindingTypeAt(product, index, 3);
+    return element.ok && element.arity == 3 && element.element_type == expected;
+}
+
+func TupleProbeRejectLiteral(source: String) -> Bool {
+    let rows: AstExpressionGraphRows = TupleProbeRows(source);
+    if !AstExpressionGraphRowsReady(rows) { TupleProbeFail("expected valid parser input"); }
+    let result: SemanticTupleTypeFact = SemanticScalarTupleLiteralType(rows, 0);
+    return !result.ok && ArrayLength(result.element_types) == 0;
+}
+
+func Main() -> Void {
+    if !SemanticTupleTypeShapeContractReady() { TupleProbeFail("existing tuple shape contract"); }
+    let rows: AstExpressionGraphRows = TupleProbeRows("(7, 2147483648L, true)");
+    let declared: SemanticTupleTypeFact = TupleProbeDeclared("(Int,Long,Bool)");
+    let product: SemanticTupleTypeFact = SemanticScalarTupleLiteralType(rows, 0);
+    if !SemanticScalarTupleMatchesDeclaration(rows, 0, declared) ||
+        !TupleProbePosition(product, 0, "Int") || !TupleProbePosition(product, 1, "Long") ||
+        !TupleProbePosition(product, 2, "Bool") { TupleProbeFail("tuple order"); }
+    let reverse: SemanticTupleTypeFact = TupleProbeDeclared("(Long, Int, Bool)");
+    let shorter: SemanticTupleTypeFact = TupleProbeDeclared("(Int, Long)");
+    if SemanticScalarTupleMatchesDeclaration(rows, 0, reverse) ||
+        SemanticScalarTupleMatchesDeclaration(rows, 0, shorter) ||
+        SemanticScalarTupleMatchesDeclaration(rows, 1, declared) ||
+        SemanticTupleBindingTypeAt(product, -1, 3).ok ||
+        SemanticTupleBindingTypeAt(product, 3, 3).ok ||
+        SemanticTupleBindingTypeAt(product, 0, 2).ok { TupleProbeFail("type, root, binding or arity"); }
+    let repeat_rows: AstExpressionGraphRows = TupleProbeRows("(1L, 2, 3, false, true,)");
+    let repeat_type: SemanticTupleTypeFact = TupleProbeDeclared("(Long, Int, Int, Bool, Bool)");
+    if !SemanticScalarTupleMatchesDeclaration(repeat_rows, 0, repeat_type) {
+        TupleProbeFail("repeated scalar positions");
+    }
+    if !TupleProbeRejectLiteral("()") || !TupleProbeRejectLiteral("(7)") ||
+        !TupleProbeRejectLiteral("(7,)") || !TupleProbeRejectLiteral("(7, (2, 3))") ||
+        !TupleProbeRejectLiteral("(7, value)") || !TupleProbeRejectLiteral("(7, \"abc\")") {
+        TupleProbeFail("unsupported expression published a tuple type");
+    }
+    var stale: AstExpressionGraphRows = TupleProbeRows("(7, true)");
+    ArraySet(stale.arena.node_texts, stale.roots[0], "(true, 7)");
+    if SemanticScalarTupleLiteralType(stale, 0).ok { TupleProbeFail("stale tuple spelling"); }
+    var crossed: AstExpressionGraphRows = TupleProbeRows("(7, true)");
+    ArraySet(crossed.arena.right_children, crossed.roots[0], 1);
+    if SemanticScalarTupleLiteralType(crossed, 0).ok { TupleProbeFail("foreign tuple child"); }
+    let missing: SemanticTupleTypeFact = SemanticTupleTypeFact(true, 3, ["Int", "Long"]);
+    if SemanticTupleBindingTypeAt(missing, 0, 3).ok ||
+        SemanticScalarTupleMatchesDeclaration(rows, 0, missing) { TupleProbeFail("missing type row"); }
+    let trailing: SemanticTupleTypeFact = SemanticTupleTypeFact(true, 2, ["Int", ""]);
+    let leading: SemanticTupleTypeFact = SemanticTupleTypeFact(true, 2, ["", "Bool"]);
+    let middle: SemanticTupleTypeFact = SemanticTupleTypeFact(true, 3, ["Int", "", "Bool"]);
+    if SemanticTupleBindingTypeAt(trailing, 0, 2).ok ||
+        SemanticTupleBindingTypeAt(leading, 1, 2).ok ||
+        SemanticTupleBindingTypeAt(middle, 2, 3).ok ||
+        SemanticScalarTupleMatchesDeclaration(rows, 0, middle) {
+        TupleProbeFail("incomplete sibling type");
+    }
+    Log("ordered scalar tuple types: PASS");
+}

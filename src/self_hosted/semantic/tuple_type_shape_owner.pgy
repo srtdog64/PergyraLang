@@ -10,31 +10,72 @@ struct SemanticTupleElementTypeFact {
     element_type: String;
 }
 
-func SemanticTupleElementTypeFactFrom(
-    type_name: String,
-    element_index: Int
-) -> SemanticTupleElementTypeFact {
+// Only complete products publish elements. On refusal arity retains the
+// parsed range count for the existing single-position diagnostic.
+struct SemanticTupleTypeFact {
+    ok: Bool;
+    arity: Int;
+    element_types: Array<String>;
+}
+
+func SemanticTupleTypeInvalid(arity: Int) -> SemanticTupleTypeFact {
+    let empty: Array<String> = [];
+    return SemanticTupleTypeFact(false, arity, empty);
+}
+
+func SemanticTupleTypeFromName(type_name: String) -> SemanticTupleTypeFact {
     let text: String = SemanticTrimSourceReuse(type_name);
     let n: Int = StringLength(text);
-    if element_index < 0 || n < 3 || SourceCharAt(text, 0) != "(" ||
-        SourceCharAt(text, n - 1) != ")" {
-        return SemanticTupleElementTypeFact(false, 0, "");
+    if n < 3 || SourceCharAt(text, 0) != "(" || SourceCharAt(text, n - 1) != ")" {
+        return SemanticTupleTypeInvalid(0);
     }
     let inner: String = Substring(text, 1, n - 2);
-    let ranges: SemanticDelimitedRangeFacts =
-        SemanticNestedCommaRangeFactsFromSource(inner);
+    let ranges: SemanticDelimitedRangeFacts = SemanticNestedCommaRangeFactsFromSource(inner);
     let arity: Int = SemanticDelimitedRangeCount(ranges);
-    if arity < 2 ||
-        SemanticDelimitedNonEmptyRangeCount(ranges) != arity ||
-        element_index >= arity {
-        return SemanticTupleElementTypeFact(false, arity, "");
+    if arity < 2 || SemanticDelimitedNonEmptyRangeCount(ranges) != arity {
+        return SemanticTupleTypeInvalid(arity);
     }
-    let element_type: String =
-        SemanticCanonicalTypeName(SemanticDelimitedRangeText(ranges, inner, element_index));
-    if StringLength(element_type) == 0 {
-        return SemanticTupleElementTypeFact(false, arity, "");
+    var elements: Array<String> = [];
+    var index: Int = 0;
+    while index < arity {
+        let element: String = SemanticCanonicalTypeName(
+            SemanticDelimitedRangeText(ranges, inner, index));
+        if element == "" { return SemanticTupleTypeInvalid(arity); }
+        ArrayPush(elements, element);
+        index = index + 1;
     }
-    return SemanticTupleElementTypeFact(true, arity, element_type);
+    return SemanticTupleTypeFact(true, arity, elements);
+}
+
+// A usable position requires a complete product, including its siblings.
+func SemanticTupleTypeFactReady(ref product: SemanticTupleTypeFact) -> Bool {
+    if !product.ok || product.arity < 2 || product.arity != ArrayLength(product.element_types) {
+        return false;
+    }
+    var index: Int = 0;
+    while index < product.arity {
+        if product.element_types[index] == "" { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+
+func SemanticTupleBindingTypeAt(
+    ref product: SemanticTupleTypeFact, binding_index: Int, binding_arity: Int
+) -> SemanticTupleElementTypeFact {
+    if binding_arity != product.arity || binding_index < 0 || binding_index >= product.arity ||
+        !SemanticTupleTypeFactReady(product) {
+        return SemanticTupleElementTypeFact(false, product.arity, "");
+    }
+    return SemanticTupleElementTypeFact(true, product.arity, product.element_types[binding_index]);
+}
+
+func SemanticTupleElementTypeFactFrom(
+    type_name: String, element_index: Int
+) -> SemanticTupleElementTypeFact {
+    if element_index < 0 { return SemanticTupleElementTypeFact(false, 0, ""); }
+    let product: SemanticTupleTypeFact = SemanticTupleTypeFromName(type_name);
+    return SemanticTupleBindingTypeAt(product, element_index, product.arity);
 }
 
 func SemanticTupleTypeShapeContractReady() -> Bool {

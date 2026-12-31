@@ -1,6 +1,7 @@
 // Scalar graph shape facts shared by type and verdict projections.
 
 import "ast_expression_graph_fact_owner.pgy";
+import "../scalar_literal_type_owner.pgy";
 import "../array_type_shape_owner.pgy";
 import "../expression_operator_fact_owner.pgy";
 import "../env_owner.pgy";
@@ -141,12 +142,8 @@ func SemanticExpressionGraphCallArgumentScalarTypeName(
     );
     if !IsSome(kind_opt) { return "Unknown"; }
     let kind: Int = UnwrapOption(kind_opt);
-    if kind == AstExpressionNodeIntegerLiteral() { return "Int"; }
-    if kind == AstExpressionNodeLongLiteral() { return "Long"; }
-    if kind == AstExpressionNodeDurationLiteral() { return "Duration"; }
-    if kind == AstExpressionNodeFloatLiteral() { return "Float"; }
-    if kind == AstExpressionNodeBoolLiteral() { return "Bool"; }
-    if kind == AstExpressionNodeStringLiteral() { return "String"; }
+    let literal_type_name: String = SemanticExpressionLiteralTypeName(kind);
+    if literal_type_name != "" { return literal_type_name; }
     if kind == AstExpressionNodeLeaf() {
         let text: Option<String> = SemanticExpressionGraphNodeText(
             graph, node_id

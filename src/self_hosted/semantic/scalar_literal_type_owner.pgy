@@ -1,0 +1,12 @@
+// Type projection for already checked literal kinds. No source text lookup.
+import "../hir/ast_expression_graph_owner.pgy";
+
+func SemanticExpressionLiteralTypeName(kind: Int) -> String {
+    if kind == AstExpressionNodeIntegerLiteral() { return "Int"; }
+    if kind == AstExpressionNodeLongLiteral() { return "Long"; }
+    if kind == AstExpressionNodeDurationLiteral() { return "Duration"; }
+    if kind == AstExpressionNodeFloatLiteral() { return "Float"; }
+    if kind == AstExpressionNodeBoolLiteral() { return "Bool"; }
+    if kind == AstExpressionNodeStringLiteral() { return "String"; }
+    return "";
+}

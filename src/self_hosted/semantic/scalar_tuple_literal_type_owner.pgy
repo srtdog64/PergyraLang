@@ -1,0 +1,52 @@
+// Ordered literal facts for type checking only. The parser graph owns the
+// child order and validates literal payloads. This projection grants no
+// semantic graph admission and never reparses a tuple's printed spelling.
+import "scalar_literal_type_owner.pgy";
+import "tuple_type_shape_owner.pgy";
+
+func SemanticScalarTupleLiteralType(
+    ref rows: AstExpressionGraphRows, root_index: Int
+) -> SemanticTupleTypeFact {
+    if !AstExpressionGraphRowsReady(rows) || root_index < 0 ||
+        root_index >= ArrayLength(rows.roots) {
+        return SemanticTupleTypeInvalid(0);
+    }
+    // Each append has its prefix on the left and its newest value on the right.
+    var cursor: Int = rows.roots[root_index];
+    var reverse_nodes: Array<Int> = [];
+    while rows.arena.node_kinds[cursor] == AstExpressionNodeTupleElement() {
+        ArrayPush(reverse_nodes, rows.arena.right_children[cursor]);
+        cursor = rows.arena.left_children[cursor];
+    }
+    let arity: Int = ArrayLength(reverse_nodes);
+    if rows.arena.node_kinds[cursor] != AstExpressionNodeTupleLiteral() || arity < 2 {
+        return SemanticTupleTypeInvalid(arity);
+    }
+    var elements: Array<String> = [];
+    var index: Int = arity;
+    while index > 0 {
+        index = index - 1;
+        let node: Int = reverse_nodes[index];
+        let name: String = SemanticExpressionLiteralTypeName(rows.arena.node_kinds[node]);
+        if name != "Int" && name != "Long" && name != "Bool" {
+            return SemanticTupleTypeInvalid(arity);
+        }
+        ArrayPush(elements, name);
+    }
+    return SemanticTupleTypeFact(true, arity, elements);
+}
+
+// Exact type evidence. A conversion, if allowed, requires its own checked fact.
+func SemanticScalarTupleMatchesDeclaration(
+    ref rows: AstExpressionGraphRows, root_index: Int, ref declared: SemanticTupleTypeFact
+) -> Bool {
+    let actual: SemanticTupleTypeFact = SemanticScalarTupleLiteralType(rows, root_index);
+    if declared.arity != actual.arity || !SemanticTupleTypeFactReady(declared) ||
+        !SemanticTupleTypeFactReady(actual) { return false; }
+    var index: Int = 0;
+    while index < actual.arity {
+        if declared.element_types[index] != actual.element_types[index] { return false; }
+        index = index + 1;
+    }
+    return true;
+}
