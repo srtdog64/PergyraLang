@@ -9,8 +9,11 @@
 #include <stdlib.h>
 
 #include "../../parser/ast_api.h"
+#include "../../common/string_compat.h"
+#include "../../semantic/diag_codes.h"
 
 #include "transpiler_extern.h"
+#include "transpiler_context.h"
 #include "transpiler_type_declarator.h"
 #include "transpiler_type_require.h"
 #include "transpiler_type_render.h"
@@ -47,14 +50,29 @@ emit_extern_block(ASTNode *node, TranspilerCtx *ctx)
 
         for (size_t j = 0; j < ast_func_param_count(decl); j++) {
             FuncParam *p = ast_func_param(decl, j);
-            /* A default-mode function-valued parameter owns a C declarator,
-             * not a raw C type spelling. Other parameter modes and nested
-             * unsupported types retain their existing refusal path. */
-            if (p != NULL && p->name != NULL && p->type != NULL
-                && p->mode == PARAM_MODE_DEFAULT
+            /* Inout call lowering passes an address. The external
+             * declaration must use the same value-result carriage. A
+             * function value needs a declarator, with one further pointer
+             * level for inout; no raw type spelling or ABI cast. */
+            if (p == NULL || p->name == NULL)
+                return;
+            const bool value_result = p->mode == PARAM_MODE_MUT_REF;
+            if (p->type != NULL
+                && (p->mode == PARAM_MODE_DEFAULT || value_result)
                 && p->type->type == AST_EVENT_HANDLER_TYPE) {
+                char *indirect_name = value_result
+                    ? pergyra_strdup_printf("*%s", p->name) : NULL;
+                if (value_result && indirect_name == NULL) {
+                    transpiler_set_backend_error_with_hints(ctx,
+                        PGY_CODE_C_TYPE_UNSUPPORTED,
+                        PGY_CAUSE_C_TYPE_UNSUPPORTED,
+                        PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
+                        "C backend extern declarator allocation failed");
+                    return;
+                }
                 char *param_decl = pergyra_ast_typed_declarator_in_ctx(
-                    ctx, p->type, p->name);
+                    ctx, p->type, value_result ? indirect_name : p->name);
+                free(indirect_name);
                 if (param_decl == NULL)
                     return;
                 if (j > 0)
@@ -79,11 +97,10 @@ emit_extern_block(ASTNode *node, TranspilerCtx *ctx)
             }
             if (pt == NULL)
                 return;
-            if (p == NULL || p->name == NULL)
-                return;
             if (j > 0)
                 codebuf_write(ctx->out, ", ");
-            codebuf_write(ctx->out, "%s %s", pt, p->name);
+            codebuf_write(ctx->out, "%s %s%s", pt,
+                value_result ? "*" : "", p->name);
         }
 
         codebuf_write(ctx->out, ");\n");

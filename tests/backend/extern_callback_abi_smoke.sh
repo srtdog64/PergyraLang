@@ -88,7 +88,7 @@ expect_refusal() {
 }
 
 # Incompatible callback signature must remain a native semantic refusal.
-# Nondefault callback and callback-return ABI remain outside this C fix.
+# Readonly callback and callback-return ABI remain outside this C fix.
 expect_refusal bad_signature --emit-c c
 expect_refusal bad_signature --emit-llvm ll
 expect_refusal ref_parameter --emit-c c
@@ -133,4 +133,65 @@ for kind in c llvm; do
         fail "$kind callback lost the 64-bit argument or produced unexpected output"
     fi
 done
-echo "[extern-callback-abi] native C and LLVM linked callback preserve 64-bit argument: PASS"
+# The declaration and call must agree on value-result carriage, including
+# an output slot holding a typed function value. The C producer is an
+# independent translation unit and uses the same declared types.
+cat > "$OUT/inout.pgy" <<'PGY'
+struct Pair { lo: Int; hi: Int; }
+extern "C" {
+    func WriteNumber(inout output: Long) -> Void;
+    func WritePair(inout pair: Pair) -> Void;
+    func Fetch(inout entry: func(Long) -> Int) -> Int;
+}
+func Missing(p: Long) -> Int { return -1; }
+func Main() -> Void {
+    var n: Long = 0L;
+    WriteNumber(n);
+    Log(n);
+    var p: Pair = Pair(0, 0);
+    WritePair(p);
+    Log(p.lo);
+    Log(p.hi);
+    var entry: func(Long) -> Int = Missing;
+    let ok = Fetch(entry);
+    Log(ok);
+    if ok == 1 { Log(entry(1L)); }
+}
+PGY
+cat > "$OUT/inout-stub.c" <<'C'
+#include <stdint.h>
+typedef struct { int32_t lo, hi; } Pair;
+void WriteNumber(int64_t *n) { *n = INT64_C(4294967297); }
+void WritePair(Pair *p) { p->lo = 17; p->hi = 1; }
+static int32_t Entry(int64_t n) { return n == 1 ? 17 : -1; }
+int32_t Fetch(int32_t (**p)(int64_t)) { *p = Entry; return 1; }
+C
+for kind in c llvm; do
+    if [[ "$kind" == c ]]; then suffix=c; else suffix=ll; fi
+    pgy_emit "$OUT/inout.pgy" "--emit-$kind" "$OUT/inout.$suffix" \
+        >"$OUT/inout.$kind.emit.log" 2>&1 || {
+            cat "$OUT/inout.$kind.emit.log" >&2
+            fail "$kind failed inout fixture emission"
+        }
+    [[ -s "$OUT/inout.$suffix" ]] || fail "$kind emitted no inout artifact"
+done
+grep -Fq 'void WriteNumber(int64_t *output);' "$OUT/inout.c" || fail "C Long inout ABI"
+grep -Fq 'void WritePair(Pair *pair);' "$OUT/inout.c" || fail "C record inout ABI"
+grep -Fq 'int32_t Fetch(int32_t (**entry)(int64_t));' "$OUT/inout.c" || fail "C function output ABI"
+"$CC" "${cflags[@]}" -c "$OUT/inout-stub.c" -o "$OUT/inout-stub.o"
+"$CC" "${cflags[@]}" -Werror=incompatible-pointer-types -Werror=int-conversion \
+    "$OUT/inout.c" "$OUT/inout-stub.o" "${libs[@]}" -o "$OUT/inout-c.exe"
+"$LLC" -filetype=obj -relocation-model=pic "$OUT/inout.ll" -o "$OUT/inout.o"
+"$CC" "$OUT/inout.o" "$OUT/runtime.o" "$OUT/inout-stub.o" "${libs[@]}" \
+    -o "$OUT/inout-llvm.exe"
+printf '4294967297\n17\n1\n1\n17\n' >"$OUT/inout.expected"
+for kind in c llvm; do
+    "$OUT/inout-$kind.exe" >"$OUT/inout.$kind.stdout" 2>"$OUT/inout.$kind.stderr" ||
+        fail "$kind inout linked executable failed"
+    tr -d '\r' <"$OUT/inout.$kind.stdout" >"$OUT/inout.$kind.normalized"
+    if ! cmp -s "$OUT/inout.expected" "$OUT/inout.$kind.normalized" || [[ -s "$OUT/inout.$kind.stderr" ]]; then
+        cat "$OUT/inout.$kind.stdout" "$OUT/inout.$kind.stderr" >&2
+        fail "$kind external inout returned unexpected value"
+    fi
+done
+echo "[extern-callback-abi] native C and LLVM linked callback and inout values: PASS"
