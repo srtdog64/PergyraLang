@@ -3,6 +3,8 @@
 // parser must turn that spelling into typed graph rows before semantic use.
 
 import "expr_owner.pgy";
+import "stmt_call_graph_owner.pgy";
+import "../hir/ast_expression_owner_kind_binding.pgy";
 import "../hir/ast_text_arena_projection_owner.pgy";
 import "../hir/ast_expression_lane_policy_owner.pgy";
 
@@ -101,6 +103,7 @@ func ParserAstTextArtifactAppendLane(
 func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
     let base: AstTreeArtifact = AstTreeArtifactFromText(tree_text);
     var rows: AstExpressionGraphRows = AstExpressionGraphRowsEmpty();
+    var bind_calls: Bool = false;
     var node_id: Int = 0;
     while node_id < base.count && rows.ok {
         let kind_value: Option<Int> = TypedAstArenaNodeKind(
@@ -117,6 +120,20 @@ func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
             );
         }
         let kind: Int = UnwrapOption(kind_value);
+        if kind == TypedAstKindUnknownTag() {
+            let parent: Option<Int> = TypedAstArenaParentId(base.arena, node_id);
+            if IsSome(parent) && TypedAstArenaNodeKindIs(base.arena, UnwrapOption(parent), TypedAstKindBlockTag()) {
+                let wire: String = base.arena.provenance_texts[node_id];
+                let extent: Int = StringLength(wire);
+                let cursor: Array<Int> = [0];
+                let fact: ParserExpressionFact = ParserSerializedExpressionGraph(wire, extent, cursor);
+                if fact.ok && cursor[0] == extent && fact.text == wire &&
+                    ParserExpressionMemberCallStatementKind(fact) == TypedAstKindBareCallStmtTag() {
+                    rows = ParserExpressionGraphsAppend(rows, TypedAstKindBareCallStmtTag(), AstExpressionLaneAtom(), fact);
+                    bind_calls = true;
+                }
+            }
+        }
         if TypedAstAliasUse(kind) || kind == TypedAstKindTypeAliasTag() {
             let written: Option<String> = TypedAstArenaTypeName(base.arena, node_id);
             if IsSome(written) && !ParserSerializedProductTypeReady(UnwrapOption(written)) {
@@ -154,6 +171,10 @@ func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
         }
         node_id = node_id + 1;
     }
+    if rows.ok && bind_calls {
+        return AstTreeArtifactBindExpressionOwnerKinds(
+            AstTreeArtifactFromTextWithExpressionGraphs(tree_text, rows));
+    }
     if rows.ok && AstExpressionHasDurationRoot(rows) {
         return AstTreeArtifactFromTextWithExpressionGraphs(tree_text, rows);
     }
@@ -163,28 +184,4 @@ func ParserAstTreeArtifactFromText(tree_text: String) -> AstTreeArtifact {
             base.tree_text, base.count, rows, base.source_modules
         )
     );
-}
-
-func ParserAstTextArtifactForLaneContractReady() -> Bool {
-    let collection_for: AstTreeArtifact = ParserAstTreeArtifactFromText(
-        "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        For: item in items\n          Block:\n            Break\n"
-    );
-    let range_for: AstTreeArtifact = ParserAstTreeArtifactFromText(
-        "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        For: i in 0..3\n          Block:\n            Break\n"
-    );
-    if !AstTreeArtifactReady(collection_for) ||
-        !AstTreeArtifactReady(range_for) {
-        return false;
-    }
-    let collection_rows: AstExpressionGraphRows =
-        collection_for.expression_graphs;
-    let range_rows: AstExpressionGraphRows = range_for.expression_graphs;
-    return ArrayLength(collection_rows.roots) == 1 &&
-        collection_rows.root_owner_kinds[0] == TypedAstKindForStmtTag() &&
-        collection_rows.root_lanes[0] == AstExpressionLaneValue() &&
-        ArrayLength(range_rows.roots) == 2 &&
-        range_rows.root_owner_kinds[0] == TypedAstKindForStmtTag() &&
-        range_rows.root_owner_kinds[1] == TypedAstKindForStmtTag() &&
-        range_rows.root_lanes[0] == AstExpressionLaneValue() &&
-        range_rows.root_lanes[1] == AstExpressionLaneAuxiliary();
 }

@@ -641,6 +641,7 @@ require_max_lines "src/self_hosted/compiler/driver/driver_rung2_semantic_fixture
 require_max_lines "src/self_hosted/parser/expression_graph_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/parser/expression_product_wire_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/parser/expression_duration_wire_contract_owner.pgy" 180
+require_max_lines "src/self_hosted/parser/ast_text_lane_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/mir/expression_graph_fact_owner.pgy" 600
 require_max_lines "src/self_hosted/mir/expression_graph_kind_name_owner.pgy" 300
 require_max_lines "src/self_hosted/codegen/emission/function_binding_env_owner.pgy" 140

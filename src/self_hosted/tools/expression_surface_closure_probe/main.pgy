@@ -6,7 +6,7 @@ import "../../semantic/ast_expression/ast_expression_graph_serialized_parser_con
 import "../../semantic/ast_expression/ast_expression_graph_fail_closed_contract_owner.pgy";
 import "../../parser/expression_graph_contract_owner.pgy";
 import "../../parser/expression_set_literal_contract_owner.pgy";
-import "../../parser/ast_text_artifact_parse_owner.pgy";
+import "../../parser/ast_text_lane_contract_owner.pgy";
 
 func Main() -> Void {
     if !ParserExpressionGraphContractReady() ||
@@ -29,7 +29,8 @@ func Main() -> Void {
     }
     if !SemanticExpressionGraphSerializedParserImportContractReady() ||
         !SemanticExpressionGraphSerializedParserTryContractReady() ||
-        !ParserAstTextArtifactForLaneContractReady() {
+        !ParserAstTextArtifactForLaneContractReady() ||
+        !ParserSerializedMemberRowsContractReady() {
         Log("expression-surface-closure: serialized parser boundary failed");
         Exit(1);
     }

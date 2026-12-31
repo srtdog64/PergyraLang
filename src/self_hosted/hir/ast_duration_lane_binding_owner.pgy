@@ -23,6 +23,14 @@ func AstBindDurationLanes(inout arena: AstArena, ref rows: AstExpressionGraphRow
     var i: Int = 0;
     while i < ArrayLength(arena.kinds) {
         let kind: Int = arena.kinds[i];
+        // Expression owner binding runs after this pass. Account for its
+        // pending atom only when the checked root matches this exact row.
+        if kind == TypedAstKindUnknownTag() && row < ArrayLength(rows.roots) &&
+            rows.root_owner_kinds[row] == TypedAstKindBareCallStmtTag() &&
+            rows.root_lanes[row] == AstExpressionLaneAtom() &&
+            arena.provenance_texts[i] == rows.arena.node_texts[rows.roots[row]] {
+            row = row + 1;
+        }
         var lane: Int = AstExpressionLaneAtom();
         while lane <= AstExpressionLaneAuxiliary() {
             var needed: Bool = false;

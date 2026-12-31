@@ -16,6 +16,12 @@ func ParserExpressionCallStatementKind(
     if IsSome(direct) {
         return TypedAstCallStatementKindForCallee(UnwrapOption(direct));
     }
+    return ParserExpressionMemberCallStatementKind(fact);
+}
+
+// The receiver is already represented by its checked subtree.
+func ParserExpressionMemberCallStatementKind(fact: ParserExpressionFact) -> Int {
+    if !fact.ok { return TypedAstKindUnknownTag(); }
     var call: Int = fact.root;
     while fact.arena.node_kinds[call] ==
         AstExpressionNodeCallArgument() {

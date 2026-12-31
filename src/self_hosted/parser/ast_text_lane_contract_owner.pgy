@@ -1,0 +1,54 @@
+// Executable coverage for compact statement lanes.
+import "ast_text_artifact_parse_owner.pgy";
+
+func ParserAstTextArtifactForLaneContractReady() -> Bool {
+    let collection_for: AstTreeArtifact = ParserAstTreeArtifactFromText(
+        "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        For: item in items\n          Block:\n            Break\n"
+    );
+    let range_for: AstTreeArtifact = ParserAstTreeArtifactFromText(
+        "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        For: i in 0..3\n          Block:\n            Break\n"
+    );
+    if !AstTreeArtifactReady(collection_for) ||
+        !AstTreeArtifactReady(range_for) {
+        return false;
+    }
+    let collection_rows: AstExpressionGraphRows =
+        collection_for.expression_graphs;
+    let range_rows: AstExpressionGraphRows = range_for.expression_graphs;
+    return ArrayLength(collection_rows.roots) == 1 &&
+        collection_rows.root_owner_kinds[0] == TypedAstKindForStmtTag() &&
+        collection_rows.root_lanes[0] == AstExpressionLaneValue() &&
+        ArrayLength(range_rows.roots) == 2 &&
+        range_rows.root_owner_kinds[0] == TypedAstKindForStmtTag() &&
+        range_rows.root_owner_kinds[1] == TypedAstKindForStmtTag() &&
+        range_rows.root_lanes[0] == AstExpressionLaneValue() &&
+        range_rows.root_lanes[1] == AstExpressionLaneAuxiliary();
+}
+
+func ParserSerializedMemberRowReady(text: String, expected_call: Bool) -> Bool {
+    let prefix: String = "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        ";
+    let artifact: AstTreeArtifact = ParserAstTreeArtifactFromText(Concat(prefix, Concat(text, "\n")));
+    if !AstTreeArtifactReady(artifact) { return !expected_call; }
+    let last: Int = artifact.count - 1;
+    let rows: AstExpressionGraphRows = artifact.expression_graphs;
+    if !expected_call {
+        return !TypedAstArenaNodeKindIs(artifact.arena, last, TypedAstKindBareCallStmtTag()) &&
+            ArrayLength(rows.roots) == 0;
+    }
+    let atom: Option<String> = TypedAstArenaAtomText(artifact.arena, last);
+    return TypedAstArenaNodeKindIs(artifact.arena, last, TypedAstKindBareCallStmtTag()) &&
+        IsSome(atom) && UnwrapOption(atom) == text && ArrayLength(rows.roots) == 1 &&
+        rows.root_owner_kinds[0] == TypedAstKindBareCallStmtTag() &&
+        rows.root_lanes[0] == AstExpressionLaneAtom() &&
+        rows.arena.node_texts[rows.roots[0]] == text;
+}
+
+func ParserSerializedMemberRowsContractReady() -> Bool {
+    return ParserSerializedMemberRowReady("Factory().Send()", true) &&
+        ParserSerializedMemberRowReady("items[0].Send(Next())", true) &&
+        ParserSerializedMemberRowReady("CallNow()", true) &&
+        ParserSerializedMemberRowReady("Factory().item", false) &&
+        ParserSerializedMemberRowReady("items[0]", false) &&
+        ParserSerializedMemberRowReady("items[0].Send() extra", false) &&
+        ParserSerializedMemberRowReady("items[0].Send(", false);
+}
