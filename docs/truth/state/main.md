@@ -2,7 +2,15 @@
 
 GPT owns main ([decision](../decisions/2026-12-29_gpt_continues_the_remaining_work.md)). Checked 2026-12-31 KST.
 
-## Current checkpoint (2026-12-31 11:53 KST)
+## Current checkpoint (2026-12-31 17:43 KST)
+
+- Local sole `main` before this state-only update: `56b13201ad78390b5a60ef4e916f6dc1b5e733d4`, tree `bda5c29d3bb03145ee86084c218f290d463246bb`, 43 ahead / 0 behind, tracked clean. Sole published `main` remains `b63acc44513fbd4007a65cc2986982fbd9d2646b`.
+- Exact [published push CI](https://github.com/srtdog64/PergyraLang/actions/runs/52545337798) remains terminal 31 success / 5 failure / 1 skipped on b63. The contracts aggregate is dependent on the failed preparation job; four direct jobs require independent verification. Last fully green push was [52458953217](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217), `15d4987d742f8f4c5ecb977f4f212b50f7a33887`, 37/37. Later Fuzz success does not change full CI.
+- Actual current local structural gates passed: component contract (2,807 line-cap requests, checker unit suite 14 tests, generator drift and build-graph checks), preparation smoke, and SoT owner registry (80 authorities / 153 derived; 67 CLOSED, 11 BRIDGE, 2 ACTIVE). Windows MSYS2 shell, no compiler build. See [gates](gates.md). Two new derived rows classified existing facts; no status promotion.
+- Source/representation changes since earlier checkpoint: [ordered product and Reflect AST](../evidence/2026-12-31_ordered_products_reflect_ast_wire.md), [string cursor optimization](../evidence/2026-12-31_parser_string_cursor.md), [ordered scalar tuple facts](../evidence/2026-12-31_ordered_scalar_tuple_types.md), and [Duration wire](../evidence/2026-12-31_duration_ast_wire.md). Focused current-format Duration C graph checker improves one fixture 6 to 0; other 196 of 197 preserve status and output (six existing graph failures remain). Runtime admission and persisted legacy migration are not established.
+- Other independent candidates (enum qualification, scalar extern carriage/migration, Reflect compile-time metadata) remain unmerged pending the corresponding checked runtime, compatibility or complete integration gates. No full matched installed-driver, LLVM, strict LSan, bootstrap or whole current CI proof. No new remote push or V1 closure.
+
+## Earlier checkpoint (2026-12-31 11:53 KST)
 
 - Published/local-tracking `main`: `b63acc44513fbd4007a65cc2986982fbd9d2646b`; sole remote branch. The [push CI](https://github.com/srtdog64/PergyraLang/actions/runs/52545337798) is terminal, 31 success / 5 failure / 1 skipped.
 - Last fully green push CI: [run 52458953217](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217) on `15d4987d742f8f4c5ecb977f4f212b50f7a33887`, 37/37. Later [Fuzz rotation](https://github.com/srtdog64/PergyraLang/actions/runs/52632150417) on b63 is not full push CI.

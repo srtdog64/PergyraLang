@@ -2,6 +2,9 @@
 
 Owner: Claude lane (GPT root lane's work since 2026-11-19).
 Checked 2026-12-31 KST. Each run records its own source and executable. Local parser-only measurements: [keyword classification](../../agent_work_directives/review_selfhost_keyword_extent_guard_2026-12-31.md) C/LLVM 0.57 to 0.10 s (5.7x component); [generic label copy](../../agent_work_directives/review_selfhost_type_label_window_perf_2026-12-31.md) synthetic 1,000 declarations C/LLVM 0.05 to 0.02 s (2.5x) and RSS 58,348/58,200 to 22,576/22,420 KiB (about 61% reduction); identical AST. Real parser root timings effectively unchanged. [Number window copy](../../agent_work_directives/review_selfhost_number_window_copy_2026-12-31.md) no meaningful speedup. Not whole-compiler or installed-driver performance.
+
+Additional focused measurements: [shared string cursor](../evidence/2026-12-31_parser_string_cursor.md) eight inputs, forty scanner repetitions per process, sum of medians 193.8964 to 184.3395 ms (4.93% reduction), maximum process working set 8,552,448 to 7,933,952 bytes; 134 and 396 paired output comparisons and 60 independently replayed paired controls matched. [Ordered AST comparison](../evidence/2026-12-31_ordered_products_reflect_ast_wire.md) eight inputs, 80 runs, sum of per-input medians 272.27 to 280.71 ms (+3.1%); this is correctness work, not a speedup. Neither is a whole-compiler performance result.
+
 [Current source and fixed replay](../evidence/2026-12-26_compiler_scale.md) · [Ownership stress](../evidence/2026-12-26_ownership_review.md#stress-measurements) · [CI](main.md)
 
 ## Fixed DRV-2 (historical source anchors)
