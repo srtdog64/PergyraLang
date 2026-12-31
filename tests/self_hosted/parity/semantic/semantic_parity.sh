@@ -319,6 +319,55 @@ run_ordered_scalar_tuple_probe() {
     echo "[self-host-parity:semantic] backend=$backend ordered scalar tuple assertions passed"
 }
 
+run_grouped_direct_calls() {
+    local backend="$1" tool_bin="$2"
+    local dir="$PERGYRA_TOOL_BUILD_DIR/grouped_calls_$backend"
+    local name args code form head rc input call
+    mkdir -p "$dir"
+    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
+    while IFS='|' read -r name args code; do
+        for form in plain grouped nested plain_comments grouped_comments; do
+            head="$name"
+            if [[ "$form" == grouped ]]; then head="($name)"; fi
+            if [[ "$form" == nested ]]; then head="( ( $name ) )"; fi
+            if [[ "$form" == grouped_comments ]]; then head="($name)"; fi
+            call="$head($args)"
+            if [[ "$form" == plain_comments || "$form" == grouped_comments ]]; then
+                call="$head /* gap */ (/* ) */ /* , */ $args /* ( */) /* ; */"
+            fi
+            input="call.pgy"
+            printf '%s\n' 'func Take(x: Int) -> Void { Log(x); }' 'func DoIt() -> Void { }' \
+                "func Main() -> Void { $call; }" >"$dir/$input"
+            rc=0
+            (cd "$dir" && "$tool_bin" --check "$input") >"$dir/$form.raw" || rc=$?
+            tr -d '\r' <"$dir/$form.raw" >"$dir/$form.out"
+            if [[ "$code" == ok ]]; then
+                [[ "$rc" == 0 ]] && grep -Fxq 'Status: ok' "$dir/$form.out" || return 1
+            else
+                [[ "$rc" == 1 ]] && grep -Fxq "Code: $code" "$dir/$form.out" || return 1
+            fi
+            diff -u "$dir/plain.out" "$dir/$form.out"
+        done
+    done <<'GROUPED_CASES'
+DoIt||ok
+Exit|0|ok
+Exit|true|call_arg_type_mismatch
+Exit|1L|call_arg_type_mismatch
+Exit|"1"|call_arg_type_mismatch
+Exit||call_arity_mismatch
+Exit|1, 2|call_arity_mismatch
+Take|1|ok
+Take|true|call_arg_type_mismatch
+Take||call_arity_mismatch
+Take|1, 2|call_arity_mismatch
+Missing|1|undefined_function
+Take|/* ) */ true|call_arg_type_mismatch
+Take|/* ) */ 1|ok
+Take|1 /* , */ , 2|call_arity_mismatch
+Take|"/* ) */"|call_arg_type_mismatch
+GROUPED_CASES
+}
+
 run_semantic_backend() {
     local backend="$1"
     local tool_bin="$2"
@@ -418,6 +467,7 @@ for backend in $BACKENDS; do
     fi
     run_ordered_scalar_tuple_probe "$backend"
     run_semantic_backend "$backend" "$tool_bin"
+    run_grouped_direct_calls "$backend" "$tool_bin"
 done
 
 echo "[self-host-parity:semantic] rung-2 parity ok (${#SOURCE_PAIRS[@]} fixtures; backends=$BACKENDS)"

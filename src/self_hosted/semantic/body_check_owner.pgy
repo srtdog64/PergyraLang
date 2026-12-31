@@ -327,7 +327,10 @@ func CheckBody(content: String, content_extent: Int, start: Int, end: Int, retur
                 }
             }
         }
-        let stmt_call_error: String = CheckCall(Substring(content, i, stmt_end - i), names, types, modes, func_names, func_rets, func_params, internal_caller_ready);
+        let stmt_call_error: String = CheckCall(
+            SemanticCallStatementSource(Substring(content, i, stmt_end - i)),
+            names, types, modes, func_names, func_rets, func_params, internal_caller_ready
+        );
         if StringLength(stmt_call_error) > 0 {
             return stmt_call_error;
         }

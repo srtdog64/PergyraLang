@@ -50,14 +50,32 @@ func ParseOneStmtCore(content: String, content_extent: Int, start: Int, inout cu
             cursor_out, stmt_indent, expression_graphs);
     }
     if StringLength(head) == 0 {
-        // These primary expressions can start a receiver. Only a complete
-        // member call can use this path as a statement.
         let first_byte: Int = SourceByteAt(content, content_extent, content_extent, head_start);
         if ParserReceiverPrimaryStart(first_byte) {
-            let receiver_call: ParserExpressionFact = ParseBoundExprFact(
-                location_context.bindings, content, content_extent, head_start, cursor_out);
-            let kind: Int = ParserExpressionMemberCallStatementKind(receiver_call);
-            if kind == TypedAstKindBareCallStmtTag() {
+            var receiver_call: ParserExpressionFact = ParserExpressionInvalid();
+            var grouped_name: Bool = false;
+            if first_byte == SourceByteOf("(") {
+                let primary: ParserExpressionFact = ParserParenthesizedBaseFact(
+                    location_context.bindings, content, content_extent, head_start, cursor_out);
+                if primary.ok {
+                    // A lowered value such as interpolation can itself be a call.
+                    // Only a grouped name can introduce an ordinary direct call.
+                    grouped_name = primary.arena.node_kinds[primary.root] == AstExpressionNodeLeaf() &&
+                        ParserExpressionCallableCallee(primary);
+                    receiver_call = ApplyPostfixFact(location_context.bindings, content,
+                        content_extent, primary, cursor_out[0], cursor_out);
+                }
+            } else {
+                receiver_call = ParseBoundExprFact(
+                    location_context.bindings, content, content_extent, head_start, cursor_out);
+            }
+            var kind: Int = TypedAstKindUnknownTag();
+            if grouped_name {
+                kind = ParserExpressionCallStatementKind(receiver_call);
+            } else {
+                kind = ParserExpressionMemberCallStatementKind(receiver_call);
+            }
+            if kind != TypedAstKindUnknownTag() {
                 // Require the documented code-statement terminator on these
                 // new starts. Leave legacy newline handling on existing starts.
                 let next: Option<Int> = ExpectOptWithin(content, content_extent, cursor_out[0], ";");

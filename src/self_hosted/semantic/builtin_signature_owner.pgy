@@ -92,7 +92,7 @@ func SemanticBuiltinSignatureRows() -> Array<String> {
         "Args^Array<String>^none",
         "Log^Unknown^Unknown",
         "Print^Void^Unknown",
-        "Exit^Unknown^Unknown",
+        "Exit^Unknown^Int",
         "StringJoin^String^Array<String>|String",
         "Join^String^Array<String>|String",
         "Split^Array<String>^String|String",

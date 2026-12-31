@@ -197,14 +197,29 @@ run_receiver_statement_starts() {
     local prefix="$PERGYRA_TOOL_BUILD_DIR/receiver_${backend}"
     local input="$prefix.pgy" stmt code rc
     tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
-    printf '%s\n' 'func Main() -> Void { "abc".Send(); (a+b).Send(); [1, 2].Send(); }' >"$input"
+    printf '%s\n' 'func Main() -> Void { "abc".Send(); (a+b).Send(); [1, 2].Send(); (DoIt)(); ((Take))(1); }' >"$input"
     (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
     tr -d '\r' <"$prefix.raw" | sed -n 's/^        //p' >"$prefix.rows"
-    printf '%s\n' '"abc".Send()' '(a + b).Send()' '[1, 2].Send()' >"$prefix.expected"
+    printf '%s\n' '"abc".Send()' '(a + b).Send()' '[1, 2].Send()' 'DoIt()' 'Take(1)' >"$prefix.expected"
     diff -u "$prefix.expected" "$prefix.rows"
 
+    # Dedicated statement kinds must retain their ordinary compact rows.
+    local calls
+    for calls in 'Log(1); ArrayPush(xs, 1); ArraySet(xs, 0, 1); ArrayPop(xs); Exit(0);' \
+        '(Log)(1); (ArrayPush)(xs, 1); (ArraySet)(xs, 0, 1); (ArrayPop)(xs); (Exit)(0);' \
+        '((Log))(1); ((ArrayPush))(xs, 1); ((ArraySet))(xs, 0, 1); ((ArrayPop))(xs); ((Exit))(0);'; do
+        printf 'func Main() -> Void { var xs: Array<Int> = [1, 2]; %s }\n' "$calls" >"$input"
+        (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
+        if [[ "$calls" == Log* ]]; then
+            cp "$prefix.raw" "$prefix.direct"
+        else
+            diff -u "$prefix.direct" "$prefix.raw"
+        fi
+    done
+
     for stmt in 'arr[0];' 'Factory().field;' '"abc";' '(a+b);' '[1, 2];' \
-        '"abc".Send(;' '(a+b).Send() extra;' '"abc".Send()'; do
+        '(DoIt);' '(1)();' '(DoIt,)();' '(DoIt())();' '(DoIt)(,);' '(DoIt)()' \
+        '("${x}");' '"abc".Send(;' '(a+b).Send() extra;' '"abc".Send()'; do
         code=statement_head_unexpected_token
         if [[ "$stmt" == 'arr[0];' || "$stmt" == 'Factory().field;' ]]; then
             code=statement_kind_unsupported

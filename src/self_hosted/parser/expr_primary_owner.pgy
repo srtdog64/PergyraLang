@@ -25,8 +25,6 @@ func ParsePrimaryFact(
     var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start);
     let c: Int = CharCode(content, content_extent, i);
     var base: String = "";
-    var grouped: ParserExpressionFact = ParserExpressionInvalid();
-    var preserves_grouped_graph: Bool = false;
     var array_literal: ParserExpressionFact = ParserExpressionInvalid();
     var preserves_array_literal_graph: Bool = false;
     var set_literal: ParserExpressionFact = ParserExpressionInvalid();
@@ -109,46 +107,10 @@ func ParsePrimaryFact(
         base = Concat("lambda(", Concat(lam_params, ")"));
         if pipe_return.name != "" { base = AstExpressionLambdaReturnText(base, pipe_return.name); }
     } else if c == SourceByteOf("(") {
-        let after_open: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
-        if ParserLambdaHeaderStarts(content, content_extent, i, false) {
-            let source: ParserLambdaSourceFact =
-                ParserLambdaSourceAt(bindings, content, content_extent, i, cursor_out);
-            if !source.header.ok { return source.header; }
-            return ApplyPostfixFact(bindings, content, content_extent, source.header, cursor_out[0], cursor_out);
-        } else {
-            // Only a comma left by the expression grammar starts a product.
-            // Commas consumed by calls, strings or containers stay with them.
-            i = after_open;
-            if ParserByteIsWithin(content, content_extent, i, ")") {
-                grouped = ParserExpressionEmptyTuple();
-            } else {
-                var element: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
-                if !element.ok { return element; }
-                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
-                if ParserByteIsWithin(content, content_extent, i, ",") {
-                    grouped = ParserExpressionEmptyTuple();
-                    while true {
-                        grouped = ParserExpressionBinary(AstExpressionNodeTupleElement(),
-                            AstExpressionTupleAppendText(grouped.text, element.text), grouped, element);
-                        if !grouped.ok { return grouped; }
-                        if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
-                        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
-                        if ParserByteIsWithin(content, content_extent, i, ")") { break; }
-                        element = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
-                        if !element.ok { return element; }
-                        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
-                    }
-                } else {
-                    grouped = element;
-                }
-            }
-            if !ParserByteIsWithin(content, content_extent, i, ")") {
-                return ParserExpressionInvalidAt(i, "expected_token");
-            }
-            i = i + 1;
-            base = grouped.text;
-            preserves_grouped_graph = true;
-        }
+        let primary: ParserExpressionFact = ParserParenthesizedBaseFact(
+            bindings, content, content_extent, i, cursor_out);
+        if !primary.ok { return primary; }
+        return ApplyPostfixFact(bindings, content, content_extent, primary, cursor_out[0], cursor_out);
     } else if (c == SourceByteOf("$") || c == SourceByteOf("f")) &&
         ParserByteIsWithin(content, content_extent, i + 1, "\"") {
         // `f"..."` and `$"..."` are the same stable form with `{expr}`
@@ -416,11 +378,56 @@ func ParsePrimaryFact(
     if preserves_bool_literal_fact {
         base_fact = ParserExpressionBoolLiteral(base);
     }
-    if preserves_grouped_graph { base_fact = grouped; }
     if preserves_array_literal_graph { base_fact = array_literal; }
     if preserves_set_literal_graph { base_fact = set_literal; }
     if preserves_interpolation_graph { base_fact = interpolation; }
     return ApplyPostfixFact(bindings, content, content_extent, base_fact, i, cursor_out);
+}
+
+// Return the grouped primary before applying any following call or member suffix.
+func ParserParenthesizedBaseFact(
+    ref bindings: ParserModuleBindings,
+    content: String, content_extent: Int, start: Int,
+    inout cursor_out: Array<Int>
+) -> ParserExpressionFact {
+    if ParserLambdaHeaderStarts(content, content_extent, start, false) {
+        let source: ParserLambdaSourceFact =
+            ParserLambdaSourceAt(bindings, content, content_extent, start, cursor_out);
+        return source.header;
+    }
+    var grouped: ParserExpressionFact = ParserExpressionInvalid();
+    // Only a comma left by the expression grammar starts a product.
+    // Commas consumed by calls, strings or containers stay with them.
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, start + 1);
+    if ParserByteIsWithin(content, content_extent, i, ")") {
+        grouped = ParserExpressionEmptyTuple();
+    } else {
+        var element: ParserExpressionFact = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
+        if !element.ok { return element; }
+        i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+        if ParserByteIsWithin(content, content_extent, i, ",") {
+            grouped = ParserExpressionEmptyTuple();
+            while true {
+                grouped = ParserExpressionBinary(AstExpressionNodeTupleElement(),
+                    AstExpressionTupleAppendText(grouped.text, element.text), grouped, element);
+                if !grouped.ok { return grouped; }
+                if !ParserByteIsWithin(content, content_extent, i, ",") { break; }
+                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i + 1);
+                if ParserByteIsWithin(content, content_extent, i, ")") { break; }
+                element = ParseBoundExprFact(bindings, content, content_extent, i, cursor_out);
+                if !element.ok { return element; }
+                i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, cursor_out[0]);
+            }
+        } else {
+            grouped = element;
+        }
+    }
+    if !ParserByteIsWithin(content, content_extent, i, ")") {
+        return ParserExpressionInvalidAt(i, "expected_token");
+    }
+    i = i + 1;
+    ArraySet(cursor_out, 0, i);
+    return grouped;
 }
 
 // Native's map literal `{ KEY: VALUE, ... }`, a trailing `,` allowed. The
