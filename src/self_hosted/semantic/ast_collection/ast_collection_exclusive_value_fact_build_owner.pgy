@@ -292,6 +292,7 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
                             facts.dep_formals, facts.dep_paths, facts.paths, starts, ends, consumed, copied, facts.empty_locals, facts.field_reads, function_id,
                             statements.node_ids[row], UnwrapOption(value), false, 0, 0, UnwrapOption(value));
                     }
+                    SemanticAstCollectionExclusiveShareReceiverParts(signatures, UnwrapOption(signature), part);
                     if SemanticAstCollectionExclusiveRecordReturn(facts, function_id, part) { changed = true; }
                 }
             }

@@ -253,6 +253,24 @@ func SemanticAstCollectionExclusiveRecordPath(
     return path;
 }
 
+// The analysis follows a call's result back to its arguments. A method's
+// receiver is no argument, so what the result holds of `self` counts as shared.
+func SemanticAstCollectionExclusiveShareReceiverParts(
+    ref signatures: SemanticAstFunctionSignatureFacts, signature: Int,
+    inout part: SemanticAstCollectionExclusiveClass
+) -> Void {
+    if signatures.receiver_source_param_offsets[signature] != 1 { return; }
+    let receiver: Int = signatures.param_node_ids[signatures.param_starts[signature]];
+    var index: Int = 0;
+    while index < ArrayLength(part.deps) {
+        if part.deps[index] == receiver {
+            if part.dep_fields[index] == "" { part.exclusive = false; }
+            else { SemanticAstCollectionExclusiveAddSharedField(part, part.dep_fields[index]); }
+        }
+        index = index + 1;
+    }
+}
+
 // One return of a tracked result: a shared class marks the result shared, an
 // exclusive one marks its dependencies as carrying formals ("F"; "cn:F" paths
 // "ci:F:i", each a source field landing at a result field) and its shared
