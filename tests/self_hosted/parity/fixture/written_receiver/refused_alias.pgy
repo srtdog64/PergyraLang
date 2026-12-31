@@ -1,0 +1,15 @@
+// unproduced inout_argument_alias
+// native refuses each inout argument must be a distinct variable
+// One value cannot be the receiver and another `inout` argument of a call.
+class Cell {
+    var n: Int;
+    func Move(inout self, inout other: Cell) -> Void {
+        self.n = 1;
+        other.n = 2;
+    }
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Move(c);
+    Print("${c.n}\n");
+}

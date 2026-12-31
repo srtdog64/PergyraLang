@@ -141,7 +141,7 @@ func SemanticAstAnalysisResolveExpressionPlacesFromAdmittedBody(
                             analysis.signatures, analysis.constructors, UnwrapOption(function_node_id),
                             names, types
                         ) && SemanticAstExpressionSeedParameterModes(
-                            analysis.signatures, UnwrapOption(function_node_id),
+                            analysis.signatures, analysis.constructors, UnwrapOption(function_node_id),
                             modes
                         ) && SemanticAstExpressionSeedVisibleLocals(
                             artifact, analysis.local_bindings,

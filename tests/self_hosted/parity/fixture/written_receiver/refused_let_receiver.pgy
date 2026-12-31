@@ -1,0 +1,12 @@
+// unproduced immutable_binding_write
+// native refuses Cannot reassign immutable binding 'c'
+// An immutable binding cannot be the receiver of a changing method.
+class Cell {
+    var n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+}
+func Main() -> Void {
+    let c: Cell = Cell(1);
+    c.Up();
+    Print("${c.n}\n");
+}

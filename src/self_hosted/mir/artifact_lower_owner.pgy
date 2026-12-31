@@ -22,6 +22,7 @@ import "../semantic/ast_generic_specialization_query_owner.pgy";
 import "../semantic/role_operator_resolution_owner.pgy";
 import "region_site_projection_owner.pgy";
 import "compiler_clone_landing_owner.pgy";
+import "receiver_spelling_owner.pgy";
 import "current_source_evidence_candidate_owner.pgy";
 func SelfMirArtifactPressureStage(enabled: Bool, stage: String) -> Void {
     if enabled {
@@ -246,6 +247,8 @@ func SelfMirProgramFactsBeforeCanonicalIdsObservedWithBoundary(
     // once alongside the expression arena after all selectors are fixed.
     facts.routines.call_handoff = SelfMirCallHandoffRows(
         collection_ownership.call_handoff, facts.routines.call_handoff.selectors, true);
+    facts = SelfMirReceiverSpellingApply(facts);
+    if !facts.ok { return facts; }
     return SelfMirCompilerCloneLandingApply(facts);
 }
 

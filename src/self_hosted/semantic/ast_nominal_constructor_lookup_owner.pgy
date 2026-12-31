@@ -72,11 +72,12 @@ func SemanticAstNominalFieldType(ref facts: SemanticAstNominalConstructorFacts, 
 
 // An identity host's state is governed by its field and action authority, so
 // an immutable binding of one does not freeze it (native admits the same
-// writes in semantic_admit_value_mutation). Every nominal kind but struct is a host.
+// writes in semantic_admit_value_mutation). A struct and a class are values:
+// their binding's permission holds for their fields.
 func SemanticAstNominalIdentityHostType(ref facts: SemanticAstNominalConstructorFacts, type_name: String) -> Bool {
     let canonical: SemanticCanonicalTypeNameFact = SemanticCanonicalTypeNameFactFrom(type_name);
     let row: Option<Int> = SemanticAstNominalConstructorIndexForName(facts, canonical.nominal_base_name);
     if !IsSome(row) { return false; }
     let family: String = facts.nominal_kinds[UnwrapOption(row)];
-    return family != "struct" && family != "";
+    return family != "struct" && family != "class" && family != "";
 }

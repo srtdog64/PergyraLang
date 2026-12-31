@@ -107,11 +107,11 @@ func SelfMirCurrentProjectionBoundaryCanonicalEffects(ref facts: SelfMirProgramF
     ref a: SelfMirCurrentProjectionReceiverCall, ref b: SelfMirCurrentProjectionReceiverCall, ref effects: SelfMirCurrentProjectionBoundaryEffects) -> Bool {
     if !shape.valid||!a.valid||!b.valid||!effects.valid{return false;}
     let wi: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,a.target);let ri: Int=SelfMirCurrentProjectionBoundaryMethodCanonicalInstruction(facts,b.target);
-    if wi<0||ri<0||wi==ri||facts.cfg.instructions.kinds[wi]!="def"||facts.cfg.instructions.names[wi]!="ssa-def"||
-        facts.cfg.instructions.source_types[wi]!="AST_ASSIGNMENT"||facts.cfg.instructions.arg1s[wi]!="owner_field"||
-        facts.cfg.instructions.abi_type_names[wi]!="Int"||
-        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr0_graphs,wi,effects.write_value)||
-        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr1_graphs,wi,effects.write_target)||
+    if wi<0||ri<0||wi==ri||facts.cfg.instructions.kinds[wi]!="assign"||facts.cfg.instructions.names[wi]!="assign"||
+        facts.cfg.instructions.source_types[wi]!="AST_ASSIGNMENT"||facts.cfg.instructions.arg1s[wi]!="default_param"||
+        facts.cfg.instructions.abi_type_names[wi]!=""||
+        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr0_graphs,wi,effects.write_target)||
+        !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr1_graphs,wi,effects.write_value)||
         facts.cfg.instructions.kinds[ri]!="stmt"||facts.cfg.instructions.source_types[ri]!="AST_CALL"||facts.cfg.instructions.arg0s[ri]!="Log"||
         facts.cfg.instructions.expr1_graphs.has_roots[ri]!=0||facts.cfg.instructions.use_counts[ri]!=0||
         !SelfMirCurrentProjectionBoundaryCanonicalGraphReady(facts,facts.cfg.instructions.expr0_graphs,ri,effects.read_value){return false;}

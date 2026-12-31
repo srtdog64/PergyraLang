@@ -22,6 +22,8 @@ import "ast_local_binding_identity_owner.pgy";
 import "ast_call_identity_index_owner.pgy";
 import "ast_expression/ast_expression_graph_view_owner.pgy";
 import "ast_nominal_constructor_lookup_owner.pgy";
+import "ast_expression/ast_expression_owner_field_environment_owner.pgy";
+import "ast_receiver_signature_owner.pgy";
 
 struct SemanticAstInoutArgumentRefusal {
     present: Bool;
@@ -136,6 +138,12 @@ func SemanticAstInoutArgumentRefusalFor(
                 if IsSome(source_id) && IsSome(source_mode_fact) && UnwrapOption(source_id) == carried.syntax_id {
                     binding_id = carried.syntax_id;
                     source_mode = UnwrapOption(source_mode_fact);
+                    if UnwrapOption(mode) == 1 && carried.ordinal == 0 && signatures.receiver_source_param_offsets[UnwrapOption(caller)] == 1 &&
+                        SemanticAstSignatureKeepsReceiver(signatures, constructors, UnwrapOption(caller)) {
+                        return SemanticAstInoutArgumentRefusal(true, "immutable_field_write",
+                            SemanticError3("immutable_field_write", "field", "self", "callee", callee,
+                                "missing_fact", "inout_self"));
+                    }
                 }
             } else if carried.ok && carried.kind == SemanticExpressionBindingNone() && carried.syntax_id == 0 {
                 let local_identity: SemanticAstLocalBindingIdentity = SemanticAstScopedLocalBindingIdentityForGraphLeaf(

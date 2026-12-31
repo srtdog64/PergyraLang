@@ -15,6 +15,7 @@ import "ast_expression_graph_field_type_owner.pgy";
 import "../expr_type_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression_graph_set_literal_owner.pgy";
+import "ast_expression_place_value_type_owner.pgy";
 import "ast_expression_graph_wrapper_value_owner.pgy";
 import "ast_expression_graph_collection_mutation_owner.pgy";
 import "ast_expression_graph_call_view_owner.pgy";
@@ -140,19 +141,10 @@ func SemanticAstExpressionCallErrorFromGraph(
         if !argument_verdict.ok {
             return argument_verdict.diagnostic_message;
         }
-        var actual: String = argument_verdict.inferred_type_name;
-        if SemanticExpressionGraphArrayLiteralMatchesDeclaredType(
-            graph, argument_node, expected, constructors, names, types,
-            function_names, function_returns, enum_facts.value_scope
-        ) || SemanticExpressionGraphSetLiteralMatchesDeclaredType(
-            graph, argument_node, expected, constructors, names, types,
-            function_names, function_returns, enum_facts.value_scope
-        ) {
-            actual = expected;
-        }
-        actual = SemanticContextualBuiltinExpectedTypeFromGraph(
-            graph, argument_node, Some(expected), true, actual
-        );
+        var actual: String = SemanticExpressionGraphValueTypeAtPlace(
+            graph, argument_node, expected, argument_verdict.inferred_type_name,
+            constructors, names, types, function_names, function_returns,
+            enum_facts.value_scope);
         actual = SemanticExpressionGraphDeclaredCallableValueTypeName(
             graph, argument_node, signatures, names, actual, enum_facts.value_scope
         );
@@ -352,7 +344,8 @@ func SemanticAstExpressionVerdictFromGraphCore(
     let core_target: SemanticExpressionCallTargetFact = SemanticExpressionGraphResolvedCallTarget(graph, root_id,
         constructors, names, types, function_names, function_returns, enum_facts.value_scope);
     let list_call: SemanticExpressionGraphListCallFact = SemanticExpressionGraphListCallFactFromResolvedTarget(
-        graph, root_id, core_target, names, types, enum_facts.value_scope);
+        graph, root_id, core_target, constructors, names, types,
+        function_names, function_returns, enum_facts.value_scope);
     if list_call.applies && !list_call.ok {
         return SemanticAstExpressionVerdict(
             false, list_call.diagnostic_code,
@@ -366,13 +359,15 @@ func SemanticAstExpressionVerdictFromGraphCore(
     }
     let call_view: SemanticCallSpineView = SemanticCallSpineViewFromGraph(graph, root_id);
     let queue_call: SemanticExpressionGraphQueueCallFact = SemanticExpressionGraphQueueCallFactFromResolvedTarget(
-        graph, root_id, core_target, names, types, enum_facts.value_scope);
+        graph, root_id, core_target, constructors, names, types,
+        function_names, function_returns, enum_facts.value_scope);
     if queue_call.applies && !queue_call.ok {
         return SemanticAstExpressionVerdict(
             false, queue_call.diagnostic_code, queue_call.diagnostic_message, text, "Unknown");
     }
     let set_call: SemanticExpressionGraphSetCallFact = SemanticExpressionGraphSetCallFactFromResolvedTarget(
-        graph, root_id, core_target, names, types, enum_facts.value_scope);
+        graph, root_id, core_target, constructors, names, types,
+        function_names, function_returns, enum_facts.value_scope);
     if set_call.applies && !set_call.ok {
         return SemanticAstExpressionVerdict(
             false, set_call.diagnostic_code, set_call.diagnostic_message, text, "Unknown");

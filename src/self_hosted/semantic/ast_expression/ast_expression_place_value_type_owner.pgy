@@ -1,0 +1,25 @@
+// The type an empty collection takes from the place it is stored in.
+//
+// `[]`, `{}`, `MapNew()` and the other empty constructors name no element
+// type: a parameter, a result or a field that declares one decides it.
+
+import "ast_expression_graph_array_literal_owner.pgy";
+import "ast_expression_graph_set_literal_owner.pgy";
+import "../ast_contextual_builtin_type_owner.pgy";
+
+func SemanticExpressionGraphValueTypeAtPlace(
+    ref graph: SemanticExpressionGraphFacts, node_id: Int, declared: String, inferred: String,
+    ref constructors: SemanticAstNominalConstructorFacts, names: Array<String>, types: Array<String>,
+    ref function_names: SemanticCallableNameTable, ref function_returns: Array<String>,
+    ref enum_values: SemanticAstEnumValueScope
+) -> String {
+    if SemanticExpressionGraphArrayLiteralMatchesDeclaredType(
+        graph, node_id, declared, constructors, names, types,
+        function_names, function_returns, enum_values
+    ) || SemanticExpressionGraphSetLiteralMatchesDeclaredType(
+        graph, node_id, declared, constructors, names, types,
+        function_names, function_returns, enum_values
+    ) { return declared; }
+    return SemanticContextualBuiltinExpectedTypeFromGraph(
+        graph, node_id, Some(declared), true, inferred);
+}

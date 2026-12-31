@@ -230,7 +230,7 @@ func SemanticAstAnalysisResolveExpressionIdentities(
                         // mode row names its passing mode.
                         let mode_row: Int = EnvRowForName(names, binding_name);
                         if IsSome(function_node) && mode_row >= 0 &&
-                            (modes[mode_row] == "default_param" ||
+                            (modes[mode_row] == "default_param" || modes[mode_row] == "readonly_receiver" ||
                              modes[mode_row] == "inout_param" ||
                              modes[mode_row] == "own_param" ||
                              modes[mode_row] == "ref_param") {

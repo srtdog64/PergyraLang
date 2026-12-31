@@ -1,0 +1,32 @@
+// prints 4 27 50 16
+// In a subject the same rule holds: a payload or a loop variable named like a
+// field hides it only where it is in scope.
+subject Unit {
+    var hp: Int;
+    func Match(self, o: Option<Int>) -> Int {
+        match o {
+            case Some(hp): self.hp = self.hp + hp; return hp;
+            case None: return 0;
+        }
+    }
+    func Loop(self, xs: Array<Int>) -> Int {
+        var t: Int = 0;
+        for hp in xs { t = t + hp; }
+        hp = hp + t;
+        return t + hp;
+    }
+    func Local(self) -> Int {
+        if hp > 0 {
+            let hp: Int = 50;
+            return hp;
+        }
+        return hp;
+    }
+}
+func Main() -> Void {
+    let unit: Unit = Unit(1);
+    let a: Int = unit.Match(Some(4));
+    let b: Int = unit.Loop([5, 6]);
+    let c: Int = unit.Local();
+    Print("${a} ${b} ${c} ${unit.hp}\n");
+}

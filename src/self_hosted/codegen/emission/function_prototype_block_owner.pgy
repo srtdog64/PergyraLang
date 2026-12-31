@@ -66,7 +66,7 @@ func CodegenFunctionPrototypeBlock(
             var wrote_param: Bool = false;
             let implicit_receiver: Option<String> =
                 CodegenImplicitReceiverCParameterOrDie(
-                    receiver_facts, i, owner, struct_env
+                    receiver_facts, signatures, i, owner, struct_env
                 );
             if IsSome(implicit_receiver) {
                 TextBuilderAppend(output, UnwrapOption(implicit_receiver));
@@ -182,7 +182,7 @@ func CodegenFunctionPrototypeBlock(
             CodegenSemanticFunctionOwnerOrDie(signatures, signature_index);
         let specialized_implicit_receiver: Option<String> =
             CodegenImplicitReceiverCParameterOrDie(
-                receiver_facts, signature_index, specialized_owner, struct_env
+                receiver_facts, signatures, signature_index, specialized_owner, struct_env
             );
         var wrote_param: Bool = false;
         if IsSome(specialized_implicit_receiver) {

@@ -1,0 +1,12 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// The bare name of a field is that field of the read-only receiver.
+class Cell {
+    var n: Int;
+    func Bad(self) -> Void { n = 2; }
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Bad();
+    Print("${c.n}\n");
+}

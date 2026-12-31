@@ -1,0 +1,28 @@
+// prints 0 0|1 1|0 1|0|0|0
+// leaves 418/7
+// An empty collection takes the element type of the place it is stored in: a
+// constructor field, a result, a parameter and an assigned field or local.
+class Store {
+    var rows: HashMap<String, Int>;
+    var items: Array<Int>;
+    func Reset(inout self) -> Void { self.rows = MapNew(); }
+}
+func Fresh() -> Store { return Store(MapNew(), []); }
+func Rows() -> HashMap<String, Int> { return MapNew(); }
+func Size(rows: HashMap<String, Int>) -> Int { return MapSize(rows); }
+func Main() -> Void {
+    var store: Store = Fresh();
+    Print("${MapSize(store.rows)} ${ArrayLength(store.items)}\n");
+    MapSet(store.rows, "a", 3);
+    ArrayPush(store.items, 4);
+    Print("${MapSize(store.rows)} ${ArrayLength(store.items)}\n");
+    store.Reset();
+    Print("${MapSize(store.rows)} ${ArrayLength(store.items)}\n");
+    var held: Store = Store(Rows(), []);
+    Print("${MapSize(held.rows)}\n");
+    Print("${Size(MapNew())}\n");
+    var again: HashMap<String, Int> = MapNew();
+    MapSet(again, "x", 1);
+    again = MapNew();
+    Print("${MapSize(again)}\n");
+}

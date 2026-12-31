@@ -40,8 +40,11 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
     ref target: SemanticExpressionCallTargetFact,
+    ref constructors: SemanticAstNominalConstructorFacts,
     names: Array<String>,
     types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticExpressionGraphQueueCallFact {
     // The head decides whether the reader applies; the argument rows are
@@ -93,9 +96,9 @@ func SemanticExpressionGraphQueueCallFactFromResolvedTarget(
             "Unknown"
         );
     }
-    let queue_type: String = SemanticExpressionGraphCallArgumentScalarTypeName(
+    let queue_type: String = SemanticExpressionGraphCallArgumentTypeName(
         graph, call.argument_nodes[protocol.receiver_argument_index],
-        names, types, enum_values
+        constructors, names, types, function_names, function_returns, enum_values
     );
     let shape: SemanticConstructedTypeNameFact =
         SemanticConstructedTypeNameFactFrom(queue_type);
@@ -143,6 +146,7 @@ func SemanticExpressionGraphQueueCallFactFromGraph(
             function_names, function_returns, enum_values
         );
     return SemanticExpressionGraphQueueCallFactFromResolvedTarget(
-        graph, root_id, target, names, types, enum_values
+        graph, root_id, target, constructors, names, types,
+        function_names, function_returns, enum_values
     );
 }

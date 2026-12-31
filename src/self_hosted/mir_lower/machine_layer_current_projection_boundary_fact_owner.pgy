@@ -109,7 +109,7 @@ func MirCurrentProjectionBoundaryReady(ref admitted: MirMachineLayerAdmittedJson
         !MirCurrentProjectionInstructionReady(admitted.routines,f.constructor_row,f.constructor_id,"def","AST_LET_DECL")||
         !MirCurrentProjectionInstructionReady(admitted.routines,f.first_call_row,f.first_call_id,"stmt","AST_CALL")||
         !MirCurrentProjectionInstructionReady(admitted.routines,f.second_call_row,f.second_call_id,"stmt","AST_CALL")||
-        !MirCurrentProjectionMethodReady(admitted.routines,first,owner,f.first_formal,f.write_row,f.write_id,"def","AST_ASSIGNMENT")||
+        !MirCurrentProjectionMethodReady(admitted.routines,first,owner,f.first_formal,f.write_row,f.write_id,"assign","AST_ASSIGNMENT")||
         !MirCurrentProjectionMethodReady(admitted.routines,second,owner,f.second_formal,f.read_row,f.read_id,"stmt","AST_CALL"){return false;}
     let rt: JsonObjectFactTable=JsonObjectFactTableFromBounds(json,n,admitted.routines.starts[main_row],admitted.routines.ends[main_row]);
     let locals: JsonArrayObjectFactTable=JsonObjectFactArrayObjectTable(rt,"source_locals");

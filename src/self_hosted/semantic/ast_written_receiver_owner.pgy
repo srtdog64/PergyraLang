@@ -1,0 +1,124 @@
+// The receiver of a class method.
+//
+// A class is a value. A method that changes the caller's one declares
+// `inout self`; the parser gives that parameter the class as its type, so it
+// is an ordinary value-result parameter and no receiver travels beside it.
+// Every other class method reads its receiver.
+
+import "ast_signature_fact_owner.pgy";
+import "ast_nominal_constructor_lookup_owner.pgy";
+import "ast_artifact_verdict_owner.pgy";
+import "ast_expression/ast_expression_call_target_fact_owner.pgy";
+import "ast_receiver_signature_owner.pgy";
+
+// Call nodes `value.Method(..)` whose resolved method takes `inout self`, in
+// node order, each with the method's canonical name.
+struct SemanticReceiverArgumentCalls {
+    nodes: Array<Int>;
+    names: Array<String>;
+}
+
+func SemanticAstSignaturesHoldWrittenReceiver(ref signatures: SemanticAstFunctionSignatureFacts) -> Bool {
+    var row: Int = 0;
+    while row < SemanticAstFunctionSignatureCount(signatures) {
+        if SemanticAstSignatureWrittenReceiver(signatures, row) { return true; }
+        row = row + 1;
+    }
+    return false;
+}
+
+func SemanticReceiverArgumentCallsFromResolvedTargets(
+    ref graph: SemanticExpressionGraphFacts, ref signatures: SemanticAstFunctionSignatureFacts
+) -> SemanticReceiverArgumentCalls {
+    var nodes: Array<Int> = [];
+    var names: Array<String> = [];
+    var node: Int = 0;
+    while node < SemanticExpressionGraphArenaNodeCount(graph.arena) {
+        if graph.arena.topology.node_kinds[node] == AstExpressionNodeCall() &&
+            graph.arena.call_target_kinds[node] == SemanticCallTargetMember() {
+            let method: Int = SemanticAstSignatureCanonicalNameValue(
+                signatures.canonical_name_first_rows, graph.arena.call_target_names[node]);
+            if method >= 0 && SemanticAstSignatureWrittenReceiver(signatures, method) {
+                ArrayPush(nodes, node);
+                ArrayPushOwnedString(names, Concat("", graph.arena.call_target_names[node]));
+            }
+        }
+        node = node + 1;
+    }
+    return SemanticReceiverArgumentCalls(nodes, names);
+}
+
+// `value.Method(..)` becomes `Class_Method(value, ..)`. In postorder both
+// spellings take the same rows: receiver, member, access, call becomes
+// function, call, receiver, argument. Rows outside that range keep their
+// numbers. The row the caller names still is the whole call and keeps the text
+// the source wrote; mir/written_receiver_call_text_owner.pgy spells it again.
+func SemanticReceiverArgumentGraph(
+    ref graph: SemanticExpressionGraphFacts, ref calls: SemanticReceiverArgumentCalls
+) -> SemanticExpressionGraphFacts {
+    var kinds: Array<Int> = Clone(graph.arena.topology.node_kinds);
+    var spellings: Array<String> = Clone(graph.arena.topology.node_texts);
+    var texts: Array<String> = Clone(graph.arena.node_texts);
+    var lefts: Array<Int> = Clone(graph.arena.topology.left_children);
+    var rights: Array<Int> = Clone(graph.arena.topology.right_children);
+    var target_kinds: Array<Int> = Clone(graph.arena.call_target_kinds);
+    var target_names: Array<String> = Clone(graph.arena.call_target_names);
+    var return_types: Array<String> = Clone(graph.arena.call_return_type_names);
+    var valid: Bool = graph.ok && ArrayLength(calls.nodes) == ArrayLength(calls.names);
+    var row: Int = 0;
+    while valid && row < ArrayLength(calls.nodes) {
+        let call: Int = calls.nodes[row];
+        let receiver: Int = call - 3;
+        valid = receiver >= 0 && kinds[call] == AstExpressionNodeCall() && lefts[call] == call - 1 &&
+            kinds[call - 1] == AstExpressionNodeMemberAccess() &&
+            lefts[call - 1] == receiver && rights[call - 1] == call - 2 &&
+            kinds[call - 2] == AstExpressionNodeLeaf();
+        if !valid { break; }
+        var first: Int = receiver;
+        while AstExpressionNodeArity(kinds[first]) > 0 { first = lefts[first]; }
+        var node: Int = receiver;
+        while node >= first {
+            let arity: Int = AstExpressionNodeArity(kinds[node]);
+            ArraySet(kinds, node + 2, kinds[node]);
+            ArraySet(spellings, node + 2, Concat("", spellings[node]));
+            ArraySet(texts, node + 2, Concat("", texts[node]));
+            ArraySet(target_kinds, node + 2, target_kinds[node]);
+            ArraySet(target_names, node + 2, Concat("", target_names[node]));
+            ArraySet(return_types, node + 2, Concat("", return_types[node]));
+            if arity >= 1 { ArraySet(lefts, node + 2, lefts[node] + 2); } else { ArraySet(lefts, node + 2, 0); }
+            if arity == 2 { ArraySet(rights, node + 2, rights[node] + 2); } else { ArraySet(rights, node + 2, 0); }
+            node = node - 1;
+        }
+        let call_text: String = Concat(calls.names[row], "()");
+        ArraySet(kinds, first, AstExpressionNodeLeaf());
+        ArraySet(spellings, first, Concat("", calls.names[row]));
+        ArraySet(texts, first, Concat("", calls.names[row]));
+        ArraySet(lefts, first, 0); ArraySet(rights, first, 0);
+        ArraySet(kinds, first + 1, AstExpressionNodeCall());
+        ArraySet(spellings, first + 1, Concat("", call_text));
+        ArraySet(texts, first + 1, Concat("", call_text));
+        ArraySet(lefts, first + 1, first); ArraySet(rights, first + 1, 0);
+        ArraySet(kinds, call, AstExpressionNodeCallArgument());
+        ArraySet(lefts, call, first + 1); ArraySet(rights, call, receiver + 2);
+        // The new call's target is resolved again as a direct one.
+        var cleared: Int = first;
+        while cleared < first + 3 {
+            var moved: Int = cleared;
+            if cleared == first + 2 { moved = call; }
+            ArraySet(target_kinds, moved, SemanticCallTargetNone());
+            ArraySet(target_names, moved, Concat("", ""));
+            ArraySet(return_types, moved, Concat("", ""));
+            cleared = cleared + 1;
+        }
+        row = row + 1;
+    }
+    var places: Array<Int> = [];
+    row = 0;
+    while row < ArrayLength(kinds) { ArrayPush(places, SemanticExpressionPlaceUnknown()); row = row + 1; }
+    let roots: Array<Int> = Clone(graph.roots);
+    let has_roots: Array<Bool> = Clone(graph.has_roots);
+    let topology: AstExpressionArena = AstExpressionArena(kinds, spellings, lefts, rights);
+    let arena: SemanticExpressionGraphArena = SemanticExpressionGraphArenaFromTopology(
+        topology, texts, target_kinds, target_names, return_types, places);
+    return SemanticExpressionGraphFacts(valid, roots, has_roots, arena);
+}

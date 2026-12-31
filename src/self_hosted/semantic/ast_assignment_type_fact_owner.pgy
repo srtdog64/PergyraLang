@@ -23,6 +23,7 @@ import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "ast_expression/ast_expression_graph_node_view_owner.pgy";
 import "collection_mutation_policy_owner.pgy";
 import "ast_member_write_verdict_owner.pgy";
+import "ast_contextual_builtin_type_owner.pgy";
 import "env_value_owner.pgy";
 struct SemanticAstAssignmentTypeFacts {
     ok: Bool;
@@ -120,7 +121,7 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
         if !SemanticAstEnumValueRowsReady(enum_facts) { environment_fact = "SeedEnumValues"; }
         else if !SemanticAstExpressionSeedOwnerFieldsFromAdmittedConstructors(signatures, constructors, assignments.function_node_ids[i], names, types, modes) { environment_fact = "SeedOwnerFields"; }
         else if !SemanticAstExpressionSeedParameters(signatures, constructors, assignments.function_node_ids[i], names, types) { environment_fact = "SeedParameters"; }
-        else if !SemanticAstExpressionSeedParameterModes(signatures, assignments.function_node_ids[i], modes) { environment_fact = "SeedParameterModes"; }
+        else if !SemanticAstExpressionSeedParameterModes(signatures, constructors, assignments.function_node_ids[i], modes) { environment_fact = "SeedParameterModes"; }
         else if !SemanticAstExpressionSeedVisibleLocalsWithVerdicts(artifact, locals,
             initializer_types.inferred_type_names, initializer_types.verified, initializer_types.diagnostic_codes,
             assignments.function_node_ids[i], assignments.node_ids[i], names, types, modes) { environment_fact = "SeedVisibleLocals"; }
@@ -320,7 +321,11 @@ func SemanticAstAssignmentTypeFactsFromAdmittedArtifact(
                     row_code = value_verdict.diagnostic_code;
                     row_message = value_verdict.diagnostic_message;
                 } else {
-                    // An empty literal takes the assigned target's type.
+                    // An empty literal or `MapNew()` takes the assigned
+                    // target's type.
+                    inferred = SemanticContextualBuiltinExpectedTypeFromGraph(
+                        expression_surfaces.expression_graph, UnwrapOption(value_root),
+                        Some(expected), true, inferred);
                     if inferred == "Unknown" || inferred == "" ||
                         inferred == "Array<Unknown>" ||
                         inferred == "Set<Unknown>" {

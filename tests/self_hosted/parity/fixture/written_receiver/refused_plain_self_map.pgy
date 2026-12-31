@@ -1,0 +1,12 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// Setting a key of the receiver changes the receiver.
+class Cell {
+    var m: HashMap<String, Int>;
+    func Bad(self) -> Void { MapSet(self.m, "a", 2); }
+}
+func Main() -> Void {
+    var c: Cell = Cell(MapNew());
+    c.Bad();
+    Print("${MapSize(c.m)}\n");
+}

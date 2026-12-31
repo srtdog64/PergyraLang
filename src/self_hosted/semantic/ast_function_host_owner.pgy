@@ -1,0 +1,64 @@
+// The declaration a function belongs to, and the receiver its body names.
+
+import "../hir/ast_text_arena_projection_owner.pgy";
+import "../hir/ast_node_kind_owner.pgy";
+import "ast_type_name_canonical_owner.pgy";
+
+struct SemanticAstFunctionOwnerFact {
+    name: String;
+    receiver_type: String;
+    runtime_callable: Bool;
+}
+
+func SemanticAstFunctionOwnerFactFromArena(ref arena: AstArena, function_node_id: Int
+) -> Option<SemanticAstFunctionOwnerFact> {
+    var parent: Option<Int> = TypedAstArenaParentId(arena, function_node_id);
+    var remaining: Int = TypedAstArenaNodeCount(arena);
+    while IsSome(parent) && remaining > 0 {
+        let parent_id: Int = UnwrapOption(parent);
+        if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindNominalDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindEnumDeclTag()) ||
+            TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
+            let name: Option<String> = TypedAstArenaAtomText(arena, parent_id);
+            // A role body's self is the role's `for` target (docs/206 section 1).
+            var receiver: Option<String> = name;
+            if TypedAstArenaNodeKindIs(arena, parent_id, TypedAstKindRoleDeclTag()) {
+                receiver = TypedAstArenaTypeName(arena, parent_id);
+            }
+            if !IsSome(name) || !IsSome(receiver) { return None; }
+            return Some(SemanticAstFunctionOwnerFact(UnwrapOption(name), UnwrapOption(receiver), true));
+        }
+        if TypedAstArenaNodeKindIs(
+            arena, parent_id, TypedAstKindAbilityDeclTag()
+        ) {
+            let ability_name: Option<String> = TypedAstArenaAtomText(
+                arena, parent_id
+            );
+            if !IsSome(ability_name) { return None; }
+            return Some(SemanticAstFunctionOwnerFact(
+                UnwrapOption(ability_name), UnwrapOption(ability_name), false
+            ));
+        }
+        if TypedAstArenaNodeKindIs(
+            arena, parent_id, TypedAstKindExternBlockTag()
+        ) {
+            // Host-ABI members: callable under their bare name like a free
+            // function (owner ""), but signature-only like an ability member
+            // -- the body lives on the host side of the ABI.
+            return Some(SemanticAstFunctionOwnerFact("", "", false));
+        }
+        parent = TypedAstArenaParentId(arena, parent_id);
+        remaining = remaining - 1;
+    }
+    if IsSome(parent) { return None; }
+    return Some(SemanticAstFunctionOwnerFact("", "", true));
+}
+
+// `inout self` of a class method: the parser gives the row the class as its
+// type, so it is the method's first value-result parameter.
+func SemanticAstWrittenReceiverRow(ref arena: AstArena, param_id: Int, receiver_type: String) -> Bool {
+    let mode: Option<Int> = TypedAstArenaMode(arena, param_id);
+    let type_name: Option<String> = TypedAstArenaTypeName(arena, param_id);
+    return receiver_type != "" && IsSome(mode) && UnwrapOption(mode) == 1 && IsSome(type_name) &&
+        SemanticCanonicalTypeName(UnwrapOption(type_name)) == receiver_type;
+}

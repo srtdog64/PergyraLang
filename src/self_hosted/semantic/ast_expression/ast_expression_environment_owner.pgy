@@ -6,6 +6,7 @@ import "../../hir/ast_text_arena_projection_owner.pgy";
 import "../ast_signature_fact_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "ast_expression_owner_field_environment_owner.pgy";
+import "ast_expression_parameter_mode_owner.pgy";
 import "../ast_enum_fact_owner.pgy";
 import "../ast_constructor_target_identity_owner.pgy";
 import "../ast_local_binding_fact_owner.pgy";
@@ -312,48 +313,6 @@ func SemanticAstExpressionFunctionTableFactsFromArtifact(
     );
 }
 
-func SemanticAstExpressionSeedParameterModes(
-    ref signatures: SemanticAstFunctionSignatureFacts,
-    function_node_id: Int,
-    inout modes: Array<String>
-) -> Bool {
-    let signature_index_opt: Option<Int> =
-        SemanticAstFunctionSignatureIndexForNode(
-            signatures, function_node_id
-        );
-    if !IsSome(signature_index_opt) {
-        return false;
-    }
-    let signature_index: Int = UnwrapOption(signature_index_opt);
-    let count_opt: Option<Int> = SemanticAstFunctionParamCountAt(
-        signatures, signature_index
-    );
-    if !IsSome(count_opt) {
-        return false;
-    }
-    var i: Int = 0;
-    while i < UnwrapOption(count_opt) {
-        let mode_opt: Option<Int> = SemanticAstFunctionParamModeAt(
-            signatures, signature_index, i
-        );
-        if !IsSome(mode_opt) {
-            return false;
-        }
-        var mode_name: String = "default_param";
-        let mode: Int = UnwrapOption(mode_opt);
-        if mode == 1 {
-            mode_name = "inout_param";
-        } else if mode == 2 {
-            mode_name = "own_param";
-        } else if mode == 3 {
-            mode_name = "ref_param";
-        }
-        ArrayPushOwnedString(modes, mode_name);
-        i = i + 1;
-    }
-    return true;
-}
-
 func SemanticAstExpressionParameterBodyTypeAt(
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref constructors: SemanticAstNominalConstructorFacts,
@@ -599,7 +558,7 @@ func SemanticAstExpressionEnvironmentContractReady() -> Bool {
         return false;
     }
     if !SemanticAstExpressionSeedParameterModes(
-            signatures, locals.function_node_ids[0], modes) {
+            signatures, constructors, locals.function_node_ids[0], modes) {
         return false;
     }
     if !SemanticAstExpressionSeedVisibleLocals(

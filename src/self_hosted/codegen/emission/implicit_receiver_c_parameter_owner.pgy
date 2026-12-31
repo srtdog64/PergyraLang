@@ -7,9 +7,11 @@ import "../text/text_owner.pgy";
 import "../../semantic/callable_receiver_carriage_policy_owner.pgy";
 import "../../compiler/symbol_table_owner.pgy";
 import "../abi_layout/abi_layout_owner.pgy";
+import "../../semantic/ast_receiver_signature_owner.pgy";
 
 func CodegenImplicitReceiverCParameterOrDie(
     receiver_facts: CodegenCallableReceiverFacts,
+    ref signatures: SemanticAstFunctionSignatureFacts,
     signature_index: Int,
     owner_name: String,
     ref env: CodegenTypeEnv
@@ -27,6 +29,8 @@ func CodegenImplicitReceiverCParameterOrDie(
             receiver_facts, signature_index
         );
     if source_parameter_offset == 1 { return None; }
+    // `inout self` is a declared parameter of its method.
+    if SemanticAstSignatureWrittenReceiver(signatures, signature_index) { return None; }
     if role_erased {
         if carriage != CallableReceiverCarriageMutableIdentity() {
             Die("implicit erased-role receiver carriage is invalid");

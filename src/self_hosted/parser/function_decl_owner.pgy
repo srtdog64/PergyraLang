@@ -164,6 +164,7 @@ func ParseFunctionObserved(
     fn_label: String,
     is_signature: Bool,
     within_zone_arg: String,
+    receiver_type: String,
     inout expression_graphs: AstExpressionGraphRows,
     location_context: ParserSourceLocationContext,
     inout source_locations: Array<ParserSourceLocationObservation>,
@@ -245,7 +246,11 @@ func ParseFunctionObserved(
             // not `:`.
             let after_pname: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if p_name == "self" && !ParserByteIsWithin(content, content_extent, after_pname, ":") {
-                ArrayPush(param_lines, Concat(IndentStr(base_indent + 4), Concat(param_mode_prefix, "self")));
+                // A class is a value: `inout self` of its method is a value-result
+                // parameter of the class, so the row carries that type.
+                var self_row: String = "self";
+                if param_mode_prefix == "inout " && receiver_type != "" { self_row = Concat("self: ", receiver_type); }
+                ArrayPush(param_lines, Concat(IndentStr(base_indent + 4), Concat(param_mode_prefix, self_row)));
                 i = after_pname;
                 if ParserByteIsWithin(content, content_extent, i, ",") {
                     i = i + 1;
@@ -562,7 +567,7 @@ func ParseFunction(
     var locations: Array<ParserSourceLocationObservation> = [];
     return ParseFunctionObserved(
         content, content_extent, start, cursor_out, name_prefix, is_export, false, base_indent,
-        fn_word, fn_label, is_signature, within_zone_arg,
+        fn_word, fn_label, is_signature, within_zone_arg, "",
         expression_graphs, location_context, locations, location_context.projection
     );
 }

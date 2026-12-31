@@ -1,0 +1,13 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// A read-only receiver cannot be passed on as `inout`.
+class Cell {
+    var n: Int;
+    func Bad(self) -> Void { Change(self); }
+}
+func Change(inout c: Cell) -> Void { c.n = 2; }
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Bad();
+    Print("${c.n}\n");
+}

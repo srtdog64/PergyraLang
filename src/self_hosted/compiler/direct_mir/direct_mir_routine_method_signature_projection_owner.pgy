@@ -50,6 +50,20 @@ func DirectMirRoutineMethodSignatureFromBounds(
     var source_offset: Int = 0;
     if ArrayLength(param_names) == 0 ||
         param_names[0] != "self" { source_offset = 1; }
+    // `inout self` of a class: a typed value-result parameter that is the
+    // receiver, so the source rows already are the runtime rows.
+    if source_offset == 0 && param_types[0] != "" {
+        if !value_receiver || target.erased || param_types[0] != target.type_name ||
+            param_carriages[0] != "value-result" { return invalid; }
+        let written: DirectMirRoutineParameterSetFact =
+            DirectMirRoutineParameterSetFactFromBounds(
+                routines.source_json, routines.source_json_extent, start, end,
+                param_names, param_types, param_carriages, param_resources,
+                param_pass_shapes, "");
+        if !DirectMirRoutineParameterSetFactReady(written) { return invalid; }
+        return DirectMirRoutineMethodSignatureProjection(
+            true, target.type_name, target.declaration_row, false, 0, written);
+    }
     var source_receiver_type: String = "";
     if source_offset == 0 { source_receiver_type = target.type_name; }
     let source: DirectMirRoutineParameterSetFact =

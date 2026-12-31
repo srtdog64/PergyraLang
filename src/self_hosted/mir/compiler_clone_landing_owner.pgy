@@ -464,8 +464,16 @@ func SelfMirCloneLandingLane(
             if lane == 1 { text = facts.cfg.instructions.expr1s[instruction]; }
             let root: Int = rows.roots[instruction];
             var prefix: Int = -1;
+            var argument_parens: Bool = false;
             if root == start + count - 1 {
                 prefix = SelfMirCloneLandingLanePrefix(text, graph.arena.node_texts[root]);
+                if prefix < 0 {
+                    // A binary root is written `ArrayPush(b, (x + y))`.
+                    prefix = SelfMirCloneLandingLanePrefix(text,
+                        Concat("(", Concat(graph.arena.node_texts[root], ")")));
+                    argument_parens = prefix > 1;
+                    if !argument_parens { prefix = -1; }
+                }
             }
             if prefix < 0 {
                 failure = Concat("lane text does not write its window root: ", text);
@@ -492,6 +500,9 @@ func SelfMirCloneLandingLane(
                     var landed_text: String = Concat("", graph.arena.node_texts[window.root]);
                     // A landed root is a Clone call, which the lane writes
                     // without the parentheses around a binary root.
+                    if argument_parens && !SelfMirCloneLandingSortedHas(sites, root) {
+                        landed_text = Concat("(", Concat(landed_text, ")"));
+                    }
                     if prefix > 1 || (prefix == 1 && !SelfMirCloneLandingSortedHas(sites, root)) {
                         landed_text = Concat(Substring(text, 0, prefix), Concat(landed_text, ")"));
                     }

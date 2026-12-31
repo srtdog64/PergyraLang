@@ -1,0 +1,13 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// A method that reads its receiver cannot call one that changes it.
+class Cell {
+    var n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+    func Bad(self) -> Void { self.Up(); }
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Bad();
+    Print("${c.n}\n");
+}

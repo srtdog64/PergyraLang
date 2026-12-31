@@ -1,0 +1,22 @@
+// prints a=3 b=2|n=3|6
+// A bare field inside `+` keeps the parentheses its argument is written with,
+// in a class, in a world and in the value of a push.
+class Tally {
+    var n: Int;
+    func Add(inout self, k: Int) -> Void {
+        n = n + k;
+        Log("a=" + ToString(n) + " b=" + ToString(k));
+    }
+    func Name(self) -> Void { Log(("n=" + ToString(n))); }
+    func Next(self) -> Int {
+        var xs: Array<Int> = [];
+        ArrayPush(xs, n + 3);
+        return xs[0];
+    }
+}
+func Main() -> Void {
+    var tally: Tally = Tally(1);
+    tally.Add(2);
+    tally.Name();
+    Log(ToString(tally.Next()));
+}

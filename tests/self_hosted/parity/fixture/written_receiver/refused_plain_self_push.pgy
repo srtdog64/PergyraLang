@@ -1,0 +1,12 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// Growing an array of the receiver changes the receiver.
+class Cell {
+    var a: Array<Int>;
+    func Bad(self) -> Void { ArrayPush(self.a, 2); }
+}
+func Main() -> Void {
+    var c: Cell = Cell([1]);
+    c.Bad();
+    Print("${ArrayLength(c.a)}\n");
+}

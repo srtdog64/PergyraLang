@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Methods of a mutable-identity receiver that name its fields without
-# `self.` run on the general direct-MIR route: an owner-field definition is
-# the identity-cell store, a bare field read is the receiver's member, and
-# phis of the field join nothing. In a class method (a value receiver) a
-# bare field read is the receiver record's member. Direct C (ASan) and LLVM print native's
-# output. Forged MIR that names a missing field, breaks the target, or gives
-# a local a field variable's name is refused.
+# Methods that name their receiver's fields without `self.` run on the general
+# direct-MIR route. A method with a written `self` reaches MIR with each bare
+# name spelled as `self.name`. A zone function without one keeps the bare
+# name: an owner-field definition is the identity-cell store, a bare read is
+# the receiver's member, and phis of the field join nothing. Direct C (ASan)
+# and LLVM print native's output. Forged MIR that names a missing field, breaks
+# the target, or gives a local a field variable's name is refused.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -47,6 +47,7 @@ project() {
 }
 
 for source in tests/self_hosted/fixtures/direct_mir_receiver_field.pgy \
+        tests/self_hosted/fixtures/direct_mir_zone_bare_field.pgy \
         tests/self_hosted/fixtures/direct_mir_value_receiver_field.pgy; do
     name="$(basename "$source" .pgy)"
     (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$source" -o "$WORK_REL/$name.mir.json") \
@@ -83,11 +84,13 @@ for source in tests/self_hosted/fixtures/direct_mir_receiver_field.pgy \
     done
 done
 
-# Forged MIR: each mutation of the Counter fixture must be refused on both
-# backends without publishing an artifact.
-"$PYTHON_BIN" - "$WORK_DIR/direct_mir_receiver_field.mir.json" "$WORK_DIR" <<'PY'
+# Forged MIR: each mutation of the Counter or the zone fixture must be refused
+# on both backends without publishing an artifact.
+"$PYTHON_BIN" - "$WORK_DIR/direct_mir_receiver_field.mir.json" "$WORK_DIR" \
+    "$WORK_DIR/direct_mir_zone_bare_field.mir.json" <<'PY'
 import copy, json, sys
 document = json.load(open(sys.argv[1], encoding="utf-8"))
+zone = json.load(open(sys.argv[3], encoding="utf-8"))
 MODULUS = 268435456
 
 def hash_int(value, number):
@@ -115,7 +118,7 @@ def graph_digest(graph):
 def reseal(graph):
     graph["digest"] = graph_digest(graph)
 
-for routine in document["routines"]:
+for routine in document["routines"] + zone["routines"]:
     for block in routine["blocks"]:
         for instruction in block["instructions"]:
             for lane in ("expr0_graph", "expr1_graph"):
@@ -136,34 +139,54 @@ def write(name, doc):
     json.dump(doc, open(f"{sys.argv[2]}/{name}.mir.json", "w", encoding="utf-8"), separators=(",", ":"))
 
 # A field the receiver cell does not have.
-doc = copy.deepcopy(document)
-definition = owner_field_defs(doc, "Increment")[0]
+doc = copy.deepcopy(zone)
+definition = owner_field_defs(doc, "Raise")[0]
 definition["arg0"] = "missing"; definition["result"] = "missing.1"
+definition["expr1"] = "missing"
 definition["expr1_graph"]["nodes"][0]["text"] = "missing"
 reseal(definition["expr1_graph"])
 write("missing-field", doc)
 # The target names another field than the definition.
-doc = copy.deepcopy(document)
-definition = owner_field_defs(doc, "Increment")[0]
+doc = copy.deepcopy(zone)
+definition = owner_field_defs(doc, "Raise")[0]
+definition["expr1"] = "steps"
 definition["expr1_graph"]["nodes"][0]["text"] = "steps"
 reseal(definition["expr1_graph"])
 write("crossed-target", doc)
 # A local definition sharing the name of a field variable.
-doc = copy.deepcopy(document)
-owner_field_defs(doc, "Bump")[-1]["arg1"] = "Int"
+doc = copy.deepcopy(zone)
+owner_field_defs(doc, "Raise")[-1]["arg1"] = "Int"
 write("field-named-local", doc)
+
+def respell(instruction, lane, old, new):
+    graph = instruction[lane + "_graph"]
+    if old not in instruction[lane]:
+        raise SystemExit(f"{instruction[lane]} does not name {old}")
+    instruction[lane] = instruction[lane].replace(old, new)
+    for node in graph["nodes"]:
+        if node["text"] == old.split(".")[-1]:
+            node["text"] = new.split(".")[-1]
+        else:
+            node["text"] = node["text"].replace(old, new)
+    reseal(graph)
+
 # A bare read of a name that is no local, parameter or receiver field.
-doc = copy.deepcopy(document)
+doc = copy.deepcopy(zone)
 total = [r for r in doc["routines"] if r["name"] == "Total"][0]
 returns = [i for b in total["blocks"] for i in b["instructions"] if i["kind"] == "return"]
-leaves = [n for i in returns for n in i["expr0_graph"]["nodes"] if n["kind"] == "leaf" and n["text"] == "value"]
-if len(returns) != 1 or len(leaves) != 1:
-    raise SystemExit("Total has no single bare value read")
-leaves[0]["text"] = "missing"
-reseal(returns[0]["expr0_graph"])
+if len(returns) != 1:
+    raise SystemExit("Total has no single return")
+respell(returns[0], "expr0", "level", "missing")
 write("missing-read", doc)
+# A spelled store at, and a spelled read of, a field the cell does not have.
+for name, routine, kind in (("missing-spelled-field", "Increment", "assign"), ("missing-spelled-read", "Total", "return")):
+    doc = copy.deepcopy(document)
+    body = [r for r in doc["routines"] if r["name"] == routine][0]
+    rows = [i for b in body["blocks"] for i in b["instructions"] if i["kind"] == kind]
+    respell(rows[0], "expr0", "self.value", "self.missing")
+    write(name, doc)
 PY
-for mutation in missing-field crossed-target field-named-local missing-read; do
+for mutation in missing-field crossed-target field-named-local missing-read missing-spelled-field missing-spelled-read; do
     for backend in c llvm; do
         if project "$mutation" "$backend" "$WORK_REL/$mutation.mir.json" "$WORK_REL/$mutation.$backend"; then
             fail "$backend accepted forged receiver-field MIR: $mutation"
@@ -176,4 +199,4 @@ for mutation in missing-field crossed-target field-named-local missing-read; do
     done
 done
 
-echo "[$LABEL] PASS: 2 receiver-field programs equal to native on C (ASan) and LLVM; 4 forged MIR shapes refused"
+echo "[$LABEL] PASS: 3 receiver-field programs equal to native on C (ASan) and LLVM; 6 forged MIR shapes refused"

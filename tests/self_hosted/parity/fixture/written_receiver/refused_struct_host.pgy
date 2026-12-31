@@ -1,0 +1,12 @@
+// unproduced function_signature_invalid
+// native refuses 'inout self' belongs to a method of a class
+// A struct holds no methods, so it has no receiver.
+struct Cell {
+    n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Up();
+    Print("${c.n}\n");
+}

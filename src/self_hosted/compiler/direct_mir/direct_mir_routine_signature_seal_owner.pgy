@@ -9,6 +9,7 @@
 
 import "direct_mir_routine_signature_schema_owner.pgy";
 import "../../mir_lower/error_owner.pgy";
+import "direct_mir_routine_signature_replay_owner.pgy";
 
 // The signature sealed with its own digest, or the invalid signature when
 // the full check refuses it.

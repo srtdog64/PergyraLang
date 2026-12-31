@@ -1,0 +1,28 @@
+subject Lamp { let watts: Int; }
+
+zone Room {
+    subject slot lamp: Lamp
+    shared level: Int = 1
+    shared steps: Int = 0
+
+    func Raise(by: Int) -> Void {
+        level = level + by;
+        steps = steps + 1;
+        if level > 10 {
+            level = level - 10;
+        }
+    }
+
+    func Total() -> Int {
+        return level + steps * 100;
+    }
+}
+
+func Main() -> Void {
+    let room = Room(Lamp(40));
+    room.Raise(4);
+    room.Raise(9);
+    Log(ToString(room.Total()));
+    Log(ToString(room.level));
+    Log(ToString(room.lamp.watts));
+}

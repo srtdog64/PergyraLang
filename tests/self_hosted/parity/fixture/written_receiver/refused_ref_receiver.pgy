@@ -1,0 +1,13 @@
+// unproduced inout_argument_not_variable
+// native refuses Read-only ref parameter 'c' cannot be passed to an inout parameter
+// A `ref` parameter is not a receiver a method may change.
+class Cell {
+    var n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+}
+func Use(ref c: Cell) -> Void { c.Up(); }
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    Use(c);
+    Print("${c.n}\n");
+}

@@ -9,29 +9,14 @@ import "ast_intent_expression_environment_owner.pgy";
 import "ast_expression/ast_expression_carried_callable_identity_owner.pgy";
 import "ast_expression/ast_expression_typed_binding_owner.pgy";
 
-func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
+func SemanticAstAnalysisResolveCallTargetRows(
     ref artifact: AstTreeArtifact,
     inout analysis: SemanticAstArtifactAnalysis,
-    inferred_types: Array<String>,
+    ref inferred_types: Array<String>,
     iteration_types: SemanticAstIterationTypeFacts,
     ref function_tables: SemanticAstExpressionFunctionTableFacts, inout exact_direct_rows: Array<Int>
 ) -> Bool {
     let no_enum_values: SemanticAstEnumValueScope = SemanticAstEnumValueScopeEmpty();
-    if !analysis.verdict.ok || !analysis.signatures.ok ||
-        !analysis.constructors.ok ||
-        ArrayLength(inferred_types) !=
-            SemanticAstLocalBindingCount(analysis.local_bindings) {
-        return false;
-    }
-    if !SemanticAstExpressionFunctionTableFactsReady(function_tables) {
-        return false;
-    }
-    if !SemanticAstIntentSignatureFactsAdmittedReady(
-        artifact, analysis.intent_signatures
-    ) {
-        return false;
-    }
-    if ArrayLength(exact_direct_rows) != 0 { return false; }
     SemanticExactDirectPhaseWitnessBegin(exact_direct_rows, artifact.identity_digest, artifact.count,
         SemanticExpressionGraphArenaNodeCount(analysis.expression_surfaces.expression_graph.arena), ArrayLength(function_tables.callables.names));
     var last_root: Int = -1;
@@ -135,28 +120,4 @@ func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
     ) == graph_node_count && ArrayLength(
         analysis.expression_surfaces.expression_graph.arena.call_target_names
     ) == graph_node_count;
-}
-
-func SemanticAstAnalysisResolveCallTargetsFromBody(
-    artifact: AstTreeArtifact,
-    inout analysis: SemanticAstArtifactAnalysis,
-    inferred_types: Array<String>,
-    iteration_types: SemanticAstIterationTypeFacts,
-    ref function_tables: SemanticAstExpressionFunctionTableFacts
-) -> Bool {
-    if !SemanticAstExpressionSurfaceBorrowReady(
-        artifact, analysis.expression_surfaces
-    ) || !analysis.signatures.ok ||
-        !SemanticAstNominalConstructorRowsReady(analysis.constructors) ||
-        !SemanticAstLocalBindingFactsMatchArtifact(
-            artifact, analysis.signatures, analysis.local_bindings
-        ) || !SemanticAstIntentSignatureFactsReady(
-            artifact, analysis.intent_signatures
-        ) {
-        return false;
-    }
-    var exact_direct_rows: Array<Int> = [];
-    return SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
-        artifact, analysis, inferred_types, iteration_types, function_tables, exact_direct_rows
-    );
 }

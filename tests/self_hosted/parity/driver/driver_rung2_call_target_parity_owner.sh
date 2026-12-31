@@ -26,7 +26,7 @@ pgy_selfhost_verify_driver_rung2_call_target() {
         "$base" == "class_method_short_circuit" ]]; then
         expected_members=(Stat_PromoteIf)
         if [[ "$base" == "class_method_self_access" ]]; then
-            expected_members=(Account_Deposit)
+            expected_members=(Account_IdAndBalance)
         elif [[ "$base" == "array_elem_class_literal" ||
             "$base" == "array_elem_class_method" ]]; then
             expected_members=(P_V)

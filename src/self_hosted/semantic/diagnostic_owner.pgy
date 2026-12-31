@@ -260,7 +260,7 @@ func SemanticFix(code: String) -> String {
         return "assign a value that matches the local type";
     }
     if code == "immutable_field_write" {
-        return "construct a replacement, or use a mutable field through a writable boundary";
+        return "construct a replacement, or use a mutable field through a writable boundary; a class method that changes its receiver declares 'inout self'";
     }
     if code == "immutable_binding_write" {
         return "declare the binding with var or let mut when rebinding is intended";

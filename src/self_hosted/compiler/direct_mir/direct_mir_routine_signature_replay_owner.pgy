@@ -1,0 +1,58 @@
+// The full check of a direct-MIR routine signature.
+
+import "direct_mir_routine_signature_schema_owner.pgy";
+
+// A class method with `inout self`: the receiver is its first value-result
+// parameter, and calls pass it as an ordinary argument.
+func DirectMirRoutineSignatureWrittenReceiver(ref fact: DirectMirRoutineSignatureFact) -> Bool {
+    return fact.kind == "method" && fact.receiver_carriage == "value" &&
+        fact.source_parameter_offset == 0 && fact.param.carriage == "value-result";
+}
+
+// The full check of a signature, which the seal owner runs at birth.
+func DirectMirRoutineSignatureFactReplayReady(ref fact: DirectMirRoutineSignatureFact) -> Bool {
+    var receiver_ready: Bool = (fact.kind == "function" || fact.kind == "intent") &&
+        fact.source_parameter_offset == 0 && fact.receiver_carriage == "none" && !fact.receiver_erased &&
+        fact.receiver_owner_row == -1 && fact.receiver_type == "";
+    if fact.kind == "method" {
+        var receiver_pass: String = "direct";
+        if fact.receiver_carriage == "mutable-identity" {
+            receiver_pass = "indirect";
+        }
+        receiver_ready = (!fact.receiver_erased || fact.receiver_carriage == "mutable-identity") &&
+            (fact.receiver_carriage == "value" ||
+            fact.receiver_carriage == "mutable-identity") &&
+            fact.receiver_owner_row >= -1 && fact.receiver_type != "" &&
+            (fact.source_parameter_offset == 0 ||
+             fact.source_parameter_offset == 1) &&
+            fact.param_count > 0 && fact.param.name == "self" &&
+            fact.param.type_name == fact.receiver_type &&
+            (fact.param.carriage == fact.receiver_carriage ||
+             DirectMirRoutineSignatureWrittenReceiver(fact)) &&
+            fact.param.resource == "none" &&
+            fact.param.pass_shape == receiver_pass &&
+            (!fact.param.abi_required || DirectMirRoutineSignatureWrittenReceiver(fact)) &&
+            ((fact.source_parameter_offset == 1) ==
+             (fact.param.source_syntax_id == fact.source_syntax_id));
+    }
+    let structural_ready: Bool = fact.valid && fact.digest != 0 && receiver_ready &&
+        fact.digest == DirectMirRoutineSignatureFactDigest(fact) &&
+        fact.row >= 0 && fact.name != "" && fact.source_syntax_id > 0 &&
+        fact.return_type != "" && fact.param_count >= 0 &&
+        DirectMirRoutineParameterSetFactReady(fact.parameters) &&
+        fact.param_count == ArrayLength(fact.parameters.names) &&
+        ((fact.param_count == 0 && !fact.param.valid) ||
+         (fact.param_count > 0 &&
+          DirectMirRoutineParamFactReady(fact.param) &&
+          fact.param.digest == fact.parameters.param_digests[0]));
+    if !structural_ready { return false; }
+    if fact.kind == "intent" { return DirectMirRoutineIntentParameterSetReady(fact.parameters); }
+    // `participant` is the Intent protocol's carriage; the identity cell policy
+    // only recognizes its representation, so an ordinary routine is refused here.
+    var row: Int = 0;
+    while row < ArrayLength(fact.parameters.carriages) {
+        if fact.parameters.carriages[row] == "participant" { return false; }
+        row = row + 1;
+    }
+    return true;
+}

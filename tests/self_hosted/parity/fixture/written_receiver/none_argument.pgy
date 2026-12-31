@@ -1,0 +1,16 @@
+// prints 5 0 0
+// `None` as an argument takes the parameter's type.
+struct Cell { var hp: Int; }
+func Add(inout c: Cell, o: Option<Int>) -> Int {
+    match o {
+        case Some(v): c.hp = c.hp + v;
+        case None: c.hp = 0;
+    }
+    return c.hp;
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    let some: Int = Add(c, Some(4));
+    let none: Int = Add(c, None);
+    Print("${some} ${none} ${c.hp}\n");
+}

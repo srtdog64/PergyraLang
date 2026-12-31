@@ -3,6 +3,7 @@
 import "../ast_signature_fact_owner.pgy";
 import "../ast_nominal_constructor_fact_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
+import "../ast_receiver_signature_owner.pgy";
 
 func SemanticAstExpressionOwnerFieldType(
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -66,6 +67,7 @@ func SemanticAstExpressionSeedOwnerFieldsFromAdmittedConstructors(
     let owner_name: String = UnwrapOption(owner);
     if owner_name == "" { return true; }
 
+    let keeps_receiver: Bool = SemanticAstSignatureKeepsReceiver(signatures, constructors, UnwrapOption(signature_index));
     var constructor_index: Int = 0;
     while constructor_index < SemanticAstNominalConstructorCount(constructors) {
         if constructors.names[constructor_index] == owner_name {
@@ -89,7 +91,7 @@ func SemanticAstExpressionSeedOwnerFieldsFromAdmittedConstructors(
                 let write_mode: Int = constructors.field_write_modes[field_row];
                 if write_mode != 0 && write_mode != 1 { return false; }
                 var permission: String = "mutable_owner_field";
-                if write_mode == 1 || constructors.nominal_kinds[constructor_index] == "object" ||
+                if write_mode == 1 || keeps_receiver || constructors.nominal_kinds[constructor_index] == "object" ||
                     constructors.nominal_kinds[constructor_index] == "tobject" { permission = "immutable_owner_field"; }
                 ArrayPushOwnedString(modes, permission);
                 field_index = field_index + 1;
@@ -139,5 +141,5 @@ func SemanticAstExpressionOwnerFieldEnvironmentContractReady() -> Bool {
         UnwrapOption(limit_type) == "Long" && seeded &&
         ArrayLength(names) == 2 && names[0] == "value" &&
         names[1] == "limit" && types[0] == "Int" && types[1] == "Long" &&
-        modes[0] == "mutable_owner_field" && modes[1] == "mutable_owner_field";
+        modes[0] == "immutable_owner_field" && modes[1] == "immutable_owner_field";
 }

@@ -8,6 +8,7 @@ import "routine_cfg_append_owner.pgy";
 import "collection_ownership_receipt_projection_owner.pgy";
 import "../semantic/callable_receiver_carriage_policy_owner.pgy";
 import "../semantic/ast_statement_fact_owner.pgy";
+import "../semantic/ast_receiver_signature_owner.pgy";
 
 func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtifactAnalysis,
     ref input: SelfMirRoutineInput, signature_index: Int, build: SelfMirRoutineBuild,
@@ -108,7 +109,8 @@ func SelfMirAppendRoutine(facts: SelfMirProgramFacts, analysis: SemanticAstArtif
         );
         ArrayPush(facts.routines.param_node_ids, analysis.signatures.param_node_ids[row]);
         let param_type: String = analysis.signatures.param_types[row];
-        if owner != "" && analysis.signatures.param_names[row] == "self" {
+        if owner != "" && analysis.signatures.param_names[row] == "self" &&
+            !(param_i == 0 && SemanticAstSignatureWrittenReceiver(analysis.signatures, signature_index)) {
             ArrayPushOwnedString(facts.routines.param_types, "");
         } else {
             ArrayPushOwnedString(facts.routines.param_types, param_type);

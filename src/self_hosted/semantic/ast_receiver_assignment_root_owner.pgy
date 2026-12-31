@@ -1,0 +1,36 @@
+// The binding an assignment to a bare field of the receiver writes.
+//
+// `hp = 3` in a method writes `self.hp`: the expression graph holds that
+// access, and the assignment's root is the receiver. The source text of the
+// target stays as written.
+
+import "ast_assignment_fact_owner.pgy";
+import "ast_signature_fact_owner.pgy";
+import "ast_expression/ast_expression_graph_view_owner.pgy";
+import "ast_receiver_signature_owner.pgy";
+
+func SemanticAstAssignmentFactsWithReceiverRoots(
+    facts: SemanticAstAssignmentFacts, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> SemanticAstAssignmentFacts {
+    var row: Int = 0;
+    while facts.ok && row < ArrayLength(facts.node_ids) {
+        let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
+            signatures, facts.function_node_ids[row]);
+        if IsSome(signature) && SemanticAstSignatureTakesReceiver(signatures, UnwrapOption(signature)) {
+            let root: Option<Int> = SemanticAstExpressionGraphRootForNode(
+                surfaces, facts.node_ids[row], AstExpressionLaneAtom());
+            if IsSome(root) {
+                var node: Int = UnwrapOption(root);
+                while AstExpressionNodeArity(surfaces.expression_graph.arena.topology.node_kinds[node]) > 0 {
+                    node = surfaces.expression_graph.arena.topology.left_children[node];
+                }
+                if surfaces.expression_graph.arena.node_texts[node] == "self" {
+                    ArraySet(facts.target_root_names, row, Concat("", "self"));
+                }
+            }
+        }
+        row = row + 1;
+    }
+    return facts;
+}

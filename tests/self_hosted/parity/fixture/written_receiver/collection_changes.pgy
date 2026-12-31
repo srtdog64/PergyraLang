@@ -1,0 +1,77 @@
+// prints 287 20 n19|7 2 0|k-16/16/3 16 9 16 2|114 112 5 2 5
+// leaves 490/28
+// Arrays and a map of the receiver grow, change and are replaced.
+class Rows {
+    var items: Array<Int>;
+    var names: Array<String>;
+    func Add(inout self, v: Int, n: String) -> Void {
+        ArrayPush(self.items, v);
+        ArrayPush(names, n);
+    }
+    func Set(inout self, i: Int, v: Int) -> Void { self.items[i] = v; }
+    func Sum(self) -> Int {
+        var t: Int = 0;
+        for x in self.items { t = t + x; }
+        return t;
+    }
+}
+class Table {
+    var rows: HashMap<String, Int>;
+    func Put(inout self, k: String, v: Int) -> Void { MapSet(self.rows, k, v); }
+    func Get(self, k: String) -> Int { return MapGet(self.rows, k); }
+    func Clear(inout self) -> Void { rows = MapNew(); }
+}
+class Mixed {
+    var n: Int;
+    var xs: Array<Int>;
+    var name: String;
+    func Show(self) -> String { return "${name}/${n}/${ArrayLength(xs)}"; }
+    func Mix(inout self, by: Int) -> String {
+        self.n = 5;
+        n = n + by;
+        self.n = self.n * 2;
+        ArrayPush(xs, n);
+        ArrayPush(self.xs, ArrayLength(xs));
+        xs[0] = 9;
+        name = "${name}-${n}";
+        return Show();
+    }
+}
+class Grown {
+    var xs: Array<Int>;
+    var sum: Int;
+    func Go(inout self, sum: Int) -> Int {
+        for x in xs { self.sum = self.sum + x * sum; }
+        while ArrayLength(xs) < 5 { ArrayPush(xs, ArrayLength(xs)); }
+        var i: Int = 0;
+        while i < ArrayLength(xs) {
+            xs[i] = xs[i] + 1;
+            i = i + 1;
+        }
+        return self.sum + sum;
+    }
+}
+func Main() -> Void {
+    var rows: Rows = Rows([], []);
+    var i: Int = 0;
+    while i < 20 {
+        rows.Add(i, "n${i}");
+        i = i + 1;
+    }
+    rows.Set(3, 100);
+    Print("${rows.Sum()} ${ArrayLength(rows.items)} ${rows.names[19]}\n");
+    var table: Table = Table(MapNew());
+    table.Put("a", 1);
+    table.Put("b", 2);
+    table.Put("a", 7);
+    let a: Int = table.Get("a");
+    Print("${a} ${MapSize(table.rows)} ");
+    table.Clear();
+    Print("${MapSize(table.rows)}\n");
+    var mixed: Mixed = Mixed(1, [7], "k");
+    let shown: String = mixed.Mix(3);
+    Print("${shown} ${mixed.n} ${mixed.xs[0]} ${mixed.xs[1]} ${mixed.xs[2]}\n");
+    var grown: Grown = Grown([1, 2, 3], 100);
+    let total: Int = grown.Go(2);
+    Print("${total} ${grown.sum} ${ArrayLength(grown.xs)} ${grown.xs[0]} ${grown.xs[4]}\n");
+}

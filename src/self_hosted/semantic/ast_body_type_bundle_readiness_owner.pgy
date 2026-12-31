@@ -7,7 +7,7 @@
 import "ast_body_analysis_admission_owner.pgy";
 import "ast_collection/ast_collection_compiler_clone_projection_owner.pgy";
 import "ast_body_verdict_owner.pgy";
-import "ast_body_call_target_resolution_owner.pgy";
+import "ast_body_receiver_call_resolution_owner.pgy";
 import "ast_expression/ast_expression_call_return_type_owner.pgy";
 import "ast_generic_specialization_fact_owner.pgy";
 import "ast_generic_specialization_query_owner.pgy";

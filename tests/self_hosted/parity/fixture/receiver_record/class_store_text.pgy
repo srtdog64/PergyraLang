@@ -1,0 +1,3 @@
+// prints b!b!|b!
+class Tag { var name: String; func Rename(inout self, to: String) -> String { name = to + "!"; return name + name; } }
+func Main() -> Void { var t: Tag = Tag("a"); Log(t.Rename("b")); Log(t.name); }

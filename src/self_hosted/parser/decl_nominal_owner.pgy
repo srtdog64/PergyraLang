@@ -115,6 +115,9 @@ func ParseNominalDecl(
         if domain_host {
             host_method_indent = 4;
         }
+        // A generic class has no `inout self` yet, so its row stays untyped.
+        var receiver_type: String = "";
+        if decl_label == "Class" && decl_generic == "" { receiver_type = Concat(decl_prefix, decl_name); }
         var field_blocks: String = "";
         var method_blocks: String = "";
         while true {
@@ -137,10 +140,13 @@ func ParseNominalDecl(
                 ArraySet(cursor_out, 0, i);
                 // A plain func in a `within` subject is a hosted method: only
                 // the subject's actions take the zone's contract.
-                let m_block: String = ParseFunction(
-                    content, n, i, cursor_out, "", false, host_method_indent,
-                    LanguageWordId.WordFunc, "Function: ", false, "",
-                    expression_graphs, location_context
+                // Unobserved like ParseFunction: member rows cannot shift the
+                // top-level preorder join.
+                var method_locations: Array<ParserSourceLocationObservation> = [];
+                let m_block: String = ParseFunctionObserved(
+                    content, n, i, cursor_out, "", false, false, host_method_indent,
+                    LanguageWordId.WordFunc, "Function: ", false, "", receiver_type,
+                    expression_graphs, location_context, method_locations, location_context.projection
                 );
                 i = cursor_out[0];
                 method_blocks = AppendLine(method_blocks, m_block);
@@ -156,7 +162,7 @@ func ParseNominalDecl(
                 ArraySet(cursor_out, 0, i);
                 let a_block: String = ParseFunctionObserved(
                     content, n, i, cursor_out, "", false, false, host_method_indent,
-                    LanguageWordId.WordAction, "Action: ", false, within_zone,
+                    LanguageWordId.WordAction, "Action: ", false, within_zone, "",
                     expression_graphs, location_context, source_locations, location_context.projection
                 );
                 i = cursor_out[0];

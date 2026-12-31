@@ -183,8 +183,11 @@ func DirectMirScalarCfgRoutinePartitionReady(
              fact.receiver_carriages[row] != "mutable-identity") ||
             (fact.receiver_carriages[row] != "none" &&
              (fact.parameter_counts[row] < 1 ||
-              fact.parameter_carriages[fact.parameter_starts[row]] !=
-                  fact.receiver_carriages[row])) ||
+              (fact.parameter_carriages[fact.parameter_starts[row]] !=
+                  fact.receiver_carriages[row] &&
+               // `inout self`: a value receiver written back to the caller.
+               !(fact.receiver_carriages[row] == "value" &&
+                 fact.parameter_carriages[fact.parameter_starts[row]] == "value-result")))) ||
             (row == fact.entrypoint_ordinal &&
              (fact.roles[row] != DirectMirScalarCfgRoutineRoleEntrypoint() ||
               !SemanticEntrypointSingleRuntimeCallableSelected(fact.names[row]) || fact.instance_keys[row] != "" ||

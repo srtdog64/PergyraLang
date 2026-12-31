@@ -1,0 +1,71 @@
+// Resolves a body's call targets, with the receiver of an `inout self` method
+// spelled as the method's first argument.
+
+import "ast_body_call_target_resolution_owner.pgy";
+import "ast_written_receiver_owner.pgy";
+
+func SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
+    ref artifact: AstTreeArtifact,
+    inout analysis: SemanticAstArtifactAnalysis,
+    inferred_types: Array<String>,
+    iteration_types: SemanticAstIterationTypeFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts, inout exact_direct_rows: Array<Int>
+) -> Bool {
+    if !analysis.verdict.ok || !analysis.signatures.ok ||
+        !analysis.constructors.ok ||
+        ArrayLength(inferred_types) !=
+            SemanticAstLocalBindingCount(analysis.local_bindings) {
+        return false;
+    }
+    if !SemanticAstExpressionFunctionTableFactsReady(function_tables) {
+        return false;
+    }
+    if !SemanticAstIntentSignatureFactsAdmittedReady(
+        artifact, analysis.intent_signatures
+    ) {
+        return false;
+    }
+    if ArrayLength(exact_direct_rows) != 0 { return false; }
+    // The receiver of a method with `inout self` is its first argument, so the
+    // call and its rules are those of the method's function. The receiver's
+    // type selects the method, so its target is read before the call changes.
+    if SemanticAstSignaturesHoldWrittenReceiver(analysis.signatures) {
+        var member_rows: Array<Int> = [];
+        if !SemanticAstAnalysisResolveCallTargetRows(
+            artifact, analysis, inferred_types, iteration_types, function_tables, member_rows) { return false; }
+        let calls: SemanticReceiverArgumentCalls = SemanticReceiverArgumentCallsFromResolvedTargets(
+            analysis.expression_surfaces.expression_graph, analysis.signatures);
+        if ArrayLength(calls.nodes) > 0 {
+            analysis.expression_surfaces = SemanticAstExpressionSurfaceFactsWithGraph(
+                artifact, analysis.expression_surfaces,
+                SemanticReceiverArgumentGraph(analysis.expression_surfaces.expression_graph, calls));
+            if !analysis.expression_surfaces.ok { return false; }
+        }
+    }
+    return SemanticAstAnalysisResolveCallTargetRows(
+        artifact, analysis, inferred_types, iteration_types, function_tables, exact_direct_rows);
+}
+
+func SemanticAstAnalysisResolveCallTargetsFromBody(
+    artifact: AstTreeArtifact,
+    inout analysis: SemanticAstArtifactAnalysis,
+    inferred_types: Array<String>,
+    iteration_types: SemanticAstIterationTypeFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
+) -> Bool {
+    if !SemanticAstExpressionSurfaceBorrowReady(
+        artifact, analysis.expression_surfaces
+    ) || !analysis.signatures.ok ||
+        !SemanticAstNominalConstructorRowsReady(analysis.constructors) ||
+        !SemanticAstLocalBindingFactsMatchArtifact(
+            artifact, analysis.signatures, analysis.local_bindings
+        ) || !SemanticAstIntentSignatureFactsReady(
+            artifact, analysis.intent_signatures
+        ) {
+        return false;
+    }
+    var exact_direct_rows: Array<Int> = [];
+    return SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
+        artifact, analysis, inferred_types, iteration_types, function_tables, exact_direct_rows
+    );
+}

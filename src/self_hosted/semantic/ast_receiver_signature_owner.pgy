@@ -1,0 +1,35 @@
+// How a method takes its receiver.
+
+import "ast_signature_fact_owner.pgy";
+import "ast_nominal_constructor_lookup_owner.pgy";
+
+// A method whose first parameter is its receiver, `inout self` included.
+func SemanticAstSignatureTakesReceiver(ref signatures: SemanticAstFunctionSignatureFacts, row: Int) -> Bool {
+    return signatures.receiver_source_param_offsets[row] == 1 ||
+        SemanticAstSignatureWrittenReceiver(signatures, row);
+}
+
+func SemanticAstSignatureWrittenReceiver(ref facts: SemanticAstFunctionSignatureFacts, row: Int) -> Bool {
+    if row < 0 || row >= ArrayLength(facts.owner_names) || facts.owner_names[row] == "" ||
+        facts.receiver_source_param_offsets[row] != 0 || facts.param_counts[row] == 0 { return false; }
+    let first: Int = facts.param_starts[row];
+    return facts.param_names[first] == "self" && facts.param_modes[first] == 1;
+}
+
+// A plain `class`: a value whose method reads its receiver unless the method
+// declares `inout self`.
+func SemanticAstNominalValueClass(ref facts: SemanticAstNominalConstructorFacts, name: String) -> Bool {
+    if name == "" { return false; }
+    let row: Option<Int> = SemanticAstNominalConstructorIndexForName(facts, name);
+    return IsSome(row) && facts.nominal_kinds[UnwrapOption(row)] == "class";
+}
+
+// A class method without `inout self` reads its receiver: a change through
+// `self`, or of a field named without it, would end with the call.
+func SemanticAstSignatureKeepsReceiver(
+    ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, row: Int
+) -> Bool {
+    return signatures.owner_names[row] != "" && !SemanticAstSignatureWrittenReceiver(signatures, row) &&
+        SemanticAstNominalValueClass(constructors, signatures.owner_names[row]);
+}

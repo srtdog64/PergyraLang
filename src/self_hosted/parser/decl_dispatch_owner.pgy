@@ -464,7 +464,7 @@ func ParseDeclsInto(
             let fn_block: String = ParseFunctionObserved(
                 content, n, i, cursor_out, decl_prefix, effective_export,
                 is_async_decl, 2,
-                LanguageWordId.WordFunc, "Function: ", false, active_within_zone,
+                LanguageWordId.WordFunc, "Function: ", false, active_within_zone, "",
                 expression_graphs, location_context, source_locations,
                 diagnostic_projection
             );

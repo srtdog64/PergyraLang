@@ -96,7 +96,9 @@ func SemanticAstFunctionSignatureRowMatchesArtifact(
                 let owner_self: Bool = IsSome(parameter_name) &&
                     StringLength(UnwrapOption(owner).name) > 0 &&
                     UnwrapOption(parameter_name) == "self";
-                if owner_self &&
+                let written_self: Bool = owner_self && parameter_index == 0 &&
+                    SemanticAstWrittenReceiverRow(artifact.arena, parameter_id, UnwrapOption(owner).receiver_type);
+                if owner_self && !written_self &&
                     (parameter_index != 0 || IsSome(parameter_type)) {
                     return false;
                 }

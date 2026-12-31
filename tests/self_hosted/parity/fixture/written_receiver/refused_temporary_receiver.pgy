@@ -1,0 +1,8 @@
+// unproduced inout_argument_not_variable
+// native refuses An inout argument must be a variable
+// A temporary has no caller to give the changed value back to.
+class Cell {
+    var n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+}
+func Main() -> Void { Cell(1).Up(); }

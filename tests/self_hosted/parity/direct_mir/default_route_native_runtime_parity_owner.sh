@@ -26,6 +26,8 @@
 # default_aggregate_move_field_* programs). The inline programs below the
 # 2026-11-24 line hold the same writes on smaller values; a write through a
 # copy handed to a call (copy_passed_then_index_set) may be refused.
+# projection_chain_abi reaches the one zone refresh both default routes run: a
+# view that follows another view after a write through `player.hp`.
 # MUST_EQUAL programs must compile and print native's output on both default
 # routes. For the others a leg may refuse (no artifact) but never run with
 # other output; on the drivers before this gate each ran with other output.
@@ -265,6 +267,7 @@ PGY
 
 # These also have a successful exit contract on both default routes.
 ZERO_EXIT=(
+    "tests/cases/abi_pipeline/projection_chain_abi/main.pgy"
     "tests/cases/backend_compare/party_role_bind/main.pgy"
     "$CASES/receiver_of_intent_action_waits_valid.pgy"
     "$WORK_REL/shared_defaults.pgy"

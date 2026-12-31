@@ -123,7 +123,7 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
     }
     let implicit_receiver: Option<String> =
         CodegenImplicitReceiverCParameterOrDie(
-            receiver_facts, signature_index, owner_name, base_env
+            receiver_facts, signatures, signature_index, owner_name, base_env
         );
     if IsSome(implicit_receiver) {
         params = UnwrapOption(implicit_receiver);

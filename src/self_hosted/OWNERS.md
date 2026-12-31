@@ -358,6 +358,16 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   cardinality, selection, top-level function declaration routing, and the exact
   0/1 source-declared receiver parameter offset before canonical typing erases
   that syntax.
+- `src/self_hosted/semantic/ast_function_host_owner.pgy` -- the declaration a
+  function belongs to, the type its receiver has, and whether a parameter row
+  is a written `inout self`.
+- `src/self_hosted/semantic/ast_receiver_signature_owner.pgy` -- how a method
+  takes its receiver: written as `inout self`, or read-only in a plain class.
+- `src/self_hosted/semantic/ast_written_receiver_owner.pgy` -- a call
+  `value.Method(..)` of a method with `inout self` as the direct call
+  `Class_Method(value, ..)`, over the resolved call targets.
+- `src/self_hosted/semantic/ast_receiver_assignment_root_owner.pgy` -- the
+  binding an assignment to a bare field of the receiver writes.
 - `src/self_hosted/semantic/ast_callable_receiver_source_parameter_owner.pgy`
   -- the only callable lookup/query seam for that exact source receiver offset.
   Consumers may not reconstruct it from a parameter name or inferred type.
@@ -495,6 +505,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_expression/ast_expression_owner_field_environment_owner.pgy`
   -- implicit method-field bindings derived from the function owner and
   nominal constructor field rows; source-text rewriting is forbidden.
+- `src/self_hosted/semantic/ast_expression/ast_expression_parameter_mode_owner.pgy`
+  -- the write permission of each parameter inside its function; the plain
+  `self` of a class method is read-only.
 - `src/self_hosted/semantic/ast_match_binding_environment_owner.pgy` --
   case-scoped `Option<T>` payload bindings derived from the canonical pattern
   fact and typed scrutinee graph. Its admitted hot path consumes the
@@ -587,6 +600,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   canonical Set-literal spine projection, homogeneous element typing, and
   declared `Set<T>` compatibility; empty literals remain contextual facts and
   do not guess an element ABI.
+- `src/self_hosted/semantic/ast_expression/ast_expression_place_value_type_owner.pgy`
+  -- the type an empty collection takes from the parameter, result or field it
+  is stored in.
 - `src/self_hosted/semantic/ast_expression/ast_expression_graph_member_view_owner.pgy` --
   canonical receiver/member handle projection over parser-owned member-access
   nodes; semantic and codegen consumers share this view.
@@ -1288,6 +1304,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   -- versioned fixed-size admission receipt field order and schema identity.
 - `src/self_hosted/semantic/ast_body_call_target_resolution_owner.pgy` --
   body-fixpoint resolution of canonical expression call-target rows.
+- `src/self_hosted/semantic/ast_body_receiver_call_resolution_owner.pgy` --
+  resolves a body's call targets with the receiver of an `inout self` method
+  spelled as the method's first argument.
 - `src/self_hosted/semantic/ast_dir_inspection_call_target_owner.pgy` --
   declaration inspection for DIR Intent step calls against the admitted callable table.
 - `src/self_hosted/semantic/ast_expression/ast_expression_call_return_type_owner.pgy` --
@@ -1869,6 +1888,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   call hand-off and instruction ABI receipt joins.
 - `src/self_hosted/mir/artifact_lower_owner.pgy` -- program assembly and
   deterministic instruction-ID canonicalization.
+- `src/self_hosted/mir/receiver_spelling_owner.pgy` -- a method's receiver in
+  MIR text: a bare field is written `self.field` and a call that passes its
+  receiver names the class's function.
 - `src/self_hosted/mir/program_domain_projection_owner.pgy` -- one typed-AST
   and DIR admission boundary for program-wide MIR domain topology and runtime
   assignments; routine lowering borrows the sealed projection.
@@ -4020,8 +4042,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/compiler/direct_mir/scalar_program/direct_mir_scalar_program_numeric_select_owner.pgy`
   -- Abs, Min, Max and Clamp of one numeric row as a comparison and a select.
 - `src/self_hosted/compiler/direct_mir/direct_mir_receiver_field_binding_owner.pgy`
-  -- bare receiver-field names inside a method of a mutable-identity receiver
-  (`value = value + 1` without `self.`). MIR carries them as owner-field SSA
+  -- bare receiver-field names inside a zone function without a written `self`
+  (`level = level + 1`; other methods reach MIR with the receiver spelled by
+  `receiver_spelling_owner.pgy`). MIR carries them as owner-field SSA
   variables; the general route keeps no local for them. An unbound leaf naming
   a receiver field is admitted as the receiver parameter and its
   identity-cell member, exactly as `self.value` is, and an `owner_field`
@@ -4033,6 +4056,8 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   value receiver (a class or struct method, which gets its own copy of the
   receiver record) a bare field read is the record member `self.field`
   gets; a bare field write there has no store and is refused.
+- `src/self_hosted/compiler/direct_mir/direct_mir_routine_signature_replay_owner.pgy`
+  -- the full check of a routine signature, which its seal runs at birth.
 - `src/self_hosted/compiler/direct_mir/direct_mir_intent_cell_placement_owner.pgy` and
   `direct_mir_intent_cell_transfer_projection_owner.pgy` join the admitted
   Intent slot/declaration identities to private-cell layout and materialize

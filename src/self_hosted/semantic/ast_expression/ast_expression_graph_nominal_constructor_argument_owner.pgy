@@ -7,6 +7,7 @@ import "../env_value_owner.pgy";
 import "ast_expression_graph_node_view_owner.pgy";
 import "ast_expression_graph_array_literal_owner.pgy";
 import "ast_expression_graph_set_literal_owner.pgy";
+import "../ast_contextual_builtin_type_owner.pgy";
 
 struct SemanticExpressionGraphNominalConstructorArgumentFact {
     ok: Bool;
@@ -49,7 +50,9 @@ func SemanticExpressionGraphNominalFieldValueTypeName(
          SemanticExpressionGraphSetLiteralMatchesDeclaredType(
             graph, argument_node_id, expected, constructors, names, types,
             function_names, function_returns, enum_values)) { actual = Some(expected); }
-    return actual;
+    if !IsSome(actual) { return actual; }
+    return Some(SemanticContextualBuiltinExpectedTypeFromGraph(
+        graph, argument_node_id, Some(expected), true, UnwrapOption(actual)));
 }
 
 func SemanticExpressionGraphNominalConstructorArgumentFactFromGraph(

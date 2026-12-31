@@ -157,7 +157,7 @@ func SemanticAstInitializerTypeFactsFromAdmittedArtifactWithIterationRowsObserve
         ) && SemanticAstExpressionSeedParameters(
             signatures, constructors, locals.function_node_ids[i], names, types
         ) && SemanticAstExpressionSeedParameterModes(
-            signatures, locals.function_node_ids[i], modes
+            signatures, constructors, locals.function_node_ids[i], modes
         ) && SemanticAstExpressionSeedVisibleLocalsWithVerdicts(
             artifact, locals, inferred_type_names, verified, diagnostic_codes,
             locals.function_node_ids[i], locals.node_ids[i], names, types, modes

@@ -1,0 +1,12 @@
+// unproduced immutable_field_write
+// native refuses cannot change 'self': its 'self' is read-only
+// A plain `self` is read-only: the change would end with the call.
+class Cell {
+    var n: Int;
+    func Bad(self) -> Void { self.n = 2; }
+}
+func Main() -> Void {
+    var c: Cell = Cell(1);
+    c.Bad();
+    Print("${c.n}\n");
+}

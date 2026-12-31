@@ -1,0 +1,238 @@
+// The receiver of a method, spelled as MIR names it.
+//
+// The semantic graph already holds `value.Method(..)` as the direct call
+// `Class_Method(value, ..)`, and its nodes keep the text the source wrote.
+// MIR text names the call it makes, so each such call, the operands around it
+// and the instruction text that holds them are spelled again here, as the
+// native producer writes them. A bare field or method of the receiver is
+// written with its receiver, `self.hp`, for the same reason. Node numbers do
+// not change.
+
+import "program_fact_owner.pgy";
+import "compiler_clone_landing_owner.pgy";
+import "expression_graph_digest_owner.pgy";
+import "../hir/ast_expression_text_splice_owner.pgy";
+import "../semantic/expression_normalization_owner.pgy";
+
+struct SelfMirRespelledNodes {
+    failure: String;
+    // By graph node: its row in `texts`, or -1 for a node that keeps its text.
+    rows: Array<Int>;
+    texts: Array<String>;
+}
+
+// `Class_Method` of every routine whose first parameter is `inout self`.
+func SelfMirWrittenReceiverCallees(ref routines: SelfMirRoutineRows) -> Array<String> {
+    var names: Array<String> = [];
+    var row: Int = 0;
+    while row < ArrayLength(routines.names) {
+        if routines.kinds[row] == "method" && routines.param_counts[row] > 0 {
+            let first: Int = routines.param_starts[row];
+            if routines.param_names[first] == "self" && routines.param_abi_kinds[first] == 1 {
+                ArrayPushOwnedString(names,
+                    Concat(routines.owners[row], Concat("_", routines.names[row])));
+            }
+        }
+        row = row + 1;
+    }
+    return names;
+}
+
+func SelfMirRespelledText(
+    ref graph: SemanticExpressionGraphFacts, ref rows: Array<Int>, ref texts: Array<String>, node: Int
+) -> String {
+    let row: Int = rows[node];
+    if row >= 0 { return Concat("", texts[row]); }
+    return Concat("", graph.arena.topology.node_texts[node]);
+}
+
+// A bare field or method of the receiver holds the access the source did not
+// spell: its own text is the member's.
+func SelfMirImplicitReceiverAccess(ref graph: SemanticExpressionGraphFacts, node: Int) -> Bool {
+    return graph.arena.topology.node_kinds[node] == AstExpressionNodeMemberAccess() &&
+        graph.arena.topology.node_texts[graph.arena.topology.left_children[node]] == "self" &&
+        graph.arena.topology.node_texts[graph.arena.topology.right_children[node]] ==
+            graph.arena.topology.node_texts[node];
+}
+
+func SelfMirImplicitReceiverPresent(ref graph: SemanticExpressionGraphFacts) -> Bool {
+    var node: Int = 0;
+    while node < SemanticExpressionGraphArenaNodeCount(graph.arena) {
+        if SelfMirImplicitReceiverAccess(graph, node) { return true; }
+        node = node + 1;
+    }
+    return false;
+}
+
+func SelfMirReceiverRespelledNodes(
+    ref graph: SemanticExpressionGraphFacts, ref callees: Array<String>
+) -> SelfMirRespelledNodes {
+    var failure: String = "";
+    var rows: Array<Int> = [];
+    var texts: Array<String> = [];
+    var spines: Array<Bool> = [];
+    var node: Int = 0;
+    while node < SemanticExpressionGraphArenaNodeCount(graph.arena) && failure == "" {
+        let kind: Int = graph.arena.topology.node_kinds[node];
+        let arity: Int = AstExpressionNodeArity(kind);
+        let left: Int = graph.arena.topology.left_children[node];
+        let right: Int = graph.arena.topology.right_children[node];
+        let old: String = Concat("", graph.arena.topology.node_texts[node]);
+        var text: String = Concat("", old);
+        var spine: Bool = false;
+        if kind == AstExpressionNodeCall() &&
+            graph.arena.call_target_kinds[node] == SemanticCallTargetDirect() {
+            var callee: Int = 0;
+            while callee < ArrayLength(callees) && !spine {
+                spine = callees[callee] == graph.arena.call_target_names[node];
+                callee = callee + 1;
+            }
+        }
+        if kind == AstExpressionNodeCallArgument() { spine = spines[left]; }
+        if SelfMirImplicitReceiverAccess(graph, node) {
+            text = Concat("self.", old);
+        } else if spine && kind == AstExpressionNodeCall() {
+            text = Concat(SelfMirRespelledText(graph, rows, texts, left), "()");
+        } else if spine {
+            let head: String = SelfMirRespelledText(graph, rows, texts, left);
+            var stem: String = Substring(head, 0, StringLength(head) - 1);
+            if graph.arena.topology.node_kinds[left] == AstExpressionNodeCallArgument() {
+                stem = Concat(stem, ", ");
+            }
+            text = Concat(stem, Concat(SelfMirRespelledText(graph, rows, texts, right), ")"));
+        } else {
+            if arity == 2 && rows[right] >= 0 {
+                text = AstExpressionTextSpliceRight(kind, text,
+                    graph.arena.topology.node_texts[right], texts[rows[right]]);
+            }
+            if arity >= 1 && text != "" && rows[left] >= 0 {
+                text = AstExpressionTextSpliceLeft(kind, text,
+                    graph.arena.topology.node_texts[left], texts[rows[left]]);
+            }
+            if text == "" {
+                failure = Concat("operand text cannot be written under node kind ", ToString(kind));
+            }
+        }
+        ArrayPush(spines, spine);
+        if text == old {
+            ArrayPush(rows, -1);
+        } else {
+            ArrayPush(rows, ArrayLength(texts));
+            ArrayPushOwnedString(texts, text);
+        }
+        node = node + 1;
+    }
+    return SelfMirRespelledNodes(failure, rows, texts);
+}
+
+// Spells one lane (0: expr0, 1: expr1) of every instruction again whose root
+// changed. Reads the graph's old texts, so it runs before they are replaced.
+func SelfMirReceiverSpellingLane(
+    facts: SelfMirProgramFacts, lane: Int, ref nodes: SelfMirRespelledNodes, inout failure: String
+) -> SelfMirProgramFacts {
+    var instruction: Int = 0;
+    while instruction < ArrayLength(facts.cfg.instructions.expr0s) && failure == "" {
+        var root: Int = -1;
+        var text: String = "";
+        if lane == 0 && facts.cfg.instructions.expr0_graphs.has_roots[instruction] == 1 {
+            root = facts.cfg.instructions.expr0_graphs.roots[instruction];
+            text = Concat("", facts.cfg.instructions.expr0s[instruction]);
+        }
+        if lane == 1 && facts.cfg.instructions.expr1_graphs.has_roots[instruction] == 1 {
+            root = facts.cfg.instructions.expr1_graphs.roots[instruction];
+            text = Concat("", facts.cfg.instructions.expr1s[instruction]);
+        }
+        if root >= 0 && nodes.rows[root] >= 0 {
+            var prefix: Int = SelfMirCloneLandingLanePrefix(
+                text, facts.expression_graph.arena.node_texts[root]);
+            // A binary root is written `Log((x + y))`.
+            var argument_parens: Bool = false;
+            if prefix < 0 {
+                prefix = SelfMirCloneLandingLanePrefix(text,
+                    Concat("(", Concat(facts.expression_graph.arena.node_texts[root], ")")));
+                argument_parens = prefix > 1;
+                if !argument_parens { prefix = -1; }
+            }
+            if prefix < 0 { failure = Concat("lane text does not write its root: ", text); }
+            let respelled: String = Concat("", nodes.texts[nodes.rows[root]]);
+            var written: String = SemanticStripOuterParens(respelled);
+            if argument_parens { written = Concat("(", Concat(written, ")")); }
+            if prefix > 0 {
+                written = Concat(Substring(text, 0, prefix), Concat(written, ")"));
+            }
+            if prefix >= 0 && lane == 1 {
+                ArraySet(facts.cfg.instructions.expr1s, instruction, written);
+            }
+            if prefix >= 0 && lane == 0 {
+                let source_type: String = SelfMirCloneLandingSourceType(
+                    facts.cfg.instructions.kinds[instruction],
+                    facts.cfg.instructions.source_types[instruction], text,
+                    facts.expression_graph.arena.topology.node_kinds[root], written);
+                if source_type != "" {
+                    ArraySet(facts.cfg.instructions.source_types, instruction, source_type);
+                }
+                ArraySet(facts.cfg.instructions.expr0s, instruction, written);
+            }
+        }
+        instruction = instruction + 1;
+    }
+    return facts;
+}
+
+// The Intent plan seals the graph of a compensation and of a terminal result,
+// texts included, so a row whose instruction was spelled again is sealed again.
+func SelfMirReceiverSpellingIntentDigests(
+    facts: SelfMirProgramFacts, ref nodes: SelfMirRespelledNodes
+) -> SelfMirProgramFacts {
+    if ArrayLength(facts.intent_execution.steps.compensations.instruction_ids) == 0 &&
+        ArrayLength(facts.intent_execution.terminals.result_instruction_ids) == 0 { return facts; }
+    var instruction: Int = 0;
+    while instruction < ArrayLength(facts.cfg.instructions.ids) {
+        if facts.cfg.instructions.expr0_graphs.has_roots[instruction] == 1 &&
+            nodes.rows[facts.cfg.instructions.expr0_graphs.roots[instruction]] >= 0 {
+            let id: Int = facts.cfg.instructions.ids[instruction];
+            let digest: Int = SelfMirExpressionGraphDigest(
+                facts.cfg.instructions.expr0_graphs, facts.expression_graph, instruction);
+            var row: Int = 0;
+            while row < ArrayLength(facts.intent_execution.steps.compensations.instruction_ids) {
+                if facts.intent_execution.steps.compensations.instruction_ids[row] == id {
+                    ArraySet(facts.intent_execution.steps.compensations.graph_digests, row, digest);
+                }
+                row = row + 1;
+            }
+            row = 0;
+            while row < ArrayLength(facts.intent_execution.terminals.result_instruction_ids) {
+                if facts.intent_execution.terminals.result_instruction_ids[row] == id {
+                    ArraySet(facts.intent_execution.terminals.graph_digests, row, digest);
+                }
+                row = row + 1;
+            }
+        }
+        instruction = instruction + 1;
+    }
+    return facts;
+}
+
+func SelfMirReceiverSpellingApply(facts: SelfMirProgramFacts) -> SelfMirProgramFacts {
+    let callees: Array<String> = SelfMirWrittenReceiverCallees(facts.routines);
+    if ArrayLength(callees) == 0 && !SelfMirImplicitReceiverPresent(facts.expression_graph) { return facts; }
+    let nodes: SelfMirRespelledNodes =
+        SelfMirReceiverRespelledNodes(facts.expression_graph, callees);
+    var failure: String = Concat("", nodes.failure);
+    if failure == "" { facts = SelfMirReceiverSpellingLane(facts, 0, nodes, failure); }
+    if failure == "" { facts = SelfMirReceiverSpellingLane(facts, 1, nodes, failure); }
+    if failure != "" {
+        return SelfMirProgramFactsError(facts, "mir_receiver_spelling_invalid",
+            Concat("receiver spelling refused: ", failure));
+    }
+    var node: Int = 0;
+    while node < ArrayLength(nodes.rows) {
+        if nodes.rows[node] >= 0 {
+            let text: String = Concat("", nodes.texts[nodes.rows[node]]);
+            ArraySet(facts.expression_graph.arena.node_texts, node, SemanticStripOuterParens(text));
+            ArraySet(facts.expression_graph.arena.topology.node_texts, node, text);
+        }
+        node = node + 1;
+    }
+    return SelfMirReceiverSpellingIntentDigests(facts, nodes);
+}

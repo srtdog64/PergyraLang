@@ -31,6 +31,10 @@ func SemanticAstValueWriteVerdict(
             if mode == "immutable_owner_field" || mode == "ref_param" {
                 return SemanticDiagnosticMessageFact2("immutable_field_write", "field", name, "", "");
             }
+            if mode == "readonly_receiver" {
+                return SemanticDiagnosticMessageFact2("immutable_field_write", "field", name,
+                    "missing_fact", "inout_self");
+            }
             var identity: Bool = false;
             if node != target {
                 identity = SemanticAstNominalIdentityHostType(constructors,

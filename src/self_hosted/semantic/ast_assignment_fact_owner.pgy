@@ -14,6 +14,7 @@ import "ast_local_binding_fact_owner.pgy";
 import "ast_function_scope_fact_owner.pgy";
 import "diagnostic_owner.pgy";
 import "expression_normalization_owner.pgy";
+import "ast_receiver_signature_owner.pgy";
 
 struct SemanticAstAssignmentFacts {
     ok: Bool;
@@ -239,6 +240,17 @@ func SemanticAstAssignmentContainsNode(
     return low < count && facts.node_ids[low] == node_id;
 }
 
+// A bare field written in a method has the receiver as its root
+// (ast_receiver_assignment_root_owner.pgy).
+func SemanticAstAssignmentRootIsReceiver(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref facts: SemanticAstAssignmentFacts, row: Int
+) -> Bool {
+    let signature: Option<Int> = SemanticAstFunctionSignatureIndexForNode(
+        signatures, facts.function_node_ids[row]);
+    return IsSome(signature) && facts.target_root_names[row] == "self" &&
+        SemanticAstSignatureTakesReceiver(signatures, UnwrapOption(signature));
+}
+
 func SemanticAstAssignmentFactsMatchArtifact(
     artifact: AstTreeArtifact,
     ref signatures: SemanticAstFunctionSignatureFacts,
@@ -268,7 +280,8 @@ func SemanticAstAssignmentFactsMatchArtifact(
             rebuilt.scope_node_ids[i] != facts.scope_node_ids[i] ||
             rebuilt.target_texts[i] != facts.target_texts[i] ||
             rebuilt.target_base_names[i] != facts.target_base_names[i] ||
-            rebuilt.target_root_names[i] != facts.target_root_names[i] ||
+            (rebuilt.target_root_names[i] != facts.target_root_names[i] &&
+             !SemanticAstAssignmentRootIsReceiver(signatures, facts, i)) ||
             rebuilt.target_is_indexed[i] != facts.target_is_indexed[i] ||
             rebuilt.target_index_texts[i] != facts.target_index_texts[i] ||
             rebuilt.value_texts[i] != facts.value_texts[i] {

@@ -1,0 +1,109 @@
+// prints 12 12|5 5 0 0|52 2|6 15 16 16 false|12 8 <4,8|16|4 12 50
+// leaves 3/1
+// A bare name in a method is the field unless a local, a loop variable or a
+// match payload of that name is in scope, and a bare call is the sibling method.
+enum Event { Quiet, Set(v: Int) }
+class Shadow {
+    var hp: Int;
+    func Loop(inout self, xs: Array<Int>) -> Int {
+        var t: Int = 0;
+        for hp in xs { t = t + hp; }
+        hp = hp + t;
+        return hp;
+    }
+    func Match(inout self, o: Option<Int>) -> Int {
+        match o {
+            case Some(hp): self.hp = self.hp + hp;
+            case None: hp = 0;
+        }
+        return hp;
+    }
+    func Local(inout self) -> Int {
+        hp = hp + 1;
+        let r: Int = hp;
+        if r > 1 {
+            let hp: Int = 50;
+            return hp + r;
+        }
+        return hp;
+    }
+}
+class Payload {
+    var v: Int;
+    var o: Option<Int>;
+    func Go(inout self, e: Event) -> Int {
+        match o {
+            case Some(v): self.v = self.v + v;
+            case None: v = v + 1;
+        }
+        match e {
+            case Event.Set(v): o = Some(v);
+            case Event.Quiet: o = None;
+        }
+        return v;
+    }
+}
+class Calls {
+    var n: Int;
+    var s: String;
+    func Get(self) -> Int { return n; }
+    func Up(inout self, by: Int) -> Int {
+        n = n + by;
+        return Get();
+    }
+    func Twice(inout self) -> Int {
+        let a: Int = Up(3);
+        s = "${s}${a}";
+        let b: Int = Up(Get());
+        s = "${s},${b}";
+        return a + b;
+    }
+    func Plus(self, k: Int) -> Int { return Add(k) + Add(k); }
+    func Add(self, k: Int) -> Int { return self.n + k; }
+}
+class Reader {
+    var hp: Int;
+    func Match(self, o: Option<Int>) -> Int {
+        match o {
+            case Some(hp): return hp;
+            case None: return 0;
+        }
+    }
+    func Loop(self, xs: Array<Int>) -> Int {
+        var t: Int = 0;
+        for hp in xs { t = t + hp; }
+        return t + hp;
+    }
+    func Local(self) -> Int {
+        if hp > 0 {
+            let hp: Int = 50;
+            return hp;
+        }
+        return hp;
+    }
+}
+func Main() -> Void {
+    var looper: Shadow = Shadow(1);
+    let looped: Int = looper.Loop([5, 6]);
+    Print("${looped} ${looper.hp}\n");
+    var matched: Shadow = Shadow(1);
+    let some: Int = matched.Match(Some(4));
+    let kept: Int = matched.hp;
+    let none: Int = matched.Match(None);
+    Print("${some} ${kept} ${none} ${matched.hp}\n");
+    var bound: Shadow = Shadow(1);
+    let inner: Int = bound.Local();
+    Print("${inner} ${bound.hp}\n");
+    var payload: Payload = Payload(1, Some(5));
+    let first: Int = payload.Go(Event.Set(9));
+    let second: Int = payload.Go(Event.Quiet);
+    let third: Int = payload.Go(Event.Quiet);
+    Print("${first} ${second} ${third} ${payload.v} ${IsSome(payload.o)}\n");
+    var calls: Calls = Calls(1, "<");
+    let twice: Int = calls.Twice();
+    Print("${twice} ${calls.n} ${calls.s}\n");
+    let read: Calls = Calls(5, "");
+    Print("${read.Plus(3)}\n");
+    let reader: Reader = Reader(1);
+    Print("${reader.Match(Some(4))} ${reader.Loop([5, 6])} ${reader.Local()}\n");
+}

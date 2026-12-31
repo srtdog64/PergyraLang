@@ -10,6 +10,7 @@ import "ast_nominal_constructor_artifact_match_owner.pgy";
 import "ast_zone_authority_fact_owner.pgy";
 import "ast_zone_rule_verdict_owner.pgy";
 import "ast_local_binding_fact_owner.pgy";
+import "ast_receiver_assignment_root_owner.pgy";
 import "ast_assignment_fact_owner.pgy";
 import "ast_statement_fact_owner.pgy";
 import "ast_enum_fact_owner.pgy";
@@ -442,8 +443,8 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
             kind_surfaces, function_tables, function_scopes, SemanticDomainParticipantsInvalid()
         );
     }
-    let assignments: SemanticAstAssignmentFacts =
-        SemanticAstAssignmentFactsFromArtifact(artifact, signatures);
+    let assignments: SemanticAstAssignmentFacts = SemanticAstAssignmentFactsWithReceiverRoots(
+        SemanticAstAssignmentFactsFromArtifact(artifact, signatures), signatures, expression_surfaces);
     if !assignments.ok {
         let rejected3: SemanticAstArtifactVerdict = SemanticAstArtifactVerdictError(
             assignments.diagnostic_code,

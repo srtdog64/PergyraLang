@@ -1,0 +1,53 @@
+// prints 3 a:3|azz:2|3|3 -1|4|1 2 3 4 5
+// leaves 10/2
+// A method with `inout self` writes the caller's value: each field, through
+// `self` and by its bare name, in a loop, from another method and in a condition.
+class Bag {
+    var hp: Int;
+    var name: String;
+    func Hit(inout self, by: Int) -> Int {
+        self.hp = self.hp - by;
+        return self.hp;
+    }
+    func Rename(inout self, to: String) -> Void { name = Concat(name, to); }
+    func Show(self) -> String { return "${self.name}:${hp}"; }
+}
+class Walker {
+    var hp: Int;
+    func Hit(inout self) -> Void { self.hp = self.hp - 1; }
+    func Twice(inout self) -> Void { self.Hit(); Hit(); }
+    func Until(inout self, n: Int) -> Int {
+        var i: Int = 0;
+        while i < n {
+            self.Hit();
+            if self.hp < 0 { return i; }
+            i = i + 1;
+        }
+        return n;
+    }
+}
+class Counter {
+    private var n: Int;
+    public func Up(inout self) -> Void { self.Inc(); }
+    private func Inc(inout self) -> Void { self.n = self.n + 1; }
+    public func Below(inout self, limit: Int) -> Bool { self.Inc(); return self.n < limit; }
+    public func N(self) -> Int { return self.n; }
+}
+func Main() -> Void {
+    var bag: Bag = Bag(5, "a");
+    Print("${bag.Hit(2)} ${bag.Show()}\n");
+    bag.Rename("zz");
+    bag.Hit(1);
+    Print("${bag.Show()}\n");
+    var walker: Walker = Walker(5);
+    walker.Twice();
+    Print("${walker.hp}\n");
+    let steps: Int = walker.Until(10);
+    Print("${steps} ${walker.hp}\n");
+    var counter: Counter = Counter(3);
+    counter.Up();
+    Print("${counter.N()}\n");
+    var few: Counter = Counter(0);
+    while few.Below(5) { Print("${few.N()} "); }
+    Print("${few.N()}\n");
+}

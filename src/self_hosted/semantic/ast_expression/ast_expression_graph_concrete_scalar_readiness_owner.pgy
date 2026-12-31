@@ -14,6 +14,7 @@ import "../ast_callable_receiver_source_parameter_owner.pgy";
 import "../builtin_signature_owner.pgy";
 import "../builtin_signature_display_owner.pgy";
 import "../env_value_owner.pgy";
+import "../ast_receiver_signature_owner.pgy";
 
 func SemanticExpressionGraphCallTargetSourceParameterOffset(
     target: SemanticExpressionCallTargetFact, local_callable: SemanticAstCallableTypeShape,
@@ -23,6 +24,11 @@ func SemanticExpressionGraphCallTargetSourceParameterOffset(
     let builtin_offset: Option<Int> =
         SemanticBuiltinMemberSourceParameterOffset(target.name);
     if IsSome(builtin_offset) { return builtin_offset; }
+    // `inout self` is the method's first parameter, and the member spelling
+    // writes that argument before the dot.
+    let method: Int = SemanticAstSignatureCanonicalNameValue(
+        signatures.canonical_name_first_rows, target.name);
+    if method >= 0 && SemanticAstSignatureWrittenReceiver(signatures, method) { return Some(1); }
     return SemanticAstFunctionReceiverSourceParameterOffsetForCallable(signatures, target.name);
 }
 
@@ -381,10 +387,9 @@ func SemanticExpressionGraphResolvedCallArgumentFactsFromGraph(
         graph.arena.identities.call_target_syntax_ids[call.call_node] == 0 {
         let collection_signature: Option<String> =
             SemanticExpressionGraphCollectionCallArgumentSignature(
-                graph, node_id, target_fact, names, types, enum_values);
-        if IsSome(collection_signature) {
-            signature = UnwrapOption(collection_signature);
-        }
+                graph, node_id, target_fact, constructors, names, types,
+                function_names, function_returns, enum_values);
+        if IsSome(collection_signature) { signature = UnwrapOption(collection_signature); }
     }
     let signature_facts: SemanticDelimitedRangeFacts =
         SemanticSignatureRangeFactsFromSource(signature);

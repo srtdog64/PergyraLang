@@ -1,0 +1,57 @@
+// prints 23 t|3|5|6|0 new|1 2
+// The receiver as a whole: a class held in a field, a class behind an `inout`
+// parameter, the method called by its own name, `self` replaced, and a
+// read-only `self` copied into a local.
+class Inner {
+    var n: Int;
+    func Up(inout self) -> Void { self.n = self.n + 1; }
+}
+class Outer {
+    var inner: Inner;
+    var tag: String;
+    func Up(inout self) -> Void {
+        self.inner.n = self.inner.n + 10;
+        var i: Inner = self.inner;
+        i.Up();
+        self.inner = i;
+    }
+}
+class Value {
+    var n: Int;
+    func Up(inout self, k: Int) -> Void { self.n = self.n + k; }
+    func Next(self) -> Value {
+        var c: Value = self;
+        c.n = c.n + 1;
+        return c;
+    }
+}
+class Named {
+    var n: Int;
+    var s: String;
+    func Reset(inout self) -> Void { self = Named(0, "new"); }
+}
+func Use(inout c: Inner) -> Void {
+    c.Up();
+    c.Up();
+}
+func Main() -> Void {
+    var outer: Outer = Outer(Inner(1), "t");
+    outer.Up();
+    outer.Up();
+    Print("${outer.inner.n} ${outer.tag}\n");
+    var inner: Inner = Inner(1);
+    Use(inner);
+    Print("${inner.n}\n");
+    var by_type: Value = Value(1);
+    Value.Up(by_type, 4);
+    Print("${by_type.n}\n");
+    var by_name: Value = Value(1);
+    Value_Up(by_name, 5);
+    Print("${by_name.n}\n");
+    var named: Named = Named(1, "old");
+    named.Reset();
+    Print("${named.n} ${named.s}\n");
+    let one: Value = Value(1);
+    let two: Value = one.Next();
+    Print("${one.n} ${two.n}\n");
+}

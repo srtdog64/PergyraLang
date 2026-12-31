@@ -1,0 +1,76 @@
+// prints 1 2 3 3 45|6 5|3 0 3|true false 7 1|zq. q.w. w. w, q,
+// leaves 31/7
+// The receiver is read and written in the order the calls stand, beside
+// another `inout` argument and with a value or a Result coming back.
+class Step {
+    var n: Int;
+    func Next(inout self) -> Int {
+        self.n = self.n + 1;
+        return self.n;
+    }
+}
+class Purse {
+    var n: Int;
+    func Move(inout self, inout other: Purse, by: Int) -> Void {
+        self.n = self.n - by;
+        other.n = other.n + by;
+    }
+    func Fill(self, inout out: Array<Int>) -> Void { ArrayPush(out, self.n); }
+}
+class Pile {
+    var xs: Array<Int>;
+    func Take(inout self, inout from: Pile) -> Void {
+        for x in from.xs { ArrayPush(self.xs, x); }
+        from.xs = [];
+    }
+}
+class Account {
+    var total: Int;
+    var log: Array<String>;
+    func Take(inout self, n: Int) -> Result<Int, String> {
+        if n > self.total { return Err("short ${n}"); }
+        self.total = self.total - n;
+        ArrayPush(self.log, "t${n}");
+        return Ok(self.total);
+    }
+}
+class Names {
+    var all: Array<String>;
+    var last: String;
+    func Add(inout self, n: String) -> String {
+        let old: String = self.last;
+        self.last = Concat(n, ".");
+        ArrayPush(self.all, Concat(n, ","));
+        return Concat(old, self.last);
+    }
+    func Top(inout self) -> String {
+        let i: Int = ArrayLength(self.all) - 1;
+        let r: String = Concat(self.all[i], "");
+        return r;
+    }
+}
+func Main() -> Void {
+    var step: Step = Step(0);
+    let seen: Array<Int> = [step.Next(), step.Next(), step.Next()];
+    Print("${seen[0]} ${seen[1]} ${seen[2]} ${step.n} ${step.Next() * 10 + step.Next()}\n");
+    var left: Purse = Purse(10);
+    var right: Purse = Purse(1);
+    left.Move(right, 4);
+    var out: Array<Int> = [];
+    left.Fill(out);
+    right.Fill(out);
+    Print("${out[0]} ${out[1]}\n");
+    var a: Pile = Pile([1]);
+    var b: Pile = Pile([2, 3]);
+    a.Take(b);
+    a.Take(b);
+    Print("${ArrayLength(a.xs)} ${ArrayLength(b.xs)} ${a.xs[2]}\n");
+    var account: Account = Account(10, []);
+    let paid = account.Take(3);
+    let short = account.Take(9);
+    Print("${IsOk(paid)} ${IsOk(short)} ${account.total} ${ArrayLength(account.log)}\n");
+    var names: Names = Names([], "z");
+    let first: String = names.Add("q");
+    let second: String = names.Add("w");
+    Print("${first} ${second} ${names.last} ${names.Top()} ${names.all[0]}\n");
+}

@@ -49,8 +49,11 @@ func SemanticExpressionGraphListCallFactFromResolvedTarget(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
     ref target: SemanticExpressionCallTargetFact,
+    ref constructors: SemanticAstNominalConstructorFacts,
     names: Array<String>,
     types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> SemanticExpressionGraphListCallFact {
     // The head decides whether the reader applies; the argument rows are
@@ -102,9 +105,9 @@ func SemanticExpressionGraphListCallFactFromResolvedTarget(
             "Unknown"
         );
     }
-    let list_type: String = SemanticExpressionGraphCallArgumentScalarTypeName(
+    let list_type: String = SemanticExpressionGraphCallArgumentTypeName(
         graph, call.argument_nodes[protocol.receiver_argument_index],
-        names, types, enum_values
+        constructors, names, types, function_names, function_returns, enum_values
     );
     let shape: SemanticConstructedTypeNameFact =
         SemanticConstructedTypeNameFactFrom(list_type);
@@ -173,8 +176,11 @@ func SemanticExpressionGraphCollectionCallArgumentSignature(
     ref graph: SemanticExpressionGraphFacts,
     root_id: Int,
     target: SemanticExpressionCallTargetFact,
+    ref constructors: SemanticAstNominalConstructorFacts,
     names: Array<String>,
     types: Array<String>,
+    ref function_names: SemanticCallableNameTable,
+    ref function_returns: Array<String>,
     ref enum_values: SemanticAstEnumValueScope
 ) -> Option<String> {
     if target.name == "Write" || target.name == "Read" || target.name == "Release" {
@@ -188,19 +194,22 @@ func SemanticExpressionGraphCollectionCallArgumentSignature(
     if protocol.family == "List" {
         let list_call: SemanticExpressionGraphListCallFact =
             SemanticExpressionGraphListCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values);
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values);
         if !list_call.applies || !list_call.ok { return None; }
         element_type = list_call.element_type_name;
     } else if protocol.family == "Queue" || protocol.family == "Channel" {
         let queue_call: SemanticExpressionGraphQueueCallFact =
             SemanticExpressionGraphQueueCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values);
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values);
         if !queue_call.applies || !queue_call.ok { return None; }
         element_type = queue_call.element_type_name;
     } else if protocol.family == "Set" {
         let set_call: SemanticExpressionGraphSetCallFact =
             SemanticExpressionGraphSetCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values);
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values);
         if !set_call.applies || !set_call.ok { return None; }
         element_type = set_call.element_type_name;
     } else {
@@ -225,7 +234,8 @@ func SemanticExpressionGraphListCallFactFromGraph(
             function_names, function_returns, enum_values
         );
     return SemanticExpressionGraphListCallFactFromResolvedTarget(
-        graph, root_id, target, names, types, enum_values
+        graph, root_id, target, constructors, names, types,
+        function_names, function_returns, enum_values
     );
 }
 
@@ -321,7 +331,8 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
     } else {
         let list_call: SemanticExpressionGraphListCallFact =
             SemanticExpressionGraphListCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values
             );
         if list_call.applies {
             if !list_call.ok { return None; }
@@ -333,7 +344,8 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
     if queue_protocol.applies && (queue_protocol.family == "Queue" || queue_protocol.family == "Channel") {
         let queue_call: SemanticExpressionGraphQueueCallFact =
             SemanticExpressionGraphQueueCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values
             );
         if queue_call.applies {
             if !queue_call.ok { return None; }
@@ -345,7 +357,8 @@ func SemanticExpressionGraphResolvedCallReturnTypeNameWithListFact(
     if set_protocol.applies && set_protocol.family == "Set" {
         let set_call: SemanticExpressionGraphSetCallFact =
             SemanticExpressionGraphSetCallFactFromResolvedTarget(
-                graph, root_id, target, names, types, enum_values
+                graph, root_id, target, constructors, names, types,
+                function_names, function_returns, enum_values
             );
         if set_call.applies {
             if !set_call.ok { return None; }
