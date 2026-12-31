@@ -7,6 +7,9 @@
 
 void ast_print_indent(int level);
 void ast_print_inline(ASTNode *node);
+/* Both outputs share the compact renderer and its active destination. */
+void inline_emitf(const char *fmt, ...);
+void inline_emitc(int ch);
 const char *ast_print_operator_to_string(PgyTokenType type);
 void ast_print_number_text(const ASTNode *node, char *buffer, size_t capacity);
 bool ast_print_needs_trailing_newline(ASTNodeType type);

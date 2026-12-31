@@ -348,6 +348,7 @@ PARSER_SOURCES   = $(PARSER_DIR)/ast.c \
                    $(PARSER_DIR)/ast_print_event.c \
                    $(PARSER_DIR)/ast_print_expr.c \
                    $(PARSER_DIR)/ast_print_inline.c \
+                   $(PARSER_DIR)/ast_print_inline_sink.c \
                    $(PARSER_DIR)/ast_print_intent.c \
                    $(PARSER_DIR)/ast_print_misc.c \
                    $(PARSER_DIR)/ast_print_world.c \
