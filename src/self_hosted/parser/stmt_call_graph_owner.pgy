@@ -1,6 +1,7 @@
 // Graph-owned classification for expression statements that are calls.
 
 import "expr_owner.pgy";
+import "../hir/ast_text_inventory_owner.pgy";
 
 func ParserExpressionCallStatementKind(
     fact: ParserExpressionFact
@@ -47,7 +48,18 @@ func ParserExpressionCallStatementKindContractReady() -> Bool {
     let value: ParserExpressionFact = ParseExprFact(
         "acc.balance", 11, 0, value_cursor
     );
-    return ParserExpressionCallStatementKind(direct) ==
+    let invalid_cursor: Array<Int> = [0];
+    let invalid_member: String = "obj.3bad()";
+    let invalid: ParserExpressionFact = ParseExprFact(
+        invalid_member, StringLength(invalid_member), 0, invalid_cursor);
+    return !invalid.ok && TypedAstTextKindOf(member.text) == ParserExpressionCallStatementKind(member) &&
+        TypedAstTextKindOf("obj.child.Log(Next())") == TypedAstKindBareCallStmtTag() &&
+        TypedAstTextKindOf("Log(Next())") == TypedAstKindLogStmtTag() &&
+        TypedAstTextKindOf(value.text) == TypedAstKindUnknownTag() &&
+        TypedAstTextKindOf("obj..Send()") == TypedAstKindUnknownTag() &&
+        TypedAstTextKindOf("obj.3bad()") == TypedAstKindUnknownTag() &&
+        TypedAstTextKindOf("obj.Send() + Other()") == TypedAstKindUnknownTag() &&
+        ParserExpressionCallStatementKind(direct) ==
             TypedAstKindBareCallStmtTag() &&
         ParserExpressionCallStatementKind(member) ==
             TypedAstKindBareCallStmtTag() &&

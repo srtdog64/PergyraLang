@@ -379,7 +379,7 @@ func ApplyPostfixFact(
             ArraySet(cursor_out, 0, i);
             let member: String = ReadIdentWithin(content, content_extent, i, cursor_out);
             i = cursor_out[0];
-            if StringLength(member) == 0 {
+            if !IsIdentifier(member) {
                 return ParserExpressionInvalidAt(i, "expected_token");
             }
             let rendered_member: String = Concat(

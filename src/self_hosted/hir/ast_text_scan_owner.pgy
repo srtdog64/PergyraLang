@@ -161,8 +161,22 @@ func IsSingleCall(e: String) -> Bool {
         return false;
     }
     let prefix: String = Substring(e, 0, op);
+    // A named receiver can have several member segments. Keep the full
+    // callee for statement classification, including obj.Log and obj.Exit.
     if !IsIdentifier(prefix) {
-        return false;
+        let extent: Int = StringLength(prefix);
+        var start: Int = 0;
+        var dot: Option<Int> = FindTextFrom(prefix, ".", start);
+        while IsSome(dot) {
+            let end: Int = UnwrapOption(dot);
+            if end == start || !IsIdentifier(SubstringWithLen(prefix, extent, start, end - start)) {
+                return false;
+            }
+            start = end + 1;
+            dot = FindTextFrom(prefix, ".", start);
+        }
+        if start == 0 || start == extent ||
+            !IsIdentifier(SubstringWithLen(prefix, extent, start, extent - start)) { return false; }
     }
     let close: Option<Int> = FindMatchingParen(e, op);
     return IsSome(close) && UnwrapOption(close) == n - 1;
