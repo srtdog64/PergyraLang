@@ -1,37 +1,10 @@
 #include "semantic.h"
 
+#include "../common/diagnostic_json.h"
 #include "../common/squiggle_class.h"
 #include "diag_payload.h"
 
 #include <stdio.h>
-
-static void
-json_emit_string(FILE *out, const char *text)
-{
-    fputc('"', out);
-    if (text == NULL) {
-        fputc('"', out);
-        return;
-    }
-    for (const unsigned char *p = (const unsigned char *)text; *p != '\0'; p++) {
-        unsigned char c = *p;
-        switch (c) {
-        case '"':  fputs("\\\"", out); break;
-        case '\\': fputs("\\\\", out); break;
-        case '\b': fputs("\\b", out);  break;
-        case '\f': fputs("\\f", out);  break;
-        case '\n': fputs("\\n", out);  break;
-        case '\r': fputs("\\r", out);  break;
-        case '\t': fputs("\\t", out);  break;
-        default:
-            if (c < 0x20)
-                fprintf(out, "\\u%04x", c);
-            else
-                fputc((int)c, out);
-        }
-    }
-    fputc('"', out);
-}
 
 void
 semantic_result_print_json(const SemanticResult *result)
@@ -54,28 +27,28 @@ semantic_result_print_json(const SemanticResult *result)
         if (i > 0)
             fputc(',', out);
         fputs("{\"severity\":", out);
-        json_emit_string(out, severity);
+        diagnostic_json_emit_string(out, severity);
         fputs(",\"squiggleClass\":", out);
-        json_emit_string(out, squiggle_class_name(squiggle));
+        diagnostic_json_emit_string(out, squiggle_class_name(squiggle));
         fputs(",\"stage\":\"semantic\",\"layer\":", out);
-        json_emit_string(out, diagnostic_layer_name(diagnostic->layer));
+        diagnostic_json_emit_string(out, diagnostic_layer_name(diagnostic->layer));
         if (diagnostic->code != NULL) {
             fputs(",\"code\":", out);
-            json_emit_string(out, diagnostic->code);
+            diagnostic_json_emit_string(out, diagnostic->code);
         }
         if (diagnostic->cause_ir != NULL) {
             fputs(",\"cause_ir\":", out);
-            json_emit_string(out, diagnostic->cause_ir);
+            diagnostic_json_emit_string(out, diagnostic->cause_ir);
         }
         if (diagnostic->fix_source != NULL) {
             fputs(",\"fix_source\":", out);
-            json_emit_string(out, diagnostic->fix_source);
+            diagnostic_json_emit_string(out, diagnostic->fix_source);
         }
         fputs(",\"location\":{\"line\":", out);
         fprintf(out, "%u,\"column\":%u}",
                 diagnostic->line, diagnostic->col);
         fputs(",\"message\":", out);
-        json_emit_string(out,
+        diagnostic_json_emit_string(out,
             diagnostic->message != NULL ? diagnostic->message : "");
         if (diagnostic->payload != NULL) {
             bool wrote = false;
@@ -85,9 +58,9 @@ semantic_result_print_json(const SemanticResult *result)
                 if ((value) != NULL) { \
                     if (wrote) \
                         fputc(',', out); \
-                    json_emit_string(out, (key)); \
+                    diagnostic_json_emit_string(out, (key)); \
                     fputc(':', out); \
-                    json_emit_string(out, (value)); \
+                    diagnostic_json_emit_string(out, (value)); \
                     wrote = true; \
                 } \
             } while (0)

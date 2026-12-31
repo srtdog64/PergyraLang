@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../common/diagnostic_json.h"
 #include "../common/diagnostic_layer.h"
 #include "../common/string_compat.h"
 #include "../semantic/diag_codes.h"
@@ -81,34 +82,6 @@ driver_diag_code_map_find(const char *code)
                    driver_diag_code_map_compare);
 }
 
-static void
-driver_json_emit_string(FILE *out, const char *s)
-{
-    fputc('"', out);
-    if (s == NULL) {
-        fputc('"', out);
-        return;
-    }
-    for (const unsigned char *p = (const unsigned char *)s; *p != '\0'; p++) {
-        unsigned char c = *p;
-        switch (c) {
-        case '"':  fputs("\\\"", out); break;
-        case '\\': fputs("\\\\", out); break;
-        case '\b': fputs("\\b", out);  break;
-        case '\f': fputs("\\f", out);  break;
-        case '\n': fputs("\\n", out);  break;
-        case '\r': fputs("\\r", out);  break;
-        case '\t': fputs("\\t", out);  break;
-        default:
-            if (c < 0x20)
-                fprintf(out, "\\u%04x", c);
-            else
-                fputc((int)c, out);
-        }
-    }
-    fputc('"', out);
-}
-
 static bool
 driver_diag_stage_requires_code(const char *stage)
 {
@@ -138,22 +111,22 @@ driver_emit_single_diag_json_full(const char *stage, const char *code,
         column = 0;
     }
     fputs("[{\"severity\":\"error\",\"stage\":", out);
-    driver_json_emit_string(out, stage != NULL ? stage : "unknown");
+    diagnostic_json_emit_string(out, stage != NULL ? stage : "unknown");
     fputs(",\"layer\":", out);
-    driver_json_emit_string(out,
+    diagnostic_json_emit_string(out,
         diagnostic_layer_name(diagnostic_layer_from_tags(
             stage, cause_ir, code)));
     if (code != NULL) {
         fputs(",\"code\":", out);
-        driver_json_emit_string(out, code);
+        diagnostic_json_emit_string(out, code);
     }
     if (cause_ir != NULL) {
         fputs(",\"cause_ir\":", out);
-        driver_json_emit_string(out, cause_ir);
+        diagnostic_json_emit_string(out, cause_ir);
     }
     if (fix_source != NULL) {
         fputs(",\"fix_source\":", out);
-        driver_json_emit_string(out, fix_source);
+        diagnostic_json_emit_string(out, fix_source);
     }
     if (line > 0)
         fprintf(out, ",\"location\":{\"line\":%u,\"column\":%u}",
@@ -161,7 +134,7 @@ driver_emit_single_diag_json_full(const char *stage, const char *code,
     else
         fputs(",\"location\":null", out);
     fputs(",\"message\":", out);
-    driver_json_emit_string(out, message != NULL ? message : "");
+    diagnostic_json_emit_string(out, message != NULL ? message : "");
     fputs("}]\n", out);
     return admitted;
 }
