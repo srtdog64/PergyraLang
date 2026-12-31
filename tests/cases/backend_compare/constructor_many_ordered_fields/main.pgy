@@ -1,0 +1,101 @@
+// A constructor with more than 64 fields, each argument a call: the fields
+// take their values in source order on every route.
+
+struct Wide {
+    f0: Int;
+    f1: Int;
+    f2: Int;
+    f3: Int;
+    f4: Int;
+    f5: Int;
+    f6: Int;
+    f7: Int;
+    f8: Int;
+    f9: Int;
+    f10: Int;
+    f11: Int;
+    f12: Int;
+    f13: Int;
+    f14: Int;
+    f15: Int;
+    f16: Int;
+    f17: Int;
+    f18: Int;
+    f19: Int;
+    f20: Int;
+    f21: Int;
+    f22: Int;
+    f23: Int;
+    f24: Int;
+    f25: Int;
+    f26: Int;
+    f27: Int;
+    f28: Int;
+    f29: Int;
+    f30: Int;
+    f31: Int;
+    f32: Int;
+    f33: Int;
+    f34: Int;
+    f35: Int;
+    f36: Int;
+    f37: Int;
+    f38: Int;
+    f39: Int;
+    f40: Int;
+    f41: Int;
+    f42: Int;
+    f43: Int;
+    f44: Int;
+    f45: Int;
+    f46: Int;
+    f47: Int;
+    f48: Int;
+    f49: Int;
+    f50: Int;
+    f51: Int;
+    f52: Int;
+    f53: Int;
+    f54: Int;
+    f55: Int;
+    f56: Int;
+    f57: Int;
+    f58: Int;
+    f59: Int;
+    f60: Int;
+    f61: Int;
+    f62: Int;
+    f63: Int;
+    f64: Int;
+    f65: Int;
+    f66: Int;
+    f67: Int;
+    f68: Int;
+    f69: Int;
+}
+
+func Next(inout seen: Int, step: Int) -> Int {
+    seen = seen * 3 % 10007 + step;
+    return seen;
+}
+
+func Main() -> Void {
+    var seen: Int = 1;
+    let wide: Wide = Wide(
+        Next(seen, 0), Next(seen, 1), Next(seen, 2), Next(seen, 3), Next(seen, 4),
+        Next(seen, 5), Next(seen, 6), Next(seen, 7), Next(seen, 8), Next(seen, 9),
+        Next(seen, 10), Next(seen, 11), Next(seen, 12), Next(seen, 13), Next(seen, 14),
+        Next(seen, 15), Next(seen, 16), Next(seen, 17), Next(seen, 18), Next(seen, 19),
+        Next(seen, 20), Next(seen, 21), Next(seen, 22), Next(seen, 23), Next(seen, 24),
+        Next(seen, 25), Next(seen, 26), Next(seen, 27), Next(seen, 28), Next(seen, 29),
+        Next(seen, 30), Next(seen, 31), Next(seen, 32), Next(seen, 33), Next(seen, 34),
+        Next(seen, 35), Next(seen, 36), Next(seen, 37), Next(seen, 38), Next(seen, 39),
+        Next(seen, 40), Next(seen, 41), Next(seen, 42), Next(seen, 43), Next(seen, 44),
+        Next(seen, 45), Next(seen, 46), Next(seen, 47), Next(seen, 48), Next(seen, 49),
+        Next(seen, 50), Next(seen, 51), Next(seen, 52), Next(seen, 53), Next(seen, 54),
+        Next(seen, 55), Next(seen, 56), Next(seen, 57), Next(seen, 58), Next(seen, 59),
+        Next(seen, 60), Next(seen, 61), Next(seen, 62), Next(seen, 63), Next(seen, 64),
+        Next(seen, 65), Next(seen, 66), Next(seen, 67), Next(seen, 68), Next(seen, 69)
+    );
+    Print("${wide.f0} ${wide.f1} ${wide.f63} ${wide.f64} ${wide.f69} ${seen}\n");
+}

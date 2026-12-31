@@ -211,13 +211,32 @@ emit_call_args_need_order(ASTNode *call)
     return non_literal >= 2 && effectful;
 }
 
+/* One bound argument: the temporary that holds it, and the text that reads
+ * it, which goes through that temporary's address for a growing Array. */
+typedef struct {
+    const ASTNode *node;
+    size_t index;
+    char storage[44];
+    char name[48];
+    unsigned uses;
+} TranspilerOrderedArgument;
+
+struct TranspilerOrderedCall {
+    struct TranspilerOrderedCall *outer;
+    TranspilerOrderedArgument *arguments;
+    size_t count;
+};
+
 const char *
 transpiler_ordered_argument_name(TranspilerCtx *ctx, const ASTNode *node)
 {
-    for (size_t i = ctx != NULL ? ctx->ordered_arg_count : 0; i > 0; i--) {
-        if (ctx->ordered_args[i - 1].node == node) {
-            ctx->ordered_args[i - 1].uses++;
-            return ctx->ordered_args[i - 1].name;
+    for (struct TranspilerOrderedCall *call = ctx != NULL ? ctx->ordered_call : NULL;
+         call != NULL; call = call->outer) {
+        for (size_t i = call->count; i > 0; i--) {
+            if (call->arguments[i - 1].node == node) {
+                call->arguments[i - 1].uses++;
+                return call->arguments[i - 1].name;
+            }
         }
     }
     return NULL;
@@ -226,64 +245,50 @@ transpiler_ordered_argument_name(TranspilerCtx *ctx, const ASTNode *node)
 static char *
 emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
 {
-    size_t base = ctx->ordered_arg_count;
     size_t count = ast_call_arg_count(call);
-    size_t bound = 0;
-    size_t bound_index[64];
-    char bound_name[64][sizeof(ctx->ordered_args[0].name)];
-    char storage_name[64][sizeof(ctx->ordered_args[0].name)];
+    struct TranspilerOrderedCall frame = { ctx->ordered_call, NULL, 0 };
     CodeBuf *prefix = codebuf_create();
     char *inner = NULL;
     char *result = NULL;
 
-    if (prefix == NULL)
-        return NULL;
+    frame.arguments = calloc(count > 0 ? count : 1, sizeof(*frame.arguments));
+    if (prefix == NULL || frame.arguments == NULL)
+        goto done;
     for (size_t i = 0; i < count; i++) {
         ASTNode *arg = ast_call_argument(call, i);
         bool bind_storage_address =
             emit_call_arg_requires_array_storage_address(call, i, arg);
+        TranspilerOrderedArgument *bound = &frame.arguments[frame.count];
         char *text;
         if (emit_call_arg_is_literal(arg)
             || (!bind_storage_address && emit_call_arg_is_read(arg)
                 && !emit_call_arg_is_scalar(ctx, arg)
                 && !emit_constructor_arg_read_before_effect(call, i)))
             continue;
-        if (bound >= 64 || base + bound >= 64) {
-            transpiler_set_backend_error_with_hints(ctx,
-                PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
-                PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
-                "C backend: builtin call nests more than 64 ordered arguments");
-            goto done;
-        }
         text = emit_expression(arg, ctx);
         if (text == NULL)
             goto done;
-        snprintf(storage_name[bound], sizeof(storage_name[bound]),
+        snprintf(bound->storage, sizeof(bound->storage),
             "__pgy_seq_%u_%zu", (unsigned)ast_node_stable_id(call), i);
         if (bind_storage_address) {
-            snprintf(bound_name[bound], sizeof(bound_name[bound]),
-                "(*%s)", storage_name[bound]);
+            snprintf(bound->name, sizeof(bound->name), "(*%s)", bound->storage);
             codebuf_write(prefix, "__auto_type %s = &(%s); ",
-                storage_name[bound], text);
+                bound->storage, text);
         } else {
-            memcpy(bound_name[bound], storage_name[bound],
-                strlen(storage_name[bound]) + 1);
+            memcpy(bound->name, bound->storage, sizeof(bound->storage));
             codebuf_write(prefix, "__auto_type %s = (%s); ",
-                storage_name[bound], text);
+                bound->storage, text);
         }
         free(text);
-        bound_index[bound++] = i;
+        bound->node = arg;
+        bound->index = i;
+        frame.count++;
     }
-    for (size_t b = 0; b < bound; b++) {
-        ctx->ordered_args[base + b].node = ast_call_argument(call, bound_index[b]);
-        memcpy(ctx->ordered_args[base + b].name, bound_name[b],
-            strlen(bound_name[b]) + 1);
-        ctx->ordered_args[base + b].uses = 0;
-    }
-    ctx->ordered_arg_count = base + bound;
+    ctx->ordered_call = &frame;
     inner = emit_call_resolved(call, ctx);
-    for (size_t b = 0; inner != NULL && b < bound; b++) {
-        if (ctx->ordered_args[base + b].uses == 0) {
+    ctx->ordered_call = frame.outer;
+    for (size_t b = 0; inner != NULL && b < frame.count; b++) {
+        if (frame.arguments[b].uses == 0) {
             /* The emitter reached this argument some other way, so its text
              * would run twice; refuse instead of reordering silently. */
             transpiler_set_backend_error_with_hints(ctx,
@@ -292,31 +297,30 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
                 "C backend: call '%s' did not read argument %zu through its ordered temporary",
                 ast_call_callee(call)->type == AST_IDENTIFIER
                     ? ast_identifier_name(ast_call_callee(call)) : "<call>",
-                bound_index[b] + 1);
+                frame.arguments[b].index + 1);
             free(inner);
             inner = NULL;
         }
     }
-    ctx->ordered_arg_count = base;
     if (inner == NULL)
         goto done;
     unsigned plan = transpiler_string_releases(ctx, call);
     if (plan & PGY_STRING_RELEASE_MASK) {
         const char *operands[PGY_STRING_OPERANDS] = {0};
-        for (size_t b = 0; b < bound; b++)
-            if (bound_index[b] < PGY_STRING_OPERANDS)
-                operands[bound_index[b]] = storage_name[b];
+        for (size_t b = 0; b < frame.count; b++)
+            if (frame.arguments[b].index < PGY_STRING_OPERANDS)
+                operands[frame.arguments[b].index] = frame.arguments[b].storage;
         char *consumed = transpiler_consume_string_operands(call, plan, inner, operands);
         free(inner);
         inner = consumed;
         if (!inner) goto done;
     }
-    result = bound == 0 ? inner
+    result = frame.count == 0 ? inner
         : strdup_fmt("({ %s%s; })", prefix->data != NULL ? prefix->data : "", inner);
     if (result != inner)
         free(inner);
 done:
-    ctx->ordered_arg_count = base;
+    free(frame.arguments);
     codebuf_destroy(prefix);
     return result;
 }

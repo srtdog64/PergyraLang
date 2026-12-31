@@ -368,14 +368,10 @@ typedef struct
 
     /* Builtin call arguments bound to temporaries in source order
      * (docs/205 §11). While a builtin emitter runs, emit_expression answers
-     * each bound argument node with its temporary. A stack: an argument's
-     * own nested call pushes and pops its frame first. */
-    struct {
-        const ASTNode *node;
-        char name[48];
-        unsigned uses;
-    } ordered_args[64];
-    size_t ordered_arg_count;
+     * each bound argument node with its temporary. The innermost call whose
+     * arguments are bound; an argument's own nested call enters and leaves
+     * before its outer call does. */
+    struct TranspilerOrderedCall *ordered_call;
 
     /* Whether the program declares any `type` alias: 0 not yet counted,
      * 1 none, 2 some. Alias resolution of type names skips the header
