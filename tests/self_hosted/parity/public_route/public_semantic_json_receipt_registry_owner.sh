@@ -90,11 +90,14 @@ expect_receipt() {
 
 W=tests/cases/function_param_flow_summary
 # Native's first code for these two is PGY_SEM_BORROW_ESCAPE; the self-host
-# checker stops earlier, at the tuple it does not type.
+# checker stops earlier, at the tuple value the default route does not run.
 expect_receipt "$W/slot_wrapper_destructure_own_invalid.pgy" \
-    PGY_SEM_TYPE_MISMATCH semantic:destructuring:arity_mismatch 1 differs
+    PGY_MIR_SIGNATURE_UNSUPPORTED semantic:route:native_pipeline_only 1 differs
 expect_receipt "$W/slot_wrapper_tuple_own_invalid.pgy" \
-    PGY_SEM_INFER_REQUIRED semantic:infer:no_source 1 differs
+    PGY_MIR_SIGNATURE_UNSUPPORTED semantic:route:native_pipeline_only 1 differs
+# Native warns about the same line and refuses the names it never bound.
+expect_receipt tests/self_hosted/fixtures/json_receipt_destructure_scalar_invalid.pgy \
+    PGY_SEM_TYPE_MISMATCH semantic:destructuring:arity_mismatch 1 differs
 expect_receipt "$W/array_result_borrowed_direct_own_deepdrop_invalid.pgy" \
     PGY_SEM_TYPE_MISMATCH semantic:move:source_not_named 1 same
 # A lambda body that does not parse is refused with its position.

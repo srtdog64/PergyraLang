@@ -1,0 +1,6 @@
+// An Int has no parts to bind.
+func Main() -> Void {
+    let (first, second) = 3;
+    Log(first);
+    Log(second);
+}
