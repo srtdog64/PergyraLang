@@ -1,0 +1,9 @@
+# Shared parser string-end cursor
+
+2026-12-31: source commit `4e419ebaf1de0f4adaf2a5f9d95dae7b7c04adef`, tree `25d4c780e9ed07e541dec097884fe5ccec9c81a3`, base `bb85c3672db2a27d6ffdd806e991d0abc4a7e193`. Three parser files, +22/-21. `ParserStringEndWithin` gives the exclusive cursor for the string literal reader and two declaration prepasses. Only the literal reader materializes the string; escape, extent and progress rules remain unchanged. No new grammar or fact authority.
+
+Author's paired Windows component harness used one older seed (`6746f370bc57c5038aa7313ff87d46a9e520eedb561cf842d5960fb2583f288c`, revision unverified) and same GCC flags. 134/134 focused comparison pairs and 396/396 literal/scan pairs across 198 parser fixtures matched raw outputs. Eight inputs, 40 scans per invocation, 10 fresh timed repetitions: sum per-input wall-time medians 193.8964 to 184.3395 ms (-4.93%); maximum observed process peak working set 8,552,448 to 7,933,952 bytes. Includes launch and pipe overhead; not full-parser or compiler performance. Independent source review reproduced exact tree and measured statistics.
+
+Root independently replayed 30 additional inputs in both literal and scan modes using the hash-pinned baseline and candidate harnesses; 60/60 paired exit/output/error hashes matched, all exit 0. The inputs include empty/EOF, dangling escape, comments, BOM and Unicode. Raw evidence `.tmp/dot-cursor-wire-1713/independent-scan-results.json`. Candidate patch SHA-256 `5aa8b1a58b5259301cad10ba105c87c5ba9d446f62cc0864c17352f0ab82b34e`, author records `D:/pgy-cursor-bb85-75e/probe/`.
+
+The full C/LLVM parser gate was not run: the proposed focused LLVM build stopped before starting because other compiler processes were present. No current installed-driver, whole AST/diagnostic parity, SoT status change, or remote CI success is claimed.
