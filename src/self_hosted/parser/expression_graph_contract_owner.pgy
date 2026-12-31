@@ -6,6 +6,7 @@
 import "expr_precedence_owner.pgy";
 import "ast_text_artifact_parse_owner.pgy";
 import "../hir/ast_destructure_graph_owner.pgy";
+import "expression_product_wire_contract_owner.pgy";
 
 func ParserExpressionDirectCallCalleeContractReady() -> Bool {
     let cursor: Array<Int> = [0];
@@ -150,131 +151,6 @@ func ParserExpressionUnaryGraphContractReady() -> Bool {
         spawned.arena.node_kinds[spawn_operand] ==
             AstExpressionNodeCallArgument() &&
         spawned.arena.node_texts[spawned.root] == "spawn Inc(4)";
-}
-
-func ParserExpressionReflectGraphContractReady() -> Bool {
-    let cursor: Array<Int> = [0];
-    let source: String = "reflect Account";
-    let fact: ParserExpressionFact = ParseExprFact(source, StringLength(source), 0, cursor);
-    if !fact.ok || cursor[0] != StringLength(source) || fact.text != "(reflect Account)" ||
-        fact.arena.node_kinds[fact.root] != AstExpressionNodeReflect() ||
-        fact.arena.right_children[fact.root] != 0 ||
-        fact.arena.node_texts[fact.arena.left_children[fact.root]] != "Account" { return false; }
-    let roundtrip: ParserExpressionFact = ParserSerializedExpressionFact(fact.text);
-    let legacy_try: ParserExpressionFact = ParserSerializedExpressionFact("(?Account)");
-    let number_cursor: Array<Int> = [0];
-    let number: ParserExpressionFact = ParseExprFact("reflect 1", 9, 0, number_cursor);
-    let name_cursor: Array<Int> = [0];
-    let name: ParserExpressionFact = ParseExprFact("reflective", 10, 0, name_cursor);
-    let bad_cursor: Array<Int> = [0];
-    let missing: ParserExpressionFact = ParseExprFact("reflect", 7, 0, bad_cursor);
-    let bad_text: AstExpressionArena = AstExpressionArena(
-        [AstExpressionNodeLeaf(), AstExpressionNodeReflect()], ["Account", "(?Account)"], [0, 0], [0, 0]);
-    let bad_child: AstExpressionArena = AstExpressionArena(
-        [AstExpressionNodeLeaf(), AstExpressionNodeReflect()], ["Account", "(reflect Account)"], [0, 1], [0, 0]);
-    return roundtrip.ok && roundtrip.text == fact.text &&
-        roundtrip.arena.node_kinds[roundtrip.root] == AstExpressionNodeReflect() &&
-        legacy_try.ok && legacy_try.arena.node_kinds[legacy_try.root] == AstExpressionNodeTry() &&
-        number.ok && number_cursor[0] == 9 && number.arena.node_kinds[number.root] == AstExpressionNodeReflect() &&
-        name.ok && name_cursor[0] == 10 && name.arena.node_kinds[name.root] == AstExpressionNodeLeaf() &&
-        !missing.ok && !AstExpressionArenaReady(bad_text) && !AstExpressionArenaReady(bad_child);
-}
-
-func ParserProductTypeReads(source: String, expected: String) -> Bool {
-    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
-    var cursor: Array<Int> = [0];
-    let n: Int = StringLength(source);
-    let actual: String = ReadTypeFact(bindings, source, n, 0, cursor);
-    return actual == expected && (expected == "" || cursor[0] == n);
-}
-
-func ParserProductRoundTrip(source: String, expected: String, expected_kind: Int) -> Bool {
-    let cursor: Array<Int> = [0];
-    let parsed: ParserExpressionFact = ParseExprFact(source, StringLength(source), 0, cursor);
-    if expected == "" { return !parsed.ok; }
-    if !parsed.ok || cursor[0] != StringLength(source) || parsed.text != expected ||
-        parsed.arena.node_kinds[parsed.root] != expected_kind { return false; }
-    let wire: ParserExpressionFact = ParserSerializedExpressionFact(parsed.text);
-    if !wire.ok || wire.root != parsed.root ||
-        AstExpressionArenaNodeCount(wire.arena) != AstExpressionArenaNodeCount(parsed.arena) { return false; }
-    var i: Int = 0;
-    while i <= parsed.root {
-        if parsed.arena.node_kinds[i] != wire.arena.node_kinds[i] ||
-            parsed.arena.left_children[i] != wire.arena.left_children[i] ||
-            parsed.arena.right_children[i] != wire.arena.right_children[i] ||
-            parsed.arena.node_texts[i] != wire.arena.node_texts[i] { return false; }
-        i = i + 1;
-    }
-    return true;
-}
-
-func ParserProductGraphContractReady() -> Bool {
-    let tuple: Int = AstExpressionNodeTupleElement();
-    let pair: ParserExpressionFact = ParserSerializedExpressionFact("(7, \"seven\")");
-    if !pair.ok || pair.root != 4 || pair.arena.node_kinds[0] != AstExpressionNodeTupleLiteral() ||
-        pair.arena.node_kinds[1] != AstExpressionNodeIntegerLiteral() ||
-        pair.arena.node_kinds[2] != tuple || pair.arena.node_kinds[3] != AstExpressionNodeStringLiteral() ||
-        pair.arena.node_kinds[4] != tuple || pair.arena.left_children[4] != 2 ||
-        pair.arena.right_children[4] != 3 { return false; }
-    let stale: AstExpressionArena = AstExpressionArena(
-        [AstExpressionNodeTupleLiteral(), AstExpressionNodeBoolLiteral(), tuple],
-        ["()", "true", "(false,)"], [0, 0, 0], [0, 0, 1]);
-    let wrong_base: AstExpressionArena = AstExpressionArena(
-        [AstExpressionNodeArrayLiteral(), AstExpressionNodeBoolLiteral(), tuple],
-        ["[]", "true", "(true,)"], [0, 0, 0], [0, 0, 1]);
-    let inverted: AstExpressionArena = AstExpressionArena(
-        [AstExpressionNodeBoolLiteral(), AstExpressionNodeTupleLiteral(), tuple],
-        ["true", "()", "(true,)"], [0, 0, 1], [0, 0, 0]);
-    let pipe_cursor: Array<Int> = [0];
-    let pipe_source: String = "|(x, y)| x";
-    let pipe: ParserExpressionFact = ParseExprFact(pipe_source, StringLength(pipe_source), 0, pipe_cursor);
-    if !pipe.ok || pipe.text != "lambda(let (x, y))" || ParserSerializedExpressionFact(pipe.text).ok {
-        return false;
-    }
-    return !AstExpressionArenaReady(stale) && !AstExpressionArenaReady(wrong_base) &&
-        !AstExpressionArenaReady(inverted) &&
-        ParserProductTypeReads("()", "Void") && ParserProductTypeReads("(Int,)", "Int") &&
-        ParserProductTypeReads("(Int,String)", "(Int, String)") &&
-        ParserProductTypeReads("(Int,Bool)", "(Int, Bool)") &&
-        ParserProductTypeReads("Array<(Long,(Bool,Int))>", "Array<Tuple: (Long, (Bool, Int))>") &&
-        ParserProductTypeReads("(Int,,Bool)", "") && ParserProductTypeReads("(Int,Bool", "") &&
-        ParserSerializedProductTypeReady("(Int, Array<Long: Long>)") &&
-        ParserSerializedProductTypeReady("Array<Tuple: (Bool, Int)>") &&
-        !ParserSerializedProductTypeReady("Array<Bool: (Bool, Int)>") &&
-        !ParserSerializedProductTypeReady("(Int, Array<Bool: Long>)") &&
-        ParserProductRoundTrip("()", "()", AstExpressionNodeTupleLiteral()) &&
-        ParserProductRoundTrip("(1)", "1", AstExpressionNodeIntegerLiteral()) &&
-        ParserProductRoundTrip("(1,)", "(1,)", tuple) &&
-        ParserProductRoundTrip("([1,2])", "[1, 2]", AstExpressionNodeArrayElement()) &&
-        ParserProductRoundTrip("lambda((x,y))", "lambda((x, y))", AstExpressionNodeCallArgument()) &&
-        ParserProductRoundTrip("(value?,(5,))", "((?value), (5,))", tuple) &&
-        ParserProductRoundTrip("(\"a,b\",(true,2L),)", "(\"a,b\", (true, 2L))", tuple) &&
-        ParserProductRoundTrip("(reflect Account, value?)", "((reflect Account), (?value))", tuple) &&
-        ParserProductRoundTrip("(1,,3)", "", tuple) && ParserProductRoundTrip("(1,2", "", tuple);
-}
-
-func ParserDestructureWireContractReady() -> Bool {
-    let prefix: String = "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        ";
-    let artifact: AstTreeArtifact = ParserAstTreeArtifactFromText(
-        Concat(prefix, "let (a, b, c) = (1, true, 3L)\n"));
-    if !AstTreeArtifactReady(artifact) { return false; }
-    let view: AstDestructureGraphView = AstDestructureGraphViewForOrdinal(artifact.expression_graphs, 0);
-    if !view.ok || artifact.expression_graphs.arena.node_kinds[view.initializer_root] !=
-        AstExpressionNodeTupleElement() { return false; }
-    let names: AstDestructurePatternBindingNameRows =
-        AstDestructurePatternBindingNames(artifact.expression_graphs, view.pattern_root);
-    let bound: AstTreeArtifact = AstTreeArtifactBindDestructurePayloads(artifact);
-    if !AstTreeArtifactReady(bound) { return false; }
-    let rows: AstExpressionGraphRows = bound.expression_graphs;
-    let crossed: AstTreeArtifact = AstTreeArtifactFromTextWithExpressionGraphs(
-        Concat(prefix, "let (b, a, c) = (1, true, 3L)\n"), rows);
-    return names.ok && ArrayLength(names.names) == 3 && names.names[0] == "a" &&
-        names.names[1] == "b" && names.names[2] == "c" &&
-        !AstTreeArtifactReady(AstTreeArtifactBindDestructurePayloads(crossed)) &&
-        !AstTreeArtifactReady(ParserAstTreeArtifactFromText(Concat(prefix, "AST node type 6\n"))) &&
-        !AstTreeArtifactReady(ParserAstTreeArtifactFromText(Concat(prefix, "Let: v : (Int,, Bool) = pair\n"))) &&
-        !AstTreeArtifactReady(ParserAstTreeArtifactFromText(Concat(prefix, "let (a, 4) = pair\n"))) &&
-        !AstTreeArtifactReady(ParserAstTreeArtifactFromText(Concat(prefix, "let (a, b) = \n")));
 }
 
 func ParserExpressionGraphContractReady() -> Bool {

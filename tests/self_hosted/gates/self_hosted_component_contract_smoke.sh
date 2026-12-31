@@ -638,6 +638,7 @@ require_max_lines "src/self_hosted/compiler/canonical_mir_field_identity_epoch_o
 require_max_lines "src/self_hosted/compiler/driver/driver_rung2_readiness_owner.pgy" 100
 require_max_lines "src/self_hosted/compiler/driver/driver_rung2_semantic_fixture_manifest_owner.pgy" 80
 require_max_lines "src/self_hosted/parser/expression_graph_contract_owner.pgy" 180
+require_max_lines "src/self_hosted/parser/expression_product_wire_contract_owner.pgy" 180
 require_max_lines "src/self_hosted/mir/expression_graph_fact_owner.pgy" 600
 require_max_lines "src/self_hosted/mir/expression_graph_kind_name_owner.pgy" 300
 require_max_lines "src/self_hosted/codegen/emission/function_binding_env_owner.pgy" 140
