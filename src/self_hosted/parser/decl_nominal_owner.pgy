@@ -99,9 +99,18 @@ func ParseNominalDecl(
             decl_suffix = Concat(" extends ", parent_name);
         }
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
-            while i < n && !ParserByteIsWithin(content, n, i, "{") {
-                i = i + 1;
+        var constraint_clause: String = "";
+        // Roster requires its opening brace after the generic parameters.
+        if decl_label != "Roster" && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
+            if decl_label == "Struct" || decl_label == "Class" {
+                constraint_clause = ParseGenericWhereClauseText(
+                    location_context, content, n, i, cursor_out);
+                i = cursor_out[0];
+            } else {
+                // Keep the existing cursor and compact output for other headers.
+                while i < n && !ParserByteIsWithin(content, n, i, "{") {
+                    i = i + 1;
+                }
             }
         }
         let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
@@ -351,6 +360,9 @@ func ParseNominalDecl(
         }
         if StringLength(decl_generic) > 0 && decl_label != "Party" {
             out = AppendLine(out, Concat("    Generic params: ", decl_generic));
+        }
+        if constraint_clause != "" {
+            out = AppendLine(out, Concat("    Constraints: ", constraint_clause));
         }
         if StringLength(field_blocks) > 0 {
             if decl_label == "Party" {

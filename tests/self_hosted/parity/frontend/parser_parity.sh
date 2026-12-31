@@ -265,6 +265,51 @@ run_zone_state_extent() {
     done
 }
 
+run_nominal_where_extent() {
+    local backend="$1" tool_bin="$2"
+    local prefix="$PERGYRA_TOOL_BUILD_DIR/nominal_where_${backend}"
+    local input="$prefix.pgy" clause rc code
+    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
+    printf '%s\n' 'struct Duo<T, U> where T: A + B, U: C /* { */ { left: T; right: U; }' >"$input"
+    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
+    printf '%s\n' "$(tr -d '\r' <"$prefix.raw")" >"$prefix.out"
+    printf '%s\n' 'Program:' '  Struct: Duo' '    Generic params: <T, U>' \
+        '    Constraints: where T: A + B, U: C' '    Fields:' '      left: T' '      right: U' >"$prefix.expected"
+    diff -u "$prefix.expected" "$prefix.out"
+
+    # Native Party omits the clause from its compact AST.
+    printf '%s\n' 'party TeamBox<T> where T: Ready {}' >"$input"
+    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
+    printf '%s\n' "$(tr -d '\r' <"$prefix.raw")" >"$prefix.out"
+    printf '%s\n' 'Program:' '  Party: TeamBox<T>' >"$prefix.expected"
+    diff -u "$prefix.expected" "$prefix.out"
+
+    # Roster requires the opening brace after the name and optional type parameters.
+    printf '%s\n' 'roster TeamBox<T> where T: Ready {}' >"$input"
+    rc=0
+    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
+    tr -d '\r' <"$prefix.raw" >"$prefix.out"
+    if [[ "$rc" -ne 1 ]] || ! grep -Fxq 'Code: expected_token' "$prefix.out" || grep -Fxq 'Program:' "$prefix.out"; then
+        echo "[self-host-parity:parser] backend=$backend unexpected roster where result (rc=$rc)" >&2
+        cat "$prefix.out" >&2
+        return 1
+    fi
+
+    for clause in 'T: Serializable struct Other' $'T: Serializable\nstruct Other' 'T:' 'T: Ready +'; do
+        code=expected_token
+        if [[ "$clause" == 'T:' || "$clause" == 'T: Ready +' ]]; then code=type_name_invalid; fi
+        printf 'struct Box<T> where %s { visible: Int; }\n' "$clause" >"$input"
+        rc=0
+        (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
+        tr -d '\r' <"$prefix.raw" >"$prefix.out"
+        if [[ "$rc" -ne 1 ]] || ! grep -Fxq "Code: $code" "$prefix.out" || grep -Fxq 'Program:' "$prefix.out"; then
+            echo "[self-host-parity:parser] backend=$backend unexpected nominal where result (rc=$rc)" >&2
+            cat "$prefix.out" >&2
+            return 1
+        fi
+    done
+}
+
 run_parser_backend() {
     local backend="$1"
     local tool_bin="$2"
@@ -309,6 +354,7 @@ for backend in $BACKENDS; do
     run_parser_backend "$backend" "$tool_bin"
     run_receiver_statement_starts "$backend" "$tool_bin"
     run_zone_state_extent "$backend" "$tool_bin"
+    run_nominal_where_extent "$backend" "$tool_bin"
     run_parser_import_membership_leg "$backend" "$tool_bin"
 done
 
