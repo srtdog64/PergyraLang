@@ -18,14 +18,7 @@ func ParserSourceContentStart(content: String) -> Int {
 }
 
 func ParserCharAt(s: String, i: Int) -> String {
-    let n: Int = StringLength(s);
-    if i < 0 {
-        return "";
-    }
-    if i >= n {
-        return "";
-    }
-    return CharAtN(s, n, i);
+    return ParserCharAtWithin(s, StringLength(s), i);
 }
 
 // The same read for a caller that already holds the content's extent.
