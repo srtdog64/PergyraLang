@@ -3,6 +3,12 @@
 import "text_scan_owner.pgy";
 import "../lib/import_identity_owner.pgy";
 
+func SemanticResolvedCallConcreteScalarType(type_name: String) -> Bool {
+    return type_name == "Bool" || type_name == "Int" ||
+        type_name == "Long" || type_name == "Float" ||
+        type_name == "Double" || type_name == "String";
+}
+
 // Whether the paren opened at `paren` is the one the text's final `)` closes.
 //
 // The argument span below runs from that paren to the last character, which is

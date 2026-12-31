@@ -375,6 +375,24 @@ Flag||ok|Bool
 Number||let_type_mismatch|Bool
 Flag||let_type_mismatch|Int
 GROUPED_CASES
+
+    # The innermost binding decides whether Flag is callable.
+    for head in Flag '(Flag)' '((Flag))'; do
+        printf '%s\n' 'func Flag() -> Bool { return true; }' \
+            "func Main() -> Void { let Flag: Int = 1; $head(); }" >"$dir/call.pgy"
+        rc=0
+        (cd "$dir" && "$tool_bin" --check call.pgy) >"$dir/shadow.raw" || rc=$?
+        tr -d '\r' <"$dir/shadow.raw" >"$dir/shadow.out"
+        [[ "$rc" == 1 ]] && grep -Fxq 'Code: undefined_function' "$dir/shadow.out" || return 1
+        grep -Fxq -- '- func: Flag' "$dir/shadow.out" || return 1
+        grep -Fxq -- '- local_type: Int' "$dir/shadow.out" || return 1
+
+        printf '%s\n' 'func Flag() -> Bool { return true; }' \
+            "func Use(Flag: (Int) -> Int) -> Int { return $head(1); }" \
+            'func Main() -> Void { }' >"$dir/call.pgy"
+        (cd "$dir" && "$tool_bin" --check call.pgy) >"$dir/callable.raw" || return 1
+        tr -d '\r' <"$dir/callable.raw" | grep -Fxq 'Status: ok' || return 1
+    done
 }
 
 run_semantic_backend() {

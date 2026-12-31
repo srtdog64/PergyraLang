@@ -261,10 +261,9 @@ func CheckCallWithIdentifierOwner(
     if !SemanticCallableSourceNameValid(callee) {
         return "";
     }
+    let local_type: String = EnvLookup(names, types, callee);
     let local_callable: SemanticAstCallableTypeShape =
-        SemanticAstCallableTypeShapeFromName(
-            EnvLookup(names, types, callee)
-        );
+        SemanticAstCallableTypeShapeFromName(local_type);
     var sig: String = "";
     if local_callable.ok {
         sig = SemanticAstCallableTypeParameterSignature(local_callable);
@@ -272,6 +271,10 @@ func CheckCallWithIdentifierOwner(
         let found_opt: Option<Int> = SemanticCallableIndex(func_names, callee);
         if !IsSome(found_opt) {
             return SemanticError1(SemanticUnresolvedCallableCode(SemanticNativePipelineOnlyBuiltin(callee)), "func", callee);
+        }
+        // A concrete scalar binding hides the outer callable of the same name.
+        if SemanticResolvedCallConcreteScalarType(local_type) {
+            return SemanticError2("undefined_function", "func", callee, "local_type", local_type);
         }
         sig = Concat("", func_params[UnwrapOption(found_opt)]);
     }
