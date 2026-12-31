@@ -214,27 +214,32 @@ func ReadString(content: String, start: Int, inout cursor_out: Array<Int>) -> St
     return ReadStringWithin(content, StringLength(content), start, cursor_out);
 }
 
-// The same read for a caller that already holds the content's extent.
-func ReadStringWithin(
-    content: String, n: Int, start: Int, inout cursor_out: Array<Int>
-) -> String {
+// Return the exclusive end without copying the literal. Declaration scans
+// need only the cursor. A dangling escape still stops at the input extent.
+func ParserStringEndWithin(content: String, n: Int, start: Int) -> Int {
+    let escape: Int = SourceByteOf("\\");
+    let quote: Int = SourceByteOf("\"");
     var i: Int = start + 1;
     while i < n {
-        if SourceByteAt(content, n, n, i) == SourceByteOf("\\") {
+        let byte: Int = SourceByteAt(content, n, n, i);
+        if byte == escape {
             i = i + 1;
             if i < n {
                 i = i + 1;
             }
             continue;
         }
-        if SourceByteAt(content, n, n, i) == SourceByteOf("\"") {
-            break;
-        }
+        if byte == quote { return i + 1; }
         i = i + 1;
     }
-    if i < n {
-        i = i + 1;
-    }
+    return i;
+}
+
+// The same read for a caller that already holds the content's extent.
+func ReadStringWithin(
+    content: String, n: Int, start: Int, inout cursor_out: Array<Int>
+) -> String {
+    let i: Int = ParserStringEndWithin(content, n, start);
     ArraySet(cursor_out, 0, i);
     let text: String = SubstringWithLen(content, n, start, i - start);
     // Native prints a literal's value with a line break, CR and tab escaped.

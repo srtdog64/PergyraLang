@@ -13,7 +13,6 @@ import "cursor_owner.pgy";
 // the module and leave its type references pointing at a different identity.
 func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
     let n: Int = StringLength(content);
-    var cursor: Array<Int> = [0];
     // The word is looked up once; a match must start with its first byte.
     let export_word: String = LanguageWordSpelling(LanguageWordId.WordExport);
     let export_first: Int = CharCode(export_word, StringLength(export_word), 0);
@@ -24,12 +23,9 @@ func ParserImportedSourceHasExplicitExport(content: String) -> Bool {
             return false;
         }
         if SourceByteAt(content, n, n, i) == SourceByteOf("\"") {
-            ArraySet(cursor, 0, i);
-            ReadStringWithin(content, n, i, cursor);
-            if cursor[0] <= i {
-                return false;
-            }
-            i = cursor[0];
+            let end: Int = ParserStringEndWithin(content, n, i);
+            if end <= i { return false; }
+            i = end;
             continue;
         }
         if SourceByteAt(content, n, n, i) == export_first &&

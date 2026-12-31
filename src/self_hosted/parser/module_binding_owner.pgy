@@ -62,9 +62,9 @@ func ParserModuleBindingsAt(content: String, start: Int, prefix: String,
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         if i >= n { break; }
         if ParserByteIsWithin(content, n, i, "\"") {
-            ReadStringWithin(content, n, i, cursor);
-            if cursor[0] <= i { break; }
-            i = cursor[0];
+            let end: Int = ParserStringEndWithin(content, n, i);
+            if end <= i { break; }
+            i = end;
             continue;
         }
         if ParserByteIsWithin(content, n, i, "{") {
