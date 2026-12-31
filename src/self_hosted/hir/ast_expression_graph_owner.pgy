@@ -194,6 +194,15 @@ func AstExpressionNodeKindKnown(kind: Int) -> Bool {
         kind <= AstExpressionNodeLambdaUntyped();
 }
 
+// The surface name of a form the parser reads and only native compiles, else
+// empty. A form leaves this list when the default route lowers it.
+func AstExpressionNodeNativeOnlySurface(kind: Int) -> String {
+    if AstExpressionNodeIsTupleSpine(kind) { return "tuple value"; }
+    if AstExpressionNodeIsLambdaPart(kind) { return "lambda"; }
+    if kind == AstExpressionNodeReflect() { return "reflect"; }
+    return "";
+}
+
 // Parser-only kinds must not become semantic or MIR values by recognition.
 func AstExpressionNodeSemanticKindKnown(kind: Int) -> Bool {
     return AstExpressionNodeKindKnown(kind) && kind != AstExpressionNodeReflect() &&

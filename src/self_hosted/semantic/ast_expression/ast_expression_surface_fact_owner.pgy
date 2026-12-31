@@ -29,6 +29,9 @@ struct SemanticAstExpressionSurfaceFacts {
     ok: Bool;
     failure_node_id: Int;
     failure_lane: String;
+    // The native-only form (AstExpressionNodeNativeOnlySurface) that stopped
+    // these facts, at failure_node_id; empty for every other failure.
+    native_only_surface: String;
     artifact_node_count: Int;
     node_ids: Array<Int>;
     function_node_ids: Array<Int>;
@@ -197,7 +200,7 @@ func SemanticAstExpressionSurfaceRowsFromArtifact(
             SemanticExpressionGraphArenaEmpty()
         );
     return SemanticAstExpressionSurfaceFacts(
-        ok, failure_node_id, failure_lane,
+        ok, failure_node_id, failure_lane, "",
         artifact.count, node_ids, function_node_ids, intent_node_ids, has_atoms, atoms,
         has_values, values,
         has_auxiliary_values, auxiliary_values, normalized_atoms,
@@ -346,6 +349,27 @@ func SemanticAstExpressionGraphRootSpellingMatches(
         SemanticStripOuterParens(surface_text);
 }
 
+// The statement whose root closes over a graph row: children precede their
+// root, so it is the nearest root at or after the row. -1 when none does.
+func SemanticAstExpressionSurfaceNodeOfGraphRow(
+    ref facts: SemanticAstExpressionSurfaceFacts,
+    ref graph: SemanticExpressionGraphFacts, graph_row: Int
+) -> Int {
+    var owner: Int = -1;
+    var nearest: Int = -1;
+    var slot: Int = 0;
+    let slots: Int = SemanticAstExpressionSurfaceCount(facts) * 3;
+    while slot < slots && slot < ArrayLength(graph.roots) {
+        let root: Int = graph.roots[slot];
+        if graph.has_roots[slot] && root >= graph_row && (nearest < 0 || root < nearest) {
+            nearest = root;
+            owner = facts.node_ids[slot / 3];
+        }
+        slot = slot + 1;
+    }
+    return owner;
+}
+
 func SemanticAstExpressionSurfaceFactsWithGraph(
     ref artifact: AstTreeArtifact,
     facts: SemanticAstExpressionSurfaceFacts,
@@ -370,6 +394,7 @@ func SemanticAstExpressionSurfaceFactsWithGraph(
     }
     var failure_node_id: Int = facts.failure_node_id;
     var failure_lane: String = facts.failure_lane;
+    var native_only_surface: String = Concat("", facts.native_only_surface);
     var valid: Bool = facts.ok &&
         SemanticExpressionGraphFactsReady(
             sealed, SemanticAstExpressionSurfaceCount(facts) * 3
@@ -383,13 +408,10 @@ func SemanticAstExpressionSurfaceFactsWithGraph(
         );
         var scan: Int = 0;
         while scan < ArrayLength(sealed.arena.topology.node_kinds) {
-            let kind: Int = sealed.arena.topology.node_kinds[scan];
-            if AstExpressionNodeIsTupleSpine(kind) {
-                failure_lane = "tuple_literal_semantic_not_supported";
-                break;
-            }
-            if kind == AstExpressionNodeReflect() {
-                failure_lane = "reflect_semantic_not_supported";
+            native_only_surface = AstExpressionNodeNativeOnlySurface(sealed.arena.topology.node_kinds[scan]);
+            if native_only_surface != "" {
+                failure_lane = "native_only_surface";
+                failure_node_id = SemanticAstExpressionSurfaceNodeOfGraphRow(facts, sealed, scan);
                 break;
             }
             scan = scan + 1;
@@ -486,7 +508,7 @@ func SemanticAstExpressionSurfaceFactsWithGraph(
         valid = false;
     }
     return SemanticAstExpressionSurfaceFacts(
-        valid, failure_node_id, failure_lane,
+        valid, failure_node_id, failure_lane, native_only_surface,
         facts.artifact_node_count, facts.node_ids, facts.function_node_ids, facts.intent_node_ids,
         facts.has_atoms, facts.atoms, facts.has_values, facts.values,
         facts.has_auxiliary_values, facts.auxiliary_values,

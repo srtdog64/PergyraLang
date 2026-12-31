@@ -373,18 +373,10 @@ func SemanticAstArtifactAnalyzeFromExpressionSurfaces(
         );
     }
     if !expression_surfaces.ok {
-        let rejected_expression_surface: SemanticAstArtifactVerdict =
-            SemanticAstArtifactVerdictError(
-                "ast_artifact_invalid",
-                SemanticError3(
-                    "ast_artifact_invalid",
-                    "owner", "SemanticAstExpressionSurfaceFacts",
-                    "node", ToString(expression_surfaces.failure_node_id),
-                    "lane", expression_surfaces.failure_lane
-                ),
-                artifact.count, artifact.identity_digest,
-                0, requires_entrypoint
-            );
+        let surface_issue: SemanticDiagnosticMessageFact = SemanticAstExpressionSurfaceRefusal(expression_surfaces);
+        let rejected_expression_surface: SemanticAstArtifactVerdict = SemanticAstArtifactVerdict(false,
+            surface_issue.code, SemanticDiagnosticMessageFactRender(surface_issue),
+            artifact.count, artifact.identity_digest, 0, requires_entrypoint, surface_issue);
         return SemanticAstArtifactAnalysis(rejected_expression_surface, signatures, intent_signatures,
             intent_transitions, constructors, zone_authorities,
             SemanticAstLocalBindingFactsFromArtifact(artifact, signatures),

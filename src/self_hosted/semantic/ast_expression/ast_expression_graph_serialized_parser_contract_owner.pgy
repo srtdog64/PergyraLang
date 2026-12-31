@@ -3,12 +3,13 @@
 import "ast_expression_graph_build_owner.pgy";
 import "ast_expression_typed_binding_owner.pgy";
 
-func SemanticExpressionGraphParserOnlyRefused(text: String, expected: Int, lane: String) -> Bool {
+func SemanticExpressionGraphParserOnlyRefused(text: String, expected: Int, native_surface: String) -> Bool {
     let prefix: String = "Program:\n  Function: Main\n    Parameters:\n    Returns: Void\n    Body:\n      Block:\n        Let: v = ";
     let artifact: AstTreeArtifact = ParserAstTreeArtifactFromText(Concat(prefix, Concat(text, "\n")));
     if !AstTreeArtifactReady(artifact) { return false; }
     let surface: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFactsFromTypedArtifact(artifact);
-    if surface.ok || surface.failure_lane != lane { return false; }
+    if surface.ok || surface.native_only_surface != native_surface || surface.failure_node_id < 0 ||
+        !TypedAstArenaNodeKindIs(artifact.arena, surface.failure_node_id, TypedAstKindLetStmtTag()) { return false; }
     let parsed: ParserExpressionFact = ParserSerializedExpressionFact(text);
     if !parsed.ok || parsed.arena.node_kinds[parsed.root] != expected { return false; }
     let rows: AstExpressionGraphRows = AstExpressionGraphRows(
@@ -87,13 +88,15 @@ func SemanticExpressionGraphSerializedParserTryContractReady() -> Bool {
             AstExpressionNodeLeaf() &&
         postfix_texts[postfix_operand] == "value" &&
         SemanticExpressionGraphParserOnlyRefused("(reflect Account)", AstExpressionNodeReflect(),
-            "reflect_semantic_not_supported") &&
+            "reflect") &&
         SemanticExpressionGraphParserOnlyRefused("()", AstExpressionNodeTupleLiteral(),
-            "tuple_literal_semantic_not_supported") &&
+            "tuple value") &&
         SemanticExpressionGraphParserOnlyRefused("(7, true)", AstExpressionNodeTupleElement(),
-            "tuple_literal_semantic_not_supported") &&
+            "tuple value") &&
         SemanticExpressionGraphParserOnlyRefused("Pick((7, true))", AstExpressionNodeCallArgument(),
-            "tuple_literal_semantic_not_supported");
+            "tuple value") &&
+        SemanticExpressionGraphParserOnlyRefused("lambda(let x: Int) -> Int", AstExpressionNodeLambdaReturn(),
+            "lambda");
 }
 
 func SemanticExpressionGraphSerializedParserImportContractReady() -> Bool {

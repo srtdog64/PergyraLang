@@ -46,9 +46,9 @@ ROWS=(
     slice_range:run
     map_literal:refuse:initializer_type_unresolved
     named_arguments:run
-    tuple_literal:later
+    tuple_literal:refuse:expression_native_pipeline_only
     unsafe_label:run
-    lambda_return_type:refuse:initializer_type_unresolved
+    lambda_return_type:refuse:expression_native_pipeline_only
     utf8_bom:run
     type_test:run
     role_include:run-c

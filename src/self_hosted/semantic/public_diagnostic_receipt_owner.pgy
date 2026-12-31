@@ -205,7 +205,7 @@ func SemanticPublicDiagnosticIdentityForOwnedCode(
             "import-or-declare-symbol"
         );
     }
-    if code == "statement_native_pipeline_only" {
+    if code == "statement_native_pipeline_only" || code == "expression_native_pipeline_only" {
         return SemanticPublicDiagnosticIdentity(
             true, "semantic:route:native_pipeline_only", "compile-with-native-pipeline");
     }

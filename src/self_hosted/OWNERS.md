@@ -1595,7 +1595,9 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
   one at its node (statement_native_pipeline_only), read from the kind rows,
   before the local-binding rows and the MIR producer see it. It also owns the
   admission purpose: requests that lower routine bodies get the refusal;
-  inspection requests (capability manifest, DIR) do not.
+  inspection requests (capability manifest, DIR) do not. It also words the
+  refusal of a tuple value, a lambda or a reflect
+  (expression_native_pipeline_only), which the expression rows find.
 - `src/self_hosted/semantic/expr_validation_owner.pgy` -- expression validation facts.
 - `src/self_hosted/semantic/program_check_owner.pgy` -- program/function and
   nominal constructor signature checks, including exact zone/world field rows.

@@ -6,6 +6,7 @@
 // failing later with no code or position. The decision reads the kind rows;
 // a form leaves this list when the default route lowers it.
 
+import "ast_expression/ast_expression_surface_fact_owner.pgy";
 import "ast_kind_surface_fact_owner.pgy";
 import "diagnostic_owner.pgy";
 
@@ -58,4 +59,18 @@ func SemanticAstNativePipelineOnlyStatementRefusal(
         row = row + 1;
     }
     return SemanticDiagnosticMessageFactEmpty();
+}
+
+// Why the expression rows were refused: a form only native compiles, at the
+// statement that holds it, else a broken artifact with the owner's own lane.
+func SemanticAstExpressionSurfaceRefusal(
+    ref surfaces: SemanticAstExpressionSurfaceFacts
+) -> SemanticDiagnosticMessageFact {
+    if surfaces.native_only_surface != "" {
+        return SemanticDiagnosticMessageFact2("expression_native_pipeline_only",
+            "node_id", ToString(surfaces.failure_node_id), "surface", surfaces.native_only_surface);
+    }
+    return SemanticDiagnosticMessageFact2("ast_artifact_invalid",
+        "node_id", ToString(surfaces.failure_node_id),
+        "expression_surface_lane", surfaces.failure_lane);
 }

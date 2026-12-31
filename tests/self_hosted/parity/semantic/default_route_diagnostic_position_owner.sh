@@ -279,7 +279,7 @@ done
 NATIVE_SURFACE_BOUNDARY_CASES=(
     "intent_decl_overlay|41|intent_signature_invalid|- missing_fact: unique placement participant for JourneyZone"
     "zone_layer_projection_state_alias|30|surface_not_covered|- surface: zone apply of a state"
-    "reflect_type_name|14|surface_not_covered|"
+    "reflect_type_name|14|expression_native_pipeline_only|- surface: reflect"
     "relation_effect_projection_sync|15|builtin_native_pipeline_only|- func: HasProjection"
 )
 for row in "${NATIVE_SURFACE_BOUNDARY_CASES[@]}"; do
@@ -320,6 +320,16 @@ for row in "${NATIVE_ONLY_STATEMENT_CASES[@]}"; do
     expect_refusal "$tag" "$source_rel" "$file" "$line" "$NATIVE_ONLY_STATEMENT_CODE" "$extra"
     grep -Fq 'outside bounded MIR producer' "$WORK_DIR/$tag-c-text.log" &&
         fail "$source_rel reached the MIR producer"
+done
+# The same for a form inside an expression: the default route names the form
+# at its statement; before, it blamed the parser and gave no position.
+for row in "tuple_literal|3|- surface: tuple value" "lambda_return_type|7|- surface: lambda"; do
+    IFS='|' read -r name line extra <<<"$row"
+    source_rel="tests/self_hosted/fixtures/parser_surface/$name.pgy"
+    (cd "$ROOT_DIR" && "$PGY" "$source_rel" --native-pipeline --backend=c \
+        -o "$WORK_REL/form-$name.exe") >"$WORK_DIR/form-$name.native.log" 2>&1 ||
+        { cat "$WORK_DIR/form-$name.native.log" >&2; fail "native no longer compiles $source_rel"; }
+    expect_refusal "form-$name" "$source_rel" "$name.pgy" "$line" expression_native_pipeline_only "$extra"
 done
 # The refusal is for requests that lower routine bodies. The capability
 # manifest and DIR lower none, so for these programs the default route prints
