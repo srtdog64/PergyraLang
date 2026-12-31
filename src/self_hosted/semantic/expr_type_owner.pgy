@@ -1,6 +1,7 @@
 // Self-host semantic expression typing owner.
 
 import "text_scan_owner.pgy";
+import "callable_resolution_owner.pgy";
 import "env_owner.pgy";
 import "expression_normalization_owner.pgy";
 import "expression_cast_fact_owner.pgy";
@@ -117,7 +118,7 @@ func TopLevelOpType(expr: String) -> String {
     }
     return "";
 }
-func CallReturnType(text: String, ref func_names: Array<String>, ref func_rets: Array<String>) -> String {
+func CallReturnType(text: String, ref names: Array<String>, ref func_names: Array<String>, ref func_rets: Array<String>) -> String {
     let n: Int = StringLength(text);
     if n == 0 {
         return "Unknown";
@@ -126,16 +127,24 @@ func CallReturnType(text: String, ref func_names: Array<String>, ref func_rets: 
         return "Unknown";
     }
     let paren: Int = StringIndexOf(text, "(");
-    if paren <= 0 {
-        return "Unknown";
-    }
-    let callee: String = SemanticTrimSourceRangeReuse(text, 0, paren);
-    if !SemanticCallableSourceNameValid(callee) {
-        return "Unknown";
+    if paren < 0 { return "Unknown"; }
+    var callee: String = "";
+    if paren == 0 {
+        var cursor: Array<Int> = [0];
+        callee = SemanticGroupedDirectCallee(text, n, cursor);
+        if callee == "" || EnvContainsName(names, callee) ||
+            !SemanticCallParenSpansWholeText(text, cursor[0], n) {
+            return "Unknown";
+        }
+    } else {
+        callee = SemanticTrimSourceRangeReuse(text, 0, paren);
     }
     let index: Option<Int> = SemanticCallableIndex(func_names, callee);
     if IsSome(index) {
-        return Concat("", func_rets[UnwrapOption(index)]);
+        let result: String = Concat("", func_rets[UnwrapOption(index)]);
+        // Only project the two known scalar results for grouped names.
+        if paren == 0 && result != "Int" && result != "Bool" { return "Unknown"; }
+        return result;
     }
     return "Unknown";
 }
@@ -597,7 +606,7 @@ func ExprType(expr: String, names: Array<String>, types: Array<String>, ref func
     if StringLength(collection_array_type) > 0 {
         return collection_array_type;
     }
-    let call_type: String = CallReturnType(text, func_names, func_rets);
+    let call_type: String = CallReturnType(text, names, func_names, func_rets);
     if call_type != "Unknown" {
         return call_type;
     }

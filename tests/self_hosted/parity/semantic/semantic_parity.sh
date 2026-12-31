@@ -322,11 +322,14 @@ run_ordered_scalar_tuple_probe() {
 run_grouped_direct_calls() {
     local backend="$1" tool_bin="$2"
     local dir="$PERGYRA_TOOL_BUILD_DIR/grouped_calls_$backend"
-    local name args code form head rc input call
+    local name args code form head rc input call binding
+    local -a forms
     mkdir -p "$dir"
     tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
-    while IFS='|' read -r name args code; do
-        for form in plain grouped nested plain_comments grouped_comments; do
+    while IFS='|' read -r name args code binding; do
+        forms=(plain grouped nested)
+        if [[ -z "$binding" ]]; then forms+=(plain_comments grouped_comments); fi
+        for form in "${forms[@]}"; do
             head="$name"
             if [[ "$form" == grouped ]]; then head="($name)"; fi
             if [[ "$form" == nested ]]; then head="( ( $name ) )"; fi
@@ -335,8 +338,10 @@ run_grouped_direct_calls() {
             if [[ "$form" == plain_comments || "$form" == grouped_comments ]]; then
                 call="$head /* gap */ (/* ) */ /* , */ $args /* ( */) /* ; */"
             fi
+            if [[ -n "$binding" ]]; then call="let answer: $binding = $call"; fi
             input="call.pgy"
             printf '%s\n' 'func Take(x: Int) -> Void { Log(x); }' 'func DoIt() -> Void { }' \
+                'func Number() -> Int { return 1; }' 'func Flag() -> Bool { return true; }' \
                 "func Main() -> Void { $call; }" >"$dir/$input"
             rc=0
             (cd "$dir" && "$tool_bin" --check "$input") >"$dir/$form.raw" || rc=$?
@@ -365,6 +370,10 @@ Take|/* ) */ true|call_arg_type_mismatch
 Take|/* ) */ 1|ok
 Take|1 /* , */ , 2|call_arity_mismatch
 Take|"/* ) */"|call_arg_type_mismatch
+Number||ok|Int
+Flag||ok|Bool
+Number||let_type_mismatch|Bool
+Flag||let_type_mismatch|Int
 GROUPED_CASES
 }
 
