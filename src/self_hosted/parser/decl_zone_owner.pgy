@@ -210,8 +210,9 @@ func ParseZoneDecl(
             i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ":", "zone_state");
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             let st_start: Int = i;
-            // The tree keeps the value as text; its layer and slot names are
-            // read here so a non-name refuses where native refuses it.
+            // Render the parsed names only. A second member can begin on the
+            // same line immediately after the last slot, without a semicolon.
+            var st_val: String = "";
             if MatchLanguageWordWithin(content, n, st_start, LanguageWordId.WordEffect) {
                 let st_effect: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(st_start, LanguageWordId.WordEffect), "effect slot name", "zone_state", cursor_out);
@@ -221,6 +222,7 @@ func ParseZoneDecl(
                 }
                 let st_target: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(i, LanguageWordId.WordOn), "target slot name", "zone_state", cursor_out);
+                st_val = Concat("effect ", Concat(st_effect, Concat(" on ", st_target)));
             } else if MatchLanguageWordWithin(content, n, st_start, LanguageWordId.WordRelation) {
                 let st_relation: String = ParseNameIn(location_context, content,
                     LanguageWordEnd(st_start, LanguageWordId.WordRelation), "relation slot name", "zone_state", cursor_out);
@@ -232,19 +234,12 @@ func ParseZoneDecl(
                     LanguageWordEnd(i, LanguageWordId.WordBetween), "left slot name", "zone_state", cursor_out);
                 i = ParseExpectInWithin(location_context, content, n, cursor_out[0], ",", "zone_state");
                 let st_right: String = ParseNameIn(location_context, content, i, "right slot name", "zone_state", cursor_out);
+                st_val = Concat("relation ", Concat(st_relation,
+                    Concat(" between ", Concat(st_left, Concat(", ", st_right)))));
             } else {
                 ParseRefuse(location_context, st_start, "expected_token", "expected", "effect or relation", "construct", "zone_state");
             }
-            i = st_start;
-            while i < n && !ParserByteIsWithin(content, n, i, ";") &&
-                !ParserByteIsWithin(content, n, i, "\n") &&
-                !ParserByteIsWithin(content, n, i, "\r") &&
-                !ParserByteIsWithin(content, n, i, "}") {
-                i = i + 1;
-            }
-            let st_val: String = StringTrim(
-                Substring(content, st_start, i - st_start)
-            );
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor_out[0]);
             if i < n && ParserByteIsWithin(content, n, i, ";") { i = i + 1; }
             state_accum = AppendLine(state_accum, Concat("    State: ", Concat(st_name, Concat(": ", st_val))));
             continue;

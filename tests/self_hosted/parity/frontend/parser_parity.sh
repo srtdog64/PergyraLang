@@ -221,6 +221,35 @@ run_receiver_statement_starts() {
     done
 }
 
+run_zone_state_extent() {
+    local backend="$1" tool_bin="$2"
+    local prefix="$PERGYRA_TOOL_BUILD_DIR/zone_extent_${backend}"
+    local input="$prefix.pgy" value suffix code rc
+    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
+    printf '%s\n' 'zone Trial { state ready: effect glow on user /* next */ state paired: relation team between user,ally ; }' >"$input"
+    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
+    tr -d '\r' <"$prefix.raw" | sed '/^$/d' >"$prefix.out"
+    printf '%s\n' 'Program:' '  Zone: Trial' '    State: ready: effect glow on user' \
+        '    State: paired: relation team between user, ally' >"$prefix.expected"
+    diff -u "$prefix.expected" "$prefix.out"
+
+    for value in 'effect glow on user' 'relation team between user, ally'; do
+        for suffix in 'maintain ready' 'maintain ready by' 'maintain 7' 'extra' '123'; do
+            code=expected_token
+            if [[ "$suffix" == maintain* ]]; then code=surface_not_covered; fi
+            printf 'zone Trial { state ready: %s %s }\n' "$value" "$suffix" >"$input"
+            rc=0
+            (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
+            tr -d '\r' <"$prefix.raw" >"$prefix.out"
+            if [[ "$rc" -ne 1 ]] || ! grep -Fxq "Code: $code" "$prefix.out" || grep -Fxq 'Program:' "$prefix.out"; then
+                echo "[self-host-parity:parser] backend=$backend unexpected zone state suffix $suffix (rc=$rc)" >&2
+                cat "$prefix.out" >&2
+                return 1
+            fi
+        done
+    done
+}
+
 run_parser_backend() {
     local backend="$1"
     local tool_bin="$2"
@@ -264,6 +293,7 @@ for backend in $BACKENDS; do
     fi
     run_parser_backend "$backend" "$tool_bin"
     run_receiver_statement_starts "$backend" "$tool_bin"
+    run_zone_state_extent "$backend" "$tool_bin"
     run_parser_import_membership_leg "$backend" "$tool_bin"
 done
 
