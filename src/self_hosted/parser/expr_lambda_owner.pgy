@@ -1,0 +1,136 @@
+// Parenthesized source and compact headers share the declaration/type grammar.
+// A bare lambda(x) on the wire is ordinary call syntax. Only a binding marker
+// or an explicit result arrow can select the compact header production.
+import "expression_graph_owner.pgy";
+import "type_name_owner.pgy";
+
+// A lambda may name its result type after its parameters, `(x: Int) -> Int
+// => ...` or `|x| -> Int ...`; native prints it after the parameter list.
+struct ParserLambdaReturnType {
+    ok: Bool;
+    at: Int;
+    name: String;
+}
+
+func ParserLambdaReturnTypeAt(
+    ref bindings: ParserModuleBindings,
+    content: String, content_extent: Int, after_params: Int, inout cursor_out: Array<Int>
+) -> ParserLambdaReturnType {
+    let arrow: Int = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, after_params);
+    if !ParserByteIsWithin(content, content_extent, arrow, "-") ||
+        !ParserByteIsWithin(content, content_extent, arrow + 1, ">") {
+        return ParserLambdaReturnType(true, after_params, "");
+    }
+    ArraySet(cursor_out, 0, arrow + 2);
+    let return_type: String = ReadTypeFact(bindings, content, content_extent, arrow + 2, cursor_out);
+    if return_type == "" {
+        return ParserLambdaReturnType(false, cursor_out[0], "");
+    }
+    return ParserLambdaReturnType(true, cursor_out[0], return_type);
+}
+
+func ParserLambdaStart() -> ParserExpressionFact {
+    return ParserExpressionFact(true, "lambda()", 0,
+        AstExpressionArena([AstExpressionNodeLambdaStart()], ["lambda()"], [0], [0]), -1, "");
+}
+
+func ParserLambdaParameter(
+    ref bindings: ParserModuleBindings, content: String, n: Int, start: Int, inout cursor: Array<Int>
+) -> ParserExpressionFact {
+    var i: Int = start;
+    let marked: Bool = bindings.serialized &&
+        MatchLanguageWordWithin(content, n, i, LanguageWordId.WordLet);
+    if marked {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, LanguageWordEnd(i, LanguageWordId.WordLet));
+    }
+    let name: String = ReadIdentWithin(content, n, i, cursor);
+    if name == "" { return ParserExpressionInvalidAt(i, "expected_token"); }
+    if ParserBindingNameReserved(name) { return ParserExpressionInvalidAt(i, "binding_name_reserved"); }
+    let binding: ParserExpressionFact = ParserExpressionFact(true, name, 0,
+        AstExpressionArena([AstExpressionNodeLambdaName()], [name], [0], [0]), -1, "");
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor[0]);
+    let typed: Bool = ParserByteIsWithin(content, n, i, ":");
+    if bindings.serialized && marked != typed { return ParserExpressionInvalidAt(i, "expected_token"); }
+    if !typed { return binding; }
+    ArraySet(cursor, 0, i + 1);
+    let type_name: String = ReadTypeFact(bindings, content, n, i + 1, cursor);
+    if type_name == "" { return ParserExpressionInvalidAt(cursor[0], "type_name_invalid"); }
+    return ParserExpressionBinary(AstExpressionNodeLambdaBinding(),
+        AstExpressionLambdaBindingText(name, type_name), binding, ParserExpressionTypeName(type_name));
+}
+
+func ParserLambdaParametersAt(
+    ref bindings: ParserModuleBindings, content: String, n: Int, open: Int, inout cursor: Array<Int>
+) -> ParserExpressionFact {
+    if !ParserByteIsWithin(content, n, open, "(") { return ParserExpressionInvalid(); }
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, open + 1);
+    var header: ParserExpressionFact = ParserLambdaStart();
+    if !ParserByteIsWithin(content, n, i, ")") {
+        while true {
+            let parameter: ParserExpressionFact = ParserLambdaParameter(bindings, content, n, i, cursor);
+            if !parameter.ok { return parameter; }
+            header = ParserExpressionBinary(AstExpressionNodeLambdaParameter(),
+                AstExpressionLambdaParameterText(header.text, parameter.text), header, parameter);
+            if !header.ok { return header; }
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, cursor[0]);
+            if !ParserByteIsWithin(content, n, i, ",") { break; }
+            i = SkipWhitespaceAndCommentsWithin(content, n, n, i + 1);
+        }
+    }
+    if !ParserByteIsWithin(content, n, i, ")") { return ParserExpressionInvalidAt(i, "expected_token"); }
+    ArraySet(cursor, 0, i + 1);
+    return header;
+}
+
+func ParserLambdaHeaderResult(
+    ref bindings: ParserModuleBindings, content: String, n: Int, parameters: ParserExpressionFact,
+    inout cursor: Array<Int>
+) -> ParserExpressionFact {
+    let result: ParserLambdaReturnType = ParserLambdaReturnTypeAt(bindings, content, n, cursor[0], cursor);
+    if !result.ok { return ParserExpressionInvalidAt(result.at, "type_name_invalid"); }
+    if result.name != "" {
+        return ParserExpressionBinary(AstExpressionNodeLambdaReturn(),
+            AstExpressionLambdaReturnText(parameters.text, result.name), parameters, ParserExpressionTypeName(result.name));
+    }
+    return parameters;
+}
+
+func ParserCompactLambdaHeader(
+    ref bindings: ParserModuleBindings, content: String, n: Int, start: Int, open: Int, inout cursor: Array<Int>
+) -> ParserExpressionFact {
+    if !bindings.serialized { return ParserExpressionInvalid(); }
+    let params: ParserExpressionFact = ParserLambdaParametersAt(bindings, content, n, open, cursor);
+    if !params.ok { return params; }
+    let header: ParserExpressionFact = ParserLambdaHeaderResult(bindings, content, n, params, cursor);
+    if !header.ok || header.text != SubstringWithLen(content, n, start, cursor[0] - start) {
+        return ParserExpressionInvalid();
+    }
+    if header.arena.node_kinds[header.root] == AstExpressionNodeLambdaReturn() { return header; }
+    var i: Int = 0;
+    while i < header.root {
+        if header.arena.node_kinds[i] == AstExpressionNodeLambdaBinding() { return header; }
+        i = i + 1;
+    }
+    return ParserExpressionInvalid();
+}
+
+// Look only through a prefix of bare names. A source type annotation still
+// requires a complete => production. A compact 'let' is not a call argument.
+// Leave lambda(), lambda(x), lambda((x,y)) and named calls to postfix parsing.
+func ParserLambdaHeaderStarts(content: String, n: Int, open: Int, wire: Bool) -> Bool {
+    if !ParserByteIsWithin(content, n, open, "(") { return false; }
+    var i: Int = SkipWhitespaceAndCommentsWithin(content, n, n, open + 1);
+    while i < n && !ParserByteIsWithin(content, n, i, ")") {
+        if wire && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordLet) { return true; }
+        if !SourceByteIsAlpha(CharCode(content, n, i)) { return false; }
+        while i < n && SourceByteIsAlphaNum(CharCode(content, n, i)) { i = i + 1; }
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if !wire && ParserByteIsWithin(content, n, i, ":") { return true; }
+        if !ParserByteIsWithin(content, n, i, ",") { break; }
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i + 1);
+    }
+    if !ParserByteIsWithin(content, n, i, ")") { return false; }
+    i = SkipWhitespaceAndCommentsWithin(content, n, n, i + 1);
+    return (ParserByteIsWithin(content, n, i, "-") || (!wire && ParserByteIsWithin(content, n, i, "="))) &&
+        ParserByteIsWithin(content, n, i + 1, ">");
+}

@@ -48,7 +48,8 @@ func ParserSerializedExpressionFact(text: String) -> ParserExpressionFact {
             parsed.text = parsed.arena.node_texts[parsed.root];
             return parsed;
         }
-        if (kind == AstExpressionNodeReflect() || AstExpressionNodeIsTupleSpine(kind)) &&
+        if (kind == AstExpressionNodeReflect() || AstExpressionNodeIsTupleSpine(kind) ||
+            AstExpressionNodeIsLambdaPart(kind)) &&
             expression != parsed.text { return ParserExpressionInvalid(); }
         // The recursive graph owns grouping, while its root spelling seals the
         // exact serialized AST lane.  Do not replace that spelling with the

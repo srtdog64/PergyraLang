@@ -67,6 +67,65 @@ func AstExpressionNodeReflect() -> Int { return 44; }
 func AstExpressionNodeTupleLiteral() -> Int { return 45; }
 func AstExpressionNodeTupleElement() -> Int { return 46; }
 
+// Compact AST carries a signature only. Neither a callable declaration
+// nor a lambda body can be recovered from this projection.
+func AstExpressionNodeLambdaStart() -> Int { return 47; }
+func AstExpressionNodeLambdaName() -> Int { return 48; }
+func AstExpressionNodeLambdaBinding() -> Int { return 49; }
+func AstExpressionNodeLambdaParameter() -> Int { return 50; }
+func AstExpressionNodeLambdaReturn() -> Int { return 51; }
+
+func AstExpressionNodeIsLambdaPart(kind: Int) -> Bool {
+    return kind >= AstExpressionNodeLambdaStart() && kind <= AstExpressionNodeLambdaReturn();
+}
+
+func AstExpressionLambdaParameterText(prior: String, parameter: String) -> String {
+    let n: Int = StringLength(prior);
+    if n < 8 { return ""; }
+    var separator: String = ", ";
+    if prior == "lambda()" { separator = ""; }
+    return Concat(SubstringWithLen(prior, n, 0, n - 1), Concat(separator, Concat(parameter, ")")));
+}
+
+func AstExpressionLambdaBindingText(name: String, type_name: String) -> String {
+    return Concat("let ", Concat(name, Concat(": ", type_name)));
+}
+
+func AstExpressionLambdaReturnText(header: String, type_name: String) -> String {
+    return Concat(header, Concat(" -> ", type_name));
+}
+
+// The arena has already checked arity and backward edges. Each appended
+// parameter is the immediately following subtree, not an earlier sibling.
+func AstExpressionLambdaRowReady(ref arena: AstExpressionArena, i: Int) -> Bool {
+    let kind: Int = arena.node_kinds[i];
+    let text: String = arena.node_texts[i];
+    if kind == AstExpressionNodeLambdaStart() { return text == "lambda()"; }
+    if kind == AstExpressionNodeLambdaName() { return IsIdentifier(text); }
+    let left: Int = arena.left_children[i];
+    let right: Int = arena.right_children[i];
+    if right != i - 1 || left >= right { return false; }
+    let lhs: Int = arena.node_kinds[left];
+    let rhs: Int = arena.node_kinds[right];
+    let previous: String = arena.node_texts[left];
+    let child: String = arena.node_texts[right];
+    if kind == AstExpressionNodeLambdaBinding() {
+        return lhs == AstExpressionNodeLambdaName() && rhs == AstExpressionNodeTypeName() &&
+            left == right - 1 && text == AstExpressionLambdaBindingText(previous, child);
+    }
+    if lhs != AstExpressionNodeLambdaStart() && lhs != AstExpressionNodeLambdaParameter() {
+        return false;
+    }
+    if kind == AstExpressionNodeLambdaReturn() {
+        return rhs == AstExpressionNodeTypeName() && left == right - 1 &&
+            text == AstExpressionLambdaReturnText(previous, child);
+    }
+    if rhs == AstExpressionNodeLambdaBinding() {
+        if arena.left_children[right] != left + 1 { return false; }
+    } else if rhs != AstExpressionNodeLambdaName() || left != right - 1 { return false; }
+    return text == AstExpressionLambdaParameterText(previous, child);
+}
+
 func AstExpressionNodeIsTupleSpine(kind: Int) -> Bool {
     return kind == AstExpressionNodeTupleLiteral() || kind == AstExpressionNodeTupleElement();
 }
@@ -106,13 +165,13 @@ func AstExpressionTypeTestCategory(name: String) -> String {
 
 func AstExpressionNodeKindKnown(kind: Int) -> Bool {
     return kind >= AstExpressionNodeLeaf() &&
-        kind <= AstExpressionNodeTupleElement();
+        kind <= AstExpressionNodeLambdaReturn();
 }
 
 // Parser-only kinds must not become semantic or MIR values by recognition.
 func AstExpressionNodeSemanticKindKnown(kind: Int) -> Bool {
     return AstExpressionNodeKindKnown(kind) && kind != AstExpressionNodeReflect() &&
-        !AstExpressionNodeIsTupleSpine(kind);
+        !AstExpressionNodeIsTupleSpine(kind) && !AstExpressionNodeIsLambdaPart(kind);
 }
 
 func AstExpressionNodeIsScalarLeaf(kind: Int) -> Bool {
@@ -273,6 +332,7 @@ func AstExpressionNodeArityOpt(kind: Int) -> Option<Int> {
         kind == AstExpressionNodeGenericTypeActual() ||
         kind == AstExpressionNodeTypeName() ||
         kind == AstExpressionNodeArrayLiteral() ||
+        kind == AstExpressionNodeLambdaStart() || kind == AstExpressionNodeLambdaName() ||
         kind == AstExpressionNodeTupleLiteral() ||
         kind == AstExpressionNodeSetLiteral() {
         return Some(0);
@@ -356,6 +416,9 @@ func AstExpressionArenaRowsReady(
         } else if arity == 1 {
             if right != 0 { return false; }
         } else if right < 0 || right >= i {
+            return false;
+        }
+        if AstExpressionNodeIsLambdaPart(kind) && !AstExpressionLambdaRowReady(arena, i) {
             return false;
         }
         if kind == AstExpressionNodeReflect() &&

@@ -61,7 +61,49 @@ func ParserProductRoundTrip(source: String, expected: String, expected_kind: Int
     return true;
 }
 
+func ParserLambdaHeaderContractReady() -> Bool {
+    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
+    var cursor: Array<Int> = [0];
+    let source: String = "(d: Int) => { Log(\"}\"); /* } */ Log(d); }";
+    let first: ParserLambdaSourceFact = ParserLambdaSourceAt(bindings, source, StringLength(source), 0, cursor);
+    if !first.header.ok || !first.block || cursor[0] != StringLength(source) ||
+        first.spelling != source || first.parameters != "(d: Int)" ||
+        first.body != "{ Log(\"}\"); /* } */ Log(d); }" || first.expression.ok { return false; }
+    let other: String = "(d: Int) => d";
+    let second: ParserLambdaSourceFact = ParserLambdaSourceAt(bindings, other, StringLength(other), 0, cursor);
+    if !second.header.ok || second.header.text != first.header.text || second.block ||
+        !second.expression.ok || second.body != "d" || second.spelling != other { return false; }
+    let wire: ParserExpressionFact = ParserSerializedExpressionFact(first.header.text);
+    let parameter: Int = AstExpressionNodeLambdaParameter();
+    if !wire.ok || wire.root != 4 || wire.arena.node_kinds[0] != AstExpressionNodeLambdaStart() ||
+        wire.arena.node_kinds[1] != AstExpressionNodeLambdaName() || wire.arena.node_texts[1] != "d" ||
+        wire.arena.node_kinds[2] != AstExpressionNodeTypeName() || wire.arena.node_texts[2] != "Int" ||
+        wire.arena.node_kinds[3] != AstExpressionNodeLambdaBinding() ||
+        wire.arena.node_kinds[4] != parameter || AstExpressionNodeSemanticKindKnown(parameter) {
+        return false;
+    }
+    let untyped: String = "(x) => x";
+    let direct: ParserExpressionFact = ParseExprFact(untyped, StringLength(untyped), 0, cursor);
+    if !direct.ok || direct.arena.node_kinds[direct.root] != parameter ||
+        direct.text != "lambda(x)" || ParserSerializedExpressionFact(untyped).ok { return false; }
+    var stale: AstExpressionArena = wire.arena;
+    ArraySet(stale.node_texts, 1, "other");
+    return !AstExpressionArenaReady(stale) &&
+        ParserProductRoundTrip(source, "lambda(let d: Int)", parameter) &&
+        ParserProductRoundTrip("(a, b: Bool) -> Bool => b", "lambda(a, let b: Bool) -> Bool",
+            AstExpressionNodeLambdaReturn()) &&
+        ParserProductRoundTrip("pick((n: Int) => n)", "pick(lambda(let n: Int))", AstExpressionNodeCallArgument()) &&
+        ParserProductRoundTrip("(x: Long, y: Long) => y", "lambda(let x: Long, let y: Long)", parameter) &&
+        ParserProductRoundTrip("lambda(x)", "lambda(x)", AstExpressionNodeCallArgument()) &&
+        ParserProductRoundTrip("lambda()", "lambda()", AstExpressionNodeCall()) &&
+        ParserProductRoundTrip("(p: Int) => {", "", parameter) &&
+        !ParserSerializedExpressionFact("lambda(let d: )").ok &&
+        !ParserSerializedExpressionFact("lambda(let d: Int,)").ok &&
+        !ParserSerializedExpressionFact("lambda(let d: Int) => d").ok;
+}
+
 func ParserProductGraphContractReady() -> Bool {
+    if !ParserLambdaHeaderContractReady() { return false; }
     let tuple: Int = AstExpressionNodeTupleElement();
     let pair: ParserExpressionFact = ParserSerializedExpressionFact("(7, \"seven\")");
     if !pair.ok || pair.root != 4 || pair.arena.node_kinds[0] != AstExpressionNodeTupleLiteral() ||

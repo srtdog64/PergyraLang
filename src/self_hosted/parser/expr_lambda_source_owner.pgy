@@ -1,0 +1,69 @@
+// The source production has the original bytes. The compact compatibility
+// projection carries only its header. Never fabricate a body from that lane.
+import "expr_lambda_owner.pgy";
+
+struct ParserLambdaSourceFact {
+    header: ParserExpressionFact;
+    spelling: String;
+    parameters: String;
+    body: String;
+    block: Bool;
+    expression: ParserExpressionFact;
+}
+
+func ParserLambdaSourceInvalid(failure: ParserExpressionFact) -> ParserLambdaSourceFact {
+    return ParserLambdaSourceFact(failure, "", "", "", false, ParserExpressionInvalid());
+}
+
+// Match the outer block, keeping strings and comments opaque. This is a
+// spelling boundary, not a statement checker or authorization to run it.
+func ParserLambdaBlockEnd(content: String, n: Int, open: Int) -> Int {
+    var depth: Int = 1;
+    var i: Int = open + 1;
+    while i < n {
+        i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
+        if i >= n { break; }
+        if ParserByteIsWithin(content, n, i, "\"") {
+            i = ParserStringEndWithin(content, n, i);
+            continue;
+        }
+        if ParserByteIsWithin(content, n, i, "{") { depth = depth + 1; }
+        if ParserByteIsWithin(content, n, i, "}") {
+            depth = depth - 1;
+            if depth == 0 { return i + 1; }
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+func ParserLambdaSourceAt(
+    ref bindings: ParserModuleBindings, content: String, n: Int, start: Int, inout cursor: Array<Int>
+) -> ParserLambdaSourceFact {
+    if bindings.serialized { return ParserLambdaSourceInvalid(ParserExpressionInvalid()); }
+    let params: ParserExpressionFact = ParserLambdaParametersAt(bindings, content, n, start, cursor);
+    if !params.ok { return ParserLambdaSourceInvalid(params); }
+    let after_params: Int = cursor[0];
+    let header: ParserExpressionFact = ParserLambdaHeaderResult(bindings, content, n, params, cursor);
+    if !header.ok { return ParserLambdaSourceInvalid(header); }
+    let after_header: Int = cursor[0];
+    let arrow: Int = SkipWhitespaceAndCommentsWithin(content, n, n, after_header);
+    if !ParserByteIsWithin(content, n, arrow, "=") || !ParserByteIsWithin(content, n, arrow + 1, ">") {
+        return ParserLambdaSourceInvalid(ParserExpressionInvalidAt(arrow, "expected_token"));
+    }
+    let body: Int = SkipWhitespaceAndCommentsWithin(content, n, n, arrow + 2);
+    let block: Bool = ParserByteIsWithin(content, n, body, "{");
+    var expression: ParserExpressionFact = ParserExpressionInvalid();
+    if block {
+        let end: Int = ParserLambdaBlockEnd(content, n, body);
+        if end < 0 { return ParserLambdaSourceInvalid(ParserExpressionInvalidAt(n, "block_unclosed")); }
+        ArraySet(cursor, 0, end);
+    } else {
+        ArraySet(cursor, 0, body);
+        expression = ParseBoundExprFact(bindings, content, n, body, cursor);
+        if !expression.ok { return ParserLambdaSourceInvalid(expression); }
+    }
+    return ParserLambdaSourceFact(header, SubstringWithLen(content, n, start, cursor[0] - start),
+        SubstringWithLen(content, n, start, after_params - start),
+        SubstringWithLen(content, n, body, cursor[0] - body), block, expression);
+}
