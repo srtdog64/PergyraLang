@@ -55,6 +55,22 @@ mir_source_local_top_level_routine(const MIRProgram *program, const char *name)
     return NULL;
 }
 
+/* A call of a method by its function name (`Bag_Hit(bag, 1)`): the checked
+ * callee declaration names the routine. */
+static const MIRRoutine *
+mir_source_local_declared_routine(const MIRProgram *program, const ASTNode *call)
+{
+    uint32_t declaration = ast_call_semantic_callee_decl_id(call);
+    if (program == NULL || declaration == 0)
+        return NULL;
+    for (size_t i = 0; i < program->routine_count; i++) {
+        const MIRRoutine *candidate = &program->routines[i];
+        if (candidate->source_syntax_id == declaration && candidate->has_signature)
+            return candidate;
+    }
+    return NULL;
+}
+
 static const char *
 mir_source_local_generic_actual_type_name(const MIRProgram *program,
                                           const MIRRoutine *caller_routine,
@@ -94,6 +110,8 @@ mir_source_local_call_return_type_name(const MIRProgram *program,
     const char *return_type_name;
     const char *actual_type_name;
 
+    if (callee_routine == NULL)
+        callee_routine = mir_source_local_declared_routine(program, call);
     if (callee_routine == NULL)
         return NULL;
     return_type_name = callee_routine->return_type_name;

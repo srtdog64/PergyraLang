@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "type_checker_internal.h"
+#include "type_checker_reference_argument.h"
 #include "../function_param_flow/function_param_publication_owner.h"
 #include "../callable_capability_inference.h"
 #include "../array_storage_release_owner.h"
@@ -171,6 +172,35 @@ expr_host_method_function_type(SemanticContext *ctx,
     return sym->type;
 }
 
+static Type *
+expr_type_check_written_receiver_call(ASTNode *expr, const char *host_name,
+                                      const char *method_name,
+                                      SemanticContext *ctx)
+{
+    ASTNode *callee = ast_call_callee(expr);
+    char function_name[256];
+    int length = snprintf(function_name, sizeof(function_name), "%s_%s",
+        host_name != NULL ? host_name : "", method_name != NULL ? method_name : "");
+    if (host_name == NULL || method_name == NULL || length < 0
+        || (size_t)length >= sizeof(function_name) || callee == NULL
+        || callee->type != AST_MEMBER_ACCESS) {
+        semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
+            PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
+            PGY_FIX_MATCH_BUILTIN_SIGNATURE, expr,
+            "'%s' changes its receiver; call it as 'self.%s(..)'",
+            method_name != NULL ? method_name : "<method>",
+            method_name != NULL ? method_name : "<method>");
+        return TYPE_UNKNOWN;
+    }
+    if (!ast_call_pass_receiver(expr, function_name)) {
+        semantic_error_with_hints(ctx, PGY_CODE_SEM_UNKNOWN_TYPE,
+            PGY_CAUSE_RESOLUTION_OOM, PGY_FIX_REDUCE_SCOPE_OR_RETRY, expr,
+            "Could not pass the receiver of '%s'", method_name);
+        return TYPE_UNKNOWN;
+    }
+    return type_check_expression(expr, ctx);
+}
+
 Type *
 expr_type_check_host_method_call_on_host(ASTNode *expr,
                                          ASTNode *host_decl,
@@ -217,6 +247,12 @@ expr_type_check_host_method_call_on_host(ASTNode *expr,
     }
 
     method_name = ast_declaration_name(method);
+    /* `value.Method(..)` of a method with `inout self` is a call of the
+     * method's function with the value as its inout argument, so every rule
+     * of an inout argument holds for the receiver. */
+    if (ast_func_param_is_written_receiver(ast_func_param(method, 0)))
+        return expr_type_check_written_receiver_call(
+            expr, ast_declaration_name(host_decl), method_name, ctx);
     method_display = method_name != NULL ? method_name : "<method>";
     if (host_decl != NULL && host_decl != current_host_decl(ctx)) {
         const char *host_name = ast_declaration_name(host_decl);
@@ -298,12 +334,15 @@ expr_type_check_host_method_call_on_host(ASTNode *expr,
     for (size_t i = 0; i < provided; i++) {
         FuncParam *param = ast_func_param(method, i + implicit_self);
         ASTNode *arg = ast_call_argument(expr, i);
+        semantic_check_inout_argument_place(expr, method, i, i + implicit_self, ctx);
         param_types[i] = expr_host_resolve_func_param_type(param, ctx);
         arg_types[i] = expr_host_normalize_type(
             type_check_expression_at_typed_site(arg,
                 semantic_type_mentions_generic_param(param_types[i])
                     ? NULL : param_types[i],
                 ctx));
+        semantic_check_reference_argument(expr, method, i, i + implicit_self,
+            arg_types[i], ctx);
         expr_host_method_generic_infer_argument(
             &generic_bindings, param_types[i], arg_types[i],
             host_decl, generic_receiver);

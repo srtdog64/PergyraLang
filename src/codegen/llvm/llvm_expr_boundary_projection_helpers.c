@@ -222,6 +222,10 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
         } else {
             p = llvm_mir_routine_param(routine, i);
             param_type_name = llvm_mir_routine_param_type_name(routine, i);
+            /* `Box_Value(box)`: the unwritten type of `self` is its host. */
+            if (param_type_name == NULL && i == 0 && p != NULL && p->type == NULL
+                && p->name != NULL && strcmp(p->name, "self") == 0)
+                param_type_name = llvm_mir_routine_owner_name(routine);
             param_callable_sig = llvm_mir_routine_param_callable_sig(
                 routine, i);
         }

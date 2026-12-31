@@ -117,6 +117,43 @@ assignment_field_write_path(ASTNode *node, SemanticContext *ctx)
     return path;
 }
 
+/* A class is a value: its binding's permission holds for its fields. Every
+ * other nominal host is an identity or has its own field authority. */
+static bool
+type_is_identity_host(const Type *type, SemanticContext *ctx)
+{
+    ASTNode *decl = semantic_host_decl_for_type(ctx, type);
+    return !semantic_host_is_value_class(decl)
+        && expr_type_is_nominal_host_type(type, ctx);
+}
+
+/* A class method reads its receiver. A change through `self`, or of a field
+ * named without it, would end with the call, so the method has to declare
+ * `inout self` (decision of 2026-12-29). */
+static bool
+receiver_change_is_declared(ASTNode *root, const Symbol *binding,
+                            SemanticContext *ctx)
+{
+    const ASTNode *method = ctx->current_function_decl;
+    ASTNode *host = current_host_decl(ctx);
+    bool names_self = binding != NULL && binding->is_parameter
+        && binding->name != NULL && strcmp(binding->name, "self") == 0;
+    if (method == NULL || ctx->current_role_decl != NULL
+        || !semantic_host_is_value_class(host)
+        || !(names_self || (binding != NULL && binding->is_host_field))
+        || ast_func_param_is_written_receiver(ast_func_param(method, 0)))
+        return true;
+    const char *name = ast_declaration_name(method);
+    semantic_error_with_hints(ctx, PGY_CODE_SEM_IMMUTABLE_FIELD_WRITE,
+        PGY_CAUSE_IMMUTABLE_FIELD_WRITE, PGY_FIX_MATCH_BUILTIN_SIGNATURE,
+        root, "Method '%s.%s' cannot change '%s': its 'self' is read-only.\n"
+        "Reason:\n- a class is a value, so the change would not reach the caller\n"
+        "Fix:\n- declare the receiver as 'inout self'",
+        ast_declaration_name(host), name != NULL ? name : "<method>",
+        binding->name);
+    return false;
+}
+
 bool
 semantic_admit_binding_replacement(ASTNode *target, SemanticContext *ctx)
 {
@@ -126,6 +163,8 @@ semantic_admit_binding_replacement(ASTNode *target, SemanticContext *ctx)
     if (binding == NULL || binding->kind != SYMBOL_VARIABLE
         || type_is_slot_handle(binding->type))
         return true;
+    if (!receiver_change_is_declared(target, binding, ctx))
+        return false;
     if (binding->is_parameter) {
         if (binding->param_mode != PARAM_MODE_REF)
             return true;
@@ -182,7 +221,7 @@ semantic_admit_value_mutation(ASTNode *place, SemanticContext *ctx)
                 owner != NULL ? owner->decl_col : 0u);
             return false;
         }
-    } else if (binding == NULL || !expr_type_is_nominal_host_type(binding->type, ctx)) {
+    } else if (binding == NULL || !type_is_identity_host(binding->type, ctx)) {
         if (!semantic_admit_binding_replacement(root, ctx))
             return false;
     }
@@ -265,7 +304,7 @@ storage_alias_owner_writable(ASTNode *owner, SemanticContext *ctx,
     if (binding->is_parameter)
         return binding->param_mode != PARAM_MODE_REF;
     if (type_is_slot_handle(binding->type)
-        || expr_type_is_nominal_host_type(binding->type, ctx))
+        || type_is_identity_host(binding->type, ctx))
         return true;
     return binding->is_mut_binding;
 }
@@ -319,10 +358,10 @@ type_check_assignment(ASTNode *expr, SemanticContext *ctx)
     bool tracked_value_place = value_binding != NULL
         && semantic_classify_ownership_type(value_binding->type, ctx)
             == OWNERSHIP_TYPE_BORROW_TRACKED;
-    /* An empty collection literal takes the target's type as its storage
-     * site, so the target is typed first; the literal has no operands. */
+    /* An empty collection takes the target's type as its storage site, so
+     * the target is typed first; the value has no operands. */
     bool target_typed_first = operation != AST_ASSIGN_SET
-        || semantic_expr_is_empty_collection_literal(value);
+        || semantic_expr_is_empty_collection_value(value);
 
     reject_if_embedded_world_zone_mutation(ctx, expr, target, "assignment");
     if (target_typed_first && target_type == NULL)

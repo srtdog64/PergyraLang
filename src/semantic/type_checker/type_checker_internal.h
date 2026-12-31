@@ -305,6 +305,10 @@ Type *expr_type_for_enum_payload_field(SemanticContext *ctx,
                                        const char *field_name);
 Type *semantic_host_resolve_type_ref(ASTNode *type_ref, SemanticContext *ctx);
 ASTNode *semantic_host_decl_for_type(SemanticContext *ctx, const Type *type);
+/* A plain `class`: a value, unlike the identity hosts. */
+bool semantic_host_is_value_class(const ASTNode *decl);
+/* Whether class `decl` declares method `name` with `inout self`. */
+bool semantic_class_method_writes_receiver(ASTNode *decl, const char *name);
 ASTNode **semantic_host_decl_methods(ASTNode *decl, size_t *method_count);
 bool expr_type_is_nominal_host_type(const Type *type,
                                     SemanticContext *ctx);

@@ -97,7 +97,9 @@ emit_call_stdlib_queue_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx
         call != NULL ? ast_call_arg_count(call) : 0);
 
     if (op == TRANSPILER_QUEUE_OP_NEW) {
-        const char *hint = ctx->active_type_hint;
+        const char *hint = ast_call_semantic_value_type_name(call);
+        if (hint == NULL)
+            hint = ctx->active_type_hint;
         char inner_buf[64];
         const char *inner = NULL;
         if (hint == NULL || !transpiler_require_unary_collection_type(ctx,

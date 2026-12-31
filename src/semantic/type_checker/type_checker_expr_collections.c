@@ -93,6 +93,61 @@ semantic_expr_is_empty_collection_literal(const ASTNode *expr)
     return false;
 }
 
+/* The stdlib constructor of an empty collection names its family and leaves
+ * the element types to the place it is stored in. NULL for any other type. */
+const char *
+semantic_empty_collection_constructor_name(const Type *type)
+{
+    const Type *family = type_constructed_constructor(type);
+    return family == TYPE_HASHMAP ? "MapNew" : family == TYPE_LIST ? "ListNew"
+        : family == TYPE_SET ? "SetNew" : family == TYPE_QUEUE ? "QueueNew" : NULL;
+}
+
+static const char *
+expr_nullary_callee_name(const ASTNode *expr)
+{
+    const ASTNode *callee = expr != NULL && expr->type == AST_CALL
+        && ast_call_arg_count(expr) == 0 ? ast_call_callee(expr) : NULL;
+    return callee != NULL && callee->type == AST_IDENTIFIER
+        ? ast_identifier_name(callee) : NULL;
+}
+
+static bool
+expr_is_empty_collection_constructor(const ASTNode *expr, const Type *site_type)
+{
+    const char *constructor = semantic_empty_collection_constructor_name(site_type);
+    const char *name = expr_nullary_callee_name(expr);
+    return constructor != NULL && name != NULL && strcmp(name, constructor) == 0;
+}
+
+/* A value with no operands whose element types come from its place. */
+bool
+semantic_expr_is_empty_collection_value(const ASTNode *expr)
+{
+    const char *name = expr_nullary_callee_name(expr);
+    return semantic_expr_is_empty_collection_literal(expr)
+        || (name != NULL && (strcmp(name, "MapNew") == 0
+            || strcmp(name, "ListNew") == 0 || strcmp(name, "SetNew") == 0
+            || strcmp(name, "QueueNew") == 0));
+}
+
+/* The type an empty collection constructor takes from its storage site. The
+ * call carries it to the backends, whose own hint is the enclosing statement's
+ * type. */
+Type *
+semantic_empty_collection_site_type(ASTNode *expr, SemanticContext *ctx)
+{
+    if (ctx == NULL || !expr_is_empty_collection_constructor(expr,
+            ctx->expected_collection_type))
+        return TYPE_UNKNOWN;
+    if (!ast_call_set_semantic_value_type_name_copy(expr,
+            ctx->expected_collection_type->name)) {
+        semantic_error(ctx, expr, "Empty collection type publication failed");
+        return TYPE_UNKNOWN;
+    }
+    return ctx->expected_collection_type;
+}
+
 bool
 semantic_expr_is_compiler_clone_of_empty_collection(const ASTNode *expr)
 {
@@ -192,7 +247,7 @@ semantic_type_mentions_generic_param(const Type *type)
     return false;
 }
 
-/* An empty `[]` or `{}` whose storage site already fixes its type (a call,
+/* An empty `[]`, `{}` or `MapNew()` whose storage site already fixes its type (a call,
  * method or constructor argument, a return value, an assignment) takes that
  * type through the same contextual rule as an annotated let binding: the
  * site type reaches the literal checkers as expected_collection_type.
@@ -215,7 +270,8 @@ type_check_expression_at_typed_site(ASTNode *expr, Type *site_type,
     if (ctx == NULL || !expr_collection_site_type_is_resolved(site_type))
         return type_check_expression(expr, ctx);
     collection_context = semantic_expr_is_empty_collection_literal(expr)
-        || semantic_expr_is_compiler_clone_of_empty_collection(expr);
+        || semantic_expr_is_compiler_clone_of_empty_collection(expr)
+        || expr_is_empty_collection_constructor(expr, site_type);
     result_context = expr_is_contextual_result_constructor(expr, site_type);
     if (!collection_context && !result_context)
         return type_check_expression(expr, ctx);

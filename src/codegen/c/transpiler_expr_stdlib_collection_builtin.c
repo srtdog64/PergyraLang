@@ -147,7 +147,9 @@ emit_call_stdlib_collection_builtin(const char *fn, ASTNode *call, TranspilerCtx
     op = transpiler_collection_lookup(fn, argc);
 
     if (op == TRANSPILER_COLLECTION_OP_LIST_NEW) {
-        const char *hint = ctx->active_type_hint;
+        const char *hint = ast_call_semantic_value_type_name(call);
+        if (hint == NULL)
+            hint = ctx->active_type_hint;
         char inner_buf[64];
         const char *inner = NULL;
         if (hint == NULL || !transpiler_require_unary_collection_type(ctx,
@@ -314,7 +316,9 @@ emit_call_stdlib_collection_builtin(const char *fn, ASTNode *call, TranspilerCtx
     }
 
     if (op == TRANSPILER_COLLECTION_OP_SET_NEW) {
-        const char *hint = ctx->active_type_hint;
+        const char *hint = ast_call_semantic_value_type_name(call);
+        if (hint == NULL)
+            hint = ctx->active_type_hint;
         char inner_buf[64];
         const char *set_inner = NULL;
         if (hint == NULL || !transpiler_require_unary_collection_type(ctx,

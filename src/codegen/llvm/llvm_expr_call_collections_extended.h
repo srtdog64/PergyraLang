@@ -12,6 +12,9 @@ typedef struct LLVMMapReceiverMetadata {
 bool llvm_map_receiver_metadata_ready(LLVMGenCtx *ctx, ASTNode *receiver,
                                       LLVMMapReceiverMetadata *metadata);
 
+const char *llvm_collection_receiver_inner(LLVMGenCtx *ctx,
+                                           const ASTNode *receiver,
+                                           const char *family);
 LLVMTypeRef llvm_collection_required_value_type(LLVMGenCtx *ctx,
                                                 ASTNode *node,
                                                 const char *collection_kind,

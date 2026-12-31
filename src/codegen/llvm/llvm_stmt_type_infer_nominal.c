@@ -73,12 +73,9 @@ llvm_stmt_infer_nominal_name_from_init(LLVMGenCtx *ctx, ASTNode *init)
         }
         if (llvm_stmt_call_returns_collection_value(name)
             && ast_call_arg_count(init) >= 1
-            && ast_call_argument(init, 0) != NULL
-            && ast_call_argument(init, 0)->type == AST_IDENTIFIER) {
-            const char *collection =
-                ast_identifier_name(ast_call_argument(init, 0));
+            && ast_call_argument(init, 0) != NULL) {
             const char *inner = llvm_stmt_lookup_collection_get_inner(
-                ctx, name, collection);
+                ctx, name, ast_call_argument(init, 0));
             if (inner != NULL && llvm_lookup_class(ctx, inner) != NULL)
                 return inner;
         }

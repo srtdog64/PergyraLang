@@ -24,8 +24,6 @@
 #include "transpiler_overlay_host_fields.h"
 #include "transpiler_overlay_projection.h"
 #include "transpiler_projection.h"
-#include "transpiler_projection_field_path.h"
-#include "transpiler_projection_method_invalidation.h"
 #include "transpiler_projection_sync.h"
 #include "transpiler_specialization_registry.h"
 #include "../codegen_type_mapping.h"

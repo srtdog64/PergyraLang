@@ -50,6 +50,29 @@ current_host_decl(SemanticContext *ctx)
     return NULL;
 }
 
+bool
+semantic_host_is_value_class(const ASTNode *decl)
+{
+    return decl != NULL && decl->type == AST_CLASS_DECL
+        && ast_class_nominal_kind(decl) == NOMINAL_DECL_CLASS;
+}
+
+bool
+semantic_class_method_writes_receiver(ASTNode *decl, const char *name)
+{
+    size_t count = 0;
+    if (!semantic_host_is_value_class(decl) || name == NULL)
+        return false;
+    ASTNode **methods = semantic_host_decl_methods(decl, &count);
+    for (size_t i = 0; methods != NULL && i < count; i++) {
+        const char *candidate = ast_declaration_name(methods[i]);
+        if (candidate != NULL && strcmp(candidate, name) == 0)
+            return ast_func_param_is_written_receiver(
+                ast_func_param(methods[i], 0));
+    }
+    return false;
+}
+
 ASTNode *
 semantic_host_decl_for_type(SemanticContext *ctx, const Type *type)
 {

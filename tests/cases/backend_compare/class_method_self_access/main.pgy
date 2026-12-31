@@ -2,7 +2,7 @@ class Account {
     let id: Int;
     var balance: Int;
 
-    func Deposit(self, amount: Int) -> Int {
+    func Deposit(inout self, amount: Int) -> Int {
         balance = balance + amount;
         return balance;
     }
@@ -13,7 +13,7 @@ class Account {
 }
 
 func Main() -> Void {
-    let acc = Account(101, 50);
+    var acc = Account(101, 50);
     acc.Deposit(25);
     acc.Deposit(10);
     Log(acc.IdAndBalance());

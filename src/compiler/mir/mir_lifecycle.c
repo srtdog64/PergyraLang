@@ -9,7 +9,6 @@
 #include "mir_decl_header_world_directive.h"
 #include "mir_decl_header_world_state.h"
 #include "mir_ability_ref.h"
-#include "mir_decl_method_projection.h"
 #include "mir_signature_metadata.h"
 #include "mir_source_local_types.h"
 #include "mir_parallel_capture_facts.h"

@@ -198,21 +198,21 @@ void
 llvm_emit_current_zone_subject_projection_sync(LLVMGenCtx *ctx, ASTNode *receiver)
 {
     ASTNode *host_decl;
-    const char *source_slot_name;
+    const char *source_slot_name, *source_field_name;
     const char *host_name;
     LLVMClassTypeEntry *host_cls;
     LLVMValueRef self_ptr;
     LLVMHostedZoneRefreshView refresh_view;
     bool emitted = false;
 
-    if (ctx == NULL || receiver == NULL || receiver->type != AST_IDENTIFIER)
+    if (ctx == NULL || receiver == NULL)
         return;
 
     host_decl = llvm_current_host_decl(ctx);
     if (host_decl == NULL || host_decl->type != AST_ZONE_DECL)
         return;
 
-    source_slot_name = ast_identifier_name(receiver);
+    (void)ast_place_slot_and_field(receiver, &source_slot_name, &source_field_name);
     host_name = llvm_decl_node_name(host_decl);
     if (source_slot_name == NULL || host_name == NULL)
         return;

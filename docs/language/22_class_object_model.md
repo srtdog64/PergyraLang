@@ -125,6 +125,36 @@ vessel HealthState {
 }
 ```
 
+### class
+
+- 값이다. 복사하면 서로 독립된 값이 되고, 복사하거나 값 인자로 넘기거나 반환할 수 있다
+- 메서드의 `self`는 읽기 전용이다. 필드, 필드 안의 배열과 맵, 바꾸는 메서드 호출 모두 거부된다
+- 호출한 쪽의 값을 바꾸는 메서드는 `inout self`를 적는다. 받는 쪽은 `var` 변수나 `inout` 매개변수여야 한다. `let` 값, 임시 값, 다른 값의 필드는 거부된다
+- 메서드 안에서 `n`은 `self.n`과 같은 자리다. 같은 이름의 지역 변수, 반복 변수, `match`로 꺼낸 값이 보이는 곳에서는 그쪽을 가리킨다
+- 필드에 든 class의 바꾸는 메서드를 부르려면 지역 변수로 꺼내 부르고 다시 넣는다
+
+```pergyra
+class Counter {
+    var n: Int;
+
+    func Up(inout self, by: Int) -> Void {
+        n = n + by;
+    }
+
+    func Show(self) -> String {
+        return "${n}";
+    }
+}
+
+func Main() -> Void {
+    var c: Counter = Counter(1);
+    c.Up(2);
+    Print("${c.Show()}\n");
+}
+```
+
+결정: [클래스 메서드가 자기 필드를 바꾸면](../truth/decisions/2026-12-29_open_class_method_changes_a_field.md).
+
 ### subject
 
 - 의사결정, 오케스트레이션, 승인을 담당하는 능동 주체 타입
@@ -371,7 +401,7 @@ object Door {
 - class는 plain copy / value parameter / value return을 허용한다
 - participant는 semantic에서 subject-profile로 동작하므로 plain participant copy와 plain participant value parameter/return도 subject와 같은 제약을 따른다
 - subject func/action은 C/LLVM backend에서 `self*` 기반 객체 셀 호출로 lower된다
-- class func는 C/LLVM backend에서 value-self 호출로 lower된다
+- class func는 C/LLVM backend에서 value-self 호출로 lower된다. `inout self` 메서드는 그 값을 받아 끝날 때 돌려준다
 - bare field name과 bare hosted helper call은 subject/class/relation/effect/zone/world body 안에서 각각 현재 host의 `self` 대상으로 해석된다. `self.` 표기는 여전히 선택적으로 허용된다
 - 클래스 생성자는 현재 "필드 순서 기반 positional initialization"으로 동작한다
 - role이 non-subject nominal declaration에 바인딩되면 semantic error를 낸다

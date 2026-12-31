@@ -24,8 +24,6 @@
 #include "transpiler_overlay_host_fields.h"
 #include "transpiler_overlay_projection.h"
 #include "transpiler_projection.h"
-#include "transpiler_projection_field_path.h"
-#include "transpiler_projection_method_invalidation.h"
 #include "transpiler_projection_sync.h"
 #include "transpiler_specialization_registry.h"
 #include "../codegen_type_mapping.h"
@@ -187,7 +185,6 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                 const MIRDeclMethod *method_meta =
                     transpiler_find_host_method_metadata_in_context(
                         ctx, owned_type_name, method);
-                ASTNode *method_decl = NULL;
                 const MIRRoutine *method_routine;
                 const MIRGenericMethodSpecializationFact *specialization;
                 if (method_meta == NULL) {
@@ -312,6 +309,7 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                     char *owned_ptn = NULL;
                     const char *ptn = NULL;
                     bool pass_by_ptr = false;
+                    bool pass_storage = false;
                     if (method_meta != NULL) {
                         size_t param_index = i;
                         size_t param_count =
@@ -339,6 +337,9 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                                 ptn = owned_ptn;
                             if (ptn != NULL && is_pointer_self_host_type_name(ctx, ptn))
                                 pass_by_ptr = true;
+                            else
+                                pass_storage = param != NULL
+                                    && param->mode == PARAM_MODE_MUT_REF;
                         }
                     }
                     /* The parameter type is the argument's expected type, as
@@ -388,7 +389,9 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                             return NULL;
                         }
                     } else {
-                        codebuf_write(args_buf, ", %s", arg);
+                        codebuf_write(args_buf, pass_storage
+                            && !transpiler_call_arg_is_indirect_ref(ctx, arg_node)
+                                ? ", &%s" : ", %s", arg);
                     }
                     arg_ends[i] = args_buf->len;
                     free(arg);
@@ -459,8 +462,8 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                         result = authorized_result;
                     }
                     free(authority_check);
-                    const char *source_slot_name =
-                        assignment_target_root_slot_name(obj);
+                    const char *source_slot_name = NULL, *source_field_name = NULL;
+                    (void)ast_place_slot_and_field(obj, &source_slot_name, &source_field_name);
                     char *invalidation = NULL;
                     char *action_sync = NULL;
                     char *post_sync = NULL;
@@ -493,10 +496,20 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                         }
                     }
 
-                    invalidation =
-                        emit_current_overlay_method_projection_invalidation(
-                            ctx, source_slot_name, owned_type_name,
-                            method_meta, method_decl);
+                    /* The method may change its subject by any path, so every
+                     * projection of the subject is out of date after it. A
+                     * zone's own method refreshes at once; an intent step
+                     * refreshes the zone it acts on when the step ends. */
+                    invalidation = emit_current_overlay_projection_invalidation(
+                        ctx, source_slot_name, NULL);
+                    if (invalidation != NULL && saved_receiver_expr == NULL
+                        && saved_host_decl != NULL
+                        && saved_host_decl->type == AST_ZONE_DECL) {
+                        char *refresh = strdup_fmt("%s%s_sync(self); ",
+                            invalidation, transpiler_decl_name_local(saved_host_decl));
+                        free(invalidation);
+                        invalidation = refresh;
+                    }
                     if (ctx->current_overlay_receiver_expr != NULL
                         && ctx->current_overlay_receiver_expr != saved_receiver_expr) {
                         free((char *)ctx->current_overlay_receiver_expr);

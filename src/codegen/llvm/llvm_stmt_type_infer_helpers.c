@@ -1,6 +1,7 @@
 #ifdef PGY_LLVM_ENABLED
 #include "llvm_stmt_type_infer_helpers.h"
 #include "../codegen_slot_type_policy.h"
+#include "llvm_expr_call_collections_extended.h"
 #include "llvm_mir_signature.h"
 #include "../codegen_builtin_type_table.h"
 
@@ -8,14 +9,11 @@
 
 #define PGY_ARRAY_COUNT(items) (sizeof(items) / sizeof((items)[0]))
 
-typedef const char *(*LLVMCollectionInnerLookup)(LLVMGenCtx *ctx,
-                                                 const char *collection);
-
 typedef struct
 {
     const char *name;
     const char *fixed_type_name;
-    LLVMCollectionInnerLookup lookup;
+    const char *family;
 } LLVMCollectionGetSpec;
 
 static int
@@ -253,13 +251,13 @@ llvm_stmt_call_returns_collection_value(const char *callee)
 
 const char *
 llvm_stmt_lookup_collection_get_inner(LLVMGenCtx *ctx, const char *callee,
-                                      const char *collection)
+                                      const ASTNode *receiver)
 {
-    if (ctx == NULL || callee == NULL || collection == NULL)
+    if (ctx == NULL || callee == NULL || receiver == NULL)
         return NULL;
     static const LLVMCollectionGetSpec kLLVMCollectionGetSpecs[] = {
-        { "ListGet", NULL, llvm_lookup_list_inner },
-        { "QueuePop", NULL, llvm_lookup_queue_inner },
+        { "ListGet", NULL, "List" },
+        { "QueuePop", NULL, "Queue" },
         { "SetHas", "Bool", NULL },
         { "SetSize", "Int", NULL },
     };
@@ -274,7 +272,7 @@ llvm_stmt_lookup_collection_get_inner(LLVMGenCtx *ctx, const char *callee,
         return NULL;
     if (spec->fixed_type_name != NULL)
         return spec->fixed_type_name;
-    return spec->lookup != NULL ? spec->lookup(ctx, collection) : NULL;
+    return llvm_collection_receiver_inner(ctx, receiver, spec->family);
 }
 
 const char *

@@ -26,6 +26,5 @@ bool transpiler_contextual_option_inner_type_copy(TranspilerCtx *ctx,
 char *transpiler_emit_none_with_context(TranspilerCtx *ctx, ASTNode *site);
 
 #include "transpiler_overlay_projection.h"
-#include "transpiler_projection_method_invalidation.h"
 #include "transpiler_projection_sync.h"
 #endif /* PGY_SRC_CODEGEN_TRANSPILER_HELPERS_CORE_A_H */

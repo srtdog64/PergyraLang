@@ -1,0 +1,87 @@
+// A zone's view follows its subject: a method call refreshes it at once, and a
+// direct write marks it as not ready until the next refresh. A field map names
+// the source field a view field reads.
+vessel Health {
+    var current: Int;
+    let max: Int;
+}
+
+subject Driver {
+    var hp: Int;
+    vessel health: Health;
+    let name: String;
+
+    func Peek(self) -> Int {
+        return self.hp;
+    }
+
+    action Ignite(self) -> Void {
+        self.hp = self.hp + 3;
+    }
+
+    func Inner(self) -> Void {
+        self.hp = self.hp + 1;
+    }
+
+    action Outer(self) -> Void {
+        self.Inner();
+    }
+
+    action Rest(self) -> Void {
+        self.health.current = self.health.max;
+    }
+}
+
+object SpeedView {
+    let hp: Int;
+}
+
+object BodyView {
+    let health: Health;
+}
+
+zone CockpitZone {
+    subject slot driver: Driver
+    authority driver
+    object slot speed: SpeedView
+    object slot body: BodyView
+
+    refresh speed from driver by driver
+    refresh body from driver by driver
+
+    func Run(self) -> Void {
+        Log(self.speed.hp);
+        Log(HasProjection(speed));
+        Log(self.driver.Peek());
+        Log(HasProjection(speed));
+        self.driver.Ignite();
+        Log(self.speed.hp);
+        driver.Ignite();
+        Log(self.speed.hp);
+        self.driver.Outer();
+        Log(self.speed.hp);
+        Log(HasProjection(speed));
+        self.driver.health.current = 4;
+        Log(self.body.health.current);
+        Log(HasProjection(speed));
+        Log(HasProjection(body));
+        self.driver.Rest();
+        Log(self.body.health.current);
+        Log(HasProjection(body));
+        driver.hp += 10;
+        Log(self.speed.hp);
+        Log(HasProjection(speed));
+        Log(HasProjection(body));
+    }
+
+    func Show(self) -> Void {
+        Log(self.speed.hp);
+        Log(self.body.health.current);
+    }
+}
+
+func Main() -> Void {
+    let cockpit = CockpitZone(Driver(5, Health(1, 20), "d"));
+    cockpit.Run();
+    cockpit.Show();
+}

@@ -86,6 +86,7 @@ bool semantic_param_publication_checked_local_owner_constructor(
             ast_let_initializer(declaration) == value &&
             semantic_param_publication_empty_collection_binding(ctx, declaration);
     }
+    if (publication_empty_collection_value(row)) return true;
     if (row->builtin == BUILTIN_CONCAT)
         return row->stdlib && row->value_type == TYPE_STRING && row->argument_count == 2 &&
             strcmp(row->target_name, "Concat") == 0 && row->arguments[0].type == TYPE_STRING &&

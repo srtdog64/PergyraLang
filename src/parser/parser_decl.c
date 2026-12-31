@@ -645,6 +645,22 @@ ASTNode* parse_type_declaration(Parser* parser, NominalDeclKind decl_kind) {
             method->data.func_decl.access = access;
             method->data.func_decl.has_explicit_access = explicit_access;
 
+            /* A class is a value, so a method that changes the caller's one
+             * takes it as a value-result parameter of the class's type. */
+            FuncParam *self = decl_kind == NOMINAL_DECL_CLASS
+                ? ast_func_param(method, 0) : NULL;
+            if (self != NULL && self->mode == PARAM_MODE_MUT_REF
+                && self->type == NULL && strcmp(self->name, "self") == 0) {
+                if (class_decl->data.class_decl.generic_params != NULL)
+                    parser_error(parser,
+                        "'inout self' in a generic class is not supported yet.\n"
+                        "Fix: write a function that takes 'inout value: %s<...>'.",
+                        name.text);
+                self->type = ast_create_type(name.text);
+                self->type->line = method->line;
+                self->type->column = method->column;
+            }
+
             parser_append_class_method(parser, class_decl, method);
         } else if (decl_kind == NOMINAL_DECL_SUBJECT
             && parser_decl_match_contextual_keyword(parser, "action")) {

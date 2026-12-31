@@ -1,0 +1,44 @@
+subject Driver {
+    var hp: Int;
+
+    action Ignite(self) -> Void {
+        self.hp = self.hp + 3;
+    }
+}
+
+object DriverView {
+    let hp: Int;
+}
+
+zone CockpitZone {
+    subject slot driver: Driver
+    authority driver
+    object slot dashboard: DriverView
+
+    bind dashboard from driver by driver
+}
+
+intent SyncDrive(cockpit: CockpitZone, driver: Driver) {
+    exclusive;
+    priority: 4;
+
+    step Ignite {
+        using: cockpit;
+        who: driver;
+        authorized by: driver;
+        on: driver.Ignite();
+        post: cockpit.driver.hp == driver.hp;
+        expect: cockpit.dashboard.hp == driver.hp;
+    }
+
+    success: cockpit.dashboard.hp == 8;
+    failure: false;
+}
+
+func Main() -> Void {
+    let cockpit = CockpitZone(Driver(5));
+    let ok = SyncDrive(cockpit, cockpit.driver);
+    Log("ok=" + ToString(ok));
+    Log("cockpit.driver.hp=" + ToString(cockpit.driver.hp));
+    Log("dashboard.hp=" + ToString(cockpit.dashboard.hp));
+}

@@ -164,10 +164,13 @@ emit_call_stdlib_map_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx)
     TranspilerMapOp map_op = transpiler_map_lookup(fn, arg_count);
 
     if (map_op == TRANSPILER_MAP_OP_NEW) {
-        /* A declaration names the type in its hint, an assignment in the
-         * expected type of its target. */
-        const char *hint = ctx->active_type_hint != NULL
-            ? ctx->active_type_hint : ctx->expected_type;
+        /* The checker names the type of the place the map is stored in. A
+         * generic body leaves it to its instance: a declaration's hint, or
+         * the expected type of an assignment's target. */
+        const char *hint = ast_call_semantic_value_type_name(call);
+        if (hint == NULL)
+            hint = ctx->active_type_hint != NULL
+                ? ctx->active_type_hint : ctx->expected_type;
         const char *key = NULL;
         const char *value = NULL;
         char key_buf[64];

@@ -33,6 +33,10 @@ bool ast_subtree_intersects_stable_ids(const ASTNode* root,
 bool ast_wrap_nodes_in_builtin_call(ASTNode* root, const uint32_t* ids, size_t count,
                                     const char* callee_name);
 uint32_t ast_node_stable_id(const ASTNode* node);
+/* Every node of the subtree, parents before children. `visit` may not change
+ * the tree. */
+void ast_visit_nodes(ASTNode* root, void (*visit)(ASTNode* node, void* context),
+                     void* context);
 size_t ast_program_statement_count(const ASTNode* node);
 ASTNode** ast_program_statements(const ASTNode* node, size_t* count_out);
 ASTNode* ast_program_statement(const ASTNode* node, size_t index);
@@ -64,6 +68,15 @@ ASTNode* ast_create_function(const char* name);
 size_t ast_func_param_count(const ASTNode* node);
 FuncParam** ast_func_params(const ASTNode* node, size_t* count_out);
 FuncParam* ast_func_param(const ASTNode* node, size_t index);
+/* `inout self` of a class method. The parser gives it the class as its type,
+ * so it is the method's first value-result parameter, and no receiver is
+ * passed beside it. */
+bool ast_func_param_is_written_receiver(const FuncParam *param);
+/* `value.Method(args)` becomes `function_name(value, args)` in place. The
+ * nodes keep their identities. */
+bool ast_call_pass_receiver(ASTNode *call, const char *function_name);
+/* `Type.Method(args)` becomes `function_name(args)` in place. */
+bool ast_call_name_function(ASTNode *call, const char *function_name);
 uint32_t ast_func_param_stable_id(const FuncParam* param);
 GenericParams* ast_func_generic_params(const ASTNode* node);
 WhereClause* ast_func_where_clause(const ASTNode* node);
@@ -194,6 +207,10 @@ bool ast_call_uses_braced_initializer_syntax(const ASTNode* node);
 bool ast_call_mark_braced_initializer_syntax(ASTNode* node);
 ASTNode* ast_create_member_access(ASTNode* object, const char* member);
 ASTNode* ast_member_object(const ASTNode* node);
+/* `self.slot.field.x` and `slot.field.x` both name the host's `slot` and the
+ * slot's own `field`, which is NULL when the place is the whole slot. False
+ * for a place that starts at anything but a name. */
+bool ast_place_slot_and_field(const ASTNode *place, const char **slot, const char **field);
 const char* ast_member_name(const ASTNode* node);
 ASTNode* ast_create_array_access(ASTNode* array, ASTNode* index);
 ASTNode* ast_array_access_array(const ASTNode* node);

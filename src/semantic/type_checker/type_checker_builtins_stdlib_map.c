@@ -168,7 +168,7 @@ type_check_stdlib_map_call(ASTNode *expr, const char *name,
     if (kind == STDLIB_MAP_BUILTIN_NEW) {
         if (!check_call_arity(expr, 0, name, ctx))
             return TYPE_UNKNOWN;
-        return TYPE_UNKNOWN; /* type resolved from let annotation */
+        return semantic_empty_collection_site_type(expr, ctx);
     }
     if (kind == STDLIB_MAP_BUILTIN_SET) {
         Type *map_type;

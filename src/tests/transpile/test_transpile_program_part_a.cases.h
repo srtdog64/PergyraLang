@@ -377,12 +377,12 @@ test_program_emit_head(void)
         lexer_destroy(lexer);
     }
 
-    TEST("class method bare field access lowers through value self");
+    TEST("class method bare field access lowers through inout self");
     {
         const char *source =
             "class Counter {\n"
             "    var count: Int;\n"
-            "    func Tick(self, delta: Int) -> Int {\n"
+            "    func Tick(inout self, delta: Int) -> Int {\n"
             "        count = count + delta;\n"
             "        return count;\n"
             "    }\n"
@@ -401,7 +401,7 @@ test_program_emit_head(void)
         EXPECT_STR_CONTAINS(ctx->out->data, "= &(self.count); __auto_type _pgy_assign_value_");
         EXPECT_STR_CONTAINS(ctx->out->data, "= (self.count);");
         EXPECT_STR_CONTAINS(ctx->out->data, "= (delta);");
-        EXPECT_STR_CONTAINS(ctx->out->data, "return self.count;");
+        EXPECT_STR_CONTAINS(ctx->out->data, "*self__mutref = self;\n    return _pgy_return_value_");
 
         transpiler_ctx_destroy(ctx);
         mir_destroy(mir);

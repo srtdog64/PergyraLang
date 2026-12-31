@@ -172,6 +172,13 @@ llvm_member_call_adjust_pointer_self_arg(LLVMGenCtx *ctx,
             }
             return address;
         }
+        /* An inout parameter takes the caller's storage. */
+        LLVMVarEntry storage;
+        if (p->mode == PARAM_MODE_MUT_REF && arg_node != NULL
+            && arg_node->type == AST_IDENTIFIER
+            && llvm_scope_lookup_snapshot(ctx,
+                ast_identifier_name(arg_node), &storage))
+            return storage.alloca;
         break;
     }
 

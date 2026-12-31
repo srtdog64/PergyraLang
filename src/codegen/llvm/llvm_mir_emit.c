@@ -213,9 +213,13 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
         && owner_cls->domain_kind != LLVM_DOMAIN_SYSTEMIC) {
         owner_sync = llvm_lookup_function(ctx, owner_cls->sync_function_name);
     }
+    /* A method with `inout self` takes its receiver as its first declared
+     * parameter; every other method takes it before the declared ones. */
+    bool takes_receiver = is_method && !ast_func_param_is_written_receiver(
+        llvm_mir_routine_param(routine, 0));
     param_count = is_intent
         ? mir_binding_count
-        : (is_method ? 1 : 0);
+        : (takes_receiver ? 1 : 0);
     if (!is_intent) {
         size_t func_param_count = llvm_mir_routine_param_count(routine);
         for (size_t i = 0; i < func_param_count; i++) {
@@ -279,7 +283,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
                     routine_name != NULL ? routine_name : "(anonymous)");
                 return NULL;
             }
-        } else if (is_method && i == 0) {
+        } else if (takes_receiver && i == 0) {
             if (owner_is_role) {
                 param_types[i] = ctx->type_i8ptr;
             } else if (owner_cls != NULL) {
@@ -292,7 +296,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
                 param_types[i] = ctx->type_i8ptr;
             }
         } else {
-            size_t logical_index = is_method ? (i - 1) : i;
+            size_t logical_index = takes_receiver ? (i - 1) : i;
             size_t seen = 0;
             FuncParam *p = NULL;
             size_t source_param_index = (size_t)-1;

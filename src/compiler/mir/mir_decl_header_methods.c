@@ -1,7 +1,6 @@
 #include "mir_decl_header_methods.h"
 #include "mir_decl_headers.h"
 #include "mir_ability_ref.h"
-#include "mir_decl_method_projection.h"
 #include "mir_type_helpers.h"
 
 #include "../../common/string_compat.h"
@@ -30,7 +29,6 @@ mir_decl_method_metadata_clear(MIRDeclMethod *meta)
             mir_ability_ref_clear(&meta->required_ability_refs[i]);
     }
     free(meta->required_ability_refs);
-    mir_decl_method_projection_metadata_clear(meta);
     meta->param_type_names = NULL;
     meta->return_type_name = NULL;
     meta->authorized_by_names = NULL;
@@ -123,8 +121,6 @@ mir_decl_method_metadata_init(MIRDeclMethod *meta,
     meta->declared_capabilities = ast_func_declared_capabilities(method);
     meta->has_effects_clause = ast_func_has_effects_clause(method);
     meta->declared_effects = ast_func_declared_effects(method);
-    (void)mir_decl_method_projection_metadata_capture(
-        meta, ast_func_body(method));
 }
 
 bool

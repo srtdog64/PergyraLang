@@ -31,6 +31,7 @@
 #include "runtime_none_contract.h"
 #include "forin_desugar.h"
 #include "match_subject_single_evaluation_desugar.h"
+#include "../semantic/receiver_spelling.h"
 #include "llvm_runner.h"
 #include "c_runner.h"
 #include "driver_diag.h"
@@ -68,9 +69,10 @@ driver_semantic_landing_reload(void *context, char **load_error)
         module_graph, load_error);
     if (ast == NULL)
         return NULL;
+    bool spelled = semantic_spell_receivers(ast);
     forin_desugar_program(ast);
     match_subject_single_evaluation_desugar_program(ast);
-    if (!ast_complete_stable_ids(ast) &&
+    if ((!spelled || !ast_complete_stable_ids(ast)) &&
         load_error != NULL && *load_error == NULL)
         *load_error = pergyra_strdup(
             "semantic landing source identity completion failed");
@@ -281,10 +283,12 @@ driver_run_pipeline_timed_with_mir_wire_mode(
 
     /* Compile-path desugar (post-parse, post `--ast` dump so parser-parity is
      * untouched): hoist non-identifier for-in iterables into a synthetic local
-     * so both backends see an identifier iterable evaluated exactly once. */
+     * so both backends see an identifier iterable evaluated exactly once. The
+     * receiver is spelled first: `for x in items` may iterate `self.items`. */
+    bool spelled = semantic_spell_receivers(ast);
     forin_desugar_program(ast);
     match_subject_single_evaluation_desugar_program(ast);
-    if (!ast_complete_stable_ids(ast)) {
+    if (!spelled || !ast_complete_stable_ids(ast)) {
         driver_emit_stage_fail(flags, "lowering", NULL, 0, 0, "synthetic binding identity failed",
             "could not extend the existing AST identity namespace after single-evaluation lowering");
         goto cleanup;

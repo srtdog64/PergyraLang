@@ -623,6 +623,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/function_param_flow/function_param_read_path_owner.c \
                    $(SEMANTIC_DIR)/allocator_lane_loan_owner.c \
                    $(SEMANTIC_DIR)/formal_string_store_landing_owner.c \
+                   $(SEMANTIC_DIR)/receiver_spelling.c \
                    $(SEMANTIC_DIR)/formal_string_store_landing_candidates.c \
                    $(SEMANTIC_DIR)/formal_string_store_landing_selection.c \
                    $(SEMANTIC_DIR)/formal_string_store_landing_finalize.c \
@@ -721,6 +722,7 @@ SEMANTIC_SOURCES = $(SEMANTIC_DIR)/type_system.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_helpers_effects.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_helpers_resources.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_helpers_late.c \
+                   $(SEMANTIC_DIR)/type_checker/type_checker_reference_argument.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_future_lifecycle.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_affine_storage_admission.c \
                    $(SEMANTIC_DIR)/type_checker/type_checker_slot_view_active.c \
@@ -1013,8 +1015,6 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_overlay_zone_bind.c \
                    $(CODEGEN_DIR)/c/transpiler_overlay_zone_relation_bind.c \
                    $(CODEGEN_DIR)/c/transpiler_domain_receiver_query.c \
-                   $(CODEGEN_DIR)/c/transpiler_projection_field_path.c \
-                   $(CODEGEN_DIR)/c/transpiler_projection_method_invalidation.c \
                    $(CODEGEN_DIR)/c/transpiler_projection_sync.c \
                    $(CODEGEN_DIR)/c/transpiler_relation_effect_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_projection.c \
@@ -1253,7 +1253,6 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_decl_header_validate.c \
                    $(COMPILER_DIR)/mir/mir_decl_header_access.c \
                    $(COMPILER_DIR)/mir/mir_decl_header_zone_access.c \
-                   $(COMPILER_DIR)/mir/mir_decl_method_projection.c \
                    $(COMPILER_DIR)/mir/mir_decl_header_methods.c \
                    $(COMPILER_DIR)/mir/mir_decl_headers.c \
                    $(COMPILER_DIR)/mir/mir_stmt_population.c \
@@ -1902,7 +1901,6 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_decl_header_validate.o \
                    $(BUILD_DIR)/compiler/mir/mir_decl_header_access.o \
                    $(BUILD_DIR)/compiler/mir/mir_decl_header_zone_access.o \
-                   $(BUILD_DIR)/compiler/mir/mir_decl_method_projection.o \
                    $(BUILD_DIR)/compiler/mir/mir_decl_header_methods.o \
                    $(BUILD_DIR)/compiler/mir/mir_decl_headers.o \
                    $(BUILD_DIR)/compiler/mir/mir_stmt_population.o \

@@ -353,7 +353,13 @@ type_check_class_decl(ASTNode *node, SemanticContext *ctx)
         /* Temporarily step out to declare in parent */
         Scope *class_scope = ctx->scope;
         ctx->scope = class_scope->parent;
-        if (!scope_declare(ctx->scope, mangled_sym))
+        Symbol *forward = scope_lookup_current(ctx->scope, mangled);
+        if (symbol_is_forward_declaration_for(forward,
+                SYMBOL_FUNCTION, ast_node_stable_id(method))) {
+            forward->type = mangled_ft;
+            symbol_complete_forward_declaration(forward);
+            symbol_destroy(mangled_sym);
+        } else if (!scope_declare(ctx->scope, mangled_sym))
             symbol_destroy(mangled_sym);
         ctx->scope = class_scope;
         free(mangled);

@@ -31,6 +31,14 @@ ast_func_params(const ASTNode *node, size_t *count_out)
     return node->data.func_decl.params;
 }
 
+bool
+ast_func_param_is_written_receiver(const FuncParam *param)
+{
+    return param != NULL && param->mode == PARAM_MODE_MUT_REF
+        && param->type != NULL && param->name != NULL
+        && strcmp(param->name, "self") == 0;
+}
+
 FuncParam *
 ast_func_param(const ASTNode *node, size_t index)
 {

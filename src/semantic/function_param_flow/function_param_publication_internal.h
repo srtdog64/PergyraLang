@@ -33,6 +33,7 @@ bool publication_array_permutation(const PublishedNode *row);
 bool publication_container_read(const PublishedNode *row);
 bool publication_payload_read(const PublishedNode *row, size_t ordinal);
 bool publication_clone(const PublishedNode *row);
+bool publication_empty_collection_value(const PublishedNode *row);
 PublishedNode *publication_current_value(const SemanticContext *ctx,
     const ASTNode *value);
 /* A whole-routine ownership proof may close an exact nominal result field

@@ -368,7 +368,6 @@ llvm_stmt_infer_call_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
         const char *callee = ast_identifier_name(callee_node);
         LLVMSelectedCall selected = llvm_selected_source_callable(
             ctx, expr, callee);
-        ASTNode *callable_decl = selected.decl;
         if (selected.kind == LLVM_SELECTED_CALL_INVALID)
             return llvm_stmt_unknown_expr_type(ctx, expr,
                 "declared call has conflicting target identity");
@@ -552,10 +551,9 @@ llvm_stmt_infer_call_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
         }
         if (llvm_stmt_call_returns_collection_value(callee)
             && ast_call_arg_count(expr) >= 1
-            && ast_call_argument(expr, 0) != NULL
-            && ast_call_argument(expr, 0)->type == AST_IDENTIFIER) {
+            && ast_call_argument(expr, 0) != NULL) {
             const char *inner = llvm_stmt_lookup_collection_get_inner(ctx,
-                callee, ast_identifier_name(ast_call_argument(expr, 0)));
+                callee, ast_call_argument(expr, 0));
             if (inner != NULL)
                 return pergyra_type_to_llvm(ctx, inner);
         }

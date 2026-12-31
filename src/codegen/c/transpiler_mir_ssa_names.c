@@ -296,6 +296,15 @@ transpiler_make_c_ssa_name(TranspilerCtx *ctx, const char *versioned_name)
 }
 
 bool
+transpiler_names_match_payload(const TranspilerCtx *ctx, const char *name)
+{
+    return ctx != NULL && ctx->match_binding_alias_map != NULL
+        && transpiler_resolve_ssa_name(
+               (const TranspilerSSANameMap *)ctx->match_binding_alias_map,
+               name) != NULL;
+}
+
+bool
 transpiler_is_implicit_field(TranspilerCtx *ctx, const char *base_name)
 {
     ASTNode *host_decl = NULL;
@@ -306,7 +315,8 @@ transpiler_is_implicit_field(TranspilerCtx *ctx, const char *base_name)
         return false;
     if (strcmp(base_name, "self") == 0)
         return false;
-    if (transpiler_current_function_has_local_binding(ctx, base_name))
+    if (transpiler_current_function_has_local_binding(ctx, base_name)
+        || transpiler_names_match_payload(ctx, base_name))
         return false;
     host_decl = transpiler_current_host_decl_local(ctx);
     in_zone_context = (host_decl != NULL && host_decl->type == AST_ZONE_DECL);

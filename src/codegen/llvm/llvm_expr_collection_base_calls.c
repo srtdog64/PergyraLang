@@ -380,7 +380,7 @@ llvm_emit_collection_base_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, set_arg,
                 callee_name, "collection", &set_var, out))
             return true;
-        inner_name = llvm_lookup_set_inner(ctx, ast_identifier_name(set_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, set_arg, "Set");
         elem_ty = llvm_collection_required_value_type(ctx, node, "Set",
             ast_identifier_name(set_arg), inner_name, NULL);
         if (elem_ty == NULL)
@@ -439,7 +439,7 @@ llvm_emit_collection_base_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, set_arg,
                 callee_name, "collection", &set_var, out))
             return true;
-        inner_name = llvm_lookup_set_inner(ctx, ast_identifier_name(set_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, set_arg, "Set");
         elem_ty = llvm_collection_required_value_type(ctx, node, "Set",
             ast_identifier_name(set_arg), inner_name, NULL);
         if (elem_ty == NULL)
@@ -502,7 +502,7 @@ llvm_emit_collection_base_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, set_arg,
                 callee_name, "collection", &set_var, out))
             return true;
-        inner_name = llvm_lookup_set_inner(ctx, ast_identifier_name(set_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, set_arg, "Set");
         elem_ty = llvm_collection_required_value_type(ctx, node, "Set",
             ast_identifier_name(set_arg), inner_name, NULL);
         if (elem_ty == NULL)
@@ -583,7 +583,7 @@ llvm_emit_collection_base_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, set_arg,
                 callee_name, "collection", &set_var, out))
             return true;
-        inner_name = llvm_lookup_set_inner(ctx, ast_identifier_name(set_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, set_arg, "Set");
         export_name = llvm_set_values_raw_export_name(inner_name);
         array_ty = export_name != NULL
             ? llvm_array_struct_type(ctx, inner_name)

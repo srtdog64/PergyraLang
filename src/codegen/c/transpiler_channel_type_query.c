@@ -95,9 +95,12 @@ channel_inner_type_name_copy(TranspilerCtx *ctx, ASTNode *expr,
     return pergyra_str_copy(out, out_size, "Unknown");
 }
 
+/* A local, or a field reached from one through member names. */
 bool
 transpiler_channel_expr_is_c_lvalue(ASTNode *channel)
 {
+    while (channel != NULL && channel->type == AST_MEMBER_ACCESS)
+        channel = ast_member_object(channel);
     return channel != NULL && channel->type == AST_IDENTIFIER;
 }
 

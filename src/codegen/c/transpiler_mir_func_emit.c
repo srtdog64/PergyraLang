@@ -202,7 +202,8 @@ emit_func_decl_from_mir_named(ASTNode *node, const MIRRoutine *mir_routine,
             ? return_type
             : NULL;
 
-    if (owner_name != NULL) {
+    if (owner_name != NULL && !ast_func_param_is_written_receiver(
+            transpiler_mir_routine_param(mir_routine, 0))) {
         if (owner_is_role) {
             codebuf_write(params_sig, "void *_raw_self");
         } else {

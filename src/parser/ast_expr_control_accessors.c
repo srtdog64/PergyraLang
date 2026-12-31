@@ -26,6 +26,27 @@ ast_member_name(const ASTNode* node)
     return node->data.member.name;
 }
 
+bool
+ast_place_slot_and_field(const ASTNode *place, const char **slot, const char **field)
+{
+    *slot = NULL;
+    *field = NULL;
+    for (; place != NULL; place = place->type == AST_ARRAY_ACCESS
+            ? ast_array_access_array(place) : ast_member_object(place)) {
+        const char *name = place->type == AST_IDENTIFIER
+            ? ast_identifier_name(place) : ast_member_name(place);
+        if (place->type == AST_IDENTIFIER && name != NULL && strcmp(name, "self") == 0)
+            return *slot != NULL;
+        if (name != NULL) {
+            *field = *slot;
+            *slot = name;
+        }
+        if (place->type == AST_IDENTIFIER)
+            return name != NULL;
+    }
+    return false;
+}
+
 ASTNode*
 ast_array_access_array(const ASTNode* node)
 {

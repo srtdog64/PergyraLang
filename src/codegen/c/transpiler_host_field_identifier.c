@@ -8,6 +8,7 @@
 #include "transpiler_format.h"
 #include "transpiler_inventory_view.h"
 #include "transpiler_mir_local_binding.h"
+#include "transpiler_mir_ssa_names.h"
 #include "transpiler_overlay_host_fields.h"
 #include "transpiler_projection.h"
 
@@ -123,7 +124,8 @@ transpiler_identifier_is_current_true_local(TranspilerCtx *ctx,
     if (routine != NULL) {
         return transpiler_mir_routine_has_param_name(routine, id_name)
             || transpiler_mir_routine_has_source_local_binding(
-                routine, id_name);
+                routine, id_name)
+            || transpiler_names_match_payload(ctx, id_name);
     }
     if (transpiler_active_has_mir(ctx))
         return false;

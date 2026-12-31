@@ -377,6 +377,20 @@ type_check_call(ASTNode *expr, SemanticContext *ctx)
                 }
             }
             Type *result;
+            /* `Class.Method(value, ..)` of a method with `inout self` names
+             * the method's function; the backends read it by that name. */
+            if (sym != NULL && object->type == AST_IDENTIFIER
+                && semantic_class_method_writes_receiver(
+                    semantic_find_class_decl_by_name(ctx, ast_identifier_name(object)),
+                    method_name)) {
+                bool named = ast_call_name_function(expr, flat_name);
+                free(flat_name);
+                free(display_name);
+                if (named)
+                    return type_check_expression(expr, ctx);
+                semantic_error(ctx, expr, "Could not name the called method");
+                return TYPE_UNKNOWN;
+            }
             if (sym == NULL && semantic_report_hidden_call_diagnostic(ctx, expr,
                     flat_name, display_name != NULL ? display_name : "<member>"))
                 result = TYPE_UNKNOWN;

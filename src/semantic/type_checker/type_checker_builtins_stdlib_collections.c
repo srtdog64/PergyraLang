@@ -250,7 +250,7 @@ type_check_stdlib_collection_call(ASTNode *expr,
     if (kind == STDLIB_COLLECTION_LIST_NEW) {
         if (!check_call_arity(expr, 0, name, ctx))
             return TYPE_UNKNOWN;
-        return TYPE_UNKNOWN;
+        return semantic_empty_collection_site_type(expr, ctx);
     }
     if (kind == STDLIB_COLLECTION_LIST_PUSH) {
         Type *list_type;
@@ -392,7 +392,7 @@ type_check_stdlib_collection_call(ASTNode *expr,
     if (kind == STDLIB_COLLECTION_SET_NEW) {
         if (!check_call_arity(expr, 0, name, ctx))
             return TYPE_UNKNOWN;
-        return TYPE_UNKNOWN;
+        return semantic_empty_collection_site_type(expr, ctx);
     }
     if (kind == STDLIB_COLLECTION_SET_ADD
         || kind == STDLIB_COLLECTION_SET_REMOVE) {
@@ -498,7 +498,7 @@ type_check_stdlib_collection_call(ASTNode *expr,
     if (kind == STDLIB_COLLECTION_QUEUE_NEW) {
         if (!check_call_arity(expr, 0, name, ctx))
             return TYPE_UNKNOWN;
-        return TYPE_UNKNOWN;
+        return semantic_empty_collection_site_type(expr, ctx);
     }
     if (kind == STDLIB_COLLECTION_QUEUE_PUSH) {
         Type *queue_type;

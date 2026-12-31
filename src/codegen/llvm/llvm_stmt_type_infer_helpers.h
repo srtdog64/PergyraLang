@@ -21,7 +21,7 @@ bool llvm_stmt_slot_call_returns_value(const char *callee);
 bool llvm_stmt_call_returns_collection_value(const char *callee);
 const char *llvm_stmt_lookup_collection_get_inner(LLVMGenCtx *ctx,
                                                   const char *callee,
-                                                  const char *collection);
+                                                  const ASTNode *receiver);
 const char *llvm_stmt_lookup_slot_or_view_inner(LLVMGenCtx *ctx,
                                                 const char *receiver_name);
 LLVMTypeRef llvm_stmt_infer_await_expr_type(LLVMGenCtx *ctx, ASTNode *expr);

@@ -107,6 +107,20 @@ type_check_func_decl(ASTNode *node, SemanticContext *ctx)
             param_types[i] = TYPE_UNKNOWN;
             continue;
         }
+        /* Only a class is a value whose method can write the caller's one;
+         * every other host's `self` already is the one the caller holds. */
+        if (param->type == NULL && param->name != NULL
+            && strcmp(param->name, "self") == 0
+            && param->mode == PARAM_MODE_MUT_REF
+            && ctx->current_nominal_decl != NULL
+            && !semantic_host_is_value_class(ctx->current_nominal_decl)) {
+            semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
+                PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
+                PGY_FIX_MATCH_BUILTIN_SIGNATURE, node,
+                "'inout self' belongs to a method of a class; '%s' is not one.\n"
+                "Fix:\n- write 'self'",
+                ast_declaration_name(ctx->current_nominal_decl));
+        }
         /* A role body's implicit 'self' is the role's `for` target
          * (docs/206 section 1); left untyped, a read of a missing field
          * passed and the backends read the wrong storage. */

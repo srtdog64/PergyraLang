@@ -124,34 +124,4 @@ llvm_hosted_zone_refresh_view_mapped_source_field(
     return NULL;
 }
 
-bool
-llvm_hosted_zone_refresh_view_mentions_source_field(
-    const LLVMHostedZoneRefreshView *view,
-    size_t index,
-    const char *source_field_name)
-{
-    const MIRDeclZoneRefresh *refresh =
-        llvm_hosted_zone_refresh_view_metadata(view, index);
-
-    if (view == NULL || index >= view->count)
-        return false;
-    if (source_field_name == NULL)
-        return true;
-    if (refresh != NULL) {
-        if (mir_decl_zone_refresh_field_map_count(refresh) == 0)
-            return true;
-        for (size_t i = 0; i < mir_decl_zone_refresh_field_map_count(refresh);
-             i++) {
-            const char *mapped_source =
-                mir_decl_zone_refresh_mapped_source_field(refresh, i);
-            if (mapped_source != NULL
-                && strcmp(mapped_source, source_field_name) == 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-    return false;
-}
-
 #endif

@@ -117,13 +117,15 @@ emit_hosted_method_forward_decl_from_metadata_named(
         ret_type = ret_type_buf;
     }
 
-    codebuf_write(buf, "\n%s\n%s(%s%s",
+    bool writes_receiver = param_count > 0 && ast_func_param_is_written_receiver(
+        transpiler_mir_decl_method_param(method_meta, 0));
+    codebuf_write(buf, "\n%s\n%s(",
                   ret_type,
                   emitted_name != NULL ? emitted_name
                                        : transpiler_scratch_fmt(ctx, "%s_%s",
-                                             host_name, method_name),
-                  host_name,
-                  pointer_self ? " *self" : " self");
+                                             host_name, method_name));
+    if (!writes_receiver)
+        codebuf_write(buf, "%s%s", host_name, pointer_self ? " *self" : " self");
 
     for (size_t j = 0; j < param_count; j++) {
         FuncParam *p = transpiler_mir_decl_method_param(method_meta, j);
@@ -134,7 +136,7 @@ emit_hosted_method_forward_decl_from_metadata_named(
 
         if (p == NULL || p->name == NULL)
             continue;
-        if (strcmp(p->name, "self") == 0)
+        if (strcmp(p->name, "self") == 0 && !writes_receiver)
             continue;
 
         if (p->type != NULL)
@@ -173,10 +175,14 @@ emit_hosted_method_forward_decl_from_metadata_named(
                     : NULL);
             bool subj_param = ptn != NULL
                 && is_pointer_self_host_type_name(ctx, ptn);
-            if (subj_param)
-                codebuf_write(buf, ", %s *%s", pt, p->name);
+            const char *comma = j == 0 && writes_receiver ? "" : ", ";
+            if (p->mode == PARAM_MODE_MUT_REF
+                && !transpiler_host_type_owns_embedded_zone_resource(ctx, ptn))
+                codebuf_write(buf, "%s%s *%s__mutref", comma, pt, p->name);
+            else if (subj_param || p->mode == PARAM_MODE_MUT_REF)
+                codebuf_write(buf, "%s%s *%s", comma, pt, p->name);
             else
-                codebuf_write(buf, ", %s %s", pt, p->name);
+                codebuf_write(buf, "%s%s %s", comma, pt, p->name);
         }
     }
     codebuf_write(buf, ");\n");

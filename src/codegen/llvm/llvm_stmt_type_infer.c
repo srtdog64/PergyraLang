@@ -387,13 +387,12 @@ llvm_stmt_infer_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
             "unsupported unary operator has no inferred LLVM type");
     }
     case AST_CHANNEL_RECV:
-        if (ast_channel_recv_channel(expr) != NULL
-            && ast_channel_recv_channel(expr)->type == AST_IDENTIFIER) {
+        if (llvm_channel_is_place(ast_channel_recv_channel(expr))) {
             ASTNode *channel = ast_channel_recv_channel(expr);
-            const char *name =
-                ast_identifier_name(channel);
-            const char *inner = llvm_resolve_channel_target_inner(ctx, expr,
-                channel, "channel receive expression");
+            const char *name = channel->type == AST_IDENTIFIER
+                ? ast_identifier_name(channel) : NULL;
+            const char *inner =
+                llvm_resolve_channel_target_inner(ctx, channel);
             if (inner != NULL)
                 return pergyra_type_to_llvm(ctx, inner);
             if (name != NULL && llvm_scope_contains(ctx, name)) {

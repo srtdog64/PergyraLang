@@ -411,7 +411,8 @@ llvm_emit_mir_param_allocas(const MIRRoutine *routine, ASTNode *func_decl,
     }
     if (!is_intent) {
         size_t emitted_index = 0;
-        if (is_method) {
+        if (is_method && !ast_func_param_is_written_receiver(
+                llvm_mir_routine_param(routine, 0))) {
             LLVMTypeRef self_type = owner_is_role
                 ? ctx->type_i8ptr
                 : (owner_cls != NULL

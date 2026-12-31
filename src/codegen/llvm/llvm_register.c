@@ -510,9 +510,11 @@ llvm_register_nominal_method_decls(LLVMGenCtx *ctx, ASTNode *stmt)
                 method_name != NULL ? method_name : "<anonymous>");
             return;
         }
-        param_types[0] = is_pointer_self_host
-            ? LLVMPointerType(struct_ty, 0) : struct_ty;
-        size_t pidx = 1;
+        size_t pidx = 0;
+        if (pc == 0 || !ast_func_param_is_written_receiver(
+                llvm_mir_decl_method_param(method_meta, 0)))
+            param_types[pidx++] = is_pointer_self_host
+                ? LLVMPointerType(struct_ty, 0) : struct_ty;
         for (size_t k = 0; k < pc; k++) {
             FuncParam *p = llvm_mir_decl_method_param(method_meta, k);
             const char *param_type_name =
@@ -540,11 +542,13 @@ llvm_register_nominal_method_decls(LLVMGenCtx *ctx, ASTNode *stmt)
                 && llvm_type_name_uses_pointer_self(ctx, param_type_name)) {
                 param_types[pidx] = LLVMPointerType(param_types[pidx], 0);
             }
+            if (p != NULL && p->mode == PARAM_MODE_MUT_REF)
+                param_types[pidx] = LLVMPointerType(param_types[pidx], 0);
             pidx++;
         }
 
         LLVMTypeRef ft = LLVMFunctionType(ret_type, param_types,
-            (unsigned)(user_pc + 1), 0);
+            (unsigned)pidx, 0);
         char full_name[256];
         if (!llvm_register_join_name(ctx, full_name, sizeof(full_name),
                 cls_name, "_", method_name, "class method")) {

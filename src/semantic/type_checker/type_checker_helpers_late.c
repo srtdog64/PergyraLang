@@ -8,6 +8,7 @@
  */
 
 #include "type_checker_internal.h"
+#include "type_checker_reference_argument.h"
 #include "type_checker_assignment.h"
 #include "../function_param_flow/function_param_publication_owner.h"
 #include "../callable_capability_inference.h"
@@ -271,23 +272,7 @@ type_check_function_symbol_call(ASTNode *expr, Symbol *sym,
         if (i > 0)
             (void)semantic_call_argument_move_record(&move_frame,
                 ast_call_argument(expr, i - 1), ctx);
-        /* A field or element place passed inout was a lost update on C
-         * (`Both(s.a, s.a)` printed 11), invalid IR on LLVM, and a codegen
-         * refusal on the self-host route. Only a variable is carried as an
-         * inout reference on every route. */
-        if (callable_decl != NULL
-            && i < ast_func_param_count(callable_decl)
-            && arg_expr != NULL
-            && arg_expr->type != AST_IDENTIFIER
-            && ast_func_param(callable_decl, i) != NULL
-            && ast_func_param(callable_decl, i)->mode == PARAM_MODE_MUT_REF) {
-            semantic_error_with_hints(ctx,
-                PGY_CODE_SEM_BORROW_ESCAPE,
-                PGY_CAUSE_BORROW_ESCAPE,
-                PGY_FIX_BIND_TO_NAMED_VARIABLE_BEFORE_MOVE,
-                arg_expr,
-                "An inout argument must be a variable; copy the field or element into a local, pass the local, and assign it back");
-        }
+        semantic_check_inout_argument_place(expr, callable_decl, i, i, ctx);
         Type *param_type = type_function_param_type(sym->type, i);
         OwnershipTypeClass declared_param_ownership =
             semantic_classify_ownership_type(param_type, ctx);
@@ -309,83 +294,7 @@ type_check_function_symbol_call(ASTNode *expr, Symbol *sym,
                 "Void expression cannot be passed as a call argument; split the side effect into a statement before the call");
             arg_type = TYPE_UNKNOWN;
         }
-        /* Resolve identities only after the original argument's type issuer;
-           spelling is diagnostic text, never overlap or source-mode authority. */
-        FuncParam *borrow_param = callable_decl == NULL ? NULL : ast_func_param(callable_decl, i);
-        /* A caller's read-only ref parameter passed inout is refused once,
-         * below, as a borrow escape; it is not also a replaced binding. */
-        bool readonly_ref_to_inout = false;
-        if (borrow_param != NULL && borrow_param->mode == PARAM_MODE_MUT_REF && arg_expr != NULL &&
-            arg_expr->type == AST_IDENTIFIER && ctx->current_function_decl != NULL &&
-            ctx->current_function_decl->type == AST_FUNC_DECL) {
-            uint32_t named = ast_identifier_binding_syntax_id(arg_expr);
-            for (size_t p = 0; named != 0 && p < ast_func_param_count(ctx->current_function_decl); p++) {
-                FuncParam *source = ast_func_param(ctx->current_function_decl, p);
-                if (source != NULL && ast_func_param_stable_id(source) == named && source->mode == PARAM_MODE_REF)
-                    readonly_ref_to_inout = true;
-            }
-        }
-        if (borrow_param != NULL && borrow_param->mode == PARAM_MODE_MUT_REF && !readonly_ref_to_inout)
-            (void)semantic_admit_value_mutation(arg_expr, ctx);
-        if (borrow_param != NULL && arg_expr != NULL && arg_expr->type == AST_IDENTIFIER &&
-            (borrow_param->mode == PARAM_MODE_REF || borrow_param->mode == PARAM_MODE_MUT_REF)) {
-            uint32_t binding = ast_identifier_binding_syntax_id(arg_expr);
-            if (binding == 0 || ast_node_stable_id(arg_expr) == 0) {
-                semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
-                    PGY_FIX_BIND_TO_NAMED_VARIABLE_BEFORE_MOVE, arg_expr,
-                    "A borrowed or inout argument requires an admitted stable binding identity");
-            } else {
-                ASTNode *caller = ctx->current_function_decl;
-                if (borrow_param->mode == PARAM_MODE_MUT_REF && caller != NULL && caller->type == AST_FUNC_DECL)
-                    for (size_t p = 0; p < ast_func_param_count(caller); p++) {
-                        FuncParam *source = ast_func_param(caller, p);
-                        if (source != NULL && ast_func_param_stable_id(source) == binding && source->mode == PARAM_MODE_REF)
-                            semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
-                                PGY_FIX_BIND_TO_NAMED_VARIABLE_BEFORE_MOVE, arg_expr,
-                                "Read-only ref parameter '%s' cannot be passed to an inout parameter",
-                                ast_identifier_name(arg_expr));
-                    }
-                for (size_t p = 0; p < i; p++) {
-                    ASTNode *prior = ast_call_argument(expr, p);
-                    FuncParam *prior_param = ast_func_param(callable_decl, p);
-                    if (prior == NULL || prior->type != AST_IDENTIFIER || prior_param == NULL ||
-                        (prior_param->mode != PARAM_MODE_REF && prior_param->mode != PARAM_MODE_MUT_REF) ||
-                        (borrow_param->mode != PARAM_MODE_MUT_REF && prior_param->mode != PARAM_MODE_MUT_REF) ||
-                        ast_identifier_binding_syntax_id(prior) != binding) continue;
-                    semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
-                        PGY_FIX_BIND_TO_NAMED_VARIABLE_BEFORE_MOVE, arg_expr,
-                        borrow_param->mode == PARAM_MODE_MUT_REF && prior_param->mode == PARAM_MODE_MUT_REF
-                            ? "'%s' is passed to multiple inout parameters in the same call; each inout argument must be a distinct variable to avoid a lost update"
-                            : "'%s' is passed to overlapping inout/ref parameters in the same call; mutable and borrowed arguments must use distinct variables",
-                        ast_identifier_name(arg_expr));
-                    break;
-                }
-            }
-        }
-        /* A by-value aggregate shares its storage with the variable it names,
-         * as a ref does: beside an inout argument naming the same variable,
-         * the callee's change reaches it. The by-value argument is copied
-         * where the call takes it when Clone copies it whole
-         * (2026-10-23_by_value_argument_beside_its_inout_is_copied). */
-        if (borrow_param != NULL && arg_expr != NULL && arg_expr->type == AST_IDENTIFIER &&
-            (borrow_param->mode == PARAM_MODE_DEFAULT || borrow_param->mode == PARAM_MODE_MUT_REF) &&
-            ast_identifier_binding_syntax_id(arg_expr) != 0 && semantic_default_aggregate_value(ctx, arg_type))
-            for (size_t p = 0; p < i; p++) {
-                ASTNode *prior = ast_call_argument(expr, p);
-                FuncParam *prior_param = ast_func_param(callable_decl, p);
-                if (prior == NULL || prior->type != AST_IDENTIFIER || prior_param == NULL ||
-                    ast_identifier_binding_syntax_id(prior) != ast_identifier_binding_syntax_id(arg_expr) ||
-                    (prior_param->mode != PARAM_MODE_DEFAULT && prior_param->mode != PARAM_MODE_MUT_REF) ||
-                    (prior_param->mode == PARAM_MODE_MUT_REF) == (borrow_param->mode == PARAM_MODE_MUT_REF)) continue;
-                ASTNode *by_value = borrow_param->mode == PARAM_MODE_DEFAULT ? arg_expr : prior;
-                if (!semantic_loan_copy_landing_select_typed(ctx, by_value, arg_type))
-                    semantic_error(ctx, by_value, "By-value argument copy landing selection failed");
-                semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
-                    PGY_FIX_BIND_TO_NAMED_VARIABLE_BEFORE_MOVE, by_value,
-                    "'%s' is passed to an inout parameter and to a by-value parameter in the same call; the by-value argument shares the storage the callee changes",
-                    ast_identifier_name(arg_expr));
-                break;
-            }
+        semantic_check_reference_argument(expr, callable_decl, i, i, arg_type, ctx);
         if (effective_generic_types != NULL
             && callable_decl != NULL
             && i < ast_func_param_count(callable_decl)) {

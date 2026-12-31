@@ -171,7 +171,7 @@
         const char *source =
             "class Counter {\n"
             "    var count: Int;\n"
-            "    func Tick(self, delta: Int) -> Int {\n"
+            "    func Tick(inout self, delta: Int) -> Int {\n"
             "        count = count + delta;\n"
             "        return count;\n"
             "    }\n"
@@ -190,6 +190,30 @@
         lexer_destroy(lexer);
     }
 
+
+    TEST("class method without inout self refuses a bare field write");
+    {
+        const char *source =
+            "class Counter {\n"
+            "    var count: Int;\n"
+            "    func Tick(self, delta: Int) -> Int {\n"
+            "        count = count + delta;\n"
+            "        return count;\n"
+            "    }\n"
+            "}\n";
+        Lexer *lexer = lexer_create(source);
+        Parser *parser = parser_create(lexer);
+        ASTNode *program = parser_parse_program(parser);
+        SemanticResult *result = semantic_analyze(program);
+
+        EXPECT(!parser_has_error(parser));
+        EXPECT(result != NULL && result->error_count == 1);
+
+        semantic_result_destroy(result);
+        ast_destroy(program);
+        parser_destroy(parser);
+        lexer_destroy(lexer);
+    }
 
     TEST("nested vessel-backed projection resolves through subject fields");
     {

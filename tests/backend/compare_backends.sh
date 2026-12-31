@@ -1025,6 +1025,8 @@ main() {
         "tests/cases/backend_compare/intent_rich_history_identity"
         "tests/cases/backend_compare/intent_authority_snapshot"
         "tests/cases/backend_compare/handoff_projection_frontier"
+        "tests/cases/backend_compare/zone_projection_refresh"
+        "tests/cases/backend_compare/zone_projection_self_write"
         "tests/cases/backend_compare/handoff_world_state_frontier"
         "tests/cases/backend_compare/handoff_layer_state_frontier"
         "tests/cases/backend_compare/zone_param_mutation"

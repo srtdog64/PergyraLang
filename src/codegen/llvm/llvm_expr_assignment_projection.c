@@ -23,8 +23,7 @@ llvm_host_projection_source_from_assignment(LLVMGenCtx *ctx,
 {
     const char *host_name;
     LLVMHostedDomainSlotView slot_view;
-    ASTNode *cursor = target;
-    const char *source_field = NULL;
+    const char *slot, *field;
 
     if (source_slot_out != NULL)
         *source_slot_out = NULL;
@@ -51,41 +50,17 @@ llvm_host_projection_source_from_assignment(LLVMGenCtx *ctx,
         return false;
     }
 
-    if (target->type == AST_IDENTIFIER && ast_identifier_name(target) != NULL) {
-        const char *target_name = ast_identifier_name(target);
-        for (size_t i = 0; i < slot_view.count; i++) {
-            const char *slot_name =
-                llvm_hosted_domain_slot_view_name(&slot_view, i);
-            if (slot_name != NULL
-                && strcmp(slot_name, target_name) == 0) {
-                if (source_slot_out != NULL)
-                    *source_slot_out = target_name;
-                return true;
-            }
+    if (!ast_place_slot_and_field(target, &slot, &field))
+        return false;
+    for (size_t i = 0; i < slot_view.count; i++) {
+        const char *slot_name = llvm_hosted_domain_slot_view_name(&slot_view, i);
+        if (slot_name != NULL && strcmp(slot_name, slot) == 0) {
+            if (source_slot_out != NULL)
+                *source_slot_out = slot;
+            if (source_field_out != NULL)
+                *source_field_out = field;
+            return true;
         }
-    }
-
-    while (cursor != NULL && cursor->type == AST_MEMBER_ACCESS) {
-        ASTNode *obj = ast_member_object(cursor);
-        if (source_field == NULL)
-            source_field = ast_member_name(cursor);
-        if (obj != NULL && obj->type == AST_IDENTIFIER
-            && ast_identifier_name(obj) != NULL) {
-            const char *obj_name = ast_identifier_name(obj);
-            for (size_t i = 0; i < slot_view.count; i++) {
-                const char *slot_name =
-                    llvm_hosted_domain_slot_view_name(&slot_view, i);
-                if (slot_name != NULL
-                    && strcmp(slot_name, obj_name) == 0) {
-                    if (source_slot_out != NULL)
-                        *source_slot_out = obj_name;
-                    if (source_field_out != NULL)
-                        *source_field_out = source_field;
-                    return true;
-                }
-            }
-        }
-        cursor = obj;
     }
 
     return false;
@@ -111,8 +86,8 @@ llvm_emit_projection_invalidations_for_zone_refresh_view(
         const char *refresh_source =
             llvm_hosted_zone_refresh_view_source_slot_name(refresh_view, i);
         bool mentions_source_field =
-            llvm_hosted_zone_refresh_view_mentions_source_field(
-                refresh_view, i, source_field);
+            mir_decl_header_zone_refresh_reads(llvm_active_mir_identity(ctx),
+                refresh_view->decl_header, i, source_field);
         char field_name[256];
         int field_idx;
 

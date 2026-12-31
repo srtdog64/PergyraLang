@@ -99,7 +99,7 @@ llvm_emit_queue_extended_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, queue_arg,
                 callee_name, "queue", &queue_var, out))
             return true;
-        inner_name = llvm_lookup_queue_inner(ctx, ast_identifier_name(queue_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, queue_arg, "Queue");
         elem_ty = llvm_collection_required_value_type(ctx, node, "Queue",
             ast_identifier_name(queue_arg), inner_name, out);
         if (elem_ty == NULL)
@@ -154,7 +154,7 @@ llvm_emit_queue_extended_call(ASTNode *node, LLVMGenCtx *ctx,
         if (!llvm_collection_required_receiver_var(ctx, node, queue_arg,
                 callee_name, "queue", &queue_var, out))
             return true;
-        inner_name = llvm_lookup_queue_inner(ctx, ast_identifier_name(queue_arg));
+        inner_name = llvm_collection_receiver_inner(ctx, queue_arg, "Queue");
         elem_ty = llvm_collection_required_value_type(ctx, node, "Queue",
             ast_identifier_name(queue_arg), inner_name, out);
         if (elem_ty == NULL)

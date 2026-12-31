@@ -1,5 +1,7 @@
 #include "mir_decl_headers.h"
 
+#include <string.h>
+
 size_t
 mir_decl_header_zone_authority_count(const MIRDeclHeader *header)
 {
@@ -263,4 +265,36 @@ mir_ability_ref_actual_arg_type_name(const MIRAbilityRef *ref, size_t index)
         || index >= ref->actual_arg_count)
         return NULL;
     return ref->actual_arg_type_names[index];
+}
+
+bool
+mir_decl_header_zone_refresh_reads(const MIRProgram *mir, const MIRDeclHeader *zone,
+    size_t index, const char *source_field)
+{
+    const MIRDeclZoneRefresh *refresh = mir_decl_header_zone_refresh(zone, index);
+    if (refresh == NULL)
+        return false;
+    const char *view_slot = mir_decl_zone_refresh_object_slot_name(refresh);
+    const MIRDeclHeader *view = NULL;
+    for (size_t i = 0; view_slot != NULL && i < mir_decl_header_field_count(zone); i++) {
+        const MIRDeclField *slot = mir_decl_header_field(zone, i);
+        if (mir_decl_field_name(slot) != NULL
+            && strcmp(mir_decl_field_name(slot), view_slot) == 0)
+            view = mir_find_decl_header(mir, mir_decl_field_type_name(slot));
+    }
+    if (source_field == NULL || view == NULL)
+        return true;
+    for (size_t i = 0; i < mir_decl_header_field_count(view); i++) {
+        const char *read = mir_decl_field_name(mir_decl_header_field(view, i));
+        for (size_t m = 0; read != NULL && m < mir_decl_zone_refresh_field_map_count(refresh); m++) {
+            const char *mapped = mir_decl_zone_refresh_mapped_target_field(refresh, m);
+            if (mapped != NULL && strcmp(mapped, read) == 0) {
+                read = mir_decl_zone_refresh_mapped_source_field(refresh, m);
+                break;
+            }
+        }
+        if (read != NULL && strcmp(read, source_field) == 0)
+            return true;
+    }
+    return false;
 }

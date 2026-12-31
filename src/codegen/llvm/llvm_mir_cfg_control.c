@@ -47,7 +47,7 @@ llvm_mir_emit_channel_ready_condition(ASTNode *channel, LLVMGenCtx *ctx)
     LLVMFuncEntry *ready_fn;
     LLVMValueRef args[2];
 
-    if (channel == NULL || ctx == NULL || channel->type != AST_IDENTIFIER)
+    if (ctx == NULL || !llvm_channel_is_place(channel))
         return NULL;
 
     if (!llvm_resolve_channel_target(ctx, channel, channel,
@@ -128,7 +128,7 @@ llvm_mir_declare_recv_target(const char *target_name,
         return true;
 
     channel = llvm_mir_recv_expr_channel(recv_expr);
-    if (channel == NULL || channel->type != AST_IDENTIFIER)
+    if (!llvm_channel_is_place(channel))
         return true;
 
     if (!llvm_resolve_channel_target(ctx, recv_expr, channel,
@@ -171,12 +171,12 @@ llvm_mir_emit_channel_receive_def(const MIRInstruction *inst,
         return false;
 
     channel = llvm_mir_recv_expr_channel(inst->expr0);
-    if (channel == NULL || channel->type != AST_IDENTIFIER) {
+    if (!llvm_channel_is_place(channel)) {
         llvm_set_error_at_with_hints(ctx, inst->expr0,
             PGY_CODE_LLVM_TYPE_UNSUPPORTED,
             PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
             PGY_FIX_INSPECT_MIR_INVENTORY,
-            "LLVM channel receive DEF requires an identifier channel");
+            "LLVM channel receive DEF requires a named channel");
         return false;
     }
     if (!llvm_resolve_channel_target(ctx, inst->expr0, channel,

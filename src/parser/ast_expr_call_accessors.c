@@ -445,3 +445,62 @@ ast_init_call_borrowed_view(ASTNode* node, ASTNode* callee,
     node->data.call.arg_count = arg_count;
     node->data.call.generic_args = generic_args;
 }
+
+static void
+call_callee_become_function(ASTNode *callee, char *owned_name)
+{
+    ast_destroy(callee->data.member.object);
+    free(callee->data.member.name);
+    memset(&callee->data, 0, sizeof(callee->data));
+    callee->type = AST_IDENTIFIER;
+    callee->data.identifier.name = owned_name;
+}
+
+bool
+ast_call_pass_receiver(ASTNode *call, const char *function_name)
+{
+    if (call == NULL || call->type != AST_CALL || function_name == NULL
+        || call->data.call.callee == NULL
+        || call->data.call.callee->type != AST_MEMBER_ACCESS
+        || call->data.call.callee->data.member.object == NULL)
+        return false;
+    size_t count = call->data.call.arg_count;
+    char *name = pergyra_strdup(function_name);
+    ASTNode **arguments = calloc(count + 1, sizeof(*arguments));
+    char **names = calloc(count + 1, sizeof(*names));
+    if (name == NULL || arguments == NULL || names == NULL) {
+        free(name);
+        free(arguments);
+        free(names);
+        return false;
+    }
+    ASTNode *callee = call->data.call.callee;
+    arguments[0] = callee->data.member.object;
+    for (size_t i = 0; i < count; i++) {
+        arguments[i + 1] = call->data.call.arguments[i];
+        if (call->data.call.arg_names != NULL)
+            names[i + 1] = call->data.call.arg_names[i];
+    }
+    free(call->data.call.arguments);
+    free(call->data.call.arg_names);
+    call->data.call.arguments = arguments;
+    call->data.call.arg_names = names;
+    call->data.call.arg_count = count + 1;
+    callee->data.member.object = NULL;
+    call_callee_become_function(callee, name);
+    return true;
+}
+
+bool
+ast_call_name_function(ASTNode *call, const char *function_name)
+{
+    if (call == NULL || call->type != AST_CALL || function_name == NULL
+        || call->data.call.callee == NULL
+        || call->data.call.callee->type != AST_MEMBER_ACCESS)
+        return false;
+    char *name = pergyra_strdup(function_name);
+    if (name == NULL)
+        return false;
+    call_callee_become_function(call->data.call.callee, name);
+    return true;
+}

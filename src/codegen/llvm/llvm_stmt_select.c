@@ -65,8 +65,7 @@ llvm_select_case_info(ASTNode *case_node, LLVMGenCtx *ctx,
     out->valid = llvm_select_case_parts(case_node, &out->channel,
                                         &out->bind_name, &out->body);
 
-    if (!out->valid || out->channel == NULL
-        || out->channel->type != AST_IDENTIFIER) {
+    if (!out->valid || !llvm_channel_is_place(out->channel)) {
         return true;
     }
 
@@ -74,7 +73,9 @@ llvm_select_case_info(ASTNode *case_node, LLVMGenCtx *ctx,
         LLVMChannelTarget target;
         if (!llvm_resolve_channel_target(ctx, case_node, out->channel,
                 "select channel", &target)) {
-            out->channel_name = ast_identifier_name(out->channel);
+            out->channel_name = out->channel->type == AST_IDENTIFIER
+                ? ast_identifier_name(out->channel)
+                : ast_member_name(out->channel);
             if (!ctx->has_error) {
                 llvm_set_error_at_with_hints(ctx, out->channel,
                     PGY_CODE_LLVM_TYPE_UNSUPPORTED,
@@ -299,8 +300,7 @@ llvm_emit_select_stmt(ASTNode *node, LLVMGenCtx *ctx)
                 if (next_check_bb != NULL)
                     LLVMPositionBuilderAtEnd(ctx->builder, next_check_bb);
 
-                if (info.valid && info.channel != NULL
-                    && info.channel->type == AST_IDENTIFIER
+                if (info.valid && llvm_channel_is_place(info.channel)
                     && info.channel_ptr != NULL) {
                     bool emitted = info.bind_name != NULL
                         ? llvm_select_emit_bound_receive_case(

@@ -90,6 +90,11 @@ size_t mir_decl_header_zone_refresh_count(const MIRDeclHeader *header);
 const MIRDeclZoneRefresh *mir_decl_header_zone_refresh(
     const MIRDeclHeader *header,
     size_t index);
+/* The view of the zone's refresh `index` copies `source_field` of its source:
+ * the view field of that name does, or the one a field map gives it. NULL asks
+ * about the whole source, and an unknown view reads everything. */
+bool mir_decl_header_zone_refresh_reads(const MIRProgram *mir,
+    const MIRDeclHeader *zone, size_t index, const char *source_field);
 size_t mir_decl_header_zone_state_count(const MIRDeclHeader *header);
 const MIRDeclZoneState *mir_decl_header_zone_state(
     const MIRDeclHeader *header,
@@ -132,16 +137,6 @@ uint32_t mir_decl_method_declared_effects(const MIRDeclMethod *method);
 void mir_decl_method_metadata_clear(MIRDeclMethod *method);
 bool mir_decl_method_routine_index(const MIRDeclMethod *method,
                                    size_t *index_out);
-size_t mir_decl_method_projection_write_count(const MIRDeclMethod *method);
-const char *mir_decl_method_projection_write_root_name(
-    const MIRDeclMethod *method, size_t index);
-const char *mir_decl_method_projection_write_member_name(
-    const MIRDeclMethod *method, size_t index);
-size_t mir_decl_method_projection_call_count(const MIRDeclMethod *method);
-const char *mir_decl_method_projection_call_receiver_name(
-    const MIRDeclMethod *method, size_t index);
-const char *mir_decl_method_projection_call_method_name(
-    const MIRDeclMethod *method, size_t index);
 const char *mir_decl_field_owner_name(const MIRDeclField *field);
 const char *mir_decl_field_name(const MIRDeclField *field);
 uint32_t mir_decl_field_source_syntax_id(const MIRDeclField *field);

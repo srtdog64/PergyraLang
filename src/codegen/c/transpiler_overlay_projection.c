@@ -17,7 +17,6 @@
 #include "transpiler_format.h"
 #include "transpiler_inventory_view.h"
 #include "transpiler_projection.h"
-#include "transpiler_projection_field_path.h"
 
 typedef struct CurrentOverlayRefreshView
 {
@@ -55,99 +54,6 @@ current_overlay_refresh_view(TranspilerCtx *ctx)
     return view;
 }
 
-static bool
-overlay_projection_field_view(TranspilerCtx *ctx,
-                              ASTNode *target_decl,
-                              TranspilerHostedFieldView *view)
-{
-    const char *target_name;
-
-    if (view == NULL)
-        return false;
-    memset(view, 0, sizeof(*view));
-
-    if (ctx == NULL || target_decl == NULL || target_decl->type != AST_CLASS_DECL)
-        return false;
-
-    target_name = transpiler_decl_name_local(target_decl);
-    *view = transpiler_hosted_class_field_view_from_decl(
-        ctx, target_name, target_decl);
-    if (transpiler_hosted_field_view_missing_mir_metadata(view)) {
-        transpiler_set_mir_inventory_missing(ctx,
-            "MIR-only C path missing overlay projection field metadata for '%s'",
-            target_name != NULL ? target_name : "(anonymous-class)");
-        return false;
-    }
-    return true;
-}
-
-static size_t
-overlay_projection_field_count(TranspilerCtx *ctx, ASTNode *target_decl)
-{
-    TranspilerHostedFieldView view;
-
-    return overlay_projection_field_view(ctx, target_decl, &view)
-        ? view.count : 0;
-}
-
-static const char *
-overlay_projection_field_name(TranspilerCtx *ctx, ASTNode *target_decl,
-                              size_t index)
-{
-    TranspilerHostedFieldView view;
-
-    if (!overlay_projection_field_view(ctx, target_decl, &view))
-        return NULL;
-
-    return transpiler_hosted_field_view_name(&view, index);
-}
-
-static bool
-projection_target_mentions_source_field(TranspilerCtx *ctx,
-                                        const TranspilerHostedZoneRefreshView *view,
-                                        size_t refresh_index,
-                                        const char *target_slot_name,
-                                        const char *source_field_name)
-{
-    ASTNode *target_decl;
-    const char *target_type_name;
-
-    if (ctx == NULL || target_slot_name == NULL)
-        return false;
-    if (source_field_name == NULL)
-        return true;
-
-    target_type_name = transpiler_current_overlay_domain_slot_type_name(
-        ctx, target_slot_name);
-    if (target_type_name == NULL) {
-        return true;
-    }
-
-    target_decl = transpiler_find_projection_nominal_decl_local(
-        ctx, target_type_name);
-    if (target_decl == NULL || target_decl->type != AST_CLASS_DECL)
-        return true;
-
-    size_t field_count = overlay_projection_field_count(ctx, target_decl);
-    for (size_t i = 0; i < field_count; i++) {
-        const char *target_field_name =
-            overlay_projection_field_name(ctx, target_decl, i);
-        const char *mapped_source_name = target_field_name;
-        const char *mapped_from_view =
-            transpiler_hosted_zone_refresh_view_mapped_source_field(
-                view, refresh_index, target_field_name);
-        if (mapped_from_view != NULL) {
-            mapped_source_name = mapped_from_view;
-        }
-        if (mapped_source_name != NULL
-            && strcmp(mapped_source_name, source_field_name) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 char *
 emit_current_overlay_projection_invalidation(TranspilerCtx *ctx,
                                             const char *source_slot_name,
@@ -183,9 +89,8 @@ emit_current_overlay_projection_invalidation(TranspilerCtx *ctx,
             || strcmp(refresh_source_name, source_slot_name) != 0) {
             continue;
         }
-        if (!projection_target_mentions_source_field(ctx,
-                &refresh_view.zone_refresh_view, i, target_name,
-                source_field_name))
+        if (!mir_decl_header_zone_refresh_reads(transpiler_active_mir_identity(ctx),
+                refresh_view.zone_refresh_view.decl_header, i, source_field_name))
             continue;
         codebuf_write(buf,
             "%s->__projection_dirty_%s = true; "
@@ -271,8 +176,7 @@ emit_assignment_projection_invalidation(TranspilerCtx *ctx, ASTNode *target)
     if (ctx == NULL || target == NULL)
         return NULL;
 
-    root_slot_name = assignment_target_root_slot_name(target);
-    root_subfield_name = assignment_target_root_subfield_name(target);
+    (void)ast_place_slot_and_field(target, &root_slot_name, &root_subfield_name);
     invalidation = emit_current_overlay_projection_invalidation(
         ctx, root_slot_name, root_subfield_name);
     if (invalidation != NULL)

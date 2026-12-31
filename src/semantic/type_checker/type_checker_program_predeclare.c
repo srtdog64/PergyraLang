@@ -19,29 +19,6 @@ program_predeclare_type_alias(ASTNode *stmt, SemanticContext *ctx)
 }
 
 bool
-program_predeclare_class(ASTNode *stmt, SemanticContext *ctx)
-{
-    const char *cname = ast_class_name(stmt);
-    if (cname != NULL && scope_lookup_current(ctx->scope, cname) == NULL) {
-        Type *t = type_create_nominal(cname, TYPE_KIND_CLASS,
-            nominal_flavor_from_decl(stmt));
-        if (t == NULL)
-            return program_report_resolution_oom(ctx, stmt,
-                "class placeholder type");
-        Symbol *s = symbol_create_function(cname,
-            t, stmt->line, stmt->column);
-        if (s == NULL)
-            return program_report_resolution_oom(ctx, stmt,
-                "class placeholder symbol");
-        symbol_mark_declaration(s, ast_node_stable_id(stmt), true);
-        if (s != NULL)
-            s->kind = SYMBOL_CLASS;
-        scope_declare(ctx->scope, s);
-    }
-    return true;
-}
-
-bool
 program_predeclare_ability(ASTNode *stmt, SemanticContext *ctx)
 {
     const char *aname = ast_ability_name(stmt);
@@ -59,13 +36,9 @@ program_predeclare_ability(ASTNode *stmt, SemanticContext *ctx)
     return true;
 }
 
-bool
-program_predeclare_function(ASTNode *stmt, SemanticContext *ctx)
+static bool
+program_predeclare_callable(ASTNode *stmt, const char *fname, SemanticContext *ctx)
 {
-    const char *fname = ast_declaration_name(stmt);
-    if (fname == NULL)
-        return true;
-    type_check_func_validate_builtin_name(stmt, ctx, fname);
     if (scope_lookup_current(ctx->scope, fname) == NULL) {
         /* Forward-declare with correct param count so that
          * call-site arity checks pass before Pass 2. */
@@ -120,6 +93,56 @@ program_predeclare_function(ASTNode *stmt, SemanticContext *ctx)
                 "function placeholder symbol");
         symbol_mark_declaration(s, ast_node_stable_id(stmt), true);
         scope_declare(ctx->scope, s);
+    }
+    return true;
+}
+
+bool
+program_predeclare_function(ASTNode *stmt, SemanticContext *ctx)
+{
+    const char *fname = ast_declaration_name(stmt);
+    if (fname == NULL)
+        return true;
+    type_check_func_validate_builtin_name(stmt, ctx, fname);
+    return program_predeclare_callable(stmt, fname, ctx);
+}
+
+bool
+program_predeclare_class(ASTNode *stmt, SemanticContext *ctx)
+{
+    const char *cname = ast_class_name(stmt);
+    if (cname != NULL && scope_lookup_current(ctx->scope, cname) == NULL) {
+        Type *t = type_create_nominal(cname, TYPE_KIND_CLASS,
+            nominal_flavor_from_decl(stmt));
+        if (t == NULL)
+            return program_report_resolution_oom(ctx, stmt,
+                "class placeholder type");
+        Symbol *s = symbol_create_function(cname,
+            t, stmt->line, stmt->column);
+        if (s == NULL)
+            return program_report_resolution_oom(ctx, stmt,
+                "class placeholder symbol");
+        symbol_mark_declaration(s, ast_node_stable_id(stmt), true);
+        if (s != NULL)
+            s->kind = SYMBOL_CLASS;
+        scope_declare(ctx->scope, s);
+    }
+    /* A call `value.Method(..)` of a method with `inout self` is a call of
+     * Class_Method, and a body checked before the class may hold one. */
+    size_t method_count = 0;
+    ASTNode **methods = ast_class_methods(stmt, &method_count);
+    for (size_t i = 0; cname != NULL && i < method_count; i++) {
+        const char *method_name = ast_declaration_name(methods[i]);
+        if (method_name == NULL || !ast_func_param_is_written_receiver(
+                ast_func_param(methods[i], 0)))
+            continue;
+        char *mangled = tc_strdup_fmt("%s_%s", cname, method_name);
+        if (mangled == NULL)
+            return program_report_resolution_oom(ctx, stmt, "method name");
+        bool declared = program_predeclare_callable(methods[i], mangled, ctx);
+        free(mangled);
+        if (!declared)
+            return false;
     }
     return true;
 }

@@ -14,10 +14,18 @@
  * argument count; NULL for any other type. */
 static const char *publication_empty_collection_constructor(const Type *type, size_t *arity)
 {
-    const Type *kind = type_constructed_constructor(type);
-    *arity = kind == TYPE_HASHMAP ? 2 : 1;
-    return kind == TYPE_HASHMAP ? "MapNew" : kind == TYPE_LIST ? "ListNew" :
-        kind == TYPE_SET ? "SetNew" : kind == TYPE_QUEUE ? "QueueNew" : NULL;
+    *arity = type_constructed_constructor(type) == TYPE_HASHMAP ? 2 : 1;
+    return semantic_empty_collection_constructor_name(type);
+}
+/* The same constructor where it is not a binding's initializer: an argument,
+ * a field, a result or an assigned value took its type from its place. */
+bool publication_empty_collection_value(const PublishedNode *row)
+{
+    size_t arity = 0;
+    const char *constructor = publication_empty_collection_constructor(row->value_type, &arity);
+    return constructor != NULL && row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN &&
+        row->argument_count == 0 && row->target_name != NULL &&
+        strcmp(row->target_name, constructor) == 0;
 }
 static bool publication_empty_collection_shape(const PublishedNode *row)
 {

@@ -89,6 +89,37 @@ missing:
     return false;
 }
 
+/* The element type of a List, Queue, Set or Channel receiver: a local's
+ * registered type, or the declared type of the field the receiver names. */
+const char *
+llvm_collection_receiver_inner(LLVMGenCtx *ctx, const ASTNode *receiver,
+                               const char *family)
+{
+    if (receiver != NULL && receiver->type == AST_IDENTIFIER) {
+        const char *name = ast_identifier_name(receiver);
+        return strcmp(family, "List") == 0 ? llvm_lookup_list_inner(ctx, name)
+            : strcmp(family, "Queue") == 0 ? llvm_lookup_queue_inner(ctx, name)
+            : strcmp(family, "Channel") == 0
+            ? llvm_lookup_channel_inner(ctx, name)
+            : llvm_lookup_set_inner(ctx, name);
+    }
+    if (receiver == NULL || receiver->type != AST_MEMBER_ACCESS)
+        return NULL;
+    const char *type = llvm_mir_decl_field_type_name(
+        llvm_find_decl_field_in_context(ctx,
+            llvm_expr_custom_type_name(ast_member_object(receiver), ctx),
+            ast_member_name(receiver)));
+    size_t length = strlen(family);
+    if (type == NULL || strncmp(type, family, length) != 0
+        || type[length] != '<')
+        return NULL;
+    size_t capacity = strlen(type) + 1;
+    char *inner = pgy_arena_alloc(&ctx->persistent, capacity);
+    return inner != NULL
+            && llvm_constructed_arg_name_copy(type, 0, inner, capacity)
+        ? inner : NULL;
+}
+
 LLVMTypeRef
 llvm_collection_required_value_type(LLVMGenCtx *ctx, ASTNode *node,
                                     const char *collection_kind,

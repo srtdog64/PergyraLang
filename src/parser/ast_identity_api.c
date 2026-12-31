@@ -231,6 +231,19 @@ ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
     return ok;
 }
 
+void
+ast_visit_nodes(ASTNode *root, void (*visit)(ASTNode *node, void *context),
+                void *context)
+{
+    /* The identity walk is the one that covers every child. */
+    AstIdentityState state = {
+        .next_id = 1, .preserve_existing = true, .inspect_only = true,
+        .visit = visit, .visit_context = context,
+    };
+    ast_assign_node(root, &state);
+    free(state.params);
+}
+
 uint32_t
 ast_node_stable_id(const ASTNode *node)
 {

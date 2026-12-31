@@ -1,10 +1,10 @@
 class Acct {
     var bal: Int;
-    func Debit(self) -> Void { self.bal = self.bal - 10; }
+    func Debit(inout self) -> Void { self.bal = self.bal - 10; }
 }
-func Pay(acct: Acct) -> Void { acct.Debit(); }
+func Pay(acct: Acct) -> Void { var mine: Acct = acct; mine.Debit(); }
 func Main() -> Void {
-    let a = Acct(100);
+    var a = Acct(100);
     Pay(a);
     a.Debit();
     Log(ToString(a.bal));

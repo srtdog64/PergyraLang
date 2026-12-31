@@ -954,7 +954,7 @@ subject ActiveCounter {
 class PassiveCounter {
     var count: Int;
 
-    func Tick(self, delta: Int) -> Int {
+    func Tick(inout self, delta: Int) -> Int {
         count = count + delta;
         return count;
     }
@@ -962,14 +962,14 @@ class PassiveCounter {
 
 func Main() -> Void {
     let active: ActiveCounter = ActiveCounter(1);
-    let passive: PassiveCounter = PassiveCounter(1);
+    var passive: PassiveCounter = PassiveCounter(1);
     Log(active.Tick(2));
     Log(active.count);
     Log(passive.Tick(2));
     Log(passive.count);
 }
 EOF
-run_case "subject_class_dispatch" "$TMPDIR/subject_class_dispatch.pgy" "3" "1"
+run_case "subject_class_dispatch" "$TMPDIR/subject_class_dispatch.pgy" "3" "3"
 
 cat > "$TMPDIR/slot_subject_cell.pgy" <<'EOF'
 subject Vec2 {

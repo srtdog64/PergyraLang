@@ -202,9 +202,8 @@ bool          llvm_resolve_channel_target(LLVMGenCtx *ctx, ASTNode *node,
                                           const char *operation_name,
                                           LLVMChannelTarget *out);
 const char   *llvm_resolve_channel_target_inner(LLVMGenCtx *ctx,
-                                                 ASTNode *node,
-                                                 ASTNode *channel,
-                                                 const char *operation_name);
+                                                const ASTNode *channel);
+bool          llvm_channel_is_place(const ASTNode *channel);
 void          llvm_register_rc_var(LLVMGenCtx *ctx, const char *var_name,
                                    const char *inner_type);
 void          llvm_register_rc_var_binding(LLVMGenCtx *ctx,

@@ -591,6 +591,9 @@ Type* type_check_expression_at_typed_site(ASTNode* expr, Type* site_type,
                                           SemanticContext* ctx);
 bool semantic_type_mentions_generic_param(const Type* type);
 bool semantic_expr_is_empty_collection_literal(const ASTNode* expr);
+bool semantic_expr_is_empty_collection_value(const ASTNode* expr);
+const char* semantic_empty_collection_constructor_name(const Type* type);
+Type* semantic_empty_collection_site_type(ASTNode* expr, SemanticContext* ctx);
 /* True only for the copy planner's transparent Clone wrapper around an empty
  * collection literal. A source-spelled Clone is not a contextual type site. */
 bool semantic_expr_is_compiler_clone_of_empty_collection(

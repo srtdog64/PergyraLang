@@ -124,7 +124,6 @@ emit_declared_callable:;
     if (!stdlib_runtime_call)
         selected = llvm_selected_source_callable(ctx, node, callee_name);
     ASTNode *callable_decl = selected.decl;
-    ASTNode *host_decl = llvm_current_host_decl(ctx);
     if (!stdlib_runtime_call
         && (selected.kind == LLVM_SELECTED_CALL_INVALID
             || selected.kind == LLVM_SELECTED_CALL_EVENT))
@@ -223,10 +222,13 @@ emit_declared_callable:;
             &bound_generic_routine);
     if (ctx->has_error) goto cleanup;
     if (predeclared_func != NULL) predeclared_value = predeclared_func->fn;
-    if (decl != NULL || bound_generic_routine != NULL)
-        args = llvm_build_boundary_call_args(ctx, decl, bound_generic_routine, call_args,
+    /* `Class_Method(value, ..)`: the method's own parameters type the call. */
+    const MIRRoutine *called_routine = bound_generic_routine != NULL
+        ? bound_generic_routine : selected.alias;
+    if (decl != NULL || called_routine != NULL)
+        args = llvm_build_boundary_call_args(ctx, decl, called_routine, call_args,
             argc, NULL, &emitted_argc);
-    if (args == NULL && (decl != NULL || bound_generic_routine != NULL) && ctx->has_error) {
+    if (args == NULL && (decl != NULL || called_routine != NULL) && ctx->has_error) {
         result = llvm_call_error_recovery(ctx, node,
             "LLVM boundary call argument lowering failed");
         goto cleanup;
@@ -580,7 +582,7 @@ emit_declared_callable:;
         goto cleanup;
     }
 
-    for (size_t i = 0; decl == NULL && bound_generic_routine == NULL && i < argc; i++) {
+    for (size_t i = 0; decl == NULL && called_routine == NULL && i < argc; i++) {
         ASTNode *arg_node = ast_call_argument(node, i);
         unsigned param_count = LLVMCountParams(func->fn);
         LLVMTypeRef param_ty = (i < param_count)
