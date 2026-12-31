@@ -6,6 +6,8 @@
 #include <stdint.h>
 
 bool pgy_parse_int_prefix(const char *text, int *out);
+/* Signed decimal, requiring the parsed value to reach the terminating NUL. */
+bool pgy_parse_int_exact(const char *text, int *out);
 bool pgy_parse_positive_int_prefix(const char *text, int *out);
 bool pgy_parse_positive_int_strict(const char *text, int *out);
 bool pgy_parse_size_prefix(const char *text, size_t *out);

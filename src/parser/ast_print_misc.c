@@ -1,4 +1,5 @@
 ﻿#include "ast_print_internal.h"
+#include "common/numeric_parse.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,9 +15,8 @@ ast_expand_float_exponent(char *buffer, size_t capacity)
     const char *marker = strpbrk(buffer, "eE");
     if (marker == NULL)
         return;
-    char *end = NULL;
-    long exponent = strtol(marker + 1, &end, 10);
-    if (end == marker + 1 || *end != '\0' || exponent < -400 || exponent > 400)
+    int exponent;
+    if (!pgy_parse_int_exact(marker + 1, &exponent) || exponent < -400 || exponent > 400)
         return;
 
     char digits[32];

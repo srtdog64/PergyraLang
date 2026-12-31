@@ -7,9 +7,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef enum {
+    PGY_INT_TAIL_PREFIX,
+    PGY_INT_TAIL_SPACE,
+    PGY_INT_TAIL_EXACT
+} PgyIntTailPolicy;
+
 static bool
 pgy_parse_int_internal(const char *text, int *out, bool positive_only,
-                       bool strict)
+                       PgyIntTailPolicy tail)
 {
     char *end = NULL;
     long parsed;
@@ -22,7 +28,9 @@ pgy_parse_int_internal(const char *text, int *out, bool positive_only,
         return false;
     if (positive_only && parsed <= 0)
         return false;
-    if (strict) {
+    if (tail == PGY_INT_TAIL_EXACT && *end != '\0')
+        return false;
+    if (tail == PGY_INT_TAIL_SPACE) {
         while (*end != '\0') {
             if (!isspace((unsigned char)*end))
                 return false;
@@ -36,19 +44,25 @@ pgy_parse_int_internal(const char *text, int *out, bool positive_only,
 bool
 pgy_parse_int_prefix(const char *text, int *out)
 {
-    return pgy_parse_int_internal(text, out, false, false);
+    return pgy_parse_int_internal(text, out, false, PGY_INT_TAIL_PREFIX);
 }
 
 bool
 pgy_parse_positive_int_prefix(const char *text, int *out)
 {
-    return pgy_parse_int_internal(text, out, true, false);
+    return pgy_parse_int_internal(text, out, true, PGY_INT_TAIL_PREFIX);
 }
 
 bool
 pgy_parse_positive_int_strict(const char *text, int *out)
 {
-    return pgy_parse_int_internal(text, out, true, true);
+    return pgy_parse_int_internal(text, out, true, PGY_INT_TAIL_SPACE);
+}
+
+bool
+pgy_parse_int_exact(const char *text, int *out)
+{
+    return pgy_parse_int_internal(text, out, false, PGY_INT_TAIL_EXACT);
 }
 
 static bool

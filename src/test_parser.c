@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "common/string_compat.h"
+#include "common/numeric_parse.h"
 #include "lexer/lexer.h"
 #include "parser/ast.h"
 #include "parser/parser.h"
@@ -40,6 +41,33 @@ typedef struct
     const char *code;
     int expect_success;
 } TestCase;
+
+static int
+run_numeric_exact_tail_test(void)
+{
+    const char *bad[] = {"", "+", "-06x", "400 ", "1.0", "99999999999999999999999"};
+    int value = 99;
+    if (!pgy_parse_int_exact("+09", &value) || value != 9
+        || !pgy_parse_int_exact("-06", &value) || value != -6
+        || !pgy_parse_int_exact("0", &value) || value != 0) {
+        printf("[FAIL] exact signed decimal parsing\n");
+        return 1;
+    }
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        value = 99;
+        if (pgy_parse_int_exact(bad[i], &value) || value != 99) {
+            printf("[FAIL] exact decimal accepted invalid tail\n");
+            return 1;
+        }
+    }
+    if (!pgy_parse_int_prefix("42x", &value) || value != 42
+        || !pgy_parse_positive_int_strict("42 ", &value) || value != 42) {
+        printf("[FAIL] existing numeric tail policies changed\n");
+        return 1;
+    }
+    printf("[PASS] exact signed decimal tail\n");
+    return 0;
+}
 
 static int
 ast_print_contains(ASTNode *ast, const char *needle)
@@ -223,6 +251,7 @@ main(void)
     printf("\n");
     failures += run_named_call_argument_ast_print_test();
     printf("\n");
+    failures += run_numeric_exact_tail_test();
     failures += run_integral_float_ast_print_test();
     printf("\n");
     failures += run_option_coalesce_ast_print_test();
