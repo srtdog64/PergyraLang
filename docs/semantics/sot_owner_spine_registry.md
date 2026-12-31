@@ -538,6 +538,7 @@ path | primary_term | owner_id | relation
 ```text
 src/self_hosted/debug/source_location_fact_owner.pgy | DebugSourceLocationFactsFromParserBuild | selfhost.debug_session | local_view
 src/self_hosted/mir/domain_runtime_assignment_fact_owner.pgy | SelfMirDomainRuntimeAssignmentsFromFacts | semantic.domain_runtime_assignment | bridge
+src/self_hosted/semantic/domain_participant_fact_owner.pgy | SemanticDomainParticipantsFromCheckedConstructors | semantic.domain_runtime_assignment | bridge
 src/self_hosted/mir_lower/domain_runtime_participant_role_fact_owner.pgy | MirDomainParticipantRoleFactsFromTable | semantic.domain_runtime_assignment | local_view
 src/self_hosted/mir_lower/domain_runtime_assignment_fact_owner.pgy | MirDomainRuntimeAssignmentFactsFromDocument | semantic.domain_runtime_assignment | projection
 src/self_hosted/parser/expression_fact_owner.pgy | ParserExpressionFact | selfhost.expression_graph | local_view
@@ -655,6 +656,7 @@ src/self_hosted/compiler/direct_mir/direct_mir_routine_signature_fact_owner.pgy 
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_canonical_cleanup_edge_fact_owner.pgy | DirectMirCanonicalCleanupEdges | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_current_backing_fact_owner.pgy | DirectMirCurrentBackingPlanFacts | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_derived_lifetime_fact_owner.pgy | DirectMirOwnedMemberModePlan | projection.direct_mir_scalar_cfg_graph_plan | projection
+src/self_hosted/compiler/owned_local_lifetime_fact_owner.pgy | DirectMirOwnedLocalLifetimeFact | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_graph_fact_owner.pgy | DirectMirScalarCfgGraphPlan | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_program_extension_fact_owner.pgy | DirectMirScalarCfgProgramExtensionFact | projection.direct_mir_scalar_cfg_graph_plan | projection
 src/self_hosted/compiler/direct_mir/scalar_cfg/direct_mir_scalar_cfg_routine_partition_fact_owner.pgy | DirectMirScalarCfgRoutinePartitionFact | projection.direct_mir_scalar_cfg_graph_plan | projection
