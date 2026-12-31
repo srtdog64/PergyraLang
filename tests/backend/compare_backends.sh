@@ -1031,6 +1031,7 @@ main() {
         "tests/cases/backend_compare/class_copy_is_a_value"
         "tests/cases/backend_compare/receiver_change_across_modules"
         "tests/cases/backend_compare/record_argument_read_twice"
+        "tests/cases/backend_compare/wrapper_arguments_in_order"
         "tests/cases/backend_compare/zone_projection_refresh"
         "tests/cases/backend_compare/zone_projection_self_write"
         "tests/cases/backend_compare/handoff_world_state_frontier"

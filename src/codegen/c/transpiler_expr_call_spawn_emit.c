@@ -7,6 +7,7 @@
 #include "../../semantic/builtin_kind.h"
 #include "../../semantic/diag_codes.h"
 
+#include "../codegen_match_variant_policy.h"
 #include "transpiler_call_constructor_result_emit.h"
 #include "transpiler_call_result_option_builtin_emit.h"
 #include "transpiler_context.h"
@@ -124,6 +125,24 @@ emit_call_arg_is_none(const ASTNode *arg)
         && strcmp(ast_identifier_name(arg), "None") == 0;
 }
 
+/* What an argument evaluates. Ok, Err and Some only wrap their operand, and
+ * lower against their parameter or field type, so the wrapper stays in place
+ * and its operand is the one to order. */
+static ASTNode *
+emit_call_arg_evaluated(ASTNode *arg)
+{
+    while (arg != NULL && arg->type == AST_CALL && ast_call_arg_count(arg) == 1
+           && ast_call_semantic_callee_decl_id(arg) == 0
+           && ast_call_semantic_callee_value_binding_id(arg) == 0
+           && ast_call_callee(arg) != NULL
+           && ast_call_callee(arg)->type == AST_IDENTIFIER
+           && pgy_codegen_match_variant_is_builtin(
+                  pgy_codegen_match_variant_lookup(
+                      ast_identifier_name(ast_call_callee(arg)))))
+        arg = ast_call_argument(arg, 0);
+    return arg;
+}
+
 static bool
 emit_call_arg_is_literal(const ASTNode *arg)
 {
@@ -189,7 +208,7 @@ emit_constructor_arg_read_before_effect(ASTNode *call, size_t index)
     if (ast_call_semantic_callee_decl_id(call) == 0)
         return false;
     for (size_t i = index + 1; i < ast_call_arg_count(call); i++) {
-        ASTNode *arg = ast_call_argument(call, i);
+        ASTNode *arg = emit_call_arg_evaluated(ast_call_argument(call, i));
         if (!emit_call_arg_is_literal(arg) && !emit_call_arg_is_read(arg))
             return true;
     }
@@ -202,7 +221,7 @@ emit_call_args_need_order(ASTNode *call)
     size_t non_literal = 0;
     bool effectful = false;
     for (size_t i = 0; i < ast_call_arg_count(call); i++) {
-        ASTNode *arg = ast_call_argument(call, i);
+        ASTNode *arg = emit_call_arg_evaluated(ast_call_argument(call, i));
         if (!emit_call_arg_is_literal(arg))
             non_literal++;
         if (!emit_call_arg_is_literal(arg) && !emit_call_arg_is_read(arg))
@@ -255,8 +274,9 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
     if (prefix == NULL || frame.arguments == NULL)
         goto done;
     for (size_t i = 0; i < count; i++) {
-        ASTNode *arg = ast_call_argument(call, i);
-        bool bind_storage_address =
+        ASTNode *written = ast_call_argument(call, i);
+        ASTNode *arg = emit_call_arg_evaluated(written);
+        bool bind_storage_address = arg == written &&
             emit_call_arg_requires_array_storage_address(call, i, arg);
         TranspilerOrderedArgument *bound = &frame.arguments[frame.count];
         char *text;
@@ -308,7 +328,9 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
     if (plan & PGY_STRING_RELEASE_MASK) {
         const char *operands[PGY_STRING_OPERANDS] = {0};
         for (size_t b = 0; b < frame.count; b++)
-            if (frame.arguments[b].index < PGY_STRING_OPERANDS)
+            if (frame.arguments[b].index < PGY_STRING_OPERANDS
+                && frame.arguments[b].node
+                    == ast_call_argument(call, frame.arguments[b].index))
                 operands[frame.arguments[b].index] = frame.arguments[b].storage;
         char *consumed = transpiler_consume_string_operands(call, plan, inner, operands);
         free(inner);

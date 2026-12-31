@@ -275,6 +275,7 @@ ZERO_EXIT=(
 )
 
 MUST_EQUAL=(
+    "tests/cases/backend_compare/wrapper_arguments_in_order/main.pgy"
     "src/self_hosted/codegen/fixture/log_trailing_newline.pgy"
     "$WORK_REL/copy_then_index_set.pgy"
     "$WORK_REL/loop_copy_then_index_set.pgy"

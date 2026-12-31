@@ -1,0 +1,42 @@
+// Ok, Err and Some take their type from the field or parameter they are
+// written for, and their operands run in the order they are written.
+struct Loaded {
+    level: Result<Int, String>;
+    title: Result<String, Int>;
+    slot: Option<Int>;
+}
+
+func Next(inout calls: Int, name: String) -> Int {
+    calls = calls + 1;
+    Log(name);
+    return calls;
+}
+
+func Named(inout calls: Int, name: String) -> String {
+    calls = calls + 1;
+    Log(name);
+    return Concat(name, ToString(calls));
+}
+
+func Sum(level: Result<Int, String>, title: Result<String, Int>, slot: Option<Int>) -> Int {
+    var total = UnwrapOr(level, 100);
+    if IsErr(title) { total = total + UnwrapErr(title); }
+    if IsSome(slot) { total = total + UnwrapOption(slot); }
+    return total;
+}
+
+func Show(l: Loaded) -> Void {
+    Log(UnwrapOr(l.level, 0));
+    Log(UnwrapOr(l.title, "none"));
+    Log(l.slot ?? 0);
+}
+
+func Main() -> Void {
+    Show(Loaded(Ok(3), Ok("Cave"), None));
+    Show(Loaded(Err("no level"), Err(7), Some(2)));
+    var calls = 0;
+    Show(Loaded(Ok(Next(calls, "level")), Ok(Named(calls, "title")), Some(Next(calls, "slot"))));
+    Log(Sum(Ok(1), Err(20), Some(4)));
+    Log(Sum(Err("e"), Ok("t"), None));
+    Log(Sum(Ok(Next(calls, "a")), Err(Next(calls, "b")), Some(Next(calls, "c"))));
+}
