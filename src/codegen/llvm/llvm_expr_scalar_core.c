@@ -529,6 +529,8 @@ llvm_emit_scalar_binary_values(ASTNode *node, PgyTokenType op_type,
     }
 
     const char *tmp = llvm_tmp_name(ctx);
+    /* Bool is i1. Read as signed, its true is -1 and orders below false. */
+    bool is_bool = LLVMTypeOf(left) == ctx->type_i1;
 
     switch (op_type) {
     case TOKEN_PLUS:
@@ -560,19 +562,23 @@ llvm_emit_scalar_binary_values(ASTNode *node, PgyTokenType op_type,
     case TOKEN_LESS:
         return is_float
             ? LLVMBuildFCmp(ctx->builder, LLVMRealOLT, left, right, tmp)
-            : LLVMBuildICmp(ctx->builder, LLVMIntSLT, left, right, tmp);
+            : LLVMBuildICmp(ctx->builder,
+                is_bool ? LLVMIntULT : LLVMIntSLT, left, right, tmp);
     case TOKEN_LESS_EQUAL:
         return is_float
             ? LLVMBuildFCmp(ctx->builder, LLVMRealOLE, left, right, tmp)
-            : LLVMBuildICmp(ctx->builder, LLVMIntSLE, left, right, tmp);
+            : LLVMBuildICmp(ctx->builder,
+                is_bool ? LLVMIntULE : LLVMIntSLE, left, right, tmp);
     case TOKEN_GREATER:
         return is_float
             ? LLVMBuildFCmp(ctx->builder, LLVMRealOGT, left, right, tmp)
-            : LLVMBuildICmp(ctx->builder, LLVMIntSGT, left, right, tmp);
+            : LLVMBuildICmp(ctx->builder,
+                is_bool ? LLVMIntUGT : LLVMIntSGT, left, right, tmp);
     case TOKEN_GREATER_EQUAL:
         return is_float
             ? LLVMBuildFCmp(ctx->builder, LLVMRealOGE, left, right, tmp)
-            : LLVMBuildICmp(ctx->builder, LLVMIntSGE, left, right, tmp);
+            : LLVMBuildICmp(ctx->builder,
+                is_bool ? LLVMIntUGE : LLVMIntSGE, left, right, tmp);
     case TOKEN_AND:
     case TOKEN_OR:
         /* Logical operators are lowered by the dedicated short-circuit

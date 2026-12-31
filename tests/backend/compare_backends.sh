@@ -792,6 +792,7 @@ main() {
         "tests/cases/backend_compare/bool_expr_chain"
         "tests/cases/backend_compare/bool_logic_precedence"
         "tests/cases/backend_compare/bool_relation_precedence"
+        "tests/cases/backend_compare/bool_ordering"
         "tests/cases/backend_compare/and_or_mix_chain_branches"
         "tests/cases/backend_compare/bool_short_circuit_chain"
         "tests/cases/backend_compare/bool_compound_predicates"

@@ -120,6 +120,11 @@ expect_values relation-precedence \
     tests/cases/backend_compare/bool_relation_precedence/main.pgy \
     $'true\ntrue\nfalse\nfalse\nfalse\nfalse\ntrue\ntrue' \
     native-c native-llvm default-c default-llvm
+# The default LLVM route refuses an ordering of two Bool values.
+expect_values bool-ordering \
+    tests/cases/backend_compare/bool_ordering/main.pgy \
+    $'lt true\nle true\ngt false\nge false\nlt false\nle false\ngt true\nge true\nlt false\nle true\ngt false\nge true\nliteral true\ngrouped true' \
+    native-c native-llvm default-c
 expect_values platform-macro-names "$FIXTURES/platform_macro_names.pgy" \
     $'15\nmissing' native-c native-llvm default-c
 expect_values long-math-width "$FIXTURES/long_math_width.pgy" \

@@ -1,0 +1,19 @@
+// false orders before true, for literals and for values read at run time.
+func Show(label: String, value: Bool) -> Void {
+    if value { Log(label + " true"); } else { Log(label + " false"); }
+}
+
+func Order(a: Bool, b: Bool) -> Void {
+    Show("lt", a < b);
+    Show("le", a <= b);
+    Show("gt", a > b);
+    Show("ge", a >= b);
+}
+
+func Main() -> Void {
+    Order(false, true);
+    Order(true, false);
+    Order(true, true);
+    Show("literal", false < true);
+    Show("grouped", true != (false > true));
+}
