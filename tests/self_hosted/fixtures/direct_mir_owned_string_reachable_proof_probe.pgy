@@ -267,7 +267,8 @@ func OwnedResultProbePlan(layers: Int, mode: String) -> DirectMirScalarCfgGraphP
             empty.opaque_readonly_zones, empty.array_int_value_result,
             empty.array_bool_abi,
             empty.array_string_abi,
-            empty.collection_ownership, empty.owned_array_string_move, empty.resource_slot);
+            empty.collection_ownership, empty.owned_array_string_move, empty.resource_slot,
+            empty.extern_members);
     let concat: CompilerRuntimeCallAbiFact = CompilerRuntimeCallAbiStringConcatFact();
     return DirectMirScalarCfgGraphPlan(true, "owner-probe", 1, 1, 1, 1,
         "owner-probe", 1, partition, strings, localTypes, ints, strings, ints,

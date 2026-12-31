@@ -52,7 +52,7 @@ func RewriteProbeMoveReceipts(
             prior_program.array_int_value_result,
             prior_program.array_bool_abi, prior_program.array_string_abi,
             prior_program.collection_ownership,
-            move_fact, prior_program.resource_slot);
+            move_fact, prior_program.resource_slot, prior_program.extern_members);
     program_fact = DirectMirScalarCfgProgramExtensionFactWithDigest(
         program_fact, DirectMirScalarCfgProgramExtensionFactDigest(program_fact));
     let partition: DirectMirScalarCfgRoutinePartitionFact = DirectMirScalarCfgRoutinePartitionFact(
