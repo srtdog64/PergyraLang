@@ -14,7 +14,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
     let range_count: Int = DirectMirScalarCfgRangeFactCount(facts);
     if !wire.required { return range_count <= 1; }
     if range_count == 0 { return true; }
-    // Per range binding name: the leaves no iteration ref resolves and the
+    // Per range binding name: the leaves no iteration or match ref resolves and the
     // SSA uses of that name, counted per instruction. One use entry stands
     // for every leaf of its value in the instruction (`v > 0 && v < 9` has
     // two leaves and one use), so a name's leaves and uses must be present
@@ -60,7 +60,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
                     continue;
                 }
                 let text: String = sequence.arena.node_texts[node];
-                var iteration_leaf: Bool = false;
+                var resolved_leaf: Bool = false;
                 if direct_ref != "" {
                     let fact: DirectMirScalarCfgRangeIterationFact =
                         DirectMirScalarCfgRangeFactAtExpectedLocalRef(
@@ -74,7 +74,7 @@ func DirectMirScalarCfgWireRangeScopesReady(
                                 index, facts, fact, block
                             ) { return false; }
                         direct_nodes = direct_nodes + 1;
-                        iteration_leaf = true;
+                        resolved_leaf = true;
                     } else if branch_range.valid && is_leaf &&
                         branch_range.stop_local_ref != "" &&
                         direct_ref == branch_range.stop_local_ref {
@@ -83,14 +83,15 @@ func DirectMirScalarCfgWireRangeScopesReady(
                         // A declaration or parameter ref (an iterable, a
                         // mutated collection) is resolved by exact identity
                         // in expression admission; only iteration refs are
-                        // scoped here.
+                        // scoped here. A match payload has no SSA use.
                         bound_nodes = bound_nodes + 1;
+                        resolved_leaf = StartsWith(direct_ref, "match:");
                     } else {
                         return false;
                     }
                 }
                 var name_row: Int = 0;
-                while is_leaf && !iteration_leaf && name_row < range_count {
+                while is_leaf && !resolved_leaf && name_row < range_count {
                     if facts.binding_names[name_row] == text {
                         ArraySet(name_leaves, name_row, name_leaves[name_row] + 1);
                     }

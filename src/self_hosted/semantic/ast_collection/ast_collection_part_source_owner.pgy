@@ -1,0 +1,45 @@
+// The statement a match payload or loop variable takes its value apart from,
+// and the lane that holds the whole: a match's subject or a loop's collection.
+import "../ast_statement_fact_owner.pgy";
+import "../ast_expression/ast_expression_surface_fact_owner.pgy";
+
+struct SemanticAstCollectionPartSource {
+    ready: Bool;
+    statement_node: Int;
+    lane: Int;
+}
+
+// The innermost statement around SYNTAX_ID that binds NAME as a part of
+// another value; statement_node is -1 when no statement does.
+func SemanticAstCollectionPartSourceOf(
+    ref artifact: AstTreeArtifact, ref statements: SemanticAstStatementFacts,
+    syntax_id: Int, name: String
+) -> SemanticAstCollectionPartSource {
+    let invalid: SemanticAstCollectionPartSource = SemanticAstCollectionPartSource(false, -1, 0);
+    var ancestor: Option<Int> = TypedAstArenaParentId(artifact.arena, syntax_id);
+    while IsSome(ancestor) {
+        let scope: Int = UnwrapOption(ancestor);
+        ancestor = TypedAstArenaParentId(artifact.arena, scope);
+        if TypedAstArenaNodeKindIs(artifact.arena, scope, TypedAstKindForStmtTag()) {
+            let loop_row: Option<Int> = SemanticAstStatementIndexForNode(statements, scope);
+            if !IsSome(loop_row) { return invalid; }
+            if statements.payload_texts[UnwrapOption(loop_row)] == name {
+                return SemanticAstCollectionPartSource(true, scope, AstExpressionLaneValue());
+            }
+        }
+        if TypedAstArenaNodeKindIs(artifact.arena, scope, TypedAstKindMatchCaseStmtTag()) {
+            let pattern: AstMatchCasePatternFact = SemanticAstMatchCasePatternFactForNode(statements, scope);
+            if !pattern.ok { return invalid; }
+            var binding: Int = 0;
+            while binding < ArrayLength(pattern.bindings) {
+                if pattern.bindings[binding] == name {
+                    if !IsSome(ancestor) || !TypedAstArenaNodeKindIs(artifact.arena,
+                            UnwrapOption(ancestor), TypedAstKindMatchStmtTag()) { return invalid; }
+                    return SemanticAstCollectionPartSource(true, UnwrapOption(ancestor), AstExpressionLaneAtom());
+                }
+                binding = binding + 1;
+            }
+        }
+    }
+    return SemanticAstCollectionPartSource(true, -1, 0);
+}

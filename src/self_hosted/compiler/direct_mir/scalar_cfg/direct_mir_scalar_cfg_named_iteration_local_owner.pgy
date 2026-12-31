@@ -1,0 +1,21 @@
+// A loop variable by its spelling, for a routine that carries no LocalRefs.
+import "direct_mir_scalar_cfg_local_ref_plan_owner.pgy";
+
+// The one loop variable spelled NODE_TEXT, or -1. A routine with two loops
+// carries LocalRefs, so a spelling alone never chooses between loops.
+func DirectMirScalarCfgOneIterationLocalRow(
+    ref local_refs: DirectMirScalarCfgLocalRefPlan, node_text: String
+) -> Int {
+    var found: Int = -1;
+    var row: Int = 0;
+    while row < ArrayLength(local_refs.local_names) {
+        if (local_refs.local_ref_kinds[row] == DirectMirScalarCfgLocalRefIteration() ||
+            local_refs.local_ref_kinds[row] == DirectMirScalarCfgLocalRefForEach()) &&
+            local_refs.local_names[row] == node_text {
+            if found >= 0 { return -1; }
+            found = row;
+        }
+        row = row + 1;
+    }
+    return found;
+}

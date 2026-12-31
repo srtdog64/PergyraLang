@@ -1,6 +1,8 @@
-// Resolve a same-spelled match binding only through its dominating CFG scope.
+// Resolve a same-spelled match binding only through its dominating CFG scope,
+// and a loop variable of that spelling where no such arm reaches.
 
 import "direct_mir_scalar_cfg_leaf_operand_owner.pgy";
+import "direct_mir_scalar_cfg_named_iteration_local_owner.pgy";
 import "direct_mir_scalar_cfg_leaf_operand_latest_value_readiness_owner.pgy";
 import "../../../mir_lower/routine_definition_dominance_fact_owner.pgy";
 
@@ -110,9 +112,10 @@ func DirectMirScalarCfgLeafOrScopedMatchBindingOperandFromOwners(
         return DirectMirScalarCfgLeafOperand(false, -1, -1, 0);
     }
     if wire.required { return operand; }
-    let scoped_local: Int =
+    var scoped_local: Int =
         DirectMirScalarCfgScopedMatchBindingLocalOperandRow(
             index, local_refs, instruction_row, node_text, lane);
+    if scoped_local < 0 { scoped_local = DirectMirScalarCfgOneIterationLocalRow(local_refs, node_text); }
     if scoped_local < 0 { return operand; }
     return DirectMirScalarCfgLeafOperand(true, -1, scoped_local, 0);
 }

@@ -1,0 +1,66 @@
+// Types of a body's locals and loop variables, which name each other: a `let`
+// in a loop body takes its type from the loop variable, and a loop over that
+// local takes its element type from the `let`.
+
+import "ast_artifact_verdict_owner.pgy";
+import "ast_initializer_iteration_refinement_owner.pgy";
+import "ast_expression/ast_expression_function_table_fact_owner.pgy";
+
+struct SemanticAstBodyBindingTypes {
+    initializers: SemanticAstInitializerTypeFacts;
+    iterations: SemanticAstIterationTypeFacts;
+}
+
+// Bindings that no annotation and no resolved source has given a type.
+func SemanticAstBodyUntypedBindingCount(
+    ref locals: SemanticAstLocalBindingFacts,
+    ref initializers: SemanticAstInitializerTypeFacts,
+    ref iterations: SemanticAstIterationTypeFacts
+) -> Int {
+    var untyped: Int = 0;
+    var row: Int = 0;
+    while row < ArrayLength(initializers.verified) {
+        if initializers.verified[row] == 0 &&
+            !IsSome(SemanticAstLocalBindingDeclaredTypeAt(locals, row)) {
+            untyped = untyped + 1;
+        }
+        row = row + 1;
+    }
+    row = 0;
+    while row < ArrayLength(iterations.verified) {
+        if iterations.verified[row] == 0 { untyped = untyped + 1; }
+        row = row + 1;
+    }
+    return untyped;
+}
+
+// Reads both kinds of row again while a pass gives some binding its type.
+func SemanticAstBodyBindingTypesFromAdmittedAnalysis(
+    ref artifact: AstTreeArtifact, ref analysis: SemanticAstArtifactAnalysis,
+    ref base: SemanticAstInitializerTypeFacts,
+    ref function_tables: SemanticAstExpressionFunctionTableFacts
+) -> SemanticAstBodyBindingTypes {
+    var initializers: SemanticAstInitializerTypeFacts = Clone(base);
+    var iterations: SemanticAstIterationTypeFacts =
+        SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
+            artifact, analysis.signatures, analysis.constructors,
+            analysis.local_bindings, initializers, analysis.statements,
+            analysis.expression_surfaces, analysis.enums, analysis.function_scopes, function_tables);
+    var untyped: Int = SemanticAstBodyUntypedBindingCount(
+        analysis.local_bindings, initializers, iterations);
+    var learned: Bool = untyped > 0 && ArrayLength(iterations.verified) > 0;
+    while learned {
+        initializers = SemanticAstInitializerTypeFactsRefinedByIterationsFromAdmittedFactsWithFunctionTables(
+            artifact, analysis.signatures, analysis.constructors, analysis.local_bindings, analysis.expression_surfaces,
+            analysis.enums, analysis.function_scopes, analysis.statements, base, iterations, function_tables);
+        iterations = SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
+            artifact, analysis.signatures, analysis.constructors,
+            analysis.local_bindings, initializers, analysis.statements,
+            analysis.expression_surfaces, analysis.enums, analysis.function_scopes, function_tables);
+        let left: Int = SemanticAstBodyUntypedBindingCount(
+            analysis.local_bindings, initializers, iterations);
+        learned = left < untyped && left > 0;
+        untyped = left;
+    }
+    return SemanticAstBodyBindingTypes(initializers, iterations);
+}

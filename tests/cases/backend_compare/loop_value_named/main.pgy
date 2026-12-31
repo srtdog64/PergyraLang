@@ -1,0 +1,110 @@
+// A loop variable read into a name of its own, with no type written: the name
+// takes the element's type, and changing it leaves the collection as it was.
+struct Card {
+    marks: Array<Int>;
+    title: String;
+}
+
+struct Deck {
+    cards: Array<Card>;
+}
+
+func Cards(prefix: String) -> Array<Card> {
+    var cards: Array<Card> = [];
+    ArrayPush(cards, Card([1, 2], prefix + "a"));
+    ArrayPush(cards, Card([3], prefix + "b"));
+    return cards;
+}
+
+func Show(card: Card) -> Void {
+    Log(card.title + ToString(ArrayLength(card.marks)));
+}
+
+func Words() -> Void {
+    let words = ["x", "y"];
+    for word in words {
+        let kept = word;
+        let doubled = kept + word;
+        Log(doubled);
+    }
+    for i in 0..3 {
+        let square = i * i;
+        Log(square);
+    }
+}
+
+func Changed() -> Void {
+    let cards = Cards("c");
+    for card in cards {
+        var mine = card;
+        ArrayPush(mine.marks, 9);
+        mine.marks[0] = 7;
+        mine.title = mine.title + "!";
+        Show(mine);
+    }
+    for card in cards {
+        Show(card);
+        Log(card.marks[0]);
+    }
+}
+
+func Longest() -> Void {
+    var cards = Cards("l");
+    var best = cards[1];
+    for card in cards {
+        let marks = card.marks;
+        if ArrayLength(marks) > ArrayLength(best.marks) {
+            best = card;
+        }
+    }
+    cards = [];
+    Show(best);
+    Log(ArrayLength(cards));
+}
+
+func Nested() -> Void {
+    var decks: Array<Deck> = [];
+    ArrayPush(decks, Deck(Cards("p")));
+    ArrayPush(decks, Deck(Cards("q")));
+    var all: Array<Card> = [];
+    for deck in decks {
+        let cards = deck.cards;
+        for card in cards {
+            let one = card;
+            ArrayPush(all, one);
+        }
+    }
+    for card in all {
+        Show(card);
+    }
+    Log(ArrayLength(decks[0].cards));
+}
+
+func Last() -> Void {
+    var titles: Array<String> = [];
+    var last = "";
+    var picked: Option<Card> = None;
+    for card in Cards("t") {
+        let title = card.title;
+        ArrayPush(titles, title);
+        last = title;
+        let found = card;
+        picked = Some(found);
+    }
+    for title in titles {
+        Log(title);
+    }
+    Log(last);
+    match picked {
+        case Some(card): Show(card);
+        case None: Log("none");
+    }
+}
+
+func Main() -> Void {
+    Words();
+    Changed();
+    Longest();
+    Nested();
+    Last();
+}

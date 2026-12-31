@@ -7,7 +7,7 @@ import "ast_expression/ast_expression_call_return_type_owner.pgy";
 import "ast_generic_specialization_fact_owner.pgy";
 import "ast_generic_specialization_query_owner.pgy";
 import "ast_generic_specialization_constraint_owner.pgy";
-import "ast_initializer_iteration_refinement_owner.pgy";
+import "ast_body_binding_type_owner.pgy";
 import "ast_expression/ast_expression_place_fact_owner.pgy";
 import "ast_expression/ast_expression_identity_resolution_owner.pgy";
 import "ast_initializer_type_function_table_bridge_owner.pgy";
@@ -68,17 +68,15 @@ func SemanticAstBodyTypeBundleFromAdmittedAnalysisObservedWithIdentityPolicy(
             analysis.enums, analysis.function_scopes, observe_pressure, function_tables);
     SemanticAstBodyTypeStage(observe_pressure, "base-initializer:done");
     SemanticAstBodyTypeStage(observe_pressure, "iteration:start");
-    var iteration_types: SemanticAstIterationTypeFacts =
-        SemanticAstIterationTypeFactsFromAdmittedArtifactWithFunctionTables(
-            artifact, analysis.signatures, analysis.constructors,
-            analysis.local_bindings, base_initializer_types, analysis.statements,
-            analysis.expression_surfaces, analysis.enums, analysis.function_scopes, function_tables
-        );
+    let binding_types: SemanticAstBodyBindingTypes = SemanticAstBodyBindingTypesFromAdmittedAnalysis(
+        artifact, analysis, base_initializer_types, function_tables);
+    let bound_types: SemanticAstInitializerTypeFacts = Clone(binding_types.initializers);
+    var iteration_types: SemanticAstIterationTypeFacts = Clone(binding_types.iterations);
     SemanticAstBodyTypeStage(observe_pressure, "iteration:done");
     SemanticAstBodyTypeStage(observe_pressure, "call-targets:start");
     var exact_direct_rows: Array<Int> = [];
     let call_targets_resolved: Bool = SemanticAstAnalysisResolveCallTargetsFromAdmittedBody(
-            artifact, analysis, base_initializer_types.inferred_type_names,
+            artifact, analysis, bound_types.inferred_type_names,
             iteration_types, function_tables, exact_direct_rows);
     SemanticAstBodyTypeStage(observe_pressure, "call-targets:done");
     SemanticAstBodyTypeStage(observe_pressure, "initializer-refine:start");

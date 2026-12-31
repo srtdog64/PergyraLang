@@ -1,0 +1,49 @@
+// A loop variable and a match payload that share a name: each is read where
+// its own block binds it.
+struct Card {
+    title: String;
+}
+
+func Counted() -> Void {
+    let picked: Option<Int> = Some(3);
+    for n in 0..2 {
+        Log(n);
+    }
+    match picked {
+        case Some(n): Log(n);
+        case None: Log("none");
+    }
+}
+
+func Walked() -> Void {
+    let titles = ["a", "b"];
+    let picked: Option<String> = Some("c");
+    for title in titles {
+        Log(title);
+    }
+    for title in titles {
+        Log(title + title);
+    }
+    match picked {
+        case Some(title): Log(title);
+        case None: Log("none");
+    }
+}
+
+func Records() -> Void {
+    let cards = [Card("d"), Card("e")];
+    let picked: Option<Card> = Some(cards[1]);
+    match picked {
+        case Some(card): Log(card.title);
+        case None: Log("none");
+    }
+    for card in cards {
+        Log(card.title);
+    }
+}
+
+func Main() -> Void {
+    Counted();
+    Walked();
+    Records();
+}
