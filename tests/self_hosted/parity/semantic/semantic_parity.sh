@@ -392,6 +392,34 @@ GROUPED_CASES
             'func Main() -> Void { }' >"$dir/call.pgy"
         (cd "$dir" && "$tool_bin" --check call.pgy) >"$dir/callable.raw" || return 1
         tr -d '\r' <"$dir/callable.raw" | grep -Fxq 'Status: ok' || return 1
+
+        local annotation
+        while IFS='|' read -r annotation args code; do
+            printf '%s\n' 'func Flag() -> Bool { return true; }' \
+                "func Use(Flag: $annotation) -> Int { return $head($args); }" \
+                'func Main() -> Void { }' >"$dir/call.pgy"
+            rc=0
+            (cd "$dir" && "$tool_bin" --check call.pgy) >"$dir/param.raw" || rc=$?
+            tr -d '\r' <"$dir/param.raw" >"$dir/param.out"
+            if [[ "$code" == ok ]]; then
+                [[ "$rc" == 0 ]] && grep -Fxq 'Status: ok' "$dir/param.out" || return 1
+            else
+                [[ "$rc" == 1 ]] && grep -Fxq "Code: $code" "$dir/param.out" || return 1
+                grep -Fxq -- '- func: Flag' "$dir/param.out" || return 1
+            fi
+        done <<'PARAM_CASES'
+(Int) -> Int||call_arity_mismatch
+(Int) -> Int|1, 2|call_arity_mismatch
+(Int) -> Int|true|call_arg_type_mismatch
+func(Int, Bool) -> Int|1, true|ok
+func(Int, Bool) -> Int|1, 2|call_arg_type_mismatch
+func(Int, Bool) -> Int|1|call_arity_mismatch
+func() -> Int||ok
+func() -> Int|1|call_arity_mismatch
+() -> Int||call_arity_mismatch
+Int -> Int|1|ok
+Int -> Int|true|call_arg_type_mismatch
+PARAM_CASES
     done
 }
 

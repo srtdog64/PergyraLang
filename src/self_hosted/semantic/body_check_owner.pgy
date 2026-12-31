@@ -1,6 +1,7 @@
 // Self-host semantic body/function checking owner.
 
 import "text_scan_owner.pgy";
+import "source_callable_parameter_owner.pgy";
 import "diagnostic_owner.pgy";
 import "env_owner.pgy";
 import "expression_declared_context_type_owner.pgy";
@@ -536,7 +537,7 @@ func CheckFunction(source_path: String, content: String, content_extent: Int, fu
             return "";
         }
         i = UnwrapOption(colon_match);
-        let param_type: String = ReadTypeName(content, i, cursor);
+        let param_type: String = SemanticSourceParameterType(content, content_extent, i, cursor);
         i = cursor[0];
         ArrayPush(names, param_name);
         ArrayPush(types, param_type);

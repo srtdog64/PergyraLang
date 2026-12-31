@@ -1,0 +1,40 @@
+// Source body parameter annotations share the parser's callable syntax.
+import "../parser/type_name_owner.pgy";
+import "../parser/module_binding_owner.pgy";
+import "text_scan_owner.pgy";
+import "ast_callable_type_shape_owner.pgy";
+import "callable_resolution_owner.pgy";
+
+func SemanticSourceParameterType(
+    content: String, extent: Int, start: Int, inout cursor: Array<Int>
+) -> String {
+    let bindings: ParserModuleBindings = ParserModuleBindingsEmpty();
+    var probe: Array<Int> = [start];
+    let written: String = ReadTypeFact(bindings, content, extent, start, probe);
+    let shape: SemanticAstCallableTypeShape = SemanticAstCallableTypeShapeFromName(written);
+    if SemanticSourceScalarCallable(shape) {
+        let end: Int = SkipWhitespaceAndCommentsWithin(content, extent, extent, probe[0]);
+        let delimiter: Int = SourceByteAt(content, extent, extent, end);
+        if delimiter == SourceByteOf(",") || delimiter == SourceByteOf(")") {
+            ArraySet(cursor, 0, probe[0]);
+            return written;
+        }
+    }
+    return ReadTypeName(content, start, cursor);
+}
+
+func SemanticSourceScalarCallable(ref shape: SemanticAstCallableTypeShape) -> Bool {
+    if !shape.ok { return false; }
+    if shape.return_type != "Void" && !SemanticResolvedCallConcreteScalarType(shape.return_type) {
+        return false;
+    }
+    var i: Int = 0;
+    while i < ArrayLength(shape.parameter_types) {
+        let parameter: String = shape.parameter_types[i];
+        if parameter != "Void" && !SemanticResolvedCallConcreteScalarType(parameter) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
