@@ -77,9 +77,8 @@ func ParseNominalDecl(
                 Concat(decl_prefix, decl_name), source_locations);
             ArrayPushOwnedString(involve_types, Concat(decl_prefix, decl_name));
         }
-        // Optional generic parameter list `<T, U>` after the type
-        // name — emitted on its own `Generic params:` line at +4
-        // before `Fields:` / `Methods:`.
+        // Party and Roster print generic parameters inline and members directly.
+        let domain_host: Bool = decl_label == "Party" || decl_label == "Roster";
         ArraySet(cursor_out, 0, i);
         let decl_generic: String = ParseGenericParameterListText(
             location_context, content, n, i, cursor_out
@@ -87,7 +86,7 @@ func ParseNominalDecl(
         i = cursor_out[0];
         var decl_suffix: String = "";
         i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
-        if MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExtends) {
+        if decl_label == "Party" && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordExtends) {
             i = LanguageWordEnd(i, LanguageWordId.WordExtends);
             i = SkipWhitespaceAndCommentsWithin(content, n, n, i);
             ArraySet(cursor_out, 0, i);
@@ -102,16 +101,9 @@ func ParseNominalDecl(
         var constraint_clause: String = "";
         // Roster requires its opening brace after the generic parameters.
         if decl_label != "Roster" && MatchLanguageWordWithin(content, n, i, LanguageWordId.WordWhere) {
-            if decl_label == "Struct" || decl_label == "Class" {
-                constraint_clause = ParseGenericWhereClauseText(
-                    location_context, content, n, i, cursor_out);
-                i = cursor_out[0];
-            } else {
-                // Keep the existing cursor and compact output for other headers.
-                while i < n && !ParserByteIsWithin(content, n, i, "{") {
-                    i = i + 1;
-                }
-            }
+            constraint_clause = ParseGenericWhereClauseText(
+                location_context, content, n, i, cursor_out);
+            i = cursor_out[0];
         }
         let open_at: Int = SkipWhitespaceAndCommentsWithin(content, n, n, i);
         i = ParseExpectInWithin(location_context, content, n, i, "{", decl_label);
@@ -120,7 +112,7 @@ func ParseNominalDecl(
         // 6 for nominal class-like declarations and base_indent 4 for
         // domain host declarations whose methods are direct children.
         var host_method_indent: Int = 6;
-        if decl_label == "Party" || decl_label == "Roster" {
+        if domain_host {
             host_method_indent = 4;
         }
         var field_blocks: String = "";
@@ -343,8 +335,8 @@ func ParseNominalDecl(
             }
         }
         var decl_display_name: String = Concat(decl_prefix, Concat(decl_name, decl_suffix));
-        if decl_label == "Party" && StringLength(decl_generic) > 0 {
-            decl_display_name = Concat(decl_prefix, Concat(decl_name, decl_generic));
+        if domain_host && decl_generic != "" {
+            decl_display_name = Concat(decl_display_name, decl_generic);
         }
         if exported {
             out = AppendLine(out, Concat(
@@ -358,31 +350,22 @@ func ParseNominalDecl(
                 "  ", Concat(decl_label, Concat(": ", decl_display_name))
             ));
         }
-        if StringLength(decl_generic) > 0 && decl_label != "Party" {
-            out = AppendLine(out, Concat("    Generic params: ", decl_generic));
-        }
-        if constraint_clause != "" {
-            out = AppendLine(out, Concat("    Constraints: ", constraint_clause));
+        // Native Party validates its where clause but has no compact constraint row.
+        if !domain_host {
+            if decl_generic != "" {
+                out = AppendLine(out, Concat("    Generic params: ", decl_generic));
+            }
+            if constraint_clause != "" {
+                out = AppendLine(out, Concat("    Constraints: ", constraint_clause));
+            }
         }
         if StringLength(field_blocks) > 0 {
-            if decl_label == "Party" {
-                out = AppendLine(out, field_blocks);
-            } else if decl_label == "Roster" {
-                out = AppendLine(out, field_blocks);
-            } else {
-                out = AppendLine(out, "    Fields:");
-                out = AppendLine(out, field_blocks);
-            }
+            if !domain_host { out = AppendLine(out, "    Fields:"); }
+            out = AppendLine(out, field_blocks);
         }
         if StringLength(method_blocks) > 0 {
-            if decl_label == "Party" {
-                out = AppendLine(out, method_blocks);
-            } else if decl_label == "Roster" {
-                out = AppendLine(out, method_blocks);
-            } else {
-                out = AppendLine(out, "    Methods:");
-                out = AppendLine(out, method_blocks);
-            }
+            if !domain_host { out = AppendLine(out, "    Methods:"); }
+            out = AppendLine(out, method_blocks);
         }
         ArraySet(cursor_out, 0, i);
         if decl_label == "Subject" { return out; }

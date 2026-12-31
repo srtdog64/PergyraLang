@@ -265,48 +265,57 @@ run_zone_state_extent() {
     done
 }
 
-run_nominal_where_extent() {
-    local backend="$1" tool_bin="$2"
-    local prefix="$PERGYRA_TOOL_BUILD_DIR/nominal_where_${backend}"
-    local input="$prefix.pgy" clause rc code
-    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
-    printf '%s\n' 'struct Duo<T, U> where T: A + B, U: C /* { */ { left: T; right: U; }' >"$input"
-    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
-    printf '%s\n' "$(tr -d '\r' <"$prefix.raw")" >"$prefix.out"
-    printf '%s\n' 'Program:' '  Struct: Duo' '    Generic params: <T, U>' \
-        '    Constraints: where T: A + B, U: C' '    Fields:' '      left: T' '      right: U' >"$prefix.expected"
-    diff -u "$prefix.expected" "$prefix.out"
-
-    # Native Party omits the clause from its compact AST.
-    printf '%s\n' 'party TeamBox<T> where T: Ready {}' >"$input"
-    (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw"
-    printf '%s\n' "$(tr -d '\r' <"$prefix.raw")" >"$prefix.out"
-    printf '%s\n' 'Program:' '  Party: TeamBox<T>' >"$prefix.expected"
-    diff -u "$prefix.expected" "$prefix.out"
-
-    # Roster requires the opening brace after the name and optional type parameters.
-    printf '%s\n' 'roster TeamBox<T> where T: Ready {}' >"$input"
-    rc=0
+check_nominal_header() {
+    local tool_bin="$1" prefix="$2" source="$3" code="$4" rc=0
+    local input="$prefix.pgy"
+    shift 4
+    printf '%s\n' "$source" >"$input"
     (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
     tr -d '\r' <"$prefix.raw" >"$prefix.out"
-    if [[ "$rc" -ne 1 ]] || ! grep -Fxq 'Code: expected_token' "$prefix.out" || grep -Fxq 'Program:' "$prefix.out"; then
-        echo "[self-host-parity:parser] backend=$backend unexpected roster where result (rc=$rc)" >&2
-        cat "$prefix.out" >&2
-        return 1
+    if [[ -z "$code" && "$rc" -eq 0 ]]; then
+        printf '%s\n' 'Program:' "$@" >"$prefix.expected"
+        printf '%s\n' "$(cat "$prefix.out")" >"$prefix.ast"
+        diff -u "$prefix.expected" "$prefix.ast" && return 0
+    elif [[ -n "$code" && "$rc" -eq 1 ]] && grep -Fxq "Code: $code" "$prefix.out" && ! grep -Fxq 'Program:' "$prefix.out"; then
+        return 0
     fi
+    echo "[self-host-parity:parser] unexpected nominal header (rc=$rc) $source" >&2
+    cat "$prefix.out" >&2
+    return 1
+}
 
+run_nominal_where_extent() {
+    local backend="$1" tool_bin="$2" clause code word label
+    local prefix="$PERGYRA_TOOL_BUILD_DIR/nominal_where_$backend"
+    tool_bin="$(cd "$(dirname "$tool_bin")" && pwd)/$(basename "$tool_bin")"
+    local check=(check_nominal_header "$tool_bin" "$prefix")
+    "${check[@]}" 'struct Duo<T, U> where T: A + B, U: C /* { */ { left: T; right: U; }' '' \
+        '  Struct: Duo' '    Generic params: <T, U>' '    Constraints: where T: A + B, U: C' \
+        '    Fields:' '      left: T' '      right: U'
     for clause in 'T: Serializable struct Other' $'T: Serializable\nstruct Other' 'T:' 'T: Ready +'; do
         code=expected_token
         if [[ "$clause" == 'T:' || "$clause" == 'T: Ready +' ]]; then code=type_name_invalid; fi
-        printf 'struct Box<T> where %s { visible: Int; }\n' "$clause" >"$input"
-        rc=0
-        (cd "$PERGYRA_TOOL_BUILD_DIR" && "$tool_bin" "${input##*/}") >"$prefix.raw" || rc=$?
-        tr -d '\r' <"$prefix.raw" >"$prefix.out"
-        if [[ "$rc" -ne 1 ]] || ! grep -Fxq "Code: $code" "$prefix.out" || grep -Fxq 'Program:' "$prefix.out"; then
-            echo "[self-host-parity:parser] backend=$backend unexpected nominal where result (rc=$rc)" >&2
-            cat "$prefix.out" >&2
-            return 1
-        fi
+        "${check[@]}" "struct Box<T> where $clause { visible: Int; }" "$code"
+    done
+    for word in struct class subject object tobject vessel party; do
+        "${check[@]}" "$word TeamBox<T> where T: Ready struct Lost {}" expected_token
+        "${check[@]}" "$word TeamBox<T> where T: {}" type_name_invalid
+    done
+    for label in Struct Class Subject Object TObject Vessel; do
+        word="$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')"
+        local rows=("  $label: TeamBox" '    Generic params: <T>' '    Constraints: where T: Ready')
+        "${check[@]}" "$word TeamBox<T> where T: Ready {}" '' "${rows[@]}"
+        "${check[@]}" "$word TeamBox<T> where T: Ready /* { */ {}" '' "${rows[@]}"
+        "${check[@]}" "$word TeamBox<T> where T: Ready {} struct Other {}" '' "${rows[@]}" '  Struct: Other'
+    done
+    "${check[@]}" 'party TeamBox<T> where T: Ready {}' '' '  Party: TeamBox<T>'
+    "${check[@]}" 'party TeamBox<T> where T: A /* { */ {}' '' '  Party: TeamBox<T>'
+    "${check[@]}" 'party TeamBox<T> where T: Ready /* { */ {}' '' '  Party: TeamBox<T>'
+    "${check[@]}" 'party TeamBox<T> extends Team where T: A {}' '' '  Party: TeamBox extends Team<T>'
+    "${check[@]}" 'roster TeamBox<T> {}' '' '  Roster: TeamBox<T>'
+    "${check[@]}" 'roster TeamBox<T> where T: Ready {}' expected_token
+    for word in struct class subject object tobject vessel roster; do
+        "${check[@]}" "$word TeamBox<T> extends Team {}" expected_token
     done
 }
 
