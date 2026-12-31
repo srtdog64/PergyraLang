@@ -962,7 +962,7 @@ func InspectOwnArgumentOccurrenceOrder(
         [], false, 0);
     let graph: SemanticExpressionGraphFacts = SemanticExpressionGraphFacts(true, [root, 0, 0], [true, false, false], arena);
     let projected: SemanticAstExpressionSurfaceFacts = SemanticAstExpressionSurfaceFacts(
-        true, -1, "", artifact.count, [syntax], [caller], [-1],
+        true, -1, "", "", artifact.count, [syntax], [caller], [-1],
         [true], ["candidate"], [false], [""], [false], [""], ["candidate"], [""], [""], [], graph);
     // The projection contains formal events only, not the original Let roots.
     // Keep its local owner empty instead of treating omitted initializers as facts.
