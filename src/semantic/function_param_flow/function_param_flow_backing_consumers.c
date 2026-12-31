@@ -284,7 +284,8 @@ static void backing_consumers_impl(ReturnedBacking *state, ASTNode *node)
             bool nominal_value = stored_published.ok &&
                 !stored_published.meta && stored_published.type != NULL &&
                 stored_published.type->kind == TYPE_KIND_CLASS &&
-                stored_published.type->nominal_flavor == TYPE_NOMINAL_STRUCT;
+                (stored_published.type->nominal_flavor == TYPE_NOMINAL_STRUCT ||
+                 stored_published.type->nominal_flavor == TYPE_NOMINAL_CLASS);
             bool fixed_slot_store = array_store && stored == 2;
             bool private_local_holder =
                 (nominal_value || fixed_slot_store) && holder != NULL &&

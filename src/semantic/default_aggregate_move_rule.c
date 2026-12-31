@@ -17,13 +17,22 @@
 #include "type_checker/type_checker_internal.h"
 #include "type_checker/type_checker_ownership_internal.h"
 
-/* An enum value is copied with its payloads, so one whose payloads hold
- * storage shares it as a struct does. Payloads that hold only Strings share
- * nothing that a change can reach. */
+/* A class is a value like a struct (docs/language/22_class_object_model.md
+ * section 5): a plain copy has its own fields, so the storage they hold is
+ * shared until one side changes it. A subject has an identity instead and
+ * is never copied. Zone, world and party types carry the class flavor as
+ * well; their declaration tells them apart, and they are handles here.
+ * An enum value is copied with its payloads, so one whose payloads hold
+ * storage shares it as a struct does. A class or an enum that holds only
+ * Strings and plain values shares nothing that a change can reach. */
 bool semantic_default_aggregate_value(SemanticContext *ctx, const Type *type)
 {
     if (type == NULL || type == TYPE_UNKNOWN) return false;
-    if (type->kind == TYPE_KIND_CLASS) return type->nominal_flavor == TYPE_NOMINAL_STRUCT;
+    if (type->kind == TYPE_KIND_CLASS)
+        return type->nominal_flavor == TYPE_NOMINAL_STRUCT ||
+            (type->nominal_flavor == TYPE_NOMINAL_CLASS &&
+             nominal_flavor_from_decl(semantic_host_decl_for_type(ctx, type)) == TYPE_NOMINAL_CLASS &&
+             !semantic_ownership_type_holds_no_container(type, ctx));
     if (type->kind == TYPE_KIND_ENUM)
         return semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_BORROW_TRACKED &&
             !semantic_ownership_type_holds_no_container(type, ctx);

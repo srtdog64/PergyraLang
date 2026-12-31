@@ -1,0 +1,45 @@
+// A class is a value: a copy of one keeps its own storage, wherever the copy
+// is put, and a write through either name leaves the other as it was.
+class Bag { var count: Int; var items: Array<Int>; var name: String; }
+struct Pouch { var bag: Bag; var at: Int; }
+class Belt { var bag: Bag; var spare: Array<Int>; }
+
+func Put(bag: Bag) -> Int {
+    bag.items[0] = 90;
+    return bag.items[0];
+}
+
+func Fill(inout bag: Bag) -> Void {
+    bag.items[1] = 80;
+    ArrayPush(bag.items, 81);
+    bag.count = ArrayLength(bag.items);
+}
+
+func Main() -> Void {
+    var bag: Bag = Bag(2, [1, 2], "first");
+    let copy: Bag = bag;
+    bag.items[0] = 9;
+    bag.name = "renamed";
+    Log("copy ${copy.items[0]} ${copy.name} bag ${bag.items[0]} ${bag.name}");
+
+    var bags: Array<Bag> = [bag];
+    bag.items[0] = 10;
+    Log("in array ${bags[0].items[0]} ${bag.items[0]}");
+    bags[0].items[1] = 11;
+    Log("from array ${bags[0].items[1]} ${bag.items[1]}");
+
+    var pouch: Pouch = Pouch(bag, 0);
+    pouch.bag.items[0] = 12;
+    Log("in struct ${pouch.bag.items[0]} ${bag.items[0]}");
+
+    var belt: Belt = Belt(bag, [7]);
+    let other: Belt = belt;
+    belt.bag.items[0] = 13;
+    belt.spare[0] = 8;
+    Log("in class ${belt.bag.items[0]} ${belt.spare[0]} ${other.bag.items[0]} ${other.spare[0]} ${bag.items[0]}");
+
+    Log("by value ${Put(bag)} ${bag.items[0]}");
+    let kept: Bag = bag;
+    Fill(bag);
+    Log("filled ${bag.count} ${bag.items[1]} ${bag.items[2]} kept ${kept.count} ${kept.items[1]}");
+}

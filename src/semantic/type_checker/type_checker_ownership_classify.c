@@ -101,7 +101,8 @@ ownership_holds_no_container(const Type *type, SemanticContext *ctx, unsigned de
         return variants != NULL && ownership_payloads_hold_no_container(variants, ctx, depth + 1);
     }
     ASTNode *decl = type->kind == TYPE_KIND_CLASS ? semantic_host_decl_for_type(ctx, type) : NULL;
-    if (decl == NULL || decl->type != AST_CLASS_DECL || ast_class_nominal_kind(decl) != NOMINAL_DECL_STRUCT)
+    if (decl == NULL || decl->type != AST_CLASS_DECL ||
+        (ast_class_nominal_kind(decl) != NOMINAL_DECL_STRUCT && ast_class_nominal_kind(decl) != NOMINAL_DECL_CLASS))
         return false;
     for (size_t i = 0;; i++) {
         const char *name = NULL;
@@ -112,7 +113,7 @@ ownership_holds_no_container(const Type *type, SemanticContext *ctx, unsigned de
 }
 
 /* A value of `type` holds no Array or other container storage: a String,
- * a copy-only value, an Option of one, or a non-generic struct or an enum
+ * a copy-only value, an Option of one, or a non-generic struct, class or enum
  * whose fields or payloads all are. A copy of it shares only immutable
  * Strings. */
 bool
