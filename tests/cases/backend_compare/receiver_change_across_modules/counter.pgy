@@ -1,0 +1,6 @@
+export class Counter {
+    var n: Int;
+    func Add(inout self, k: Int) -> Void { n = n + k; }
+    public func Twice(inout self) -> Void { self.Add(n); }
+    func Get(self) -> Int { return n; }
+}

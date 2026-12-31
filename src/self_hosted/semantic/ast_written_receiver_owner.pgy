@@ -52,7 +52,7 @@ func SemanticReceiverArgumentCallsFromResolvedTargets(
 // spellings take the same rows: receiver, member, access, call becomes
 // function, call, receiver, argument. Rows outside that range keep their
 // numbers. The row the caller names still is the whole call and keeps the text
-// the source wrote; mir/written_receiver_call_text_owner.pgy spells it again.
+// the source wrote; mir/receiver_spelling_owner.pgy spells it again.
 func SemanticReceiverArgumentGraph(
     ref graph: SemanticExpressionGraphFacts, ref calls: SemanticReceiverArgumentCalls
 ) -> SemanticExpressionGraphFacts {

@@ -366,6 +366,8 @@ bool semantic_build_host_decl_index(SemanticContext *ctx, ASTNode *program);
 ASTNode *semantic_host_index_find_decl_by_name(SemanticContext *ctx,
                                                ASTNodeType decl_type,
                                                const char *name);
+/* The declaration whose body holds a method, NULL for a free function. */
+ASTNode *semantic_host_index_callable_owner(SemanticContext *ctx, const ASTNode *callable);
 ASTNode *semantic_host_index_find_selected_callable(SemanticContext *ctx,
                                                      SymbolKind kind,
                                                      uint32_t declaration_id,

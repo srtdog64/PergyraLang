@@ -1,0 +1,24 @@
+// Methods that take `inout self`, called from another module: on a local and
+// inside a method of a class that holds one.
+import "counter.pgy";
+
+class Desk {
+    var counter: Counter;
+    func Serve(inout self) -> Void {
+        var next = counter;
+        next.Add(3);
+        next.Twice();
+        counter = next;
+    }
+}
+
+func Main() -> Void {
+    var counter = Counter(1);
+    counter.Add(4);
+    counter.Twice();
+    Log(counter.Get());
+    var desk = Desk(counter);
+    desk.Serve();
+    Log(desk.counter.Get());
+    Log(counter.Get());
+}

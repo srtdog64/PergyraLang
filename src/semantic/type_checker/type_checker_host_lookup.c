@@ -467,6 +467,14 @@ host_nested_callable_by_id(SemanticContext *ctx, uint32_t id)
 }
 
 ASTNode *
+semantic_host_index_callable_owner(SemanticContext *ctx, const ASTNode *callable)
+{
+    const SemanticNestedCallable *row = ctx == NULL || callable == NULL
+        ? NULL : host_nested_callable_by_id(ctx, ast_node_stable_id(callable));
+    return row != NULL && row->decl == callable ? row->alias_owner : NULL;
+}
+
+ASTNode *
 semantic_host_index_find_selected_callable(SemanticContext *ctx,
                                            SymbolKind kind,
                                            uint32_t declaration_id,

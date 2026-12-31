@@ -127,6 +127,37 @@ func Main() -> Void {
 EOF
 run_ok "implicit_export" "$WORK_DIR/implicit_export/main.pgy" "8"
 
+# A call of a method that takes `inout self` passes the receiver as an
+# argument of the method's function. The method's own access decides who may
+# call it, also when the call names the function.
+mkdir -p "$WORK_DIR/private_receiver_change" "$WORK_DIR/private_receiver_function"
+cat > "$WORK_DIR/private_receiver_change/counter.pgy" <<'EOF'
+public class Counter {
+    var n: Int;
+    func Get(self) -> Int { return n; }
+    private func Clear(inout self) -> Void { n = 0; }
+}
+EOF
+cp "$WORK_DIR/private_receiver_change/counter.pgy" \
+    "$WORK_DIR/private_receiver_function/counter.pgy"
+cat > "$WORK_DIR/private_receiver_change/main.pgy" <<'EOF'
+import "counter.pgy";
+func Main() -> Void {
+    var counter = Counter(1);
+    counter.Clear();
+    Log(counter.Get());
+}
+EOF
+sed 's/counter.Clear()/Counter_Clear(counter)/' \
+    "$WORK_DIR/private_receiver_change/main.pgy" \
+    > "$WORK_DIR/private_receiver_function/main.pgy"
+run_fail "private_receiver_change" \
+    "Member 'Counter.Clear' is not accessible across the current visibility boundary" \
+    "$WORK_DIR/private_receiver_change/main.pgy"
+run_fail "private_receiver_function" \
+    "Callable 'Counter_Clear' is not accessible across the current visibility boundary" \
+    "$WORK_DIR/private_receiver_function/main.pgy"
+
 # An intent takes its file's export visibility like a function: public in a
 # file with no `export`, private in a file with exports unless exported. The
 # module normalizer skipped intents, so an imported intent stayed private.

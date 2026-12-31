@@ -40,6 +40,11 @@ bool explicit_member_access_allowed(ASTNode *decl,
                                     bool has_explicit_access,
                                     SemanticContext *ctx);
 
+/* A call by name. A method called with its receiver as an argument keeps the
+ * access of the method, which is no module export of its own. */
+bool callable_reference_allowed(ASTNode *callable, const ASTNode *site,
+                                SemanticContext *ctx);
+
 /* True if a type/declaration reference at `site` may resolve to `decl`.
  * Honors `is_exported`, ability access modifier, and cross-module rules. */
 bool explicit_type_reference_allowed(ASTNode *decl,

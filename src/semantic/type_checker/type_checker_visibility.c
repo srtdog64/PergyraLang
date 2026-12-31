@@ -27,16 +27,13 @@ nominal_decl_matches_runtime_type(ASTNode *decl, Type *object_type)
         && strcmp(ast_class_name(decl), object_type->name) == 0;
 }
 
-bool
-private_member_access_allowed(ASTNode *decl, Type *object_type, SemanticContext *ctx)
+/* Whether the body being checked belongs to `decl`. */
+static bool
+inside_class_decl(const ASTNode *decl, SemanticContext *ctx)
 {
-    ASTNode *host;
+    ASTNode *host = current_host_decl(ctx);
 
-    if (!nominal_decl_matches_runtime_type(decl, object_type) || ctx == NULL)
-        return false;
-
-    host = current_host_decl(ctx);
-    if (host == NULL || host->type != AST_CLASS_DECL)
+    if (decl == NULL || host == NULL || host->type != AST_CLASS_DECL)
         return false;
 
     if (host == decl)
@@ -45,6 +42,13 @@ private_member_access_allowed(ASTNode *decl, Type *object_type, SemanticContext 
     return ast_class_name(host) != NULL
         && ast_class_name(decl) != NULL
         && strcmp(ast_class_name(host), ast_class_name(decl)) == 0;
+}
+
+bool
+private_member_access_allowed(ASTNode *decl, Type *object_type, SemanticContext *ctx)
+{
+    return nominal_decl_matches_runtime_type(decl, object_type)
+        && inside_class_decl(decl, ctx);
 }
 
 bool
@@ -63,6 +67,17 @@ cross_module_member_access(ASTNode *decl, SemanticContext *ctx)
     return !same_module_origin(ctx->current_module_path, decl->origin_path);
 }
 
+static bool
+member_access_allowed(ASTNode *decl, AccessModifier access,
+                      bool has_explicit_access, bool inside, SemanticContext *ctx)
+{
+    if (!has_explicit_access || access == ACCESS_PUBLIC || inside)
+        return true;
+    if (access == ACCESS_PRIVATE)
+        return false;
+    return access != ACCESS_PROTECTED || !cross_module_member_access(decl, ctx);
+}
+
 bool
 explicit_member_access_allowed(ASTNode *decl,
                                Type *object_type,
@@ -70,18 +85,8 @@ explicit_member_access_allowed(ASTNode *decl,
                                bool has_explicit_access,
                                SemanticContext *ctx)
 {
-    if (!has_explicit_access)
-        return true;
-    if (access == ACCESS_PUBLIC)
-        return true;
-    if (access == ACCESS_PRIVATE)
-        return private_member_access_allowed(decl, object_type, ctx);
-    if (access == ACCESS_PROTECTED) {
-        if (private_member_access_allowed(decl, object_type, ctx))
-            return true;
-        return !cross_module_member_access(decl, ctx);
-    }
-    return true;
+    return member_access_allowed(decl, access, has_explicit_access,
+        private_member_access_allowed(decl, object_type, ctx), ctx);
 }
 
 bool
@@ -104,6 +109,18 @@ explicit_type_reference_allowed(ASTNode *decl, const ASTNode *site, SemanticCont
         return ast_ability_access(decl) == ACCESS_PUBLIC;
     }
     return decl->is_exported;
+}
+
+bool
+callable_reference_allowed(ASTNode *callable, const ASTNode *site,
+                           SemanticContext *ctx)
+{
+    ASTNode *host = ast_func_param_is_written_receiver(ast_func_param(callable, 0))
+        ? semantic_host_index_callable_owner(ctx, callable) : NULL;
+    if (host == NULL)
+        return explicit_type_reference_allowed(callable, site, ctx);
+    return member_access_allowed(host, ast_func_access(callable),
+        ast_func_has_explicit_access(callable), inside_class_decl(host, ctx), ctx);
 }
 
 /* Compare the borrowed row pointer to a current host index entry before
