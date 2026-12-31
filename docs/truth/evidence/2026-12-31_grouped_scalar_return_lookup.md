@@ -1,0 +1,10 @@
+# Grouped scalar result lookup shares ordinary callable resolution
+
+Checked December 31, 2026 KST. Source commit `540f77cdd2e9b37f0bb1e834c6d031fbb7a21a41`, tree `0fb1abd1c9966c8fd856063214ff518b6f3dce3d`, base `94df5b76724f58fc41b9ebcaec1d5dd61be2b79e`. Exact patch SHA-256 `6572d2a6564824d9ac130c502d131542f3c88a1201dc7db170370edacdd2320f`. Independent scoped source and C component GO, exact tree reproduced.
+
+Existing grouped callee and whole-argument-span helpers move unchanged from the statement checker to the shared callable-resolution owner. Expression type lookup for grouped identifiers consumes the same checked declaration lookup; local name shadowing is not replaced by a global function's result. This bounded source projection handles existing Bool/Int facts only. It does not define additional result semantics, change Never or Exit return, alter flow verification, or admit execution/ABI/ownership. Other unsupported grouped expression kinds remain unresolved.
+
+- Root replayed 57 ordinary/group/double-group cases on baseline and candidate actual focused C semantic binaries: 21 accepted, 36 refused, 18 formerly missed errors restored, every recorded output/status hash agrees. Historical native emitter verdict in archived comparison matches.
+- Root replayed 122 existing semantic and 18 prior call cases (identical recorded results and stream hashes); 63 comment and 45 Exit cases retain the recorded verdicts. Existing group shadowing callable parameter positives 3/3 in author evidence. Extended extracted gate 92 checks (80 prior and 12 new result probes), baseline failure and candidate pass; current whole parity script not executed.
+- Production owner size 351, 374 and 592 counted lines (600 cap). No cap raised. Existing noncallable-local, callable-parameter arity and chained-member checker misses are not repaired here. No full C/LLVM production/installed driver, LSan, CI or registry row closure claim.
+- Raw evidence local `D:/pgy-group-0da56-f97/bool94/HANDOFF.md`, matrix and hashes.
