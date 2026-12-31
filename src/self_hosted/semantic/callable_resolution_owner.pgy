@@ -233,17 +233,14 @@ func SemanticConstructorTargetSyntaxId(ref identities: SemanticConstructorTarget
     return MapGet(identities.ids, name);
 }
 
-// One declared-name array with its exact and '_'-suffix lookups, built once
-// per callable table. SemanticCallableIndex scans the array on every call; a
-// table answers the same question by map lookup. Suffix keys are every
-// non-empty text after a '_' in a name, so a source name matches a row exactly
-// when the row ends with "_" + that name, as in the scan.
+// One declared-name array with its exact lookup, built once per callable
+// table. A call names its function exactly: the parser has already bound the
+// names of the enclosing module and namespace, so a name that matches only
+// the end of a declared name is undefined.
 struct SemanticCallableNameTable {
     names: Array<String>;
     exact_first_rows: HashMap<String, Int>;
     exact_row_counts: HashMap<String, Int>;
-    suffix_first_rows: HashMap<String, Int>;
-    suffix_row_counts: HashMap<String, Int>;
     // The row of each generic callable, by declared name, in two columns:
     // its formals and its parameter types, each joined by "|".
     generic_rows: HashMap<String, Int>;
@@ -265,41 +262,16 @@ func SemanticCallableNameTableCount(
     MapSet(row_counts, key, 1);
 }
 
-// Scans with a ref array: CharCode's length proof holds for ref rows only.
 func SemanticCallableNameTableFill(
     ref names: Array<String>,
     inout exact_first_rows: HashMap<String, Int>,
-    inout exact_row_counts: HashMap<String, Int>,
-    inout suffix_first_rows: HashMap<String, Int>,
-    inout suffix_row_counts: HashMap<String, Int>
+    inout exact_row_counts: HashMap<String, Int>
 ) -> Void {
-    let separator: Int = SourceByteOf("_");
     var row: Int = 0;
     while row < ArrayLength(names) {
-        // One unchanged row index lets every read observe the row in place.
-        let declared_row: Int = row;
-        let declared_len: Int = StringLength(names[declared_row]);
-        var separators: Array<Int> = [];
-        var at: Int = 0;
-        if ImportPrivateIdentity(names[declared_row]) { at = declared_len; }
-        while at < declared_len - 1 {
-            if CharCode(names[declared_row], declared_len, at) == separator {
-                ArrayPush(separators, at);
-            }
-            at = at + 1;
-        }
-        var slot: Int = 0;
-        while slot < ArrayLength(separators) {
-            let start: Int = separators[slot] + 1;
-            SemanticCallableNameTableCount(
-                suffix_first_rows, suffix_row_counts,
-                Substring(names[declared_row], start, declared_len - start),
-                declared_row);
-            slot = slot + 1;
-        }
         // The count keeps its key, so it receives a copy, never the row itself.
         SemanticCallableNameTableCount(exact_first_rows, exact_row_counts,
-            Concat("", names[declared_row]), declared_row);
+            Concat("", names[row]), row);
         row = row + 1;
     }
 }
@@ -323,14 +295,10 @@ func SemanticCallableNameTableWithTargets(
     }
     var exact_first_rows: HashMap<String, Int> = MapNew();
     var exact_row_counts: HashMap<String, Int> = MapNew();
-    var suffix_first_rows: HashMap<String, Int> = MapNew();
-    var suffix_row_counts: HashMap<String, Int> = MapNew();
-    SemanticCallableNameTableFill(table_names, exact_first_rows, exact_row_counts,
-        suffix_first_rows, suffix_row_counts);
+    SemanticCallableNameTableFill(table_names, exact_first_rows, exact_row_counts);
     let generic_rows: HashMap<String, Int> = MapNew();
     return SemanticCallableNameTable(table_names, exact_first_rows,
-        exact_row_counts, suffix_first_rows, suffix_row_counts,
-        generic_rows, [], [], targets);
+        exact_row_counts, generic_rows, [], [], targets);
 }
 
 // The stored value for a key, or -1 when no row has it.
@@ -365,13 +333,6 @@ func SemanticCallableIndexInTable(
         return Some(SemanticCallableNameTableValue(
             table.exact_first_rows, source_name));
     }
-    if exact_count > 1 {
-        return None;
-    }
-    if SemanticCallableNameTableValue(table.suffix_row_counts, source_name) == 1 {
-        return Some(SemanticCallableNameTableValue(
-            table.suffix_first_rows, source_name));
-    }
     return None;
 }
 
@@ -385,6 +346,7 @@ func SemanticCallableResolutionContractReady() -> Bool {
         names, "SelfHostPath.JoinRelativePath"
     );
     let ambiguous_names: Array<String> = ["A_Run", "B_Run"];
+    let table: SemanticCallableNameTable = SemanticCallableNameTableFromNames(names);
     return SemanticCallableCanonicalDeclaredName("Box", "Get") ==
             "Box_Get" &&
         SemanticCallableCanonicalDeclaredName("", "Main") == "Main" &&
@@ -400,6 +362,8 @@ func SemanticCallableResolutionContractReady() -> Bool {
         ) &&
         IsSome(exact) && UnwrapOption(exact) == 2 &&
         IsSome(local_match) && UnwrapOption(local_match) == 0 &&
+        IsSome(SemanticCallableIndexInTable(table, "Main")) &&
+        !IsSome(SemanticCallableIndexInTable(table, "IsAbsolute")) &&
         IsSome(qualified) && UnwrapOption(qualified) == 1 &&
         !IsSome(SemanticCallableIndex(ambiguous_names, "Run"));
 }

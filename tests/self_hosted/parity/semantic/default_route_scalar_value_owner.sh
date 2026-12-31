@@ -111,6 +111,26 @@ expect_values() {
     done
 }
 
+# expect_undefined NAME FIXTURE LEG...: no executable, and the checker says so
+expect_undefined() {
+    local name="$1" fixture="$2"
+    shift 2
+    local leg out_rel
+    for leg in "$@"; do
+        out_rel="$WORK_REL/$name-$leg.exe"
+        if compile "$fixture" "$leg" "$out_rel"; then
+            fail "$leg accepted $name"
+        fi
+        [[ ! -e "$ROOT_DIR/$out_rel" ]] || fail "$leg left an executable for $name"
+        grep -Eq 'Undefined function|undefined_function' \
+            "$ROOT_DIR/$out_rel.log" ||
+            { cat "$ROOT_DIR/$out_rel.log" >&2; fail "$leg refused $name for another reason"; }
+    done
+}
+
+expect_undefined undefined-name-suffix "$FIXTURES/undefined_name_suffix.pgy" \
+    native-c native-llvm default-c default-llvm
+
 # The default LLVM route refuses Long Abs/Min/Max programs before emission, so
 # the width case runs on the three legs that compile it.
 expect_values reserved-word-escape \

@@ -1,0 +1,7 @@
+// `Attack` is no function here, even though one name ends with it.
+func Player_Attack(v: Int) -> Int { return v * 3; }
+
+func Main() -> Void {
+    let hp: Int = Attack(2);
+    Log(hp);
+}
