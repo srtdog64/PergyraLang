@@ -125,6 +125,10 @@ expect_values bool-ordering \
     tests/cases/backend_compare/bool_ordering/main.pgy \
     $'lt true\nle true\ngt false\nge false\nlt false\nle false\ngt true\nge true\nlt false\nle true\ngt false\nge true\nliteral true\ngrouped true' \
     native-c native-llvm default-c
+expect_values namespace-local-name-shadow \
+    tests/cases/backend_compare/namespace_local_name_shadow/main.pgy \
+    $'20\n20\n20\n3' \
+    native-c native-llvm default-c default-llvm
 expect_values platform-macro-names "$FIXTURES/platform_macro_names.pgy" \
     $'15\nmissing' native-c native-llvm default-c
 expect_values long-math-width "$FIXTURES/long_math_width.pgy" \

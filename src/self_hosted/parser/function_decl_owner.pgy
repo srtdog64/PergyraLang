@@ -205,6 +205,7 @@ func ParseFunctionObserved(
     i = cursor_out[0];
     i = ParseExpectInWithin(location_context, content, content_extent, i, "(", "function");
     var param_lines: Array<String> = [];
+    var param_names: Array<String> = [];
     i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
     if !ParserByteIsWithin(content, content_extent, i, ")") {
         while true {
@@ -261,6 +262,7 @@ func ParseFunctionObserved(
                     "construct", "parameter", "name", p_name);
             }
             ArrayPush(param_lines, Concat(IndentStr(base_indent + 4), Concat(param_mode_prefix, Concat(p_name, Concat(": ", p_type)))));
+            ArrayPush(param_names, p_name);
             i = SkipWhitespaceAndCommentsWithin(content, content_extent, content_extent, i);
             if ParserByteIsWithin(content, content_extent, i, ",") {
                 i = i + 1;
@@ -456,10 +458,19 @@ func ParseFunctionObserved(
         }
     } else {
         ArraySet(cursor_out, 0, i);
-        body_text = ParseBlockObserved(
-            content, content_extent, i, cursor_out, base_indent + 6, expression_graphs,
-            location_context, source_locations
-        );
+        if ParserParametersHideCalls(location_context.bindings, param_names) {
+            var body_context: ParserSourceLocationContext = Clone(location_context);
+            body_context.bindings = ParserModuleBindingsInBody(location_context.bindings, param_names);
+            body_text = ParseBlockObserved(
+                content, content_extent, i, cursor_out, base_indent + 6, expression_graphs,
+                body_context, source_locations
+            );
+        } else {
+            body_text = ParseBlockObserved(
+                content, content_extent, i, cursor_out, base_indent + 6, expression_graphs,
+                location_context, source_locations
+            );
+        }
         i = cursor_out[0];
     }
 

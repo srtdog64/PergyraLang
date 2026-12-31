@@ -1,0 +1,20 @@
+// A parameter hides the module function of the same name.
+func Hidden(v: Int) -> Int { return v + 1; }
+
+namespace Num {
+    export func Next(v: Int) -> Int { return v + 1; }
+
+    export func ByParameter(Next: func(Int) -> Int, v: Int) -> Int {
+        return Next(v);
+    }
+
+    export func ByPipe(Next: func(Int) -> Int, v: Int) -> Int {
+        return v |> Next;
+    }
+
+    export func Plain(v: Int) -> Int { return Next(v); }
+}
+
+export func PrivateByParameter(Hidden: func(Int) -> Int, v: Int) -> Int {
+    return Hidden(v);
+}

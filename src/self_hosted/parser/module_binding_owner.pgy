@@ -42,6 +42,47 @@ func ParserBoundCall(ref bindings: ParserModuleBindings, name: String) -> String
     return ParserBoundName(bindings.public_call_names, bindings.public_prefix, name);
 }
 
+func ParserNameListed(ref names: Array<String>, name: String) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(names) {
+        if names[i] == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+func ParserNamesWithout(ref names: Array<String>, ref hidden: Array<String>) -> Array<String> {
+    var kept: Array<String> = [];
+    var i: Int = 0;
+    while i < ArrayLength(names) {
+        if !ParserNameListed(hidden, names[i]) { ArrayPush(kept, Clone(names[i])); }
+        i = i + 1;
+    }
+    return kept;
+}
+
+// A parameter hides the module function of the same name for the whole
+// body, so its calls keep the written name. Types have names of their own.
+func ParserParametersHideCalls(ref bindings: ParserModuleBindings, ref parameters: Array<String>) -> Bool {
+    var i: Int = 0;
+    while i < ArrayLength(parameters) {
+        if ParserNameListed(bindings.call_names, parameters[i]) ||
+            ParserNameListed(bindings.public_call_names, parameters[i]) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+func ParserModuleBindingsInBody(ref bindings: ParserModuleBindings,
+    ref parameters: Array<String>) -> ParserModuleBindings {
+    let types: Array<String> = Clone(bindings.type_names);
+    let public_types: Array<String> = Clone(bindings.public_type_names);
+    let calls: Array<String> = ParserNamesWithout(bindings.call_names, parameters);
+    let public_calls: Array<String> = ParserNamesWithout(bindings.public_call_names, parameters);
+    return ParserModuleBindings(Clone(bindings.prefix), Clone(bindings.public_prefix),
+        bindings.serialized, types, calls, public_types, public_calls);
+}
+
 // Index only the headers in this scope. Forward references need the complete
 // inventory before a body builds its expression graph. Nested scopes have
 // their own declaration cursor and do not contribute names to their parent.

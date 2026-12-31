@@ -1,0 +1,10 @@
+import "math.pgy";
+
+func Ten(v: Int) -> Int { return v * 10; }
+
+func Main() -> Void {
+    Log(Num.ByParameter(Ten, 2));
+    Log(PrivateByParameter(Ten, 2));
+    Log(Num.ByPipe(Ten, 2));
+    Log(Num.Plain(2));
+}
