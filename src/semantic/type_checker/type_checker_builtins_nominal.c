@@ -38,7 +38,14 @@ type_check_try_file_builtin(ASTNode *call, BuiltinKind kind,
     }
     args[0] = write ? TYPE_BOOL : TYPE_STRING;
     args[1] = io_error->type;
-    return type_create_constructed(TYPE_RESULT, args, 2);
+    /* The parameter-flow result relation reads this sealed receipt. */
+    Type *result = type_create_constructed(TYPE_RESULT, args, 2);
+    if (result == NULL || result->name == NULL ||
+        !ast_call_set_semantic_value_type_name_copy(call, result->name)) {
+        semantic_error(ctx, call, "%s result type receipt could not be recorded", name);
+        return TYPE_UNKNOWN;
+    }
+    return result;
 }
 
 /* The zone and world query builtins (HasState, HasProjection, HasLayer,

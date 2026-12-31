@@ -302,6 +302,20 @@ static bool publication_result_relation(const SemanticContext *ctx, const ASTNod
         *external_retains = false;
         return true;
     }
+    if (row->builtin == BUILTIN_TRY_READ_FILE || row->builtin == BUILTIN_TRY_WRITE_FILE) {
+        /* The read text and the error are new; the call keeps neither its
+         * path nor its text. */
+        PublishedNode *input = publication_current_value(ctx, row->arguments[ordinal].node);
+        if (!row->kind_present || row->declaration != 0 || row->value_binding != 0 ||
+            row->target_shape != AST_IDENTIFIER || row->target_binding != 0 ||
+            row->argument_count != (row->builtin == BUILTIN_TRY_READ_FILE ? 1u : 2u) ||
+            input == NULL || input->node != ast_call_argument(call, ordinal) ||
+            !type_equals(input->value_type, TYPE_STRING) ||
+            !type_is_constructed_named(row->value_type, "Result")) return false;
+        *result_depends = false;
+        *external_retains = false;
+        return true;
+    }
     PublishedNode *arg = publication_current_value(ctx, ast_call_argument(call, 0));
     const char *result = ast_call_semantic_value_type_name(call);
     if (arg == NULL || !row->result_relation || !row->kind_present ||
@@ -330,7 +344,8 @@ static bool publication_result_relation(const SemanticContext *ctx, const ASTNod
             row->value_type != row->relation_output_type || !type_is_read_view(row->value_type) ||
             type_slot_inner_type(row->value_type) != type_slot_inner_type(row->relation_input_type)) return false;
     } else if (row->builtin != BUILTIN_NOT_BUILTIN || !row->stdlib) return false;
-    *result_depends = ordinal == 0 && (row->builtin != BUILTIN_READ || backing);
+    *result_depends = (ordinal == 0 && (row->builtin != BUILTIN_READ || backing)) ||
+        publication_payload_read(row, ordinal);
     *external_retains = false;
     return true;
 }

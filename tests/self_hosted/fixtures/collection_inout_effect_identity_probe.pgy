@@ -31,22 +31,11 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
             }
             row = row + 1;
         }
-        let selection: Long = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
+        let selection: SemanticAstBuiltinArgumentRetentionSelection = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
             analysis.signatures, tables);
-        if mutation != 125 { Log(selection < 0L); return; }
-        var parsed: Bool = false;
-        var trimmed: Bool = false;
-        var remaining: Long = selection;
-        row = 0;
-        while row < SemanticBuiltinArgumentRetentionCount() {
-            let retention: SemanticBuiltinArgumentRetentionRow =
-                SemanticBuiltinArgumentRetentionRowAt(row);
-            if retention.source_name == "ToInt" { parsed = remaining % 2L == 1L; }
-            if retention.source_name == "StringTrim" { trimmed = remaining % 2L == 1L; }
-            remaining = remaining / 2L;
-            row = row + 1;
-        }
-        Log(SemanticBuiltinArgumentRetentionProjectionReady() && selection >= 0L && parsed && trimmed);
+        if mutation != 125 { Log(!selection.ok); return; }
+        Log(SemanticBuiltinArgumentRetentionProjectionReady() && selection.ok &&
+            MapHas(selection.rows, "ToInt") && MapHas(selection.rows, "StringTrim"));
         return;
     }
     if mutation == 119 {
@@ -217,10 +206,9 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
     }
     if !bundle.verdict.ok { Log(bundle.verdict.diagnostic_code); Exit(2); }
     if mutation >= 133 && mutation <= 141 {
-        let selection: Long = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
+        let selection: SemanticAstBuiltinArgumentRetentionSelection = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
             analysis.signatures, analysis.function_tables);
-        // Row positions come from the registry, which grows; the prefix rows
-        // must stay above bit 31 so the selection needs a Long.
+        // Row positions come from the registry, which grows.
         var write_row: Int = -1;
         var prefix_row: Int = -1;
         var registry_row: Int = 0;
@@ -230,28 +218,19 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
             if entry.valid && entry.builtin_identity == "SUB_STARTS_WITH_LEN" && prefix_row < 0 { prefix_row = registry_row; }
             registry_row = registry_row + 1;
         }
-        var prefix_bit: Long = 1L;
-        var write_second_bit: Long = 2L;
-        var beyond_bit: Long = 1L;
-        var power: Int = 0;
-        while power < SemanticBuiltinArgumentRetentionCount() {
-            if power < prefix_row { prefix_bit = prefix_bit * 2L; }
-            if power < write_row { write_second_bit = write_second_bit * 2L; }
-            beyond_bit = beyond_bit * 2L;
-            power = power + 1;
-        }
         let first_prefix: SemanticBuiltinArgumentRetentionRow =
             SemanticBuiltinArgumentRetentionRowAt(prefix_row);
         let second_prefix: SemanticBuiltinArgumentRetentionRow =
             SemanticBuiltinArgumentRetentionRowAt(prefix_row + 1);
-        let high_rows: Bool = selection >= 0L && write_row >= 0 && prefix_row > 31 &&
+        let selected: Bool = selection.ok && write_row >= 0 && prefix_row >= 0 &&
             first_prefix.valid && second_prefix.valid &&
             first_prefix.builtin_identity == "SUB_STARTS_WITH_LEN" &&
             second_prefix.builtin_identity == first_prefix.builtin_identity &&
             first_prefix.argument_ordinal == 0 && second_prefix.argument_ordinal == 3 &&
-            (selection / prefix_bit) % 2L == 1L &&
-            (selection / (prefix_bit * 2L)) % 2L == 1L;
-        if mutation == 133 { Log(high_rows); return; }
+            MapHas(selection.rows, "Write") && MapGet(selection.rows, "Write") == write_row &&
+            MapHas(selection.rows, "SubStartsWithLen") &&
+            MapGet(selection.rows, "SubStartsWithLen") == prefix_row;
+        if mutation == 133 { Log(selected); return; }
         let facts: Array<SemanticAstBuiltinArgumentRetentionCallFact> =
             analysis.expression_surfaces.expression_graph.arena.identities
                 .builtin_argument_retention_calls;
@@ -271,7 +250,7 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
             }
             fact_index = fact_index + 1;
         }
-        if !high_rows || write_count != 1 || prefix_count != 1 ||
+        if !selected || write_count != 1 || prefix_count != 1 ||
             !SemanticAstBuiltinArgumentRetentionCallFactsReady(
                 analysis.expression_surfaces) {
             Log(false); return;
@@ -309,17 +288,20 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
             return;
         }
         var call: SemanticAstBuiltinArgumentRetentionCallFact = prefix_call;
-        var mask: Long = selection;
-        if mutation == 137 { call = write_call; mask = selection - write_second_bit; }
-        if mutation == 136 { mask = selection - prefix_bit * 2L; }
-        if mutation == 138 { mask = selection + beyond_bit; }
-        if mutation == 139 { mask = -1L; }
+        // A selection row must be the registry row of the called name.
+        var wrong_rows: HashMap<String, Int> = MapNew();
+        if mutation == 136 { MapSet(wrong_rows, "SubStartsWithLen", write_row); }
+        if mutation == 137 { call = write_call; MapSet(wrong_rows, "Write", prefix_row); }
+        if mutation == 138 { MapSet(wrong_rows, "SubStartsWithLen", SemanticBuiltinArgumentRetentionCount()); }
+        if mutation == 139 { MapSet(wrong_rows, "SubStartsWithLen", prefix_row); }
+        let wrong: SemanticAstBuiltinArgumentRetentionSelection =
+            SemanticAstBuiltinArgumentRetentionSelection(mutation != 139, wrong_rows);
         if mutation >= 136 && mutation <= 139 {
             let recorded: Bool = SemanticAstBuiltinArgumentRetentionRecordResolvedCall(
                 selection, graph, call.owner_node_id, call.lane,
                 call.local_call_ordinal, call.call_node, call.call_node);
             let refused: Bool = !SemanticAstBuiltinArgumentRetentionRecordResolvedCall(
-                mask, graph, call.owner_node_id, call.lane,
+                wrong, graph, call.owner_node_id, call.lane,
                 call.local_call_ordinal, call.call_node, call.call_node);
             Log(recorded && refused);
             return;
@@ -451,10 +433,10 @@ func CollectionInoutEffectIdentityProbeMain(args: Array<String>) -> Void with ca
         }
         if mutation == 116 { tables.returns[string_length] = "String"; }
         if mutation == 117 { tables.params[string_length] = "Unknown"; }
-        let selection: Long = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
+        let selection: SemanticAstBuiltinArgumentRetentionSelection = SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
             analysis.signatures, tables);
-        if mutation == 118 { Log(selection >= 0L); }
-        else { Log(selection < 0L); }
+        if mutation == 118 { Log(selection.ok); }
+        else { Log(!selection.ok); }
         return;
     }
     var signature: Int = -1;

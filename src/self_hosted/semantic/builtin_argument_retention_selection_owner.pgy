@@ -64,24 +64,39 @@ func SemanticBuiltinRetentionSourceContractKnown(name: String) -> Bool {
 import "ast_expression/ast_expression_function_table_fact_owner.pgy";
 import "builtin_shadow_owner.pgy";
 
+// The builtins this program calls under their registry contract: source name
+// to the first registry row of that name. A name left out is shadowed or has
+// no contract here.
+struct SemanticAstBuiltinArgumentRetentionSelection {
+    ok: Bool;
+    rows: HashMap<String, Int>;
+}
+
 func SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
     ref signatures: SemanticAstFunctionSignatureFacts,
     ref function_tables: SemanticAstExpressionFunctionTableFacts
-) -> Long {
+) -> SemanticAstBuiltinArgumentRetentionSelection {
+    var rows: HashMap<String, Int> = MapNew();
     if !signatures.ok ||
         !SemanticAstExpressionFunctionTableFactsReady(function_tables) ||
-        !SemanticBuiltinArgumentRetentionProjectionReady() { return -1L; }
-    let retention_count: Int = SemanticBuiltinArgumentRetentionCount();
-    if retention_count < 1 || retention_count > 63 { return -1L; }
-    var selected_mask: Long = 0L;
-    var selected_bit: Long = 1L;
+        !SemanticBuiltinArgumentRetentionProjectionReady() {
+        return SemanticAstBuiltinArgumentRetentionSelection(false, rows);
+    }
     var retention_row: Int = 0;
-    while retention_row < retention_count {
+    while retention_row < SemanticBuiltinArgumentRetentionCount() {
         let retention: SemanticBuiltinArgumentRetentionRow =
             SemanticBuiltinArgumentRetentionRowAt(retention_row);
         if !retention.valid || retention.source_name == "" ||
-            retention.builtin_identity == "" { return -1L; }
-        if SemanticBuiltinSignatureSelectedForProgram(
+            retention.builtin_identity == "" {
+            return SemanticAstBuiltinArgumentRetentionSelection(false, rows);
+        }
+        if MapHas(rows, retention.source_name) {
+            let first: SemanticBuiltinArgumentRetentionRow =
+                SemanticBuiltinArgumentRetentionRowAt(MapGet(rows, retention.source_name));
+            if first.builtin_identity != retention.builtin_identity {
+                return SemanticAstBuiltinArgumentRetentionSelection(false, rows);
+            }
+        } else if SemanticBuiltinSignatureSelectedForProgram(
                 signatures, function_tables.callables.constructor_targets, retention.source_name) &&
             SemanticBuiltinRetentionSourceContractKnown(retention.source_name) {
             var matches: Int = 0;
@@ -91,16 +106,19 @@ func SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
                     if !SemanticBuiltinRetentionSourceSignatureMatches(
                             retention.source_name,
                             function_tables.returns[table_row],
-                            function_tables.params[table_row]) { return -1L; }
+                            function_tables.params[table_row]) {
+                        return SemanticAstBuiltinArgumentRetentionSelection(false, rows);
+                    }
                     matches = matches + 1;
                 }
                 table_row = table_row + 1;
             }
-            if matches != 1 { return -1L; }
-            selected_mask = selected_mask + selected_bit;
+            if matches != 1 {
+                return SemanticAstBuiltinArgumentRetentionSelection(false, rows);
+            }
+            MapSet(rows, retention.source_name, retention_row);
         }
         retention_row = retention_row + 1;
-        if retention_row < retention_count { selected_bit = selected_bit * 2L; }
     }
-    return selected_mask;
+    return SemanticAstBuiltinArgumentRetentionSelection(true, rows);
 }

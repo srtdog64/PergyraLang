@@ -79,14 +79,20 @@ stdlib_variant_seal_value_type(ASTNode *expr, const Type *type,
             "Out of memory while recording the call's value type");
 }
 
-/* The type a Result unwrap yields: the operand's payload or its error. */
+/* The type an unwrap yields: the operand's payload or its error. MIR types a
+ * local from it, and the value stays part of the operand. */
 static Type *
-stdlib_variant_result_side(ASTNode *expr, Type *side, SemanticContext *ctx)
+stdlib_variant_unwrapped(ASTNode *expr, const Type *operand, Type *side,
+                         SemanticContext *ctx)
 {
     Type *value = stdlib_variant_normalize_type(side);
 
     if (value != TYPE_UNKNOWN)
         stdlib_variant_seal_value_type(expr, value, ctx);
+    if (!ctx->has_error && stdlib_variant_relation_type_ready(value) &&
+        semantic_param_publication_pending(ctx) &&
+        !semantic_param_publication_record_checked_result_relation(ctx, expr, operand, value, 0, 0))
+        semantic_error(ctx, expr, "Checked unwrap result relation publication failed");
     return value;
 }
 
@@ -229,18 +235,9 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
             return TYPE_UNKNOWN;
         ot = stdlib_variant_normalize_type(
             type_check_expression(ast_call_argument(expr, 0), ctx));
-        if (type_is_constructed_named(ot, "Option")) {
-            Type *payload = stdlib_variant_normalize_type(
-                type_get_constructed_arg(ot, 0));
-            /* The operand's payload type; MIR types a local from it. */
-            if (payload != TYPE_UNKNOWN)
-                stdlib_variant_seal_value_type(expr, payload, ctx);
-            if (!ctx->has_error && stdlib_variant_relation_type_ready(payload) &&
-                semantic_param_publication_pending(ctx) &&
-                !semantic_param_publication_record_checked_result_relation(ctx, expr, ot, payload, 0, 0))
-                semantic_error(ctx, expr, "Checked UnwrapOption result relation publication failed");
-            return payload;
-        }
+        if (type_is_constructed_named(ot, "Option"))
+            return stdlib_variant_unwrapped(expr, ot,
+                type_get_constructed_arg(ot, 0), ctx);
         semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
             PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
             PGY_FIX_MATCH_BUILTIN_SIGNATURE, ast_call_argument(expr, 0),
@@ -254,7 +251,7 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
             return TYPE_UNKNOWN;
         rt = stdlib_variant_result_operand(expr, name, "UnwrapOption", ctx);
         if (type_is_constructed_named(rt, "Result"))
-            return stdlib_variant_result_side(expr,
+            return stdlib_variant_unwrapped(expr, rt,
                 type_get_constructed_arg(rt, 0), ctx);
         return TYPE_UNKNOWN;
     }
@@ -267,11 +264,11 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
             type_check_expression(ast_call_argument(expr, 0), ctx));
         if (type_is_constructed_named(rt, "Result")
             && type_constructed_arg_count(rt) == 2)
-            return stdlib_variant_result_side(expr,
+            return stdlib_variant_unwrapped(expr, rt,
                 type_get_constructed_arg(rt, 1), ctx);
         if (type_is_constructed_named(rt, "Result")
             && type_constructed_arg_count(rt) == 1)
-            return stdlib_variant_result_side(expr, TYPE_STRING, ctx);
+            return stdlib_variant_unwrapped(expr, rt, TYPE_STRING, ctx);
         semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
             PGY_CAUSE_BUILTIN_SIGNATURE_MISMATCH,
             PGY_FIX_MATCH_BUILTIN_SIGNATURE, ast_call_argument(expr, 0),
@@ -286,7 +283,7 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
         rt = stdlib_variant_result_operand(expr, name, "??", ctx);
         type_check_expression(ast_call_argument(expr, 1), ctx);
         if (type_is_constructed_named(rt, "Result"))
-            return stdlib_variant_result_side(expr,
+            return stdlib_variant_unwrapped(expr, rt,
                 type_get_constructed_arg(rt, 0), ctx);
         return TYPE_UNKNOWN;
     }

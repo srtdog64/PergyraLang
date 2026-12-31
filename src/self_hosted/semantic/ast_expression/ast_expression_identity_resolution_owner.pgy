@@ -47,10 +47,10 @@ func SemanticAstAnalysisResolveExpressionIdentities(
     if call_targets_resolved && !SemanticExactDirectPhaseWitnessReady(exact_direct_rows,
         artifact.identity_digest, artifact.count, count, ArrayLength(function_tables.callables.names)) { return false; }
     var exact_cursor: Int = 5;
-    let retention_selection: Long =
+    let retention_selection: SemanticAstBuiltinArgumentRetentionSelection =
         SemanticAstBuiltinArgumentRetentionSelectionFromFacts(
             signatures, function_tables);
-    if retention_selection < 0L {
+    if !retention_selection.ok {
         return false;
     }
     // The existing lexical environment owns local types even where the

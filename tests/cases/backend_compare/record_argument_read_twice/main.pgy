@@ -1,0 +1,53 @@
+// A record passed to functions that only read it stays usable: predicates and
+// unwraps of a Result, file calls, case conversion and container counts keep
+// no part of what they read.
+struct Loaded {
+    path: String;
+    level: Result<Int, String>;
+    title: Result<String, Int>;
+}
+
+struct Party {
+    names: List<String>;
+    seen: Set<Int>;
+    orders: Queue<Int>;
+}
+
+func Ready(l: Loaded) -> Bool { return IsOk(l.level); }
+func Broken(l: Loaded) -> Bool { return IsErr(l.level); }
+func LevelOr(l: Loaded, other: Int) -> Int { return UnwrapOr(l.level, other); }
+func Level(l: Loaded) -> Int { return Unwrap(l.level); }
+func Reason(l: Loaded) -> String { return UnwrapErr(l.level); }
+func TitleOr(l: Loaded, other: String) -> String { return UnwrapOr(l.title, other); }
+func Missing(l: Loaded) -> Bool { return !FileExists(l.path); }
+func Unreadable(l: Loaded) -> Bool {
+    let text: Result<String, IoError> = TryReadFile(l.path);
+    return IsErr(text);
+}
+func Shout(l: Loaded) -> String { return ToUpper(l.path); }
+func Whisper(l: Loaded) -> String { return ToLower(l.path); }
+
+func Count(p: Party) -> Int { return ListSize(p.names) + SetSize(p.seen) + QueueSize(p.orders); }
+func Knows(p: Party, id: Int) -> Bool { return SetHas(p.seen, id); }
+
+func Main() -> Void {
+    let good = Loaded("Save-One.missing", Ok(3), Ok("Cave"));
+    let bad = Loaded("Save-Two.missing", Err("no level"), Err(7));
+    Log(Ready(good)); Log(Ready(bad));
+    Log(Broken(good)); Log(Broken(bad));
+    Log(LevelOr(good, 9)); Log(LevelOr(bad, 9));
+    Log(Level(good)); Log(Reason(bad));
+    Log(TitleOr(good, "none")); Log(TitleOr(bad, "none"));
+    Log(Missing(good)); Log(Unreadable(good));
+    Log(Shout(good)); Log(Whisper(good)); Log(good.path);
+
+    var names: List<String> = ListNew();
+    ListPush(names, "Ann");
+    var seen: Set<Int> = SetNew();
+    SetAdd(seen, 4);
+    SetAdd(seen, 5);
+    var orders: Queue<Int> = QueueNew();
+    QueuePush(orders, 1);
+    let party = Party(names, seen, orders);
+    Log(Count(party)); Log(Knows(party, 4)); Log(Knows(party, 6)); Log(Count(party));
+}

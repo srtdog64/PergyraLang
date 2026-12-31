@@ -230,7 +230,8 @@ semantic_indexed_string_independent_result(const ASTNode *expression,
      * exact-copy or successful-allocation certificate. */
     if (name != NULL && builtin_kind == BUILTIN_NOT_BUILTIN &&
         ast_node_stable_id(expression) != 0 && ast_node_stable_id(callee) != 0 &&
-        ((strcmp(name, "StringTrim") == 0 && ast_call_arg_count(expression) == 1) ||
+        (((strcmp(name, "StringTrim") == 0 || strcmp(name, "ToUpper") == 0 ||
+           strcmp(name, "ToLower") == 0) && ast_call_arg_count(expression) == 1) ||
          (strcmp(name, "CharAtN") == 0 && ast_call_arg_count(expression) == 3) ||
          (strcmp(name, "Substring") == 0 && ast_call_arg_count(expression) == 3) ||
          (strcmp(name, "SubstringWithLen") == 0 && ast_call_arg_count(expression) == 4)))
