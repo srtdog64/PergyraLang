@@ -756,6 +756,7 @@ main() {
         "tests/cases/backend_compare/option_multi_same_binding_loop"
         "tests/cases/backend_compare/option_nested_same_binding_shadow"
         "tests/cases/backend_compare/match_nested_same_binding_shadow"
+        "tests/cases/backend_compare/constructor_many_ordered_fields"
         "tests/cases/backend_compare/continue_skip_odd"
         "tests/cases/backend_compare/sum_to_n_recursive"
         "tests/cases/backend_compare/recursive_funcs"
