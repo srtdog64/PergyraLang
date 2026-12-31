@@ -1,0 +1,27 @@
+// A decimal literal is a Float: beside a Float it must not widen the
+// arithmetic or the comparison.
+struct Body { x: Float; }
+
+func Lerp(a: Float, b: Float, t: Float) -> Float { return a + (b - a) * t; }
+
+func Same(a: Float) -> Bool { return a == 0.1; }
+
+func Show(label: String, value: Bool) -> Void {
+    if value { Log(label + " true"); } else { Log(label + " false"); }
+}
+
+func Main() -> Void {
+    let a: Float = 0.1;
+    let v: Array<Float> = [0.1, 0.2];
+    let s: Body = Body { x: 0.1 };
+    Show("local", a == 0.1);
+    Show("greater", a > 0.1);
+    Show("parameter", Same(0.1));
+    Show("element", v[1] == 0.2);
+    Show("field", s.x == 0.1);
+    Show("negative", 0.0 - a == -0.1);
+    Show("lerp", Lerp(0.1, 0.7, 0.3) == 0.28);
+    Log(ToString((a * 3.0 - 0.3) * 1000000000.0));
+    let big: Float = 16777216.0;
+    Log(ToString(big + 1.0 - 16777216.0));
+}

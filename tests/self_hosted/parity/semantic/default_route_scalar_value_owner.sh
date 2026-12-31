@@ -129,6 +129,10 @@ expect_values namespace-local-name-shadow \
     tests/cases/backend_compare/namespace_local_name_shadow/main.pgy \
     $'20\n20\n20\n3' \
     native-c native-llvm default-c default-llvm
+expect_values float-literal-width \
+    tests/cases/backend_compare/float_literal_width/main.pgy \
+    $'local true\ngreater false\nparameter true\nelement true\nfield true\nnegative true\nlerp true\n0\n0' \
+    native-c native-llvm default-c default-llvm
 expect_values platform-macro-names "$FIXTURES/platform_macro_names.pgy" \
     $'15\nmissing' native-c native-llvm default-c
 expect_values long-math-width "$FIXTURES/long_math_width.pgy" \
