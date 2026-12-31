@@ -1,0 +1,10 @@
+# Nominal where declaration extent reuses the existing generic parser
+
+Checked December 31, 2026 KST. Source commit `3285d3d42e9fed8ac1c34518b84cd42b3cbfe9f1`, tree `7a34f7891706bb66bfd1d047638f38cf504475c1`, base `6e0bdb4e3b0d011d261f3603b151285a696325ab`. Combined patch SHA-256 `f796be5397be10aa1761cb49e832f9c71280c3426a90e5199ebee8aa6eecbdbc`. Exact candidate tree independently reproduced. The prior narrower execution tree `4e728d1e20468e188af82d3da729514a35198dbe` has the same candidate files.
+
+The ordinary struct/class where clause parser formerly scanned until the next brace, potentially consuming another declaration. It now uses the existing common where owner to stop at the actual checked extent and retain the existing Constraints AST row type. Shared callers with different current native grammar are deliberately preserved: Party output unchanged, Roster expects a body opener (native rejects where). Existing historical mismatches in the remaining kinds are not resolved. No new language feature, semantic/domain authority, role dispatch, backend or runtime.
+
+- Root actual replay 102 inputs on native historical, original and candidate focused C tool legs (306 runs): all recorded stdout/stderr/status hashes exactly match. Ordinary 45/45 expected, Roster where 7/7 expected refuses, 50 other paths byte-for-byte preserved, 76/102 native-equivalent overall and 26 historical mismatches unchanged.
+- Root replay of 198 fixture rows (197 unique): all exact manifest source and output hashes and zero stderr match. Independent reviewer verified these receipts and scoped native grammar behavior; previous Party AST output regression removed. Extracted C parity leg seven checks passed in author evidence. Native historical seed, not current whole native build.
+- Production counted size 373/600, parity script 350. No cap raised. Full selected C/LLVM parity, installed/production runtime, registry SoT row, LSan and remote CI remain unverified.
+- Local raw evidence `pgy-nominal-check-94d-dy_3nb3e/narrow`, comparison/fixture replay and full patch receipt.
