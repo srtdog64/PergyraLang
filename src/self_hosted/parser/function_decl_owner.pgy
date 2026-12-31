@@ -435,6 +435,10 @@ func ParseFunctionObserved(
             }
         }
         if MatchLanguageWordWithin(content, content_extent, i, LanguageWordId.WordWhere) {
+            if constraint_clause != "" {
+                ParseRefuse(location_context, i, "declaration_clause_duplicate",
+                    "clause", "where", "construct", "function");
+            }
             constraint_clause = ParseGenericWhereClauseText(
                 location_context, content, content_extent, i, cursor_out);
             i = cursor_out[0];

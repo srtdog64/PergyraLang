@@ -1,0 +1,4 @@
+class Host {
+    func Test<T, U>(value: T) -> Void where T: Ready
+        where U: Other { return; }
+}
