@@ -35,6 +35,62 @@ llvm_register_required_ast_type(LLVMGenCtx *ctx,
     return NULL;
 }
 
+/* The named struct of a value type, without its body. It is registered before
+ * any body, so a field may hold it through a container whichever of the two is
+ * declared first (Array<Self>, or Array<Later>). A by-value reference needs
+ * the body and is ordered (llvm_register_active_nominal_types). */
+static LLVMClassTypeEntry *
+llvm_declare_nominal_struct(LLVMGenCtx *ctx, const char *name,
+                            bool is_subject, bool is_pointer_self_host)
+{
+    LLVMClassTypeEntry *entry = llvm_lookup_class(ctx, name);
+
+    if (entry != NULL)
+        return entry;
+    return llvm_register_class(ctx, name,
+        LLVMStructCreateNamed(ctx->context, name), is_subject,
+        is_pointer_self_host);
+}
+
+static LLVMClassTypeEntry *
+llvm_declare_class_struct(LLVMGenCtx *ctx, ASTNode *stmt,
+                          const MIRDeclHeader *header, const char *name)
+{
+    NominalDeclKind kind = llvm_active_has_mir(ctx)
+        ? mir_decl_header_nominal_kind_or(header, NOMINAL_DECL_CLASS)
+        : ast_class_nominal_kind(stmt);
+    bool is_subject = kind == NOMINAL_DECL_SUBJECT;
+
+    return llvm_declare_nominal_struct(ctx, name, is_subject,
+        llvm_active_has_mir(ctx)
+            ? mir_decl_header_uses_pointer_self(header)
+            : (is_subject || kind == NOMINAL_DECL_VESSEL));
+}
+
+void
+llvm_declare_nominal_type(LLVMGenCtx *ctx, ASTNode *stmt)
+{
+    const char *name = llvm_decl_node_name(stmt);
+    const MIRDeclHeader *header = name != NULL
+        ? llvm_find_decl_header_in_context_of_type(ctx, stmt->type, name)
+        : NULL;
+
+    /* Registration reports a missing header or name. */
+    if (header == NULL)
+        return;
+    if (stmt->type == AST_CLASS_DECL) {
+        (void)llvm_declare_class_struct(ctx, stmt, header, name);
+        return;
+    }
+    for (size_t i = 0; i < mir_decl_header_enum_variant_count(header); i++) {
+        if (mir_decl_enum_variant_param_count(
+                mir_decl_header_enum_variant(header, i)) > 0) {
+            (void)llvm_declare_nominal_struct(ctx, name, false, false);
+            return;
+        }
+    }
+}
+
 void
 llvm_register_enum_decl(LLVMGenCtx *ctx, ASTNode *stmt)
 {
@@ -78,7 +134,9 @@ llvm_register_enum_decl(LLVMGenCtx *ctx, ASTNode *stmt)
         }
     }
 
-    if (has_data && llvm_lookup_class(ctx, enum_name) == NULL) {
+    LLVMClassTypeEntry *declared = llvm_lookup_class(ctx, enum_name);
+    if (has_data && (declared == NULL
+            || LLVMIsOpaqueStruct(declared->struct_type))) {
         /* Type-array buffers used to feed LLVMStructSetBody and
          * llvm_class_add_field.  LLVM copies the array contents into its
          * own type definitions, so the buffers never need to outlive this
@@ -92,9 +150,11 @@ llvm_register_enum_decl(LLVMGenCtx *ctx, ASTNode *stmt)
                 enum_name);
             return;
         }
-        LLVMTypeRef enum_ty = LLVMStructCreateNamed(ctx->context, enum_name);
         LLVMClassTypeEntry *enum_entry =
-            llvm_register_class(ctx, enum_name, enum_ty, false, false);
+            llvm_declare_nominal_struct(ctx, enum_name, false, false);
+        if (enum_entry == NULL)
+            return;
+        LLVMTypeRef enum_ty = enum_entry->struct_type;
 
         enum_fields[0] = ctx->type_i32;
         if (enum_entry != NULL)
@@ -321,7 +381,10 @@ llvm_register_nominal_decl(LLVMGenCtx *ctx, ASTNode *stmt)
         return;
 
     const char *cls_name = llvm_decl_node_name(stmt);
-    if (cls_name == NULL || llvm_lookup_class(ctx, cls_name) != NULL)
+    LLVMClassTypeEntry *declared = cls_name != NULL
+        ? llvm_lookup_class(ctx, cls_name) : NULL;
+    if (cls_name == NULL || (declared != NULL
+            && !LLVMIsOpaqueStruct(declared->struct_type)))
         return;
     class_header = llvm_find_decl_header_in_context_of_type(
         ctx, AST_CLASS_DECL, cls_name);
@@ -340,20 +403,14 @@ llvm_register_nominal_decl(LLVMGenCtx *ctx, ASTNode *stmt)
         return;
     }
     size_t fc = field_view.count;
-    /* The named struct registers before its field types resolve, so a
-     * field may hold it through a container (Array<Self>). A by-value self
-     * reference never gets here: the registration order refuses it as a
-     * cycle (llvm_register_active_nominal_types). */
-    LLVMTypeRef struct_ty = LLVMStructCreateNamed(ctx->context, cls_name);
     NominalDeclKind nominal_kind = llvm_active_has_mir(ctx)
         ? mir_decl_header_nominal_kind_or(class_header, NOMINAL_DECL_CLASS)
         : ast_class_nominal_kind(stmt);
-    bool is_subject = nominal_kind == NOMINAL_DECL_SUBJECT;
-    bool is_pointer_self_host = llvm_active_has_mir(ctx)
-        ? mir_decl_header_uses_pointer_self(class_header)
-        : (is_subject || nominal_kind == NOMINAL_DECL_VESSEL);
-    LLVMClassTypeEntry *entry = llvm_register_class(ctx, cls_name, struct_ty,
-                                                    is_subject, is_pointer_self_host);
+    LLVMClassTypeEntry *entry = llvm_declare_class_struct(ctx, stmt,
+        class_header, cls_name);
+    if (entry == NULL)
+        return;
+    LLVMTypeRef struct_ty = entry->struct_type;
     /* Field-type buffer: consumed by LLVMStructSetBody (copies) and read
      * once for llvm_class_add_field below; never retained. */
     LLVMTypeRef *field_types = pgy_arena_calloc(&ctx->scratch,

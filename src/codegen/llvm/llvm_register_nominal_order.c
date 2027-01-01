@@ -22,7 +22,9 @@
  * dependencies register first too; class methods register in a later pass.
  * Nominals that depend on no later declaration keep the active inventory
  * order. A layout dependency that is still registering is a by-value cycle
- * and is refused, as the C type declaration schedule refuses it. */
+ * and is refused, as the C type declaration schedule refuses it. Every named
+ * struct is declared first, without its body, so a container of a later
+ * declaration needs no order. */
 typedef enum {
     LLVM_NOMINAL_ORDER_PENDING = 0,
     LLVM_NOMINAL_ORDER_REGISTERING,
@@ -135,6 +137,7 @@ llvm_register_active_nominal_types(LLVMGenCtx *ctx)
                    llvm_decl_node_name(stmt), &header_index)
             && order.node[header_index] == NULL) {
             order.node[header_index] = stmt;
+            llvm_declare_nominal_type(ctx, stmt);
         }
     }
     for (size_t i = 0; i < nominal_count && !ctx->has_error; i++) {

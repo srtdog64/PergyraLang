@@ -1,0 +1,61 @@
+// A type may be declared after the types that hold it, and a struct and an
+// enum may hold each other through an array.
+struct Party { members: Array<Hero>; banner: Banner; stash: HashMap<String, Relic>; spare: List<Relic>; worn: Option<Relic>; }
+class Hero { var name: String; var hp: Int; func Hit(inout self, n: Int) -> Void { self.hp = self.hp - n; } }
+struct Banner { rows: Array<Row>; seen: HashMap<String, Int>; }
+struct Row { text: String; width: Int; }
+struct Relic { id: Int; name: String; }
+
+enum Expr { Number(Int), Sum(Array<Node>) }
+struct Node { value: Expr; line: Int; }
+
+struct Scene { layers: Array<Layer>; depth: Int; }
+struct Layer { scenes: Array<Scene>; shapes: Array<Shape>; }
+enum Shape { Dot, Ring(Int), Group(Scene) }
+
+func Want(got: String, want: String) -> Void {
+    Log(got);
+    if got != want { Log("expected ${want}"); Exit(1); }
+}
+
+func Total(node: Node) -> Int {
+    match node.value {
+        case Number(value): return value;
+        case Sum(nodes):
+            var total: Int = 0;
+            for child in nodes { total = total + Total(child); }
+            return total;
+    }
+    return 0;
+}
+
+func ShapeText(shape: Shape) -> String {
+    match shape {
+        case Dot: return "dot";
+        case Ring(radius): return "ring ${radius}";
+        case Group(scene): return "group ${scene.depth}";
+    }
+    return "?";
+}
+
+func Main() -> Void {
+    var party: Party = Party([Hero("a", 10)], Banner([Row("x", 1)], MapNew()), MapNew(), ListNew(), Some(Relic(4, "orb")));
+    ArrayPush(party.members, Hero("b", 7));
+    ArrayPush(party.banner.rows, Row("yy", 2));
+    let key: String = "sun";
+    MapSet(party.banner.seen, key, 3);
+    MapSet(party.stash, key, Relic(1, "disc"));
+    ListPush(party.spare, Relic(2, "cup"));
+    var first: Hero = party.members[0];
+    first.Hit(3);
+    Want("${first.hp} ${party.members[0].hp} ${party.members[1].name} ${party.banner.rows[1].width}", "7 10 b 2");
+    Want("${MapGet(party.stash, key).name} ${ListGet(party.spare, 0).id} ${UnwrapOption(party.worn).name}", "disc 2 orb");
+
+    let tree: Node = Node(Sum([Node(Number(3), 1), Node(Sum([Node(Number(4), 2)]), 3)]), 4);
+    Want("${Total(tree)}", "7");
+
+    var scene: Scene = Scene([Layer([], [Ring(3), Dot])], 2);
+    ArrayPush(scene.layers, Layer([Scene([], 5)], [Group(Scene([], 7))]));
+    Want(ShapeText(scene.layers[0].shapes[0]) + " " + ShapeText(scene.layers[0].shapes[1]) + " "
+        + ShapeText(scene.layers[1].shapes[0]) + " ${scene.layers[1].scenes[0].depth}", "ring 3 dot group 7 5");
+}

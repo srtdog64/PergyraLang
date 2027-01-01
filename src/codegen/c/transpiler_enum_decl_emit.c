@@ -16,6 +16,7 @@
 #include "transpiler_inventory_view.h"
 #include "transpiler_mir_emit_state.h"
 #include "transpiler_mir_func_emit.h"
+#include "transpiler_specialization_registry.h"
 #include "transpiler_type_require.h"
 #include "transpiler_type_render.h"
 
@@ -107,7 +108,14 @@ emit_enum_decl_stmt(ASTNode *node, TranspilerCtx *ctx)
         }
         codebuf_write(ctx->out, "} %s_Tag;\n\n", ename);
 
-        codebuf_write(ctx->out, "typedef struct {\n");
+        for (size_t i = 0; i < variant_count; i++) {
+            const MIRDeclEnumVariant *v =
+                mir_decl_header_enum_variant(enum_header, i);
+            for (size_t p = 0; p < mir_decl_enum_variant_param_count(v); p++)
+                ensure_type_specializations_from_type_name_to(ctx, ctx->out,
+                    mir_decl_enum_variant_param_type_name(v, p));
+        }
+        codebuf_write(ctx->out, "typedef struct %s {\n", ename);
         codebuf_write(ctx->out, "    %s_Tag tag;\n", ename);
         codebuf_write(ctx->out, "    union {\n");
         for (size_t i = 0; i < variant_count; i++) {

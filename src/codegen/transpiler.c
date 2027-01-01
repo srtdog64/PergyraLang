@@ -75,6 +75,19 @@ emit_c_nominal_forward_typedef(CodeBuf *out, const char *name)
     codebuf_write(out, "typedef struct %s %s;\n", name, name);
 }
 
+/* An enum with a payload is a struct, which a container may hold before its
+ * body is written; one without is a plain C enum. */
+static bool
+c_enum_header_has_payload(const MIRDeclHeader *header)
+{
+    for (size_t i = 0; i < mir_decl_header_enum_variant_count(header); i++) {
+        if (mir_decl_enum_variant_param_count(
+                mir_decl_header_enum_variant(header, i)) > 0)
+            return true;
+    }
+    return false;
+}
+
 static bool
 emit_c_nominal_forward_decls_for_kind(
     TranspilerCtx *ctx,
@@ -94,6 +107,8 @@ emit_c_nominal_forward_decls_for_kind(
 
         if (header == NULL || header_type != decl_type)
             continue;
+        if (decl_type == AST_ENUM_DECL && !c_enum_header_has_payload(header))
+            continue;
         name = mir_decl_header_name(header);
         if (name == NULL || name[0] == '\0') {
             transpiler_set_mir_inventory_missing(
@@ -105,6 +120,54 @@ emit_c_nominal_forward_decls_for_kind(
         emit_c_nominal_forward_typedef(out, name);
     }
     return true;
+}
+
+/* Spellings the runtime and libc headers of the emitted file already use. */
+static bool
+c_header_declares_name(const char *name)
+{
+    static const char *const names[] = {
+        "FILE", "DIR",
+#define PGY_BUILTIN_NAME_RESERVED(family, source_name) source_name,
+#include "../semantic/builtin_name_reservation.def"
+#undef PGY_BUILTIN_NAME_RESERVED
+#define PGY_BUILTIN_CAPABILITY(identity, stable_id, source_name, primary, \
+                               secondary, policy) source_name,
+#include "../semantic/builtin_capability_registry.def"
+#undef PGY_BUILTIN_CAPABILITY
+    };
+
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (strcmp(names[i], name) == 0)
+            return true;
+    }
+    return false;
+}
+
+/* A program may give a type such a spelling, as in `struct Floor`. The headers
+ * are then read with their own use of it renamed, which leaves the spelling to
+ * the program. */
+static void
+emit_c_header_name_guards(TranspilerCtx *ctx, bool before_headers)
+{
+    MIRDeclHeaderInventory inventory;
+
+    transpiler_active_decl_header_inventory(ctx, &inventory);
+    for (size_t i = 0; i < inventory.count; i++) {
+        const MIRDeclHeader *header =
+            mir_decl_header_inventory_get(&inventory, i);
+        ASTNodeType type = mir_decl_header_ast_type_or(header, AST_PROGRAM);
+        const char *name = header != NULL ? mir_decl_header_name(header) : NULL;
+
+        if (name == NULL || type == AST_PROGRAM || type == AST_FUNC_DECL
+            || type == AST_TYPE_ALIAS || type == AST_ABILITY_DECL
+            || !c_header_declares_name(name))
+            continue;
+        if (before_headers)
+            codebuf_write(ctx->out, "#define %s PgyHeader_%s\n", name, name);
+        else
+            codebuf_write(ctx->out, "#undef %s\n", name);
+    }
 }
 
 static bool
@@ -120,6 +183,8 @@ emit_c_nominal_forward_decls(TranspilerCtx *ctx)
      * needed for this pass. */
     if (!emit_c_nominal_forward_decls_for_kind(
             ctx, &inventory, AST_CLASS_DECL)
+        || !emit_c_nominal_forward_decls_for_kind(
+            ctx, &inventory, AST_ENUM_DECL)
         || !emit_c_nominal_forward_decls_for_kind(
             ctx, &inventory, AST_PARTY_DECL)
         || !emit_c_nominal_forward_decls_for_kind(
@@ -311,7 +376,9 @@ emit_program(TranspilerCtx *ctx)
         " */\n"
         "#if !defined(__GNUC__) && !defined(__clang__)\n"
         "#error \"Pergyra emitted C requires a compiler honoring -fwrapv and -fno-strict-aliasing (GCC or Clang)\"\n"
-        "#endif\n"
+        "#endif\n");
+    emit_c_header_name_guards(ctx, true);
+    codebuf_write(ctx->out,
         "#include <stdint.h>\n"
         "#include <stdbool.h>\n"
         "#include <stdatomic.h>\n"
@@ -330,6 +397,7 @@ emit_program(TranspilerCtx *ctx)
         "#ifndef PGY_EVENT_MAX_HANDLERS\n"
         "#define PGY_EVENT_MAX_HANDLERS 16\n"
         "#endif\n\n");
+    emit_c_header_name_guards(ctx, false);
 
     /*
      * Multi-pass strategy for valid C output:

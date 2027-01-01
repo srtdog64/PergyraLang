@@ -1714,6 +1714,7 @@ main() {
         "tests/cases/backend_compare/stdlib_string_window_substartswith_with_len"
         "tests/cases/backend_compare/returned_array_is_a_value"
         "tests/cases/backend_compare/record_array_copy"
+        "tests/cases/backend_compare/types_declared_in_any_order"
     )
 
     local use_default_cases=0
