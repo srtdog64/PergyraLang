@@ -6,6 +6,7 @@
 #include "llvm_internal.h"
 #include "llvm_mir_vars.h"
 
+const char *llvm_mir_slice_element_name(LLVMGenCtx *ctx, LLVMTypeRef element);
 LLVMTypeRef llvm_mir_slice_fact_type_from_call(LLVMGenCtx *ctx,
                                                ASTNode *expr,
                                                LLVMMirVar *vars,

@@ -24,6 +24,11 @@ mir_source_local_expr_type_name(const MIRProgram *program,
         return "String";
     case AST_BOOLEAN:
         return "Bool";
+    case AST_CAST: {
+        const char *target = ast_cast_target_type(expr);
+        return ast_cast_operand(expr) != NULL && target != NULL && target[0] != '\0'
+            ? target : NULL;
+    }
     case AST_TUPLE_LITERAL:
         return ast_tuple_literal_semantic_type_name(expr);
     case AST_ARRAY_LITERAL:

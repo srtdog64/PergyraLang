@@ -153,13 +153,38 @@ bool semantic_param_publication_checked_collection_change(const SemanticContext 
     return false;
 }
 
+/* An embedded input travels with its enclosing value. This is only a
+ * backing edge, never permission to copy the slot or to release its storage. */
+static bool publication_embedded_constructor(const SemanticContext *ctx,
+    const PublishedNode *row)
+{
+    if (row->declaration == 0 || row->target_shape != AST_IDENTIFIER ||
+        row->target_name == NULL || row->value_binding != 0 || row->stdlib ||
+        row->declared_callable || !row->kind_present || row->builtin != BUILTIN_NOT_BUILTIN ||
+        row->value_type->kind != TYPE_KIND_CLASS || row->value_type->name == NULL ||
+        strcmp(row->target_name, row->value_type->name) != 0) return false;
+    const char *name = ast_call_semantic_value_type_name(row->node);
+    if (name == NULL || strcmp(name, row->value_type->name) != 0) return false;
+    ASTNode *owner = semantic_host_decl_for_type((SemanticContext *)ctx, row->value_type);
+    if (owner == NULL || ast_node_stable_id(owner) != row->declaration) return false;
+    size_t inputs = 0;
+    if (owner->type == AST_ZONE_DECL && row->value_type->nominal_flavor == TYPE_NOMINAL_CLASS)
+        (void)domain_constructor_input(owner, SIZE_MAX, &inputs);
+    else if (owner->type == AST_CLASS_DECL &&
+        nominal_flavor_from_decl(owner) == TYPE_NOMINAL_VESSEL &&
+        row->value_type->nominal_flavor == TYPE_NOMINAL_VESSEL)
+        inputs = projection_source_field_count(owner);
+    else return false;
+    return inputs == row->argument_count;
+}
+
 static bool publication_result_relation(const SemanticContext *ctx, const ASTNode *call,
     size_t ordinal, bool backing, bool *result_depends, bool *external_retains)
 {
     if (result_depends == NULL || external_retains == NULL) return false;
     PublishedNode *row = publication_result_current(ctx, call);
     if (row == NULL || ordinal >= row->argument_count) return false;
-    if (row->nominal_result != NULL) {
+    if (row->nominal_result != NULL || (backing && publication_embedded_constructor(ctx, row))) {
         *result_depends = true; *external_retains = false; return true;
     }
     if (row->declaration != 0 && row->value_type != NULL && row->value_type->kind == TYPE_KIND_ENUM) {

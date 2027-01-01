@@ -1,0 +1,35 @@
+// Only a scalar leaves the zone. No storage from the inout argument escapes.
+struct Seed {
+    position: Long;
+}
+
+vessel Tally {
+    total: Long;
+}
+
+subject Ledger {
+    vessel tally: Tally;
+}
+
+zone Register {
+    subject slot ledger: Ledger
+    authority ledger
+}
+
+struct Summary {
+    count: Long;
+}
+
+func Summarize(inout seed: Seed) -> Summary {
+    let station = Register(Ledger(Tally(1L)));
+    seed.position = seed.position + 1L;
+    return Summary(station.ledger.tally.total);
+}
+
+func Main() -> Int {
+    var seed = Seed(5L);
+    let result = Summarize(seed);
+    if seed.position != 6L || result.count != 1L { return 1; }
+    Print("ok");
+    return 0;
+}

@@ -124,6 +124,19 @@ llvm_mir_slice_fact_elem_type_from_receiver(LLVMGenCtx *ctx,
     return llvm_stmt_resolve_array_elem_type(ctx, receiver, NULL);
 }
 
+/* Scalar runtime suffixes do not name nominal elements. For a struct,
+ * retain the exact registered type used to compute the element stride. */
+const char *
+llvm_mir_slice_element_name(LLVMGenCtx *ctx, LLVMTypeRef element)
+{
+    if (ctx == NULL || element == NULL)
+        return NULL;
+    if (LLVMGetTypeKind(element) != LLVMStructTypeKind)
+        return llvm_type_to_suffix(ctx, element);
+    LLVMClassTypeEntry *entry = llvm_lookup_class_by_struct_type(ctx, element);
+    return entry != NULL ? entry->class_name : NULL;
+}
+
 LLVMTypeRef
 llvm_mir_slice_fact_type_from_call(LLVMGenCtx *ctx,
                                    ASTNode *expr,
@@ -148,7 +161,7 @@ llvm_mir_slice_fact_type_from_call(LLVMGenCtx *ctx,
     receiver = ast_member_object(callee);
     elem_type = llvm_mir_slice_fact_elem_type_from_receiver(ctx, receiver,
         vars, var_count);
-    suffix = llvm_type_to_suffix(ctx, elem_type);
+    suffix = llvm_mir_slice_element_name(ctx, elem_type);
     if (suffix == NULL || strcmp(suffix, "Unknown") == 0)
         return NULL;
     return llvm_slice_struct_type(ctx, suffix);

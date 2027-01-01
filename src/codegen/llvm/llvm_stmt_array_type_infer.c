@@ -236,13 +236,9 @@ llvm_stmt_array_elem_type_from_member_access(LLVMGenCtx *ctx, ASTNode *expr)
     }
 
     object = ast_member_object(expr);
-    if (object != NULL && object->type == AST_IDENTIFIER
-        && ast_identifier_name(object) != NULL
-        && strcmp(ast_identifier_name(object), "self") == 0) {
-        base_name = llvm_current_host_class_name(ctx);
-    } else {
-        base_name = llvm_stmt_infer_nominal_name_from_init(ctx, object);
-    }
+    /* A role runs on its registered subject. The enclosing declaration
+     * does not own the receiver's fields. */
+    base_name = llvm_stmt_infer_nominal_name_from_init(ctx, object);
     base_cls = base_name != NULL ? llvm_lookup_class(ctx, base_name) : NULL;
     field_idx = base_cls != NULL
         ? llvm_class_field_index(base_cls, ast_member_name(expr)) : -1;

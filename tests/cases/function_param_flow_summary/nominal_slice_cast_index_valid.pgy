@@ -1,0 +1,17 @@
+struct Pair {
+    key: Long;
+    value: Long;
+}
+
+func ReadLast(rows: Slice<Pair>) -> Long {
+    let last = (ArrayLength(rows) as Long) - 1L;
+    let i = last as Int;
+    return rows[i].value;
+}
+
+func Main() -> Int {
+    let rows: Array<Pair> = [Pair(1L, 2L), Pair(3L, 4294967297L)];
+    if ReadLast(rows[1..2]) != 4294967297L { return 1; }
+    Print("ok");
+    return 0;
+}

@@ -266,7 +266,10 @@ ensure_type_specializations_from_type_name_to(TranspilerCtx *ctx,
         ensure_option_specialization_to(ctx, dst, inner);
         free(inner);
     } else if (transpiler_specialization_type_name_has_base(
-                   type_name, "Array")) {
+                   type_name, "Array") ||
+               transpiler_specialization_type_name_has_base(
+                   type_name, "Slice")) {
+        /* PGY_ARRAY_DECLARE publishes both descriptors before the first prototype. */
         char *inner = transpiler_specialization_type_name_arg_copy(type_name, 0);
         ensure_collection_specialization_to(ctx, dst, "Array", inner);
         free(inner);

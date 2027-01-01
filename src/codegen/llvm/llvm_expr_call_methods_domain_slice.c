@@ -8,6 +8,7 @@
 
 #include "../codegen_slot_type_policy.h"
 #include "llvm_internal_api.h"
+#include "llvm_mir_slice_fact.h"
 #include "llvm_runtime_internal.h"
 #include "parser/ast_api.h"
 #include "../../compiler/mir/mir_abi_layout.h"
@@ -417,7 +418,7 @@ llvm_emit_member_call_slice(ASTNode *node, LLVMGenCtx *ctx,
                 "LLVM Slice() receiver requires concrete element type metadata");
             return NULL;
         }
-        suffix = llvm_type_to_suffix(ctx, elem_type);
+        suffix = llvm_mir_slice_element_name(ctx, elem_type);
         if (llvm_debug_detail_enabled())
             fprintf(stderr, "[llvm slice] phase=elem ptr-kind=%d elem-kind=%d suffix=%s\n",
                 (int)LLVMGetTypeKind(LLVMTypeOf(data_ptr)),
@@ -432,6 +433,8 @@ llvm_emit_member_call_slice(ASTNode *node, LLVMGenCtx *ctx,
             return NULL;
         }
         slice_type = llvm_slice_struct_type(ctx, suffix);
+        if (slice_type == NULL || ctx->has_error)
+            return NULL;
         start64 = (LLVMTypeOf(start) == ctx->type_i64)
             ? start
             : LLVMBuildSExt(ctx->builder, start, ctx->type_i64, llvm_tmp_name(ctx));

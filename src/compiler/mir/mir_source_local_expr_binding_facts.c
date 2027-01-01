@@ -83,7 +83,8 @@ mir_source_local_header_method(const MIRDeclHeader *header, const char *name)
 }
 
 static const char *
-mir_source_local_param_type_name(const MIRRoutine *routine,
+mir_source_local_param_type_name(const MIRProgram *program,
+                                 const MIRRoutine *routine,
                                  uint32_t binding_syntax_id,
                                  const char *name,
                                  size_t *matches)
@@ -103,9 +104,17 @@ mir_source_local_param_type_name(const MIRRoutine *routine,
         if (param->name == NULL || strcmp(param->name, name) != 0)
             return NULL;
         type_name = mir_routine_param_type_name(routine, i);
-        /* An implicit self parameter still has an exact formal identity. */
-        if (type_name == NULL && strcmp(name, "self") == 0)
-            type_name = routine->owner_name;
+        /* The role owns the implementation. Its subject owns the fields
+         * of the receiver identified by this formal. */
+        if (type_name == NULL && strcmp(name, "self") == 0) {
+            if (routine->owner_ast_type == AST_ROLE_DECL) {
+                const MIRDeclHeader *role =
+                    mir_source_local_decl_header(program, routine->owner_name);
+                type_name = mir_decl_header_role_subject_type_name(role);
+            } else {
+                type_name = routine->owner_name;
+            }
+        }
     }
     return *matches == 1 ? type_name : NULL;
 }
@@ -169,8 +178,8 @@ mir_source_local_identifier_type_name(const MIRProgram *program,
             binding_id, name);
     local = mir_routine_source_local_type_fact_by_binding_syntax_id(
         routine, binding_id);
-    parameter_type = mir_source_local_param_type_name(routine, binding_id, name,
-        &parameter_matches);
+    parameter_type = mir_source_local_param_type_name(program, routine,
+        binding_id, name, &parameter_matches);
     if (local != NULL) {
         if (parameter_matches != 0 || strcmp(local->name, name) != 0)
             return NULL;

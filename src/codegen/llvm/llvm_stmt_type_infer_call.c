@@ -261,7 +261,7 @@ llvm_stmt_infer_member_call_type(LLVMGenCtx *ctx, ASTNode *expr)
     if (strcmp(method_name, "Slice") == 0) {
         LLVMTypeRef elem_type =
             llvm_stmt_resolve_array_elem_type(ctx, receiver, NULL);
-        const char *suffix = llvm_type_to_suffix(ctx, elem_type);
+        const char *suffix = llvm_mir_slice_element_name(ctx, elem_type);
         if (suffix != NULL && strcmp(suffix, "Unknown") != 0)
             return llvm_slice_struct_type(ctx, suffix);
     }
