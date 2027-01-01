@@ -8,8 +8,7 @@
 # AddressSanitizer. A record is copied field by field
 # (direct_mir_scalar_program_logical_record_clone_owner.pgy), as an explicit
 # Clone of a record is. The installed default LLVM route takes the same copies.
-# A write to a nested map without a proved ownership transfer, a record Clone
-# of a value that is not a place, a definition with its copy removed, and an
+# A definition with its copy removed, maps with their copies removed, and an
 # instruction carrying the retired `expr0_clone_sites` list are refused on
 # both backends. An ArraySort or ArrayReverse result is a copy of its
 # receiver: it lands on the call, or a growth of the receiver under it is
@@ -46,6 +45,8 @@ RECORD_STEMS="default_aggregate_move_reuse_landed_valid default_aggregate_move_l
 # it joins a constructor.
 RECORD_STEMS="$RECORD_STEMS one_storage_through_alias_in_two_parts_landed_valid one_storage_in_two_constructor_parts_returned_landed_valid"
 RECORD_STEMS="$RECORD_STEMS default_aggregate_move_cloned_growth_landed_valid"
+# Maps kept in a field and named outside it, each changed through one name.
+RECORD_STEMS="$RECORD_STEMS local_copy_map_held_at_field_changed_landed_valid"
 for stem in $STEMS $RECORD_STEMS; do cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"; done
 # A nested record (a record, an Int, an Array<Int>, a String and an
 # Array<String> inside) landed at a growing callee's argument.
@@ -645,22 +646,44 @@ site = next(row for routine in document["routines"] for block in routine["blocks
 site["expr0_clone_sites"] = [site["expr0_graph"]["root"]]
 open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
 PY
-# The nested map write reads a map after another name grew it.
-for stem in local_copy_map_held_at_field_changed_landed_valid; do
-    expect='storage is reached through a name after its backing was grown'
-    cp "$ROOT_DIR/$FIXTURES/$stem.pgy" "$WORK_DIR/$stem.pgy"
-    (cd "$ROOT_DIR" && "$DRIVER" --emit-mir-json-verified "$WORK_REL/$stem.pgy" \
-        -o "$WORK_REL/$stem.mir.json") >/dev/null 2>"$WORK_DIR/$stem.mir.err" ||
-        fail "$stem MIR production failed"
-    for backend in c llvm; do
-        if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/$stem.mir.json" \
-            -o "$WORK_REL/$stem.direct.$backend.out") >"$WORK_DIR/$stem.direct-$backend.log" 2>&1; then
-            fail "direct $backend emitted $stem without proved storage"
-        fi
-        [[ ! -e "$WORK_DIR/$stem.direct.$backend.out" ]] || fail "direct $backend published rejected $stem"
-        grep -Fq "$expect" "$WORK_DIR/$stem.direct-$backend.log" ||
-            fail "direct $backend refused $stem for another reason: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/$stem.direct-$backend.log")"
-    done
+# A map that another name grows is read from its copy. With the copies taken
+# out of the MIR, the same reads reach storage its growth may have freed.
+"$PYTHON_BIN" - "$WORK_DIR/local_copy_map_held_at_field_changed_landed_valid.mir.json" \
+    "$WORK_DIR/map_copies_taken_out.mir.json" <<'PY'
+import json, sys
+src, out = sys.argv[1:]
+document = json.load(open(src, encoding="utf-8"))
+taken = 0
+for routine in document["routines"]:
+    for row in (row for block in routine["blocks"] for row in block["instructions"]):
+        for lane in ("expr0", "expr1"):
+            graph = row.get(lane + "_graph") or {}
+            nodes = graph.get("nodes") or []
+            root = nodes[graph["root"]] if nodes else {}
+            if root.get("kind") != "call_argument" or nodes[root["left"]].get("call_target_name") != "Clone":
+                continue
+            start, argument = root["left"] + 1, root["right"]
+            assert graph["root"] == len(nodes) - 1 and argument == graph["root"] - 1
+            kept = nodes[start:argument + 1]
+            for node in kept:
+                for side in ("left", "right"):
+                    if node[side] is not None:
+                        node[side] -= start
+            graph["nodes"], graph["root"] = kept, argument - start
+            row[lane] = kept[-1]["text"]
+            assert not row.get(lane + "_local_refs")
+            taken += 1
+assert taken > 0
+open(out, "w", encoding="utf-8").write(json.dumps(document, separators=(",", ":")))
+PY
+for backend in c llvm; do
+    if (cd "$ROOT_DIR" && "$DRIVER" "--mir-json-backend=$backend" "$WORK_REL/map_copies_taken_out.mir.json" \
+        -o "$WORK_REL/map_copies_taken_out.$backend.out") >"$WORK_DIR/map_copies_taken_out.$backend.log" 2>&1; then
+        fail "direct $backend accepted maps whose copies were taken out"
+    fi
+    [[ ! -e "$WORK_DIR/map_copies_taken_out.$backend.out" ]] || fail "direct $backend published maps without their copies"
+    grep -Fq 'storage is reached through a name after its backing was grown' "$WORK_DIR/map_copies_taken_out.$backend.log" ||
+        fail "direct $backend refused the maps for another reason: $(grep -m1 -o 'CODEGEN ERROR.*' "$WORK_DIR/map_copies_taken_out.$backend.log")"
 done
 
 for backend in c llvm; do
@@ -672,4 +695,4 @@ for backend in c llvm; do
     grep -Fq 'instruction carries a retired compiler Clone site list' "$WORK_DIR/forged_retired.$backend.log" ||
         fail "direct $backend refused the retired site list for another reason: $(head -3 "$WORK_DIR/forged_retired.$backend.log")"
 done
-echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set; member-path permutations also run as native on both direct routes. Unsupported copies, the retired site list and missing field copy or owned-set evidence refused on both backends."
+echo "[$LABEL] compiler and explicit copies run as native on C and LLVM, including the owned field copy and subsequent set; member-path permutations also run as native on both direct routes. The retired site list and missing field copy, map copy or owned-set evidence refused on both backends."

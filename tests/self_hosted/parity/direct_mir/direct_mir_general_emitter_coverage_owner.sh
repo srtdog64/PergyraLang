@@ -10,13 +10,14 @@
 # - a non-Void routine may end by calling a routine that never returns;
 # - a program with HashMap locals may have an Int Main and Exit sites: each
 #   map is released on every return, and Exit leaves the live maps to the
-#   operating system as native Exit does; two names may read one map.
+#   operating system as native Exit does; two names may read one map, and
+#   the name read after the other one grew it reads a copy.
 # Each positive runs on native C/LLVM, the default C/LLVM routes and the
 # general emitter's C backend with the same stdout and exit status; the
-# default LLVM route and the C backend refused all of them before. One
-# negative neighbour stays refused by the default LLVM route while native
-# admits it: a map read through its other name after the first one grew it.
-# One MIR mutation is refused: a Never callee that returns normally.
+# default LLVM route and the C backend refused all of them before. One MIR
+# mutation is refused: a Never callee that returns normally. The same map read
+# with its copy taken out of the MIR is refused in
+# ownership/selfhost_compiler_clone_carriage_owner.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -315,27 +316,6 @@ expect_run() {
     done
 }
 
-# expect_direct_refusal NAME NATIVE_STDOUT [REASON]: native LLVM runs NAME,
-# and the default LLVM route refuses it with REASON (a CODEGEN ERROR when
-# absent) and writes no program.
-expect_direct_refusal() {
-    local name="$1" native_out="$2" reason="${3:-CODEGEN ERROR}"
-    compile "$name" native-llvm ||
-        { cat "$WORK_DIR/$name-native-llvm.compile.log" >&2; fail "native LLVM refused $name"; }
-    "$WORK_DIR/$name-native-llvm.exe" </dev/null | tr -d '\r' >"$WORK_DIR/$name-native-llvm.out" ||
-        fail "native LLVM $name failed"
-    printf '%s\n' "$native_out" | cmp -s - "$WORK_DIR/$name-native-llvm.out" ||
-        fail "native LLVM $name printed other output"
-    if compile "$name" default-llvm; then
-        fail "default LLVM admitted $name"
-    fi
-    [[ ! -e "$WORK_DIR/$name-default-llvm.exe" ]] ||
-        fail "default LLVM wrote a program for refused $name"
-    grep -Fq "$reason" "$WORK_DIR/$name-default-llvm.compile.log" ||
-        { cat "$WORK_DIR/$name-default-llvm.compile.log" >&2
-          fail "default LLVM refused $name without $reason"; }
-}
-
 # expect_mutation_refused NAME MUTATION REASON: the direct MIR LLVM route
 # admits NAME's MIR as produced and refuses the mutated MIR naming REASON.
 expect_mutation_refused() {
@@ -366,9 +346,8 @@ expect_run never_wrapper $'5\nbad:0' 4
 expect_run map_exit $'4\n2\nmissing' 2
 expect_run map_int_main '5' 2
 expect_run map_alias_exit '0' 0
-
-expect_direct_refusal map_alias_growth_exit '0' borrow_boundary_escape
+expect_run map_alias_growth_exit '0' 0
 
 expect_mutation_refused never_tail never-callee-returns "terminal return is invalid"
 
-echo "[$LABEL] 9 programs equal on five legs; 1 neighbour and 1 MIR mutation refused: PASS"
+echo "[$LABEL] 10 programs equal on five legs; 1 MIR mutation refused: PASS"
