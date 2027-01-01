@@ -102,6 +102,8 @@ semantic_indexed_string_borrow_initialize_binding(
     if (type_equals(binding->type, TYPE_STRING)) {
         binding->indexed_string_borrow_source_syntax_id =
             borrow_source_for_expression(initializer, ctx);
+        binding->indexed_string_view_element =
+            indexed_string_may_name_element(initializer, NULL, ctx, 8);
         binding->indexed_string_borrow_invalidated = false;
         binding->indexed_string_call_release_head = 0;
         if (semantic_indexed_string_definition_record_birth(ctx, binding,
@@ -181,6 +183,8 @@ semantic_indexed_string_borrow_record_assignment(
         uint32_t incoming = borrow_source_for_expression(value, ctx);
         binding->indexed_string_borrow_source_syntax_id = borrow_source_join(
             binding->indexed_string_borrow_source_syntax_id, incoming);
+        binding->indexed_string_view_element |=
+            indexed_string_may_name_element(value, NULL, ctx, 8);
         if (semantic_param_publication_pending(ctx)) {
             PublishedNode *let = publication_node_by_id(ctx->function_param_publications,
                 binding->decl_syntax_id);

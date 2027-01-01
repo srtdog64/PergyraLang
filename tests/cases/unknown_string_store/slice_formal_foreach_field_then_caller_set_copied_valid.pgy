@@ -1,0 +1,25 @@
+// The loop variable holds the element the view lends.
+struct Row {
+    name: String;
+}
+
+func Rows(view: Slice<String>) -> Array<Row> {
+    var out: Array<Row> = [];
+    for text in view {
+        ArrayPush(out, Row { name: text });
+    }
+    return out;
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(6));
+    let rows = Rows(names[0..2]);
+    ArraySet(names, 0, ToString(99));
+    ArraySet(names, 1, ToString(98));
+    let filler = ToString(77);
+    Log(rows[0].name);
+    Log(rows[1].name);
+    Log(filler);
+}

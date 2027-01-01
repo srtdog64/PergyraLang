@@ -1,25 +1,32 @@
 #include "indexed_string_borrow_owner_shared.h"
 
-/* Whether a String whose source no owner names may be an element of `array`.
+/* Whether a String whose source no owner names may be an element of `array`,
+ * or, without one, an element a Slice lends. A view does not say whose its
+ * elements are: the owner may be a formal beside it or a local of a caller.
  * A field, an Option payload and a collection element hold a copy already,
  * a declared callee's result is judged at its own call, and a String formal
  * is its caller's text. What is left passes a value on unchanged:
  * ToString(String), the default of `??` or of an unwrap, and a local bound
  * to one of these. */
-static bool
-string_may_name_element(ASTNode *expression, const Symbol *array,
+bool
+indexed_string_may_name_element(ASTNode *expression, const Symbol *array,
     SemanticContext *ctx, size_t depth)
 {
     if (expression == NULL) return false;
     if (depth == 0) return true;
     uint32_t storage = collection_storage_source_id(array);
     if (expression->type == AST_ARRAY_ACCESS) {
+        PublishedNode *lender = publication_node(ctx->function_param_publications,
+            ast_array_access_array(expression), false);
+        if (lender != NULL && lender->value_present && type_is_constructed_named(lender->value_type, "Slice"))
+            return true;
+        if (array == NULL) return false;
         Symbol *base = identifier_symbol(ast_array_access_array(expression), ctx);
         return symbol_is_string_array(base) && collection_storage_source_id(base) == storage;
     }
     if (expression->type == AST_BINARY)
         return ast_binary_operator(expression).type == TOKEN_COALESCE
-            && string_may_name_element(ast_binary_right(expression), array, ctx, depth - 1);
+            && indexed_string_may_name_element(ast_binary_right(expression), array, ctx, depth - 1);
     if (expression->type == AST_CALL) {
         if (ast_call_semantic_callee_declared_callable(expression)
             || semantic_indexed_string_independent_result(expression, ctx)) return false;
@@ -27,19 +34,20 @@ string_may_name_element(ASTNode *expression, const Symbol *array,
             ASTNode *argument = ast_call_argument(expression, i);
             PublishedNode *row = publication_node(ctx->function_param_publications, argument, false);
             if (row != NULL && row->string_value
-                && string_may_name_element(argument, array, ctx, depth - 1)) return true;
+                && indexed_string_may_name_element(argument, array, ctx, depth - 1)) return true;
         }
         return false;
     }
     if (expression->type != AST_IDENTIFIER) return false;
     Symbol *text = identifier_symbol(expression, ctx);
-    if (text == NULL || text->indexed_string_borrow_source_syntax_id == 0) return false;
+    if (text != NULL && text->indexed_string_view_element) return true;
+    if (text == NULL || array == NULL || text->indexed_string_borrow_source_syntax_id == 0) return false;
     if (text->indexed_string_borrow_source_syntax_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE)
         return text->indexed_string_borrow_source_syntax_id == storage;
     PublishedNode *let = publication_node_by_id(ctx->function_param_publications, text->decl_syntax_id);
     if (let == NULL || let->node == NULL || let->node->type != AST_LET_DECL) return false;
     return ast_let_is_mutable(let->node)
-        || string_may_name_element(ast_let_initializer(let->node), array, ctx, depth - 1);
+        || indexed_string_may_name_element(ast_let_initializer(let->node), array, ctx, depth - 1);
 }
 
 void
@@ -187,6 +195,13 @@ indexed_string_borrow_argument(ASTNode *expression,
         if (selected) semantic_loan_copy_landing_refusal_tail_seal(ctx);
         return;
     }
+    /* What keeps a text it read through a view keeps a copy of it. */
+    if ((constructor || (call == NULL && callee == NULL))
+        && indexed_string_may_name_element(expression, NULL, ctx, 8)) {
+        (void)indexed_string_store_unproven(expression, call, callee, ordinal, constructor, false,
+            refusal_tail_current, NULL, ctx, NULL);
+        return;
+    }
     bool named = !constructor && callee != NULL && callee->type == AST_FUNC_DECL
         && ast_func_body(callee) != NULL && !callee->is_async_decl
         && ast_call_semantic_callee_declared_callable(call)
@@ -242,7 +257,7 @@ indexed_string_borrow_argument(ASTNode *expression,
             if (fact == NULL && owner->is_parameter
                 && owner->param_mode == PARAM_MODE_MUT_REF
                 && (source_id != INDEXED_STRING_BORROW_UNKNOWN_SOURCE
-                    || string_may_name_element(expression, owner, ctx, 8))) {
+                    || indexed_string_may_name_element(expression, owner, ctx, 8))) {
                 if (named && semantic_param_publication_pending(ctx)
                     && semantic_indexed_string_named_call_record_lent(ctx,
                         expression, call, callee, ordinal, owner->decl_syntax_id))

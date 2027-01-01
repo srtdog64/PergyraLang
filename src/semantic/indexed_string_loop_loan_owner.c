@@ -2,8 +2,7 @@
  * elements carries, and the loans a loop body retires, which the loop owners
  * read to check the body once more. The loans themselves, their storage
  * sources and their retirement belong to indexed_string_borrow_owner.c. */
-#include "indexed_string_borrow_owner.h"
-#include "type_checker/type_checker_internal.h"
+#include "indexed_string_borrow_owner_shared.h"
 
 void
 semantic_indexed_string_borrow_bind_iteration(
@@ -18,6 +17,10 @@ semantic_indexed_string_borrow_bind_iteration(
     binding->indexed_string_borrow_source_syntax_id = known && tracked && source != 0
         ? source : INDEXED_STRING_BORROW_UNKNOWN_SOURCE;
     binding->indexed_string_borrow_invalidated = false;
+    PublishedNode *lender = ctx->function_param_publications != NULL
+        ? publication_node(ctx->function_param_publications, iterable, false) : NULL;
+    binding->indexed_string_view_element = lender != NULL && lender->value_present
+        && type_is_constructed_named(lender->value_type, "Slice");
 }
 
 size_t

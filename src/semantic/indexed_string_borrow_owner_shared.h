@@ -50,6 +50,9 @@ bool
 semantic_indexed_string_borrow_source_current(ASTNode *expression,
     SemanticContext *ctx, uint32_t *source_id);
 bool
+indexed_string_may_name_element(ASTNode *expression, const Symbol *array,
+    SemanticContext *ctx, size_t depth);
+bool
 indexed_string_store_unproven(ASTNode *expression, ASTNode *call,
     ASTNode *callee, size_t ordinal, bool constructor, bool named,
     bool refusal_tail_current, PgyCollectionOwnershipFact *fact,

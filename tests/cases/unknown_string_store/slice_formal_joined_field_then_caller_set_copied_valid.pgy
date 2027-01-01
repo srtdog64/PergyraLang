@@ -1,0 +1,35 @@
+// The text reaches the record from a local one branch assigned, or through
+// the default of an Option.
+struct Row {
+    name: String;
+}
+
+func Turned(view: Slice<String>, n: Int) -> Row {
+    var text = "x";
+    if n > 0 {
+        text = view[1];
+    }
+    return Row { name: text };
+}
+
+func Defaulted(view: Slice<String>, n: Int) -> Row {
+    var given: Option<String> = None();
+    if n > 3 {
+        given = Some("big");
+    }
+    return Row { name: given ?? view[0] };
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(6));
+    let turned = Turned(names[0..2], 1);
+    let defaulted = Defaulted(names[0..2], 1);
+    ArraySet(names, 0, ToString(99));
+    ArraySet(names, 1, ToString(98));
+    let filler = ToString(77);
+    Log(turned.name);
+    Log(defaulted.name);
+    Log(filler);
+}

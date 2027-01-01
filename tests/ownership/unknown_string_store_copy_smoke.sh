@@ -35,6 +35,9 @@ POSITIVES=(
     "slice_element_field_then_set_copied_valid|5 77 2"
     "slice_element_named_retainer_then_set_copied_valid|5 77 2"
     "slice_foreach_pushed_then_set_copied_valid|5 77 1"
+    "slice_formal_field_then_caller_set_copied_valid|5 5 5 77"
+    "slice_formal_foreach_field_then_caller_set_copied_valid|5 6 77"
+    "slice_formal_joined_field_then_caller_set_copied_valid|6 5 77"
     "list_let_pushed_into_owning_array_valid|5 77 2"
     "fresh_pushed_into_literal_valid|a bc 2"
 )

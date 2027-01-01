@@ -1,0 +1,33 @@
+// The view does not say whose element it lends. The caller replaces the
+// element after the call, so each record keeps a copy of the text.
+struct Row {
+    name: String;
+}
+
+func Kept(view: Slice<String>) -> Row {
+    return Row { name: view[0] };
+}
+
+func Spelled(view: Slice<String>) -> Row {
+    return Row { name: "${view[0]}" };
+}
+
+func Written(view: Slice<String>, inout out: Row) -> Void {
+    out.name = view[0];
+}
+
+func Main() -> Void {
+    var names: Array<String> = [];
+    ArrayPushOwnedString(names, ToString(5));
+    ArrayPushOwnedString(names, ToString(6));
+    let kept = Kept(names[0..2]);
+    let spelled = Spelled(names[0..2]);
+    var written = Row { name: "-" };
+    Written(names[0..2], written);
+    ArraySet(names, 0, ToString(99));
+    let filler = ToString(77);
+    Log(kept.name);
+    Log(spelled.name);
+    Log(written.name);
+    Log(filler);
+}

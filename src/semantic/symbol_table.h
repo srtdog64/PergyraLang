@@ -136,6 +136,9 @@ struct Symbol
     uint32_t   collection_storage_source_syntax_id;
     uint32_t   indexed_string_borrow_source_syntax_id;
     bool       indexed_string_borrow_invalidated;
+    /* The String may be an element a Slice lent, which does not say whose
+     * element it is. */
+    bool       indexed_string_view_element;
     /* The latest inout call this String loan was live across, as a 1-based
      * edge index chaining the earlier ones; 0 when none since the binding
      * was last initialized (indexed_string_borrow_owner). */
