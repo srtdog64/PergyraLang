@@ -1,5 +1,5 @@
-// The defer hands rows to Eat, which frees it, after Keep's facts took it.
-// That handoff at the return is refused (21:17).
+// The defer hands rows to Eat, which frees it, after Keep's facts took it,
+// so Keep takes a copy.
 struct Facts {
     ok: Bool;
     rows: Array<Int>;

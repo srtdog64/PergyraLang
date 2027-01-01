@@ -75,6 +75,12 @@ typedef struct MoveAssignmentBackingLoan {
     struct MoveAssignmentBackingLoan *previous;
 } MoveAssignmentBackingLoan;
 
+/* A `defer` whose block has not ended on the current path. */
+typedef struct MoveDeferred {
+    ASTNode *body;
+    struct MoveDeferred *outer;
+} MoveDeferred;
+
 typedef struct {
     SemanticContext *ctx;
     ASTNode *routine;
@@ -125,6 +131,9 @@ typedef struct {
     MoveAssignmentBackingLoan *assignment_loan;
     /* The innermost loop's break and continue states. */
     MoveState *loop_exits;
+    /* The deferred bodies an exit from here runs, innermost first, and the
+     * one that stood when the innermost loop began. */
+    MoveDeferred *deferred, *loop_deferred;
     /* How many calls and literals the walk is inside of. */
     uint32_t part_depth;
     /* The element store whose container is being evaluated, if any. */

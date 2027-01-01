@@ -80,14 +80,33 @@ static bool walk_children(MoveWalk *walk, MoveState *state, ASTNode *node, bool 
 }
 
 /* A nested body that may run later or elsewhere sees the current moves; its
- * own moves do not flow back. */
+ * own moves do not flow back. Its exits are not the routine's. */
 static bool walk_detached(MoveWalk *walk, const MoveState *state, ASTNode *node)
 {
     MoveState copy;
     if (!state_copy(walk, &copy, state)) return false;
+    MoveDeferred *deferred = walk->deferred, *loop_deferred = walk->loop_deferred;
+    walk->deferred = walk->loop_deferred = NULL;
     bool terminated = false;
     bool ok = walk_children(walk, &copy, node, &terminated);
+    walk->deferred = deferred;
+    walk->loop_deferred = loop_deferred;
     state_free(&copy);
+    return ok;
+}
+
+/* A deferred body runs where control leaves its block, the last one
+ * registered first, and reads what the block left behind. */
+static bool walk_deferred(MoveWalk *walk, MoveState *state, MoveDeferred *until)
+{
+    MoveDeferred *innermost = walk->deferred;
+    bool ok = true;
+    for (MoveDeferred *at = innermost; ok && at != until; at = at->outer) {
+        bool terminated = false;
+        walk->deferred = at->outer;
+        ok = walk_node(walk, state, at->body, &terminated);
+    }
+    walk->deferred = innermost;
     return ok;
 }
 
@@ -119,7 +138,9 @@ static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *condition, ASTN
     if (!state_copy(walk, &entry, state)) return false;
     MoveState exits = {0};
     MoveState *prior = walk->loop_exits;
+    MoveDeferred *prior_deferred = walk->loop_deferred;
     walk->loop_exits = &exits;
+    walk->loop_deferred = walk->deferred;
     bool ok = true;
     for (int pass = 0; pass < 2 && ok; pass++) {
         if (pass > 0) move_walk_keys_end_with_pass(state, &entry);
@@ -131,6 +152,7 @@ static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *condition, ASTN
         if (ok) ok = state_union(walk, state, &exits);
     }
     walk->loop_exits = prior;
+    walk->loop_deferred = prior_deferred;
     if (ok) ok = state_union(walk, state, &entry);
     state_free(&exits);
     state_free(&entry);
@@ -141,10 +163,22 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
 {
     if (node == NULL || walk->failed) return !walk->failed;
     switch (node->type) {
-    case AST_BLOCK:
-        for (size_t s = 0; s < ast_block_statement_count(node) && !*terminated; s++)
-            if (!walk_node(walk, state, ast_block_statement(node, s), terminated)) return false;
+    case AST_BLOCK: {
+        MoveDeferred *outer = walk->deferred;
+        bool ok = true;
+        for (size_t s = 0; ok && s < ast_block_statement_count(node) && !*terminated; s++)
+            ok = walk_node(walk, state, ast_block_statement(node, s), terminated);
+        if (ok && !*terminated) ok = walk_deferred(walk, state, outer);
+        walk->deferred = outer;
+        return ok;
+    }
+    case AST_DEFER_STMT: {
+        MoveDeferred *registered = pgy_arena_calloc(&walk->path_arena, sizeof(*registered));
+        if (registered == NULL) { walk->failed = true; return false; }
+        *registered = (MoveDeferred){ast_defer_body(node), walk->deferred};
+        walk->deferred = registered;
         return true;
+    }
     case AST_IDENTIFIER: case AST_MEMBER_ACCESS: case AST_ARRAY_ACCESS: {
         char fields[512];
         uint32_t binding = 0;
@@ -334,7 +368,8 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         return !walk->failed;
     }
     case AST_RETURN:
-        if (!walk_expression(walk, state, ast_return_value(node))) return false;
+        if (!walk_expression(walk, state, ast_return_value(node)) ||
+            !walk_deferred(walk, state, NULL)) return false;
         if (!walk->landing_only) {
             move_walk_copy_inout_at_exit(walk, state, node);
             move_walk_copy_places_distinct_at_exit(walk, state, node, ast_return_value(node));
@@ -343,6 +378,7 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         return true;
     case AST_BREAK: case AST_CONTINUE: case AST_FAIL_STMT:
         if (node->type == AST_FAIL_STMT && !walk_children(walk, state, node, terminated)) return false;
+        if (!walk_deferred(walk, state, node->type == AST_FAIL_STMT ? NULL : walk->loop_deferred)) return false;
         if (node->type != AST_FAIL_STMT && walk->loop_exits != NULL
             && !state_union(walk, walk->loop_exits, state)) return false;
         *terminated = true;
@@ -373,7 +409,7 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
     case AST_MATCH_CASE:
         if (!walk_expression(walk, state, ast_match_case_guard(node))) return false;
         return walk_node(walk, state, ast_match_case_body(node), terminated);
-    case AST_LAMBDA_EXPR: case AST_DEFER_STMT: case AST_ASYNC_BLOCK: case AST_PARALLEL_BLOCK:
+    case AST_LAMBDA_EXPR: case AST_ASYNC_BLOCK: case AST_PARALLEL_BLOCK:
         return walk_detached(walk, state, node);
     case AST_FUNC_DECL: case AST_CLASS_DECL: case AST_ENUM_DECL: case AST_TYPE:
         return true;

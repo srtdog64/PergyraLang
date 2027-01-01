@@ -23,11 +23,11 @@
 # row, a map Clone), which refuses them on the LLVM route at code
 # generation, not here. Each refused fixture under
 # tests/self_hosted/fixtures/borrow_boundary/ is a use after free the
-# checker keeps refusing, and each NATIVE_REFUSED program is one native
-# refuses that a looser rule here would admit (an element in an Option
-# payload; a defer cleanup after the binding was kept or returned; a Slice
-# view of a local returned through a call that lends it): both default
-# routes refuse each and leave no binary.
+# checker keeps refusing, and each DEFAULT_REFUSED program is a use after
+# free once a looser rule here admits it as written (an element in an Option
+# payload; a defer cleanup after the binding was kept or returned, where
+# native passes a copy; a Slice view of a local returned through a call that
+# lends it): both default routes refuse each and leave no binary.
 set -euo pipefail
 
 unset PGY_NATIVE_PIPELINE
@@ -79,10 +79,10 @@ C_ONLY=(
     "$CASES/local_constructor_alias_grown_landed_valid.pgy"
     tests/cases/backend_compare/map_clone_deep/main.pgy
 )
-NATIVE_REFUSED=(
+DEFAULT_REFUSED=(
     "$CASES/array_result_owned_element_option_some_invalid.pgy"
-    "$CASES/defer_array_drop_return_keep_invalid.pgy"
-    "$CASES/defer_own_handoff_cleanup_kept_invalid.pgy"
+    "$CASES/defer_array_drop_return_keep_copied_valid.pgy"
+    "$CASES/defer_own_handoff_cleanup_kept_copied_valid.pgy"
     "$CASES/slice_view_ref_return_invalid.pgy"
 )
 
@@ -185,7 +185,7 @@ for rel in "${C_ONLY[@]}"; do
 done
 
 refused=0
-for rel in "$ROOT_DIR/$FIXTURE_REL"/*_refused.pgy "${NATIVE_REFUSED[@]}"; do
+for rel in "$ROOT_DIR/$FIXTURE_REL"/*_refused.pgy "${DEFAULT_REFUSED[@]}"; do
     rel="${rel#"$ROOT_DIR/"}"
     name="$(basename "$(dirname "$rel")")_$(basename "$rel" .pgy)"
     [[ -f "$ROOT_DIR/$rel" ]] || fail "missing refused program $rel"

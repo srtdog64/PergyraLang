@@ -1071,21 +1071,14 @@ release_lifetime_refusals = {
     "recursive_inout_returned_array_alias_invalid": [(*borrow_refusal, 20, 15)],
     # A defer releases its Array when the routine exits, so at each exit the
     # Array must still own its storage: an own handoff (14:5), returning the
-    # binding (7:5), a fallthrough after an extern keeps it (5:6), or a
-    # constructor (13:5) refuses that exit. A call judged after every body
-    # (a retaining Keep, a rebinding Swap) refuses the defer's release,
-    # ordered after it at the exit (17:23, 20:23, 15:23).
-    "defer_array_drop_return_keep_invalid": [(*borrow_refusal, 17, 23)],
-    "defer_array_drop_reader_then_keep_invalid": [(*borrow_refusal, 20, 23)],
+    # binding (7:5) or a fallthrough after an extern keeps it (5:6) refuses
+    # that exit. A call judged after every body (a rebinding Swap) refuses
+    # the defer's release, ordered after it at the exit (15:23). A by-value
+    # argument or a constructor that keeps the Array takes a copy instead.
     "defer_array_drop_own_handoff_invalid": [(*borrow_refusal, 14, 5)],
     "defer_array_drop_return_binding_invalid": [(*borrow_refusal, 7, 5)],
     "defer_array_drop_fallthrough_kept_invalid": [(*borrow_refusal, 5, 6)],
-    "defer_owned_strings_return_constructor_invalid": [(*borrow_refusal, 13, 5)],
     "defer_array_drop_after_rebinding_call_invalid": [(*borrow_refusal, 15, 23)],
-    # The block ends rows while the facts Keep returned still hold it (18:27).
-    "defer_array_drop_block_kept_invalid": [(*borrow_refusal, 18, 27)],
-    # An own handoff in the cleanup takes rows at exit like a release (21:17).
-    "defer_own_handoff_cleanup_kept_invalid": [(*borrow_refusal, 21, 17)],
     # A lambda falls through to its own defer (9:27).
     "defer_array_drop_lambda_kept_invalid": [(*borrow_refusal, 9, 27)],
     # Storing the ref view into the inout output escapes it (25:6, 33:16).
@@ -2121,16 +2114,16 @@ paired = (
     ("defer_array_drop_reads_valid", True),
     ("defer_array_drop_fallthrough_valid", True),
     ("defer_owned_strings_read_valid", True),
-    ("defer_array_drop_return_keep_invalid", False),
-    ("defer_array_drop_reader_then_keep_invalid", False),
+    ("defer_array_drop_return_keep_copied_valid", True),
+    ("defer_array_drop_reader_then_keep_copied_valid", True),
     ("defer_array_drop_own_handoff_invalid", False),
     ("defer_array_drop_return_binding_invalid", False),
     ("defer_array_drop_fallthrough_kept_invalid", False),
-    ("defer_owned_strings_return_constructor_invalid", False),
+    ("defer_owned_strings_return_constructor_copied_valid", True),
     ("defer_array_drop_after_rebinding_call_invalid", False),
-    ("defer_array_drop_block_kept_invalid", False),
+    ("defer_array_drop_block_kept_copied_valid", True),
     ("defer_own_handoff_cleanup_reads_valid", True),
-    ("defer_own_handoff_cleanup_kept_invalid", False),
+    ("defer_own_handoff_cleanup_kept_copied_valid", True),
     ("defer_array_drop_lambda_reads_valid", True),
     ("defer_array_drop_struct_reader_valid", True),
     ("defer_array_drop_lambda_kept_invalid", False),

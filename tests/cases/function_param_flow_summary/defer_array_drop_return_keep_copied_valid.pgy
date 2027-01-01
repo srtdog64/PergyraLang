@@ -1,7 +1,5 @@
 // Keep returns rows inside the facts, and the defer then frees rows when
-// Build returns: the caller would read freed storage. Keep's handoff is
-// judged after every body; the defer's release, ordered after it at the
-// return, is refused there (17:23).
+// Build returns. Keep takes a copy, so the caller reads storage of its own.
 struct Facts {
     ok: Bool;
     rows: Array<Int>;

@@ -72,9 +72,8 @@ COPIED=(exclusive_array_copy_negative exclusive_copy_alias_negative
 # that field: bound, built into a constructor, handed back by a call or
 # pushed. A member reassigned to a literal and then handed to an own formal.
 # An inout aggregate with borrowed parts lent to a declaration with no body.
-# The defer cleanups that free storage a later return, own hand-off or
-# keeping call took (the weekly flow-summary gate pins their exact sites;
-# here they run on every push). An Array dropped while an ArraySort result
+# A defer cleanup that frees storage a later return took (the weekly
+# flow-summary gate pins the exact sites; here one runs on every push). An Array dropped while an ArraySort result
 # still shares its storage; a permutation of such a shared result is
 # admitted (valid_array_builtins).
 P=tests/self_hosted/parity/fixture
@@ -83,7 +82,6 @@ HELD_PAST_RELEASE='holds a String borrowed from aggregate field'
 NO_BODY='which has no body'
 SHARED_DROP='borrowed or aliased storage cannot be released'
 DEFER_EXIT='A defer cleanup releases Array'
-DEFER_PENDING='requires preserved array storage; a prior call may retain or rebind'
 PATH_NEGATIVES=(
     "$P/collection_member_place/release_after_constructor_capture_negative|$HELD_PAST_RELEASE"
     "$P/collection_member_place/release_after_identity_call_negative|$HELD_PAST_RELEASE"
@@ -91,11 +89,6 @@ PATH_NEGATIVES=(
     "$P/collection_member_place/release_after_local_element_binding_negative|$HELD_PAST_RELEASE"
     "$P/owned_string_argument_sources/reassigned_member_negative|$OWN_NOT_OWNED"
     "$D/extern_inout_borrowed_parts_invalid|$NO_BODY"
-    "$D/defer_array_drop_block_kept_invalid|$DEFER_PENDING"
-    "$D/defer_array_drop_reader_then_keep_invalid|$DEFER_PENDING"
-    "$D/defer_array_drop_return_keep_invalid|$DEFER_PENDING"
-    "$D/defer_own_handoff_cleanup_kept_invalid|$DEFER_PENDING"
-    "$D/defer_owned_strings_return_constructor_invalid|$DEFER_EXIT"
     "$D/array_result_owned_defer_return_invalid|$DEFER_EXIT"
     "$D/array_sort_result_alias_drop_invalid|$SHARED_DROP"
     "$D/array_reverse_shared_result_after_drop_invalid|$SHARED_DROP"

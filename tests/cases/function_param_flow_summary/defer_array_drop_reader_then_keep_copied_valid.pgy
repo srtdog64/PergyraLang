@@ -1,6 +1,5 @@
-// Peek before the handoff preserves rows, so the handoff is admitted as a
-// call. The defer still frees rows after Keep returned it, and its release
-// at the return is refused (20:23).
+// Peek only reads rows. Keep returns rows inside the facts and the defer
+// frees rows after that, so Keep takes a copy.
 struct Facts {
     ok: Bool;
     rows: Array<Int>;

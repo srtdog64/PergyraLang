@@ -1,6 +1,6 @@
-// The defer runs when Build returns, after its block has ended. Keep's
-// facts outlive the block and hold rows, so the block's end is refused
-// at the defer's use of rows (18:27).
+// The defer runs when the routine leaves, after its block has ended. Keep's
+// facts outlive the block and hold rows, so Keep takes a copy of rows and
+// the defer releases the original.
 struct Facts {
     ok: Bool;
     rows: Array<Int>;

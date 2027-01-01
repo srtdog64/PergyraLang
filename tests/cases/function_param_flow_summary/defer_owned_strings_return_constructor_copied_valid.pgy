@@ -1,5 +1,5 @@
 // The facts keep names, and the defer frees its Strings and storage when
-// Build returns (13:5).
+// Build returns, so the constructor takes a copy.
 struct Names {
     ok: Bool;
     rows: Array<String>;
