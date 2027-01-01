@@ -714,3 +714,71 @@ run_stable_identity_builtin_wrap_receipt_test(void)
     ast_destroy(program);
     return failed;
 }
+
+/* `body` starts with `var name = Clone(variable)`, before the statement the
+ * source wrote. */
+static bool
+part_copy_starts_body(const ASTNode *body, const char *name, const char *variable)
+{
+    ASTNode *let = body != NULL && ast_block_statement_count(body) == 2
+        ? ast_block_statement(body, 0) : NULL;
+    ASTNode *call = let != NULL && let->type == AST_LET_DECL
+        ? ast_let_initializer(let) : NULL;
+    ASTNode *read = call != NULL && call->type == AST_CALL && ast_call_compiler_builtin(call)
+        && ast_call_arg_count(call) == 1 ? ast_call_argument(call, 0) : NULL;
+    return read != NULL && strcmp(ast_let_name(let), name) == 0
+        && read->type == AST_IDENTIFIER && variable != NULL
+        && strcmp(ast_identifier_name(read), variable) == 0;
+}
+
+/* A loop variable and a name a match case binds are no expressions: the copy
+ * of one starts the body under the source's name. */
+static int
+run_bound_part_copy_rewrite_test(void)
+{
+    const char *code =
+        "func Main() -> Void {\n"
+        "    for unit in units { Log(unit); }\n"
+        "    match held {\n"
+        "        case Some(unit) if Ready(unit): Log(unit);\n"
+        "        case None: Log(0);\n"
+        "    }\n"
+        "}\n";
+    int failed = 0;
+    Lexer *lexer = lexer_create(code);
+    Parser *parser = lexer != NULL ? parser_create(lexer) : NULL;
+    ASTNode *ast = parser != NULL ? parser_parse_program(parser) : NULL;
+
+    printf("\n=== Test: Bound Part Copy Rewrite ===\n");
+    ASTNode *body = ast != NULL && !parser_has_error(parser)
+        ? ast_func_body(ast_program_statement(ast, 0)) : NULL;
+    ASTNode *loop = body != NULL ? ast_block_statement(body, 0) : NULL;
+    ASTNode *match = body != NULL ? ast_block_statement(body, 1) : NULL;
+    ASTNode *some = match != NULL ? ast_match_case_at(match, 0) : NULL;
+    ASTNode *bound = some != NULL ? ast_call_argument(ast_match_case_pattern_at(some, 0), 0) : NULL;
+    if (bound == NULL || loop->type != AST_FOR_LOOP || !ast_assign_stable_ids(ast)) {
+        printf("[FAIL] could not build the loop and the match\n");
+        failed = 1;
+    } else {
+        uint32_t ids[2] = {ast_node_stable_id(loop), ast_node_stable_id(bound)};
+        bool wrapped = ast_wrap_nodes_in_builtin_call(ast, ids, 2, "Clone");
+        ASTNode *guard = ast_match_case_guard(some);
+        if (!wrapped || strcmp(ast_for_variable(loop), "unit") == 0 ||
+            !part_copy_starts_body(ast_for_body(loop), "unit", ast_for_variable(loop))) {
+            printf("[FAIL] the loop body does not start with a copy of its variable\n");
+            failed = 1;
+        }
+        if (!wrapped || strcmp(ast_identifier_name(bound), "unit") == 0 ||
+            !part_copy_starts_body(ast_match_case_body(some), "unit", ast_identifier_name(bound)) ||
+            strcmp(ast_identifier_name(ast_call_argument(guard, 0)), ast_identifier_name(bound)) != 0) {
+            printf("[FAIL] the case body does not start with a copy, or the guard lost its name\n");
+            failed = 1;
+        }
+    }
+    if (!failed)
+        printf("[PASS] a loop variable and a match payload are copied where they are bound\n");
+    ast_destroy(ast);
+    parser_destroy(parser);
+    lexer_destroy(lexer);
+    return failed;
+}

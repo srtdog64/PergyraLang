@@ -2,6 +2,8 @@
 #include <string.h>
 
 #include "../diag_codes.h"
+#include "../default_aggregate_move_rule.h"
+#include "../function_param_flow/function_param_publication_owner.h"
 #include "../match_binding_type_fact.h"
 #include "type_checker_flow_match_internal.h"
 #include "../../common/match_variant_policy.h"
@@ -207,6 +209,10 @@ declare_match_binding(SemanticContext *ctx, ASTNode *match_case_node,
         uint32_t binding_id = ast_node_stable_id(binding_node);
         symbol_mark_declaration(binding, binding_id, false);
         ast_identifier_set_binding_syntax_id(binding_node, binding_id);
+        if (semantic_param_publication_pending(ctx) && !ctx->has_error &&
+            semantic_default_aggregate_value(ctx, binding_type) &&
+            !semantic_param_publication_record_value(ctx, binding_node, binding_type, false))
+            semantic_error(ctx, binding_node, "Match binding publication failed");
     }
     if (binding == NULL || !scope_declare(ctx->scope, binding)) {
         semantic_error_with_hints(ctx,

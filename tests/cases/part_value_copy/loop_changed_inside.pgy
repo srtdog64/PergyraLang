@@ -1,0 +1,59 @@
+// A change to the collection inside the loop does not show through the loop
+// variable, whichever way the change is made.
+struct Unit { tags: Array<Int>; }
+struct Name { text: String; tags: Array<String>; }
+
+func Set(inout units: Array<Unit>) -> Void { units[0].tags[1] = 9; }
+
+func ChangedInside() -> Void {
+    var units: Array<Unit> = [Unit([1, 2]), Unit([3, 4])];
+    for unit in units {
+        units[0].tags[1] = units[0].tags[1] + 5;
+        Log("inside " + ToString(unit.tags[1]));
+    }
+}
+
+func ChangedByCall() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    for unit in units {
+        Set(units);
+        Log("call " + ToString(unit.tags[1]));
+    }
+}
+
+func Named() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    for unit in units {
+        let named: Unit = unit;
+        units[0].tags[1] = 9;
+        Log("named " + ToString(named.tags[1]));
+    }
+}
+
+func Nested() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    for outer in units {
+        for inner in units {
+            units[0].tags[1] = 9;
+            Log("nested " + ToString(outer.tags[1]) + " " + ToString(inner.tags[1]));
+        }
+    }
+}
+
+func Texts() -> Void {
+    var names: Array<Name> = [Name("a", ["x", "y"])];
+    for name in names {
+        names[0].tags[1] = "z" + ToString(1);
+        names[0].text = "b" + ToString(2);
+        Log("texts " + name.text + " " + name.tags[1]);
+    }
+    Log("texts " + names[0].text + " " + names[0].tags[1]);
+}
+
+func Main() -> Void {
+    ChangedInside();
+    ChangedByCall();
+    Named();
+    Nested();
+    Texts();
+}

@@ -55,7 +55,7 @@ bool move_walk_copy_begin(MoveWalk *walk, const MoveState *state,
     }
     traversal->state = state;
     traversal->row_count = state->count;
-    traversal->queue[0] = (MoveCopyReach){binding, fields, SIZE_MAX, false};
+    traversal->queue[0] = (MoveCopyReach){binding, fields, SIZE_MAX, false, NULL, NULL, false};
     traversal->count = 1;
     traversal->root_pending = true;
     return true;
@@ -72,6 +72,13 @@ static bool copy_of_element(const SemanticContext *ctx, const MovedPath *copy, c
         publication_container_read(publication_result_current(ctx, read)) &&
         move_walk_access_path(ast_call_argument(read, 0), &binding, fields, sizeof(fields)) &&
         binding == container->binding && strcmp(fields, container->fields) == 0;
+}
+
+/* A loop or a match case binds the part `made_at`, rather than reading it. */
+static bool copy_binds_part(const ASTNode *made_at)
+{
+    return made_at != NULL && (made_at->type == AST_FOR_LOOP || (made_at->type == AST_IDENTIFIER &&
+        ast_node_stable_id(made_at) != 0 && ast_identifier_binding_syntax_id(made_at) == ast_node_stable_id(made_at)));
 }
 
 bool move_walk_copy_next(MoveCopyTraversal *traversal, MoveCopyReach *reach)
@@ -99,8 +106,13 @@ bool move_walk_copy_next(MoveCopyTraversal *traversal, MoveCopyReach *reach)
                 copy_of_element(traversal->slots_changed, copy, &path)) source = false;
             if (!source && !carrier) continue;
             traversal->seen[i] = true;
-            *reach = source ? (MoveCopyReach){copy->carrier, copy->carrier_fields, i, true}
-                : (MoveCopyReach){copy->binding, copy->fields, i, false};
+            /* A loop binds its part on every pass, used or not. The copy
+             * nearest the change parts everything past the part as well. */
+            ASTNode *first = path.first != NULL ? path.first : copy->lending_call;
+            bool past_part = path.past_part || (path.first != NULL && copy_binds_part(copy->lending_call));
+            ASTNode *landing = past_part ? first : copy->lending_call;
+            *reach = source ? (MoveCopyReach){copy->carrier, copy->carrier_fields, i, true, landing, first, past_part}
+                : (MoveCopyReach){copy->binding, copy->fields, i, false, landing, first, past_part};
             traversal->queue[traversal->count++] = *reach;
             return true;
         }
@@ -350,6 +362,11 @@ void move_walk_copy_record(MoveWalk *walk, MoveState *state, ASTNode *value, uin
     copy_record_made_at(walk, state, value, value, carrier, carrier_fields);
 }
 
+void move_walk_copy_record_at(MoveWalk *walk, MoveState *state, ASTNode *value, ASTNode *made_at, uint32_t carrier)
+{
+    copy_record_made_at(walk, state, value, made_at, carrier, "");
+}
+
 /* A change through a copy reaches the copied path's storage. A loan taken
  * from that path still holds the storage, and no later use of the path
  * need follow to refuse it: the loan's owner changed, so the change is
@@ -473,7 +490,7 @@ static void copy_changed_at(MoveWalk *walk, MoveState *state, const ASTNode *pat
                 has_outward_cause ? outward_cause.callee : NULL,
                 has_outward_cause ? outward_cause.callee_decl : NULL,
                 has_outward_cause ? outward_cause.param : NULL,
-                copy.lending_call, 0, NULL, NULL,
+                reach.landing, 0, NULL, NULL,
                 copy_on_reuse, has_outward_cause)) break;
     }
     move_walk_copy_end(&traversal);
@@ -548,8 +565,10 @@ static void copy_join(MoveWalk *walk, MoveState *state, size_t i, size_t k, Copy
     }
     if (a.far_binding == b.far_binding && strcmp(left, right) == 0) return;
     /* The later copy is where one stands: the copy out of the value, or the
-     * second of two. */
-    ASTNode *made_at = state->rows[a.source && !b.source ? i : k].lending_call;
+     * second of two. A part is bound on every pass, so the other is better. */
+    bool first = a.source && !b.source;
+    ASTNode *made_at = state->rows[first ? i : k].lending_call;
+    if (copy_binds_part(made_at)) made_at = state->rows[first ? k : i].lending_call;
     (void)move_walk_state_add(walk, state, a.far_binding, left, NULL, NULL, NULL, made_at,
         b.far_binding, right, NULL, false, false);
 }

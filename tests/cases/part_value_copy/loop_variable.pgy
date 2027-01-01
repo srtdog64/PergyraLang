@@ -1,0 +1,28 @@
+// A loop variable is a value of its own: a copy kept from it does not change
+// with the collection.
+struct Unit { tags: Array<Int>; }
+
+func Kept() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    var last: Unit = Unit([0, 0]);
+    for unit in units { last = unit; }
+    units[0].tags[1] = 9;
+    Log("kept " + ToString(last.tags[1]) + " " + ToString(units[0].tags[1]));
+}
+
+func Skipped() -> Void {
+    var units: Array<Unit> = [Unit([1, 2]), Unit([3, 4]), Unit([5, 6])];
+    var kept: Array<Unit> = [];
+    for unit in units {
+        if unit.tags[0] == 1 { continue; }
+        if unit.tags[0] == 5 { break; }
+        ArrayPush(kept, unit);
+    }
+    units[1].tags[1] = 9;
+    Log("skipped " + ToString(ArrayLength(kept)) + " " + ToString(kept[0].tags[1]));
+}
+
+func Main() -> Void {
+    Kept();
+    Skipped();
+}

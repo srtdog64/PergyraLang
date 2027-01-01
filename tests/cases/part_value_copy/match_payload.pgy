@@ -1,0 +1,90 @@
+// A name a match case binds is a value of its own: what changes the value
+// taken apart does not show through it, and the other way round.
+struct Unit { tags: Array<Int>; }
+struct Box { held: Option<Unit>; }
+enum Got { Two(Unit, Unit), None }
+
+func Tag(held: Option<Unit>) -> Int {
+    match held {
+        case Some(unit): return unit.tags[1];
+        case None: return 0;
+    }
+}
+
+func Kept() -> Void {
+    let held: Option<Unit> = Some(Unit([1, 2]));
+    var last: Unit = Unit([0, 0]);
+    match held {
+        case Some(unit): last = unit;
+        case None: Log("none");
+    }
+    last.tags[1] = 9;
+    Log("kept " + ToString(last.tags[1]) + " " + ToString(Tag(held)));
+}
+
+func Element() -> Void {
+    let held: Array<Option<Unit>> = [Some(Unit([1, 2]))];
+    var last: Unit = Unit([0, 0]);
+    match held[0] {
+        case Some(unit): last = unit;
+        case None: Log("none");
+    }
+    last.tags[1] = 9;
+    Log("element " + ToString(Tag(held[0])));
+}
+
+func Field() -> Void {
+    let box: Box = Box(Some(Unit([1, 2])));
+    var last: Unit = Unit([0, 0]);
+    match box.held {
+        case Some(unit): last = unit;
+        case None: Log("none");
+    }
+    last.tags[1] = 9;
+    Log("field " + ToString(Tag(box.held)));
+}
+
+func Guarded() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    let held: Option<Unit> = Some(units[0]);
+    match held {
+        case Some(unit) if unit.tags[1] == 2:
+            units[0].tags[1] = 9;
+            Log("guarded " + ToString(unit.tags[1]));
+        case Some(other): Log("other " + ToString(other.tags[0]));
+        case None: Log("none");
+    }
+}
+
+func Failed() -> Void {
+    var units: Array<Unit> = [Unit([1, 2])];
+    let held: Result<Unit, String> = Ok(units[0]);
+    match held {
+        case Ok(unit):
+            units[0].tags[1] = 9;
+            Log("result " + ToString(unit.tags[1]));
+        case Err(reason): Log(reason);
+    }
+}
+
+func TwoPayloads() -> Void {
+    var left: Unit = Unit([1, 2]);
+    var right: Unit = Unit([3, 4]);
+    let got: Got = Got.Two(left, right);
+    match got {
+        case Got.Two(first, second):
+            left.tags[1] = 9;
+            right.tags[1] = 9;
+            Log("two " + ToString(first.tags[1]) + " " + ToString(second.tags[1]));
+        case Got.None: Log("none");
+    }
+}
+
+func Main() -> Void {
+    Kept();
+    Element();
+    Field();
+    Guarded();
+    Failed();
+    TwoPayloads();
+}

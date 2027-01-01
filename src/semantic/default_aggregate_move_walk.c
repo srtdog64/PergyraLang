@@ -132,7 +132,20 @@ static bool walk_branches(MoveWalk *walk, MoveState *state, ASTNode **arms, size
     return !walk->failed;
 }
 
-static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *condition, ASTNode *body)
+/* A loop variable and a name a match case binds are values of their own
+ * (2026-12-29_open_loop_variable_value_or_name), as `let u = rows[i]` is:
+ * each binding shares the storage of the part it was taken from, and a copy
+ * landing copies the part there. */
+static void bind_part(MoveWalk *walk, MoveState *state, ASTNode *whole, ASTNode *part)
+{
+    SemanticPublishedValue value = semantic_param_publication_value(walk->ctx, part);
+    uint32_t binding = ast_node_stable_id(part);
+    move_walk_copy_rebound(walk, state, binding);
+    if (value.ok && !value.meta && semantic_default_aggregate_value(walk->ctx, value.type))
+        move_walk_copy_record_at(walk, state, whole, part, binding);
+}
+
+static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *loop, ASTNode *condition, ASTNode *body)
 {
     MoveState entry;
     if (!state_copy(walk, &entry, state)) return false;
@@ -146,6 +159,7 @@ static bool walk_loop(MoveWalk *walk, MoveState *state, ASTNode *condition, ASTN
         if (pass > 0) move_walk_keys_end_with_pass(state, &entry);
         ok = walk_expression(walk, state, condition);
         bool terminated = false;
+        if (ok && loop != NULL) bind_part(walk, state, ast_for_iterable(loop), loop);
         if (ok && body != NULL) ok = walk_node(walk, state, body, &terminated);
         /* A continue reaches the next pass and a break the loop exit, with
          * the moves made on its path. */
@@ -389,24 +403,33 @@ static bool walk_node(MoveWalk *walk, MoveState *state, ASTNode *node, bool *ter
         return walk_branches(walk, state, arms, arms[1] != NULL ? 2 : 1, arms[1] == NULL, terminated);
     }
     case AST_WHILE_LOOP:
-        return walk_loop(walk, state, ast_while_condition(node), ast_while_body(node));
+        return walk_loop(walk, state, NULL, ast_while_condition(node), ast_while_body(node));
     case AST_FOR_LOOP:
         if (!walk_expression(walk, state, ast_for_range_start(node)) ||
             !walk_expression(walk, state, ast_for_range_end(node)) ||
             !walk_expression(walk, state, ast_for_iterable(node))) return false;
-        return walk_loop(walk, state, NULL, ast_for_body(node));
+        return walk_loop(walk, state, ast_for_iterable(node) != NULL ? node : NULL, NULL, ast_for_body(node));
     case AST_MATCH_STMT: {
         if (!walk_expression(walk, state, ast_match_subject(node))) return false;
+        ASTNode *previous_subject = walk->match_subject;
+        walk->match_subject = ast_match_subject(node);
         size_t count = ast_match_case_count(node);
         ASTNode **arms = calloc(count + 1, sizeof(*arms));
         if (arms == NULL) { walk->failed = true; return false; }
         for (size_t c = 0; c < count; c++) arms[c] = ast_match_case_at(node, c);
         arms[count] = ast_match_default_body(node);
         bool ok = walk_branches(walk, state, arms, count + 1, false, terminated);
+        walk->match_subject = previous_subject;
         free(arms);
         return ok;
     }
     case AST_MATCH_CASE:
+        for (size_t p = 0; p < ast_match_case_pattern_count(node); p++) {
+            ASTNode *pattern = ast_match_case_pattern_at(node, p);
+            for (size_t i = 0; pattern != NULL && pattern->type == AST_CALL && i < ast_call_arg_count(pattern); i++)
+                if (ast_call_argument(pattern, i)->type == AST_IDENTIFIER)
+                    bind_part(walk, state, walk->match_subject, ast_call_argument(pattern, i));
+        }
         if (!walk_expression(walk, state, ast_match_case_guard(node))) return false;
         return walk_node(walk, state, ast_match_case_body(node), terminated);
     case AST_LAMBDA_EXPR: case AST_ASYNC_BLOCK: case AST_PARALLEL_BLOCK:

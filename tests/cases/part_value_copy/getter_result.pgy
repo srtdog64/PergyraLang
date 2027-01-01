@@ -1,0 +1,45 @@
+// What a function returns from inside an argument is a value of its own.
+struct Unit { name: String; tags: Array<Int>; }
+struct Team { units: Array<Unit>; }
+
+func First(team: Team) -> Unit { return team.units[0]; }
+func Tags(team: Team) -> Array<Int> { return team.units[0].tags; }
+func At(units: Array<Unit>, index: Int) -> Unit { return units[index]; }
+func Through(units: Array<Unit>) -> Unit { let unit: Unit = units[0]; return unit; }
+func Name(units: Array<Unit>) -> String { return units[0].name; }
+func Pick(units: Array<Unit>, key: Int) -> Unit {
+    for unit in units { if unit.tags[0] == key { return unit; } }
+    return units[0];
+}
+func Set(inout units: Array<Unit>) -> Void { units[0].tags[1] = 9; }
+
+func Fields() -> Void {
+    var team: Team = Team([Unit("a", [1, 2])]);
+    let first: Unit = First(team);
+    let tags: Array<Int> = Tags(team);
+    team.units[0].tags[1] = 9;
+    Log("fields " + ToString(first.tags[1]) + " " + ToString(tags[1]) + " " + ToString(team.units[0].tags[1]));
+}
+
+func Elements() -> Void {
+    var units: Array<Unit> = [Unit("a", [1, 2]), Unit("b", [3, 4])];
+    let at: Unit = At(units, 1);
+    let through: Unit = Through(units);
+    let picked: Unit = Pick(units, 1);
+    Set(units);
+    units[1].tags[1] = 9;
+    Log("elements " + ToString(at.tags[1]) + " " + ToString(through.tags[1]) + " " + ToString(picked.tags[1]));
+}
+
+func Texts() -> Void {
+    var units: Array<Unit> = [Unit("a" + ToString(1), [1, 2])];
+    let name: String = Name(units);
+    units[0].name = "b" + ToString(2);
+    Log("texts " + name + " " + units[0].name);
+}
+
+func Main() -> Void {
+    Fields();
+    Elements();
+    Texts();
+}

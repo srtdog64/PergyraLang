@@ -51,6 +51,9 @@ typedef struct {
     const char *fields;
     size_t copy_row;       /* SIZE_MAX for the starting path */
     bool from_source;
+    ASTNode *landing;      /* the expression or part a copy of this path lands on */
+    ASTNode *first;        /* the landing of the copy row nearest the start */
+    bool past_part;        /* a loop or match case binds a part on the way here */
 } MoveCopyReach;
 
 /* The original copy rows and their field strings stay live until end. The
@@ -129,6 +132,8 @@ typedef struct {
     /* Stack-local loans held while an indexed assignment has captured an
      * address into collection backing but has not performed its store. */
     MoveAssignmentBackingLoan *assignment_loan;
+    /* The value the innermost match takes apart. */
+    ASTNode *match_subject;
     /* The innermost loop's break and continue states. */
     MoveState *loop_exits;
     /* The deferred bodies an exit from here runs, innermost first, and the
@@ -163,6 +168,8 @@ void move_walk_copy_end(MoveCopyTraversal *traversal);
  * shares storage with the path `carrier_fields` of `carrier`. */
 void move_walk_copy_record(MoveWalk *walk, MoveState *state, ASTNode *value, uint32_t carrier,
     const char *carrier_fields);
+/* As move_walk_copy_record, for a part of `value` that `made_at` binds. */
+void move_walk_copy_record_at(MoveWalk *walk, MoveState *state, ASTNode *value, ASTNode *made_at, uint32_t carrier);
 /* As move_walk_copy_record, under MOVE_NEW_VALUE_HOLDER, for an element that
  * `store` puts beside those the container at `carrier_fields` already holds:
  * a value one of the others may share is refused, and copied where the

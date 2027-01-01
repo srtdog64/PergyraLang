@@ -136,6 +136,135 @@ ast_subtree_intersects_stable_ids(const ASTNode *root, const uint32_t *ids,
     return true;
 }
 
+/* The copy of a loop variable or of a name a match case binds. Neither is an
+ * expression: the loop or case binds `variable` instead, and its body becomes
+ * `block`, which starts with `var name = Clone(variable)`. */
+typedef struct {
+    ASTNode *owner;
+    ASTNode *let;
+    ASTNode *block;
+    char *variable;
+} PartCopy;
+
+typedef struct {
+    ASTNode **targets;
+    PartCopy *parts;
+    size_t count;
+} PartOwners;
+
+/* Finds the match case that binds each target. */
+static void
+part_owner_visit(ASTNode *node, void *context)
+{
+    PartOwners *owners = context;
+    if (node->type != AST_MATCH_CASE)
+        return;
+    for (size_t p = 0; p < ast_match_case_pattern_count(node); p++) {
+        size_t count = 0;
+        ASTNode *pattern = ast_match_case_pattern_at(node, p);
+        ASTNode **names = pattern != NULL && pattern->type == AST_CALL
+            ? ast_call_arguments(pattern, &count) : NULL;
+        for (size_t i = 0; i < count; i++)
+            for (size_t t = 0; t < owners->count; t++)
+                if (names[i] == owners->targets[t])
+                    owners->parts[t].owner = node;
+    }
+}
+
+static void
+part_copy_destroy(PartCopy *copy)
+{
+    ast_destroy(copy->let);
+    ast_destroy(copy->block);
+    free(copy->variable);
+    *copy = (PartCopy){0};
+}
+
+/* Prepares the copy around `wrapper`, the Clone call that becomes its
+ * initializer. Takes `wrapper` when it succeeds. */
+static bool
+part_copy_prepare(PartCopy *copy, const ASTNode *target, ASTNode *wrapper,
+                  uint64_t *next)
+{
+    char fresh[32];
+    (void)snprintf(fresh, sizeof(fresh), "__pgy_part_%u", target->stable_id);
+    const char *name = target->type == AST_FOR_LOOP
+        ? ast_for_variable(target) : ast_identifier_name(target);
+    ASTNode *part = ast_create_identifier(fresh);
+    copy->let = name != NULL ? ast_create_let_declaration(name) : NULL;
+    copy->block = ast_create_block();
+    copy->variable = pergyra_strdup(fresh);
+    ASTNode *nodes[3] = {part, copy->let, copy->block};
+    bool made = copy->variable != NULL && part != NULL &&
+        ast_identifier_name(part) != NULL;
+    for (size_t i = 0; made && i < 3; i++) {
+        made = nodes[i] != NULL;
+        if (!made)
+            break;
+        nodes[i]->line = target->line;
+        nodes[i]->column = target->column;
+        nodes[i]->origin_path = target->origin_path != NULL
+            ? pergyra_strdup(target->origin_path) : NULL;
+        nodes[i]->stable_id = (uint32_t)(*next)++;
+        made = target->origin_path == NULL || nodes[i]->origin_path != NULL;
+    }
+    if (made)
+        ast_add_statement(copy->block, copy->let);
+    if (!made || ast_block_statement_count(copy->block) != 1) {
+        ast_destroy(part);
+        part_copy_destroy(copy);
+        return false;
+    }
+    wrapper->data.call.arguments[0] = part;
+    (void)ast_let_attach_initializer(copy->let, wrapper);
+    /* The body may assign the name, as it may without the copy. */
+    copy->let->data.let_decl.is_mutable = true;
+    copy->let = NULL;
+    return true;
+}
+
+typedef struct {
+    const char *from;
+    const char *to;
+    bool ok;
+} PartRename;
+
+static void
+part_rename_visit(ASTNode *node, void *context)
+{
+    PartRename *rename = context;
+    if (node->type == AST_IDENTIFIER && ast_identifier_name(node) != NULL &&
+        strcmp(ast_identifier_name(node), rename->from) == 0 &&
+        !ast_replace_identifier_name_copy(node, rename->to))
+        rename->ok = false;
+}
+
+/* The guard of a case runs before its body and reads the part itself. */
+static bool
+part_copy_commit(PartCopy *copy, ASTNode *target)
+{
+    bool loop = copy->owner->type == AST_FOR_LOOP;
+    ASTNode **body = loop ? &copy->owner->data.for_loop.body
+        : &copy->owner->data.match_case.body;
+    if (*body != NULL) {
+        ast_add_statement(copy->block, *body);
+        if (ast_block_statement_count(copy->block) != 2)
+            return false;
+    }
+    *body = copy->block;
+    copy->block = NULL;
+    if (loop) {
+        free(copy->owner->data.for_loop.variable);
+        copy->owner->data.for_loop.variable = copy->variable;
+        copy->variable = NULL;
+        return true;
+    }
+    PartRename rename = {ast_identifier_name(target), copy->variable, true};
+    if (ast_match_case_guard(copy->owner) != NULL)
+        ast_visit_nodes(ast_match_case_guard(copy->owner), part_rename_visit, &rename);
+    return rename.ok && ast_replace_identifier_name_copy(target, copy->variable);
+}
+
 bool
 ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
                                const char *callee_name)
@@ -162,6 +291,16 @@ ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
     for (size_t i = 0; i < state.param_count; i++)
         (void)ast_complete_id(&state, state.params[i]->stable_id);
     free(state.params);
+    /* The walk meets the first pattern of a match case twice. */
+    size_t kept = 0;
+    for (size_t i = 0; i < state.collected_count; i++) {
+        size_t seen = 0;
+        while (seen < kept && state.collected[seen] != state.collected[i])
+            seen++;
+        if (seen == kept)
+            state.collected[kept++] = state.collected[i];
+    }
+    state.collected_count = kept;
     bool ok = !state.exhausted && state.collected_count == count;
     /* Total cardinality alone is insufficient: two nodes carrying one
      * requested identity can mask another requested identity that is absent.
@@ -177,14 +316,19 @@ ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
     uint64_t next = state.next_id;
     uint64_t available = next <= UINT32_MAX
         ? (uint64_t)UINT32_MAX - next + 1 : 0;
-    if ((uint64_t)count > available / 2)
+    if ((uint64_t)count > available / 5)
         ok = false;
 
     /* Build every wrapper before changing the tree. Allocation or receipt
      * failure therefore leaves the caller's AST unchanged. */
     ASTNode **wrappers = ok ? calloc(count, sizeof(*wrappers)) : NULL;
-    if (ok && wrappers == NULL)
+    PartCopy *parts = ok ? calloc(count, sizeof(*parts)) : NULL;
+    if (ok && (wrappers == NULL || parts == NULL))
         ok = false;
+    if (ok) {
+        PartOwners owners = {state.collected, parts, count};
+        ast_visit_nodes(root, part_owner_visit, &owners);
+    }
     for (size_t i = 0; ok && i < count; i++) {
         ASTNode *target = state.collected[i];
         ASTNode *callee = ast_create_identifier(callee_name);
@@ -209,11 +353,23 @@ ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
             ok = false;
             break;
         }
-        wrappers[i] = wrapper;
+        if (target->type == AST_FOR_LOOP)
+            parts[i].owner = target;
+        if (parts[i].owner == NULL) {
+            wrappers[i] = wrapper;
+        } else if (!part_copy_prepare(&parts[i], target, wrapper, &next)) {
+            ast_destroy(wrapper);
+            ok = false;
+            break;
+        }
     }
     if (ok) {
         for (size_t i = 0; i < count; i++) {
             ASTNode *node = state.collected[i];
+            if (parts[i].owner != NULL) {
+                ok = part_copy_commit(&parts[i], node) && ok;
+                continue;
+            }
             ASTNode *moved = wrappers[i];
             /* The node keeps its place in its parent and becomes the call;
              * the allocated node takes its content and original identity. */
@@ -226,6 +382,9 @@ ast_wrap_nodes_in_builtin_call(ASTNode *root, const uint32_t *ids, size_t count,
     }
     for (size_t i = 0; wrappers != NULL && i < count; i++)
         ast_destroy(wrappers[i]);
+    for (size_t i = 0; parts != NULL && i < count; i++)
+        part_copy_destroy(&parts[i]);
+    free(parts);
     free(wrappers);
     free(state.collected);
     return ok;

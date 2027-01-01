@@ -4,6 +4,7 @@
 #include "type_checker_flow_loops.h"
 #include "type_checker_flow_effects.h"
 #include "type_checker_flow_loop_summary.h"
+#include "../default_aggregate_move_rule.h"
 #include "../function_param_flow/function_param_publication_owner.h"
 #include "../indexed_string_borrow_owner.h"
 #include "type_checker_assignment.h"
@@ -148,6 +149,11 @@ type_check_for_loop_flow(ASTNode *node, SemanticContext *ctx)
         semantic_error(ctx, node,
             "Iteration type fact allocation or identity binding failed");
     }
+
+    if (iterable != NULL && semantic_param_publication_pending(ctx) && !ctx->has_error &&
+        semantic_default_aggregate_value(ctx, var_type) &&
+        !semantic_param_publication_record_value(ctx, node, var_type, false))
+        semantic_error(ctx, node, "Loop variable publication failed");
 
     ResourceConsumeSnapshot base = snapshot_resource_states(ctx);
     bool known_iterations = false;

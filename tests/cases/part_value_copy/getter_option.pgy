@@ -1,0 +1,18 @@
+// An Option a function returns holds a value of its own too.
+struct Unit { name: String; tags: Array<Int>; }
+
+func Find(units: Array<Unit>, key: Int) -> Option<Unit> {
+    for unit in units { if unit.tags[0] == key { return Some(unit); } }
+    return None;
+}
+
+func Optional() -> Void {
+    var units: Array<Unit> = [Unit("a", [1, 2])];
+    let found: Option<Unit> = Find(units, 1);
+    units[0].tags[1] = 9;
+    Log("optional " + ToString(UnwrapOption(found).tags[1]));
+}
+
+func Main() -> Void {
+    Optional();
+}

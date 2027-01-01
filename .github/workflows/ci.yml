@@ -361,6 +361,11 @@ jobs:
           PGY_BIN: ${{ github.workspace }}/bin/pgy
         run: bash tests/ownership/deferred_read_copy_smoke.sh
 
+      - name: Check loop variable and match payload copies on native C and LLVM under ASan
+        env:
+          PGY_BIN: ${{ github.workspace }}/bin/pgy
+        run: bash tests/ownership/part_value_copy_smoke.sh
+
       - name: Check local text release on native C and LLVM under ASan UBSan and LSan
         env:
           PGY_BIN: ${{ github.workspace }}/bin/pgy

@@ -259,6 +259,7 @@ main(void)
     failures += run_ast_program_splice_take_test();
     printf("\n");
     failures += run_stable_identity_builtin_wrap_receipt_test();
+    failures += run_bound_part_copy_rewrite_test();
     printf("\n");
     failures += run_reserved_slice_expression_diagnostic_test();
     printf("\n");

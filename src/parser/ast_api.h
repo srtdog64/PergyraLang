@@ -29,7 +29,8 @@ bool ast_subtree_intersects_stable_ids(const ASTNode* root,
  * success each node becomes the checker-built builtin call
  * `callee_name(node)`: the node keeps its place in its parent, a new node
  * takes its content and identity, and the call takes identities above the
- * tree's. False leaves the tree unchanged. */
+ * tree's. A `for` loop, or a name a match case binds, stands for the part it
+ * binds: its body starts with `var name = callee_name(part)` instead. False leaves the tree unchanged. */
 bool ast_wrap_nodes_in_builtin_call(ASTNode* root, const uint32_t* ids, size_t count,
                                     const char* callee_name);
 uint32_t ast_node_stable_id(const ASTNode* node);
