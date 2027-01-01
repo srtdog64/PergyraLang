@@ -73,7 +73,9 @@ test_mir_value_release_made(void)
 
 /* Add changes what it is passed. AddAll returns the record it was given, whose
  * other fields no plan follows, so nothing releases what Add would copy from.
- * Main releases what it passes, so there Add has to copy. */
+ * Main releases what it passes, so there Add has to copy. AddTwo puts the
+ * result of Add where its own parameter was: that result lies in what nobody
+ * releases, so it is not copied either. */
 static MIRProgram *
 spent_program(const char *main_source, HIRProgram **hir, RIRProgram **rir)
 {
@@ -92,16 +94,26 @@ test_mir_value_release_spent(void)
     static const char *const mains[] = {
         "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);return ArrayLength(w.rows.a);}",
         "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);let r=Rows([1],[2]);"
-        "let s=Add(r,2);return ArrayLength(w.rows.a)+ArrayLength(s.a);}"};
-    for (unsigned mixed = 0; mixed < 2; mixed++) {
+        "let s=Add(r,2);return ArrayLength(w.rows.a)+ArrayLength(s.a);}",
+        "func AddTwo(target:Rows,n:Int)->Rows{target=Add(target,n);var a:Array<Int> =target.a;"
+        "ArrayPush(a,n);return Rows(a,target.b);}"
+        "func AddMore(target:Whole,n:Int)->Whole{target.rows=AddTwo(target.rows,n);return target;}"
+        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);w=AddMore(w,1);"
+        "return ArrayLength(w.rows.a);}"};
+    for (unsigned at = 0; at < 3; at++) {
+        unsigned mixed = at == 1;
         HIRProgram *hir = NULL;
         RIRProgram *rir = NULL;
-        MIRProgram *mir = spent_program(mains[mixed], &hir, &rir);
+        MIRProgram *mir = spent_program(mains[at], &hir, &rir);
         MIRRoutine *add = mir != NULL ? find_mir_routine_mut(mir, "Add", MIR_SCOPE_FUNCTION) : NULL;
         bool control = add != NULL && mir_validate(mir, NULL);
         TEST("MIR a parameter is copied to be changed only where a caller releases it");
         EXPECT(control && (add->params_spent & 1u) == (mixed ? 0u : 1u) &&
             (value_release_marked(add, true) != NULL) == (mixed != 0));
+        MIRRoutine *two = mir != NULL ? find_mir_routine_mut(mir, "AddTwo", MIR_SCOPE_FUNCTION) : NULL;
+        TEST("MIR a result that lies in what nobody releases is not copied");
+        EXPECT(control && (at != 2 || (two != NULL && !add->returns_owned_value && !two->returns_owned_value &&
+            value_release_marked(two, true) == NULL && value_release_marked(two, false) == NULL)));
         if (control) add->params_spent ^= 1u;
         TEST("MIR a forged answer about what callers release refuses");
         EXPECT(control && !mir_validate_value_releases(add, NULL) && !mir_validate(mir, NULL));

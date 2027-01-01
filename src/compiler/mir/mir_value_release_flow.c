@@ -437,10 +437,9 @@ uint64_t mir_value_plan_params_read(Plan *p)
     return read;
 }
 
-uint64_t mir_value_plan_result_sees(Plan *p)
+static uint64_t result_params(Plan *p)
 {
     uint64_t sees = 0;
-    if (p->r->returns_owned_value) return 0;
     for (size_t k = 0; k < p->store_count; k++)
         if (p->stores[k].inst->kind == MIR_INST_RETURN)
             sees |= param_bit(p, p->stores[k].param) | value_params(p, p->stores[k].from);
@@ -453,6 +452,30 @@ uint64_t mir_value_plan_result_sees(Plan *p)
         if (p->stores[p->parts[k].store].inst->kind == MIR_INST_RETURN)
             sees |= value_params(p, p->parts[k].from);
     return sees;
+}
+
+uint64_t mir_value_plan_result_sees(Plan *p)
+{
+    return p->r->returns_owned_value ? 0 : result_params(p);
+}
+
+bool mir_value_result_is_spent(Plan *p)
+{
+    uint64_t sees = result_params(p);
+    for (size_t k = 0; k < p->store_count; k++) {
+        const Store *s = &p->stores[k];
+        bool parts = false;
+        if (s->inst->kind != MIR_INST_RETURN) continue;
+        for (size_t i = 0; i < p->part_count; i++) {
+            const Part *part = &p->parts[i];
+            if (part->store != k) continue;
+            parts = true;
+            bool empty = part->site->type == AST_ARRAY_LITERAL && ast_array_literal_count(part->site) == 0;
+            if ((part->born && !empty) || (part->from != NONE && owned(p, part->from))) return false;
+        }
+        if ((s->born && !parts) || (s->from != NONE && owned(p, s->from))) return false;
+    }
+    return sees != 0 && (sees & ~p->r->params_spent) == 0;
 }
 
 uint64_t mir_value_plan_params_lose(const Plan *p)

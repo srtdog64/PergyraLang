@@ -198,6 +198,8 @@ bool mir_value_store_hands_over(MIRValuePlan *p, const MIRValueStore *s);
 /* The parameters the routine only reads while it runs, and, of those, the
  * ones its result may look into. */
 uint64_t mir_value_plan_params_read(MIRValuePlan *p);
+/* All it returns are parts of what no caller releases. */
+bool mir_value_result_is_spent(MIRValuePlan *p);
 uint64_t mir_value_plan_result_sees(MIRValuePlan *p);
 
 /* The parameters handed back changed that lose a part on the way. */

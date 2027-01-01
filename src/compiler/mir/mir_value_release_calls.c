@@ -32,16 +32,19 @@ static bool is_text(const char *type)
     return type != NULL && strcmp(type, "String") == 0;
 }
 
+static void walk_instruction(const MIRInstruction *inst, void (*visit)(ASTNode *, void *), void *context)
+{
+    ASTNode *roots[3] = {inst->expr0, inst->expr1, NULL};
+    if (mir_instruction_source_is_defer_stmt(inst)) roots[2] = mir_defer_part_statement(inst);
+    for (size_t e = 0; e < 3; e++)
+        if (roots[e] != NULL) ast_visit_nodes(roots[e], visit, context);
+}
+
 void mir_value_walk(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void *context)
 {
     for (size_t b = 0; b < r->block_count; b++)
-        for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
-            const MIRInstruction *inst = &r->blocks[b].instructions[i];
-            ASTNode *roots[3] = {inst->expr0, inst->expr1, NULL};
-            if (mir_instruction_source_is_defer_stmt(inst)) roots[2] = mir_defer_part_statement(inst);
-            for (size_t e = 0; e < 3; e++)
-                if (roots[e] != NULL) ast_visit_nodes(roots[e], visit, context);
-        }
+        for (size_t i = 0; i < r->blocks[b].instruction_count; i++)
+            walk_instruction(&r->blocks[b].instructions[i], visit, context);
 }
 
 /* The same for a routine without a plan, whose body may have no blocks. */
@@ -327,11 +330,21 @@ static void note_wanted(Plan *p, CallGraph *through, bool *wanted)
 typedef struct
 {
     Plan *p;
+    const MIRInstruction *inst; /* the instruction with the call */
     const MIRRoutine *callee;
     size_t ordinal;
     uint64_t *cared;            /* of each routine, by parameter */
     CallGraph *passed;          /* a parameter given on: routine * 64 + ordinal */
 } Cares;
+
+/* `rows = F(rows)` passes the value from before. A deferred call says
+ * nothing about which value it reads. */
+static bool is_read_here(const MIRInstruction *inst, const MIRValueRow *value)
+{
+    bool read = mir_instruction_source_is_defer_stmt(inst);
+    for (size_t u = 0; u < inst->use_count && !read; u++) read = strcmp(inst->uses[u], value->name) == 0;
+    return read;
+}
 
 static void note_care(ASTNode *node, void *context)
 {
@@ -345,7 +358,7 @@ static void note_care(ASTNode *node, void *context)
         if (p->made[k].node == node && mir_value_made_is_released(p, &p->made[k])) *cared |= bit;
     for (size_t v = 0; b != NONE && v < p->value_count; v++) {
         size_t root = v;
-        if (p->values[v].binding != b) continue;
+        if (p->values[v].binding != b || !is_read_here(c->inst, &p->values[v])) continue;
         while (p->values[root].looks_at != NONE) root = p->values[root].looks_at;
         if (owned(p, v) || owned(p, root)) *cared |= bit;
         for (size_t q = 0; q < 64; q++)
@@ -385,7 +398,11 @@ static bool spend_params(Settle *t, bool *dropped)
         Cares c = {.p = &p, .cared = cared, .passed = &passed};
         if (!mir_value_routine_has_plan(&mir->routines[i])) continue;
         valid = mir_value_plan_make(&p, &mir->routines[i]);
-        if (valid) mir_value_walk(p.r, note_cares, &c);
+        for (size_t b = 0; valid && b < p.r->block_count; b++)
+            for (size_t k = 0; k < p.r->blocks[b].instruction_count; k++) {
+                c.inst = &p.r->blocks[b].instructions[k];
+                walk_instruction(c.inst, note_cares, &c);
+            }
         valid = valid && !passed.failed;
         mir_value_plan_free(&p);
     }
@@ -415,7 +432,8 @@ static bool spend_params(Settle *t, bool *dropped)
 /* A function that only hands back literals or what it was given makes no
  * text, whatever it calls in turn. Copying those results would give every
  * caller something to release that nobody had to make. Records and Arrays
- * that no caller puts where they are released are not copied either. */
+ * that no caller puts where they are released are not copied either, and
+ * neither are parts of a parameter that nobody releases. */
 static bool drop_makers(Settle *t, bool *dropped)
 {
     MIRProgram *mir = t->mir;
@@ -432,6 +450,7 @@ static bool drop_makers(Settle *t, bool *dropped)
         if (!mir_value_routine_has_plan(r)) continue;
         through.caller = asked.caller = r;
         valid = mir_value_plan_make(&p, r) && (makes[i] || note_makers(&p, &through, &makes[i]));
+        if (valid && !text && r->returns_owned_value) makes[i] = !mir_value_result_is_spent(&p);
         if (valid) note_wanted(&p, &asked, wanted);
         valid = valid && !asked.failed;
         mir_value_plan_free(&p);
