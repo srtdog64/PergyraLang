@@ -221,7 +221,8 @@ transpiler_emit_return_capture(TranspilerCtx *ctx,
         cleanup |= routine->stored_array_count || return_block->is_pin_region || return_block->string_receipt_field ||
             return_block->consumes_string_receipt || return_block->string_release_count;
         for (size_t i = 0; i < return_block->instruction_count; i++)
-            cleanup |= return_block->instructions[i].collection_cleanup_kind != 0;
+            cleanup |= return_block->instructions[i].collection_cleanup_kind != 0 ||
+                return_block->instructions[i].value_temp_count != 0;
         for (int i = 0; i < ctx->typed_var_count; i++)
             cleanup |= ctx->typed_vars[i].requires_embedded_zone_cleanup &&
                 ctx->typed_vars[i].embedded_zone_cleanup_routine == routine;

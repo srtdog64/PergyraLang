@@ -879,6 +879,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_extern.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_stdlib_builtin.c \
                    $(CODEGEN_DIR)/c/transpiler_clone_value_emit.c \
+                   $(CODEGEN_DIR)/c/transpiler_release_value_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_stdlib_builtin_policy.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_type_infer_call_policy.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_builtin_dispatch.c \
@@ -1186,6 +1187,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_lifecycle.c \
                    $(COMPILER_DIR)/mir/mir_json_dump.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_collection_facts.c \
+                   $(COMPILER_DIR)/mir/mir_json_dump_value_release.c \
                    $(COMPILER_DIR)/mir/map-storage-birth-proof.c \
                    $(COMPILER_DIR)/mir/mir_json_local_ref.c \
                    $(COMPILER_DIR)/mir/mir_json_dump_intent_execution.c \
@@ -1274,6 +1276,10 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_string_leaves.c \
                    $(COMPILER_DIR)/mir/mir_value_release.c \
                    $(COMPILER_DIR)/mir/mir_value_release_flow.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_names.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_read.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_calls.c \
+                   $(COMPILER_DIR)/mir/mir_storage_type.c \
                    $(COMPILER_DIR)/mir/mir_value_release_uses.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
                    $(COMPILER_DIR)/mir/mir_intent.c \
@@ -1438,6 +1444,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_expr_common.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_array_calls.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_clone_value.c \
+                        $(CODEGEN_DIR)/llvm/llvm_release_value.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_array_hof.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_array_raw_nominal_calls.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_allocator_calls.c \
@@ -1844,6 +1851,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_lifecycle.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_collection_facts.o \
+                   $(BUILD_DIR)/compiler/mir/mir_json_dump_value_release.o \
                    $(BUILD_DIR)/compiler/mir/map-storage-birth-proof.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_local_ref.o \
                    $(BUILD_DIR)/compiler/mir/mir_json_dump_intent_execution.o \
@@ -1926,6 +1934,10 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_string_leaves.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_flow.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_names.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_read.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_calls.o \
+                   $(BUILD_DIR)/compiler/mir/mir_storage_type.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_uses.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent.o \

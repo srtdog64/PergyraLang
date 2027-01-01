@@ -117,6 +117,8 @@ air_mir_evidence_binding_fingerprint(const MIRProgram *mir)
                     air_mir_binding_mix_u64(&hash, instruction->collection_cleanup_target);
                     air_mir_binding_mix_u64(&hash, instruction->binding_syntax_id);
                     air_mir_binding_mix_text(&hash, instruction->arg0);
+                    if (instruction->collection_cleanup_kind == 4)
+                        air_mir_binding_mix_text(&hash, instruction->abi_type_name);
                 }
                 air_mir_binding_mix_bool(&hash,
                                          instruction->machine_layer_fact_required);

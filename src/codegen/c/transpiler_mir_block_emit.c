@@ -1,4 +1,5 @@
 #include "transpiler_mir_block_emit.h"
+#include "transpiler_release_value_emit.h"
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@
 #include "transpiler_mir_stmt_emit.h"
 #include "transpiler_statement_dispatch.h"
 #include "transpiler_symbols.h"
+#include "../../compiler/mir/mir_value_release.h"
 
 /* Emit a C preprocessor `#line N "path"` directive at column 0 so the C
  * compiler's debug line table (DWARF/CodeView) maps generated code back to the
@@ -175,16 +177,20 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
         return false;
     }
 
+    const MIRInstruction *ended = NULL;
     uint32_t debug_last_line = 0;
     const char *debug_source_path = transpiler_active_source_path(ctx);
     for (size_t i = 0; i < block->instruction_count; i++) {
         size_t inst_index = source_order_mode ? inst_order[i] : i;
         const MIRInstruction *inst = &block->instructions[inst_index];
-        if (ctx->pending_value_copy != NULL)
+        if (!mir_value_copies_done(&ctx->value_copies) ||
+            (ended != NULL && !transpiler_release_value_temps(ctx, buf, ended)))
             break;
+        /* A block's way out is written after the block, with what it needs. */
+        ended = inst->kind != MIR_INST_RETURN && inst->kind != MIR_INST_BRANCH ? inst : NULL;
         ctx->active_mir_instruction = inst;
-        if (inst->kind != MIR_INST_RETURN)
-            ctx->pending_value_copy = inst->value_copy_site;
+        if (ended != NULL)
+            mir_value_copies_begin(&ctx->value_copies, inst);
         if (inst->string_reuse_count) {
             write_indent_to(buf, ctx->indent);
             codebuf_write(buf,
@@ -469,12 +475,14 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
         ok = false;
         break;
     }
-    if (ok && ctx->pending_value_copy != NULL) {
+    if (ok && !mir_value_copies_done(&ctx->value_copies)) {
         transpiler_mir_reasonf(reason, reason_cap,
-            "MIR block %llu emission failed: a text the release plan copies was not emitted",
+            "MIR block %llu emission failed: a value the release plan copies or keeps was not emitted once",
             (unsigned long long) block->id);
         ok = false;
     }
+    if (ok && ended != NULL)
+        ok = transpiler_release_value_temps(ctx, buf, ended);
     ctx->active_ssa_map = saved_active_ssa_map;
     ctx->active_mir_instruction = saved_active_mir_instruction;
     return ok;

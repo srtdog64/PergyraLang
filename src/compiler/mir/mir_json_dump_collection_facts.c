@@ -1,6 +1,7 @@
 #include "mir_json_dump_shared.h"
 #include "map-storage-birth-proof.h"
 #include "mir_loop_collection_cleanup.h"
+#include "mir_value_release.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,9 +11,11 @@ mir_json_emit_block(FILE *out, const MIRRoutine *routine,
 {
     fprintf(out, "{\"id\":%zu,\"reachable\":%s,\"instructions\":[",
             index, block->is_reachable ? "true" : "false");
-    for (size_t k = 0;
+    for (size_t k = 0, written = 0;
          k < block->instruction_count && block->instructions != NULL; k++) {
-        if (k > 0)
+        if (mir_value_release_planned(&block->instructions[k]))
+            continue;
+        if (written++ > 0)
             fputc(',', out);
         mir_json_emit_instruction(out, routine, &block->instructions[k], emit_local_refs);
     }
@@ -322,6 +325,7 @@ mir_json_emit_routine(FILE *out, const MIRProgram *mir,
         mir_json_emit_block(out, routine, &routine->blocks[j], j, emit_local_refs);
     }
     fputc(']', out);
+    mir_json_emit_value_releases(out, routine);
     mir_json_emit_source_locals(out, routine);
     fputc('}', out);
 }

@@ -42,4 +42,9 @@ void
 mir_json_emit_instruction(FILE *out, const MIRRoutine *routine,
                           const MIRInstruction *inst, bool emit_local_refs);
 
+/* What the native backends release, copy and keep for the end of an
+ * instruction. */
+void
+mir_json_emit_value_releases(FILE *out, const MIRRoutine *routine);
+
 #endif

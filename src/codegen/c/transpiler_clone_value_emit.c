@@ -256,6 +256,12 @@ transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
 }
 
 char *
+transpiler_copy_value(TranspilerCtx *ctx, const char *type_name, const char *value)
+{
+    return transpiler_clone_value_at(ctx, type_name, value, 0, NULL);
+}
+
+char *
 transpiler_emit_clone_value(TranspilerCtx *ctx, const ASTNode *site, const char *type_name,
                             const char *value)
 {

@@ -42,7 +42,7 @@ test_mir_value_release(void)
         "return ArrayLength(xs);}", "Main", 2);
     test_mir_value_release_count("MIR a name that outlives a join keeps what it reads",
         MAKE "func Pick(f:Bool)->Int{var xs:Array<Int> = Made(3);let first:Array<Int> = xs;"
-        "if f{xs=Made(5);}return first[0]+xs[0];}func Main()->Int{return Pick(true);}", "Pick", 0);
+        "if f{xs=Made(5);}return first[0]+xs[0];}func Main()->Int{return Pick(true);}", "Pick", 3);
     test_mir_value_release_count("MIR a parameter stays with the caller",
         "func Len(xs:Array<Int>)->Int{return ArrayLength(xs);}"
         "func Main()->Int{return 0;}", "Len", 0);

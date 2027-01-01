@@ -248,6 +248,17 @@ llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
 }
 
 LLVMValueRef
+llvm_copy_value(ASTNode *node, LLVMGenCtx *ctx, const char *type_name, LLVMValueRef value)
+{
+    /* A record carried by address is copied from where it lies. */
+    LLVMClassTypeEntry *entry = type_name != NULL ? llvm_lookup_class(ctx, type_name) : NULL;
+    if (entry != NULL)
+        value = llvm_operand_value_for_storage(ctx, node, value, entry->struct_type);
+    /* No region receipt describes this copy: it outlives its expression. */
+    return llvm_clone_value_at(NULL, ctx, type_name, value, 0, NULL);
+}
+
+LLVMValueRef
 llvm_emit_clone_value(ASTNode *node, LLVMGenCtx *ctx, const char *type_name, LLVMValueRef value)
 {
     /* A parameter carried by address is cloned from the value it points to. */

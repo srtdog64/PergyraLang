@@ -2,6 +2,7 @@
 #include "../../compiler/mir/mir_string_result.h"
 #include "transpiler_context.h"
 #include "transpiler_format.h"
+#include "transpiler_release_value_emit.h"
 #include "transpiler_type_require.h"
 
 /* Ordinary callers, including function values and exports, retain the public
@@ -73,5 +74,5 @@ bool transpiler_local_release_storage(TranspilerCtx *ctx, const MIRRoutine *rout
             routine->local_string_count);
     if (routine->uses_string_receipt)
         codebuf_write(ctx->out, "    char *__pgy_read_string = NULL;\n");
-    return true;
+    return transpiler_declare_value_slots(ctx, routine);
 }

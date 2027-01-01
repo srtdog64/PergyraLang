@@ -436,7 +436,7 @@ bool mir_string_partial_roots_closed(const MIRRoutine *r, uint32_t binding)
                 /* Kind 1/2 are String retirements, not scalar ABI rows.
                  * Revalidate the existing collection owner; do not infer
                  * retirement from its instruction name or a kind alone. */
-                if (inst->collection_cleanup_kind < 1 || inst->collection_cleanup_kind > 3 ||
+                if (inst->collection_cleanup_kind < 1 || inst->collection_cleanup_kind > 4 ||
                     !inst->binding_syntax_id || inst->binding_syntax_id == binding ||
                     (inst->collection_cleanup_target != SIZE_MAX &&
                      inst->collection_cleanup_target >= r->block_count) ||

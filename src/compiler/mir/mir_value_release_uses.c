@@ -8,23 +8,12 @@
 #include <string.h>
 
 #include "../../semantic/builtin_kind.h"
-#include "mir_abi_layout.h"
 #include "mir_call_fact.h"
+#include "mir_decl_headers.h"
 #include "mir_loop_collection_cleanup.h"
 #include "mir_program_fact_validate.h"
+#include "mir_source_local_expr_types.h"
 #include "mir_string_result_internal.h"
-
-const MIRResourceRuntimeRow *mir_value_release_row(const char *type_name)
-{
-    if (type_name == NULL) return NULL;
-    const MIRResourceRuntimeRow *row =
-        mir_abi_resource_runtime_row_for_type_name(type_name, "ReleaseStorage");
-    if (strcmp(type_name, "String") == 0) return row;
-    if (strncmp(type_name, "Array<", 6) != 0) return NULL;
-    /* An Array<String> release depends on who owns the elements. */
-    return row != NULL && strcmp(row->call_shape, "container_ptr_to_void") == 0 &&
-        strcmp(type_name, "Array<String>") != 0 ? row : NULL;
-}
 
 /* A call to a builtin or a standard function, by its checked identity. */
 static const char *fixed_callee(const ASTNode *call)
@@ -84,24 +73,44 @@ bool mir_value_operand_is_read(const MIRRoutine *r, const ASTNode *node, size_t 
          PGY_STRING_READS(ordinal));
 }
 
-bool mir_value_param_is_text(const MIRRoutine *r, size_t p)
+bool mir_value_param_is_followed(const MIRRoutine *r, size_t p)
 {
-    return p < 64 && r->owner_name == NULL && r->params != NULL && r->param_type_names != NULL &&
-        r->param_abi_facts != NULL && r->params[p] != NULL && r->params[p]->stable_id != 0 &&
-        (r->params[p]->mode == PARAM_MODE_DEFAULT || r->params[p]->mode == PARAM_MODE_REF) &&
-        r->param_type_names[p] != NULL && strcmp(r->param_type_names[p], "String") == 0 &&
-        r->param_abi_facts[p].resource_kind == MIR_PARAM_RESOURCE_NONE &&
-        (r->param_abi_facts[p].carriage == MIR_PARAM_CARRIAGE_VALUE ||
-         r->param_abi_facts[p].carriage == MIR_PARAM_CARRIAGE_READONLY_REF);
+    if (p >= 64 || r->owner_name != NULL || r->params == NULL || r->param_type_names == NULL ||
+        r->param_abi_facts == NULL || r->generic_param_count != 0 || r->is_action_like ||
+        r->params[p] == NULL || r->params[p]->stable_id == 0 || r->param_type_names[p] == NULL ||
+        r->param_abi_facts[p].resource_kind != MIR_PARAM_RESOURCE_NONE) return false;
+    bool record = mir_storage_record(r->program, r->param_type_names[p]) != NULL;
+    if (mir_storage_kind(r->program, r->param_type_names[p]) != MIR_STORAGE_OWNED) return false;
+    switch (r->param_abi_facts[p].carriage) {
+    case MIR_PARAM_CARRIAGE_VALUE: case MIR_PARAM_CARRIAGE_READONLY_REF:
+        return r->params[p]->mode == PARAM_MODE_DEFAULT || r->params[p]->mode == PARAM_MODE_REF;
+    case MIR_PARAM_CARRIAGE_VALUE_RESULT: return record && r->params[p]->mode == PARAM_MODE_MUT_REF;
+    default: return false;
+    }
+}
+
+/* The followed parameter of a program function this argument goes to, when
+ * the function keeps nothing of it. */
+static const MIRRoutine *reading_callee(const MIRRoutine *callee, const ASTNode *call, size_t ordinal)
+{
+    if (callee == NULL || ordinal >= callee->param_count || ordinal >= 64 ||
+        callee->param_count != ast_call_arg_count(call)) return NULL;
+    for (size_t i = 0; i < callee->param_count; i++)
+        if (ast_call_argument_name(call, i) != NULL) return NULL;
+    return (callee->params_read >> ordinal) & 1 ? callee : NULL;
+}
+
+uint64_t mir_value_call_sees(const MIRRoutine *r, const ASTNode *call)
+{
+    const MIRRoutine *callee = mir_direct_callee(r, call);
+    return callee == NULL || callee->returns_owned_value ? 0 : callee->result_sees;
 }
 
 bool mir_value_callee_reads_text(const MIRRoutine *callee, const ASTNode *call, size_t ordinal)
 {
-    if (callee == NULL || ordinal >= callee->param_count || ordinal >= 64 ||
-        callee->param_count != ast_call_arg_count(call)) return false;
-    for (size_t i = 0; i < callee->param_count; i++)
-        if (ast_call_argument_name(call, i) != NULL) return false;
-    return (callee->text_params_read >> ordinal) & 1;
+    callee = reading_callee(callee, call, ordinal);
+    return callee != NULL && strcmp(callee->param_type_names[ordinal], "String") == 0 &&
+        (callee->returns_owned_value || !((callee->result_sees >> ordinal) & 1));
 }
 
 MIRValueUse mir_value_call_use(const MIRRoutine *r, const MIRInstruction *inst,
@@ -110,16 +119,22 @@ MIRValueUse mir_value_call_use(const MIRRoutine *r, const MIRInstruction *inst,
     size_t arity = ast_call_arg_count(call);
     for (size_t i = 0; i < arity; i++)
         if (ast_call_argument_name(call, i) != NULL) return MIR_VALUE_USE_UNKNOWN;
-    if (is_text)
-        return mir_value_operand_is_read(r, call, ordinal) ||
-            mir_value_callee_reads_text(mir_direct_callee(r, call), call, ordinal)
-            ? MIR_VALUE_USE_READ : MIR_VALUE_USE_UNKNOWN;
+    const MIRRoutine *callee = mir_direct_callee(r, call);
+    if (is_text && mir_value_operand_is_read(r, call, ordinal)) return MIR_VALUE_USE_READ;
+    if (callee != NULL && ordinal < callee->param_count && mir_value_param_is_followed(callee, ordinal)) {
+        if (reading_callee(callee, call, ordinal) == NULL)
+            return strncmp(callee->param_type_names[ordinal], "Array<", 6) == 0
+                ? declared_use(r, call, ordinal) : MIR_VALUE_USE_UNKNOWN;
+        return callee->param_abi_facts[ordinal].carriage == MIR_PARAM_CARRIAGE_VALUE_RESULT
+            ? MIR_VALUE_USE_HOLD : MIR_VALUE_USE_READ;
+    }
+    if (is_text) return MIR_VALUE_USE_UNKNOWN;
     const char *name = fixed_callee(call);
     if (name == NULL) return declared_use(r, call, ordinal);
     MIRValueUse use = fixed_use(name, ordinal, arity);
-    if (use == MIR_VALUE_USE_UNKNOWN && mir_local_array_store(r, inst,
-            ast_identifier_binding_syntax_id(ast_call_argument(call, ordinal))))
-        return MIR_VALUE_USE_KEPT;
+    const ASTNode *argument = ast_call_argument(call, ordinal);
+    if (use == MIR_VALUE_USE_UNKNOWN && argument->type == AST_IDENTIFIER &&
+        mir_local_array_store(r, inst, ast_identifier_binding_syntax_id(argument))) return MIR_VALUE_USE_KEPT;
     return use;
 }
 
@@ -132,6 +147,19 @@ const ASTNode *mir_value_text_source(const MIRRoutine *r, const ASTNode *expr)
         expr = ast_call_argument(expr, 0);
     }
     return expr;
+}
+
+const MIRDeclHeader *mir_value_constructed(const MIRRoutine *r, const ASTNode *expr, const char *type_name)
+{
+    if (expr == NULL || expr->type != AST_CALL || type_name == NULL) return NULL;
+    const MIRDeclHeader *decl = mir_storage_record(r->program, type_name);
+    if (decl == NULL || mir_decl_header_source_syntax_id(decl) == 0 ||
+        ast_call_semantic_callee_decl_id(expr) != mir_decl_header_source_syntax_id(decl) ||
+        ast_call_semantic_callee_value_binding_id(expr) != 0 ||
+        mir_decl_header_field_count(decl) != ast_call_arg_count(expr)) return NULL;
+    for (size_t i = 0; i < ast_call_arg_count(expr); i++)
+        if (ast_call_argument_name(expr, i) != NULL) return NULL;
+    return decl;
 }
 
 bool mir_value_is_born(const MIRRoutine *r, const ASTNode *expr, const char *type_name)
@@ -152,6 +180,24 @@ bool mir_value_is_born(const MIRRoutine *r, const ASTNode *expr, const char *typ
     const MIRRoutine *callee = mir_direct_callee(r, expr);
     return callee != NULL && callee->returns_owned_value && callee->return_type_name != NULL &&
         strcmp(callee->return_type_name, type_name) == 0;
+}
+
+const char *mir_value_made_type(const MIRRoutine *r, const ASTNode *expr)
+{
+    const char *type = NULL;
+    MIRSourceLocalTypeScratch scratch = {0};
+    if (expr->type == AST_BINARY) {
+        type = "String";
+    } else if (expr->type == AST_ARRAY_LITERAL) {
+        type = mir_source_local_expr_type_name(r->program, r, &scratch, (ASTNode *)expr);
+    } else if (expr->type == AST_CALL) {
+        const MIRRoutine *callee = mir_direct_callee(r, expr);
+        type = callee != NULL ? callee->return_type_name : ast_call_semantic_value_type_name(expr);
+        if (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(expr)) & PGY_STRING_HEAP)
+            type = "String";
+    }
+    type = mir_storage_type_name(r->program, type);
+    return type != NULL && mir_value_is_born(r, expr, type) ? type : NULL;
 }
 
 const ASTNode *mir_value_slice_source(const ASTNode *expr)

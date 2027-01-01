@@ -30,6 +30,7 @@ LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_member_call_emit.h"
 #include "llvm_expr_call_owners.h"
 #include "llvm_ordered_operand.h"
+#include "llvm_release_value.h"
 
 /* A hoisted lambda body is its own function: its returns run only the
  * defers it registers itself, never the enclosing function's. */
@@ -264,15 +265,8 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
     if (!ctx || !node || ctx->has_error) return NULL;
     LLVMValueRef ordered = llvm_ordered_operand(ctx, node);
     if (ordered != NULL) return ordered;
-    if (ctx->pending_value_copy == node) {
-        ctx->pending_value_copy = NULL;
-        LLVMValueRef text = llvm_emit_expression(node, ctx);
-        LLVMFuncEntry *concat = llvm_lookup_function(ctx, "StringConcat");
-        if (!text || !concat || LLVMTypeOf(text) != ctx->type_i8ptr)
-            return llvm_expression_error(ctx, node, "Missing text for the release plan to copy");
-        LLVMValueRef args[] = {text, LLVMBuildGlobalStringPtr(ctx->builder, "", "empty")};
-        return LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, "copied");
-    }
+    LLVMValueRef planned = NULL;
+    if (llvm_emit_planned_value(ctx, node, &planned)) return planned;
     if (node->type != AST_BINARY && node->type != AST_CALL)
         return llvm_emit_value(node, ctx);
 
@@ -309,18 +303,18 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
             return llvm_expression_error(ctx, node, "Invalid stored array receipt");
         LLVMBuildStore(ctx->builder, value, ctx->stored_arrays[inst->stored_array_slot]);
     }
-    size_t slot = mir_string_leaf_slot(inst, node);
-    if (slot != SIZE_MAX) {
+    size_t leaf = mir_string_leaf_slot(inst, node);
+    if (leaf != SIZE_MAX) {
         const MIRRoutine *r = ctx->current_mir_routine;
         LLVMValueRef dest = NULL;
         bool returning = inst->kind == MIR_INST_RETURN || inst->string_receipt_forward;
-        if (returning && r && slot < r->string_receipt_width) {
-            LLVMValueRef index = LLVMConstInt(ctx->type_i64, slot, false);
+        if (returning && r && leaf < r->string_receipt_width) {
+            LLVMValueRef index = LLVMConstInt(ctx->type_i64, leaf, false);
             dest = LLVMBuildGEP2(ctx->builder, ctx->type_i8ptr,
                 LLVMGetParam(ctx->current_function, LLVMCountParams(ctx->current_function) - 1),
                 &index, 1, "receipt.field");
-        } else if (!returning && r && ctx->local_strings && slot < r->local_string_count)
-            dest = ctx->local_strings[slot];
+        } else if (!returning && r && ctx->local_strings && leaf < r->local_string_count)
+            dest = ctx->local_strings[leaf];
         if (!value || !dest || LLVMTypeOf(value) != ctx->type_i8ptr)
             return llvm_expression_error(ctx, node, "Invalid String allocation receipt");
         LLVMBuildStore(ctx->builder, value, dest);

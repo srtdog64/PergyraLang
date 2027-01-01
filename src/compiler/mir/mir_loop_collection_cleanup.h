@@ -17,8 +17,7 @@ bool mir_builtin_borrows_argument(const char *name, size_t ordinal, size_t arity
 /* Record the release of `value` on the edge to `target` (SIZE_MAX: at the
  * return), or, when `issue` is false, check that exactly one is there. */
 bool mir_record_value_release(MIRRoutine *routine, size_t block, uint32_t binding,
-    const char *value, size_t target, bool issue, size_t *expected,
-    const MIRResourceRuntimeRow *runtime);
+    const char *value, size_t target, bool issue, size_t *expected, const char *type_name);
 /* Borrow the ABI fact issued with a validated scalar retirement. */
 const MIRResourceRuntimeRow *mir_collection_retirement_runtime_row(
     const MIRInstruction *instruction);

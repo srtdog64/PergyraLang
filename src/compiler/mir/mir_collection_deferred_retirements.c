@@ -132,10 +132,11 @@ mir_collection_validate_owned_local_transitions(
                 goto done;
             if (inst->kind == MIR_INST_CLEANUP_EDGE &&
                 inst->collection_cleanup_kind != 0) {
-                /* Scalar backing has no String-element transition state.
-                 * The shared cleanup validator has already checked its
-                 * origin, private views, exact exits, and carried ABI. */
-                if (inst->collection_cleanup_kind == 3)
+                /* Scalar backing and records have no String-element
+                 * transition state. The shared cleanup validator has already
+                 * checked their origin, private views, exact exits, and
+                 * carried ABI. */
+                if (inst->collection_cleanup_kind >= 3)
                     continue;
                 const MIRCollectionOwnershipFact *cleanup_fact =
                     mir_routine_collection_ownership_fact(routine,

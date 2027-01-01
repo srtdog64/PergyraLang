@@ -12,4 +12,7 @@ LLVMValueRef llvm_string_result_call(LLVMGenCtx *ctx, const MIRStringCall *call,
 bool llvm_string_result_exit(LLVMGenCtx *ctx, const MIRBasicBlock *block,
     LLVMValueRef result);
 
+/* Releases what this instruction left behind on the pass before. */
+bool llvm_release_reused_strings(LLVMGenCtx *ctx, const MIRRoutine *routine, const MIRInstruction *inst);
+
 #endif

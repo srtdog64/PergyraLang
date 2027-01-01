@@ -2,6 +2,8 @@
 #include "llvm_string_result.h"
 
 #include "llvm_mir_block_emit_shared.h"
+#include "llvm_release_value.h"
+#include "../../compiler/mir/mir_value_release.h"
 
 void
 llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
@@ -69,6 +71,7 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
     if (!llvm_mir_emit_match_case_body_binding(routine, mir_block, ctx))
         return;
 
+    const MIRInstruction *ended = NULL;
     for (size_t i = 0; i < mir_block->instruction_count; i++) {
         /* MIR lets resource releases and cleanup edges trail a terminator
          * (transpiler_mir_emission_contract.c). They are unreachable in the C
@@ -87,29 +90,15 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
             continue;
         }
         const MIRInstruction *inst = &mir_block->instructions[i];
-        if (ctx->pending_value_copy != NULL)
+        if (!mir_value_copies_done(&ctx->value_copies))
             break;
+        if (ended != NULL && !llvm_release_value_temps(ctx, ended))
+            return;
+        ended = inst->kind != MIR_INST_RETURN && inst->kind != MIR_INST_BRANCH ? inst : NULL;
         ctx->current_mir_instruction = inst;
-        ctx->pending_value_copy = inst->value_copy_site;
-        if (inst->string_reuse_count) {
-            LLVMFuncEntry *release = llvm_lookup_function(ctx,
-                routine->retains_loop_strings ? "pgy_array_push_String" : "free");
-            if (!release || !ctx->local_strings || (routine->retains_loop_strings && !ctx->carried_strings) ||
-                inst->string_reuse_first >= routine->local_string_count ||
-                inst->string_reuse_count > routine->local_string_count - inst->string_reuse_first) {
-                llvm_set_mir_inventory_missing(ctx, "Invalid repeated String lifetime");
-                return;
-            }
-            for (size_t j = 0; j < inst->string_reuse_count; ++j) {
-                LLVMValueRef slot = ctx->local_strings[inst->string_reuse_first + j];
-                LLVMValueRef ptr = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, slot, "previous.string");
-                if (routine->retains_loop_strings) {
-                    LLVMValueRef args[] = {ctx->carried_strings, ptr};
-                    LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, args, 2, "");
-                } else LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, &ptr, 1, "");
-                LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), slot);
-            }
-        }
+        mir_value_copies_begin(&ctx->value_copies, inst);
+        if (inst->string_reuse_count && !llvm_release_reused_strings(ctx, routine, inst))
+            return;
         llvm_mir_seed_instruction_use_scope(inst, ctx, vars, var_count);
         if (ctx->has_error)
             return;
@@ -399,6 +388,8 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                         "LLVM MIR branch condition could not be lowered");
                     return;
                 }
+                if (!llvm_release_value_temps(ctx, inst))
+                    return;
                 if (cond != NULL) {
                     LLVMBasicBlockRef true_bb = llvm_block_heads[mir_block->succ_true];
                     LLVMBasicBlockRef false_bb = llvm_block_heads[mir_block->succ_false];
@@ -489,6 +480,8 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     val = llvm_mir_coerce_value_for_store(
                         ctx, val, function_ret_type);
                 }
+                if (!llvm_release_value_temps(ctx, inst))
+                    return;
                 if (!llvm_mir_emit_exit_defers(ctx, mir_block))
                     return;
                 llvm_mir_emit_owner_sync_exit(ctx, owner_cls, owner_sync, owner_name);
@@ -616,13 +609,15 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         }
     }
     ctx->current_mir_instruction = NULL;
-    if (ctx->pending_value_copy != NULL && !ctx->has_error) {
-        ctx->pending_value_copy = NULL;
+    if (!mir_value_copies_done(&ctx->value_copies) && !ctx->has_error) {
+        ctx->value_copies = (MIRValueCopies){0};
         llvm_set_mir_topology_invalid(ctx,
-            "LLVM MIR block %llu did not emit a text the release plan copies",
+            "LLVM MIR block %llu did not emit once a value the release plan copies or keeps",
             (unsigned long long)mir_block->id);
         return;
     }
+    if (ended != NULL && !emitted_terminator && !llvm_release_value_temps(ctx, ended))
+        return;
 
     if (!emitted_terminator) {
         if (mir_block->has_succ_true && mir_block->has_succ_false) {

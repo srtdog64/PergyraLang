@@ -29,6 +29,7 @@
 #include "transpiler_overlay_host_fields.h"
 #include "transpiler_projection.h"
 #include "transpiler_symbols.h"
+#include "transpiler_release_value_emit.h"
 
 static bool
 transpiler_mir_def_is_source_assignment_emit(const MIRInstruction *inst)
@@ -185,17 +186,18 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
     }
 
     write_indent_to(buf, ctx->indent);
-    if (inst->replaced_value == NULL) {
+    if (inst->replaced_value_type == NULL) {
         codebuf_write(buf, "%s;\n", expr);
         free(expr);
         return true;
     }
-    const MIRResourceRuntimeRow *release = mir_abi_resource_runtime_row_for_type_name(
-        inst->replaced_value_type, "ReleaseStorage");
-    char *old = transpiler_render_ssa_name(ctx, inst->replaced_value);
+    /* A part of a record is named by its place, which runs nothing. */
+    const char *release = transpiler_release_value_fn(ctx, inst->replaced_value_type);
+    char *old = inst->replaced_value != NULL ? transpiler_render_ssa_name(ctx, inst->replaced_value)
+        : emit_expression_with_ssa_map(inst->expr0, ctx, ssa_map_out);
     if (release != NULL && old != NULL)
         codebuf_write(buf, "{ __auto_type _pgy_replaced = %s; %s; %s(&_pgy_replaced); }\n",
-            old, expr, release->runtime_fn);
+            old, expr, release);
     else
         transpiler_mir_reasonf(reason, reason_cap,
             "MIR block %llu emission failed: a replaced value has no release",

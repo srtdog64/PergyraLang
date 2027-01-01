@@ -14,4 +14,15 @@ bool mir_validate_value_releases(const MIRRoutine *routine, char **error);
 /* Whether this release belongs to this plan, by the release it carries. */
 bool mir_value_release_planned(const MIRInstruction *inst);
 
+void mir_value_copies_begin(MIRValueCopies *copies, const MIRInstruction *inst);
+
+/* The type of the value the emission of `node` has to copy, or NULL. The
+ * emission of the value itself then asks for the same node again. */
+const char *mir_value_copies_take(MIRValueCopies *copies, const ASTNode *node);
+
+/* The slot the value of `node` has to wait in, or NULL. */
+const MIRValueTemp *mir_value_temp_take(MIRValueCopies *copies, const ASTNode *node);
+
+bool mir_value_copies_done(const MIRValueCopies *copies);
+
 #endif

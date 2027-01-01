@@ -454,6 +454,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     LLVMValueRef saved_receipt = ctx->string_receipt;
     LLVMValueRef *saved_locals = ctx->local_strings;
     LLVMValueRef *saved_stored = ctx->stored_arrays;
+    LLVMValueRef *saved_value_slots = ctx->value_slots;
     LLVMValueRef saved_carried = ctx->carried_strings;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
@@ -669,6 +670,7 @@ restore_state:
     ctx->current_func_decl = saved_func_decl;
     ctx->current_mir_routine = saved_mir_routine;
     ctx->local_strings = saved_locals;
+    ctx->value_slots = saved_value_slots;
     ctx->stored_arrays = saved_stored;
     ctx->carried_strings = saved_carried;
     ctx->string_receipt = saved_receipt;

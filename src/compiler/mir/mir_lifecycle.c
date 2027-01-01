@@ -244,6 +244,7 @@ mir_destroy(MIRProgram *mir)
     free(mir->routines);
     mir_free_collection_effect_evidence(mir);
     free((void *)mir->string_lifetime);
+    free(mir->storage_index);
     free(mir);
 }
 

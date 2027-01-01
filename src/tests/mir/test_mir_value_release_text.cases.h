@@ -8,7 +8,7 @@ value_release_marked(MIRRoutine *r, bool copies)
     for (size_t b = 0; r != NULL && b < r->block_count; b++)
         for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
             MIRInstruction *inst = &r->blocks[b].instructions[i];
-            if (copies ? inst->value_copy_site != NULL : inst->replaced_value != NULL) return inst;
+            if (copies ? inst->value_copy_count != 0 : inst->replaced_value != NULL) return inst;
         }
     return NULL;
 }
@@ -44,37 +44,44 @@ test_mir_value_release_text(void)
     bool lowered = lower_mir_from_landed_source("struct Row{name:String;}"
         "func Pick(f:Bool,s:String)->String{if f{return Concat(\"made \",s);}return s;}"
         "func Keep(s:String)->Row{return Row(s);}"
+        "func Store(inout a:Array<Row>,s:String)->Void{ArrayPush(a,Row(s));}"
         "func Turn(n:Int)->Int{var t=\"start\";t=Concat(t,\"-a\");"
         "let u=Pick(n>1,t);return StringLength(u)+StringLength(t);}"
-        "func Main()->Int{return Turn(2)+StringLength(Keep(\"k\").name);}", &hir, &rir, &mir);
+        "func Main()->Int{var a:Array<Row> = [];Store(a,\"x\");"
+        "return Turn(2)+StringLength(Keep(\"k\").name)+ArrayLength(a);}", &hir, &rir, &mir);
     MIRRoutine *pick = lowered ? find_mir_routine_mut(mir, "Pick", MIR_SCOPE_FUNCTION) : NULL;
     MIRRoutine *turn = lowered ? find_mir_routine_mut(mir, "Turn", MIR_SCOPE_FUNCTION) : NULL;
     MIRRoutine *keep = lowered ? find_mir_routine_mut(mir, "Keep", MIR_SCOPE_FUNCTION) : NULL;
+    MIRRoutine *store = lowered ? find_mir_routine_mut(mir, "Store", MIR_SCOPE_FUNCTION) : NULL;
     MIRInstruction *copy = value_release_marked(pick, true);
     MIRInstruction *literal = value_release_marked(turn, true);
     MIRInstruction *over = value_release_marked(turn, false);
-    bool control = pick != NULL && turn != NULL && keep != NULL && mir_validate(mir, NULL);
+    bool control = pick != NULL && turn != NULL && keep != NULL && store != NULL && mir_validate(mir, NULL);
     TEST("MIR a function that makes one of its texts copies the others");
     EXPECT(control && pick->returns_owned_value && copy != NULL && copy->kind == MIR_INST_RETURN);
     TEST("MIR a released text starts from a copy of a literal and releases what it replaces");
     EXPECT(control && literal != NULL && over != NULL && over->kind == MIR_INST_ASSIGN);
     TEST("MIR a callee says which texts it only reads");
-    EXPECT(control && (pick->text_params_read & 2u) != 0 && keep->text_params_read == 0);
+    EXPECT(control && (pick->params_read & 2u) != 0 && (store->params_read & 2u) == 0);
+    TEST("MIR a record handed to the caller holds a copy of the text it was given");
+    EXPECT(control && keep->returns_owned_value && keep->params_read == 1 && value_release_marked(keep, true) != NULL);
     control = control && copy != NULL && over != NULL && literal != NULL;
     for (unsigned fault = 0; control && fault < 6; fault++) {
         MIRInstruction saved_copy = *copy, saved_over = *over;
-        uint64_t read = keep->text_params_read;
-        MIRRoutine *r = fault == 0 || fault == 5 ? pick : fault == 4 ? keep : turn;
-        if (fault == 0) copy->value_copy_site = NULL;
+        uint64_t read = store->params_read;
+        MIRValueCopy moved = copy->value_copies[0];
+        moved.site = over->expr1;
+        MIRRoutine *r = fault == 0 || fault == 5 ? pick : fault == 4 ? store : turn;
+        if (fault == 0) copy->value_copy_count = 0;
         if (fault == 1) over->replaced_value = NULL;
         if (fault == 2) over->replaced_value = "other.1";
         if (fault == 3) over->replaced_value_type = "Array<Int>";
-        if (fault == 4) keep->text_params_read = 1;
-        if (fault == 5) copy->value_copy_site = copy->expr0 == NULL ? NULL : over->expr1;
+        if (fault == 4) store->params_read = 2;
+        if (fault == 5) copy->value_copies = &moved;
         bool refused = !mir_validate_value_releases(r, NULL) && !mir_validate(mir, NULL);
         *copy = saved_copy;
         *over = saved_over;
-        keep->text_params_read = read;
+        store->params_read = read;
         TEST("MIR a lost or misplaced copy, release or reader refuses");
         EXPECT(refused && mir_validate(mir, NULL));
     }

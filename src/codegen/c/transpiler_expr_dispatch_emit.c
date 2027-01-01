@@ -9,6 +9,7 @@
 
 #include "../codegen_match_variant_policy.h"
 #include "transpiler_async_parallel_emit.h"
+#include "transpiler_clone_value_emit.h"
 #include "transpiler_context.h"
 #include "transpiler_decl_lookup.h"
 #include "transpiler_mangled_name.h"
@@ -41,6 +42,7 @@
 #include "transpiler_type_require.h"
 #include "transpiler_mir_local_binding.h"
 #include "../../compiler/mir/mir_string_result.h"
+#include "../../compiler/mir/mir_value_release.h"
 
 static char *capture_owned_value(TranspilerCtx *ctx, ASTNode *expr, char *value)
 {
@@ -70,11 +72,30 @@ static char *emit_value(ASTNode *node, TranspilerCtx *ctx);
 char *
 emit_expression(ASTNode *node, TranspilerCtx *ctx)
 {
-    if (node == NULL || ctx == NULL || ctx->pending_value_copy != node)
+    /* A temporary that stands in for the node already holds the copy. */
+    const char *ordered = node != NULL && ctx != NULL ? transpiler_ordered_argument_name(ctx, node) : NULL;
+    if (ordered != NULL)
+        return strdup_fmt("%s", ordered);
+    const MIRValueTemp *temp = node != NULL && ctx != NULL ? mir_value_temp_take(&ctx->value_copies, node) : NULL;
+    if (temp != NULL) {
+        char *made = emit_value(node, ctx);
+        if (made != NULL && temp->copied) {
+            char *copy = transpiler_copy_value(ctx, temp->type_name, made);
+            free(made);
+            made = copy;
+        }
+        char *kept = made != NULL ? strdup_fmt("(__pgy_value_%zu = (%s))", temp->slot, made) : NULL;
+        ctx->value_copies.catching = NULL;
+        free(made);
+        return kept;
+    }
+    const char *copied = node != NULL && ctx != NULL
+        ? mir_value_copies_take(&ctx->value_copies, node) : NULL;
+    if (copied == NULL)
         return emit_value(node, ctx);
-    ctx->pending_value_copy = NULL;
     char *value = emit_value(node, ctx);
-    char *copy = value != NULL ? strdup_fmt("StringConcat(%s, \"\")", value) : NULL;
+    char *copy = value != NULL ? transpiler_copy_value(ctx, copied, value) : NULL;
+    ctx->value_copies.making = NULL;
     free(value);
     return copy;
 }
@@ -90,12 +111,6 @@ emit_value(ASTNode *node, TranspilerCtx *ctx)
             "C backend: expression lowering received a null AST node");
         return NULL;
     }
-    {
-        const char *ordered = transpiler_ordered_argument_name(ctx, node);
-        if (ordered != NULL)
-            return strdup_fmt("%s", ordered);
-    }
-
     switch (node->type) {
     case AST_NUMBER:
     case AST_STRING:

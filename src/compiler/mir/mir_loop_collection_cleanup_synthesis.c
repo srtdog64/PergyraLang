@@ -1,6 +1,7 @@
 #include "mir_loop_collection_cleanup_shared.h"
 #include "mir_branch_collection_transitions_shared.h"
 #include "mir_resource_runtime_population.h"
+#include "mir_storage_type.h"
 #include "mir_string_result.h"
 #include "mir_value_release.h"
 
@@ -225,8 +226,10 @@ const MIRResourceRuntimeRow *mir_collection_retirement_runtime_row(const MIRInst
 }
 
 static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding,
-    const char *value, uint32_t kind, size_t target, const MIRResourceRuntimeRow *runtime)
+    const char *value, uint32_t kind, size_t target, const MIRResourceRuntimeRow *runtime,
+    const char *record)
 {
+    if (record != NULL && (inst->abi_type_name == NULL || strcmp(inst->abi_type_name, record) != 0)) return false;
     const MIRResourceRuntimeRow *carried = mir_collection_retirement_runtime_row(inst);
     if (runtime != NULL && (carried == NULL ||
         carried->runtime_call_abi_id != mir_abi_resource_runtime_row_id(runtime) ||
@@ -244,14 +247,14 @@ static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding,
 
 static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     const char *value, uint32_t kind, size_t target, bool issue, size_t *expected,
-    const MIRResourceRuntimeRow *runtime)
+    const MIRResourceRuntimeRow *runtime, const char *record)
 {
     MIRBasicBlock *block = &r->blocks[b];
     (*expected)++;
     if (!issue) {
         size_t found = 0;
         for (size_t i = 0; i < block->instruction_count; i++)
-            found += cleanup_matches(&block->instructions[i], binding, value, kind, target, runtime);
+            found += cleanup_matches(&block->instructions[i], binding, value, kind, target, runtime, record);
         return found == 1;
     }
     MIRInstruction inst = {0};
@@ -261,6 +264,7 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     inst.arg0 = value;
     inst.collection_cleanup_kind = kind;
     inst.collection_cleanup_target = target;
+    inst.abi_type_name = record;
     if (runtime != NULL) {
         if (!mir_materialize_resource_runtime_row(r, runtime->abi_type_name,
                 "ReleaseStorage", &inst.resource_runtime_fact) ||
@@ -279,10 +283,11 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
 }
 
 bool mir_record_value_release(MIRRoutine *r, size_t block, uint32_t binding,
-    const char *value, size_t target, bool issue, size_t *expected,
-    const MIRResourceRuntimeRow *runtime)
+    const char *value, size_t target, bool issue, size_t *expected, const char *type_name)
 {
-    return issue_or_check(r, block, binding, value, 3, target, issue, expected, runtime);
+    const MIRResourceRuntimeRow *runtime = mir_storage_release_row(type_name);
+    return issue_or_check(r, block, binding, value, runtime != NULL ? 3 : 4, target, issue, expected,
+        runtime, runtime == NULL ? type_name : NULL);
 }
 
 /* A number Array is released by the value release plan. */
@@ -431,12 +436,12 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
                     for (size_t i = 0; i < block->instruction_count; i++)
                         if (block->instructions[i].kind == MIR_INST_RETURN)
                             valid = issue_or_check(r, b, binding, value,
-                                kind, SIZE_MAX, issue, &expected, runtime);
+                                kind, SIZE_MAX, issue, &expected, runtime, NULL);
                 } else for (size_t s = 0; valid && s < 2; s++)
                     if (targets[s] < r->block_count && !region[targets[s]] &&
                         (s == 0 || targets[s] != targets[0]))
                         valid = issue_or_check(r, b, binding, value,
-                            kind, targets[s], issue, &expected, runtime);
+                            kind, targets[s], issue, &expected, runtime, NULL);
             }
         free(region);
         free(queue);

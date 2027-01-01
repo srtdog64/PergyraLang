@@ -136,6 +136,12 @@ typedef struct
     char suffix[128];
 } CollectionSpecEntry;
 
+typedef struct
+{
+    const char *type_name;
+    char       *fn_name;
+} TranspilerReleaseFn;
+
 /* One Option specialization owns its canonical source and emitted C names.
  * The vector is per translation unit, independent of Result/collection. */
 typedef struct
@@ -327,8 +333,11 @@ typedef struct
     const void *active_ssa_map;
     const MIRRoutine *active_mir_routine;
     const MIRInstruction *active_mir_instruction;
-    /* The text the active instruction has to copy, until it was copied. */
-    const ASTNode *pending_value_copy;
+    /* What the active instruction copies before it stores or returns it. */
+    MIRValueCopies value_copies;
+    /* The release functions written for record types so far. */
+    TranspilerReleaseFn *release_fns;
+    size_t release_fn_count;
     const MIRBasicBlock *active_defer_exit_block;
     /* Persistent alias map for match-case bindings, valid for the whole
      * function emission. Each entry maps source binding name (e.g. "v") to

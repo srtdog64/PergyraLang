@@ -288,6 +288,7 @@ typedef struct LLVMGenCtx
     LLVMValueRef string_receipt;
     LLVMValueRef *local_strings;
     LLVMValueRef *stored_arrays;
+    LLVMValueRef *value_slots;
     LLVMValueRef carried_strings;
     const MIRProgram *mir;  /* MIR-based emission support */
     MIRCollectionEffectEvidenceReceipt collection_effect_receipt;
@@ -338,8 +339,8 @@ typedef struct LLVMGenCtx
     ASTNode        *current_func_decl;
     const MIRRoutine *current_mir_routine;
     const MIRInstruction *current_mir_instruction;
-    /* The text the current instruction has to copy, until it was copied. */
-    const ASTNode *pending_value_copy;
+    /* What the current instruction copies before it stores or returns it. */
+    MIRValueCopies value_copies;
     const MIRBasicBlock *current_defer_exit_block;
     ASTNode        *current_host_decl;
     const char     *current_class_name;

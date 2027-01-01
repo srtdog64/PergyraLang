@@ -36,6 +36,23 @@ bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine,
             LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->stored_arrays[i]);
         }
     }
+    ctx->value_slots = routine->value_slot_count == 0 ? NULL : pgy_arena_calloc(&ctx->scratch,
+        routine->value_slot_count * sizeof(*ctx->value_slots));
+    if (routine->value_slot_count != 0 && !ctx->value_slots) {
+        llvm_set_mir_memory_exhausted(ctx, "Cannot allocate slots for values without a name");
+        return false;
+    }
+    for (size_t i = 0; i < routine->value_slot_count; ++i) {
+        LLVMClassTypeEntry *record = llvm_lookup_class(ctx, routine->value_slot_types[i]);
+        LLVMTypeRef type = record != NULL ? record->struct_type
+            : pergyra_type_to_llvm(ctx, routine->value_slot_types[i]);
+        if (!type) {
+            llvm_set_mir_inventory_missing(ctx, "Missing type of a value without a name");
+            return false;
+        }
+        ctx->value_slots[i] = LLVMBuildAlloca(ctx->builder, type, "value.slot");
+        LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->value_slots[i]);
+    }
     ctx->local_strings = NULL;
     if (routine->local_string_count) {
         ctx->local_strings = pgy_arena_calloc(&ctx->scratch,
@@ -225,4 +242,26 @@ invalid:
     llvm_set_mir_inventory_missing(ctx, "Invalid String result release at block %zu", block->id);
     return false;
 }
+bool
+llvm_release_reused_strings(LLVMGenCtx *ctx, const MIRRoutine *routine, const MIRInstruction *inst)
+{
+    LLVMFuncEntry *release = llvm_lookup_function(ctx,
+        routine->retains_loop_strings ? "pgy_array_push_String" : "free");
+    if (!release || !ctx->local_strings || (routine->retains_loop_strings && !ctx->carried_strings) ||
+        inst->string_reuse_first >= routine->local_string_count ||
+        inst->string_reuse_count > routine->local_string_count - inst->string_reuse_first) {
+        llvm_set_mir_inventory_missing(ctx, "Invalid repeated String lifetime");
+        return false;
+    }
+    for (size_t j = 0; j < inst->string_reuse_count; ++j) {
+        LLVMValueRef slot = ctx->local_strings[inst->string_reuse_first + j];
+        LLVMValueRef ptr = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, slot, "previous.string");
+        LLVMValueRef args[] = {routine->retains_loop_strings ? ctx->carried_strings : ptr, ptr};
+        LLVMBuildCall2(ctx->builder, release->fn_type, release->fn, args,
+            routine->retains_loop_strings ? 2 : 1, "");
+        LLVMBuildStore(ctx->builder, LLVMConstNull(ctx->type_i8ptr), slot);
+    }
+    return true;
+}
+
 #endif

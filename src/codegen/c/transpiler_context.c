@@ -485,6 +485,9 @@ transpiler_ctx_destroy(TranspilerCtx *ctx)
     if (ctx->backend_error != ctx->backend_error_fallback)
         free(ctx->backend_error);
     free(ctx->option_specs);
+    for (size_t i = 0; i < ctx->release_fn_count; i++)
+        free(ctx->release_fns[i].fn_name);
+    free(ctx->release_fns);
     pgy_arena_set_last_consumer(&ctx->arena, "c-transpiler");
     pgy_arena_set_release_point(&ctx->arena, "c-transpiler-destroy");
     pgy_arena_destroy(&ctx->arena);

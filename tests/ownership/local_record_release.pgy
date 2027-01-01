@@ -1,0 +1,139 @@
+// Records whose fields hold storage, on every way out of their life.
+// Nothing here may leak, and no two records may share what one releases.
+struct Tag { name: String; weights: Array<Int>; }
+struct Unit { tag: Tag; level: Int; note: String; }
+enum Side { Left, Right }
+struct Mark { side: Side; at: Int; }
+
+func MakeTag(name: String, n: Int) -> Tag {
+    let weights: Array<Int> = [n, n + 1];
+    return Tag(name + "!", weights);
+}
+
+func MakeUnit(name: String, n: Int) -> Unit {
+    let tag: Tag = MakeTag(name, n);
+    return Unit(tag, n, "new");
+}
+
+func Weight(unit: Unit) -> Int {
+    return unit.level + ArrayLength(unit.tag.weights) + unit.tag.weights[0];
+}
+
+// The caller owns the record, so the parts stored over are released here.
+func Rename(inout unit: Unit, name: String) -> Void {
+    unit.tag.name = name + "?";
+    unit.note = "renamed";
+}
+
+func Refill(inout unit: Unit, n: Int) -> Void {
+    unit.tag.weights = [n, n, n];
+    unit.tag = Tag(unit.tag.name + "+", [n]);
+}
+
+// One record is made here, so the other one is copied for the caller.
+func Pick(unit: Unit, fresh: Bool) -> Unit {
+    if fresh { return Unit(Tag("fresh", [1]), 1, "picked"); }
+    return unit;
+}
+
+func Parts(n: Int) -> Int {
+    var total = 0;
+    for i in 0..n {
+        let unit: Unit = MakeUnit("u", i);
+        let tag: Tag = unit.tag;
+        let name: String = tag.name;
+        var other: Unit = Unit(tag, 4, name);
+        other.tag.name = other.tag.name + name;
+        other.tag.weights[0] = 7;
+        if i == 2 { continue; }
+        total = total + Weight(unit) + Weight(other) + StringLength(other.tag.name);
+        if i == 6 { return total; }
+    }
+    return total;
+}
+
+func Grown(n: Int) -> Int {
+    var unit: Unit = MakeUnit("g", 1);
+    for i in 0..n {
+        ArrayPush(unit.tag.weights, i);
+        unit.note = unit.note + ".";
+        unit.level = Weight(unit) % 100;
+    }
+    return ArrayLength(unit.tag.weights) * 100 + StringLength(unit.note);
+}
+
+func Replaced(n: Int) -> String {
+    var unit: Unit = MakeUnit("a", 0);
+    for i in 0..n {
+        let before: Unit = unit;
+        unit = MakeUnit(before.tag.name, i);
+        if StringLength(unit.tag.name) > 6 { unit = Pick(before, i % 2 == 0); }
+    }
+    let name: String = unit.tag.name;
+    return name + unit.note;
+}
+
+func Changed() -> Int {
+    var unit: Unit = MakeUnit("c", 3);
+    let kept: Unit = unit;
+    Rename(unit, "d");
+    Refill(unit, 9);
+    Rename(unit, unit.tag.name);
+    Log(unit.tag.name);
+    Log(kept.tag.name);
+    return Weight(unit) * 100 + Weight(kept);
+}
+
+func Held(word: String) -> Int {
+    let tag: Tag = MakeTag(word, 5);
+    defer { Log(tag.name); }
+    if StringLength(tag.name) > 4 { return tag.weights[1]; }
+    return 0;
+}
+
+func Moved(flag: Bool) -> Int {
+    let name: String = "m" + ToString(flag);
+    let weights: Array<Int> = [4, 5];
+    let tag: Tag = Tag(name, weights);
+    var unit: Unit = Unit(tag, 1, "moved");
+    if flag { unit.tag = MakeTag("other", 2); }
+    let mark: Mark = Mark(Side.Right, 2);
+    return Weight(unit) + mark.at;
+}
+
+func Name(tag: Tag) -> String { return tag.name; }
+
+func Sum(xs: Array<Int>, unit: Unit) -> Int {
+    return ArrayLength(xs) + Weight(unit);
+}
+
+// Nothing here has a name: each value ends with the statement that made it.
+func Unnamed(n: Int) -> String {
+    Log(ToString(Sum([n, 2], MakeUnit("t", n))));
+    Log(Name(MakeTag("v", 1)) + Name(Tag("w" + ToString(n), [n])));
+    var i = 0;
+    while Weight(MakeUnit("x", i)) < 12 && StringLength(MakeTag("q", i).name) == 2 {
+        i = i + 1;
+        if Weight(MakeUnit("y", i)) > 9 || Name(MakeTag("y", i)) == "y" { continue; }
+        i = i + ArrayLength(MakeTag("z", i).weights);
+    }
+    let name: String = MakeTag("z" + ToString(i), n).name;
+    let sizes: Array<Int> = MakeTag("s", n).weights;
+    return MakeTag(name, sizes[1]).name;
+}
+
+func Main() -> Void {
+    Log(ToString(Parts(9)));
+    Log(ToString(Parts(3)));
+    Log(ToString(Grown(40)));
+    Log(Replaced(9));
+    Log(ToString(Changed()));
+    Log(ToString(Held("ab")));
+    Log(ToString(Held("abcdef")));
+    Log(ToString(Moved(true) * 100 + Moved(false)));
+    let mine: Unit = MakeUnit("main", 2);
+    let picked: Unit = Pick(mine, false);
+    Log(picked.tag.name + mine.note);
+    Log(Unnamed(5));
+    Log(MakeUnit(Unnamed(6), 1).tag.name);
+}

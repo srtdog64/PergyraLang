@@ -136,6 +136,34 @@ typedef struct {
 
 typedef struct
 {
+    const ASTNode   *site;
+    const char      *type_name;
+} MIRValueCopy;
+
+/* A value made inside an instruction that no name takes. It waits in a slot
+ * of the routine and is released when the instruction is done. */
+typedef struct
+{
+    const ASTNode   *site;
+    const char      *type_name;
+    size_t           slot;
+    bool             copied;    /* the slot takes a copy of the value */
+} MIRValueTemp;
+
+/* What an instruction still has to copy, and to keep for its end, while a
+ * backend emits it. */
+typedef struct
+{
+    const MIRValueCopy *rows;
+    size_t              count, made;
+    const ASTNode      *making;
+    const MIRValueTemp *temps;
+    size_t              temp_count, caught;
+    const ASTNode      *catching;
+} MIRValueCopies;
+
+typedef struct
+{
     size_t           id;
     MIRInstKind      kind;
     const char      *name;
@@ -154,7 +182,7 @@ typedef struct
     uint32_t         collection_ownership_source_binding_id;
     /* Lowering-owned iteration retirement, separate from source-call receipts.
      * Target SIZE_MAX means the routine exit; other targets are exact CFG edges. */
-    uint32_t         collection_cleanup_kind; /* 0 none, 1 String backing, 2 owned Strings, 3 scalar backing */
+    uint32_t         collection_cleanup_kind; /* 0 none, 1 String backing, 2 owned Strings, 3 scalar backing, 4 the record in abi_type_name */
     size_t           collection_cleanup_target;
     const char     **uses;
     size_t           use_count;
@@ -273,10 +301,14 @@ typedef struct
     size_t               string_leaf_count, string_leaf_first;
     size_t               string_reuse_first, string_reuse_count;
     const ASTNode       *stored_array_site;
-    /* The value release plan: the text this instruction copies before it
-     * stores or returns it, the value it stores over and then releases, and
-     * whether the value it defines is released by that plan. */
-    const ASTNode       *value_copy_site;
+    /* The value release plan: the expressions whose values this instruction
+     * copies before it stores or returns them, the type of what it stores
+     * over and then releases (the named value, or a part of a record when
+     * there is no name), and whether the value it defines is released. */
+    const MIRValueCopy  *value_copies;
+    size_t               value_copy_count;
+    const MIRValueTemp  *value_temps;
+    size_t               value_temp_count;
     const char          *replaced_value, *replaced_value_type;
     bool                 defines_released_value;
     size_t               stored_array_slot;
@@ -621,9 +653,18 @@ typedef struct
     size_t             intent_terminal_transition_capacity;
     /* Every return hands the caller Array storage nothing else holds. */
     bool               returns_owned_value;
-    /* Bit p: the routine only reads its String parameter p, or returns a
-     * copy of it. A caller may release what it passed when the call ends. */
-    uint64_t           text_params_read;
+    /* Bit p: the routine keeps nothing of its String or record parameter p
+     * once it is done. A caller may release what it passed when neither the
+     * call nor its result needs it. */
+    uint64_t           params_read;
+    /* The types of the slots the values without a name wait in. */
+    const char *const *value_slot_types;
+    size_t             value_slot_count;
+    /* Of those, the ones the result may look into, when it is not made here. */
+    uint64_t           result_sees;
+    /* Bit p: the routine stores into parts of its inout record p, and every
+     * caller owns what it passes, so the parts stored over are released. */
+    uint64_t           params_lose;
     bool               produces_string_receipt;
     size_t             string_receipt_width;
     bool               string_receipt_general;

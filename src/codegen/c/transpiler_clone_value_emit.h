@@ -3,6 +3,9 @@
 
 #include "../transpiler.h"
 
+/* An independent copy of a value of this type, for the release plan. */
+char *transpiler_copy_value(TranspilerCtx *ctx, const char *type_name, const char *value);
+
 /* C text of `Clone` of `value`, C expression text of a value of Pergyra type
  * `type_name`. Every String, Array, Option payload and non-generic struct
  * field it owns is copied into new storage

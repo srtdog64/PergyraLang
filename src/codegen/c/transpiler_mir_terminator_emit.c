@@ -14,9 +14,11 @@
 #include "transpiler_mir_phi_emit.h"
 #include "transpiler_mir_pin_emit.h"
 #include "transpiler_mir_resource_hook_emit.h"
+#include "transpiler_release_value_emit.h"
 #include "transpiler_mir_ssa_names.h"
 #include "../../semantic/diag_codes.h"
 #include "../../compiler/mir/mir_loop_collection_cleanup.h"
+#include "../../compiler/mir/mir_value_release.h"
 
 static bool transpiler_emit_collection_retirements(TranspilerCtx *ctx,
     const MIRBasicBlock *block, size_t target, int indent)
@@ -29,15 +31,17 @@ static bool transpiler_emit_collection_retirements(TranspilerCtx *ctx,
             transpiler_set_mir_topology_invalid(ctx, "MIR scalar retirement has no runtime ABI fact");
             return false;
         }
+        const char *release = runtime != NULL ? runtime->runtime_fn
+            : inst->collection_cleanup_kind == 4 ? transpiler_release_value_fn(ctx, inst->abi_type_name)
+            : inst->collection_cleanup_kind == 2 ? "pgy_array_drop_owned_String" : "pgy_array_drop_String";
+        if (release == NULL) return false;
         char *value = transpiler_render_ssa_name(ctx, inst->arg0);
         if (value == NULL) {
             transpiler_set_mir_topology_invalid(ctx, "MIR collection retirement has no current SSA storage");
             return false;
         }
         write_indent_to(ctx->out, indent);
-        codebuf_write(ctx->out, "%s(&%s);\n",
-            runtime != NULL ? runtime->runtime_fn :
-                (inst->collection_cleanup_kind == 2 ? "pgy_array_drop_owned_String" : "pgy_array_drop_String"), value);
+        codebuf_write(ctx->out, "%s(&%s);\n", release, value);
         free(value);
     }
     return true;
@@ -86,8 +90,25 @@ transpiler_emit_mir_branch_terminator(const MIRRoutine *mir_routine,
                                       char *block_reason,
                                       size_t block_reason_cap)
 {
+    mir_value_copies_begin(&ctx->value_copies, inst);
     char *cond = transpiler_mir_render_branch_condition(
         mir_routine, inst, block->succ_true, ctx, block_ssa_map);
+    if (!mir_value_copies_done(&ctx->value_copies)) {
+        free(cond);
+        cond = NULL;
+    }
+    /* What the condition looked at is released before either way is taken. */
+    if (cond != NULL && inst->value_temp_count != 0) {
+        char *known = strdup_fmt("_pgy_cond_%d", ++ctx->tmp_counter);
+        write_indent(ctx);
+        codebuf_write(ctx->out, "bool %s = %s;\n", known, cond);
+        free(cond);
+        cond = known;
+        if (!transpiler_release_value_temps(ctx, ctx->out, inst)) {
+            free(cond);
+            return false;
+        }
+    }
 
     if (cond == NULL) {
         if (ctx != NULL && ctx->backend_error == NULL) {
@@ -165,9 +186,9 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         }
         const MIRInstruction *saved_inst = ctx->active_mir_instruction;
         ctx->active_mir_instruction = inst;
-        ctx->pending_value_copy = inst->value_copy_site;
+        mir_value_copies_begin(&ctx->value_copies, inst);
         ret_expr = emit_expression_with_ssa_map(inst->expr0, ctx, block_ssa_map);
-        if (ctx->pending_value_copy != NULL) {
+        if (!mir_value_copies_done(&ctx->value_copies)) {
             free(ret_expr);
             ret_expr = NULL;
         }
@@ -196,7 +217,7 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         }
         return_expr = transpiler_emit_return_capture(
             ctx, ret_expr, return_temp, sizeof(return_temp), block);
-        if (return_expr == NULL) {
+        if (return_expr == NULL || !transpiler_release_value_temps(ctx, ctx->out, inst)) {
             free(ret_expr);
             return false;
         }

@@ -372,6 +372,12 @@ jobs:
           CC: clang
         run: bash tests/ownership/local_text_release_smoke.sh
 
+      - name: Check local record release on native C and LLVM under ASan UBSan and LSan
+        env:
+          PGY_BIN: ${{ github.workspace }}/bin/pgy
+          CC: clang
+        run: bash tests/ownership/local_record_release_smoke.sh
+
       - name: Check temporary String retirement on native C and LLVM under ASan UBSan and LSan
         env:
           PGY_BIN: ${{ github.workspace }}/bin/pgy

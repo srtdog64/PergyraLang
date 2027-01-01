@@ -54,6 +54,8 @@ struct MIRProgram
     const struct PgyCallHandoffLedger *call_handoff_ledger;
     /* MIR-owned immutable site snapshot, independent of SemanticResult. */
     const PgyStringLifetime *string_lifetime;
+    /* Which declared types hold storage, asked by name (mir_storage_type.h). */
+    struct MIRStorageIndex *storage_index;
     /* HIR-projected semantic region rows retained as MIR-owned facts. */
     bool        has_region_escape_facts;
     PgyRegionEscapeFact *region_escape_facts;
