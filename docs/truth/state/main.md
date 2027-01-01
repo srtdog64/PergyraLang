@@ -1,14 +1,14 @@
 # Main and CI
 
 Owner: Claude ([decision](../decisions/2027-01-01_claude_takes_the_remaining_work_back.md)).
-Checked 2027-01-01 KST.
+Checked 2027-01-02 KST.
 
 | Revision | Evidence |
 |---|---|
-| Main | Native releases local number Arrays by the evidence of each value, and the natively built driver stays under its memory limit again. [Cause and checks](../evidence/2027-01-01_native_number_array_release.md). CI result: [push history](https://github.com/srtdog64/PergyraLang/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). |
-| Red push before it | `98330e036`, [36 of 37 jobs green](https://github.com/srtdog64/PergyraLang/actions/runs/53110360960). The natively built driver exceeded its 14 GiB limit in the fixed-point job. The push made native return an Array that a parameter holds, give a stored value the type of its place, and take type declarations in any order. [What was wrong, and the checks](../evidence/2027-01-01_returned_arrays_and_stored_values.md). |
-| Last fully green push | `f60de4477`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/53094797553), macOS included. A method changes its receiver only through `inout self`, and two arguments of one call no longer share storage. [Causes and checks](../evidence/2027-01-01_receivers_and_shared_arguments.md). |
-| Green push before it | `084cdb4a9`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/53041116806), macOS included. The driver compiles its own source again. [Causes and checks](../evidence/2027-01-01_main_builds_itself_again.md). |
+| Main | Native releases texts, records and values without a name by the evidence of each one, a loop variable is a value of its own, and the owner's game compiles on native. [Changes and checks](../evidence/2027-01-02_native_text_and_record_release.md). CI result: [push history](https://github.com/srtdog64/PergyraLang/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). |
+| Red push between them | `98330e036`, [36 of 37 jobs green](https://github.com/srtdog64/PergyraLang/actions/runs/53110360960). The natively built driver exceeded its 14 GiB limit in the fixed-point job. The push made native return an Array that a parameter holds, give a stored value the type of its place, and take type declarations in any order. [What was wrong, and the checks](../evidence/2027-01-01_returned_arrays_and_stored_values.md). |
+| Last fully green push | `6cb761edb`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/53144546061), macOS included. Native releases local number Arrays by the evidence of each value. [Cause and checks](../evidence/2027-01-01_native_number_array_release.md). |
+| Green push before it | `f60de4477`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/53094797553), macOS included. A method changes its receiver only through `inout self`, and two arguments of one call no longer share storage. [Causes and checks](../evidence/2027-01-01_receivers_and_shared_arguments.md). |
 | Red push before that | `3f742bbf2`, 89 commits of parser, diagnostic and proof work. [CI failed](https://github.com/srtdog64/PergyraLang/actions/runs/52970446954) in the Linux toolchain job, so nine jobs were skipped. |
 | Green push of 2026-12-29 | `15d4987d7`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217). |
 | CI memory limit and the element copy | `8664bf3ce` to `cdd2fef64`. [Causes and checks](../evidence/2026-12-29_ci_memory_limit.md). |

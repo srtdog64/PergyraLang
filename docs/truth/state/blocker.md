@@ -1,17 +1,16 @@
 # Current blocker
 
 Owner: Claude ([decision](../decisions/2027-01-01_claude_takes_the_remaining_work_back.md)).
-Checked 2027-01-01 KST.
+Checked 2027-01-02 KST.
 [Published jobs](main.md) · [Local measurements](measurements.md) ·
 [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md) ·
 [Native release plan](../../agent_work_directives/native_value_release_plan_2027-01-01.md)
 
 ## Decided meanings that no leg has yet
 
-- A plain `for` variable and a `match` payload are independent values
+- A `match` payload is an independent value
   ([decision](../decisions/2026-12-29_open_loop_variable_value_or_name.md)).
-  On native a write to `rows[0].items[0]` still shows through the loop
-  variable.
+  Default LLVM still lends it. Native and `for` variables follow the decision.
 - Native must refuse an enum payload read whose variant is unproven, and the
   reads of freed storage
   ([enum](../evidence/2027-01-01_main_builds_itself_again.md#found-and-left-open),
@@ -24,7 +23,7 @@ This is [V1's first condition](../decisions/2027-01-01_no_leaks_is_the_first_v1_
 In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 132 are
 clean on all four legs and 207 on both default legs.
 
-**Native comes first**: number Arrays are [released value by value](../evidence/2027-01-01_native_number_array_release.md); one unknown statement still turns off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
+**Native comes first**: number Arrays, texts and records are [released value by value](../evidence/2027-01-02_native_text_and_record_release.md). Arrays of records are next: one of them is 18.7 of the 22.8 MB that the owner's game leaves in its longest day.
 
 Each holder now has [its own storage](../evidence/2026-12-28_one_storage_one_holder.md),
 so a place can release by its type at exit unless it only borrows. The default
