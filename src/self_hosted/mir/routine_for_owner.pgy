@@ -52,16 +52,17 @@ func SelfMirLowerForFromArtifact(
     let binding: String = iteration.binding_name;
     let start: String = iteration.start_expression;
     let stop: String = iteration.stop_expression;
-    var iteration_graph: SemanticExpressionGraphView = source_graph;
+    var iteration_root: Int = source_graph.root_id;
     if iteration.collection_hoisted {
-        iteration_graph = SelfMirIterationSyntheticGraphView(
-            input.analysis.expression_surfaces, iteration
+        iteration_root = iteration.synthetic_graph_root_id;
+    }
+    let iteration_graph: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(
+        input.analysis.expression_surfaces.expression_graph, iteration_root
+    );
+    if !iteration_graph.ok {
+        return SelfMirRoutineBuildError(
+            build, "MIR foreach synthetic graph root is missing"
         );
-        if !iteration_graph.ok {
-            return SelfMirRoutineBuildError(
-                build, "MIR foreach synthetic graph root is missing"
-            );
-        }
     }
     let iteration_scope_local_count: Int = ArrayLength(build.local_names);
     build = SelfMirPrepareIterationCollection(
@@ -75,13 +76,8 @@ func SelfMirLowerForFromArtifact(
     let iteration_local: Int = ArrayLength(build.local_names) - 1;
     let preheader: Int = build.current_block;
     let init_uses: Array<String> = SelfMirNoUses();
-    var init_graph: SemanticExpressionGraphView = iteration_graph;
-    if !iteration.collection_hoisted {
-        init_graph = SemanticAstExpressionGraphForNode(
-            input.analysis.expression_surfaces, node_id, AstExpressionLaneValue());
-    }
     build = SelfMirRoutineAddMachineContactRows(
-        build, init_graph, input.machine_declaration, ""
+        build, iteration_graph, input.machine_declaration, ""
     );
     if !build.ok { return build; }
     build = SelfMirRoutineAddInstruction(
@@ -90,7 +86,7 @@ func SelfMirLowerForFromArtifact(
     );
     build = SelfMirRoutineAttachLastPrimaryLocalRef(build, iteration_local);
     build = SelfMirRoutineAttachLastExpressionGraph(
-        build, init_graph, input.machine_declaration
+        build, iteration_graph, input.machine_declaration
     );
     build = SelfMirRoutineAddBlock(build);
     let header: Int = SelfMirCfgBlockCount(build.cfg) - 1;
@@ -100,13 +96,18 @@ func SelfMirLowerForFromArtifact(
         input, build, UnwrapOption(body_opt), planned_backedge,
         iteration_scope_local_count
     );
-    var branch_graph: SemanticExpressionGraphView = iteration_graph;
+    var branch_root: Int = iteration_root;
     if !iteration.is_foreach {
-        branch_graph = SemanticAstExpressionGraphForNode(
+        let stop_graph: SemanticExpressionGraphView = SemanticAstExpressionGraphForNode(
             input.analysis.expression_surfaces,
             node_id, AstExpressionLaneAuxiliary()
         );
+        branch_root = stop_graph.root_id;
+        if !stop_graph.ok { branch_root = -1; }
     }
+    let branch_graph: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(
+        input.analysis.expression_surfaces.expression_graph, branch_root
+    );
     if !branch_graph.ok {
         return SelfMirRoutineBuildError(
             build, "MIR iteration branch expression graph is missing"

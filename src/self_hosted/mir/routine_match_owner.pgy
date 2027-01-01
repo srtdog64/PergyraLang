@@ -227,21 +227,6 @@ func SelfMirMatchBindingTypes(
     return true;
 }
 
-func SelfMirMatchSyntheticGraphView(
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    synthetic_graph_root_id: Int
-) -> SemanticExpressionGraphView {
-    return SemanticExpressionGraphView(
-        synthetic_graph_root_id >= 0 &&
-            synthetic_graph_root_id <
-                SemanticExpressionGraphArenaNodeCount(
-                    expression_surfaces.expression_graph.arena
-                ),
-        synthetic_graph_root_id,
-        expression_surfaces.expression_graph
-    );
-}
-
 func SelfMirLowerMatchCaseBranch(
     ref input: SelfMirRoutineInput,
     build: SelfMirRoutineBuild,
@@ -350,16 +335,17 @@ func SelfMirLowerMatchFromArtifact(
         );
     }
     let match_scope_local_count: Int = ArrayLength(build.local_names);
-    var match_graph: SemanticExpressionGraphView =
+    let subject_graph: SemanticExpressionGraphView =
         SemanticAstExpressionGraphForNode(
             input.analysis.expression_surfaces,
             node_id, AstExpressionLaneAtom()
         );
-    if !match_graph.ok {
+    if !subject_graph.ok {
         return SelfMirRoutineBuildError(
             build, "MIR match subject expression graph is missing"
         );
     }
+    var match_root: Int = subject_graph.root_id;
     let materialization_row: Option<Int> =
         SelfMirMatchMaterializationRowForNode(
             input.match_materializations, node_id
@@ -371,7 +357,7 @@ func SelfMirLowerMatchFromArtifact(
         let synthetic_type: String =
             input.match_materializations.type_names[row];
         let source_uses: Array<String> =
-            SelfMirExpressionGraphUses(build, match_graph);
+            SelfMirExpressionGraphUses(build, subject_graph);
         build = SelfMirRoutineAddLocal(
             build, synthetic_name, synthetic_type, 1,
             SelfMirLocalRef("match-synthetic", node_id, 0)
@@ -384,7 +370,7 @@ func SelfMirLowerMatchFromArtifact(
             );
         }
         build = SelfMirRoutineAddMachineContactRows(
-            build, match_graph, input.machine_declaration, ""
+            build, subject_graph, input.machine_declaration, ""
         );
         if !build.ok { return build; }
         build = SelfMirRoutineAddInstruction(
@@ -397,14 +383,14 @@ func SelfMirLowerMatchFromArtifact(
         );
         build = SelfMirRoutineAttachLastAbiTypeName(build, synthetic_type);
         build = SelfMirRoutineAttachLastExpressionGraph(
-            build, match_graph, input.machine_declaration
+            build, subject_graph, input.machine_declaration
         );
         match_value = synthetic_name;
-        match_graph = SelfMirMatchSyntheticGraphView(
-            input.analysis.expression_surfaces,
-            input.match_materializations.synthetic_graph_root_ids[row]
-        );
+        match_root = input.match_materializations.synthetic_graph_root_ids[row];
     }
+    let match_graph: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(
+        input.analysis.expression_surfaces.expression_graph, match_root
+    );
     if !build.ok || !match_graph.ok {
         return SelfMirRoutineBuildError(
             build, "MIR match materialization fact is invalid"

@@ -107,21 +107,6 @@ func SelfMirIterationLoweringFactForNode(
     );
 }
 
-func SelfMirIterationSyntheticGraphView(
-    expression_surfaces: SemanticAstExpressionSurfaceFacts,
-    fact: SelfMirIterationLoweringFact
-) -> SemanticExpressionGraphView {
-    return SemanticExpressionGraphView(
-        fact.collection_hoisted && fact.synthetic_graph_root_id >= 0 &&
-            fact.synthetic_graph_root_id <
-                SemanticExpressionGraphArenaNodeCount(
-                    expression_surfaces.expression_graph.arena
-                ),
-        fact.synthetic_graph_root_id,
-        expression_surfaces.expression_graph
-    );
-}
-
 func SelfMirPrepareIterationCollection(
     build: SelfMirRoutineBuild,
     fact: SelfMirIterationLoweringFact,

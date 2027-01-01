@@ -48,11 +48,26 @@ func SelfMirLowerLetFromArtifact(
             build, "MIR let initializer type fact is unresolved"
         );
     }
-    var initializer_graph: SemanticExpressionGraphView =
+    let written_graph: SemanticExpressionGraphView =
         SemanticAstExpressionGraphForNode(
             input.analysis.expression_surfaces,
             node_id, AstExpressionLaneValue()
         );
+    if !written_graph.ok {
+        return SelfMirRoutineBuildError(
+            build, "MIR let initializer expression graph is missing"
+        );
+    }
+    var initializer_root: Int = written_graph.root_id;
+    let try_row: Int = SelfMirTryRowForNodeFromReadyRows(input.tries, node_id);
+    if try_row >= 0 {
+        build = SelfMirLowerTryOperand(input, build, node_id, try_row, written_graph);
+        if !build.ok { return build; }
+        initializer_root = input.tries.value_graph_root_ids[try_row];
+    }
+    let initializer_graph: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(
+        input.analysis.expression_surfaces.expression_graph, initializer_root
+    );
     if !initializer_graph.ok {
         return SelfMirRoutineBuildError(
             build, "MIR let initializer expression graph is missing"
@@ -61,13 +76,7 @@ func SelfMirLowerLetFromArtifact(
     var expression: String = input.analysis.local_bindings.initializer_texts[
         local_row
     ];
-    let try_row: Int = SelfMirTryRowForNodeFromReadyRows(input.tries, node_id);
-    if try_row >= 0 {
-        build = SelfMirLowerTryOperand(input, build, node_id, try_row, initializer_graph);
-        if !build.ok { return build; }
-        initializer_graph = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.value_graph_root_ids[try_row]);
-        expression = SelfMirTryGraphText(initializer_graph);
-    }
+    if try_row >= 0 { expression = SelfMirTryGraphText(initializer_graph); }
     let binding_ordinal: Option<Int> = SemanticAstLocalBindingOrdinalAt(
         input.analysis.local_bindings, local_row
     );

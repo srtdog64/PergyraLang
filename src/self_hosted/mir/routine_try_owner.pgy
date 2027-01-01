@@ -5,13 +5,6 @@ import "routine_build_owner.pgy";
 import "routine_local_ref_attachment_owner.pgy";
 import "routine_expression_use_owner.pgy";
 
-func SelfMirTryGraphView(
-    graph: SemanticExpressionGraphFacts, root: Int
-) -> SemanticExpressionGraphView {
-    return SemanticExpressionGraphView(
-        root >= 0 && root < SemanticExpressionGraphArenaNodeCount(graph.arena), root, graph);
-}
-
 func SelfMirTryGraphText(view: SemanticExpressionGraphView) -> String {
     let text: Option<String> = SemanticExpressionGraphNodeText(view.graph, view.root_id);
     if !IsSome(text) { return ""; }
@@ -22,7 +15,7 @@ func SelfMirLowerTryOperand(ref input: SelfMirRoutineInput, build: SelfMirRoutin
     node_id: Int, row: Int, initializer: SemanticExpressionGraphView) -> SelfMirRoutineBuild {
     let operand: Option<Int> = SemanticExpressionGraphLeftChild(initializer.graph, initializer.root_id);
     if !IsSome(operand) { return SelfMirRoutineBuildError(build, "MIR try operand graph is missing"); }
-    let operand_graph: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, UnwrapOption(operand));
+    let operand_graph: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(input.analysis.expression_surfaces.expression_graph, UnwrapOption(operand));
     let name: String = Concat("", input.tries.synthetic_names[row]);
     let type_name: String = Concat("", input.tries.type_names[row]);
     let operand_uses: Array<String> = SelfMirExpressionGraphUses(build, operand_graph);
@@ -38,7 +31,7 @@ func SelfMirLowerTryOperand(ref input: SelfMirRoutineInput, build: SelfMirRoutin
     build = SelfMirRoutineAttachLastExpressionGraph(build, operand_graph, input.machine_declaration);
     if !build.ok || input.tries.test_graph_root_ids[row] < 0 { return build; }
 
-    let failed: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.test_graph_root_ids[row]);
+    let failed: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(input.analysis.expression_surfaces.expression_graph, input.tries.test_graph_root_ids[row]);
     let failed_uses: Array<String> = SelfMirExpressionGraphUses(build, failed);
     var condition: String = SelfMirTryGraphText(failed);
     if IsOptionType(type_name) { condition = Concat("(", Concat(condition, ")")); }
@@ -49,7 +42,7 @@ func SelfMirLowerTryOperand(ref input: SelfMirRoutineInput, build: SelfMirRoutin
     let exit_block: Int = SelfMirCfgBlockCount(build.cfg) - 1;
     build = SelfMirRoutineAtBlock(build, exit_block);
 
-    let returned: SemanticExpressionGraphView = SelfMirTryGraphView(input.analysis.expression_surfaces.expression_graph, input.tries.exit_graph_root_ids[row]);
+    let returned: SemanticExpressionGraphView = SemanticExpressionGraphViewOfRoot(input.analysis.expression_surfaces.expression_graph, input.tries.exit_graph_root_ids[row]);
     let returned_uses: Array<String> = SelfMirExpressionGraphUses(build, returned);
     let returned_text: String = SelfMirTryGraphText(returned);
     var returned_source: String = "AST_IDENTIFIER";

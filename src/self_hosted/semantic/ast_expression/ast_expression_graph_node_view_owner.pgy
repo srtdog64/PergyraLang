@@ -42,6 +42,18 @@ func SemanticExpressionGraphViewAt(
     );
 }
 
+// The same stored graph, read from a root another fact names.
+func SemanticExpressionGraphViewOfRoot(
+    facts: SemanticExpressionGraphFacts,
+    root_id: Int
+) -> SemanticExpressionGraphView {
+    return SemanticExpressionGraphView(
+        root_id >= 0 &&
+            root_id < SemanticExpressionGraphArenaNodeCount(facts.arena),
+        root_id, facts
+    );
+}
+
 func SemanticExpressionGraphNodeText(
     ref facts: SemanticExpressionGraphFacts,
     node_id: Int
