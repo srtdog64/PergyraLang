@@ -149,6 +149,7 @@ typedef struct
     size_t   made_count, made_capacity;
     MIRValuePassed *passed;
     size_t   passed_count, passed_capacity;
+    uint64_t spends;        /* parameters copied to be changed here */
     const MIRInstruction *reading;
     size_t   open;          /* the store being read, or none */
     bool     opaque, failed;

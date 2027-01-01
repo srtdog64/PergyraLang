@@ -304,10 +304,14 @@ static void settle_births(Plan *p)
     for (size_t k = 0; k < p->store_count; k++) {
         Store *s = &p->stores[k];
         if (s->value == NONE || s->born || s->alias || s->from != NONE || !p->values[s->value].of_params) continue;
-        const Value *group = &p->values[group_of(p, s->value)];
-        /* What is not the caller's alone is not changed in place. */
-        if (!group->unknown && (group->changed || group->kept || group->replaced || group->loses ||
-                param_loses(p, p->values[s->value].of_params))) s->alias = true;
+        Value *group = &p->values[group_of(p, s->value)];
+        uint64_t params = p->values[s->value].of_params;
+        if (group->unknown || !(group->changed || group->kept || group->replaced || group->loses ||
+                param_loses(p, params))) continue;
+        /* What a caller still releases is not changed in place. */
+        s->alias = (params & ~p->r->params_spent) != 0;
+        if (s->alias) p->spends |= params;
+        else group->unknown = true;
     }
     for (bool changed = true; changed;) {
         changed = false;

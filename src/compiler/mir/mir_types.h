@@ -665,6 +665,9 @@ typedef struct
     /* Bit p: the routine stores into parts of its inout record p, and every
      * caller owns what it passes, so the parts stored over are released. */
     uint64_t           params_lose;
+    /* Bit p: no caller releases what it passes as p, so the routine changes
+     * it in place and takes no copy. */
+    uint64_t           params_spent;
     bool               produces_string_receipt;
     size_t             string_receipt_width;
     bool               string_receipt_general;

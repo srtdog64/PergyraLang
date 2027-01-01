@@ -70,3 +70,42 @@ test_mir_value_release_made(void)
     mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
 #undef ROW
 }
+
+/* Add changes what it is passed. AddAll returns the record it was given, whose
+ * other fields no plan follows, so nothing releases what Add would copy from.
+ * Main releases what it passes, so there Add has to copy. */
+static MIRProgram *
+spent_program(const char *main_source, HIRProgram **hir, RIRProgram **rir)
+{
+    char source[1200];
+    MIRProgram *mir = NULL;
+    snprintf(source, sizeof(source), "%s%s",
+        "struct Rows{a:Array<Int>;b:Array<Int>;}struct Whole{rows:Rows;left:Option<Int>;}"
+        "func Add(target:Rows,n:Int)->Rows{var a:Array<Int> =target.a;ArrayPush(a,n);return Rows(a,target.b);}"
+        "func AddAll(target:Whole,n:Int)->Whole{target.rows=Add(target.rows,n);return target;}", main_source);
+    return lower_mir_from_landed_source(source, hir, rir, &mir) ? mir : NULL;
+}
+
+static void
+test_mir_value_release_spent(void)
+{
+    static const char *const mains[] = {
+        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);return ArrayLength(w.rows.a);}",
+        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);let r=Rows([1],[2]);"
+        "let s=Add(r,2);return ArrayLength(w.rows.a)+ArrayLength(s.a);}"};
+    for (unsigned mixed = 0; mixed < 2; mixed++) {
+        HIRProgram *hir = NULL;
+        RIRProgram *rir = NULL;
+        MIRProgram *mir = spent_program(mains[mixed], &hir, &rir);
+        MIRRoutine *add = mir != NULL ? find_mir_routine_mut(mir, "Add", MIR_SCOPE_FUNCTION) : NULL;
+        bool control = add != NULL && mir_validate(mir, NULL);
+        TEST("MIR a parameter is copied to be changed only where a caller releases it");
+        EXPECT(control && (add->params_spent & 1u) == (mixed ? 0u : 1u) &&
+            (value_release_marked(add, true) != NULL) == (mixed != 0));
+        if (control) add->params_spent ^= 1u;
+        TEST("MIR a forged answer about what callers release refuses");
+        EXPECT(control && !mir_validate_value_releases(add, NULL) && !mir_validate(mir, NULL));
+        if (control) add->params_spent ^= 1u;
+        mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    }
+}

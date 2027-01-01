@@ -1031,6 +1031,7 @@ test_mir_lowering(void)
     test_mir_value_release();
     test_mir_value_release_text();
     test_mir_value_release_made();
+    test_mir_value_release_spent();
     test_mir_collection_handoff();
 }
 

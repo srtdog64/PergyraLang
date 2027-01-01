@@ -6,6 +6,8 @@
  * result_sees:         the result may look into this parameter.
  * params_lose:         parts of this inout record are released when they are
  *                      stored over, which needs every caller to own them.
+ * params_spent:        no caller releases what it passes here, so a copy
+ *                      would only leave the original behind.
  *
  * Each promise starts as if it held and is taken back where a body or a
  * caller does not keep it, until nothing changes. */
@@ -124,7 +126,7 @@ typedef struct
     bool failed;
 } CallGraph;
 
-static void add_pair(CallGraph *g, const MIRRoutine *callee)
+static void add_numbers(CallGraph *g, size_t from, size_t to)
 {
     if (g->failed) return;
     if (g->count == g->capacity) {
@@ -134,8 +136,13 @@ static void add_pair(CallGraph *g, const MIRRoutine *callee)
         g->pairs = grown;
         g->capacity = next;
     }
-    g->pairs[g->count * 2] = (size_t)(g->caller - g->mir->routines);
-    g->pairs[g->count++ * 2 + 1] = (size_t)(callee - g->mir->routines);
+    g->pairs[g->count * 2] = from;
+    g->pairs[g->count++ * 2 + 1] = to;
+}
+
+static void add_pair(CallGraph *g, const MIRRoutine *callee)
+{
+    add_numbers(g, (size_t)(g->caller - g->mir->routines), (size_t)(callee - g->mir->routines));
 }
 
 static void add_call(ASTNode *node, void *context)
@@ -190,6 +197,7 @@ typedef struct
     size_t *first, *callers;    /* of each routine */
     size_t *work, waiting;
     bool *queued, *passes;
+    uint64_t *spends;           /* of each routine, MIRValuePlan.spends */
 } Settle;
 
 /* Look at a routine again that still has a promise to lose, or a caller's
@@ -239,6 +247,7 @@ static bool settle_routine(Settle *t, size_t i)
         uint64_t sees = r->result_sees | mir_value_plan_result_sees(&p);
         bool changed = made != r->returns_owned_value || read != r->params_read || sees != r->result_sees;
         deny_passes(t, &p);
+        t->spends[i] = p.spends;
         /* What a routine returns without a copy is another question. */
         bool again = made != r->returns_owned_value;
         r->returns_owned_value = made;
@@ -312,6 +321,95 @@ static void note_wanted(Plan *p, CallGraph *through, bool *wanted)
         if (callee != NULL && mir_value_made_is_released(p, &p->made[k]))
             wanted[callee - p->r->program->routines] = true;
     }
+}
+
+/* Which arguments a caller releases after the call. */
+typedef struct
+{
+    Plan *p;
+    const MIRRoutine *callee;
+    size_t ordinal;
+    uint64_t *cared;            /* of each routine, by parameter */
+    CallGraph *passed;          /* a parameter given on: routine * 64 + ordinal */
+} Cares;
+
+static void note_care(ASTNode *node, void *context)
+{
+    Cares *c = context;
+    Plan *p = c->p;
+    const MIRRoutine *first = p->r->program->routines;
+    uint64_t *cared = &c->cared[c->callee - first], bit = UINT64_C(1) << c->ordinal;
+    size_t b = mir_value_binding_named(p, node);
+    if (*cared & bit) return;
+    for (size_t k = 0; k < p->made_count; k++)
+        if (p->made[k].node == node && mir_value_made_is_released(p, &p->made[k])) *cared |= bit;
+    for (size_t v = 0; b != NONE && v < p->value_count; v++) {
+        size_t root = v;
+        if (p->values[v].binding != b) continue;
+        while (p->values[root].looks_at != NONE) root = p->values[root].looks_at;
+        if (owned(p, v) || owned(p, root)) *cared |= bit;
+        for (size_t q = 0; q < 64; q++)
+            if ((p->values[group_of(p, root)].of_params >> q) & 1)
+                add_numbers(c->passed, (size_t)(p->r - first) * 64 + q,
+                    (size_t)(c->callee - first) * 64 + c->ordinal);
+    }
+    if (b != NONE && p->bindings[b].param != NONE)
+        add_numbers(c->passed, (size_t)(p->r - first) * 64 + p->bindings[b].param,
+            (size_t)(c->callee - first) * 64 + c->ordinal);
+}
+
+static void note_cares(ASTNode *node, void *context)
+{
+    Cares *c = context;
+    c->callee = node->type == AST_CALL ? mir_direct_callee(c->p->r, node) : NULL;
+    for (size_t i = 0; c->callee != NULL && i < ast_call_arg_count(node) && i < 64; i++) {
+        c->ordinal = i;
+        if (i >= c->callee->param_count) c->cared[c->callee - c->p->r->program->routines] = UINT64_MAX;
+        else if (mir_value_param_is_followed(c->callee, i) && !is_text(c->callee->param_type_names[i]))
+            ast_visit_nodes(ast_call_argument(node, i), note_care, c);
+    }
+}
+
+/* A function changes what it was passed in place when nobody releases that
+ * after the call. */
+static bool spend_params(Settle *t, bool *dropped)
+{
+    MIRProgram *mir = t->mir;
+    size_t n = mir->routine_count, asking = 0;
+    CallGraph passed = {.mir = mir};
+    uint64_t *cared = calloc(n + 1, sizeof(*cared));
+    bool valid = cared != NULL;
+    for (size_t i = 0; i < n; i++) asking += t->spends[i] != 0;
+    for (size_t i = 0; valid && asking != 0 && i < n; i++) {
+        Plan p;
+        Cares c = {.p = &p, .cared = cared, .passed = &passed};
+        if (!mir_value_routine_has_plan(&mir->routines[i])) continue;
+        valid = mir_value_plan_make(&p, &mir->routines[i]);
+        if (valid) mir_value_walk(p.r, note_cares, &c);
+        valid = valid && !passed.failed;
+        mir_value_plan_free(&p);
+    }
+    for (bool grew = valid; grew;) {
+        grew = false;
+        for (size_t k = 0; k < passed.count; k++) {
+            size_t from = passed.pairs[k * 2], to = passed.pairs[k * 2 + 1];
+            if (!((cared[from / 64] >> from % 64) & 1) || ((cared[to / 64] >> to % 64) & 1)) continue;
+            cared[to / 64] |= UINT64_C(1) << to % 64;
+            grew = true;
+        }
+    }
+    for (size_t i = 0; valid && i < n; i++) {
+        MIRRoutine *r = &mir->routines[i];
+        uint64_t spent = t->spends[i] & ~cared[i] & ~r->params_spent;
+        /* The holders of a text share it. */
+        for (size_t q = 0; spent != 0 && q < r->param_count && q < 64; q++)
+            if (is_text(r->param_type_names[q])) spent &= ~(UINT64_C(1) << q);
+        dropped[i] |= spent != 0;
+        r->params_spent |= spent;
+    }
+    free(passed.pairs);
+    free(cared);
+    return valid;
 }
 
 /* A function that only hands back literals or what it was given makes no
@@ -413,7 +511,7 @@ static void promise_all(MIRRoutine *r)
 {
     bool planned = mir_value_routine_has_plan(r) && !r->ast->is_async_decl;
     r->returns_owned_value = result_can_be_made(r);
-    r->params_read = r->params_lose = r->result_sees = 0;
+    r->params_read = r->params_lose = r->result_sees = r->params_spent = 0;
     for (size_t q = 0; planned && q < r->param_count; q++) {
         if (!mir_value_param_is_followed(r, q)) continue;
         r->params_read |= UINT64_C(1) << q;
@@ -453,7 +551,8 @@ static bool index_calls(Settle *t, CallGraph *g)
     t->work = calloc(n + 1, sizeof(*t->work));
     t->queued = calloc(n + 1, sizeof(*t->queued));
     t->passes = calloc(n + 1, sizeof(*t->passes));
-    if (g->failed || !t->first || !t->callers || !t->work || !t->queued || !t->passes) return false;
+    t->spends = calloc(n + 1, sizeof(*t->spends));
+    if (g->failed || !t->first || !t->callers || !t->work || !t->queued || !t->passes || !t->spends) return false;
     for (size_t k = 0; k < g->count; k++) t->first[g->pairs[k * 2 + 1] + 2]++;
     for (size_t i = 0; i < n; i++) t->first[i + 2] += t->first[i + 1];
     for (size_t k = 0; k < g->count; k++) {
@@ -474,7 +573,7 @@ bool mir_value_settle_promises(MIRProgram *mir)
     bool valid = dropped != NULL && drop_empty_losses(mir) && deny_unseen(mir) && index_calls(&t, &g);
     for (size_t i = n; valid && i > 0; i--) queue(&t, i - 1);
     while (valid) {
-        valid = settle_all(&t) && drop_makers(&t, dropped);
+        valid = settle_all(&t) && drop_makers(&t, dropped) && spend_params(&t, dropped);
         for (size_t i = 0; valid && i < n; i++) {
             if (!dropped[i]) continue;
             queue(&t, i);
@@ -488,6 +587,7 @@ bool mir_value_settle_promises(MIRProgram *mir)
     free(t.work);
     free(t.queued);
     free(t.passes);
+    free(t.spends);
     free(dropped);
     return valid;
 }
