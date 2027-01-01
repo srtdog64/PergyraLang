@@ -22,8 +22,8 @@ struct SemanticAstCollectionExclusiveHandedValues {
     put_back: Array<Int>;
 }
 
-// Whether a value of the type names an Array buffer: only such a value shares
-// storage a later write can reach.
+// Whether a value of the type names the storage of an Array, a map, a List, a
+// Set or a Queue: only such a value shares storage a later write can reach.
 func SemanticAstCollectionExclusiveTypeNamesBuffer(
     ref constructors: SemanticAstNominalConstructorFacts, type_name: String, depth: Int
 ) -> Bool {
@@ -35,6 +35,8 @@ func SemanticAstCollectionExclusiveTypeNamesBuffer(
         return SemanticAstCollectionExclusiveTypeNamesBuffer(
             constructors, Substring(name, 7, StringLength(name) - 8), depth + 1);
     }
+    if StartsWith(name, "HashMap<") || StartsWith(name, "List<") || StartsWith(name, "Set<") ||
+        StartsWith(name, "Queue<") { return true; }
     let contained: String = SemanticAstCollectionExclusiveContainedType(name, false);
     if contained != "" {
         return SemanticAstCollectionExclusiveTypeNamesBuffer(constructors, contained, depth + 1) ||

@@ -213,3 +213,15 @@ bool semantic_default_aggregate_formal_lends(SemanticContext *ctx, ASTNode *call
     return formal_outward_class(store, index, &members) &&
         pgy_call_handoff_kind(members) == PGY_CALL_HANDOFF_KIND_RETURN_ONLY;
 }
+
+bool semantic_default_aggregate_formal_returns(SemanticContext *ctx, ASTNode *callee, size_t formal)
+{
+    FuncParam *param = ast_func_param(callee, formal);
+    FunctionParamFlowSummaryStore *store = ctx->function_param_flow_summaries;
+    unsigned members = 0u;
+    if (param == NULL || param->mode != PARAM_MODE_DEFAULT || ast_func_body(callee) == NULL ||
+        store == NULL || store->failed) return false;
+    size_t index = function_param_flow_find(store, ast_node_stable_id(callee), formal);
+    return index != SIZE_MAX && store->entries[index].state == FUNCTION_PARAM_FLOW_COMPLETE &&
+        formal_outward_class(store, index, &members) && (members & PGY_CALL_HANDOFF_MEMBER_RETURN) != 0u;
+}

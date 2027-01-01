@@ -33,5 +33,7 @@ bool semantic_default_aggregate_formal_borrow_handoff(
     SemanticContext *ctx, ASTNode *callee, size_t formal);
 /* The callee only reads that formal and returns it or a part of it. */
 bool semantic_default_aggregate_formal_lends(SemanticContext *ctx, ASTNode *callee, size_t formal);
+/* The callee's result may hold this default-mode argument or a part of it. */
+bool semantic_default_aggregate_formal_returns(SemanticContext *ctx, ASTNode *callee, size_t formal);
 
 #endif

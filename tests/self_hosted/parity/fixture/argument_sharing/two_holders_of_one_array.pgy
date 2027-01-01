@@ -1,0 +1,20 @@
+// prints 1|1|3|1 2
+// leaves 64/5
+// Two values built from one Array: a write or a growth through the second
+// argument stays there, also when a local took the first one earlier.
+struct Box { items: Array<Int>; n: Int; }
+func Hit(a: Box, b: Box) -> Int { b.items[0] = 7; return a.items[0]; }
+func Grow(a: Box, b: Box) -> Int {
+    ArrayPush(b.items, 7);
+    ArrayPush(b.items, 8);
+    ArrayPush(b.items, 9);
+    return a.items[0] + ArrayLength(a.items);
+}
+func FromFormal(xs: Array<Int>) -> Int { let kept: Box = Box(xs, 0); return Hit(kept, Box(xs, 1)); }
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2];
+    Log(ToString(Hit(Box(xs, 0), Box(xs, 1))));
+    Log(ToString(FromFormal(xs)));
+    Log(ToString(Grow(Box(xs, 0), Box(xs, 1))));
+    Log("${xs[0]} ${xs[1]}");
+}

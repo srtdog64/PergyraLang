@@ -1,0 +1,19 @@
+// Two arguments of one call hold the same Array of records and the callee
+// writes an element of one. The holding record has no whole Clone here, so the
+// caller must pass values that share nothing.
+struct Cell {
+    names: List<Int>;
+}
+struct Grid {
+    cells: Array<Cell>;
+}
+
+func Hit(a: Grid, b: Grid) -> Int {
+    b.cells[0] = Cell(ListNew());
+    return ListSize(a.cells[0].names);
+}
+
+func Main() -> Void {
+    let cells: Array<Cell> = [Cell(ListNew())];
+    Log(ToString(Hit(Grid(cells), Grid(cells))));
+}

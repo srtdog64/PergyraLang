@@ -41,7 +41,7 @@ func SemanticAstCollectionExclusiveLoopRereadsUnread(
                                 surfaces.expression_graph.roots[slot], node, place.chain, consumed_field_ids,
                                 consumed_formal,
                                 no_fields, false, no_paths, 0, -1,
-                                allow_storage_free_reads) { return false; }
+                                allow_storage_free_reads, no_fields) { return false; }
                         lane = lane + 1;
                     }
                 }

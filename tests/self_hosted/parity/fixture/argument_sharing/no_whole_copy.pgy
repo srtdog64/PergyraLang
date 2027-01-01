@@ -1,0 +1,9 @@
+// unproduced unproved_exclusive_member_mutation
+// Clone has no whole copy of an Array of records, so the call is refused.
+struct Cell { value: Int; }
+struct Grid { cells: Array<Cell>; n: Int; }
+func Hit(a: Grid, b: Grid) -> Int { b.cells[0] = Cell(7); return a.cells[0].value; }
+func Main() -> Void {
+    let cells: Array<Cell> = [Cell(1), Cell(2)];
+    Log(ToString(Hit(Grid(cells, 0), Grid(cells, 1))));
+}

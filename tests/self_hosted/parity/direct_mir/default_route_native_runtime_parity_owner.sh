@@ -28,6 +28,8 @@
 # copy handed to a call (copy_passed_then_index_set) may be refused.
 # projection_chain_abi reaches the one zone refresh both default routes run: a
 # view that follows another view after a write through `player.hp`.
+# The argument_sharing programs change a value through one of two names of its
+# storage (decision 2027-01-01).
 # MUST_EQUAL programs must compile and print native's output on both default
 # routes. For the others a leg may refuse (no artifact) but never run with
 # other output; on the drivers before this gate each ran with other output.
@@ -279,6 +281,13 @@ MUST_EQUAL=(
     "tests/cases/backend_compare/method_names_beside_fields/main.pgy"
     "tests/cases/backend_compare/part_read_in_a_string/main.pgy"
     "src/self_hosted/codegen/fixture/log_trailing_newline.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/map_changed_through_one_holder.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/one_value_given_twice.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/parts_that_do_not_meet.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/two_arguments_in_one_result.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/two_holders_of_one_array.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/value_read_beside_its_holder.pgy"
+    "tests/self_hosted/parity/fixture/argument_sharing/written_place_beside_a_value.pgy"
     "$WORK_REL/copy_then_index_set.pgy"
     "$WORK_REL/loop_copy_then_index_set.pgy"
     "$WORK_REL/inout_index_set_after_copy.pgy"

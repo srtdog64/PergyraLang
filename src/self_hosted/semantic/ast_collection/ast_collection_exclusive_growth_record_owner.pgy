@@ -3,6 +3,8 @@
 // growth targets, and the write-back copies that come back to their path.
 import "ast_collection_exclusive_value_owner.pgy";
 import "ast_collection_storage_mutation_owner.pgy";
+import "ast_collection_exclusive_container_value_owner.pgy";
+import "../ast_constructor_call_identity_owner.pgy";
 
 // Records that the binding `id` grows storage at its first field `field`
 // ("*": any field). Returns whether it is new.
@@ -24,6 +26,20 @@ func SemanticAstCollectionExclusiveMarkRoot(
     var changed: Bool = SemanticAstCollectionExclusiveMarkGrown(mutating, root_id, field);
     let root_key: String = Concat("root:", ToString(root_id));
     if !MapHas(mutating, root_key) { MapSet(mutating, root_key, 1); changed = true; }
+    if SemanticAstCollectionExclusiveMarkHeldFormals(signatures, locals, dep_locals, dep_formals, dep_paths, paths,
+            function_id, root_id, field, mutating) { changed = true; }
+    return changed;
+}
+
+// The formals of MarkRoot alone. A value made for the call, `Bag(rows, 0)`,
+// hands the caller's storage on, while the routine's own binding stays as it
+// is: a later use of that binding takes the copy.
+func SemanticAstCollectionExclusiveMarkHeldFormals(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, ref dep_paths: Array<Int>, ref paths: Array<String>,
+    function_id: Int, root_id: Int, field: String, inout mutating: HashMap<String, Int>
+) -> Bool {
+    var changed: Bool = false;
     var row: Int = 0;
     while row < ArrayLength(dep_locals) {
         if dep_locals[row] == root_id {
@@ -59,9 +75,11 @@ func SemanticAstCollectionExclusiveMarkRoot(
     }
     if IsSome(SemanticAstLocalBindingIndexForNode(locals, root_id)) { return changed; }
     let mode: Int = SemanticAstCollectionExclusiveRootMode(signatures, function_id, root_id);
-    if (mode == 0 || mode == 1) && !MapHas(mutating, ToString(root_id)) {
+    if mode != 0 && mode != 1 { return changed; }
+    if SemanticAstCollectionExclusiveMarkGrown(mutating, root_id, field) { changed = true; }
+    if !MapHas(mutating, ToString(root_id)) {
         MapSet(mutating, ToString(root_id), 1);
-        return true;
+        changed = true;
     }
     return changed;
 }
@@ -113,15 +131,17 @@ func SemanticAstCollectionExclusiveMarkPassedRoot(
 // grows where the path lands, as a dependency does in MarkRoot. `reached` is
 // one result field the formal grows ("*": any). A member read of the result
 // reaches only the result field it names first. A result reached through no
-// carrying path (a fresh result) grows no caller storage. Returns whether a
+// carrying path (a fresh result) grows no caller storage. A constructor,
+// Some, Ok or Err hands its arguments on as they are. Returns whether a
 // root was newly marked; sets "unconverged" when a member name is missing.
 func SemanticAstCollectionExclusiveMarkCarriedCallResult(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
     ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
     ref surfaces: SemanticAstExpressionSurfaceFacts,
     ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, ref dep_paths: Array<Int>, ref paths: Array<String>,
     ref carrying: HashMap<String, Int>, function_id: Int, syntax_id: Int, node: Int,
-    reached: String, depth: Int,
+    reached: String, depth: Int, rooted: Bool,
     inout mutating: HashMap<String, Int>, inout growth_sites: HashMap<String, Int>
 ) -> Bool {
     if depth > 32 { MapSet(mutating, "unconverged", 1); return false; }
@@ -139,8 +159,21 @@ func SemanticAstCollectionExclusiveMarkCarriedCallResult(
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, receiver);
     if !call.ok { return false; }
     var changed: Bool = false;
+    let constructor: Option<Int> = SemanticExpressionGraphNominalConstructorRow(
+        constructors, surfaces.expression_graph, call.call_node);
+    let wraps: Bool = SemanticAstCollectionExclusiveWrapsValue(surfaces, call.call_node);
     var ordinal: Int = 0;
     while ordinal < ArrayLength(call.argument_nodes) {
+        if wraps || (IsSome(constructor) && (field == "*" ||
+                constructors.param_counts[UnwrapOption(constructor)] != ArrayLength(call.argument_nodes) ||
+                constructors.field_names[constructors.param_starts[UnwrapOption(constructor)] + ordinal] == field)) {
+            var part: String = "*";
+            if wraps { part = Concat("", field); }
+            if SemanticAstCollectionExclusiveMarkHandedArgument(artifact, signatures, constructors, locals,
+                    inferred_types, surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id,
+                    call.argument_nodes[ordinal], part, depth, false, mutating, growth_sites) { changed = true; }
+            if MapHas(mutating, "unconverged") { return false; }
+        }
         let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
             signatures, surfaces.expression_graph, call.call_node, ordinal);
         let formal_key: String = ToString(formal.syntax_id);
@@ -161,36 +194,52 @@ func SemanticAstCollectionExclusiveMarkCarriedCallResult(
                 if grown == "" { grown = "*"; }
             }
             if grown != "" {
-                let argument: Int = call.argument_nodes[ordinal];
-                let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
-                    artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, argument);
-                if !place.ok { MapSet(mutating, "unconverged", 1); return false; }
-                if place.temporary {
-                    if SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, locals, inferred_types,
-                            surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id,
-                            argument, grown, depth + 1, mutating, growth_sites) {
-                        changed = true;
-                    }
-                    if MapHas(mutating, "unconverged") { return false; }
-                } else {
-                    let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
-                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, root, syntax_id);
-                    if ArrayLength(place.chain) > 0 {
-                        let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
-                        if !IsSome(first) { MapSet(mutating, "unconverged", 1); return false; }
-                        grown = UnwrapOption(first);
-                    }
-                    if SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals, dep_formals, dep_paths,
-                            paths, function_id, root, grown, mutating) {
-                        changed = true;
-                    }
-                }
+                if SemanticAstCollectionExclusiveMarkHandedArgument(artifact, signatures, constructors, locals,
+                        inferred_types, surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id,
+                        syntax_id, call.argument_nodes[ordinal], grown, depth, rooted, mutating, growth_sites) { changed = true; }
+                if MapHas(mutating, "unconverged") { return false; }
             }
             carried_index = carried_index + 1;
         }
         ordinal = ordinal + 1;
     }
     return changed;
+}
+
+// One argument of such a call, which the formal grows at `grown`.
+func SemanticAstCollectionExclusiveMarkHandedArgument(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref dep_locals: Array<Int>, ref dep_formals: Array<Int>, ref dep_paths: Array<Int>, ref paths: Array<String>,
+    ref carrying: HashMap<String, Int>, function_id: Int, syntax_id: Int, argument: Int,
+    grown: String, depth: Int, rooted: Bool,
+    inout mutating: HashMap<String, Int>, inout growth_sites: HashMap<String, Int>
+) -> Bool {
+    let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+        artifact, signatures, locals, inferred_types, surfaces, function_id, syntax_id, argument);
+    if !place.ok { MapSet(mutating, "unconverged", 1); return false; }
+    if place.temporary {
+        return SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, constructors, locals,
+            inferred_types, surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id,
+            argument, grown, depth + 1, rooted, mutating, growth_sites);
+    }
+    let root: Int = SemanticAstCollectionExclusivePlaceRoot(locals, place);
+    if root <= 0 { return false; }
+    var field: String = Concat("", grown);
+    if ArrayLength(place.chain) > 0 {
+        let first: Option<String> = SemanticExpressionGraphNodeText(surfaces.expression_graph, place.chain[0]);
+        if !IsSome(first) { MapSet(mutating, "unconverged", 1); return false; }
+        field = UnwrapOption(first);
+    }
+    if !rooted {
+        return SemanticAstCollectionExclusiveMarkHeldFormals(signatures, locals, dep_locals, dep_formals, dep_paths,
+            paths, function_id, root, field, mutating);
+    }
+    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, root, syntax_id, argument);
+    return SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals, dep_formals, dep_paths,
+        paths, function_id, root, field, mutating);
 }
 
 // A call result passed to the mutating formal `formal`: the fields the formal
@@ -209,17 +258,17 @@ func SemanticAstCollectionExclusiveMarkPassedCallResult(
         signatures.param_types[signatures.param_starts[formal.signature_row] + formal.ordinal]);
     let formal_grown: String = Concat("g:", Concat(ToString(formal.syntax_id), ":"));
     if ArrayLength(fields) == 0 || MapHas(mutating, Concat(formal_grown, "*")) {
-        return SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, locals, inferred_types,
-            surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id, node, "*", 0,
+        return SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, constructors, locals, inferred_types,
+            surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id, node, "*", 0, true,
             mutating, growth_sites);
     }
     var changed: Bool = false;
     var index: Int = 0;
     while index < ArrayLength(fields) {
         if MapHas(mutating, Concat(formal_grown, fields[index])) &&
-            SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, locals, inferred_types,
+            SemanticAstCollectionExclusiveMarkCarriedCallResult(artifact, signatures, constructors, locals, inferred_types,
                 surfaces, dep_locals, dep_formals, dep_paths, paths, carrying, function_id, syntax_id, node,
-                fields[index], 0, mutating, growth_sites) {
+                fields[index], 0, true, mutating, growth_sites) {
             changed = true;
         }
         if MapHas(mutating, "unconverged") { return false; }
@@ -230,30 +279,45 @@ func SemanticAstCollectionExclusiveMarkPassedCallResult(
 
 // Records the statement `site` where the binding `root_id` grows
 // ("gn:<root>" counts "gs:<root>:<k>") in its own map: the mutating-formal
-// summary keeps only selection keys. Sites never decide convergence.
-func SemanticAstCollectionExclusiveRecordGrowthSite(inout growth_sites: HashMap<String, Int>, root_id: Int, site: Int) -> Void {
-    let seen: String = Concat("gk:", Concat(ToString(root_id), Concat(":", ToString(site))));
+// summary keeps only selection keys. Sites never decide convergence. `node`
+// is the argument whose callee grows it ("ga:"), or -1 for a write here.
+func SemanticAstCollectionExclusiveRecordGrowthSite(
+    inout growth_sites: HashMap<String, Int>, root_id: Int, site: Int, node: Int
+) -> Void {
+    let seen: String = Concat("gk:", Concat(ToString(root_id), Concat(":", Concat(ToString(site),
+        Concat(":", ToString(node))))));
     if root_id <= 0 || MapHas(growth_sites, seen) { return; }
     MapSet(growth_sites, seen, 1);
     let count_key: String = Concat("gn:", ToString(root_id));
     var count: Int = 0;
     if MapHas(growth_sites, count_key) { count = MapGet(growth_sites, count_key); }
     MapSet(growth_sites, Concat("gs:", Concat(ToString(root_id), Concat(":", ToString(count)))), site);
+    if node >= 0 { MapSet(growth_sites, Concat("ga:", Concat(ToString(root_id), Concat(":", ToString(count)))), node); }
     MapSet(growth_sites, count_key, count + 1);
 }
 
 // The binding `root_id` may grow after the statement `syntax_id`: a recorded
 // growth site at or after it, or one a loop around both runs again. A root
-// with no recorded site stays growing.
+// with no recorded site stays growing. An argument that takes a compiler
+// Clone grows that Clone.
 func SemanticAstCollectionExclusiveRootGrowsAfter(
-    ref artifact: AstTreeArtifact, ref growth_sites: HashMap<String, Int>, root_id: Int, syntax_id: Int
+    ref artifact: AstTreeArtifact, ref growth_sites: HashMap<String, Int>, ref copies: HashMap<String, Int>,
+    root_id: Int, syntax_id: Int, ends_here: Bool
 ) -> Bool {
     let count_key: String = Concat("gn:", ToString(root_id));
     if !MapHas(growth_sites, count_key) { return true; }
     var index: Int = 0;
     while index < MapGet(growth_sites, count_key) {
-        let site: Int = MapGet(growth_sites, Concat("gs:", Concat(ToString(root_id), Concat(":", ToString(index)))));
-        if site >= syntax_id || SemanticAstCollectionExclusiveLoopCarries(artifact, root_id, syntax_id, site) {
+        let row_key: String = Concat(ToString(root_id), Concat(":", ToString(index)));
+        let site: Int = MapGet(growth_sites, Concat("gs:", row_key));
+        let node_key: String = Concat("ga:", row_key);
+        if MapHas(growth_sites, node_key) &&
+            MapHas(copies, Concat("landed:", ToString(MapGet(growth_sites, node_key)))) {
+            index = index + 1;
+            continue;
+        }
+        if site == syntax_id || (!ends_here && (site > syntax_id ||
+                SemanticAstCollectionExclusiveLoopCarries(artifact, root_id, syntax_id, site))) {
             return true;
         }
         index = index + 1;

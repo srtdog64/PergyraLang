@@ -129,6 +129,8 @@ typedef struct {
     uint32_t part_depth;
     /* The element store whose container is being evaluated, if any. */
     const ASTNode *put_back_store;
+    /* The parts of one value are being recorded for the distinct check. */
+    bool recording_parts;
     /* The call whose by-value argument is being marked changed. */
     const ASTNode *changing_call;
 } MoveWalk;

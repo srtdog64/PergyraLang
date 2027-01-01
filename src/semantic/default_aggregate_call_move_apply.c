@@ -608,6 +608,12 @@ move_walk_reject_overlapping_moving_arguments(MoveWalk *walk,
                     && !move_walk_path_contains(
                         other_fields, moving_fields)))
                 continue;
+            /* Both arguments are values of their own: the next analysis
+             * hands the callee a whole Clone of the one it moves. */
+            if (moving_param != NULL && moving_param->mode == PARAM_MODE_DEFAULT
+                && !semantic_loan_copy_landing_select_carrier(
+                    walk->ctx, moving_argument))
+                walk->failed = true;
             if (move_walk_reported_once(walk, other_argument)) {
                 semantic_error_with_hints(walk->ctx,
                     PGY_CODE_SEM_BORROW_ESCAPE,

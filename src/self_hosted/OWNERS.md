@@ -1024,6 +1024,18 @@ gate own behavioral evidence. Neither claims whole-driver bootstrap closure.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_given_value_copy_owner.pgy`
   -- the Clone of a part taken out of a value that a call takes by value and
   grows or writes, while the part is still read.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_shared_argument_copy_owner.pgy`
+  -- the Clone of an argument whose storage a call changes while another
+  argument of that call holds the same storage.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_place_change_copy_owner.pgy`
+  -- the Clones selected before an array at a member path, or a map under any
+  name, changes while another value still holds its storage.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_returned_value_owner.pgy`
+  -- what the rest of one expression can still do to a storage it names: the
+  parts of a returned value, and the call or literal a value enters.
+- `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_storage_free_read_owner.pgy`
+  -- the reads of a place that keep none of its storage: a scalar, a length, a
+  map query, and a whole Clone read before the consuming call runs.
 - `src/self_hosted/semantic/ast_collection/ast_collection_exclusive_element_write_fact_owner.pgy`
   -- the writes that reach storage an Array element holds, in the routine that
   writes and in every routine that hands it the argument.

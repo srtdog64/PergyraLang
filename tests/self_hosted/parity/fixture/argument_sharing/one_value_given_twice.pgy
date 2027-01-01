@@ -1,0 +1,19 @@
+// prints 1|1|1|1
+// leaves 40/5
+// One value given twice is two values: the callee writes one of them.
+struct Box { items: Array<Int>; n: Int; }
+func Hit(a: Box, b: Box) -> Int { b.items[0] = 7; return a.items[0]; }
+func Kept(a: Box, b: Box) -> Box { b.items[0] = 7; return a; }
+func PartFirst(a: Array<Int>, b: Box) -> Int { b.items[0] = 7; return a[0]; }
+func PartLast(b: Box, a: Array<Int>) -> Int { b.items[0] = 7; return a[0]; }
+func Twice(b: Box) -> Int { return Hit(b, b); }
+func TwiceKept(b: Box) -> Box { return Kept(b, b); }
+func Before(b: Box) -> Int { return PartFirst(b.items, b); }
+func After(b: Box) -> Int { return PartLast(b, b.items); }
+func Main() -> Void {
+    Log(ToString(Twice(Box([1, 2], 0))));
+    let kept: Box = TwiceKept(Box([1, 2], 0));
+    Log(ToString(kept.items[0]));
+    Log(ToString(Before(Box([1, 2], 0))));
+    Log(ToString(After(Box([1, 2], 0))));
+}

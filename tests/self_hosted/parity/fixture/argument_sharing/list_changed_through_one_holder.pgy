@@ -1,0 +1,12 @@
+// unproduced unproved_exclusive_sink_entry
+// A List has no whole Clone, so a List two holders share is not changed
+// through one of them.
+struct Lot { l: List<Int>; n: Int; }
+
+func Main() -> Void {
+    var l: List<Int> = ListNew();
+    ListPush(l, 1);
+    var b: Lot = Lot(l, 0);
+    ListSet(b.l, 0, 7);
+    Log(ToString(ListGet(l, 0)));
+}

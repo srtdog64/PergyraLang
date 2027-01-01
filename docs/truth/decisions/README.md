@@ -89,3 +89,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-29 | [What does a class method without `inout self` that changes a field mean?](2026-12-29_open_class_method_changes_a_field.md) | decided: `inout self`; not implemented |
 | 2026-12-29 | [Is a loop variable or `match` payload a value or a name?](2026-12-29_open_loop_variable_value_or_name.md) | decided: an independent value; not implemented |
 | 2027-01-01 | [Claude takes the remaining work back](2027-01-01_claude_takes_the_remaining_work_back.md) | in force |
+| 2027-01-01 | [Storage a call changes beside another argument is copied](2027-01-01_storage_a_call_changes_beside_another_argument_is_copied.md) | in force |

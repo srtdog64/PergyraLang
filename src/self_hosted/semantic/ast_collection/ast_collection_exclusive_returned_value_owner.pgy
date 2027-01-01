@@ -1,0 +1,188 @@
+// What the rest of one expression does with a storage it names. A call reads
+// every argument before it runs, a constructor or literal only holds its
+// parts, and the routine leaves after a return, so only that statement can
+// still read or change the storage it returns.
+
+import "ast_collection_exclusive_container_value_owner.pgy";
+import "ast_collection_exclusive_value_exit_flow_owner.pgy";
+import "ast_collection_storage_mutation_owner.pgy";
+import "../ast_constructor_call_identity_owner.pgy";
+
+// Whether the expressions of a statement name no storage outside `node`.
+func SemanticAstCollectionExclusiveOnlyNamed(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref locals: SemanticAstLocalBindingFacts, ref inferred_types: Array<String>,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int, node: Int
+) -> Bool {
+    let used: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, node);
+    if !IsSome(used) { return false; }
+    var slot: Int = surface * 3;
+    while slot < surface * 3 + 3 && slot < ArrayLength(surfaces.expression_graph.has_roots) {
+        let at: Int = slot;
+        slot = slot + 1;
+        if !surfaces.expression_graph.has_roots[at] { continue; }
+        let root: Int = surfaces.expression_graph.roots[at];
+        let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, root);
+        if !IsSome(start) { return false; }
+        var leaf: Int = UnwrapOption(start);
+        while leaf <= root {
+            if (leaf < UnwrapOption(used) || leaf > node) &&
+                surfaces.expression_graph.arena.topology.node_kinds[leaf] == AstExpressionNodeLeaf() &&
+                !SemanticAstCollectionExclusiveMemberName(surfaces, leaf, root) {
+                let place: SemanticAstCollectionAggregateSinkPlace = SemanticAstCollectionAggregateSinkPlaceForNode(
+                    artifact, signatures, locals, inferred_types, surfaces, surfaces.function_node_ids[surface],
+                    surfaces.node_ids[surface], leaf);
+                if place.ok && !place.temporary && !SemanticAstCollectionExclusiveUntrackedType(
+                        SemanticAstCollectionExclusiveRootType(signatures, locals, inferred_types,
+                            surfaces.function_node_ids[surface],
+                            SemanticAstCollectionExclusivePlaceRoot(locals, place))) { return false; }
+            }
+            leaf = leaf + 1;
+        }
+    }
+    return true;
+}
+
+// Whether `node` becomes a part of the returned value as it is, through
+// constructors, Some, Ok and Err only, in a return that changes no storage in
+// place. Other reads of the same statement then see what the part holds.
+func SemanticAstCollectionExclusiveReturnedPart(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, surface: Int, node: Int
+) -> Bool {
+    let last_node: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
+    var part: Int = node;
+    var consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, part, last_node);
+    while consumer >= 0 {
+        if surfaces.expression_graph.arena.topology.node_kinds[consumer] != AstExpressionNodeCallArgument() { return false; }
+        if surfaces.expression_graph.arena.topology.left_children[consumer] != part {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, consumer);
+            if !edge.ok || edge.argument_node != part { return false; }
+            if !SemanticAstCollectionExclusiveWrapsValue(surfaces, edge.call_node) &&
+                !IsSome(SemanticExpressionGraphNominalConstructorRow(
+                    constructors, surfaces.expression_graph, edge.call_node)) { return false; }
+        }
+        part = consumer;
+        consumer = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, part, last_node);
+    }
+    let start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, part);
+    if !IsSome(start) { return false; }
+    var slot: Int = surface * 3;
+    var found: Bool = false;
+    while slot < surface * 3 + 3 && slot < ArrayLength(surfaces.expression_graph.has_roots) {
+        if surfaces.expression_graph.has_roots[slot] && surfaces.expression_graph.roots[slot] == part { found = true; }
+        slot = slot + 1;
+    }
+    if !found { return false; }
+    var at: Int = UnwrapOption(start);
+    while at <= part {
+        if surfaces.expression_graph.arena.topology.node_kinds[at] == AstExpressionNodeCallArgument() {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, at);
+            if !edge.ok { return false; }
+            let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+            if formal.ok && signatures.param_modes[
+                    signatures.param_starts[formal.signature_row] + formal.ordinal] == 1 { return false; }
+            if !formal.ok && edge.ordinal == 0 &&
+                (SemanticAstCollectionStorageMutationKind(surfaces.expression_graph, edge.call_node) > 0 ||
+                 SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArraySort") ||
+                 SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArrayReverse")) {
+                return false;
+            }
+        }
+        at = at + 1;
+    }
+    return true;
+}
+
+// The analysis follows a call's result back to its arguments. A method's
+// receiver is no argument, so what the result holds of `self` counts as shared.
+func SemanticAstCollectionExclusiveShareReceiverParts(
+    ref signatures: SemanticAstFunctionSignatureFacts, signature: Int,
+    inout part: SemanticAstCollectionExclusiveClass
+) -> Void {
+    if signatures.receiver_source_param_offsets[signature] != 1 { return; }
+    let receiver: Int = signatures.param_node_ids[signatures.param_starts[signature]];
+    var index: Int = 0;
+    while index < ArrayLength(part.deps) {
+        if part.deps[index] == receiver {
+            if part.dep_fields[index] == "" { part.exclusive = false; }
+            else { SemanticAstCollectionExclusiveAddSharedField(part, part.dep_fields[index]); }
+        }
+        index = index + 1;
+    }
+}
+
+// The outermost call or literal `node` enters while nothing has used it: each
+// of its other parts is evaluated before the value of `node` can change. -1
+// when `node` is no argument and no element.
+func SemanticAstCollectionExclusiveEnteredValue(
+    ref constructors: SemanticAstNominalConstructorFacts, ref surfaces: SemanticAstExpressionSurfaceFacts, node: Int
+) -> Int {
+    let last_node: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
+    var entered: Int = -1;
+    var held: Int = node;
+    while held >= 0 {
+        var spine: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, held, last_node);
+        if spine < 0 { return entered; }
+        let kind: Int = surfaces.expression_graph.arena.topology.node_kinds[spine];
+        if (kind != AstExpressionNodeCallArgument() && kind != AstExpressionNodeArrayElement()) ||
+            surfaces.expression_graph.arena.topology.right_children[spine] != held { return entered; }
+        held = -1;
+        if kind == AstExpressionNodeArrayElement() { held = spine; }
+        else {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, spine);
+            if !edge.ok { return entered; }
+            if SemanticAstCollectionExclusiveWrapsValue(surfaces, edge.call_node) ||
+                IsSome(SemanticExpressionGraphNominalConstructorRow(
+                    constructors, surfaces.expression_graph, edge.call_node)) { held = spine; }
+        }
+        // The spine continues through every later argument or element.
+        var above: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, spine, last_node);
+        while above >= 0 && surfaces.expression_graph.arena.topology.node_kinds[above] == kind &&
+            surfaces.expression_graph.arena.topology.left_children[above] == spine {
+            spine = above;
+            above = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, spine, last_node);
+        }
+        entered = spine;
+        if held >= 0 { held = spine; }
+    }
+    return entered;
+}
+
+// Whether the value `node` enters is gone when its statement ends: a call takes
+// it and neither returns it nor keeps it in a place of its caller.
+func SemanticAstCollectionExclusiveEndsWithStatement(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, carrying: HashMap<String, Int>,
+    field_reads: HashMap<String, Int>, node: Int
+) -> Bool {
+    let entered: Int = SemanticAstCollectionExclusiveEnteredValue(constructors, surfaces, node);
+    var spine: Int = entered;
+    while spine >= 0 && surfaces.expression_graph.arena.topology.node_kinds[spine] == AstExpressionNodeCallArgument() {
+        let argument: Int = surfaces.expression_graph.arena.topology.right_children[spine];
+        let first: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, argument);
+        if IsSome(first) && UnwrapOption(first) <= node && node <= argument {
+            let edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(surfaces.expression_graph, spine);
+            if !edge.ok { return false; }
+            let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+                signatures, surfaces.expression_graph, edge.call_node, edge.ordinal);
+            return formal.ok && !MapHas(carrying, ToString(formal.syntax_id)) &&
+                !MapHas(field_reads, Concat(ToString(formal.syntax_id), ":!")) &&
+                !SemanticAstCollectionExclusiveRunsLater(surfaces, entered);
+        }
+        spine = surfaces.expression_graph.arena.topology.left_children[spine];
+    }
+    return false;
+}
+
+// A spawned call runs beside the statements that follow it.
+func SemanticAstCollectionExclusiveRunsLater(ref surfaces: SemanticAstExpressionSurfaceFacts, node: Int) -> Bool {
+    let last_node: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
+    var above: Int = node;
+    while above >= 0 {
+        if surfaces.expression_graph.arena.topology.node_kinds[above] == AstExpressionNodeSpawn() { return true; }
+        above = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, above, last_node);
+    }
+    return false;
+}

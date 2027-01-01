@@ -13,6 +13,8 @@ import "ast_collection_exclusive_whole_carried_field_owner.pgy";
 import "ast_collection_exclusive_value_classification_owner.pgy";
 import "ast_collection_exclusive_handed_storage_owner.pgy";
 import "ast_collection_exclusive_member_store_fact_owner.pgy";
+import "ast_collection_storage_mutation_owner.pgy";
+import "ast_collection_exclusive_returned_value_owner.pgy";
 
 // Locals every definition of which is an empty array literal and that are
 // never the receiver of a growth or an inout argument.
@@ -66,10 +68,8 @@ func SemanticAstCollectionExclusiveEmptyLocals(
                             inout_formal = !IsSome(mode) || UnwrapOption(mode) == 1;
                         }
                         let builtin_growth: Bool = edge.ordinal == 0 &&
-                            (SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArrayPush") ||
-                             SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArraySet") ||
-                             SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArrayPop") ||
-                             SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArrayPushOwnedString"));
+                            (SemanticAstCollectionStorageMutationKind(surfaces.expression_graph, edge.call_node) > 0 ||
+                             SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, edge.call_node, "ArraySet"));
                         if binding.ok && (inout_formal || builtin_growth) {
                             MapSet(grown, ToString(locals.node_ids[binding.row]), 1);
                         }
@@ -290,7 +290,7 @@ func SemanticAstCollectionExclusiveValueFactsFrom(
                             artifact, signatures, constructors, locals, inferred_types, surfaces, assignments,
                             facts.shared_results, facts.carrying, facts.shared_locals, facts.dep_locals,
                             facts.dep_formals, facts.dep_paths, facts.paths, starts, ends, consumed, copied, facts.empty_locals, facts.field_reads, function_id,
-                            statements.node_ids[row], UnwrapOption(value), false, 0, 0, UnwrapOption(value));
+                            statements.node_ids[row], UnwrapOption(value), false, 0, -1, UnwrapOption(value));
                     }
                     SemanticAstCollectionExclusiveShareReceiverParts(signatures, UnwrapOption(signature), part);
                     if SemanticAstCollectionExclusiveRecordReturn(facts, function_id, part) { changed = true; }

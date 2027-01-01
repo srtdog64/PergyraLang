@@ -1,6 +1,7 @@
 // Exclusive-place consumption and alias exclusion.
 
-import "ast_collection_exclusive_value_field_read_owner.pgy";
+import "ast_collection_exclusive_storage_free_read_owner.pgy";
+import "ast_collection_exclusive_returned_value_owner.pgy";
 
 func SemanticAstCollectionExclusiveTreeUnread(
     ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
@@ -11,7 +12,7 @@ func SemanticAstCollectionExclusiveTreeUnread(
     function_id: Int, syntax_id: Int, root: Int, argument_node: Int,
     ref argument_chain: Array<Int>, ref consumed_field_ids: Array<Int>, consumed_formal: Int,
     destination_fields: HashMap<String, Int>, destination_known: Bool, ref destination_paths: Array<String>,
-    call_start: Int, call: Int, allow_storage_free_reads: Bool
+    call_start: Int, call: Int, allow_storage_free_reads: Bool, copies: HashMap<String, Int>
 ) -> Bool {
     var pending: Array<Int> = [root];
     while ArrayLength(pending) > 0 {
@@ -27,8 +28,9 @@ func SemanticAstCollectionExclusiveTreeUnread(
                 if row >= 0 && SemanticAstCollectionAggregateSinkOverlaps(surfaces, constructors, aliases, row,
                         place.chain, argument_chain, consumed_field_ids) &&
                     (!allow_storage_free_reads ||
+                     (!(node >= call_start && node <= call && MapHas(copies, Concat("landed:", ToString(node)))) &&
                      !SemanticAstCollectionExclusiveValueRead(signatures, constructors, inferred_types, surfaces,
-                        function_id, place, node, root, call_start, call, field_reads)) {
+                        function_id, place, node, root, call_start, call, field_reads))) {
                     let effective: Int = aliases.chain_counts[row] + ArrayLength(place.chain);
                     let consumed: Int = ArrayLength(argument_chain);
                     var disjoint: Bool = false;
@@ -230,17 +232,28 @@ func SemanticAstCollectionExclusivePlaceConsumed(
     if !place.ok { return false; }
     if place.temporary { return true; }
     if place.formal_mode == 3 { return false; }
-    // A return leaves the routine: no statement after it runs in this call.
-    if TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindValueReturnStmtTag()) { return true; }
     let key: String = ToString(function_id);
     if !MapHas(surface_starts, key) || !MapHas(surface_ends, key) || MapGet(surface_starts, key) < 0 {
         return false;
+    }
+    var first_surface: Int = MapGet(surface_starts, key);
+    var end: Int = MapGet(surface_ends, key);
+    // A return leaves the routine: no statement after it runs in this call,
+    // but the rest of its own expression does.
+    let leaves: Bool = TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindValueReturnStmtTag());
+    if leaves {
+        while first_surface < end && surfaces.node_ids[first_surface] != syntax_id { first_surface = first_surface + 1; }
+        if first_surface == end { return false; }
+        end = first_surface + 1;
+        if SemanticAstCollectionExclusiveReturnedPart(signatures, constructors, surfaces, first_surface, node) ||
+            SemanticAstCollectionExclusiveOnlyNamed(artifact, signatures, locals, inferred_types, surfaces,
+                first_surface, node) { return true; }
     }
     let redefined: Bool = SemanticAstCollectionExclusiveRedefinesPlace(
         artifact, signatures, locals, inferred_types, surfaces, assignments, function_id, syntax_id, place);
     // A loop that keeps the place repeats the use, unless its body rebinds
     // the place on every path first (checked once the write-back is known).
-    let repeated: Bool = SemanticAstCollectionCallRetirementSiteForOrigin(
+    let repeated: Bool = !leaves && SemanticAstCollectionCallRetirementSiteForOrigin(
         artifact, syntax_id, place.origin_syntax_id) <= 0;
     let no_chain: Array<Int> = [];
     let unrestored: SemanticAstCollectionAggregateSinkPlace =
@@ -319,8 +332,6 @@ func SemanticAstCollectionExclusivePlaceConsumed(
     let last_node: Int = ArrayLength(surfaces.expression_graph.arena.topology.node_kinds) - 1;
     let consumed_formal: Int = SemanticAstCollectionExclusiveSummarizedTarget(
         signatures, surfaces, field_reads, node, last_node);
-    let first_surface: Int = MapGet(surface_starts, key);
-    let end: Int = MapGet(surface_ends, key);
     // A later iteration of a loop that keeps the place runs the loop's
     // statements again after the use; an old alias they read still names the
     // consumed value unless the loop declares it again.
@@ -329,27 +340,12 @@ func SemanticAstCollectionExclusivePlaceConsumed(
             surfaces, after_later, field_reads, function_id, syntax_id, node, place, consumed_formal,
             first_surface, end, consumed_field_ids, allow_storage_free_reads) { return false; }
     // The call the use enters still evaluates its other arguments first.
-    var consumed_call: Int = -1;
+    let consumed_call: Int = SemanticAstCollectionExclusiveEnteredValue(constructors, surfaces, node);
     var consumed_call_start: Int = 0;
-    let argument_consumer: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, node, last_node);
-    if argument_consumer >= 0 &&
-        surfaces.expression_graph.arena.topology.node_kinds[argument_consumer] == AstExpressionNodeCallArgument() {
-        let argument_edge: SemanticCallArgumentEdgeView = SemanticCallArgumentEdgeFromGraph(
-            surfaces.expression_graph, argument_consumer);
-        // The call spine continues through every later argument edge.
-        var spine: Int = argument_consumer;
-        var above: Int = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, spine, last_node);
-        while above >= 0 &&
-            surfaces.expression_graph.arena.topology.node_kinds[above] == AstExpressionNodeCallArgument() &&
-            surfaces.expression_graph.arena.topology.left_children[above] == spine {
-            spine = above;
-            above = SemanticAstBorrowedTextConsumer(surfaces.expression_graph, spine, last_node);
-        }
-        let call_start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, spine);
-        if argument_edge.ok && argument_edge.argument_node == node && IsSome(call_start) {
-            consumed_call = spine;
-            consumed_call_start = UnwrapOption(call_start);
-        }
+    if consumed_call >= 0 {
+        let call_start: Option<Int> = SemanticExpressionGraphSubtreeStart(surfaces.expression_graph, consumed_call);
+        if !IsSome(call_start) { return false; }
+        consumed_call_start = UnwrapOption(call_start);
     }
     var destination_fields: HashMap<String, Int> = MapNew();
     var destination_paths: Array<String> = [];
@@ -507,7 +503,7 @@ func SemanticAstCollectionExclusivePlaceConsumed(
                             surfaces.expression_graph.roots[slot], node, place.chain, consumed_field_ids,
                             consumed_formal,
                             destination_fields, destination_known, destination_paths, consumed_call_start,
-                            consumed_call, allow_storage_free_reads) {
+                            consumed_call, allow_storage_free_reads, copies) {
                         // A return before the family is first used leaves with
                         // storage nothing has grown, and the family dies there.
                         var early: Bool = false;

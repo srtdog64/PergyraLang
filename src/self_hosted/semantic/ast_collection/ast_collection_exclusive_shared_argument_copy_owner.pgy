@@ -1,0 +1,239 @@
+// Compiler Clones for two arguments of one call that name the same storage
+// (docs/semantics/27_ownership_clean.md section 2.1). Each argument is a value
+// of its own, so what the callee changes through one of them may not show
+// through the other:
+//
+//     Hit(Box(xs), Box(xs));    // Hit writes its second argument
+//     Hit(b, b);
+//     bag.Mix(Box(bag.items));  // Mix writes its receiver
+//
+// The argument that the callee changes takes the Clone. An `inout` argument or
+// a receiver keeps its place, so the Clone stands where a local got the
+// storage, or else at the other argument. Storage the callee never reads
+// through the other argument needs none.
+import "ast_collection_exclusive_argument_copy_owner.pgy";
+import "ast_collection_exclusive_given_value_copy_owner.pgy";
+
+// The storage one argument reaches, read through `held`, which only collects
+// rows. `nodes` is the expression whose Clone
+// detaches the argument from it and `types` what that Clone copies; `taken`
+// is the same for the statement through which a named argument got it, or -1.
+struct SemanticAstCollectionExclusiveArgumentReach {
+    nodes: Array<Int>;
+    types: Array<String>;
+    roots: Array<Int>;
+    root_paths: Array<String>;
+    paths: Array<String>;
+    taken: Array<Int>;
+    taken_types: Array<String>;
+}
+
+func SemanticAstCollectionExclusiveArgumentReachFrom(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref values: SemanticAstCollectionExclusiveValueFacts, ref holdings: SemanticAstCollectionExclusiveHoldings,
+    ref field_rows: Array<Int>, function_id: Int, syntax_id: Int, node: Int,
+    inout held: SemanticAstCollectionExclusiveHoldings
+) -> SemanticAstCollectionExclusiveArgumentReach {
+    var row: Int = ArrayLength(held.nodes);
+    SemanticAstCollectionExclusiveAddHeldValue(artifact, signatures, constructors, locals, inferred_types, surfaces,
+        values.copies, values.carrying, values.paths, values.empty_locals, function_id, syntax_id, node, 0, "", 0, held);
+    var reach: SemanticAstCollectionExclusiveArgumentReach = SemanticAstCollectionExclusiveArgumentReach(
+        [], [], [], [], [], [], []);
+    while row < ArrayLength(held.nodes) {
+        ArrayPush(reach.nodes, held.nodes[row]);
+        ArrayPush(reach.types, held.types[row]);
+        ArrayPush(reach.roots, held.roots[row]);
+        ArrayPush(reach.root_paths, held.root_paths[row]);
+        ArrayPush(reach.paths, held.paths[row]);
+        ArrayPush(reach.taken, -1);
+        ArrayPush(reach.taken_types, "");
+        row = row + 1;
+    }
+    let function_key: String = ToString(function_id);
+    if !MapHas(holdings.last_rows, function_key) { return reach; }
+    var next: Int = 0;
+    while next < ArrayLength(reach.nodes) {
+        let root: Int = reach.roots[next];
+        let root_path: String = Concat("", reach.root_paths[next]);
+        let path: String = Concat("", reach.paths[next]);
+        let from: Int = next;
+        next = next + 1;
+        var part: Int = MapGet(holdings.last_rows, function_key);
+        while part >= 0 {
+            let this_part: Int = part;
+            part = holdings.previous[part];
+            if holdings.holders[this_part] != root || holdings.syntax_ids[this_part] == syntax_id ||
+                SemanticAstCollectionExclusiveHeldDiffer(holdings.paths[this_part], root_path) ||
+                !SemanticAstCollectionExclusiveHeldBefore(artifact, holdings, this_part, syntax_id) { continue; }
+            var source_path: String = Concat("", holdings.root_paths[this_part]);
+            var value_path: String = Concat("", path);
+            if SemanticAstCollectionExclusiveHeldCovers(holdings.paths[this_part], root_path) {
+                source_path = SemanticAstCollectionExclusiveHeldMoved(
+                    field_rows, root_path, holdings.paths[this_part], holdings.root_paths[this_part]);
+            } else {
+                value_path = SemanticAstCollectionExclusiveHeldMoved(
+                    field_rows, holdings.paths[this_part], root_path, path);
+            }
+            var known: Int = 0;
+            while known < ArrayLength(reach.nodes) && (reach.roots[known] != holdings.roots[this_part] ||
+                    !SemanticAstCollectionExclusiveHeldCovers(reach.root_paths[known], source_path) ||
+                    !SemanticAstCollectionExclusiveHeldCovers(reach.paths[known], value_path)) { known = known + 1; }
+            if known < ArrayLength(reach.nodes) { continue; }
+            var taken: Int = reach.taken[from];
+            var taken_type: String = Concat("", reach.taken_types[from]);
+            if taken < 0 {
+                taken = holdings.nodes[this_part];
+                taken_type = Concat("", holdings.types[this_part]);
+            }
+            let named: Int = reach.nodes[from];
+            let named_type: String = Concat("", reach.types[from]);
+            ArrayPush(reach.nodes, named);
+            ArrayPush(reach.types, named_type);
+            ArrayPush(reach.roots, holdings.roots[this_part]);
+            ArrayPush(reach.root_paths, source_path);
+            ArrayPush(reach.paths, value_path);
+            ArrayPush(reach.taken, taken);
+            ArrayPush(reach.taken_types, taken_type);
+        }
+    }
+    return reach;
+}
+
+// Selects the Clones and lands them for the next analysis. Returns the
+// statement whose arguments share storage that no Clone can part, or 0.
+func SemanticAstCollectionExclusiveSelectSharedArgumentCopies(
+    ref artifact: AstTreeArtifact, ref signatures: SemanticAstFunctionSignatureFacts,
+    ref constructors: SemanticAstNominalConstructorFacts, ref locals: SemanticAstLocalBindingFacts,
+    ref inferred_types: Array<String>, ref surfaces: SemanticAstExpressionSurfaceFacts,
+    ref mutating: HashMap<String, Int>, ref values: SemanticAstCollectionExclusiveValueFacts,
+    ref holdings: SemanticAstCollectionExclusiveHoldings, inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Int {
+    let field_rows: Array<Int> = SemanticAstCollectionExclusiveHeldFieldRows(constructors);
+    var held: SemanticAstCollectionExclusiveHoldings = SemanticAstCollectionExclusiveNoHoldings();
+    var slot: Int = 0;
+    while slot < ArrayLength(surfaces.expression_graph.roots) {
+        let at: Int = slot;
+        slot = slot + 1;
+        if !surfaces.expression_graph.has_roots[at] { continue; }
+        let function_id: Int = surfaces.function_node_ids[at / 3];
+        let syntax_id: Int = surfaces.node_ids[at / 3];
+        let arguments: SemanticAstCollectionExclusiveArguments = SemanticAstCollectionExclusiveArgumentsUnder(
+            signatures, constructors, surfaces, surfaces.expression_graph.roots[at]);
+        var change: Int = 0;
+        while change < ArrayLength(arguments.nodes) {
+            let changed: Int = change;
+            change = change + 1;
+            let formal_key: String = ToString(arguments.formals[changed]);
+            if arguments.formals[changed] <= 0 || (!MapHas(mutating, formal_key) &&
+                    !MapHas(mutating, Concat("w:", formal_key))) { continue; }
+            let given: SemanticAstCollectionExclusiveArgumentReach = SemanticAstCollectionExclusiveArgumentReachFrom(
+                artifact, signatures, constructors, locals, inferred_types, surfaces, values, holdings, field_rows,
+                function_id, syntax_id, arguments.nodes[changed], held);
+            if ArrayLength(given.nodes) == 0 { continue; }
+            var other: Int = 0;
+            while other < ArrayLength(arguments.nodes) {
+                let read: Int = other;
+                other = other + 1;
+                if read == changed || arguments.calls[read] != arguments.calls[changed] { continue; }
+                let beside: SemanticAstCollectionExclusiveArgumentReach = SemanticAstCollectionExclusiveArgumentReachFrom(
+                    artifact, signatures, constructors, locals, inferred_types, surfaces, values, holdings, field_rows,
+                    function_id, syntax_id, arguments.nodes[read], held);
+                if ArrayLength(beside.nodes) > 0 && !SemanticAstCollectionExclusivePartedArguments(signatures,
+                        constructors, surfaces, mutating, values, field_rows, arguments, changed, read, given, beside,
+                        clone_nodes, landed) { return syntax_id; }
+            }
+        }
+    }
+    return 0;
+}
+
+// Whether the formal `formal_id` reads storage at `path` of what it is given.
+func SemanticAstCollectionExclusiveGivenPartReads(
+    ref constructors: SemanticAstNominalConstructorFacts, ref values: SemanticAstCollectionExclusiveValueFacts,
+    formal_id: Int, path: String
+) -> Bool {
+    if path == "" || formal_id <= 0 || MapHas(values.field_reads, Concat(ToString(formal_id), ":*")) { return true; }
+    var names: String = "";
+    var start: Int = 0;
+    var at: Int = 0;
+    while at < StringLength(path) {
+        if Substring(path, at, 1) == "/" {
+            let name: String = Concat("", constructors.field_names[ToInt(Substring(path, start, at - start))]);
+            if names == "" { names = name; } else { names = Concat(names, Concat(".", name)); }
+            start = at + 1;
+        }
+        at = at + 1;
+    }
+    return SemanticAstCollectionExclusivePathRead(values.field_reads, formal_id, names);
+}
+
+// Whether the argument `changed` shares no storage that the callee changes
+// with the argument `read`, or a Clone selected here parts them.
+func SemanticAstCollectionExclusivePartedArguments(
+    ref signatures: SemanticAstFunctionSignatureFacts, ref constructors: SemanticAstNominalConstructorFacts,
+    ref surfaces: SemanticAstExpressionSurfaceFacts, ref mutating: HashMap<String, Int>,
+    ref values: SemanticAstCollectionExclusiveValueFacts, ref field_rows: Array<Int>,
+    ref arguments: SemanticAstCollectionExclusiveArguments, changed: Int, read: Int,
+    ref given: SemanticAstCollectionExclusiveArgumentReach, ref beside: SemanticAstCollectionExclusiveArgumentReach,
+    inout clone_nodes: Array<Int>, inout landed: Array<Int>
+) -> Bool {
+    let formal: SemanticAstCollectionArgumentFormalTarget = SemanticAstCollectionArgumentFormalTargetForArgument(
+        signatures, surfaces.expression_graph, arguments.calls[changed], arguments.ordinals[changed]);
+    if !formal.ok { return true; }
+    let formal_type: String = signatures.param_types[signatures.param_starts[formal.signature_row] + formal.ordinal];
+    var left: Int = 0;
+    while left < ArrayLength(given.nodes) {
+        let from: Int = left;
+        left = left + 1;
+        if SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, given.nodes[from]) ||
+            (given.taken[from] >= 0 && SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                clone_nodes, given.taken[from])) { continue; }
+        var right: Int = 0;
+        while right < ArrayLength(beside.nodes) {
+            let to: Int = right;
+            right = right + 1;
+            if given.roots[from] != beside.roots[to] ||
+                SemanticAstCollectionExclusiveHeldDiffer(given.root_paths[from], beside.root_paths[to]) ||
+                SemanticAstCollectionExclusiveCompilerCloneNodeSelected(clone_nodes, beside.nodes[to]) ||
+                (beside.taken[to] >= 0 && SemanticAstCollectionExclusiveCompilerCloneNodeSelected(
+                    clone_nodes, beside.taken[to])) { continue; }
+            var reached: String = Concat("", given.paths[from]);
+            if SemanticAstCollectionExclusiveHeldCovers(given.root_paths[from], beside.root_paths[to]) {
+                reached = SemanticAstCollectionExclusiveHeldMoved(
+                    field_rows, beside.root_paths[to], given.root_paths[from], given.paths[from]);
+            }
+            if !SemanticAstCollectionExclusiveGivenPartChanges(constructors, mutating, formal.syntax_id, formal_type,
+                    "", reached) { continue; }
+            var seen: String = Concat("", beside.paths[to]);
+            if SemanticAstCollectionExclusiveHeldCovers(beside.root_paths[to], given.root_paths[from]) {
+                seen = SemanticAstCollectionExclusiveHeldMoved(
+                    field_rows, given.root_paths[from], beside.root_paths[to], beside.paths[to]);
+            }
+            if !SemanticAstCollectionExclusiveGivenPartReads(constructors, values, arguments.formals[read], seen) { continue; }
+            var node: Int = -1;
+            if (arguments.modes[changed] == 0 || arguments.modes[changed] == 2) &&
+                SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, given.types[from], 0) &&
+                !SemanticAstCollectionExclusiveOwnSequenceArgument(signatures, surfaces, given.nodes[from]) {
+                node = given.nodes[from];
+            } else if given.taken[from] >= 0 &&
+                SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, given.taken_types[from], 0) {
+                node = given.taken[from];
+            } else if arguments.modes[read] == 0 &&
+                SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, beside.types[to], 0) {
+                node = beside.nodes[to];
+            } else if beside.taken[to] >= 0 &&
+                SemanticAstCollectionExclusiveCloneCopiesWhole(constructors, beside.taken_types[to], 0) {
+                node = beside.taken[to];
+            }
+            if node < 0 { return false; }
+            SemanticAstCollectionExclusiveSelectCompilerCloneNode(clone_nodes, node);
+            if !SemanticAstCollectionExclusiveCompilerCloneNodeSelected(landed, node) {
+                SemanticAstCollectionExclusiveSelectCompilerCloneNode(landed, node);
+            }
+            if node == given.nodes[from] || node == given.taken[from] { break; }
+        }
+    }
+    return true;
+}

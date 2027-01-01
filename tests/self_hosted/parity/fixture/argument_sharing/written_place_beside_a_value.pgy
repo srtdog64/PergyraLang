@@ -1,0 +1,27 @@
+// prints 1 7|1 7|1 7|1 4
+// The callee changes the caller's own place, so the value beside it is the
+// one that takes a copy, where it is made or where a local got it.
+struct Box { items: Array<Int>; n: Int; }
+class Bag {
+    var items: Array<Int>;
+    func Mix(inout self, other: Box) -> Int { self.items[0] = 7; return other.items[0]; }
+}
+func Value(a: Box, inout b: Array<Int>) -> Int { b[0] = 7; return a.items[0]; }
+func Peek(ref a: Box, inout b: Array<Int>) -> Int { b[0] = 7; return a.items[0]; }
+func Grow(ref a: Box, inout b: Array<Int>) -> Int {
+    ArrayPush(b, 8);
+    ArrayPush(b, 9);
+    return a.items[0];
+}
+func Main() -> Void {
+    var xs: Array<Int> = [1, 2];
+    Log("${Value(Box(xs, 0), xs)} ${xs[0]}");
+    var ys: Array<Int> = [1, 2];
+    let box: Box = Box(ys, 0);
+    Log("${Peek(box, ys)} ${ys[0]}");
+    var bag: Bag = Bag([1, 2]);
+    Log("${bag.Mix(Box(bag.items, 0))} ${bag.items[0]}");
+    var zs: Array<Int> = [1, 2];
+    let held: Box = Box(zs, 0);
+    Log("${Grow(held, zs)} ${ArrayLength(zs)}");
+}

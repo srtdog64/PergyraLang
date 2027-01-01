@@ -129,8 +129,7 @@ func SelfMirCurrentProjectionSourceTwoMemberPath(ref graph: SemanticExpressionGr
     let s: Int=SelfMirCurrentProjectionSourceFieldRow(rows,z,slot);let f: Int=SelfMirCurrentProjectionSourceFieldRow(rows,d,field);
     if s<0||f<0||rows.param_type_names[s]!=rows.names[d]||rows.param_type_names[f]!="Int"{return false;}
     let path: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(graph,root);
-    if !path.ok{return false;}
-    let held: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(graph,path.receiver_node);
+    if !path.ok{return false;} let held: SemanticMemberAccessView=SemanticMemberAccessViewFromGraph(graph,path.receiver_node);
     if !held.ok{return false;}
     let sk: Option<Int> = SemanticExpressionGraphNodeKind(graph,held.receiver_node);
     let receiver: Option<String> = SemanticExpressionGraphNodeText(graph,held.receiver_node);

@@ -6,6 +6,7 @@ import "../ast_expression/ast_expression_graph_collection_call_protocol_owner.pg
 import "ast_collection_exclusive_value_dead_definition_owner.pgy";
 import "../ast_expression/ast_expression_graph_call_view_owner.pgy";
 import "../ast_expression/ast_expression_graph_array_literal_owner.pgy";
+import "../ast_expression/ast_expression_graph_set_literal_owner.pgy";
 import "../ast_nominal_constructor_lookup_owner.pgy";
 import "ast_collection_ownership_state_owner.pgy";
 import "../ast_type_name_canonical_owner.pgy";
@@ -16,7 +17,8 @@ import "ast_collection_exclusive_part_storage_origin_owner.pgy";
 
 // The classification of the value at `node` in statement `syntax_id`. With
 // `consume`, a binding or member path must also be the last use of its place.
-// `holder` is the binding the definition writes, or 0. `made_at` is the node a
+// `holder` is the binding the definition writes, 0 for none, or -1 for the
+// caller that takes a returned value. `made_at` is the node a
 // copy landing of this value clones: `node` itself, or the call whose result
 // shares the place's storage.
 func SemanticAstCollectionExclusiveClassify(
@@ -43,6 +45,13 @@ func SemanticAstCollectionExclusiveClassify(
                 literal.element_nodes) { return SemanticAstCollectionExclusiveFresh(); }
         return SemanticAstCollectionExclusiveShared();
     }
+    let set_literal: SemanticSetLiteralView = SemanticSetLiteralViewFromGraph(surfaces.expression_graph, node);
+    if set_literal.ok {
+        if SemanticAstCollectionExclusiveLiteralPartsDistinct(artifact, signatures, constructors, locals,
+                inferred_types, surfaces, surface_starts, surface_ends, copied, function_id, syntax_id,
+                set_literal.element_nodes) { return SemanticAstCollectionExclusiveFresh(); }
+        return SemanticAstCollectionExclusiveShared();
+    }
     let call: SemanticCallSpineView = SemanticCallSpineViewFromGraph(surfaces.expression_graph, node);
     // ArraySort and ArrayReverse rewrite their receiver in place and return
     // its storage (decision 2026-10-21_array_sort_permutes_in_place): the
@@ -63,7 +72,7 @@ func SemanticAstCollectionExclusiveClassify(
         if IsSome(operation) {
             let protocol: SemanticExpressionGraphCollectionCallProtocolFact =
                 SemanticExpressionGraphCollectionCallProtocolFromName(UnwrapOption(operation));
-            if protocol.applies && protocol.family == "HashMap" && protocol.return_kind == "constructor" &&
+            if protocol.applies && protocol.return_kind == "constructor" &&
                 protocol.expected_arity == 0 && ArrayLength(call.argument_nodes) == 0 &&
                 SemanticAstCollectionOwnershipBuiltinCall(surfaces.expression_graph, call.call_node, protocol.operation) {
                 return SemanticAstCollectionExclusiveFresh();
@@ -206,10 +215,12 @@ func SemanticAstCollectionExclusiveClassify(
         SemanticAstCollectionExclusiveHolderFollowed(artifact, signatures, locals, inferred_types, surfaces,
             surface_starts, surface_ends, copied, function_id, holder);
     var copy_shared: Array<String> = [];
-    // A value a return builds ends the routine: no later statement of it
-    // reads the place beside that copy, even inside a loop.
+    // A value a return builds ends the routine. Its caller takes the value, and
+    // a callee of the same expression that changes the place meets its own
+    // argument check; any other use in a return must be the place's last one in
+    // that expression, even inside a loop.
     let returned: Bool = TypedAstArenaNodeKindIs(artifact.arena, syntax_id, TypedAstKindValueReturnStmtTag());
-    let moved: Bool = !consume || returned || SemanticAstCollectionExclusiveConsumedAt(artifact, signatures,
+    let moved: Bool = !consume || holder < 0 || SemanticAstCollectionExclusiveConsumedAt(artifact, signatures,
         constructors, locals, inferred_types, surfaces, assignments, surface_starts, surface_ends, field_reads,
         copied, consumed, function_id, syntax_id, node);
     // A holder of storage another binding names is marked, and a move of one

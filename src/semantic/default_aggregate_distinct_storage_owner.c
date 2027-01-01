@@ -9,7 +9,6 @@
  * changes its storage is copied too. */
 
 #include "default_aggregate_move_owner_shared.h"
-#include "../common/numeric_parse.h"
 #include "function_param_flow/function_param_publication_internal.h"
 
 static ASTNode *value_part(ASTNode *value, size_t i)
@@ -49,25 +48,61 @@ static bool part_by_value(MoveWalk *walk, ASTNode *value, size_t index)
         ast_func_param(callee, formal)->mode == PARAM_MODE_DEFAULT;
 }
 
-/* A built-in or constructed value holds its arguments, and so may what a
- * routine that keeps, changes or returns them makes. */
-static bool part_held(MoveWalk *walk, ASTNode *value, size_t index)
+/* What a call or literal does with one of its parts that share storage. A
+ * built-in or constructed value holds its arguments, and so may what a
+ * routine that keeps, changes or returns them makes. Two arguments it
+ * returns may both lie in the one result. A `ref`, `own` or `inout` argument keeps its
+ * place, so no Clone stands there
+ * (2026-10-22_loan_copy_never_stands_at_own_or_ref_argument). */
+typedef enum { PART_READ = 1, PART_HELD = 2, PART_PLACE_READ = 4, PART_PLACE_CHANGED = 8, PART_RETURNED = 16 } PartUse;
+#define PART_BY_VALUE (PART_READ | PART_HELD | PART_RETURNED)
+#define PART_CHANGED (PART_HELD | PART_PLACE_CHANGED)
+
+static bool part_tracked(MoveWalk *walk, ASTNode *value, size_t index)
+{
+    SemanticPublishedValue part = semantic_param_publication_value(walk->ctx, value_part(value, index));
+    return part.ok && semantic_default_aggregate_value(walk->ctx, part.type);
+}
+
+static unsigned part_use(MoveWalk *walk, ASTNode *value, size_t index)
 {
     size_t formal = 0;
-    bool settled = false;
-    uint32_t named = 0;
-    char path[512];
-    ASTNode *argument = value_part(value, index);
     ASTNode *callee = value->type == AST_CALL ? semantic_param_publication_callee(walk->ctx, value, index) : NULL;
-    SemanticPublishedValue part = semantic_param_publication_value(walk->ctx, argument);
-    if (!part.ok || !semantic_default_aggregate_value(walk->ctx, part.type) || !part_by_value(walk, value, index))
-        return false;
-    if (callee == NULL) return true;
-    if (!semantic_param_publication_formal_for_actual(walk->ctx, value, index, &formal)) return false;
-    /* Only the class of a named argument may be demanded here. */
-    return move_walk_access_path(argument, &named, path, sizeof(path))
-        ? semantic_default_aggregate_formal_moves(walk->ctx, callee, formal)
-        : semantic_default_aggregate_formal_moves_settled(walk->ctx, callee, formal, &settled);
+    if (!part_tracked(walk, value, index)) return 0;
+    if (callee == NULL) return part_by_value(walk, value, index) ? PART_HELD : 0;
+    if (!semantic_param_publication_formal_for_actual(walk->ctx, value, index, &formal) ||
+        ast_func_param(callee, formal) == NULL) return 0;
+    switch (ast_func_param(callee, formal)->mode) {
+    case PARAM_MODE_OWN: return PART_PLACE_CHANGED;
+    case PARAM_MODE_MUT_REF:
+        return function_param_flow_array_preservation_failures(walk->ctx, callee, formal) != 0
+            ? PART_PLACE_CHANGED : PART_PLACE_READ;
+    case PARAM_MODE_DEFAULT: break;
+    default: return PART_PLACE_READ;
+    }
+    unsigned use = semantic_default_aggregate_formal_moves(walk->ctx, callee, formal) ? PART_HELD : PART_READ;
+    return use | (semantic_default_aggregate_formal_returns(walk->ctx, callee, formal) ? PART_RETURNED : 0);
+}
+
+/* The part a row under MOVE_NEW_VALUE_HOLDER records: ".2" or ".2.items". */
+static size_t part_of_row(const MovedPath *held)
+{
+    size_t index = 0;
+    for (const char *digit = held->carrier_fields + 1; *digit >= '0' && *digit <= '9'; digit++)
+        index = index * 10 + (size_t)(*digit - '0');
+    return index;
+}
+
+/* The path below the formal at which its callee finds what lies at or below
+ * the place `fields` of the binding `held` was read from. */
+static const char *part_path(const ASTNode *call, const MovedPath *held, const char *fields)
+{
+    size_t digits = strcspn(held->carrier_fields + 1, ".") + 1;
+    const ASTNode *named = value_part((ASTNode *)call, part_of_row(held));
+    while (named != NULL && named->type == AST_MEMBER_ACCESS) named = ast_member_object(named);
+    bool below = named != NULL && named->type == AST_IDENTIFIER && held->carrier_fields[digits] == '\0' &&
+        move_walk_path_contains(held->fields, fields);
+    return below ? fields + strlen(held->fields) : held->carrier_fields + digits;
 }
 
 /* Whether the callee of `call` reads the part of `held`'s value that lies at
@@ -75,28 +110,39 @@ static bool part_held(MoveWalk *walk, ASTNode *value, size_t index)
  * or constructor holds all of it, and so may an argument that is no name. */
 static bool part_place_read(MoveWalk *walk, ASTNode *call, const MovedPath *held, const char *fields)
 {
-    size_t digits = strcspn(held->carrier_fields + 1, ".") + 1;
-    size_t index;
-    char position[24];
-    if (digits > sizeof(position)) return true;
-    memcpy(position, held->carrier_fields + 1, digits - 1);
-    position[digits - 1] = '\0';
-    if (!pgy_parse_size_strict_allow_zero(position, &index)) return true;
+    size_t index = part_of_row(held);
     if (call->type != AST_CALL || semantic_param_publication_callee(walk->ctx, call, index) == NULL) return true;
-    const ASTNode *named = value_part(call, index);
-    while (named != NULL && named->type == AST_MEMBER_ACCESS) named = ast_member_object(named);
-    bool below = named != NULL && named->type == AST_IDENTIFIER && held->carrier_fields[digits] == '\0' &&
-        move_walk_path_contains(held->fields, fields);
-    return !function_param_read_paths_miss(walk->ctx, call, index,
-        below ? fields + strlen(held->fields) : held->carrier_fields + digits);
+    return !function_param_read_paths_miss(walk->ctx, call, index, part_path(call, held, fields));
 }
 
-/* The part of `value` other than `taken` that shares storage with the place
- * `fields` of `taken`'s binding: the node that made it, or NULL. */
-static ASTNode *part_sharing(MoveWalk *walk, MoveState *state, ASTNode *value, const MovedPath *taken,
+/* Whether the callee changes or keeps it, told apart by the first field. */
+static bool part_place_changed(MoveWalk *walk, ASTNode *call, const unsigned *uses, const MovedPath *held,
     const char *fields)
 {
-    size_t part = strcspn(taken->carrier_fields + 1, ".") + 1;
+    char field[256];
+    size_t formal = 0, index = part_of_row(held);
+    if ((uses[index] & PART_CHANGED) == 0) return false;
+    ASTNode *callee = call->type == AST_CALL ? semantic_param_publication_callee(walk->ctx, call, index) : NULL;
+    if (callee == NULL) return true;
+    const char *path = part_path(call, held, fields);
+    size_t length = path[0] == '.' ? strcspn(path + 1, ".") : 0;
+    SemanticPublishedValue part = semantic_param_publication_value(walk->ctx, value_part(call, index));
+    if (length == 0 || length >= sizeof(field) || !part.ok || part.type->kind != TYPE_KIND_CLASS ||
+        !semantic_param_publication_formal_for_actual(walk->ctx, call, index, &formal)) return true;
+    memcpy(field, path + 1, length);
+    field[length] = '\0';
+    return function_param_flow_field_preservation_failures(walk->ctx, callee, formal, field) != 0;
+}
+
+/* The part of `value` other than `taken`, of a use in `partners`, that shares
+ * storage with the place `fields` of `taken`'s binding, where one of the two
+ * changes it or both are returned: the node that made it, or NULL. `joined` is
+ * then the copy row that gave it the storage, or SIZE_MAX. */
+static ASTNode *part_sharing(MoveWalk *walk, MoveState *state, ASTNode *value, const unsigned *uses,
+    unsigned partners, const MovedPath *taken, const char *fields, size_t *joined)
+{
+    size_t part = part_of_row(taken);
+    bool changed = part_place_changed(walk, value, uses, taken, fields);
     MoveCopyTraversal traversal;
     MoveCopyReach reach;
     ASTNode *other = NULL;
@@ -105,12 +151,15 @@ static ASTNode *part_sharing(MoveWalk *walk, MoveState *state, ASTNode *value, c
         for (size_t i = 0; other == NULL && i < state->count; i++) {
             const MovedPath *held = &state->rows[i];
             if (held->carrier == MOVE_NEW_VALUE_HOLDER && held->binding == reach.binding &&
-                (strncmp(held->carrier_fields, taken->carrier_fields, part) != 0 ||
-                    (held->carrier_fields[part] != '\0' && held->carrier_fields[part] != '.')) &&
+                part_of_row(held) != part && (uses[part_of_row(held)] & partners) != 0 &&
                 (move_walk_path_contains(held->fields, reach.fields) ||
                     move_walk_path_contains(reach.fields, held->fields)) &&
-                part_place_read(walk, value, held, reach.fields))
+                (changed || (uses[part] & uses[part_of_row(held)] & PART_RETURNED) != 0 ||
+                    part_place_changed(walk, value, uses, held, reach.fields)) &&
+                part_place_read(walk, value, held, reach.fields)) {
                 other = held->lending_call;
+                *joined = reach.copy_row;
+            }
         }
     move_walk_copy_end(&traversal);
     return other;
@@ -118,9 +167,10 @@ static ASTNode *part_sharing(MoveWalk *walk, MoveState *state, ASTNode *value, c
 
 /* A callee tells two arguments apart only by storage it reads through both:
  * a field it never reads may share what another argument holds. */
-static ASTNode *part_conflict(MoveWalk *walk, MoveState *state, ASTNode *value, const MovedPath *taken)
+static ASTNode *part_conflict(MoveWalk *walk, MoveState *state, ASTNode *value, const unsigned *uses,
+    unsigned partners, const MovedPath *taken, size_t *joined)
 {
-    ASTNode *other = part_sharing(walk, state, value, taken, taken->fields);
+    ASTNode *other = part_sharing(walk, state, value, uses, partners, taken, taken->fields, joined);
     if (other == NULL || value->type != AST_CALL || semantic_param_publication_callee(walk->ctx, value, 0) == NULL)
         return other;
     for (size_t i = 0; i < state->count && !walk->failed; i++)
@@ -130,41 +180,38 @@ static ASTNode *part_conflict(MoveWalk *walk, MoveState *state, ASTNode *value, 
             if (binding != taken->binding || (!move_walk_path_contains(taken->fields, fields) &&
                     !move_walk_path_contains(fields, taken->fields)) ||
                 !part_place_read(walk, value, taken, fields)) continue;
-            other = part_sharing(walk, state, value, taken,
-                move_walk_path_contains(taken->fields, fields) ? fields : taken->fields);
+            other = part_sharing(walk, state, value, uses, partners, taken,
+                move_walk_path_contains(taken->fields, fields) ? fields : taken->fields, joined);
             if (other != NULL) return other;
         }
     return NULL;
 }
 
-/* Two parts of one value, a constructor's or an Array or tuple literal's,
- * that hold the same storage, directly, through a copy or inside a value of
- * their own, would leave the value's parts sharing storage that no holder of
- * the value sees. Each part that shares storage with a later one is refused,
- * and copied where the value takes it when Clone copies it whole
- * (2026-10-23_one_storage_in_two_parts_of_a_value_is_copied). */
-void move_walk_copy_parts_distinct(MoveWalk *walk, MoveState *state, ASTNode *value)
+/* Refuses each part of a use in `taken_uses` that shares storage with one of
+ * a use in `partners`, and copies it in the next analysis: where the value
+ * takes it, or for a place where a local got the storage. */
+static void parts_distinct_from(MoveWalk *walk, MoveState *state, ASTNode *value, const unsigned *uses,
+    unsigned taken_uses, unsigned partners)
 {
-    char fields[32];
-    if (part_count(value) < 2 || walk->failed) return;
-    for (size_t p = 0; p < part_count(value) && !walk->failed; p++) {
-        if (!part_held(walk, value, p)) continue;
-        snprintf(fields, sizeof(fields), ".%zu", p);
-        move_walk_copy_record(walk, state, value_part(value, p), MOVE_NEW_VALUE_HOLDER, fields);
-    }
     for (size_t i = 0; i < state->count && !walk->failed;) {
         MovedPath row = state->rows[i];
-        if (row.carrier != MOVE_NEW_VALUE_HOLDER) { i++; continue; }
+        size_t joined = SIZE_MAX;
+        if (row.carrier != MOVE_NEW_VALUE_HOLDER || (uses[part_of_row(&row)] & taken_uses) == 0) { i++; continue; }
         /* This analysis is already unusable when a landing is selected. For
          * the next landed analysis, that exact part is an independent Clone
          * and owns no storage in common with another part. */
         if (semantic_loan_copy_landing_selected(walk->ctx, row.lending_call)) { state_remove_at(state, i); continue; }
         state->rows[i].carrier = 0;
-        ASTNode *other = part_conflict(walk, state, value, &row);
+        ASTNode *other = part_conflict(walk, state, value, uses, partners, &row, &joined);
         if (walk->failed) return;
         state->rows[i].carrier = row.carrier;
-        if (other == NULL) { i++; continue; }
-        if (!semantic_loan_copy_landing_select_carrier(walk->ctx, row.lending_call)) walk->failed = true;
+        ASTNode *copied = (taken_uses & PART_BY_VALUE) != 0 ? row.lending_call
+            : joined != SIZE_MAX ? state->rows[joined].lending_call : NULL;
+        /* Two places of one variable belong to the checks of the call's
+         * modes, and a part only read may still take the copy. */
+        if (other == NULL || copied == NULL || (partners == PART_READ &&
+                !semantic_loan_copy_landing_carrier_copies(walk->ctx, copied))) { i++; continue; }
+        if (!semantic_loan_copy_landing_select_carrier(walk->ctx, copied)) walk->failed = true;
         if (move_walk_reported_once(walk, other))
             semantic_error_with_hints(walk->ctx, PGY_CODE_SEM_MOVE_FROM_RELEASED, PGY_CAUSE_MOVE_FROM_RELEASED,
                 PGY_FIX_RECLAIM_OR_TRACE_EARLIER_MOVE, other,
@@ -179,7 +226,52 @@ void move_walk_copy_parts_distinct(MoveWalk *walk, MoveState *state, ASTNode *va
                     ? "arguments of the call" : "parts of the value made", value->line);
         state_remove_at(state, i);
     }
-    move_walk_copy_forget(state, MOVE_NEW_VALUE_HOLDER);
+}
+
+/* Two parts of one value, a constructor's or an Array or tuple literal's,
+ * that hold the same storage, directly, through a copy or inside a value of
+ * their own, would leave the value's parts sharing storage that no holder of
+ * the value sees
+ * (2026-10-23_one_storage_in_two_parts_of_a_value_is_copied). Two arguments
+ * of one call are values of their own too: what the callee changes through
+ * one may not show through the other
+ * (2027-01-01_storage_a_call_changes_beside_another_argument_is_copied). The
+ * held one takes the copy first, then one only read, then a local's. */
+void move_walk_copy_parts_distinct(MoveWalk *walk, MoveState *state, ASTNode *value)
+{
+    char fields[32];
+    unsigned seen = 0;
+    size_t tracked = 0, returned = 0;
+    if (part_count(value) < 2 || walk->failed) return;
+    for (size_t p = 0; p < part_count(value); p++) tracked += part_tracked(walk, value, p);
+    if (tracked < 2) return;
+    tracked = 0;
+    unsigned *uses = calloc(part_count(value), sizeof(*uses));
+    if (uses == NULL) { walk->failed = true; return; }
+    for (size_t p = 0; p < part_count(value); p++) {
+        uses[p] = part_use(walk, value, p);
+        seen |= uses[p];
+        tracked += uses[p] != 0;
+        returned += (uses[p] & PART_RETURNED) != 0;
+    }
+    if (tracked > 1 && ((seen & PART_CHANGED) != 0 || returned > 1)) {
+        walk->recording_parts = true;
+        for (size_t p = 0; p < part_count(value) && !walk->failed; p++) {
+            if (uses[p] == 0) continue;
+            snprintf(fields, sizeof(fields), ".%zu", p);
+            move_walk_copy_record(walk, state, value_part(value, p), MOVE_NEW_VALUE_HOLDER, fields);
+        }
+        walk->recording_parts = false;
+        parts_distinct_from(walk, state, value, uses, PART_HELD, PART_HELD | PART_PLACE_READ | PART_PLACE_CHANGED);
+        if ((seen & ~(unsigned)PART_HELD) != 0) {
+            parts_distinct_from(walk, state, value, uses, PART_HELD, PART_READ);
+            parts_distinct_from(walk, state, value, uses, PART_READ, PART_CHANGED);
+            parts_distinct_from(walk, state, value, uses, PART_PLACE_READ | PART_PLACE_CHANGED, PART_PLACE_CHANGED);
+            parts_distinct_from(walk, state, value, uses, PART_RETURNED, PART_RETURNED);
+        }
+        move_walk_copy_forget(state, MOVE_NEW_VALUE_HOLDER);
+    }
+    free(uses);
 }
 
 void move_walk_copy_inside_distinct(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,

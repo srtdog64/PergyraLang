@@ -1,5 +1,5 @@
-// A world-method body edge maps actuals to exact formals; it must not permit
-// the same aggregate storage as both a moving and an observed argument.
+// A world-method body edge maps actuals to exact formals. The moving argument
+// takes the Clone when the same storage is also an observed argument.
 struct WorldRequest {
     names: Array<String>;
 }
@@ -23,7 +23,7 @@ func SelectThroughWorld(
 
 func Main() -> Int {
     var world: MoveWorld = MoveWorld();
-    let request: WorldRequest = WorldRequest(["unsafe"]);
+    let request: WorldRequest = WorldRequest(["copied"]);
     let result: WorldRequest = SelectThroughWorld(world, request);
     Print(result.names[0]);
     return 0;

@@ -262,6 +262,7 @@ if [[ "$PGY_CI_PUSH_LINUX_RUN_SELF_HOST_GATES" == "1" ]]; then
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_receiver_record_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_written_receiver_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_nested_place_owner.sh'
+    run 'bash tests/self_hosted/parity/direct_mir/direct_mir_argument_sharing_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_record_clone_source_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_option_record_owner.sh'
     run 'bash tests/self_hosted/parity/direct_mir/direct_mir_option_enum_owner.sh'

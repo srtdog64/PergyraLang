@@ -88,7 +88,7 @@ func SemanticAstCollectionMutatingFormals(
                                 }
                             }
                             if edge.ordinal == 0 &&
-                                SemanticAstCollectionStorageMutationKind(surfaces.expression_graph, edge.call_node) == 2 && root_id == 0 {
+                                SemanticAstCollectionStorageMutationKind(surfaces.expression_graph, edge.call_node) >= 2 && root_id == 0 {
                                 if !place.ok || place.temporary {
                                     MapSet(mutating, "unconverged", 1); return mutating;
                                 }
@@ -121,7 +121,8 @@ func SemanticAstCollectionMutatingFormals(
                                 place.ok && !place.temporary {
                                 var passed_root: Int = 0 - place.key;
                                 if place.key >= 0 { passed_root = locals.node_ids[place.key]; }
-                                SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, passed_root, syntax_id);
+                                SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, passed_root, syntax_id,
+                                    edge.argument_node);
                                 if SemanticAstCollectionExclusiveMarkPassedRoot(signatures, constructors, locals,
                                         surfaces, dep_locals, dep_formals, dep_paths, paths, function_id, passed_root, place, formal,
                                         mutating) {
@@ -140,7 +141,7 @@ func SemanticAstCollectionMutatingFormals(
                                 if MapHas(mutating, "unconverged") { return mutating; }
                             }
                         }
-                        if root_id > 0 { SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, root_id, syntax_id); }
+                        if root_id > 0 { SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, root_id, syntax_id, -1); }
                         if root_id > 0 && SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals,
                                 dep_formals, dep_paths, paths, function_id, root_id, field, mutating) {
                             changed = true;
@@ -169,7 +170,7 @@ func SemanticAstCollectionMutatingFormals(
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {
-                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, write.root, assigned_syntax);
+                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, write.root, assigned_syntax, -1);
                     if SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals, dep_formals,
                             dep_paths, paths, assigned_function, write.root, write.field, mutating) {
                         changed = true;
@@ -193,7 +194,7 @@ func SemanticAstCollectionMutatingFormals(
                 if !write.ok { MapSet(mutating, "unconverged", 1); return mutating; }
                 if write.written { changed = true; }
                 if write.root > 0 {
-                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, write.root, set_syntax);
+                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, write.root, set_syntax, -1);
                     if SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals, dep_formals,
                             dep_paths, paths, set_function, write.root, write.field, mutating) {
                         changed = true;
@@ -238,7 +239,8 @@ func SemanticAstCollectionMutatingFormals(
                     }
                 }
                 if mutation_root > 0 {
-                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, mutation_root, statements.node_ids[statement]);
+                    SemanticAstCollectionExclusiveRecordGrowthSite(growth_sites, mutation_root,
+                        statements.node_ids[statement], -1);
                 }
                 if mutation_root > 0 &&
                     SemanticAstCollectionExclusiveMarkRoot(signatures, locals, dep_locals, dep_formals,

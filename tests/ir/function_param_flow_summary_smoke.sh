@@ -782,8 +782,7 @@ release_lifetime_refusals = {
     "function_value_lambda_returns_argument_invalid": [(*borrow_refusal, 17, 34)],
     "function_value_lambda_returns_field_invalid": [(*borrow_refusal, 17, 33)],
     "function_value_block_lambda_keeps_argument_invalid": [(*borrow_refusal, 17, 13)],
-    "world_method_overlapping_moving_arguments_invalid": [
-        (*borrow_refusal, 21, 34)],
+    "arguments_sharing_record_array_invalid": [(*released_refusal, 18, 40)],
     # A generic formal returned in a fresh Array moves at every call
     # (2026-11-16 user decision); these instances stay refused.
     "array_result_generic_element_twice_invalid": [(*borrow_refusal, 3, 6)],
@@ -1297,6 +1296,7 @@ paired = (
     ("array_result_generic_element_shallow_reuse_invalid", False),
     ("array_result_generic_element_record_array_reuse_invalid", False),
     ("array_result_generic_element_move_then_use_invalid", False),
+    ("arguments_sharing_record_array_invalid", False),
     ("array_result_generic_element_channel_invalid", False),
     ("array_result_generic_element_future_invalid", False),
     ("array_result_default_formal_conditional_copy_valid", True),
@@ -3149,6 +3149,7 @@ for name, expected in (
     ("inout_string_chain_popped_by_recursive_parser_valid", "00000101101011110"),
     ("by_value_argument_beside_its_inout_landed_valid", "13"),
     ("by_value_argument_before_its_inout_landed_valid", "15"),
+    ("world_method_overlapping_moving_arguments_landed_valid", "copied"),
     ("scalar_and_string_beside_their_inout_valid", "54a!a"),
     ("by_value_array_to_two_reading_formals_valid", "32"),
     ("array_handed_to_two_keeping_formals_landed_valid", "1"),

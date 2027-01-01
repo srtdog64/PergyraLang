@@ -1,0 +1,58 @@
+// prints 2 1 9 3|2 1 9 3|2 1 9 3|2 1 9 3|2 1 9 3|1 9|1 1 7|1 2 7 8
+// leaves 172/19
+// Two arguments of one call may both lie in its result, kept there by a
+// constructor or returned as they are. They are two values, in a `return` as
+// in a `let`, so the caller may grow one part of the result alone.
+struct Box { m: Array<Int>; n: Int; }
+struct Two { a: Box; b: Box; }
+struct Cut { x: Array<Int>; y: Array<Int>; }
+
+func Mk(a: Box, b: Box) -> Two { return Two(a, b); }
+func Same(a: Box) -> Box { return a; }
+func Pick(a: Box, b: Box, first: Bool) -> Box { if first { return a; } return b; }
+func Mix(a: Cut, b: Cut) -> Cut { return Cut(a.x, b.y); }
+
+func Twice(x: Box) -> Two { return Mk(x, x); }
+func Through(x: Box) -> Two { return Mk(x, Same(x)); }
+func Part(x: Box) -> Two { return Mk(x, Box(x.m, 1)); }
+func Bound(x: Box) -> Two { let y: Box = Box(x.m, 1); let r: Two = Mk(x, y); return r; }
+func Late(x: Box) -> Two {
+    var i: Int = 0;
+    while i < 3 {
+        if i == 2 { return Mk(x, Box(x.m, i)); }
+        i = i + 1;
+    }
+    return Two(Box([0], 0), Box([0], 0));
+}
+
+func Show(r: Two) -> Void {
+    var p: Two = r;
+    ArrayPush(p.a.m, 5);
+    p.a.m[0] = 9;
+    Log("${ArrayLength(p.b.m)} ${p.b.m[0]} ${p.a.m[0]} ${ArrayLength(p.a.m)}");
+}
+
+func Main() -> Void {
+    Show(Twice(Box([1, 2], 0)));
+    Show(Through(Box([1, 2], 0)));
+    Show(Part(Box([1, 2], 0)));
+    Show(Bound(Box([1, 2], 0)));
+    Show(Late(Box([1, 2], 0)));
+
+    let x: Box = Box([1, 2], 0);
+    var p: Box = Pick(x, Box(x.m, 1), true);
+    ArrayPush(p.m, 5);
+    p.m[0] = 9;
+    Log("${x.m[0]} ${p.m[0]}");
+
+    let s: Array<Int> = [1];
+    var r: Cut = Mix(Cut(s, [3]), Cut([4], s));
+    r.x[0] = 7;
+    Log("${r.y[0]} ${s[0]} ${r.x[0]}");
+
+    let q: Cut = Cut([1], [2]);
+    var w: Cut = Mix(q, q);
+    w.x[0] = 7;
+    w.y[0] = 8;
+    Log("${q.x[0]} ${q.y[0]} ${w.x[0]} ${w.y[0]}");
+}

@@ -316,7 +316,8 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
             continue;
         }
         /* A call that lends an argument no binding names returns the
-         * storage it reads; the move owner tracks a named one's loan. */
+         * storage it reads; the move owner tracks a named one's loan, which
+         * a part of a value being made shares as any other part does. */
         ASTNode *callee = semantic_param_publication_callee(walk->ctx, value, p);
         char path[512];
         uint32_t named = 0;
@@ -325,7 +326,7 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
         SemanticPublishedValue read = semantic_param_publication_value(walk->ctx, argument);
         if (callee != NULL && !walk->landing_only && read.ok &&
             semantic_default_aggregate_value(walk->ctx, read.type) &&
-            !move_walk_access_path(argument, &named, path, sizeof(path)) &&
+            (walk->recording_parts || !move_walk_access_path(argument, &named, path, sizeof(path))) &&
             semantic_param_publication_formal_for_actual(walk->ctx, value, p, &formal) &&
             semantic_default_aggregate_formal_moves_settled(walk->ctx, callee, formal, &settled) && settled &&
             semantic_default_aggregate_formal_lends(walk->ctx, callee, formal)) {

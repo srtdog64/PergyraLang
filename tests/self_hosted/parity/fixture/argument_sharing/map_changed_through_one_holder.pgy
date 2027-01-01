@@ -1,0 +1,82 @@
+// prints 1 7|1 7|1 9|2 1|41 1|1 2|1 5|0 1|1 2|3 5
+// leaves 890/12
+// A map is a value like an Array: a change through one holder does not show
+// through another, whichever of the two changes and wherever the map came
+// from. The holder that is read later takes the Clone.
+struct Bag { m: HashMap<String, Int>; n: Int; }
+struct Pair { a: HashMap<String, Int>; b: HashMap<String, Int>; }
+class Inventory {
+    var items: HashMap<String, Int>;
+    func Put(inout self, name: String, count: Int) -> Void { MapSet(self.items, name, count); }
+    func Of(self, name: String) -> Int { return MapGet(self.items, name); }
+}
+
+func One() -> HashMap<String, Int> {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "k", 1);
+    return m;
+}
+
+func Keep(b: Bag) -> Bag { return b; }
+
+func Add(inout b: Bag, name: String) -> Void { MapSet(b.m, name, 1); }
+
+func Main() -> Void {
+    let k: String = "k";
+    let gold: String = "gold";
+    var m1: HashMap<String, Int> = One();
+    MapSet(m1, "j", 1);
+    var p: Pair = Pair(m1, m1);
+    MapSet(p.a, "k", 7);
+    Log("${MapGet(p.b, k)} ${MapGet(p.a, k)}");
+
+    let b1: Bag = Bag(One(), 0);
+    var b2: Bag = b1;
+    MapSet(b2.m, "k", 7);
+    Log("${MapGet(b1.m, k)} ${MapGet(b2.m, k)}");
+
+    var m2: HashMap<String, Int> = One();
+    let b3: Bag = Bag(m2, 0);
+    MapSet(m2, "k", 9);
+    Log("${MapGet(b3.m, k)} ${MapGet(m2, k)}");
+
+    var m3: HashMap<String, Int> = One();
+    MapSet(m3, "j", 2);
+    var c3: HashMap<String, Int> = m3;
+    MapRemove(c3, "j");
+    Log("${MapSize(m3)} ${MapSize(c3)}");
+
+    let m4: HashMap<String, Int> = One();
+    var b4: Bag = Bag(m4, 0);
+    var i: Int = 0;
+    while i < 40 { MapSet(b4.m, ToString(i), i); i = i + 1; }
+    Log("${MapSize(b4.m)} ${MapSize(m4)}");
+
+    let b5: Bag = Bag(One(), 0);
+    var b6: Bag = Keep(b5);
+    MapSet(b6.m, "j", 2);
+    Log("${MapSize(b5.m)} ${MapSize(b6.m)}");
+
+    let m5: HashMap<String, Int> = One();
+    var t: Pair = Pair(m5, Clone(m5));
+    MapSet(t.a, "k", 5);
+    Log("${MapGet(t.b, k)} ${MapGet(t.a, k)}");
+
+    let bags: Array<Bag> = [Bag(MapNew(), 1)];
+    var b7: Bag = bags[0];
+    MapSet(b7.m, "k", 9);
+    let b8: Bag = bags[0];
+    Log("${MapSize(b8.m)} ${MapSize(b7.m)}");
+
+    var b9: Bag = Bag(MapNew(), 1);
+    Add(b9, "x");
+    let b10: Bag = b9;
+    Add(b9, "y");
+    Log("${MapSize(b10.m)} ${MapSize(b9.m)}");
+
+    var first: Inventory = Inventory(MapNew());
+    first.Put("gold", 3);
+    var second: Inventory = first;
+    second.Put("gold", 5);
+    Log("${first.Of(gold)} ${second.Of(gold)}");
+}

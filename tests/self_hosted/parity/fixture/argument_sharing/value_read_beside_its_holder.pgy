@@ -1,0 +1,54 @@
+// prints 1 2|1 2 1|3 1|2 3 1|2 2 3|3 3 2 8
+// leaves 908/17
+// A call reads every argument before it runs, and a constructor or literal
+// only holds its parts, so a length, a map query, a scalar element and a whole
+// Clone read beside the value see what it holds.
+struct Bag { m: HashMap<String, Int>; n: Int; }
+struct Box { xs: Array<Int>; n: Int; }
+struct Grown { b: Bag; n: Int; }
+struct Kept { b: Box; n: Int; }
+struct Pair { a: Array<Int>; b: Array<Int>; }
+
+func One() -> HashMap<String, Int> {
+    var m: HashMap<String, Int> = MapNew();
+    MapSet(m, "k", 1);
+    return m;
+}
+
+func Count(b: Bag) -> Int { var c: Bag = b; MapSet(c.m, "g", 1); return MapSize(c.m); }
+func Grow(b: Bag) -> Bag { var c: Bag = b; MapSet(c.m, "g", 1); return c; }
+func Push(b: Box) -> Box { var c: Box = b; ArrayPush(c.xs, 1); return c; }
+
+func Main() -> Void {
+    let m1: HashMap<String, Int> = One();
+    var b1: Bag = Bag(m1, MapSize(m1));
+    MapSet(b1.m, "z", 7);
+    Log("${b1.n} ${MapSize(b1.m)}");
+
+    let m2: HashMap<String, Int> = One();
+    let bags: Array<Bag> = [Bag(m2, 0), Bag(m2, MapSize(m2))];
+    var b2: Bag = bags[0];
+    MapSet(b2.m, "z", 1);
+    let c2: Bag = bags[1];
+    Log("${MapSize(c2.m)} ${MapSize(b2.m)} ${c2.n}");
+
+    let b3: Bag = Bag(One(), 0);
+    let n3: Int = Count(b3) + MapSize(b3.m);
+    Log("${n3} ${MapSize(b3.m)}");
+
+    let b4: Bag = Bag(One(), 0);
+    var g4: Grown = Grown(Grow(b4), MapSize(b4.m) + 1);
+    MapSet(g4.b.m, "h", 1);
+    Log("${g4.n} ${MapSize(g4.b.m)} ${MapSize(b4.m)}");
+
+    var xs: Array<Int> = [1];
+    ArrayPush(xs, 2);
+    var p5: Pair = Pair(xs, Clone(xs));
+    ArrayPush(p5.a, 7);
+    Log("${ArrayLength(xs)} ${ArrayLength(p5.b)} ${ArrayLength(p5.a)}");
+
+    let b6: Box = Box([3, 1], 0);
+    var k6: Kept = Kept(Push(b6), b6.xs[0]);
+    ArraySet(k6.b.xs, 0, 8);
+    Log("${k6.n} ${ArrayLength(k6.b.xs)} ${ArrayLength(b6.xs)} ${k6.b.xs[0]}");
+}
