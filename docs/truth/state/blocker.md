@@ -3,7 +3,8 @@
 Owner: Claude ([decision](../decisions/2027-01-01_claude_takes_the_remaining_work_back.md)).
 Checked 2027-01-01 KST.
 [Published jobs](main.md) · [Local measurements](measurements.md) ·
-[V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md)
+[V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md) ·
+[Native release plan](../../agent_work_directives/native_value_release_plan_2027-01-01.md)
 
 ## Decided meanings that no leg has yet
 
@@ -23,8 +24,7 @@ This is [V1's first condition](../decisions/2027-01-01_no_leaks_is_the_first_v1_
 In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 132 are
 clean on all four legs and 207 on both default legs.
 
-**Native comes first**: the game runs there first. One unknown statement turns
-off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
+**Native comes first**: one unknown statement turns off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
 
 Each holder now has [its own storage](../evidence/2026-12-28_one_storage_one_holder.md),
 so a place can release by its type at exit unless it only borrows. The default

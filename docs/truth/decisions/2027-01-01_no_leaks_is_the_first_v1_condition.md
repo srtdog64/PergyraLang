@@ -43,7 +43,9 @@ The Claude lane chose these checks. The user may change them.
 The [first measurement](../evidence/2027-01-01_leak_baseline.md) is the
 baseline.
 
-## Not decided here
+## What already has a rule
 
-- How a String that may be fixed text or owned text is released when a
-  container or an `Option` holds it.
+A String from fixed text is copied when it moves into storage that is released
+([Ownership Clean 5.4](../../semantics/27_ownership_clean.md#54-drop-and-copy-glue)).
+The plan for native is
+[here](../../agent_work_directives/native_value_release_plan_2027-01-01.md).
