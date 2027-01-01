@@ -237,6 +237,7 @@ typedef struct {
     bool write_secure;
     const ASTNode *empty_collection_declaration;
     uint32_t empty_collection_declaration_id;
+    bool empty_collection_bound;
     const ASTNode *channel_type_node;
     uint32_t channel_type_id;
     const Type *channel_element_type;

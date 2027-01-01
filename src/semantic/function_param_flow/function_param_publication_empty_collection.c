@@ -18,12 +18,13 @@ static const char *publication_empty_collection_constructor(const Type *type, si
     return semantic_empty_collection_constructor_name(type);
 }
 /* The same constructor where it is not a binding's initializer: an argument,
- * a field, a result or an assigned value took its type from its place. */
+ * a field, a result or an assigned value took its type from its place. A
+ * binding's initializer is proven through its declaration only. */
 bool publication_empty_collection_value(const PublishedNode *row)
 {
     size_t arity = 0;
     const char *constructor = publication_empty_collection_constructor(row->value_type, &arity);
-    return constructor != NULL && row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN &&
+    return constructor != NULL && !row->empty_collection_bound && row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN &&
         row->argument_count == 0 && row->target_name != NULL &&
         strcmp(row->target_name, constructor) == 0;
 }
@@ -84,6 +85,7 @@ bool semantic_param_publication_record_empty_collection_binding(SemanticContext 
     function_param_flow_claims_destroy(row->deferred_syntax); row->deferred_syntax = syntax;
     PublishedNode *initializer = publication_node(ctx->function_param_publications, init, false);
     if (initializer == NULL) return false;
+    initializer->empty_collection_bound = true;
     initializer->empty_collection_declaration = declaration;
     initializer->empty_collection_declaration_id = ast_node_stable_id(declaration);
     return true;
