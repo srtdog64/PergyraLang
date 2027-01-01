@@ -112,15 +112,6 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
             );
         }
     }
-    if owner_name != "" &&
-        LookupKindType(base_env, owner_name, "s") == "struct" {
-        ArrayPushOwnedString(
-            function_env_rows,
-            CodegenFunctionOwnerFieldEnvRows(
-                owner_name, owner_receiver_c_expression, base_env
-            )
-        );
-    }
     let implicit_receiver: Option<String> =
         CodegenImplicitReceiverCParameterOrDie(
             receiver_facts, signatures, signature_index, owner_name, base_env
@@ -255,6 +246,16 @@ func EmitFunctionWithSpecialization(count: Int, arena: AstArena,
         }
         param_n = param_n + 1;
         ArraySet(cur, 0, cur[0] + 1);
+    }
+    // The first row of a name answers, and a parameter hides a field.
+    if owner_name != "" &&
+        LookupKindType(base_env, owner_name, "s") == "struct" {
+        ArrayPushOwnedString(
+            function_env_rows,
+            CodegenFunctionOwnerFieldEnvRows(
+                owner_name, owner_receiver_c_expression, base_env
+            )
+        );
     }
 
     if param_n != expected_param_count {

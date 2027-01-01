@@ -1,0 +1,62 @@
+// A name a method binds hides the field of the same name; the field is still
+// there behind `self`. A field named alone is the receiver's, also where the
+// method grows it.
+class Unit {
+    var hp: Int;
+    var name: String;
+    var xs: Array<Int>;
+    func Hit(inout self, hp: Int) -> Int { self.hp = self.hp - hp; return hp; }
+    func Gap(self, hp: Int) -> Int { return self.hp - hp; }
+    func Named(self, name: String) -> String { return Concat(name, self.name); }
+    func At(self, xs: Int) -> Int { return self.xs[xs]; }
+    func Swap(inout self, xs: Array<Int>) -> Int {
+        let old: Int = self.xs[0];
+        self.xs = Clone(xs);
+        return old + xs[0];
+    }
+    func Add(inout self, v: Int) -> Void { ArrayPush(xs, v); }
+    func Set(inout self, v: Int) -> Void { ArraySet(xs, 0, v); }
+    func Local(self) -> Int { let hp: Int = 3; return self.hp * 10 + hp; }
+    func Changed(inout self) -> Int {
+        var hp: Int = 3;
+        hp = hp + 1;
+        self.hp = self.hp + hp;
+        return hp;
+    }
+    func Each(self) -> Int {
+        var t: Int = 0;
+        for hp in xs { t = t + hp; }
+        return t * 100 + self.hp;
+    }
+    func Range(self) -> Int {
+        var t: Int = 0;
+        for hp in 0..3 { t = t + hp; }
+        return t * 100 + self.hp;
+    }
+    func Match(self, m: Option<Int>) -> Int {
+        match m {
+            case Some(hp): return hp * 100 + self.hp;
+            default: return self.hp;
+        }
+    }
+}
+
+subject Gate {
+    var count: Int;
+    action Pass(self, count: Int) -> Int { self.count = self.count + count; return count; }
+}
+
+func Main() -> Void {
+    var unit: Unit = Unit(10, "b", [4, 5, 6]);
+    Log("hit ${unit.Hit(3)} ${unit.hp} ${unit.Gap(2)} ${unit.At(2)}");
+    Log(unit.Named("a"));
+    Log("swap ${unit.Swap([9])} ${unit.xs[0]}");
+    unit.Add(7);
+    unit.Set(8);
+    Log("xs ${unit.xs[0]} ${unit.xs[1]} ${ArrayLength(unit.xs)}");
+    Log("local ${unit.Local()} ${unit.Changed()} ${unit.hp}");
+    Log("loops ${unit.Each()} ${unit.Range()}");
+    Log("match ${unit.Match(Some(7))} ${unit.Match(None)}");
+    let gate: Gate = Gate(5);
+    Log("gate ${gate.Pass(4)} ${gate.count}");
+}
