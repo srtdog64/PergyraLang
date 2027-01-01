@@ -16,7 +16,7 @@ export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
 source=tests/ownership/local_record_release.pgy
 printf '%s\n' 152 40 4243 freshpicked 'd?+?' 'c!' 1308 'ab!' 0 'abcdef!' 6 709 'main!new' \
-    14 'v!w5' 'z5!!' 16 'v!w6' 'z5!!!' 'p!' 'p!/7' >"$work/expected"
+    14 'v!w5' 'z5!!' 16 'v!w6' 'z5!!!' 'p!' 'p!/7' 'g3!' 'g6!guard' 234 >"$work/expected"
 "$pgy" "$source" --native-pipeline --backend=c --emit-c -o "$work/c.c"
 "$pgy" "$source" --native-pipeline --backend=llvm --emit-llvm -o "$work/plain.ll"
 opt -passes=forceattrs,verify -force-attribute=sanitize_address -S "$work/plain.ll" -o "$work/llvm.ll"

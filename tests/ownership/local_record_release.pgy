@@ -135,6 +135,23 @@ func Passed(n: Int) -> String {
     return checked.name + "/" + ToString(checked.weights[0]);
 }
 
+func Marked(inout unit: Unit) -> Bool {
+    unit.tag = MakeTag("g" + ToString(unit.level), 2);
+    return unit.level > 5;
+}
+
+// Only the guards of the cases change the unit here.
+func Guarded(level: Int) -> Int {
+    var unit: Unit = Unit(MakeTag("h", 4), level, "guard");
+    match level {
+        case 3 if Marked(unit): return 1;
+        case 3: Log(unit.tag.name); return 2;
+        case 6 if Marked(unit): Log(unit.tag.name + unit.note); return 3;
+        default: return 4;
+    }
+    return 5;
+}
+
 func Main() -> Void {
     Log(ToString(Parts(9)));
     Log(ToString(Parts(3)));
@@ -150,4 +167,5 @@ func Main() -> Void {
     Log(Unnamed(5));
     Log(MakeUnit(Unnamed(6), 1).tag.name);
     Log(Passed(7));
+    Log(ToString(Guarded(3) * 100 + Guarded(6) * 10 + Guarded(9)));
 }

@@ -36,6 +36,7 @@ static void walk_instruction(const MIRInstruction *inst, void (*visit)(ASTNode *
 {
     ASTNode *roots[3] = {inst->expr0, inst->expr1, NULL};
     if (mir_instruction_source_is_defer_stmt(inst)) roots[2] = mir_defer_part_statement(inst);
+    if (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_MATCH_CASE) roots[2] = inst->match_case_guard;
     for (size_t e = 0; e < 3; e++)
         if (roots[e] != NULL) ast_visit_nodes(roots[e], visit, context);
 }
