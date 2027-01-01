@@ -1715,6 +1715,8 @@ main() {
         "tests/cases/backend_compare/returned_array_is_a_value"
         "tests/cases/backend_compare/record_array_copy"
         "tests/cases/backend_compare/types_declared_in_any_order"
+        "tests/cases/backend_compare/stored_value_takes_place_type"
+        "tests/cases/backend_compare/container_in_array_element"
     )
 
     local use_default_cases=0

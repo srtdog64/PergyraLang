@@ -1,0 +1,189 @@
+// None, Ok, Err, [] and MapNew() written directly into a container, a literal,
+// a field, an element, an enum value or a map take the type of that place.
+enum Item { Sword(Int), Food(String), Empty }
+enum Payload { Numbers(Array<Int>), Maybe(Option<Int>), Texts(Array<String>, Long), Scores(HashMap<String, Int>), Listed(List<Int>) }
+
+struct Hero { name: String; bag: Array<Option<Item>>; gold: Result<Int, String>; at: Option<Int>; }
+
+class Inventory {
+    var slots: Array<Option<Int>>;
+    func Grow(inout self, count: Int) -> Void { for i in 0..count { ArrayPush(self.slots, None); } }
+    func Put(inout self, at: Int, value: Int) -> Void { self.slots[at] = Some(value); }
+    func Take(inout self, at: Int) -> Int {
+        let value = self.slots[at] ?? 0;
+        self.slots[at] = None;
+        return value;
+    }
+    func Free(self) -> Int {
+        var count = 0;
+        for slot in self.slots { if IsNone(slot) { count = count + 1; } }
+        return count;
+    }
+}
+
+func Want(got: String, want: String) -> Void {
+    Log(got);
+    if got != want { Log("expected ${want}"); Exit(1); }
+}
+
+func ItemName(item: Option<Item>) -> String {
+    match item {
+        case Some(held):
+            match held {
+                case Sword(damage): return "sword ${damage}";
+                case Food(name): return name;
+                case Empty: return "empty";
+            }
+        case None: return "-";
+    }
+    return "?";
+}
+
+func Parse(text: String) -> Result<Int, String> {
+    if StringLength(text) > 3 { return Err("long ${text}"); }
+    return Ok(StringLength(text));
+}
+
+func ParsedText(row: Result<Int, String>) -> String {
+    match row {
+        case Ok(value): return "ok${value}";
+        case Err(reason): return "err ${reason}";
+    }
+    return "?";
+}
+
+func Parsed() -> Array<Result<Int, String>> { return [Ok(1), Err("x"), Parse("abcd")]; }
+
+func Cells() -> Array<Option<Int>> { return [None, Some(4)]; }
+
+func PayloadText(payload: Payload) -> String {
+    match payload {
+        case Numbers(numbers): return "c${ArrayLength(numbers)}";
+        case Maybe(value): return "m${value ?? 0 - 1}";
+        case Texts(texts, count): return "t${texts[0]}${count}";
+        case Scores(scores): return "s${MapSize(scores)}";
+        case Listed(list): return "l${ListSize(list)}";
+    }
+    return "?";
+}
+
+func FillTexts(inout texts: Array<Option<String>>, count: Int) -> Void {
+    var i = 0;
+    while i < count {
+        if i % 2 == 0 { ArrayPush(texts, None); } else { ArrayPush(texts, Some("s${i}")); }
+        i = i + 1;
+    }
+}
+
+func Arrays() -> Void {
+    var cells: Array<Option<Int>> = [None, Some(1), None];
+    ArrayPush(cells, None);
+    cells[0] = Some(5);
+    cells[1] = None;
+    ArraySet(cells, 2, Some(6));
+    var line = "";
+    for cell in cells { line = line + "${cell ?? 0} "; }
+    Want(line, "5 0 6 0 ");
+
+    let made = Cells();
+    Want("${IsNone(made[0])} ${made[1] ?? 0}", "true 4");
+
+    var texts: Array<Option<String>> = [];
+    FillTexts(texts, 4);
+    texts[0] = Some("zero");
+    texts[1] = None;
+    line = "";
+    for text in texts { line = line + (text ?? "none") + " "; }
+    Want(line, "zero none none s3 ");
+
+    var rows: Array<Result<Int, String>> = Parsed();
+    ArrayPush(rows, Parse("ab"));
+    rows[0] = Err("new");
+    ArraySet(rows, 1, Ok(8));
+    line = "";
+    for row in rows { line = line + ParsedText(row) + ";"; }
+    Want(line, "err new;ok8;err long abcd;ok2;");
+
+    var nested: Array<Array<Int>> = [[], [7], []];
+    ArrayPush(nested, []);
+    nested[1] = [];
+    nested[2] = [1, 2];
+    Want("${ArrayLength(nested)} ${ArrayLength(nested[1])} ${ArrayLength(nested[2])}", "4 0 2");
+
+    var wrapped: Array<Option<Array<Int>>> = [];
+    ArrayPush(wrapped, Some([]));
+    ArrayPush(wrapped, Some([1, 2]));
+    ArrayPush(wrapped, None);
+    var sum = 0;
+    for entry in wrapped {
+        match entry {
+            case Some(values): sum = sum + 10 + ArrayLength(values);
+            case None: sum = sum + 100;
+        }
+    }
+    Want("${sum}", "122");
+}
+
+func Containers() -> Void {
+    var list: List<Option<Int>> = [None, Some(6)];
+    ListPush(list, None);
+    ListSet(list, 0, Some(4));
+    ListSet(list, 1, None);
+    Want("${ListGet(list, 0) ?? 0} ${ListGet(list, 1) ?? 0} ${ListSize(list)}", "4 0 3");
+
+    let rows: List<Array<Int>> = [[], [1]];
+    Want("${ListSize(rows)} ${ArrayLength(ListGet(rows, 1))}", "2 1");
+
+    var queue: Queue<Option<String>> = QueueNew();
+    QueuePush(queue, None);
+    QueuePush(queue, Some("q"));
+    Want((QueuePop(queue) ?? "none") + (QueuePop(queue) ?? "none"), "noneq");
+
+    let a: String = "a";
+    let b: String = "b";
+    var map: HashMap<String, Option<Int>> = { "a": None, "b": Some(2) };
+    MapSet(map, a, Some(3));
+    MapSet(map, b, None);
+    Want("${MapGet(map, a) ?? 0} ${MapGet(map, b) ?? 0}", "3 0");
+
+    var lists: HashMap<String, Array<Int>> = MapNew();
+    MapSet(lists, a, []);
+    MapSet(lists, b, [1, 2]);
+    Want("${ArrayLength(MapGet(lists, a))} ${ArrayLength(MapGet(lists, b))}", "0 2");
+
+    var results: HashMap<String, Result<Int, String>> = MapNew();
+    MapSet(results, a, Ok(6));
+    MapSet(results, b, Err("no"));
+    Want(ParsedText(MapGet(results, a)) + ParsedText(MapGet(results, b)), "ok6err no");
+}
+
+func Places() -> Void {
+    var hero: Hero = Hero("Ann", [Some(Sword(3)), None, Some(Food("pie"))], Ok(5), None);
+    ArrayPush(hero.bag, None);
+    hero.bag[1] = Some(Empty);
+    hero.gold = Err("lost");
+    hero.at = Some(7);
+    var line = "";
+    for item in hero.bag { line = line + ItemName(item) + " "; }
+    Want(line + ParsedText(hero.gold) + " ${hero.at ?? 0}", "sword 3 empty pie - err lost 7");
+    hero.bag = [None];
+    hero.at = None;
+    Want("${ArrayLength(hero.bag)} ${hero.at ?? 9}", "1 9");
+
+    Want(PayloadText(Numbers([])) + PayloadText(Numbers([1, 2])) + PayloadText(Maybe(None))
+        + PayloadText(Maybe(Some(3))) + PayloadText(Texts(["q"], 7L))
+        + PayloadText(Scores(MapNew())) + PayloadText(Listed(ListNew())), "c0c2m-1m3tq7s0l0");
+
+    var inventory: Inventory = Inventory([]);
+    inventory.Grow(3);
+    inventory.Put(1, 7);
+    let before = inventory.Free();
+    let taken = inventory.Take(1);
+    Want("${before} ${taken} ${inventory.Free()}", "2 7 3");
+}
+
+func Main() -> Void {
+    Arrays();
+    Containers();
+    Places();
+}

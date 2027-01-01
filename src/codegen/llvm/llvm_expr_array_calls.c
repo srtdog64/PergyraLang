@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "llvm_expr_aggregate.h"
 #include "llvm_expr_array_hof.h"
 #include "llvm_expr_array_raw_nominal_calls.h"
 #include "llvm_expr_box_array_calls.h"
@@ -494,7 +495,9 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
             return true;
         }
 
-        LLVMValueRef value = llvm_emit_expression(ast_call_argument(node, 1), ctx);
+        LLVMValueRef value = llvm_emit_stored_element(
+            ast_call_argument(node, 1), entry->elem_name, entry->elem_type,
+            ctx);
         if (value == NULL)
             return llvm_array_error_out(node, ctx,
                 "LLVM ArrayPush could not lower value expression", out);
@@ -549,7 +552,9 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
         }
 
         LLVMValueRef idx = llvm_emit_expression(ast_call_argument(node, 1), ctx);
-        LLVMValueRef value = llvm_emit_expression(ast_call_argument(node, 2), ctx);
+        LLVMValueRef value = llvm_emit_stored_element(
+            ast_call_argument(node, 2), entry->elem_name, entry->elem_type,
+            ctx);
         if (idx == NULL || value == NULL)
             return llvm_array_error_out(node, ctx,
                 "LLVM ArraySet could not lower index or value expression", out);
@@ -588,6 +593,21 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
         if (arr_alloca == NULL)
             return llvm_array_error_out(node, ctx,
                 "LLVM array transform requires registered Array<T> receiver", out);
+        if (op == LLVM_ARRAY_BUILTIN_REVERSE
+            && llvm_array_entry_uses_raw_nominal(ctx, entry)) {
+            LLVMTypeRef array_type =
+                llvm_array_struct_type(ctx, entry->elem_name);
+            if (array_type == NULL)
+                return llvm_array_error_out(node, ctx,
+                    "LLVM ArrayReverse cannot resolve Array<T> struct type",
+                    out);
+            llvm_array_emit_raw_nominal_reverse(ctx, node, callee_name,
+                arr_alloca, entry->elem_type, out);
+            if (*out != NULL)
+                *out = LLVMBuildLoad2(ctx->builder, array_type, arr_alloca,
+                    llvm_tmp_name(ctx));
+            return true;
+        }
         const char *suffix = llvm_array_required_elem_suffix(
             ctx, node, entry, callee_name);
         if (suffix == NULL)

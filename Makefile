@@ -889,6 +889,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_core_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_call_type_infer.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_composite_literal_emit.c \
+                   $(CODEGEN_DIR)/codegen_place_order.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_assignment_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_dispatch_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_dispatch_operand.c \

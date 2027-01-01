@@ -284,6 +284,7 @@ typedef struct
 typedef struct LLVMGenCtx
 {
     struct LLVMStringOperands *string_operands;
+    struct LLVMOrderedOperands *ordered_operands;
     LLVMValueRef string_receipt;
     LLVMValueRef *local_strings;
     LLVMValueRef *stored_arrays;

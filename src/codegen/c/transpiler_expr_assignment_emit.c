@@ -14,6 +14,8 @@
 #include "transpiler_overlay_projection.h"
 #include "transpiler_slot_runtime_row.h"
 #include "transpiler_symbols.h"
+#include "transpiler_ordered_operand.h"
+#include "../codegen_place_order.h"
 
 /* All names in a captured place share an identity. Reserve the entire group
  * against user bindings and rendered subexpressions, including nested writes. */
@@ -44,11 +46,9 @@ assignment_capture_identity(TranspilerCtx *ctx, const char *target,
     }
 }
 
-char *
-transpiler_emit_assignment_expression_parts(TranspilerCtx *ctx,
-                                            ASTNode *target_node,
-                                            ASTNode *value_node,
-                                            AstAssignmentOperation operation)
+static char *
+assignment_emit_store(TranspilerCtx *ctx, ASTNode *target_node,
+                      ASTNode *value_node, AstAssignmentOperation operation)
 {
     /*
      * MIR assignment emission captures target/value as instruction facts.
@@ -312,4 +312,129 @@ transpiler_emit_assignment_expression_parts(TranspilerCtx *ctx,
         free(value);
         return result;
     }
+}
+
+/* Writes `value`, already emitted as `text`, to a temporary that stands for
+ * `node` in everything the store emits from here on. */
+static void
+assignment_bind_operand(struct TranspilerOrderedCall *frame, CodeBuf *steps,
+                        const ASTNode *node, const char *text, int id)
+{
+    TranspilerOrderedArgument *bound = &frame->arguments[frame->count];
+
+    snprintf(bound->storage, sizeof(bound->storage), "__pgy_place_%d_%zu",
+             id, frame->count);
+    memcpy(bound->name, bound->storage, sizeof(bound->storage));
+    codebuf_write(steps, "__auto_type %s = (%s); ", bound->storage, text);
+    bound->node = node;
+    bound->index = frame->count;
+    frame->count++;
+}
+
+bool
+transpiler_bind_place_indexes(TranspilerCtx *ctx,
+                              struct TranspilerOrderedCall *frame,
+                              CodeBuf *steps, ASTNode *place)
+{
+    size_t count = codegen_place_indexed_parts(place, NULL, 0);
+    ASTNode **parts = calloc(count + 1, sizeof(*parts));
+    struct TranspilerOrderedCall *outer = ctx->ordered_call;
+    int id = ++ctx->tmp_counter;
+    bool bound = parts != NULL;
+
+    if (bound)
+        (void)codegen_place_indexed_parts(place, parts, count);
+    ctx->ordered_call = frame;
+    for (size_t i = 0; bound && i < count; i++) {
+        ASTNode *index = ast_array_access_index(parts[i]);
+        char *text = emit_expression(index, ctx);
+
+        bound = text != NULL;
+        if (bound)
+            assignment_bind_operand(frame, steps, index, text, id);
+        free(text);
+        if (!bound || parts[i] == place)
+            continue;
+        text = emit_expression(parts[i], ctx);
+        bound = text != NULL;
+        if (bound)
+            codebuf_write(steps, "(void)(%s); ", text);
+        free(text);
+    }
+    ctx->ordered_call = outer;
+    free(parts);
+    return bound;
+}
+
+/* The new value of the place: the written one, or what the operator makes of
+ * the value the place holds before the written one is evaluated. */
+static char *
+assignment_emit_new_value(TranspilerCtx *ctx, ASTNode *target_node,
+                          ASTNode *value_node, AstAssignmentOperation operation)
+{
+    char *old;
+    char *value;
+    char *updated;
+
+    if (operation == AST_ASSIGN_SET)
+        return emit_expression(value_node, ctx);
+    old = emit_expression(target_node, ctx);
+    value = old != NULL ? emit_expression(value_node, ctx) : NULL;
+    updated = value != NULL
+        ? transpiler_sequence_scalar_operation(ctx,
+            ast_assignment_binary_operator(operation),
+            infer_expression_type_name(ctx, target_node), old, value,
+            value_node)
+        : NULL;
+    free(old);
+    free(value);
+    return updated;
+}
+
+static char *
+assignment_emit_ordered_store(TranspilerCtx *ctx, ASTNode *target_node,
+                              ASTNode *value_node,
+                              AstAssignmentOperation operation)
+{
+    size_t count = codegen_place_indexed_parts(target_node, NULL, 0);
+    CodeBuf *steps = codebuf_create();
+    struct TranspilerOrderedCall frame = {
+        ctx->ordered_call, calloc(count + 1, sizeof(*frame.arguments)), 0
+    };
+    char *text = NULL;
+    char *store = NULL;
+    char *result = NULL;
+
+    if (steps == NULL || frame.arguments == NULL
+        || !transpiler_bind_place_indexes(ctx, &frame, steps, target_node))
+        goto done;
+    ctx->ordered_call = &frame;
+    text = assignment_emit_new_value(ctx, target_node, value_node, operation);
+    if (text == NULL)
+        goto done;
+    assignment_bind_operand(&frame, steps, value_node, text,
+        ++ctx->tmp_counter);
+    store = assignment_emit_store(ctx, target_node, value_node,
+        AST_ASSIGN_SET);
+    if (store != NULL)
+        result = strdup_fmt("({ %s%s; })", steps->data, store);
+done:
+    ctx->ordered_call = frame.outer;
+    free(text);
+    free(store);
+    free(frame.arguments);
+    codebuf_destroy(steps);
+    return result;
+}
+
+char *
+transpiler_emit_assignment_expression_parts(TranspilerCtx *ctx,
+                                            ASTNode *target_node,
+                                            ASTNode *value_node,
+                                            AstAssignmentOperation operation)
+{
+    if (codegen_assignment_needs_order(target_node, value_node))
+        return assignment_emit_ordered_store(ctx, target_node, value_node,
+            operation);
+    return assignment_emit_store(ctx, target_node, value_node, operation);
 }

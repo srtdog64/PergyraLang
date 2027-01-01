@@ -1,16 +1,20 @@
 #ifdef PGY_LLVM_ENABLED
 
+#include "llvm_expr_aggregate.h"
 #include "llvm_expr_assignment_member_projection.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "../codegen_place_order.h"
 #include "../codegen_slot_type_policy.h"
 #include "llvm_expr_array_raw_nominal_calls.h"
 #include "llvm_expr_assignment_projection.h"
 #include "llvm_expr_member_lvalue.h"
 #include "llvm_expr_scalar_core.h"
 #include "llvm_internal_api.h"
+#include "llvm_ordered_operand.h"
 #include "llvm_runtime_internal.h"
 #include "llvm_mir_local_expected_type.h"
 #include "llvm_mir_store_coercion.h"
@@ -108,8 +112,8 @@ llvm_emit_current_host_field_assignment(ASTNode *node,
     return val;
 }
 
-LLVMValueRef
-llvm_emit_assignment_parts(ASTNode *diagnostic_anchor,
+static LLVMValueRef
+llvm_emit_assignment_store(ASTNode *diagnostic_anchor,
                            ASTNode *target,
                            ASTNode *value,
                            AstAssignmentOperation operation,
@@ -135,7 +139,8 @@ llvm_emit_assignment_parts(ASTNode *diagnostic_anchor,
             LLVMValueRef idx = operation == AST_ASSIGN_SET
                 ? llvm_emit_expression(ast_array_access_index(target), ctx) : NULL;
             LLVMValueRef val = operation == AST_ASSIGN_SET
-                ? llvm_emit_expression(value, ctx) : NULL;
+                ? llvm_emit_stored_element(value, ctx->expected_type_name,
+                      llvm_stmt_infer_expr_type(ctx, target), ctx) : NULL;
             const char *suffix;
             char fn_name[64];
             LLVMFuncEntry *fn;
@@ -441,6 +446,104 @@ llvm_emit_assignment_parts(ASTNode *diagnostic_anchor,
     }
 }
 
+bool
+llvm_bind_place_indexes(LLVMOrderedOperands *frame, ASTNode *place,
+                        LLVMGenCtx *ctx)
+{
+    size_t count = codegen_place_indexed_parts(place, NULL, 0);
+    ASTNode **parts = calloc(count + 1, sizeof(*parts));
+    LLVMOrderedOperands *outer = ctx->ordered_operands;
+    bool bound = parts != NULL;
+
+    if (bound)
+        (void)codegen_place_indexed_parts(place, parts, count);
+    ctx->ordered_operands = frame;
+    for (size_t i = 0; bound && i < count; i++) {
+        ASTNode *index = ast_array_access_index(parts[i]);
+        LLVMValueRef value = llvm_emit_expression(index, ctx);
+
+        bound = value != NULL;
+        if (!bound)
+            break;
+        frame->nodes[frame->count] = index;
+        frame->values[frame->count++] = value;
+        if (parts[i] != place)
+            bound = llvm_emit_expression(parts[i], ctx) != NULL;
+    }
+    ctx->ordered_operands = outer;
+    free(parts);
+    return bound;
+}
+
+/* The new value of the place: the written one, or what the operator makes of
+ * the value the place holds before the written one is evaluated. */
+static LLVMValueRef
+llvm_emit_assignment_new_value(ASTNode *node, ASTNode *target, ASTNode *value,
+                               AstAssignmentOperation operation,
+                               LLVMGenCtx *ctx)
+{
+    LLVMValueRef old = operation == AST_ASSIGN_SET
+        ? NULL : llvm_emit_expression(target, ctx);
+    LLVMValueRef made;
+
+    if (operation != AST_ASSIGN_SET && old == NULL)
+        return NULL;
+    made = llvm_emit_stored_element(value, ctx->expected_type_name,
+        target->type == AST_MEMBER_ACCESS
+            ? llvm_member_place_field_type(target, ctx)
+            : llvm_stmt_infer_expr_type(ctx, target), ctx);
+    if (made != NULL && operation != AST_ASSIGN_SET)
+        made = llvm_emit_scalar_binary_values(node,
+            ast_assignment_binary_operator(operation), old, made, target,
+            value, ctx);
+    return made;
+}
+
+static LLVMValueRef
+llvm_emit_ordered_assignment(ASTNode *node, ASTNode *target, ASTNode *value,
+                             AstAssignmentOperation operation, LLVMGenCtx *ctx)
+{
+    size_t count = codegen_place_indexed_parts(target, NULL, 0);
+    LLVMOrderedOperands frame = {
+        ctx->ordered_operands, calloc(count + 1, sizeof(*frame.nodes)),
+        calloc(count + 1, sizeof(*frame.values)), 0
+    };
+    LLVMValueRef made = NULL;
+
+    if (frame.nodes != NULL && frame.values != NULL
+        && llvm_bind_place_indexes(&frame, target, ctx)) {
+        ctx->ordered_operands = &frame;
+        made = llvm_emit_assignment_new_value(node, target, value,
+            operation, ctx);
+        if (made != NULL) {
+            frame.nodes[frame.count] = value;
+            frame.values[frame.count++] = made;
+            made = llvm_emit_assignment_store(node, target, value,
+                AST_ASSIGN_SET, ctx);
+        }
+        ctx->ordered_operands = frame.outer;
+    }
+    free(frame.nodes);
+    free(frame.values);
+    return made != NULL ? made : llvm_assignment_error(ctx, node,
+        "LLVM indexed assignment could not lower its index or value");
+}
+
+LLVMValueRef
+llvm_emit_assignment_parts(ASTNode *diagnostic_anchor,
+                           ASTNode *target,
+                           ASTNode *value,
+                           AstAssignmentOperation operation,
+                           LLVMGenCtx *ctx)
+{
+    if (codegen_assignment_needs_order(target, value))
+        return llvm_emit_ordered_assignment(
+            diagnostic_anchor != NULL ? diagnostic_anchor : target,
+            target, value, operation, ctx);
+    return llvm_emit_assignment_store(diagnostic_anchor, target, value,
+        operation, ctx);
+}
+
 LLVMValueRef
 llvm_emit_mir_assignment_parts(const MIRRoutine *routine,
                                const MIRInstruction *inst,
@@ -453,7 +556,7 @@ llvm_emit_mir_assignment_parts(const MIRRoutine *routine,
     LLVMTypeRef saved_current_ret_type;
     const char *expected_type_name;
     LLVMValueRef assigned;
-    MIRSourceLocalTypeScratch field_scratch = {0};
+    MIRSourceLocalTypeScratch place_scratch = {0};
 
     if (ctx == NULL)
         return NULL;
@@ -461,14 +564,17 @@ llvm_emit_mir_assignment_parts(const MIRRoutine *routine,
     saved_current_ret_type = ctx->current_ret_type;
     expected_type_name = llvm_mir_local_expected_type_name(
         routine, inst, inst != NULL ? inst->arg0 : NULL);
-    /* A field target expects the field's MIR type, as on the C backend,
-     * not the type of the binding the field belongs to. */
-    if (target != NULL && target->type == AST_MEMBER_ACCESS
+    /* A field or element target expects the MIR type of that place, as on the
+     * C backend, not the type of the binding it belongs to. */
+    if (target != NULL && (target->type == AST_MEMBER_ACCESS
+            || target->type == AST_ARRAY_ACCESS)
         && routine != NULL && llvm_active_mir_identity(ctx) != NULL) {
-        const char *field_type_name = mir_source_local_expr_type_name(
-            llvm_active_mir_identity(ctx), routine, &field_scratch, target);
-        if (field_type_name != NULL && field_type_name[0] != '\0')
-            expected_type_name = field_type_name;
+        const char *place_type_name = mir_source_local_expr_type_name(
+            llvm_active_mir_identity(ctx), routine, &place_scratch, target);
+        if (place_type_name != NULL && place_type_name[0] != '\0')
+            expected_type_name = place_type_name;
+        else if (target->type == AST_ARRAY_ACCESS)
+            expected_type_name = NULL;
     }
     if (expected_type_name != NULL && expected_type_name[0] != '\0') {
         ctx->expected_type_name = expected_type_name;

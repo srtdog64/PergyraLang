@@ -1,0 +1,99 @@
+// A map, list, set or queue held by an array element is changed in place. The
+// indexes are read first, then the other arguments, then the element's place,
+// so an argument that grows the array does not leave a stale place behind.
+struct Bag { scores: HashMap<String, Int>; list: List<Int>; seen: Set<Int>; line: Queue<Int>; }
+struct World { bags: Array<Bag>; total: HashMap<String, Int>; }
+struct Room { id: Int; names: List<String>; doors: HashMap<String, Option<Int>>; }
+struct Floor { rooms: Array<Room>; }
+
+class Camp {
+    var bags: Array<Bag>;
+    func Put(inout self, at: Int, key: String) -> Void {
+        MapSet(self.bags[at].scores, key, at);
+        ListPush(self.bags[at].list, at);
+    }
+    func Has(self, at: Int, key: String) -> Bool { return MapHas(self.bags[at].scores, key); }
+}
+
+func Want(got: String, want: String) -> Void {
+    Log(got);
+    if got != want { Log("expected ${want}"); Exit(1); }
+}
+
+func NewBag() -> Bag {
+    var scores: HashMap<String, Int> = MapNew();
+    MapSet(scores, "a", 4);
+    var list: List<Int> = ListNew();
+    ListPush(list, 7);
+    var seen: Set<Int> = SetNew();
+    SetAdd(seen, 2);
+    var line: Queue<Int> = QueueNew();
+    QueuePush(line, 3);
+    return Bag(scores, list, seen, line);
+}
+
+func Grow(inout bags: Array<Bag>, count: Int) -> Int {
+    for i in 0..count { ArrayPush(bags, NewBag()); }
+    return count;
+}
+
+func GrowWorld(inout world: World) -> Int {
+    for i in 0..20 { ArrayPush(world.bags, NewBag()); }
+    return 5;
+}
+
+func Next(inout n: Int) -> Int { n = n + 1; return n; }
+
+func EveryKind() -> Void {
+    var bags: Array<Bag> = [NewBag(), NewBag()];
+    let i: Int = 1;
+    let key: String = "z";
+    MapSet(bags[i].scores, key, i);
+    MapSet(bags[i].scores, ToString(i), 8);
+    ListPush(bags[i].list, i);
+    SetAdd(bags[i].seen, i + 5);
+    QueuePush(bags[i].line, i);
+    MapRemove(bags[i].scores, key);
+    Want("${MapSize(bags[1].scores)} ${ListSize(bags[1].list)} ${SetSize(bags[1].seen)} ${QueueSize(bags[1].line)}", "2 2 2 2");
+    Want("${MapSize(bags[0].scores)} ${ListSize(bags[0].list)} ${SetSize(bags[0].seen)} ${QueueSize(bags[0].line)}", "1 1 1 1");
+}
+
+func ArgumentGrowsTheArray() -> Void {
+    var bags: Array<Bag> = [NewBag()];
+    let key: String = "30";
+    MapSet(bags[Grow(bags, 9)].scores, ToString(Grow(bags, 30)), Grow(bags, 90));
+    Want("${MapSize(bags[9].scores)} ${MapGet(bags[9].scores, key)} ${ArrayLength(bags)}", "2 90 130");
+    ListPush(bags[0].list, Grow(bags, 200));
+    let last = ListGet(bags[0].list, Grow(bags, 400) - 399);
+    Want("${ListSize(bags[0].list)} ${last} ${ArrayLength(bags)}", "2 200 730");
+    let missing = MapHas(bags[0].scores, ToString(Grow(bags, 800)));
+    Want("${missing} ${ArrayLength(bags)}", "false 1530");
+
+    var world: World = World([NewBag()], MapNew());
+    MapSet(world.bags[0].scores, "b", GrowWorld(world));
+    MapSet(world.total, "b", GrowWorld(world));
+    Want("${MapSize(world.bags[0].scores)} ${ArrayLength(world.bags)} ${MapSize(world.total)}", "2 41 1");
+}
+
+func TextsAndOrder() -> Void {
+    var floor: Floor = Floor([Room(1, ListNew(), MapNew()), Room(2, ListNew(), MapNew())]);
+    var n: Int = 0 - 1;
+    let key: String = "door";
+    ListPush(floor.rooms[Next(n)].names, "a" + ToString(Next(n)));
+    ListPush(floor.rooms[n].names, "b");
+    ListSet(floor.rooms[0].names, 0, ToString(Next(n)));
+    MapSet(floor.rooms[1].doors, key, Some(floor.rooms[0].id + 1));
+    Want("${ListGet(floor.rooms[0].names, 0)} ${ListGet(floor.rooms[1].names, 0)} ${n}", "2 b 2");
+    Want("${MapGet(floor.rooms[1].doors, key) ?? 0}", "2");
+}
+
+func Main() -> Void {
+    EveryKind();
+    ArgumentGrowsTheArray();
+    TextsAndOrder();
+    var camp: Camp = Camp([NewBag(), NewBag()]);
+    let key: String = "q";
+    camp.Put(1, key);
+    camp.Put(1, "r");
+    Want("${camp.Has(1, key)} ${camp.Has(0, key)} ${ListSize(camp.bags[1].list)}", "true false 3");
+}

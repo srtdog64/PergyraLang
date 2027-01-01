@@ -1,4 +1,5 @@
 #include "transpiler_expr_call_spawn_emit.h"
+#include "transpiler_ordered_operand.h"
 
 #include <string.h>
 
@@ -7,7 +8,7 @@
 #include "../../semantic/builtin_kind.h"
 #include "../../semantic/diag_codes.h"
 
-#include "../codegen_match_variant_policy.h"
+#include "../codegen_place_order.h"
 #include "transpiler_call_constructor_result_emit.h"
 #include "transpiler_call_result_option_builtin_emit.h"
 #include "transpiler_context.h"
@@ -113,47 +114,8 @@ emit_call_resolved(ASTNode *call, TranspilerCtx *ctx)
  * emit_expression. Literals stay in place; so do a builtin's non-scalar
  * reads, whose storage the emitter may take the address of. A constructor
  * copies the value into its field, so a later argument that may change it
- * finds it read. An empty collection literal
- * and None have no operand to order and lower only against their parameter or
- * field type, so they stay in place too. */
-static bool
-emit_call_arg_is_none(const ASTNode *arg)
-{
-    if (arg != NULL && arg->type == AST_CALL && ast_call_arg_count(arg) == 0)
-        arg = ast_call_callee(arg);
-    return arg != NULL && arg->type == AST_IDENTIFIER
-        && strcmp(ast_identifier_name(arg), "None") == 0;
-}
-
-/* What an argument evaluates. Ok, Err and Some only wrap their operand, and
- * lower against their parameter or field type, so the wrapper stays in place
- * and its operand is the one to order. */
-static ASTNode *
-emit_call_arg_evaluated(ASTNode *arg)
-{
-    while (arg != NULL && arg->type == AST_CALL && ast_call_arg_count(arg) == 1
-           && ast_call_semantic_callee_decl_id(arg) == 0
-           && ast_call_semantic_callee_value_binding_id(arg) == 0
-           && ast_call_callee(arg) != NULL
-           && ast_call_callee(arg)->type == AST_IDENTIFIER
-           && pgy_codegen_match_variant_is_builtin(
-                  pgy_codegen_match_variant_lookup(
-                      ast_identifier_name(ast_call_callee(arg)))))
-        arg = ast_call_argument(arg, 0);
-    return arg;
-}
-
-static bool
-emit_call_arg_is_literal(const ASTNode *arg)
-{
-    return arg != NULL && (arg->type == AST_NUMBER || arg->type == AST_STRING
-        || arg->type == AST_BOOLEAN
-        || (arg->type == AST_ARRAY_LITERAL && ast_array_literal_count(arg) == 0)
-        || (arg->type == AST_SET_LITERAL && ast_set_literal_count(arg) == 0)
-        || (arg->type == AST_MAP_LITERAL && ast_map_literal_count(arg) == 0)
-        || emit_call_arg_is_none(arg));
-}
-
+ * finds it read. A place inside an array that a container builtin changes
+ * keeps its indexes in temporaries and is addressed after the others. */
 static bool
 emit_call_arg_is_read(const ASTNode *arg)
 {
@@ -208,8 +170,8 @@ emit_constructor_arg_read_before_effect(ASTNode *call, size_t index)
     if (ast_call_semantic_callee_decl_id(call) == 0)
         return false;
     for (size_t i = index + 1; i < ast_call_arg_count(call); i++) {
-        ASTNode *arg = emit_call_arg_evaluated(ast_call_argument(call, i));
-        if (!emit_call_arg_is_literal(arg) && !emit_call_arg_is_read(arg))
+        ASTNode *arg = codegen_call_operand(ast_call_argument(call, i));
+        if (!codegen_call_operand_is_literal(arg) && !emit_call_arg_is_read(arg))
             return true;
     }
     return false;
@@ -221,30 +183,14 @@ emit_call_args_need_order(ASTNode *call)
     size_t non_literal = 0;
     bool effectful = false;
     for (size_t i = 0; i < ast_call_arg_count(call); i++) {
-        ASTNode *arg = emit_call_arg_evaluated(ast_call_argument(call, i));
-        if (!emit_call_arg_is_literal(arg))
+        ASTNode *arg = codegen_call_operand(ast_call_argument(call, i));
+        if (!codegen_call_operand_is_literal(arg))
             non_literal++;
-        if (!emit_call_arg_is_literal(arg) && !emit_call_arg_is_read(arg))
+        if (!codegen_call_operand_is_literal(arg) && !emit_call_arg_is_read(arg))
             effectful = true;
     }
     return non_literal >= 2 && effectful;
 }
-
-/* One bound argument: the temporary that holds it, and the text that reads
- * it, which goes through that temporary's address for a growing Array. */
-typedef struct {
-    const ASTNode *node;
-    size_t index;
-    char storage[44];
-    char name[48];
-    unsigned uses;
-} TranspilerOrderedArgument;
-
-struct TranspilerOrderedCall {
-    struct TranspilerOrderedCall *outer;
-    TranspilerOrderedArgument *arguments;
-    size_t count;
-};
 
 const char *
 transpiler_ordered_argument_name(TranspilerCtx *ctx, const ASTNode *node)
@@ -265,22 +211,26 @@ static char *
 emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
 {
     size_t count = ast_call_arg_count(call);
+    ASTNode *place = codegen_storage_call_place(call);
     struct TranspilerOrderedCall frame = { ctx->ordered_call, NULL, 0 };
     CodeBuf *prefix = codebuf_create();
     char *inner = NULL;
     char *result = NULL;
 
-    frame.arguments = calloc(count > 0 ? count : 1, sizeof(*frame.arguments));
-    if (prefix == NULL || frame.arguments == NULL)
+    frame.arguments = calloc(count + codegen_place_indexed_parts(place, NULL, 0) + 1,
+        sizeof(*frame.arguments));
+    if (prefix == NULL || frame.arguments == NULL
+        || (place != NULL
+            && !transpiler_bind_place_indexes(ctx, &frame, prefix, place)))
         goto done;
-    for (size_t i = 0; i < count; i++) {
+    for (size_t i = place != NULL ? 1 : 0; i < count; i++) {
         ASTNode *written = ast_call_argument(call, i);
-        ASTNode *arg = emit_call_arg_evaluated(written);
+        ASTNode *arg = codegen_call_operand(written);
         bool bind_storage_address = arg == written &&
             emit_call_arg_requires_array_storage_address(call, i, arg);
         TranspilerOrderedArgument *bound = &frame.arguments[frame.count];
         char *text;
-        if (emit_call_arg_is_literal(arg)
+        if (codegen_call_operand_is_literal(arg)
             || (!bind_storage_address && emit_call_arg_is_read(arg)
                 && !emit_call_arg_is_scalar(ctx, arg)
                 && !emit_constructor_arg_read_before_effect(call, i)))
@@ -355,7 +305,7 @@ emit_call(ASTNode *call, TranspilerCtx *ctx)
     if (callee != NULL && callee->type == AST_IDENTIFIER
         && ast_call_semantic_callee_value_binding_id(call) == 0
         && !ast_call_semantic_callee_declared_callable(call)
-        && (emit_call_args_need_order(call) ||
+        && (emit_call_args_need_order(call) || codegen_storage_call_place(call) != NULL ||
             (transpiler_string_releases(ctx, call) & PGY_STRING_RELEASE_MASK)))
         return emit_call_ordered(call, ctx);
     return emit_call_resolved(call, ctx);

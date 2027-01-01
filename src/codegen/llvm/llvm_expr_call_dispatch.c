@@ -2,6 +2,7 @@
 #include "llvm_string_result.h"
 #include "../../compiler/mir/mir_string_result.h"
 #include "llvm_expr_call_dispatch.h"
+#include "../codegen_place_order.h"
 #include "../codegen_subject_argument_policy.h"
 #include "llvm_inventory_internal.h"
 #include "llvm_expr_call_builtin_families.h"
@@ -30,6 +31,7 @@
 #include "llvm_expr_stdlib_scalar_io_calls.h"
 #include "llvm_expr_task_channel_calls.h"
 #include "llvm_expr_text_builder_calls.h"
+#include "llvm_ordered_operand.h"
 #include "llvm_mir_signature.h"
 #include "llvm_mir_store_coercion.h"
 #include "llvm_intent_internal.h"
@@ -57,6 +59,51 @@ llvm_extern_call_passes_aggregate(LLVMValueRef fn)
             return true;
     }
     return false;
+}
+
+/* A container builtin that reaches a place inside an array: the indexes, then
+ * the other arguments, then the call, which addresses the place again. */
+static LLVMValueRef
+llvm_emit_ordered_storage_call(ASTNode *node, LLVMGenCtx *ctx,
+                               const char *callee_name, bool *handled)
+{
+    ASTNode *place = codegen_storage_call_place(node);
+    size_t argc = ast_call_arg_count(node);
+    size_t capacity = argc + codegen_place_indexed_parts(place, NULL, 0);
+    LLVMOrderedOperands frame = {
+        ctx->ordered_operands, calloc(capacity, sizeof(*frame.nodes)),
+        calloc(capacity, sizeof(*frame.values)), 0
+    };
+    bool bound = frame.nodes != NULL && frame.values != NULL
+        && llvm_bind_place_indexes(&frame, place, ctx);
+    LLVMValueRef result = NULL;
+
+    for (size_t i = 1; bound && i < argc; i++) {
+        ASTNode *arg = codegen_call_operand(ast_call_argument(node, i));
+        LLVMValueRef value;
+
+        if (codegen_call_operand_is_literal(arg))
+            continue;
+        value = llvm_emit_expression(arg, ctx);
+        bound = value != NULL;
+        if (bound) {
+            frame.nodes[frame.count] = arg;
+            frame.values[frame.count++] = value;
+        }
+    }
+    if (bound) {
+        ctx->ordered_operands = &frame;
+        result = llvm_emit_builtin_family_call(node, ctx, callee_name, argc,
+            handled);
+        ctx->ordered_operands = frame.outer;
+    } else {
+        *handled = true;
+        result = llvm_call_error_recovery(ctx, node,
+            "LLVM container call could not lower its place or arguments");
+    }
+    free(frame.nodes);
+    free(frame.values);
+    return result;
 }
 
 LLVMValueRef
@@ -108,8 +155,11 @@ llvm_emit_call(ASTNode *node, LLVMGenCtx *ctx)
     }
 
     bool builtin_family = false;
-    LLVMValueRef builtin_value = llvm_emit_builtin_family_call(
-        node, ctx, callee_name, argc, &builtin_family);
+    LLVMValueRef builtin_value = codegen_storage_call_place(node) != NULL
+        ? llvm_emit_ordered_storage_call(node, ctx, callee_name,
+            &builtin_family)
+        : llvm_emit_builtin_family_call(
+            node, ctx, callee_name, argc, &builtin_family);
     if (builtin_family)
         return builtin_value;
 emit_declared_callable:;

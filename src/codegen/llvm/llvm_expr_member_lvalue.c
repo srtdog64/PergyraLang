@@ -12,6 +12,19 @@
 #include "llvm_internal_api.h"
 #include "llvm_mir_local_type_lookup.h"
 
+LLVMTypeRef
+llvm_member_place_field_type(ASTNode *node, LLVMGenCtx *ctx)
+{
+    const char *class_name = node != NULL && node->type == AST_MEMBER_ACCESS
+        ? llvm_expr_custom_type_name(ast_member_object(node), ctx) : NULL;
+    LLVMClassTypeEntry *cls = class_name != NULL
+        ? llvm_lookup_class(ctx, class_name) : NULL;
+    int field = cls != NULL
+        ? llvm_class_field_index(cls, ast_member_name(node)) : -1;
+
+    return field < 0 ? NULL : llvm_class_field_type_at_index(cls, field);
+}
+
 LLVMValueRef
 llvm_emit_member_lvalue_ptr(ASTNode *node, LLVMGenCtx *ctx,
                             LLVMTypeRef *out_field_type)

@@ -28,6 +28,7 @@ LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_mir_async_fact.h"
 #include "llvm_member_call_emit.h"
 #include "llvm_expr_call_owners.h"
+#include "llvm_ordered_operand.h"
 
 /* A hoisted lambda body is its own function: its returns run only the
  * defers it registers itself, never the enclosing function's. */
@@ -244,9 +245,24 @@ typedef struct LLVMStringOperands {
 static LLVMValueRef llvm_emit_value(ASTNode *node, LLVMGenCtx *ctx);
 
 LLVMValueRef
+llvm_ordered_operand(const LLVMGenCtx *ctx, const ASTNode *node)
+{
+    for (const LLVMOrderedOperands *at = ctx->ordered_operands; at != NULL;
+         at = at->outer) {
+        for (size_t i = 0; i < at->count; i++) {
+            if (at->nodes[i] == node)
+                return at->values[i];
+        }
+    }
+    return NULL;
+}
+
+LLVMValueRef
 llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
 {
     if (!ctx || !node || ctx->has_error) return NULL;
+    LLVMValueRef ordered = llvm_ordered_operand(ctx, node);
+    if (ordered != NULL) return ordered;
     if (node->type != AST_BINARY && node->type != AST_CALL)
         return llvm_emit_value(node, ctx);
 
