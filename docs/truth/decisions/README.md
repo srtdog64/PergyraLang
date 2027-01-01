@@ -90,3 +90,4 @@ the one it replaces. OPEN files wait for the user.
 | 2026-12-29 | [Is a loop variable or `match` payload a value or a name?](2026-12-29_open_loop_variable_value_or_name.md) | decided: an independent value; not implemented |
 | 2027-01-01 | [Claude takes the remaining work back](2027-01-01_claude_takes_the_remaining_work_back.md) | in force |
 | 2027-01-01 | [Storage a call changes beside another argument is copied](2027-01-01_storage_a_call_changes_beside_another_argument_is_copied.md) | in force |
+| 2027-01-01 | [An Array a parameter still holds is copied when it is returned](2027-01-01_array_a_parameter_holds_is_copied_when_returned.md) | in force |

@@ -641,9 +641,12 @@ the same admitted backing. Its backing/place and checked current-lifetime
 facts must reach liveness; the generation/lifetime issuer is still OPEN
 (§5.10), not an already existing descriptor field.
 
-`Clone` must deep-copy nested collections. Today `Array<String>` clone copies
-each string and the exported nested-array Clone copies each inner backing;
-other shallow literal and pack paths remain open (section 5.4).
+`Clone` must deep-copy nested collections. On native, the Clone of an Array
+copies each element whole when every part of the element has a whole copy:
+records, enums, `Option` and nested Arrays included. An element that holds a
+List, Set or Queue is refused. The self-host Clone copies `Array<String>` and
+the exported nested Arrays, and refuses an Array of records. Other shallow
+literal and pack paths remain open (section 5.4).
 
 Before an explicit-copy refusal, the compiler tries two cheaper outcomes:
 
