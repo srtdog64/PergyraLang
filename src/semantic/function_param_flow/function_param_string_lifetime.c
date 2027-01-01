@@ -13,10 +13,23 @@ static bool heap_string(const SemanticContext *ctx, const PublishedNode *row)
 {
     const ASTNode *expr = row->node;
     if (!row->value_present || row->value_type != TYPE_STRING || row->meta ||
-        (expr->type != AST_BINARY && expr->type != AST_CALL) ||
-        !semantic_indexed_string_independent_result(expr, ctx)) return false;
+        (expr->type != AST_BINARY && expr->type != AST_CALL)) return false;
+    /* Both spellings copy their parts. Even the empty result is allocated
+     * by the runtime. Neither a borrowed argument nor a name proves this. */
+    if (expr->type == AST_CALL && row->stdlib && row->builtin == BUILTIN_NOT_BUILTIN &&
+        !row->declaration && !row->value_binding && !row->declared_callable &&
+        row->target_shape == AST_IDENTIFIER && row->argument_count == 2 && row->target_name &&
+        (!strcmp(row->target_name, "StringJoin") || !strcmp(row->target_name, "Join"))) {
+        bool depends, retained;
+        for (size_t p = 0; p < 2; p++)
+            if (!semantic_param_publication_checked_result_relation(ctx, expr, p,
+                    &depends, &retained) || depends || retained) return false;
+        return true;
+    }
+    if (!semantic_indexed_string_independent_result(expr, ctx)) return false;
     if (expr->type == AST_BINARY) return row->builtin_string_concat;
-    if (row->builtin == BUILTIN_CLONE || row->builtin == BUILTIN_CONCAT) return true;
+    if (row->builtin == BUILTIN_CLONE || row->builtin == BUILTIN_CONCAT ||
+        row->builtin == BUILTIN_READ_FILE) return true;
     if (!row->target_name || row->builtin != BUILTIN_NOT_BUILTIN) return false;
     if (strcmp(row->target_name, "ToString") == 0)
         /* Both native runtimes allocate physical scalar conversions, including

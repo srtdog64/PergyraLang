@@ -1,0 +1,41 @@
+// The same call may return an allocation, the borrowed input or a literal.
+// Each synchronous reader must consume only that invocation's receipt.
+func ChooseText(text: String, mode: Int) -> String {
+    if mode == 0 { return text; }
+    if mode == 1 { return "literal"; }
+    return text + "!";
+}
+func Through(text: String, mode: Int) -> String {
+    return ChooseText(text, mode);
+}
+func AfterLoop() -> String {
+    var i = 0;
+    while i < 2 { i = i + 1; }
+    let result = ToUpper("after");
+    return result;
+}
+func CountText(text: String) -> Int {
+    return StringLength(text);
+}
+func EqualText(a: String, b: String) -> Bool {
+    return a == b;
+}
+func Main() -> Void {
+    var i = 0;
+    while i < 1000 {
+        if Through("left", 0) + Through("right", 2) != "leftright!" { Exit(1); }
+        if ChooseText("no", 1) != "literal" { Exit(2); }
+        if ChooseText("a", 2) != ChooseText("a", 2) { Exit(3); }
+        if StringLength(Through("abc", 2)) != 4 { Exit(4); }
+        if "p:" + AfterLoop() != "p:AFTER" { Exit(5); }
+        if "q:" + StringTrim("  abc ") != "q:abc" { Exit(6); }
+        if false && StringLength(Through("skip", 2)) > 0 { Exit(7); }
+        if CountText(Substring("abcdef", 1, 4)) != 4 { Exit(10); }
+        if CountText(Through("abc", 2 * (i % 2))) != 3 + i % 2 { Exit(11); }
+        if !EqualText(ToLower("ABC"), Through("abc", 0)) { Exit(12); }
+        i = i + 1;
+    }
+    if StringLength(ReadFile("tests/ownership/temporary_string.pgy")) == 0 { Exit(8); }
+    if ReadFile("tests/ownership/absent-string-input.txt") != "" { Exit(9); }
+    Log(Through("ok", 2));
+}

@@ -10,6 +10,7 @@ flags=(-O0 -g -pthread -fwrapv -fno-strict-aliasing -fno-omit-frame-pointer
        -fsanitize=address,undefined -fno-sanitize-recover=undefined -Isrc -Isrc/runtime)
 clang "${flags[@]}" -DPGY_LLVM_ENABLED -c src/runtime/pgy_runtime_lib.c -o "$work/runtime.o"
 printf '42\n320\nrev 320\n' >"$work/operands.expected"
+printf 'ok!\n' >"$work/reader.expected"
 printf 'bc\nabc\n' >"$work/match.expected"
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
@@ -26,11 +27,13 @@ for backend in c llvm; do
         runtime=("$work/runtime.o")
         forward=Forward
     fi
-    for case in operands match nested local-indexed inout-indexed loop-carried; do
+    for case in operands reader match nested local-indexed inout-indexed loop-carried; do
         input="$work/$case.$suffix"
         fixture=tests/ownership/temporary_string.pgy
         host=()
-        if [[ "$case" = nested ]]; then
+        if [[ "$case" = reader ]]; then
+            fixture=tests/ownership/temporary_string_reader.pgy
+        elif [[ "$case" = nested ]]; then
             fixture=tests/ownership/nested_string_result.pgy
         elif [[ "$case" = local-indexed ]]; then
             fixture=tests/self_hosted/parity/fixture/loop_local_collection_cleanup_indexed_clone.pgy

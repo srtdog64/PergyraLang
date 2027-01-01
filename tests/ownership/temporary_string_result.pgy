@@ -173,6 +173,9 @@ func Main() -> Void {
     CheckScalars();
     PassScalars();
     CheckForward();
+    // The Void callee publishes its argument. The host still reads and frees it.
+    RetainScalar(Substring("AB", 1, 1));
+    CheckForward();
     HandOffRow();
     CheckRow();
     PrintThenReturn();

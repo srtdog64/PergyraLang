@@ -13,6 +13,8 @@ func Main() -> Void {
     ArrayPushOwnedString(labels, ToString(320));
     ArrayPushOwnedString(labels, "rev " + ToString(320));
     if !Check(labels[0]) { Exit(1); }
+    if ">" + StringJoin(labels, ",") != ">320,rev 320" { Exit(2); }
+    if Join(labels, "|") != "320|rev 320" { Exit(3); }
     Log(ToString(42));
     Log(labels[0]);
     Log(labels[1]);
