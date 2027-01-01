@@ -1,7 +1,9 @@
 # Native releases each value by its own evidence
 
-Status: `PROPOSED` (2027-01-01). No source has changed. The user asked for the
-plan only and restarts the computer first. Start when the user says so.
+Status: `ACTIVE` since 2027-01-01, when the user said to start. Steps 1 and 2
+are done for number Arrays
+([record](../truth/evidence/2027-01-01_native_number_array_release.md)). Local
+texts are next, then records.
 Base revision: `30d984c4c` (source equal to `98330e036`)
 Decision owner: repository owner
 Integration owner: Claude

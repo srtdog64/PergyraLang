@@ -4,6 +4,7 @@ Owner: Claude. Checked 2027-01-01 KST. The published revision and its CI are in 
 
 | Gate | Observed result |
 |---|---|
+| Local number Arrays released value by value on native | The full driver bootstrap at `gen2 == gen3` and the codegen bootstrap, the four push shards, the native ownership gates and unit tests, and every program of the repository on native C and LLVM. Four steps that ran out of time beside the others passed alone. [Run](../evidence/2027-01-01_native_number_array_release.md#checks) |
 | Returned Arrays, stored values and declaration order on native | The four push shards, the sanitizer jobs, the backend comparison (1,107 cases), the native unit suites and every program of the repository on native C and LLVM. The driver did not change. [Run](../evidence/2027-01-01_returned_arrays_and_stored_values.md#runs-on-the-candidate) |
 | `inout self`, class copies and argument sharing | The full driver bootstrap at `gen2 == gen3`, the four push shards, the sanitizer jobs, the backend comparison and the 2,742-program sweep. [Run](../evidence/2027-01-01_receivers_and_shared_arguments.md#runs-on-the-candidate) |
 | Main compiles its own source again | On `5e6ae36ca`: the full driver bootstrap at `gen2 == gen3`, the core, self-host, gates and preparation shards, the sanitizer jobs and the 2,742-program sweep. Four commits of tests and registry rows followed; their steps and the 1,091 comparison cases passed on `82c96e5e2`. [Run](../evidence/2027-01-01_main_builds_itself_again.md) |

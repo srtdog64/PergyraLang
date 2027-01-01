@@ -24,7 +24,7 @@ This is [V1's first condition](../decisions/2027-01-01_no_leaks_is_the_first_v1_
 In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 132 are
 clean on all four legs and 207 on both default legs.
 
-**Native comes first**: one unknown statement turns off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
+**Native comes first**: number Arrays are [released value by value](../evidence/2027-01-01_native_number_array_release.md); one unknown statement still turns off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
 
 Each holder now has [its own storage](../evidence/2026-12-28_one_storage_one_holder.md),
 so a place can release by its type at exit unless it only borrows. The default
