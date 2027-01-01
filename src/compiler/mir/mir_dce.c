@@ -86,16 +86,9 @@ mir_remove_instruction(MIRBasicBlock *block, size_t index)
                 &block->instructions[index + 1],
                 (block->instruction_count - index - 1) * sizeof(MIRInstruction));
     }
+    /* The storage keeps the size instruction_capacity says it has: a later
+     * pass may append to this block. */
     block->instruction_count--;
-    if (block->instruction_count == 0) {
-        free(block->instructions);
-        block->instructions = NULL;
-    } else {
-        MIRInstruction *shrunk = realloc(block->instructions,
-                                         block->instruction_count * sizeof(MIRInstruction));
-        if (shrunk != NULL)
-            block->instructions = shrunk;
-    }
     return true;
 }
 

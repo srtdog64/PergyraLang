@@ -1,11 +1,13 @@
 #include "mir_branch_collection_transitions_shared.h"
+#include "mir_value_release.h"
 
 static bool
 mir_validate_collection_ownership_transitions_local(
     const MIRRoutine *routine,
     char **error_message)
 {
-    if (!mir_validate_loop_collection_cleanup(routine, error_message))
+    if (!mir_validate_loop_collection_cleanup(routine, error_message) ||
+        !mir_validate_value_releases(routine, error_message))
         return false;
     for (size_t block_id = 0; block_id < routine->block_count; block_id++) {
         const MIRBasicBlock *block = &routine->blocks[block_id];

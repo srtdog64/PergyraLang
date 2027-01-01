@@ -137,6 +137,25 @@ mir_block_binding_exit_ssa_name(const MIRRoutine *routine,
     return written > 0 && (size_t)written < out_size;
 }
 
+typedef struct
+{
+    MIRLocalBinding **uses;
+    size_t *use_count, *use_capacity;
+    bool complete;
+} MIRJoinReads;
+
+static void
+mir_collect_join_read(ASTNode *node, void *context)
+{
+    MIRJoinReads *reads = context;
+    /* A name of the body itself has no SSA row and is skipped there. */
+    if (node->type == AST_IDENTIFIER && ast_identifier_binding_syntax_id(node) != 0
+        && !mir_collect_expr_identifier_uses(node, reads->uses, reads->use_count,
+                                             reads->use_capacity))
+        reads->complete = false;
+}
+
+
 bool
 mir_collect_expr_identifier_uses(ASTNode *node,
                                  MIRLocalBinding **uses,
@@ -282,6 +301,14 @@ mir_collect_expr_identifier_uses(ASTNode *node,
                                                 uses,
                                                 use_count,
                                                 use_capacity);
+    case AST_PARALLEL_BLOCK: {
+        /* A join is an expression: what its workers read, it reads. */
+        if (!ast_parallel_is_join_form(node))
+            return true;
+        MIRJoinReads reads = {uses, use_count, use_capacity, true};
+        ast_visit_nodes(node, mir_collect_join_read, &reads);
+        return reads.complete;
+    }
     default:
         return true;
     }

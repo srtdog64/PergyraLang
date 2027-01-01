@@ -529,11 +529,11 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                     return;
                 }
             } else {
-                if (!llvm_mir_collection_retirements(ctx, mir_block, vars, var_count,
-                        SIZE_MAX, NULL, false)) return;
                 if (!llvm_mir_emit_exit_defers(ctx, mir_block))
                     return;
                 llvm_mir_emit_owner_sync_exit(ctx, owner_cls, owner_sync, owner_name);
+                if (!llvm_mir_collection_retirements(ctx, mir_block, vars, var_count,
+                        SIZE_MAX, NULL, false)) return;
                 if (!llvm_mir_emit_pin_exit(mir_block, ctx))
                     return;
                 if (!llvm_emit_mir_mut_ref_writebacks(routine, mir_block,

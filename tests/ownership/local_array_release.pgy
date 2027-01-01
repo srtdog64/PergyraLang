@@ -1,0 +1,118 @@
+// Every local value that owns Array storage is released on every way out of
+// its life, whatever else the function does.
+func Made(count: Int) -> Array<Int> {
+    var out: Array<Int> = [];
+    for i in 0..count { ArrayPush(out, i); }
+    return out;
+}
+
+func Forwarded(count: Int) -> Array<Int> { return Made(count); }
+
+func Either(count: Int) -> Array<Int> {
+    var rows: Array<Int> = [1];
+    if count > 2 { return [count, 4]; }
+    ArrayPush(rows, 5);
+    return rows;
+}
+
+func Total(rows: Array<Int>) -> Int {
+    var total: Int = 0;
+    for row in rows { total = total + row; }
+    return total;
+}
+
+// A return before the last use, with a value of another type beside it.
+func Early(count: Int) -> Int {
+    let rows: Array<Int> = Made(count);
+    let label: String = "early";
+    if count % 2 == 0 { return StringLength(label); }
+    return rows[count - 1];
+}
+
+// A value replaced on one branch only, then read after the branches join.
+func Replaced(count: Int) -> Int {
+    var rows: Array<Int> = [1, count];
+    if count % 3 == 0 { rows = [count, count, 7]; }
+    return Total(rows);
+}
+
+// Values born again on every turn, left by a continue, a break and the end.
+func Turns(count: Int) -> Int {
+    var total: Int = 0;
+    var turn: Int = 0;
+    while turn < count {
+        turn = turn + 1;
+        var rows: Array<Int> = [turn];
+        if turn == 2 { continue; }
+        let other: Array<Int> = Either(turn);
+        if turn == 5 { break; }
+        ArrayPush(rows, other[0]);
+        total = total + Total(rows);
+    }
+    return total;
+}
+
+// The block that stores the new value releases the old one and then reads the
+// name again, once to choose a way and once to return.
+func Renewed(count: Int) -> Int {
+    var rows: Array<Int> = [0];
+    if count > 3 { rows = [count, 1]; }
+    rows = [7, 200, ArrayLength(rows)];
+    if ArrayLength(rows) == 3 { return 10 + rows[2]; }
+    return ArrayLength(rows);
+}
+
+// A read at the exit keeps the value until then.
+func Deferred(count: Int) -> Int {
+    var seen: Array<Int> = [0];
+    let rows: Array<Int> = Made(count);
+    defer { ArraySet(seen, 0, rows[0]); }
+    return ArrayLength(rows);
+}
+
+func Joined(count: Int) -> Int {
+    let rows: Array<Int> = Made(count);
+    let sum: Int = parallel (row in rows) join with sum { give row * 2; };
+    return sum;
+}
+
+// A loop whose body always leaves the function.
+func First(count: Int) -> Int {
+    let rows: Array<Int> = [count, count + 1];
+    for row in rows {
+        let more: Array<Int> = [row, row];
+        return ArrayLength(more) + row;
+    }
+    return 0;
+}
+
+// A result two calls deep, named by two locals in turn.
+func Held(count: Int) -> Int {
+    let first: Array<Int> = Forwarded(count);
+    let second: Array<Int> = first;
+    return Total(second);
+}
+
+func Floats(count: Int) -> Float {
+    var rows: Array<Float> = [1.5];
+    for i in 0..count { ArrayPush(rows, 0.5); }
+    return rows[0] + rows[count];
+}
+
+func Flags(count: Int) -> Bool {
+    var rows: Array<Bool> = [true];
+    if count > 3 { rows = [false, true]; }
+    return rows[ArrayLength(rows) - 1];
+}
+
+func Main() -> Void {
+    var total: Int = 0;
+    for turn in 1..200 {
+        total = total + Early(turn) + Replaced(turn) + Turns(turn % 9);
+        total = total + Deferred(turn) + Held(turn) + First(turn);
+        total = total + Renewed(turn);
+        if Flags(turn) && Floats(turn) > 1.0 { total = total + 1; }
+    }
+    for turn in 1..20 { total = total + Joined(turn); }
+    Log(total);
+}

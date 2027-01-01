@@ -8,6 +8,19 @@ static const BorrowRow borrow_rows[] = {
 #undef PGY_BUILTIN_ARGUMENT_RETENTION
 #undef PGY_RETENTION_ARGUMENT_ANY
 
+/* The exact name/ordinal/arity row is the retention authority for a stdlib or
+ * builtin call. Do not re-derive the same fact from its return type: allocating
+ * readers such as StringJoin return a String while retaining neither input.
+ * Missing rows still fail closed. */
+bool mir_builtin_borrows_argument(const char *name, size_t ordinal, size_t arity)
+{
+    for (size_t row = 0; row < sizeof(borrow_rows) / sizeof(borrow_rows[0]); row++)
+        if (strcmp(borrow_rows[row].name, name) == 0 &&
+            (borrow_rows[row].argument == SIZE_MAX || borrow_rows[row].argument == ordinal) &&
+            (borrow_rows[row].arity == SIZE_MAX || borrow_rows[row].arity == arity)) return true;
+    return false;
+}
+
 static bool declared_cleanup_argument(const MIRRoutine *caller,
     uint32_t identity, size_t ordinal, size_t arity,
     bool require_string_array, bool allow_value_result)
@@ -145,15 +158,7 @@ bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,
                 r, node->call_target_syntax_id, ordinal, arity);
         if (g->nodes[node->left].binding_syntax_id != 0 ||
             g->nodes[node->left].source_binding_syntax_id != 0) return false;
-        /* The exact name/ordinal/arity row is the retention authority for a
-         * stdlib or builtin call. Do not re-derive the same fact from its
-         * return type: allocating readers such as StringJoin return a String
-         * while retaining neither input. Missing rows still fail closed. */
-        for (size_t row = 0; row < sizeof(borrow_rows) / sizeof(borrow_rows[0]); row++)
-            if (strcmp(borrow_rows[row].name, node->call_target_name) == 0 &&
-                (borrow_rows[row].argument == SIZE_MAX || borrow_rows[row].argument == ordinal) &&
-                (borrow_rows[row].arity == SIZE_MAX || borrow_rows[row].arity == arity)) return true;
-        return false;
+        return mir_builtin_borrows_argument(node->call_target_name, ordinal, arity);
     }
     return false;
 }

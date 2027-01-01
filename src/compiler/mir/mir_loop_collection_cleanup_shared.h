@@ -27,7 +27,6 @@ typedef struct { const char *name; size_t argument, arity; } BorrowRow;
 #define PGY_BUILTIN_ARGUMENT_RETENTION(identity, name, argument, retention) { name, argument, SIZE_MAX },
 #define PGY_STDLIB_ARGUMENT_RETENTION(identity, name, argument, retention, arity) { name, argument, arity },
 
-typedef struct { uint32_t binding; const char *value; } ScalarView;
 typedef enum { COLLECTION_BORROW, MAP_SCALAR, MAP_STRING, MAP_STRING_VIEW } MIRLocalUse;
 
 bool mir_loop_cleanup_borrowed_argument(const MIRRoutine *r,

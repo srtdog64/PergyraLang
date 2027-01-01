@@ -15,6 +15,7 @@
 #include "compiler/hir.h"
 #include "compiler/rir.h"
 #include "compiler/mir.h"
+#include "compiler/mir/mir_value_release.h"
 #include "compiler/mir/mir_intent_execution.h"
 #include "compiler/mir/mir_parallel_capture_facts.h"
 #include "compiler/mir/mir_abi_layout.h"
@@ -960,6 +961,7 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_runtime_call_abi.cases.h"
 #include "tests/mir/test_mir_machine_contact_identity.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity.cases.h"
+#include "tests/mir/test_mir_destructure_identity.cases.h"
 #include "tests/mir/test_mir_destructure_storage.cases.h"
 #include "tests/mir/test_mir_lexical_binding_identity_part_2.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation.cases.h"
@@ -973,6 +975,7 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_collection_ownership_validation_9.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation_10.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation_11.cases.h"
+#include "tests/mir/test_mir_value_release.cases.h"
 #include "tests/mir/test_mir_collection_handoff.cases.h"
 
 static void
@@ -1023,6 +1026,7 @@ test_mir_lowering(void)
     test_mir_collection_ownership_validation_9();
     test_mir_collection_ownership_validation_10();
     test_mir_collection_ownership_validation_11();
+    test_mir_value_release();
     test_mir_collection_handoff();
 }
 

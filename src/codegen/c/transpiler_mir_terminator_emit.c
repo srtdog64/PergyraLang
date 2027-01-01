@@ -99,10 +99,6 @@ transpiler_emit_mir_branch_terminator(const MIRRoutine *mir_routine,
         return false;
     }
 
-    if (block->has_succ_true) {
-        transpiler_emit_mir_phi_copies(ctx->out, ctx, ctx->indent, block_index,
-            block, &mir_routine->blocks[block->succ_true]);
-    }
     if (!transpiler_emit_mir_pin_exit_local(ctx->out, ctx, block,
                                             block_reason,
                                             block_reason_cap)) {
@@ -115,6 +111,10 @@ transpiler_emit_mir_branch_terminator(const MIRRoutine *mir_routine,
     transpiler_write_condition_head(ctx, "if", cond, " {\n");
     if (!transpiler_emit_collection_retirements(ctx, block, block->succ_true, ctx->indent + 1)) {
         free(cond); return false;
+    }
+    if (block->has_succ_true) {
+        transpiler_emit_mir_phi_copies(ctx->out, ctx, ctx->indent + 1, block_index,
+            block, &mir_routine->blocks[block->succ_true]);
     }
     write_indent_to(ctx->out, ctx->indent + 1);
     codebuf_write(ctx->out, "goto _pgy_mir_bb_%s_%zu;\n",

@@ -613,6 +613,8 @@ typedef struct
     MIRIntentTerminalTransitionFact *intent_terminal_transitions;
     size_t             intent_terminal_transition_count;
     size_t             intent_terminal_transition_capacity;
+    /* Every return hands the caller Array storage nothing else holds. */
+    bool               returns_owned_value;
     bool               produces_string_receipt;
     size_t             string_receipt_width;
     bool               string_receipt_general;

@@ -71,6 +71,10 @@ transpiler_materialize_pending_inst_uses(CodeBuf *buf,
             "MIR pending-use materialization requires routine source-local facts");
         return false;
     }
+    /* A retirement names the version it releases. The source name keeps the
+     * version the block left it at. */
+    if (inst->collection_cleanup_kind != 0)
+        return true;
 
     for (size_t i = 0; i < inst->use_count; i++) {
         const char *versioned_use = inst->uses[i];

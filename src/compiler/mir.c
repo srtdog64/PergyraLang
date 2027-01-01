@@ -16,6 +16,7 @@
 #include "mir/mir_lower_population.h"
 #include "mir/mir_lower_declaration_inventory.h"
 #include "mir/mir_loop_collection_cleanup.h"
+#include "mir/mir_value_release.h"
 #include "mir/mir_inout_member_copyout_owner.h"
 #include "mir/mir_program_fact_validate.h"
 #include "mir/mir_resource_runtime_population.h"
@@ -531,6 +532,10 @@ mir_lower(const MIRLowerRequest *request, char **error_message)
         }
     }
     mir_refresh_non_cfg_body_fallback_inventory(mir);
+    if (!mir_plan_value_releases(mir, error_message)) {
+        mir_destroy(mir);
+        return NULL;
+    }
     if (!mir_plan_string_result_releases(mir)) {
         if (error_message && !*error_message)
             *error_message = pergyra_strdup("Cannot allocate MIR String release plan");
