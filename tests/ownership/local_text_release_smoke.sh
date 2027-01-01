@@ -14,7 +14,7 @@ clang "${flags[@]}" -DPGY_LLVM_ENABLED -c src/runtime/pgy_runtime_lib.c -o "$wor
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
 source=tests/ownership/local_text_release.pgy
-printf '%s\n' 446 1107 607 35 plain plain none-x 8 3 cxxxxx ablater 1 end. end.. abc/c '<N4!><K!>N4!!' 50 t0 'a!a!bt2' >"$work/expected"
+printf '%s\n' 446 1107 607 35 plain plain none-x 8 3 cxxxxx ablater 1 end. end.. abc/c '<N4!><K!>N4!!' 50 t0 'a!a!bt2' 62 >"$work/expected"
 "$pgy" "$source" --native-pipeline --backend=c --emit-c -o "$work/c.c"
 "$pgy" "$source" --native-pipeline --backend=llvm --emit-llvm -o "$work/plain.ll"
 opt -passes=forceattrs,verify -force-attribute=sanitize_address -S "$work/plain.ll" -o "$work/llvm.ll"

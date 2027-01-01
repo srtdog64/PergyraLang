@@ -144,6 +144,16 @@ func Beside(word: String, n: Int) -> String {
     return "${kept}${next}${turn}";
 }
 
+// What only looked at a text has storage of its own once it is assigned.
+func Turned(word: String) -> Int {
+    let first = word;
+    let second = first;
+    var shown = second;
+    var other = "static";
+    shown = other;
+    return StringLength(shown) * 10 + StringLength(second);
+}
+
 func Fail(why: String) -> Never {
     Log(why);
     Exit(3);
@@ -173,4 +183,5 @@ func Main() -> Void {
     Log(Shown(4));
     Log(ToString(Parts("first") + Checked(40)));
     Log(Beside("a", 3));
+    Log(ToString(Turned("ab")));
 }

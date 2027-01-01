@@ -148,8 +148,13 @@ static void settle_lets(Plan *p)
         }
     }
     for (size_t k = 0; k < p->store_count; k++) {
-        const Store *s = &p->stores[k];
-        if (s->from == NONE || s->value == NONE || s->alias || p->values[s->value].looks_at != NONE) continue;
+        Store *s = &p->stores[k];
+        if (s->from == NONE || s->value == NONE || s->alias) continue;
+        if (p->values[s->value].looks_at != NONE) {
+            /* A view that is assigned again takes copies from then on. */
+            s->alias = s->in_place;
+            continue;
+        }
         p->values[s->value].joined = p->values[s->from].joined = true;
         p->values[group_of(p, s->value)].group = group_of(p, s->from);
         *state_at(p, s->block, s->from) |= HANDED_ON;
