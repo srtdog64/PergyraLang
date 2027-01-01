@@ -10,7 +10,8 @@ them is out of scope. The plan, the measurements and the current state are in
 `docs/agent_work_directives/v1_scope_ownership_and_selfhost_generality_2026-10-14.md`.
 
 - **No leaks, the first condition.** A program the compiler admits releases
-  everything it allocates, with no manual release in its source
+  everything it allocates, with no manual release in its source, on native C,
+  native LLVM, default C and default LLVM alike
   ([2027-01-01 decision](docs/truth/decisions/2027-01-01_no_leaks_is_the_first_v1_condition.md)).
   - LeakSanitizer reports nothing when `Main` returns.
   - Memory does not grow with the number of repetitions when the data the

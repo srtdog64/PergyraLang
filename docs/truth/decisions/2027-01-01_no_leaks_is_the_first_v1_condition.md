@@ -9,6 +9,11 @@ before the others.
 A program the compiler admits releases everything it allocates, with no manual
 release in its source. Ownership automation is not done while this fails.
 
+It holds on all four legs: native C, native LLVM, default C and default LLVM.
+The user makes the game in Godot, ports it to Pergyra on native C, and then
+tests it again with the self-hosted compiler. Native leaks are therefore fixed
+before the leaks of the default legs.
+
 ## Why
 
 Automatic cleanup is the reason the language tracks ownership. The conditions
@@ -40,8 +45,5 @@ baseline.
 
 ## Not decided here
 
-- Whether the native C and LLVM legs must also reach zero for V1. Native
-  [becomes the frozen oracle after V1](2026-11-24_native_pipeline_becomes_frozen_oracle_after_v1.md).
-  Until the user decides, all four legs are measured and reported.
 - How a String that may be fixed text or owned text is released when a
   container or an `Option` holds it.

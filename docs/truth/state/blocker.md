@@ -20,21 +20,21 @@ Checked 2027-01-01 KST.
 ## Values that nobody releases
 
 This is [V1's first condition](../decisions/2027-01-01_no_leaks_is_the_first_v1_condition.md).
-In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 207 are
-clean on both default legs, and 63 leak only on default C. Memory is judged
-alone: zero leaks and zero double frees.
+In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 132 are
+clean on all four legs and 207 on both default legs.
+
+**Native comes first**: the game runs there first. One unknown statement turns
+off [every text release of its function](../evidence/2027-01-01_leak_baseline.md#native-gives-up-the-releases-of-a-whole-function).
 
 Each holder now has [its own storage](../evidence/2026-12-28_one_storage_one_holder.md),
-so a place can release by its type at exit unless it only borrows. The
-[release plan](../../../src/self_hosted/compiler/owned_storage_release_plan_owner.pgy)
+so a place can release by its type at exit unless it only borrows. The default
+legs' [release plan](../../../src/self_hosted/compiler/owned_storage_release_plan_owner.pgy)
 still leaves these out, largest first:
 
 1. Arrays of records whose String or Array field is read through an element.
 2. The value inside an `Option`, `Result` or enum.
 3. Fields of classes and subjects.
 4. `Array<String>` locals bound again, and partial handovers to an `own` formal.
-5. Natively: every `Array<Int>` local, copies the checker lands in plain locals,
-   and pushed literals.
 
 The fuzz generator counts a leak as a failure once these are closed.
 

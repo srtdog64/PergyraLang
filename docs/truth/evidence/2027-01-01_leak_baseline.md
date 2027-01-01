@@ -41,6 +41,34 @@ amount of data in both. The cells give the peak resident size.
 | A String inside a returned `Option` | 2, 2 MB | 2, 3 MB | **5, 33 MB** | **5, 33 MB** |
 | A method that replaces a String field | **5, 33 MB** | **5, 33 MB** | **5, 33 MB** | **5, 33 MB** |
 
+## Native gives up the releases of a whole function
+
+One loop makes a text in each step, 100,000 and 1,000,000 times. Each row adds
+one statement before the loop that has nothing to do with that text.
+
+| Added before the loop | Native C | Native LLVM | Default C | Default LLVM |
+|---|---|---|---|---|
+| Nothing | 2, 2 MB | 2, 2 MB | **5, 33 MB** | 2, 2 MB |
+| `var xs: Array<Int> = [1]` | **5, 33 MB** | **5, 33 MB** | 2, 2 MB | 2, 2 MB |
+| A push onto that Array | **5, 33 MB** | **5, 33 MB** | 2, 2 MB | 2, 2 MB |
+| A write to a record field | **5, 33 MB** | **5, 33 MB** | **5, 33 MB** | 2, 2 MB |
+| A method call on a class value | **5, 33 MB** | **5, 33 MB** | **5, 33 MB** | 2, 2 MB |
+| A `defer` block | **5, 33 MB** | **5, 33 MB** | **5, 33 MB** | 2, 2 MB |
+
+`mir_string_result_local_reader` in `src/compiler/mir/mir_string_result_local.c`
+walks the function against a list of known statements. The first one that is not
+on the list turns off every text release it plans in that function.
+
+Steps that replace a value leak natively too: a text local, an Array local, a
+String field, `xs[0] = text`, `xs[0] = Enemy(...)`, and a field written by a
+method of a class or a subject all went from 5 or 6 MB to 33 or 40 MB. So did a text returned by a
+function and an `Array<Int>` local of a called function.
+
+Over the 187 sampled programs that leak on native C, the runtime call that made
+the lost storage was `pgy_array_new_Int` in 64 and `StringConcat` in 55, then
+`pgy_array_new_String` in 23 and `pgy_array_push_Int` in 22. A program can be in
+more than one group.
+
 ## Causes seen in fourteen small programs
 
 Each has one to three statements. Native C leaks in 9 of them. Default C leaks
@@ -58,6 +86,9 @@ in 9 and refuses 2.
   `src/self_hosted/compiler/owned_local_record_array_owner.pgy`. A String kept
   in an Array literal, or read out of an `Option` by `match`, stays allocated
   too.
+
+Found on the way: native C does not compile a program with a type named `H`,
+because `pgy_runtime_qubit_inline.h` defines a function of that name.
 
 Not measured: the other 1,633 programs, and programs that run tasks for a long
 time.
