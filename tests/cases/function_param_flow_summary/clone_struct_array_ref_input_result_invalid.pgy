@@ -1,8 +1,8 @@
-// Clone of an Array of structs copies each struct by value, so the clone's
-// elements share the borrowed input's inner Array storage: MakeCopy returns
-// them past its own input.
+// Clone of an Array of structs shares each struct's Set, so the clone's
+// elements share the borrowed input's inner storage: MakeCopy returns them past
+// its own input.
 struct Inner {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Holder {
@@ -15,7 +15,7 @@ func Copy(ref input: Holder) -> Array<Inner> {
 
 func MakeCopy() -> Array<Inner> {
     let ids: Array<Int> = [1];
-    let items: Array<Inner> = [Inner(ids)];
+    let items: Array<Inner> = [Inner(ids, SetNew())];
     let input: Holder = Holder(items);
     return Copy(input);
 }

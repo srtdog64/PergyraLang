@@ -1,6 +1,6 @@
 // An Array of records moves into the generic Wrap and is grown and read
-// again; Clone copies it only by value, so the later use stays refused.
-struct Point { x: Int; }
+// again; a Clone shares each Set, so the later use stays refused.
+struct Point { x: Int; marks: Set<Int>; }
 
 func Wrap<T>(value: T) -> Array<T>
 {
@@ -9,9 +9,9 @@ func Wrap<T>(value: T) -> Array<T>
 
 func Main() -> Void
 {
-    var points: Array<Point> = [Point { x: 1 }];
+    var points: Array<Point> = [Point { x: 1, marks: SetNew() }];
     let wrapped: Array<Array<Point>> = Wrap(points);
-    ArrayPush(points, Point { x: 2 });
+    ArrayPush(points, Point { x: 2, marks: SetNew() });
     Log(ToString(ArrayLength(points)));
     Log(ToString(wrapped[0][0].x));
 }

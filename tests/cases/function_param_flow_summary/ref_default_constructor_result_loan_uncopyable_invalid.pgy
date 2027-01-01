@@ -1,4 +1,4 @@
-struct Item { names: Array<String>; }
+struct Item { names: Array<String>; marks: Set<Int>; }
 struct Source { items: Array<Item>; }
 struct Envelope { source: Source; }
 struct Carrier { source: Source; }
@@ -18,6 +18,6 @@ func Route(ref envelope: Envelope) -> Int {
     return Consume(carrier);
 }
 func Main() -> Int {
-    let envelope: Envelope = Envelope(Source([Item(["alpha"])]));
+    let envelope: Envelope = Envelope(Source([Item(["alpha"], SetNew())]));
     return Route(envelope);
 }

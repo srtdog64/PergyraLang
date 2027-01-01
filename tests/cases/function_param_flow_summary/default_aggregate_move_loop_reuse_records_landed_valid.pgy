@@ -1,0 +1,31 @@
+// The program of default_aggregate_move_loop_reuse_invalid.pgy without its
+// Set: every part can be copied whole, so the compiler copies what changes.
+struct Pair {
+    a: Int;
+    name: String;
+}
+
+struct Rows {
+    ids: Array<Int>;
+    pairs: Array<Pair>;
+}
+
+func AddBlock(rows: Rows) -> Rows {
+    var ids: Array<Int> = rows.ids;
+    ArrayPush(ids, ArrayLength(ids));
+    return Rows(ids, rows.pairs);
+}
+
+func Main() -> Int {
+    let ids: Array<Int> = [1];
+    let a: Rows = Rows(ids, []);
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 2 {
+        let b: Rows = AddBlock(a);
+        total = total + ArrayLength(b.ids);
+        i = i + 1;
+    }
+    Print(ToString(total));
+    return 0;
+}

@@ -1,9 +1,9 @@
 // ShelfOf lends Main's local store twice, and Main pushes onto the second
-// loan's boxes while it still uses store. A Clone of a Shelf copies its
-// Array of Box structs only by value, so no copy is landed: Main's later use
-// of store is refused.
+// loan's boxes while it still uses store. A Clone of a Shelf shares the Sets
+// of its Box structs, so no copy is landed: Main's later use of store is
+// refused.
 struct Box {
-    items: Array<Int>;
+    items: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Shelf {
@@ -20,13 +20,13 @@ func ShelfOf(store: Store) -> Shelf {
 }
 
 func Main() -> Int {
-    let store: Store = Store(Shelf([Box([1]), Box([2])]), 0);
+    let store: Store = Store(Shelf([Box([1], SetNew()), Box([2], SetNew())]), 0);
     let first: Shelf = ShelfOf(store);
     var second: Shelf = ShelfOf(store);
-    ArrayPush(second.boxes, Box([9]));
-    ArrayPush(second.boxes, Box([9]));
-    ArrayPush(second.boxes, Box([9]));
-    ArrayPush(second.boxes, Box([9]));
+    ArrayPush(second.boxes, Box([9], SetNew()));
+    ArrayPush(second.boxes, Box([9], SetNew()));
+    ArrayPush(second.boxes, Box([9], SetNew()));
+    ArrayPush(second.boxes, Box([9], SetNew()));
     Print(ToString(ArrayLength(second.boxes) + ArrayLength(first.boxes) + store.shelf.boxes[1].items[0]));
     return 0;
 }

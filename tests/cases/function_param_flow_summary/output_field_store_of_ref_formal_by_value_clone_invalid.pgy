@@ -1,9 +1,9 @@
-// Clone copies an Array of structs only by value, so a copy assigned into
-// the inout output would still share the rows' storage with branch: nothing
-// lands, and Merge may not hand its ref formal to Join.
+// Clone shares the Sets of an Array of structs, so a copy assigned into the
+// inout output would still share the rows' storage with branch: nothing lands,
+// and Merge may not hand its ref formal to Join.
 struct Row {
     name: String;
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Flow {
@@ -24,7 +24,7 @@ func Main() -> Int {
     let empty: Array<Row> = [];
     var target: Flow = Flow(empty, 0);
     let ids: Array<Int> = [1];
-    let rows: Array<Row> = [Row("a", ids)];
+    let rows: Array<Row> = [Row("a", ids, SetNew())];
     let branch: Flow = Flow(rows, 1);
     Merge(target, branch);
     Print(ToString(target.count));

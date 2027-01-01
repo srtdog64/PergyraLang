@@ -2,7 +2,7 @@
 // That Array's storage is the one Main's graph names, so the call moves the
 // graph.
 struct Block {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -16,7 +16,7 @@ func Grow(graph: Graph) -> Int {
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph([Block([1])]);
+    let graph: Graph = Graph([Block([1], SetNew())]);
     let grown: Int = Grow(graph);
     Print(ToString(graph.blocks[0].ids[0] + grown));
     return 0;

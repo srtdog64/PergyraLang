@@ -1,0 +1,35 @@
+// The program of
+// loan_owner_written_by_indexed_assignment_after_loan_invalid.pgy without its
+// Set: every part can be copied whole, so the compiler copies what changes.
+struct Cell {
+    value: Int;
+}
+
+struct Arena {
+    texts: Array<String>;
+    cells: Array<Cell>;
+}
+
+struct Graph {
+    arena: Arena;
+}
+
+struct Surfaces {
+    graph: Graph;
+}
+
+func SurfacesFrom(graph: Graph) -> Surfaces {
+    return Surfaces(graph);
+}
+
+func Check() -> Int {
+    let valid: Graph = Graph(Arena([Concat("a", ""), Concat("b", "")], [Cell(1)]));
+    var surfaces: Surfaces = SurfacesFrom(valid);
+    surfaces.graph.arena.texts[0] = "missing";
+    return StringLength(valid.arena.texts[0]);
+}
+
+func Main() -> Int {
+    Print(ToString(Check()));
+    return 0;
+}

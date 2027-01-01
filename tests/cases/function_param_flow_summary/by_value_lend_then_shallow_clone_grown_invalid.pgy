@@ -1,6 +1,6 @@
-// FirstRow lends rows; a Clone of rows copies its Array of Rows only by
-// value, so an Array inside a Row of the copy is still the one the loan holds.
-// `grown` takes a Clone of that Array: it reaches 6 and first.ids stays [1, 2].
+// FirstRow lends rows, and a Clone of rows copies every Row with its Array.
+// `grown` takes an Array out of that copy, so it grows to 6 elements without
+// another copy and first.ids stays [1, 2].
 struct Row {
     ids: Array<Int>;
 }

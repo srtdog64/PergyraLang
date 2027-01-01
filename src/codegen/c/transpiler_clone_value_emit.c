@@ -31,12 +31,18 @@
 static char *transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
                                        const char *value, int depth, size_t *next);
 
+/* An Array is copied with its elements. The runtime copies a scalar, a
+ * String and an Array over those; the loop copies what any other element
+ * holds. An element the emitter copies by value needs no loop, and the
+ * checker keeps a Clone of such an Array dependent on its argument. The
+ * number of Strings in it is not known here, so no slot tracks them. */
 static char *
 transpiler_clone_array(TranspilerCtx *ctx, const char *type_name,
                        const char *value, int depth)
 {
     const char *inner = NULL;
     char inner_buf[128];
+    char *element_type = NULL;
 
     if (!transpiler_resolve_unary_constructed_inner(ctx, type_name, "Array",
             inner_buf, sizeof(inner_buf), &inner)) {
@@ -46,23 +52,34 @@ transpiler_clone_array(TranspilerCtx *ctx, const char *type_name,
             "C backend: Clone requires concrete Array<T> metadata");
         return NULL;
     }
-    if (transpiler_type_name_is_array(inner)
-        && transpiler_array_copy_leaf_suffix(ctx, inner) == NULL) {
-        /* A field of such an Array is copied by value; the checker keeps
-         * that Clone dependent on its argument. */
-        if (depth > 0)
-            return strdup(value);
-        transpiler_set_backend_error_with_hints(ctx, PGY_CODE_C_TYPE_UNSUPPORTED,
-            PGY_CAUSE_C_TYPE_UNSUPPORTED, PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
-            "C backend: Clone has no concrete nested-array copy operation");
-        return NULL;
-    }
+    bool runtime_copies = strcmp(inner, "String") == 0
+        || (transpiler_type_name_is_array(inner)
+            && transpiler_array_copy_leaf_suffix(ctx, inner) != NULL);
+    element_type = strdup(inner);
     transpiler_array_inner_sanitize_suffix(inner_buf, sizeof(inner_buf), &inner);
     int tmp_id = ++ctx->tmp_counter;
-    return strdup_fmt(
-        "({ PgyArray_%s _pgy_array_clone_%d = %s; "
-        "pgy_array_clone_%s(&_pgy_array_clone_%d); })",
-        inner, tmp_id, value, inner, tmp_id);
+    char *element = strdup_fmt("_pgy_array_copy_%d.data[_pgy_array_at_%d]", tmp_id, tmp_id);
+    char *copy = element == NULL || element_type == NULL ? NULL
+        : runtime_copies ? strdup(element)
+        : transpiler_clone_value_at(ctx, element_type, element, depth + 1, NULL);
+    char *result = NULL;
+    if (copy != NULL && strcmp(copy, element) == 0)
+        result = strdup_fmt(
+            "({ PgyArray_%s _pgy_array_clone_%d = %s; "
+            "pgy_array_clone_%s(&_pgy_array_clone_%d); })",
+            inner, tmp_id, value, inner, tmp_id);
+    else if (copy != NULL)
+        result = strdup_fmt(
+            "({ PgyArray_%s _pgy_array_clone_%d = %s; "
+            "PgyArray_%s _pgy_array_copy_%d = pgy_array_clone_%s(&_pgy_array_clone_%d); "
+            "for (size_t _pgy_array_at_%d = 0; _pgy_array_at_%d < _pgy_array_copy_%d.length; _pgy_array_at_%d++) "
+            "%s = %s; _pgy_array_copy_%d; })",
+            inner, tmp_id, value, inner, tmp_id, inner, tmp_id,
+            tmp_id, tmp_id, tmp_id, tmp_id, element, copy, tmp_id);
+    free(copy);
+    free(element);
+    free(element_type);
+    return result;
 }
 
 static char *

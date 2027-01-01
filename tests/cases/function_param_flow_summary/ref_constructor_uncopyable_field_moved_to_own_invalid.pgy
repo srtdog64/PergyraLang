@@ -1,7 +1,7 @@
-// Array<struct> has no deep Clone contract. A borrowed field of that type
-// must remain refused instead of becoming a shallow second owner.
+// An Array of structs with a Set has no deep Clone. A borrowed field of that
+// type must remain refused instead of becoming a shallow second owner.
 struct Item {
-    names: Array<String>;
+    names: Array<String>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Source {
@@ -26,6 +26,6 @@ func Route(ref source: Source) -> Int {
 }
 
 func Main() -> Int {
-    let source: Source = Source([Item(["alpha"])]);
+    let source: Source = Source([Item(["alpha"], SetNew())]);
     return Route(source);
 }

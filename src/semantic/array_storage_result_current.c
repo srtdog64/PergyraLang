@@ -147,8 +147,44 @@ semantic_array_storage_default_formal_element_result_current(
     return reached != 0 && elements != 0 && recorded == reached;
 }
 
+/* Whether an argument of `call`, or of a call inside one, names `formal_id`. */
+static bool
+array_result_call_passes_formal(const ASTNode *call, uint32_t formal_id)
+{
+    if (call == NULL || call->type != AST_CALL) return false;
+    for (size_t a = 0; a < ast_call_arg_count(call); a++) {
+        const ASTNode *actual = ast_call_argument(call, a);
+        const ASTNode *root = actual;
+        while (root != NULL && (root->type == AST_MEMBER_ACCESS || root->type == AST_ARRAY_ACCESS))
+            root = root->type == AST_MEMBER_ACCESS
+                ? ast_member_object(root) : ast_array_access_array(root);
+        if (root != NULL && root->type == AST_IDENTIFIER
+            && ast_identifier_binding_syntax_id(root) == formal_id) return true;
+        if (array_result_call_passes_formal(actual, formal_id)) return true;
+    }
+    return false;
+}
+
+/* A returned local that a call built from the formal: that call takes a Clone
+ * of its argument, so the local starts with storage of its own. */
+static bool
+array_result_local_born_from_formal(SemanticContext *ctx,
+    const ArrayStorageDeferredPreservationStore *storage,
+    const ArrayStorageOwnedReturn *event, uint32_t formal_id)
+{
+    if (formal_id == 0 || event->source != ARRAY_RESULT_OWNED_BINDING) return false;
+    for (size_t i = 0; i < storage->result_count; i++) {
+        const ASTNode *call = storage->results[i].birth.call;
+        if (storage->results[i].birth.binding_id == event->binding_id
+            && array_result_call_passes_formal(call, formal_id)
+            && semantic_array_storage_select_result_actual_copies(ctx, call))
+            return true;
+    }
+    return false;
+}
+
 bool
-semantic_array_storage_select_default_formal_return_copies(
+semantic_array_storage_select_return_copies(
     SemanticContext *ctx, ASTNode *decl, uint32_t formal_id,
     bool *selected_out)
 {
@@ -160,7 +196,7 @@ semantic_array_storage_select_default_formal_return_copies(
         return false;
     *selected_out = false;
     if (storage == NULL || decl == NULL || decl->type != AST_FUNC_DECL
-        || formal_id == 0 || flow == NULL
+        || flow == NULL
         || flow->failed || !semantic_param_publication_inputs_ready(ctx))
         return false;
 
@@ -168,12 +204,13 @@ semantic_array_storage_select_default_formal_return_copies(
     for (size_t p = 0; p < ast_func_param_count(decl); p++) {
         FuncParam *formal = ast_func_param(decl, p);
         if (formal != NULL && ast_func_param_stable_id(formal) == formal_id
-            && formal->mode == PARAM_MODE_DEFAULT)
+            && (formal->mode == PARAM_MODE_DEFAULT
+                || formal->mode == PARAM_MODE_MUT_REF))
             formal_matches++;
     }
     size_t index_at = function_param_flow_program_point_index_find(
         flow, ast_node_stable_id(decl));
-    if (formal_matches != 1 || index_at == SIZE_MAX)
+    if ((formal_id != 0 && formal_matches != 1) || index_at == SIZE_MAX)
         return false;
     FunctionParamFlowProgramPointIndex *index =
         flow->program_point_indexes[index_at];
@@ -209,17 +246,32 @@ semantic_array_storage_select_default_formal_return_copies(
         if (event == NULL || event->decl_id != ast_node_stable_id(decl)
             || event->statement_id != claim->id)
             return false;
-        if (event->source != ARRAY_RESULT_DEFAULT_FORMAL
-            || event->binding_id != formal_id)
+        bool kept = event->source == ARRAY_RESULT_CALLER_STORAGE
+            && (formal_id == 0 || event->binding_id == formal_id);
+        /* A call result that carries the formal, or a place without a proof
+         * of its own, is copied as a whole. */
+        bool handed_on = formal_id != 0
+            && ((event->source == ARRAY_RESULT_DECLARED_CALL
+                    && array_result_call_passes_formal(event->value, formal_id))
+                || (event->source == ARRAY_RESULT_UNPROVED && event->value != NULL
+                    && (event->value->type == AST_IDENTIFIER
+                        || event->value->type == AST_MEMBER_ACCESS
+                        || event->value->type == AST_ARRAY_ACCESS)));
+        if (array_result_local_born_from_formal(ctx, storage, event, formal_id)) {
+            selected++;
+            continue;
+        }
+        if (!kept && !handed_on && (event->source != ARRAY_RESULT_DEFAULT_FORMAL
+            || event->binding_id != formal_id))
             continue;
 
         ASTNode *callee = NULL;
         const Type *callee_result = NULL;
         if (event->value == NULL || ast_node_stable_id(event->value) == 0
             || !type_is_constructed_named(event->type, "Array")
-            || !semantic_array_storage_return_source_current(
-                ctx, event, &callee, &callee_result)
-            || callee != NULL || callee_result != NULL
+            || (!kept && !handed_on && (!semantic_array_storage_return_source_current(
+                    ctx, event, &callee, &callee_result)
+                || callee != NULL || callee_result != NULL))
             || !semantic_loan_copy_landing_select_typed_carrier(
                 ctx, event->value, event->type))
             return false;

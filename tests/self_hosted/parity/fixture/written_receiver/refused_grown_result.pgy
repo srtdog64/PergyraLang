@@ -1,7 +1,7 @@
 // unproduced borrow_boundary_escape
-// native refuses Array return still carries backing
-// The result still names the array `bag` holds. Growing it would leave `bag`
-// reading storage that was given back.
+// native prints 1
+// The method returns the array `bag` holds. Native copies it at the return, so
+// growing the result leaves `bag` as it was. The default routes refuse it.
 class Bag {
     let names: Array<Int>;
     func Names(self) -> Array<Int> { return names; }

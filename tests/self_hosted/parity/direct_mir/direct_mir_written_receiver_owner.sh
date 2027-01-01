@@ -20,7 +20,8 @@ says() { sed -n "s,^// $2 ,,p" "$1" | tr -d '\r'; }
 native() { # native FILE BACKEND
     local name backend="$2" prints reason status=0
     name="$(basename "$1" .pgy)"
-    prints="$(says "$1" prints)"
+    prints="$(says "$1" 'native prints')"
+    [[ -n "$prints" ]] || prints="$(says "$1" prints)"
     reason="$(says "$1" 'native refuses')"
     "$PGY" "$1" --native-pipeline "--backend=$backend" -o "$WORK/$name-$backend.exe" \
         >"$WORK/$name-$backend.log" 2>&1 || status=$?

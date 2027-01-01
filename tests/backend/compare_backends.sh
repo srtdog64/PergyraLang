@@ -1712,6 +1712,8 @@ main() {
         "tests/cases/backend_compare/stdlib_string_window_subindexof_with_len"
         "tests/cases/backend_compare/stdlib_string_window_substartswith"
         "tests/cases/backend_compare/stdlib_string_window_substartswith_with_len"
+        "tests/cases/backend_compare/returned_array_is_a_value"
+        "tests/cases/backend_compare/record_array_copy"
     )
 
     local use_default_cases=0

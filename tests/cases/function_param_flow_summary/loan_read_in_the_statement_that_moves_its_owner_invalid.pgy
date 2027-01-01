@@ -1,7 +1,7 @@
-// A loan held by no local still lives until its statement ends: the view
-// passed to First is read after the copy moved into the second argument.
+// A loan held by no local still lives until its statement ends: the view passed
+// to First is read after the copy moved into the second argument.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -27,7 +27,7 @@ func ViewAt(graph: Graph, i: Int) -> View {
 }
 
 func First(view: View, held: Holder) -> Int {
-    held.graph.arena.rows[0] = Cell(7);
+    held.graph.arena.rows[0] = Cell(7, SetNew());
     return view.rows[0].value;
 }
 
@@ -37,7 +37,7 @@ func WithGraph(graph: Graph) -> Int {
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph(Arena(false, [Cell(1), Cell(2), Cell(3)]));
+    let graph: Graph = Graph(Arena(false, [Cell(1, SetNew()), Cell(2, SetNew()), Cell(3, SetNew())]));
     Print(ToString(WithGraph(graph)));
     return 0;
 }

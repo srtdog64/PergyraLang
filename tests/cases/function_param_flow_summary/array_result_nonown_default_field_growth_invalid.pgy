@@ -1,15 +1,15 @@
-struct State { rows: Array<String>; }
+struct Tag { name: String; marks: Set<Int>; } struct State { rows: Array<Tag>; }
 
-func Extract(state: State) -> Array<String>
+func Extract(state: State) -> Array<Tag>
 {
     return state.rows;
 }
 
-func Consume(own rows: Array<String>) -> Int
+func Consume(own rows: Array<Tag>) -> Int
 {
     var i: Int = 0;
     while i < 64 {
-        ArrayPush(rows, "next");
+        ArrayPush(rows, Tag("next", SetNew()));
         i = i + 1;
     }
     return ArrayLength(rows);
@@ -17,8 +17,8 @@ func Consume(own rows: Array<String>) -> Int
 
 func Main() -> Void
 {
-    let state: State = State(["row"]);
-    let rows: Array<String> = Extract(state);
+    let state: State = State([Tag("row", SetNew())]);
+    let rows: Array<Tag> = Extract(state);
     Log(Consume(rows));
-    Log(state.rows[0]);
+    Log(state.rows[0].name);
 }

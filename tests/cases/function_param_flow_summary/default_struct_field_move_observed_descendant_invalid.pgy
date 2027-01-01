@@ -1,7 +1,7 @@
 // Growing the returned field invalidates the old descriptor.  Passing its
 // containing value to a callee that reads that exact field must stay refused.
 struct FieldMoveCell {
-    values: Array<Int>;
+    values: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct FieldMoveGraph {
@@ -28,10 +28,10 @@ func FieldMoveReadGraph(facts: FieldMoveFacts) -> Int {
 
 func Main() -> Int {
     let facts: FieldMoveFacts = FieldMoveFacts(
-        FieldMoveGraph([FieldMoveCell([1, 2])], true), 7
+        FieldMoveGraph([FieldMoveCell([1, 2], SetNew())], true), 7
     );
     var capture: FieldMoveCapture = FieldMoveCaptureGraph(facts.graph);
-    ArrayPush(capture.graph.rows, FieldMoveCell([3]));
+    ArrayPush(capture.graph.rows, FieldMoveCell([3], SetNew()));
     Print(ToString(FieldMoveReadGraph(facts)));
     Print(ToString(ArrayLength(capture.graph.rows)));
     return 0;

@@ -1,8 +1,8 @@
-// The stored struct holds an Array of structs, which Clone copies by value:
-// a copy would still share the context's storage. Nothing lands, and Main's
-// later use is refused as an outward escape; a shallow Clone cannot recover authority.
+// The stored struct holds structs with a Set, which Clone shares: a copy would
+// still share the context's storage. Nothing lands, and Main's later use is
+// refused as an outward escape; a shallow Clone cannot recover authority.
 struct Part {
-    name: String;
+    name: String; marks: Set<Int>; // not copied by Clone
 }
 
 struct Context {
@@ -20,7 +20,7 @@ func Reserve(context: Context, offset: Int, inout observations: Array<Observatio
 }
 
 func Main() -> Int {
-    let context: Context = Context([Part(StringConcat("a", "b"))]);
+    let context: Context = Context([Part(StringConcat("a", "b"), SetNew())]);
     var observations: Array<Observation> = [];
     let n: Int = Reserve(context, 1, observations);
     Print(context.parts[0].name);

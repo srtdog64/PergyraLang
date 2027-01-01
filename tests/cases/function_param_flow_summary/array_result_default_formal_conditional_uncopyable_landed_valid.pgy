@@ -1,0 +1,20 @@
+// The program of
+// array_result_default_formal_conditional_uncopyable_invalid.pgy without its
+// Set: every part can be copied whole, so the compiler copies what changes.
+struct OwnedCell {
+    values: Array<Int>;
+}
+
+func Select(flag: Bool, fallback: Array<OwnedCell>) -> Array<OwnedCell> {
+    if flag {
+        return [OwnedCell([7])];
+    }
+    return fallback;
+}
+
+func Main() -> Int {
+    let fallback: Array<OwnedCell> = [OwnedCell([3])];
+    let selected: Array<OwnedCell> = Select(false, fallback);
+    Print(ToString(selected[0].values[0]));
+    return 0;
+}

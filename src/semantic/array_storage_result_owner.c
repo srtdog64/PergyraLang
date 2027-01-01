@@ -116,6 +116,25 @@ fresh_actual_descriptor_current(SemanticContext *ctx, const ASTNode *actual,
     return generic_function_result_current(ctx, actual, visit);
 }
 
+/* A default formal returned whole hands on its actual, which needs no
+ * transfer receipt when the caller built it for this call: a fresh value, or
+ * the Clone a landing put in the place of a value read again.
+ * The actual is a smaller expression of the caller, so it is judged with the
+ * caller's visits and may call the same routine again. */
+static bool
+default_formal_actual_fresh(SemanticContext *ctx,
+    const ArrayStorageOwnedReturn *event, const ASTNode *result_call,
+    const ArrayStorageResultVisit *visit)
+{
+    size_t formal = 0;
+    const ASTNode *actual = result_call != NULL
+        ? call_actual_for_formal(ctx, result_call, event->decl,
+            event->binding_id, &formal) : NULL;
+    return actual != NULL
+        && (semantic_array_storage_independent_call_result(actual, ctx)
+            || fresh_actual_descriptor_current(ctx, actual, visit));
+}
+
 static bool
 default_formal_elements_current(SemanticContext *ctx,
     const ArrayStoragePendingCallReceipt *source)
@@ -194,7 +213,8 @@ owned_function_result_replay(SemanticContext *ctx, ASTNode *decl,
             event->source == ARRAY_RESULT_DEFAULT_FORMAL
                 ? default_formal_transfer_current(ctx, event, result_call) : NULL;
         if (event->source == ARRAY_RESULT_DEFAULT_FORMAL
-            && default_transfer == NULL)
+            && default_transfer == NULL
+            && !default_formal_actual_fresh(ctx, event, result_call, parent))
             return false;
         if (observer != NULL) {
             const ASTNode *declaration = NULL, *literal = NULL;
@@ -204,7 +224,7 @@ owned_function_result_replay(SemanticContext *ctx, ASTNode *decl,
                 return false;
         } else if ((callee != NULL && !owned_function_result_current(ctx, callee,
                 callee_result, &visit, elements, event->value)) ||
-            (elements && (default_transfer != NULL
+            (elements && (event->source == ARRAY_RESULT_DEFAULT_FORMAL
                 ? !default_formal_elements_current(ctx, default_transfer)
                 : !owned_return_elements_current(ctx, event, &visit)))) return false;
         reached++;
@@ -229,13 +249,10 @@ owned_function_result_current(SemanticContext *ctx, ASTNode *decl,
  * every reachable path, its default formal of that type whole, and does
  * nothing else with it; no other formal, the receiver included, reaches the
  * result. The result of a call is then that call's actual. */
-static bool
-generic_identity_result_current(SemanticContext *ctx, ASTNode *decl,
-    const Type *declared, const ArrayStorageResultVisit *parent,
-    const ASTNode *call)
+static uint32_t
+generic_identity_returned_formal(SemanticContext *ctx, ASTNode *decl,
+    const Type *declared)
 {
-    for (const ArrayStorageResultVisit *at = parent; at != NULL; at = at->parent)
-        if (at->decl == decl) return false;
     const char *param_name = type_generic_param_name(declared);
     SlotFunctionLookup lookup = {ctx, ctx->program_root};
     FunctionParamFlowSummaryStore *flow = function_param_flow_store_get(&lookup);
@@ -243,7 +260,7 @@ generic_identity_result_current(SemanticContext *ctx, ASTNode *decl,
     if (param_name == NULL || flow == NULL || flow->failed
         || !function_param_flow_program_point_index_build(flow, decl, &index)
         || index == NULL || !function_param_flow_index_claims_current(ctx, index)
-        || index->claims == NULL) return false;
+        || index->claims == NULL) return 0;
     const FunctionParamFlowIndexClaims *claims = index->claims;
     uint32_t returned = 0;
     for (size_t i = 0; i < claims->count; i++) {
@@ -252,44 +269,56 @@ generic_identity_result_current(SemanticContext *ctx, ASTNode *decl,
             claim->shape == AST_ASYNC_BLOCK || (claim->shape == AST_PARALLEL_BLOCK && !claim->parallel_join) ||
             claim->shape == AST_SPAWN_EXPR || claim->shape == AST_CHANNEL_SEND ||
             claim->shape == AST_TRANSACTION_BLOCK || claim->shape == AST_UNSAFE_BLOCK)
-            return false;
+            return 0;
         if (claim->shape != AST_RETURN) continue;
         bool reachable = false;
         if (!claim->semantic_promoted || !claim->snapshot_semantic_complete ||
             !claim->execution_present ||
             !semantic_param_publication_execution(ctx, claim->node, &reachable) ||
-            claim->reachable != reachable) return false;
+            claim->reachable != reachable) return 0;
         if (!reachable) continue;
         const ASTNode *value = ast_return_value(claim->node);
         uint32_t binding = value != NULL && value->type == AST_IDENTIFIER
             ? semantic_param_publication_binding(ctx, value) : 0;
         if (binding == 0 || (returned != 0 && binding != returned))
-            return false;
+            return 0;
         returned = binding;
     }
-    if (returned == 0) return false;
+    if (returned == 0) return 0;
     bool formal_found = false;
     for (size_t p = 0; p < ast_func_param_count(decl); p++) {
         FuncParam *param = ast_func_param(decl, p);
         unsigned outward = SLOT_PARAM_SUMMARY_NONE;
         if (param == NULL || !function_param_flow_formal_outward_effects_current(
                 ctx->function_param_flow_summaries, decl, p, &outward))
-            return false;
+            return 0;
         if (ast_func_param_stable_id(param) != returned) {
-            if ((outward & SLOT_PARAM_SUMMARY_RETURN_ESCAPE) != 0) return false;
+            if ((outward & SLOT_PARAM_SUMMARY_RETURN_ESCAPE) != 0) return 0;
             continue;
         }
         const char *type_name = param->type != NULL ? ast_type_name(param->type) : NULL;
         if (param->mode != PARAM_MODE_DEFAULT || type_name == NULL
             || strcmp(type_name, param_name) != 0
-            || outward != SLOT_PARAM_SUMMARY_RETURN_ESCAPE) return false;
+            || outward != SLOT_PARAM_SUMMARY_RETURN_ESCAPE) return 0;
         formal_found = true;
     }
+    return formal_found ? returned : 0;
+}
+
+static bool
+generic_identity_result_current(SemanticContext *ctx, ASTNode *decl,
+    const Type *declared, const ArrayStorageResultVisit *parent,
+    const ASTNode *call)
+{
+    for (const ArrayStorageResultVisit *at = parent; at != NULL; at = at->parent)
+        if (at->decl == decl) return false;
     size_t formal = 0;
-    const ArrayStorageResultVisit visit = {decl, parent};
-    const ASTNode *actual = formal_found
+    uint32_t returned = generic_identity_returned_formal(ctx, decl, declared);
+    const ASTNode *actual = returned != 0
         ? call_actual_for_formal(ctx, call, decl, returned, &formal) : NULL;
-    return actual != NULL && fresh_actual_descriptor_current(ctx, actual, &visit);
+    return actual != NULL
+        && (semantic_array_storage_independent_call_result(actual, ctx)
+            || fresh_actual_descriptor_current(ctx, actual, parent));
 }
 
 /* A generic routine's body facts hold for its declared result, whichever
@@ -309,6 +338,53 @@ generic_function_result_current(SemanticContext *ctx, const ASTNode *call,
             false, call, true, NULL, NULL);
     return declared->kind == TYPE_KIND_GENERIC
         && generic_identity_result_current(ctx, callee, declared, parent, call);
+}
+
+static bool
+result_actual_copy_selected(SemanticContext *ctx, const ASTNode *call,
+    const ASTNode *callee, uint32_t formal_id)
+{
+    size_t formal = 0;
+    const ASTNode *actual = call_actual_for_formal(ctx, call, callee,
+        formal_id, &formal);
+    /* `Same(Same(xs))`: the place is the inner call's argument. */
+    if (actual != NULL && actual->type == AST_CALL)
+        return semantic_array_storage_select_result_actual_copies(ctx, actual);
+    return actual != NULL
+        && (actual->type == AST_IDENTIFIER || actual->type == AST_MEMBER_ACCESS
+            || actual->type == AST_ARRAY_ACCESS)
+        && semantic_loan_copy_landing_select_carrier(ctx, actual)
+        && semantic_loan_copy_landing_selected(ctx, actual);
+}
+
+/* A result without a transfer proof shares what a named actual still holds
+ * when its callee returns that formal whole. The next analysis passes a
+ * Clone of the actual. False when none was selected. */
+bool
+semantic_array_storage_select_result_actual_copies(SemanticContext *ctx,
+    const ASTNode *call)
+{
+    const ArrayStorageDeferredPreservationStore *storage =
+        ctx != NULL ? ctx->array_storage_deferred_preservations : NULL;
+    if (storage == NULL || call == NULL || call->type != AST_CALL) return false;
+    const Type *result = NULL, *instance = NULL;
+    ASTNode *callee = semantic_param_publication_declared_result(ctx, call, &result);
+    if (callee == NULL) {
+        callee = semantic_param_publication_generic_declared_result(
+            ctx, call, &result, &instance);
+        if (callee != NULL && result->kind == TYPE_KIND_GENERIC)
+            return type_is_constructed_named(instance, "Array")
+                && result_actual_copy_selected(ctx, call, callee,
+                    generic_identity_returned_formal(ctx, callee, result));
+    }
+    bool selected = false;
+    for (size_t r = 0; callee != NULL && r < storage->return_count; r++) {
+        const ArrayStorageOwnedReturn *event = &storage->returns[r];
+        if (event->decl == callee && event->source == ARRAY_RESULT_DEFAULT_FORMAL
+            && result_actual_copy_selected(ctx, call, callee, event->binding_id))
+            selected = true;
+    }
+    return selected;
 }
 
 static bool

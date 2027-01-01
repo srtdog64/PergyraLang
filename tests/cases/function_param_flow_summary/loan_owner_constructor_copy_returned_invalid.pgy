@@ -1,7 +1,7 @@
-// As loan_owner_constructor_copy_written_by_callee_invalid, the value
-// leaving the routine in its result.
+// As loan_owner_constructor_copy_written_by_callee_invalid, the value leaving
+// the routine in its result.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -29,7 +29,7 @@ struct Pair {
 }
 
 func Check() -> Pair {
-    let base: Artifact = Artifact("p", Arena([Cell(1), Cell(2)]), 2);
+    let base: Artifact = Artifact("p", Arena([Cell(1, SetNew()), Cell(2, SetNew())]), 2);
     let missing: Facts = FactsFrom(base);
     return Pair(Artifact(base.text, base.arena, base.count), missing.rows[0].value + base.count);
 }

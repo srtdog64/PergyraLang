@@ -63,7 +63,11 @@ typedef enum {
     ARRAY_RESULT_DECLARED_CALL,
     /* Call-supplied ownership: the exact call actual supplies the descriptor.
      * A declaration-only query must not promote this to an owned result. */
-    ARRAY_RESULT_DEFAULT_FORMAL
+    ARRAY_RESULT_DEFAULT_FORMAL,
+    /* Storage the caller keeps: an Array inside a parameter, or an `inout`
+     * one. The result owns it only as a copy, which the next analysis reads
+     * as an independent call. */
+    ARRAY_RESULT_CALLER_STORAGE
 } ArrayStorageReturnSource;
 
 /* An issued RETURN event is immutable evidence; the private deferred store
@@ -136,6 +140,10 @@ bool semantic_array_storage_record_pending_result(SemanticContext *ctx,
     Symbol *binding, ASTNode *call);
 bool semantic_array_storage_record_owned_return(SemanticContext *ctx,
     ASTNode *ret, ASTNode *value, const Type *type);
+/* Selects a Clone of each place `call` passes to a default Array formal its
+ * callee returns whole. False when none was selected. */
+bool semantic_array_storage_select_result_actual_copies(SemanticContext *ctx,
+    const ASTNode *call);
 bool semantic_array_storage_owned_result_current(SemanticContext *ctx,
     const ASTNode *call);
 /* String-element lifetime is independent of the outer Array descriptor. */
@@ -163,7 +171,9 @@ bool semantic_array_storage_default_formal_element_result_current(
  * those exact return carriers for the existing whole-value Clone landing;
  * replay must then publish an independent result. False means the current
  * typed owner could not prove and record every selected carrier. */
-bool semantic_array_storage_select_default_formal_return_copies(
+/* Copies every return of `decl` that hands out storage its caller keeps in
+ * `formal_id`, or in any parameter when that is zero. */
+bool semantic_array_storage_select_return_copies(
     SemanticContext *ctx, ASTNode *decl, uint32_t formal_id,
     bool *selected_out);
 /* The transfer result must flow into a real expression consumer. A CALL used

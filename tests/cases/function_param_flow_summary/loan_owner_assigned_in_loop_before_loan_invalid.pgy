@@ -1,7 +1,7 @@
 // As loan_owner_assigned_before_loan_valid, but the assignment is inside the
 // loop, before the view: the next pass assigns under the previous view.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -38,7 +38,7 @@ func WithGraph(graph: Graph) -> Int {
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph(Arena(false, [Cell(1), Cell(2), Cell(3)]));
+    let graph: Graph = Graph(Arena(false, [Cell(1, SetNew()), Cell(2, SetNew()), Cell(3, SetNew())]));
     Print(ToString(WithGraph(graph)));
     return 0;
 }

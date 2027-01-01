@@ -1,0 +1,17 @@
+// The program of method_self_array_field_return_invalid.pgy without its Set:
+// every part can be copied whole, so the compiler copies what changes.
+class Bag {
+    let names: Array<String>;
+
+    func Names(self) -> Array<String> {
+        return names;
+    }
+}
+
+func Main() -> Int {
+    let bag: Bag = Bag(["a"]);
+    var names: Array<String> = bag.Names();
+    ArrayPush(names, "b");
+    Print(bag.names[0]);
+    return 0;
+}

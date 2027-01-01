@@ -1,0 +1,26 @@
+// The program of array_result_nonown_default_mixed_return_own_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct State { rows: Array<String>; }
+
+func Choose(state: State, fresh: Bool) -> Array<String>
+{
+    if fresh {
+        let rows: Array<String> = [];
+        return rows;
+    }
+    return state.rows;
+}
+
+func Consume(own rows: Array<String>) -> Int
+{
+    return ArrayLength(rows);
+}
+
+func Main() -> Void
+{
+    let state: State = State(["row"]);
+    let rows: Array<String> = Choose(state, false);
+    Log(Consume(rows));
+    Log(ArrayLength(state.rows));
+}

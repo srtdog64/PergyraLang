@@ -1,8 +1,8 @@
-// As loan_scope_ended_before_owner_moved_valid, but the view is kept in a
-// local declared before the loop: it still lends the copy when the copy
-// moves, and a write through the new owner would show through it.
+// As loan_scope_ended_before_owner_moved_valid, but the view is kept in a local
+// declared before the loop: it still lends the copy when the copy moves, and a
+// write through the new owner would show through it.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -37,12 +37,12 @@ func WithGraph(graph: Graph) -> Int {
         i = i + 1;
     }
     var held: Holder = Holder(0, sealed);
-    held.graph.arena.rows[0] = Cell(7);
+    held.graph.arena.rows[0] = Cell(7, SetNew());
     return keep.rows[0].value;
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph(Arena(false, [Cell(1), Cell(2), Cell(3)]));
+    let graph: Graph = Graph(Arena(false, [Cell(1, SetNew()), Cell(2, SetNew()), Cell(3, SetNew())]));
     Print(ToString(WithGraph(graph)));
     return 0;
 }

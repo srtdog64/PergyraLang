@@ -1,0 +1,34 @@
+// The program of by_value_getter_lend_result_passed_grown_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Box {
+    items: Array<Int>;
+}
+
+struct Shelf {
+    boxes: Array<Box>;
+}
+
+struct Store {
+    shelf: Shelf;
+    count: Int;
+}
+
+func ShelfOf(store: Store) -> Shelf {
+    return store.shelf;
+}
+
+func Fill(shelf: Shelf) -> Int {
+    ArrayPush(shelf.boxes, Box([9]));
+    ArrayPush(shelf.boxes, Box([9]));
+    ArrayPush(shelf.boxes, Box([9]));
+    ArrayPush(shelf.boxes, Box([9]));
+    return ArrayLength(shelf.boxes);
+}
+
+func Main() -> Int {
+    let store: Store = Store(Shelf([Box([1]), Box([2])]), 0);
+    let n: Int = Fill(ShelfOf(store));
+    Print(ToString(n + ArrayLength(store.shelf.boxes) + store.shelf.boxes[1].items[0]));
+    return 0;
+}

@@ -48,8 +48,8 @@ semantic_check_param_summary_escapes(ASTNode *node,
                  * literal (`return [value]`) moves at each call
                  * (2026-10-18_default_aggregate_move): the caller's move
                  * owner copies or refuses a later use of the argument. A
-                 * returned field or alias of the formal is the result's
-                 * own backing and stays refused. An Array formal keeps its
+                 * returned field of the formal is copied where it is
+                 * returned. An Array formal keeps its
                  * descriptor-transfer proof and a String formal its store
                  * landing; a receiver is no call argument, so no move owner
                  * carries it. A formal the callee also keeps, sends or
@@ -69,8 +69,7 @@ semantic_check_param_summary_escapes(ASTNode *node,
                     && semantic_array_storage_default_formal_element_result_current(
                         ctx, node, ast_func_param_stable_id(param));
                 bool landing_current = transfer_current || moved_into_result
-                    || (param->mode == PARAM_MODE_DEFAULT
-                        && semantic_array_storage_select_default_formal_return_copies(
+                    || (semantic_array_storage_select_return_copies(
                             ctx, node, ast_func_param_stable_id(param),
                             &return_copy_selected)
                         && return_copy_selected)

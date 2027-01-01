@@ -2,7 +2,7 @@
 // takes a view of the copy it assigns: the assignment runs after that view is
 // made, so that loan's owner changes under it.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -38,7 +38,7 @@ func WithGraph(graph: Graph) -> Int {
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph(Arena(false, [Cell(1), Cell(2), Cell(3)]));
+    let graph: Graph = Graph(Arena(false, [Cell(1, SetNew()), Cell(2, SetNew()), Cell(3, SetNew())]));
     Print(ToString(WithGraph(graph)));
     return 0;
 }

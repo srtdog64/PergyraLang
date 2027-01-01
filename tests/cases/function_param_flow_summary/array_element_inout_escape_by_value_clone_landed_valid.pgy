@@ -1,0 +1,25 @@
+// The program of array_element_inout_escape_by_value_clone_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Row {
+    name: String;
+    ids: Array<Int>;
+}
+
+struct Group {
+    rows: Array<Row>;
+}
+
+func Capture(inout output: Group, ref groups: Array<Group>) -> Void {
+    output = groups[0];
+}
+
+func Main() -> Void {
+    let ids: Array<Int> = [1];
+    let rows: Array<Row> = [Row("a", ids)];
+    let groups: Array<Group> = [Group(rows)];
+    let empty: Array<Row> = [];
+    var output: Group = Group(empty);
+    Capture(output, groups);
+    Log(ArrayLength(output.rows) + ArrayLength(groups));
+}

@@ -117,6 +117,22 @@ for name in negative double_negative default_negative ref_negative inout_negativ
     source="$FIXTURES/public_array_drop_$name.pgy"
     [[ "$name" == negative ]] && source="$FIXTURES/public_array_drop_negative.pgy"
     for lane in "${lanes[@]}"; do
+        # Native returns a formal Array as a copy, so dropping either side
+        # leaves the other readable. The default route still refuses it.
+        if [[ "$lane" == native && "$name" =~ ^(call_result|return_alias_escape)_negative$ ]]; then
+            expected=41
+            [[ "$name" == call_result_negative ]] || expected=1
+            for backend in c llvm; do
+                output="$WORK_REL/$name-$lane-$backend.exe"
+                (cd "$ROOT_DIR" && env -u PGY_NATIVE_PIPELINE "$PGY" --native-pipeline "$source" \
+                    "--backend=$backend" -o "$output") >"$WORK_DIR/$name-$lane-$backend.build" 2>&1 ||
+                    fail "$name $lane $backend build refused; see evidence"
+                "$ROOT_DIR/$output" >"$WORK_DIR/$name-$lane-$backend.run"
+                [[ "$(tr -d '\r' <"$WORK_DIR/$name-$lane-$backend.run")" == "$expected" ]] ||
+                    fail "$name $lane $backend output mismatch"
+            done
+            continue
+        fi
         command=("$PGY" --error-format=json)
         [[ "$lane" == native ]] && command+=(--native-pipeline)
         output="$WORK_REL/$name-$lane.c"

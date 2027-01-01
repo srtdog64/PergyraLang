@@ -1,15 +1,15 @@
-// The same Array of maps goes to an inout formal and to a by-value formal
-// of one call. Clone copies an Array of maps by value, so no copy can stand
+// The same Array of Sets goes to an inout formal and to a by-value formal
+// of one call. Clone of an Array shares its Sets, so no copy can stand
 // in and the call is refused.
-func Both(inout a: Array<HashMap<String, Int>>, b: Array<HashMap<String, Int>>) -> Int {
-    let table: HashMap<String, Int> = MapNew();
+func Both(inout a: Array<Set<Int>>, b: Array<Set<Int>>) -> Int {
+    let table: Set<Int> = SetNew();
     ArrayPush(a, table);
     return ArrayLength(b);
 }
 
 func Main() -> Int {
-    let first: HashMap<String, Int> = MapNew();
-    var tables: Array<HashMap<String, Int>> = [first];
+    let first: Set<Int> = SetNew();
+    var tables: Array<Set<Int>> = [first];
     let k: Int = Both(tables, tables);
     Print(ToString(k));
     return 0;

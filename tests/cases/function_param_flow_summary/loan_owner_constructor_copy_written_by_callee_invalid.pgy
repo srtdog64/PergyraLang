@@ -1,8 +1,8 @@
-// As loan_owner_constructor_copy_changed_invalid, the value written by a
-// callee it is passed to: it does not stay in the routine unwritten, so the
+// As loan_owner_constructor_copy_changed_invalid, the value written by a callee
+// it is passed to: it does not stay in the routine unwritten, so the
 // constructor counts as a change of the base.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -25,12 +25,12 @@ func FactsFrom(artifact: Artifact) -> Facts {
 }
 
 func Touch(artifact: Artifact) -> Int {
-    artifact.arena.rows[0] = Cell(7);
+    artifact.arena.rows[0] = Cell(7, SetNew());
     return 0;
 }
 
 func Check() -> Int {
-    let base: Artifact = Artifact("p", Arena([Cell(1), Cell(2)]), 2);
+    let base: Artifact = Artifact("p", Arena([Cell(1, SetNew()), Cell(2, SetNew())]), 2);
     let missing: Facts = FactsFrom(base);
     let touched: Int = Touch(Artifact(base.text, base.arena, base.count));
     return missing.rows[0].value + touched + base.count;

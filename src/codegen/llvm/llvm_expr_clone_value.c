@@ -99,6 +99,60 @@ llvm_clone_option(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     return result;
 }
 
+/* An Array with no runtime clone kernel is copied element by element: the
+ * number of Strings in it is not known here, so no slot tracks them. */
+static LLVMValueRef
+llvm_clone_element_array(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
+                         LLVMValueRef value, int depth)
+{
+    char element[256];
+    LLVMTypeRef array_type = LLVMTypeOf(value);
+    LLVMFuncEntry *create = llvm_lookup_function(ctx, "pgy_array_new_raw_export");
+    LLVMFuncEntry *push = llvm_lookup_function(ctx, "pgy_array_push_raw_export");
+    LLVMTypeRef element_type = slot_inner_type_name_copy(type_name, element, sizeof(element))
+        && element[0] != '\0' ? pergyra_type_to_llvm(ctx, element) : NULL;
+    if (element_type == NULL || create == NULL || push == NULL ||
+        LLVMGetTypeKind(array_type) != LLVMStructTypeKind || LLVMCountStructElementTypes(array_type) != 4)
+        return llvm_clone_unsupported(node, ctx, "requires its element type and the raw Array runtime", type_name);
+    LLVMValueRef target = llvm_create_entry_alloca(ctx, array_type, "array.copy.addr");
+    LLVMValueRef slot = llvm_create_entry_alloca(ctx, element_type, "array.copy.element");
+    LLVMValueRef size = llvm_sizeof_type_i64(ctx, element_type);
+    LLVMValueRef data = LLVMBuildBitCast(ctx->builder,
+        LLVMBuildExtractValue(ctx->builder, value, 0, llvm_tmp_name(ctx)),
+        LLVMPointerType(element_type, 0), llvm_tmp_name(ctx));
+    LLVMValueRef length = LLVMBuildExtractValue(ctx->builder, value, 1, llvm_tmp_name(ctx));
+    LLVMValueRef raw = LLVMBuildBitCast(ctx->builder, target, ctx->type_i8ptr, llvm_tmp_name(ctx));
+    LLVMValueRef create_args[] = { raw, length, size };
+    LLVMBuildCall2(ctx->builder, create->fn_type, create->fn, create_args, 3, "");
+    LLVMBasicBlockRef entry = LLVMGetInsertBlock(ctx->builder);
+    LLVMValueRef function = LLVMGetBasicBlockParent(entry);
+    LLVMBasicBlockRef test_block = LLVMAppendBasicBlockInContext(ctx->context, function, "clone.test");
+    LLVMBasicBlockRef copy_block = LLVMAppendBasicBlockInContext(ctx->context, function, "clone.element");
+    LLVMBasicBlockRef done_block = LLVMAppendBasicBlockInContext(ctx->context, function, "clone.copied");
+    LLVMBuildBr(ctx->builder, test_block);
+    LLVMPositionBuilderAtEnd(ctx->builder, test_block);
+    LLVMValueRef index = LLVMBuildPhi(ctx->builder, LLVMTypeOf(length), llvm_tmp_name(ctx));
+    LLVMBuildCondBr(ctx->builder, LLVMBuildICmp(ctx->builder, LLVMIntULT, index, length, llvm_tmp_name(ctx)),
+        copy_block, done_block);
+    LLVMPositionBuilderAtEnd(ctx->builder, copy_block);
+    LLVMValueRef place = LLVMBuildGEP2(ctx->builder, element_type, data, &index, 1, llvm_tmp_name(ctx));
+    LLVMValueRef copy = llvm_clone_value_at(node, ctx, element,
+        LLVMBuildLoad2(ctx->builder, element_type, place, llvm_tmp_name(ctx)), depth + 1, NULL);
+    if (copy == NULL)
+        return NULL;
+    LLVMBuildStore(ctx->builder, copy, slot);
+    LLVMValueRef push_args[] = { raw,
+        LLVMBuildBitCast(ctx->builder, slot, ctx->type_i8ptr, llvm_tmp_name(ctx)), size };
+    LLVMBuildCall2(ctx->builder, push->fn_type, push->fn, push_args, 3, "");
+    LLVMValueRef next = LLVMBuildAdd(ctx->builder, index, LLVMConstInt(LLVMTypeOf(length), 1, 0), llvm_tmp_name(ctx));
+    LLVMValueRef incoming[] = { LLVMConstInt(LLVMTypeOf(length), 0, 0), next };
+    LLVMBasicBlockRef blocks[] = { entry, LLVMGetInsertBlock(ctx->builder) };
+    LLVMAddIncoming(index, incoming, blocks, 2);
+    LLVMBuildBr(ctx->builder, test_block);
+    LLVMPositionBuilderAtEnd(ctx->builder, done_block);
+    return LLVMBuildLoad2(ctx->builder, array_type, target, llvm_tmp_name(ctx));
+}
+
 /* A HashMap with a String, Int, Long or Bool key and a String or scalar
  * value is copied slot by slot into new storage (pgy_map_clone_raw_export);
  * any other map is copied by value, and the checker keeps that Clone
@@ -170,10 +224,10 @@ llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
         return NULL;
     if (depth > LLVM_CLONE_MAX_DEPTH)
         return llvm_clone_unsupported(node, ctx, "nests too deeply", type_name);
-    /* A field Array with no runtime clone kernel is copied by value; the
-     * checker keeps that Clone dependent on its argument. */
-    if ((depth == 0 || llvm_array_value_suffix(ctx, value) != NULL) &&
-        llvm_emit_array_clone_value(node, ctx, value, &clone))
+    bool array = type_name != NULL && strncmp(type_name, "Array<", 6) == 0;
+    if (array && llvm_array_value_suffix(ctx, value) == NULL)
+        return llvm_clone_element_array(node, ctx, type_name, value, depth);
+    if (array && llvm_emit_array_clone_value(node, ctx, value, &clone))
         return clone;
     if (type_name == NULL)
         return value;

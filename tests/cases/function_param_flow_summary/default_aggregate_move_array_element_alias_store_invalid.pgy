@@ -1,8 +1,8 @@
-// Grow binds an element of its by-value Array of Blocks to a local and
-// pushes onto that Block's ids. The ids storage is the one Main's blocks
-// name, so the call moves the Array.
+// Grow binds an element of its by-value Array of Blocks to a local and pushes
+// onto that Block's ids. The ids storage is the one Main's blocks name, so the
+// call moves the Array.
 struct Block {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 func Grow(blocks: Array<Block>) -> Int {
@@ -12,7 +12,7 @@ func Grow(blocks: Array<Block>) -> Int {
 }
 
 func Main() -> Int {
-    let blocks: Array<Block> = [Block([1])];
+    let blocks: Array<Block> = [Block([1], SetNew())];
     let grown: Int = Grow(blocks);
     Print(ToString(blocks[0].ids[0] + grown));
     return 0;

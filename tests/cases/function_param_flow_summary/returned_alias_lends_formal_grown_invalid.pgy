@@ -1,8 +1,8 @@
-// The same lend, but Main grows graph's rows while facts still holds them:
-// the loan's owner changes, so the later read of facts is refused.
+// The same lend, but Main grows graph's rows while facts still holds them: the
+// loan's owner changes, so the later read of facts is refused.
 struct Row {
     name: String;
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -22,11 +22,11 @@ func WithGraph(graph: Graph) -> Facts {
 
 func Main() -> Int {
     let ids: Array<Int> = [1];
-    let rows: Array<Row> = [Row("a", ids)];
+    let rows: Array<Row> = [Row("a", ids, SetNew())];
     let graph: Graph = Graph(rows, 0);
     let facts: Facts = WithGraph(graph);
     var grown: Array<Row> = graph.rows;
-    ArrayPush(grown, Row("b", ids));
+    ArrayPush(grown, Row("b", ids, SetNew()));
     Print(ToString(ArrayLength(facts.graph.rows) + ArrayLength(grown)));
     return 0;
 }

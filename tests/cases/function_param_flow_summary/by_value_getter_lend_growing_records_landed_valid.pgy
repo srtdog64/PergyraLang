@@ -1,0 +1,27 @@
+// The program of by_value_getter_lend_growing_invalid.pgy without its Set:
+// every part can be copied whole, so the compiler copies what changes.
+struct Pair {
+    a: Int;
+    name: String;
+}
+
+struct Arena {
+    atoms: Array<String>;
+    pairs: Array<Pair>;
+}
+
+func TakeFirst(arena: Arena) -> String {
+    ArrayPush(arena.atoms, StringConcat("zz", ""));
+    return arena.atoms[0];
+}
+
+func Describe(arena: Arena) -> String {
+    let first: String = TakeFirst(arena);
+    return Concat(first, ToString(ArrayLength(arena.atoms)));
+}
+
+func Main() -> Int {
+    let arena: Arena = Arena([StringConcat("ab", "")], []);
+    Print(Describe(arena));
+    return 0;
+}

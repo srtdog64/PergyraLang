@@ -1,9 +1,9 @@
 // As borrowed_owner_loan_grown_landed_valid, but Borrow also returns the
-// borrowed groups field. Groups hold Arrays, so the compiler cannot make the
-// complete result independent by copying only env.rows. The loan stays
-// refused instead of leaving an uncopyable borrowed field in the result.
+// borrowed groups field. Groups hold Sets, so the compiler cannot make the
+// complete result independent by copying only env.rows. The loan stays refused
+// instead of leaving an uncopyable borrowed field in the result.
 struct Group {
-    items: Array<Int>;
+    items: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Env {

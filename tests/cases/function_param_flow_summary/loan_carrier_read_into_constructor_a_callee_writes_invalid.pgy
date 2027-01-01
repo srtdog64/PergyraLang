@@ -1,8 +1,8 @@
-// As loan_carrier_read_into_returned_constructor_valid, but the new facts
-// value goes to a callee that writes it: the loan leaves into a writer, and
-// the write would reach the analysis.
+// As loan_carrier_read_into_returned_constructor_valid, but the new facts value
+// goes to a callee that writes it: the loan leaves into a writer, and the write
+// would reach the analysis.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -28,7 +28,7 @@ func FactsError(facts: Facts, code: Int) -> Facts {
 }
 
 func Touch(facts: Facts) -> Int {
-    ArraySet(facts.graph.rows, 0, Cell(9));
+    ArraySet(facts.graph.rows, 0, Cell(9, SetNew()));
     return 0;
 }
 
@@ -39,7 +39,7 @@ func Check(analysis: Analysis) -> Int {
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     Print(ToString(Check(analysis)));
     return 0;
 }

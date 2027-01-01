@@ -2,6 +2,7 @@
 #include "function_param_publication_internal.h"
 #include "../type_checker/type_checker_internal.h"
 #include "../type_checker/type_checker_call_constructor_internal.h"
+#include "../type_checker/type_checker_ownership_internal.h"
 #include "../../parser/ast_api.h"
 #include "../../common/string_compat.h"
 #include <stdio.h>
@@ -10,10 +11,10 @@
 
 /* Whether C and LLVM copy every part of a value of `type` into new storage
  * (2026-10-19_struct_clone_is_deep): a physical scalar; a String
- * (StringConcat with ""); an Array of physical scalars or Strings, or one
- * additional Array layer over those leaves (the nested clone-into runtime
- * copies each inner Array); a HashMap with a String, Int, Long or Bool key
- * and a String or scalar value; an Option of such a value; a
+ * (StringConcat with ""); an Array of such values, element by element; a
+ * HashMap with a String, Int, Long or Bool key
+ * and a String or scalar value; an Option of such a value; an enum whose
+ * payloads are plain values; a
  * non-generic struct or class of such fields, and a subject of them as the
  * argument itself. The backends copy any other part by value, so it may
  * share storage with the argument. */
@@ -21,14 +22,7 @@ static bool clone_copies_deeply(SemanticContext *ctx, const Type *type, int dept
 {
     if (type == NULL || depth > 16) return false;
     if (type_equals(type, TYPE_STRING) || publication_physical_scalar(type)) return true;
-    if (type_is_constructed_named(type, "Array")) {
-        const Type *element = type_get_constructed_arg(type, 0);
-        if (type_equals(element, TYPE_STRING) || publication_physical_scalar(element)) return true;
-        if (!type_is_constructed_named(element, "Array")) return false;
-        const Type *leaf = type_get_constructed_arg(element, 0);
-        return type_equals(leaf, TYPE_STRING) || publication_physical_scalar(leaf);
-    }
-    if (type_is_constructed_named(type, "Option"))
+    if (type_is_constructed_named(type, "Array") || type_is_constructed_named(type, "Option"))
         return clone_copies_deeply(ctx, type_get_constructed_arg(type, 0), depth + 1);
     /* Both backends copy such a map slot by slot into new storage
      * (pgy_map_clone_<value>, pgy_map_clone_raw_export). The key test is a
@@ -41,6 +35,8 @@ static bool clone_copies_deeply(SemanticContext *ctx, const Type *type, int dept
                 type_equals(key, TYPE_BOOL)) &&
             (type_equals(value, TYPE_STRING) || publication_physical_scalar(value));
     }
+    if (type->kind == TYPE_KIND_ENUM)
+        return semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_COPY_ONLY;
     /* A generic instance is a constructed type, not a class type. A subject
      * is copied field by field only as the Clone argument itself: as a
      * field it keeps its identity and is copied by value. */

@@ -1,0 +1,32 @@
+// The program of ref_constructor_uncopyable_field_moved_to_own_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Item {
+    names: Array<String>;
+}
+
+struct Source {
+    items: Array<Item>;
+}
+
+struct Carrier {
+    items: Array<Item>;
+}
+
+func BorrowIntoCarrier(ref source: Source) -> Carrier {
+    return Carrier(source.items);
+}
+
+func ConsumeCarrier(own carrier: Carrier) -> Int {
+    return ArrayLength(carrier.items);
+}
+
+func Route(ref source: Source) -> Int {
+    let carrier: Carrier = BorrowIntoCarrier(source);
+    return ConsumeCarrier(carrier);
+}
+
+func Main() -> Int {
+    let source: Source = Source([Item(["alpha"])]);
+    return Route(source);
+}

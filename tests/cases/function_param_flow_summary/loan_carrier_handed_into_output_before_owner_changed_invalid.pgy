@@ -1,8 +1,8 @@
 // As loan_carrier_handed_on_by_early_return_valid, but the facts are handed
-// into an inout output and the analysis changes after: the loan leaves into
-// the output, where the change would show.
+// into an inout output and the analysis changes after: the loan leaves into the
+// output, where the change would show.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -16,26 +16,26 @@ struct Analysis {
 
 struct Facts {
     graph: Graph;
-    code: Int;
+    code: Int; marks: Set<Int>;
 }
 
 func FactsEmpty(graph: Graph) -> Facts {
-    return Facts(graph, 0);
+    return Facts(graph, 0, SetNew());
 }
 
 func FactsError(facts: Facts, code: Int) -> Facts {
-    return Facts(facts.graph, code);
+    return Facts(facts.graph, code, SetNew());
 }
 
 func Check(analysis: Analysis, inout out: Array<Facts>) -> Int {
     let facts: Facts = FactsEmpty(analysis.graph);
     ArrayPush(out, FactsError(facts, 1));
-    ArraySet(analysis.graph.rows, 0, Cell(9));
+    ArraySet(analysis.graph.rows, 0, Cell(9, SetNew()));
     return 0;
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     var out: Array<Facts> = [];
     let n: Int = Check(analysis, out);
     Print(ToString(out[0].graph.rows[0].value + n));

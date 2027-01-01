@@ -1,4 +1,4 @@
-struct TextNode { type_name: String; }
+struct TextNode { type_name: String; marks: Set<Int>; }
 struct Arena { atom_table: Array<String>; provenance_texts: Array<String>; }
 
 func AliasNodes(nodes: Array<TextNode>) -> Array<TextNode> {
@@ -19,9 +19,9 @@ func Project(nodes: Array<TextNode>) -> Arena {
 }
 
 func Main() -> Void {
-    let nodes: Array<TextNode> = [TextNode(Concat("owned", " value"))];
+    let nodes: Array<TextNode> = [TextNode(Concat("owned", " value"), SetNew())];
     var alias: Array<TextNode> = AliasNodes(nodes);
     let arena: Arena = Project(nodes);
-    ArraySet(alias, 0, TextNode(Concat("replacement", " value")));
+    ArraySet(alias, 0, TextNode(Concat("replacement", " value"), SetNew()));
     Log(arena.atom_table[1]);
 }

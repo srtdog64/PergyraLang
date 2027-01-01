@@ -1,6 +1,6 @@
 // As loan_pushed_outside_its_loop_invalid, the push made by an inout callee.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 struct Arena {
     ready: Bool;
@@ -35,12 +35,12 @@ func WithGraph(graph: Graph) -> Int {
         i = i + 1;
     }
     var held: Holder = Holder(0, sealed);
-    held.graph.arena.rows[0] = Cell(7);
+    held.graph.arena.rows[0] = Cell(7, SetNew());
     return kept[0].rows[0].value;
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph(Arena(false, [Cell(1), Cell(2), Cell(3)]));
+    let graph: Graph = Graph(Arena(false, [Cell(1, SetNew()), Cell(2, SetNew()), Cell(3, SetNew())]));
     Print(ToString(WithGraph(graph)));
     return 0;
 }

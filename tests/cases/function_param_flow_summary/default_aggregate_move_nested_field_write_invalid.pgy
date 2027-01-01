@@ -2,7 +2,7 @@
 // lives in the blocks storage Main's graph shares, so the call moves the
 // graph.
 struct Block {
-    name: String;
+    name: String; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -15,7 +15,7 @@ func Rename(graph: Graph) -> Int {
 }
 
 func Main() -> Int {
-    let graph: Graph = Graph([Block(StringConcat("ab", ""))]);
+    let graph: Graph = Graph([Block(StringConcat("ab", ""), SetNew())]);
     let count: Int = Rename(graph);
     Print(graph.blocks[0].name);
     return count;

@@ -1,8 +1,8 @@
-// As local_copy_other_side_passed_to_reader_of_other_rows_valid, but the
-// callee copies the surfaces whole into a local: what it reads through the
-// local is not named, so it reads all of them.
+// As local_copy_other_side_passed_to_reader_of_other_rows_valid, but the callee
+// copies the surfaces whole into a local: what it reads through the local is
+// not named, so it reads all of them.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Identities {
@@ -42,7 +42,7 @@ func Resolve(inout analysis: Analysis) -> Int {
 }
 
 func Main() -> Int {
-    var analysis: Analysis = Analysis(Surfaces([3, 4], Graph(Identities([7, 8], [Cell(1)]))));
+    var analysis: Analysis = Analysis(Surfaces([3, 4], Graph(Identities([7, 8], [Cell(1, SetNew())]))));
     Print(ToString(Resolve(analysis)));
     return 0;
 }

@@ -1,7 +1,7 @@
-// The facts are read before the change in the source, but in a loop that
-// also changes the analysis: the second pass would read the change.
+// The facts are read before the change in the source, but in a loop that also
+// changes the analysis: the second pass would read the change.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -32,16 +32,16 @@ func Check(analysis: Analysis) -> Int {
     var i: Int = 0;
     while i < 2 {
         total = total + facts.graph.rows[0].value;
-        ArraySet(analysis.graph.rows, 0, Cell(9));
+        ArraySet(analysis.graph.rows, 0, Cell(9, SetNew()));
         i = i + 1;
     }
     return total;
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     Print(ToString(Check(analysis)));
-    let bad: Analysis = Analysis(Graph([Cell(1)]), false);
+    let bad: Analysis = Analysis(Graph([Cell(1, SetNew())]), false);
     Print(ToString(Check(bad)));
     return 0;
 }

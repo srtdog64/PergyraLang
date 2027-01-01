@@ -1,8 +1,8 @@
-// Grow iterates its arena's blocks and pushes onto each block's ids. The
-// loop variable shares that storage with Main's arena, so the call moves
-// the arena.
+// Grow iterates its arena's blocks and pushes onto each block's ids. The loop
+// variable shares that storage with Main's arena, so the call moves the
+// arena.
 struct Block {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -18,7 +18,7 @@ func Grow(arena: Arena) -> Int {
 }
 
 func Main() -> Int {
-    let arena: Arena = Arena([Block([1])]);
+    let arena: Arena = Arena([Block([1], SetNew())]);
     let count: Int = Grow(arena);
     Print(ToString(arena.blocks[0].ids[0] + count));
     return 0;

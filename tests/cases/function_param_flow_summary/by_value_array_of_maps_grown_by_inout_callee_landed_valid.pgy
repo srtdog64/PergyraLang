@@ -1,0 +1,21 @@
+// The program of by_value_array_of_maps_grown_by_inout_callee_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+func Grow(inout tables: Array<HashMap<String, Int>>) -> Int {
+    let table: HashMap<String, Int> = MapNew();
+    ArrayPush(tables, table);
+    return 0;
+}
+
+func Pass(tables: Array<HashMap<String, Int>>) -> Int {
+    let k: Int = Grow(tables);
+    return k;
+}
+
+func Main() -> Int {
+    let first: HashMap<String, Int> = MapNew();
+    let tables: Array<HashMap<String, Int>> = [first];
+    let k: Int = Pass(tables);
+    Print(ToString(ArrayLength(tables) + k));
+    return 0;
+}

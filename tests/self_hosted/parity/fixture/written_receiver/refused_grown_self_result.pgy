@@ -1,7 +1,6 @@
 // unproduced borrow_boundary_escape
-// native refuses Array return still carries backing
-// With `self.` written out, the result still names the array `bag` holds. Growing it would leave `bag`
-// reading storage that was given back.
+// native prints 1
+// The same with `self.` written out.
 class Bag {
     let names: Array<Int>;
     func Names(self) -> Array<Int> { return self.names; }

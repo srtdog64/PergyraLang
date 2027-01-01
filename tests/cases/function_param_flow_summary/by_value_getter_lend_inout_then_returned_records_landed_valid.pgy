@@ -1,0 +1,35 @@
+// The program of by_value_getter_lend_inout_then_returned_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Part {
+    name: String;
+}
+
+struct Box {
+    parts: Array<Part>;
+}
+
+struct Arena {
+    box: Box;
+}
+
+func BoxOf(arena: Arena) -> Box {
+    return arena.box;
+}
+
+func Touch(inout box: Box) -> Int {
+    return ArrayLength(box.parts);
+}
+
+func Use(arena: Arena) -> Box {
+    var box: Box = BoxOf(arena);
+    let n: Int = Touch(box);
+    Print(ToString(n + ArrayLength(arena.box.parts)));
+    return box;
+}
+
+func Main() -> Int {
+    let arena: Arena = Arena(Box([Part(StringConcat("ab", ""))]));
+    Print(ToString(ArrayLength(Use(arena).parts)));
+    return 0;
+}

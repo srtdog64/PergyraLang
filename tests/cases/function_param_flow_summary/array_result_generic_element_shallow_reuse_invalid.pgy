@@ -1,7 +1,7 @@
-// A struct whose Clone copies its Array of records only by value moves into
+// A struct whose Clone shares the Sets of its records moves into
 // the generic Wrap and is read again: no whole copy can land, so the later
 // use stays refused (2026-10-22).
-struct Point { x: Int; }
+struct Point { x: Int; marks: Set<Int>; }
 struct Rows { points: Array<Point>; }
 
 func Wrap<T>(value: T) -> Array<T>
@@ -11,9 +11,9 @@ func Wrap<T>(value: T) -> Array<T>
 
 func Main() -> Void
 {
-    var rows: Rows = Rows { points: [Point { x: 1 }] };
+    var rows: Rows = Rows { points: [Point { x: 1, marks: SetNew() }] };
     let wrapped: Array<Rows> = Wrap(rows);
-    ArrayPush(rows.points, Point { x: 2 });
+    ArrayPush(rows.points, Point { x: 2, marks: SetNew() });
     Log(ToString(ArrayLength(rows.points)));
     Log(ToString(wrapped[0].points[0].x));
 }

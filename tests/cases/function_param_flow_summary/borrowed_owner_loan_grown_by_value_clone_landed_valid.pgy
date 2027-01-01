@@ -1,0 +1,31 @@
+// The program of borrowed_owner_loan_grown_by_value_clone_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Group {
+    items: Array<Int>;
+}
+
+struct Env {
+    rows: String;
+    groups: Array<Group>;
+}
+
+func Borrow(ref env: Env) -> Env {
+    return Env(env.rows, env.groups);
+}
+
+func Append(inout env: Env, row: String) -> Void {
+    env.rows = Concat(env.rows, row);
+}
+
+func Nest(inout env: Env) -> Int {
+    var inner: Env = Borrow(env);
+    Append(inner, "bc");
+    return StringLength(inner.rows) * 10 + StringLength(env.rows);
+}
+
+func Main() -> Int {
+    var env: Env = Env("a", []);
+    Print(ToString(Nest(env)));
+    return 0;
+}

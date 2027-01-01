@@ -1,9 +1,9 @@
-// Capture keeps an element of its ref Array in its inout output. Clone
-// copies a Group's Array of structs only by value, so no copy can stand
-// there, and Main may not hand its Array on while it keeps using it.
+// Capture keeps an element of its ref Array in its inout output. Clone shares
+// the Sets of a Group's structs, so no copy can stand there, and Main may not
+// hand its Array on while it keeps using it.
 struct Row {
     name: String;
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Group {
@@ -16,7 +16,7 @@ func Capture(inout output: Group, ref groups: Array<Group>) -> Void {
 
 func Main() -> Void {
     let ids: Array<Int> = [1];
-    let rows: Array<Row> = [Row("a", ids)];
+    let rows: Array<Row> = [Row("a", ids, SetNew())];
     let groups: Array<Group> = [Group(rows)];
     let empty: Array<Row> = [];
     var output: Group = Group(empty);

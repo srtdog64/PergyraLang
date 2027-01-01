@@ -101,12 +101,30 @@ semantic_array_storage_deferral_finalize(SemanticContext *ctx)
     }
     store->finalized = true;
     store->sealing = true;
+    bool result_copied = false;
     for (size_t i = 0; i < store->result_count; i++) {
         ArrayStoragePendingResult *result = &store->results[i];
-        if (!array_storage_pending_result_proof(ctx, result))
+        if (array_storage_pending_result_proof(ctx, result)) continue;
+        /* A subject's method hands out storage the subject keeps. */
+        const Type *declared = NULL;
+        bool copied = false;
+        ASTNode *callee = semantic_param_publication_declared_result(ctx, result->birth.call, &declared);
+        if ((callee != NULL
+                && semantic_array_storage_select_return_copies(ctx, callee, 0, &copied) && copied)
+            || semantic_array_storage_select_result_actual_copies(ctx, result->birth.call)) {
+            result_copied = true;
+            semantic_loan_copy_landing_error_with_hints(ctx,
+                PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE,
+                PGY_FIX_USE_MOVE_OR_RETAIN_BINDING, result->birth.call,
+                "An Array result that names storage the caller keeps is copied before it leaves the call");
+        } else
             semantic_error_with_hints(ctx, PGY_CODE_SEM_BORROW_ESCAPE,
                 PGY_CAUSE_BORROW_ESCAPE, PGY_FIX_CHANGE_REF_TO_OWN_OR_STOP_ESCAPE,
                 result->birth.call, "Array call result storage has no current ownership transfer proof");
+    }
+    if (result_copied) {
+        store->sealing = false;
+        return false;
     }
     for (size_t i = 0; i < store->call_count; i++) {
         const ArrayStoragePendingCallReceipt *source = &store->calls[i].source;

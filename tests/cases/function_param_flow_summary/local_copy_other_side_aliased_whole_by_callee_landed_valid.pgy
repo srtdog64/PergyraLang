@@ -1,0 +1,48 @@
+// The program of local_copy_other_side_aliased_whole_by_callee_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Cell {
+    value: Int;
+}
+
+struct Identities {
+    targets: Array<Int>;
+    calls: Array<Cell>;
+}
+
+struct Graph {
+    identities: Identities;
+}
+
+struct Surfaces {
+    node_ids: Array<Int>;
+    graph: Graph;
+}
+
+struct Analysis {
+    surfaces: Surfaces;
+}
+
+func NodeAt(surfaces: Surfaces, index: Int) -> Int {
+    let all: Surfaces = surfaces;
+    return all.node_ids[index];
+}
+
+func Resolve(inout analysis: Analysis) -> Int {
+    var graph: Graph = analysis.surfaces.graph;
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 2 {
+        ArraySet(graph.identities.targets, i, 0);
+        total = total + NodeAt(analysis.surfaces, i);
+        i = i + 1;
+    }
+    analysis.surfaces.graph = graph;
+    return total;
+}
+
+func Main() -> Int {
+    var analysis: Analysis = Analysis(Surfaces([3, 4], Graph(Identities([7, 8], [Cell(1)]))));
+    Print(ToString(Resolve(analysis)));
+    return 0;
+}

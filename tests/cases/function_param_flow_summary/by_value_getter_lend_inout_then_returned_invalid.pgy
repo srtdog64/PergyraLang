@@ -1,9 +1,9 @@
 // BoxOf lends Use's by-value arena. The loan first leaves as Touch's inout
-// argument, which no copy can stand in for, and then as Use's result. The
-// Box holds an Array of structs, which Clone copies by value, so no copy
-// lands where the loan is made either: the later use is refused.
+// argument, which no copy can stand in for, and then as Use's result. The Box
+// holds structs with a Set, which Clone shares, so no copy lands where the loan
+// is made either: the later use is refused.
 struct Part {
-    name: String;
+    name: String; marks: Set<Int>; // not copied by Clone
 }
 
 struct Box {
@@ -30,7 +30,7 @@ func Use(arena: Arena) -> Box {
 }
 
 func Main() -> Int {
-    let arena: Arena = Arena(Box([Part(StringConcat("ab", ""))]));
+    let arena: Arena = Arena(Box([Part(StringConcat("ab", ""), SetNew())]));
     Print(ToString(ArrayLength(Use(arena).parts)));
     return 0;
 }

@@ -1,8 +1,8 @@
-// Clone of a struct with an Array of structs copies that Array's elements
-// by value, so Copy's result may share the ref input's storage: Main may not
-// change the input while the copy lives.
+// Clone of a struct with an Array of structs shares the Sets of its elements,
+// so Copy's result may share the ref input's storage: Main may not change the
+// input while the copy lives.
 struct Box {
-    items: Array<Int>;
+    items: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Shelf {
@@ -14,9 +14,9 @@ func Copy(ref shelf: Shelf) -> Shelf {
 }
 
 func Main() -> Int {
-    var a: Shelf = Shelf([Box([1])]);
+    var a: Shelf = Shelf([Box([1], SetNew())]);
     let b: Shelf = Copy(a);
-    ArrayPush(a.boxes, Box([2]));
+    ArrayPush(a.boxes, Box([2], SetNew()));
     Print(ToString(ArrayLength(b.boxes)));
     return 0;
 }

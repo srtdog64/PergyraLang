@@ -1,0 +1,15 @@
+// The program of collection_value_store_shallow_grown_invalid.pgy without its
+// Set: every part can be copied whole, so the compiler copies what changes.
+struct Row {
+    cells: Array<Int>;
+}
+
+func Main() -> Int {
+    var held: HashMap<Int, Array<Row>> = MapNew();
+    var rows: Array<Row> = [Row([1])];
+    MapSet(held, 1, rows);
+    ArrayPush(rows, Row([2]));
+    let back: Array<Row> = MapGet(held, 1);
+    Log(ArrayLength(back));
+    return 0;
+}

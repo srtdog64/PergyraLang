@@ -2,7 +2,7 @@
 // call's result itself: no binding roots the payload, and the proof refuses
 // what it cannot follow.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Request {
@@ -27,7 +27,7 @@ func Produce(request: Request) -> Admission {
 }
 
 func Touch(receipt: Receipt) -> Bool {
-    ArraySet(receipt.rows, 0, Cell(9));
+    ArraySet(receipt.rows, 0, Cell(9, SetNew()));
     return true;
 }
 
@@ -45,7 +45,7 @@ func Compile(request: Request) -> Int {
 }
 
 func Main() -> Int {
-    let good: Request = Request([Cell(1), Cell(2)], true);
+    let good: Request = Request([Cell(1, SetNew()), Cell(2, SetNew())], true);
     Print(ToString(Compile(good)));
     return 0;
 }

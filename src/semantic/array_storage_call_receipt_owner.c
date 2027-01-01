@@ -359,6 +359,7 @@ semantic_array_storage_return_source_current(SemanticContext *ctx,
         *callee_result_out = result;
         return true;
     }
+    case ARRAY_RESULT_CALLER_STORAGE:
     case ARRAY_RESULT_UNPROVED: return false;
     }
     return false;

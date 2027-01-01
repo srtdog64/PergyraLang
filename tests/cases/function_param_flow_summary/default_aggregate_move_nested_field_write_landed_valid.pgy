@@ -1,0 +1,22 @@
+// The program of default_aggregate_move_nested_field_write_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Block {
+    name: String;
+}
+
+struct Graph {
+    blocks: Array<Block>;
+}
+
+func Rename(graph: Graph) -> Int {
+    graph.blocks[0].name = StringConcat("zz", "");
+    return ArrayLength(graph.blocks);
+}
+
+func Main() -> Int {
+    let graph: Graph = Graph([Block(StringConcat("ab", ""))]);
+    let count: Int = Rename(graph);
+    Print(graph.blocks[0].name);
+    return count;
+}

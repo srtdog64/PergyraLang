@@ -1,0 +1,29 @@
+// The program of formal_store_landing_struct_output_shallow_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Part {
+    name: String;
+}
+
+struct Context {
+    parts: Array<Part>;
+}
+
+struct Observation {
+    parts: Array<Part>;
+    offset: Int;
+}
+
+func Reserve(context: Context, offset: Int, inout observations: Array<Observation>) -> Int {
+    ArrayPush(observations, Observation(context.parts, offset));
+    return ArrayLength(observations);
+}
+
+func Main() -> Int {
+    let context: Context = Context([Part(StringConcat("a", "b"))]);
+    var observations: Array<Observation> = [];
+    let n: Int = Reserve(context, 1, observations);
+    Print(context.parts[0].name);
+    Print(ToString(n));
+    return 0;
+}

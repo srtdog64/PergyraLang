@@ -1,8 +1,8 @@
-// The same ordered handoff cannot be repaired for Array<Row>: Row owns an
-// Array, so a value-only copy would leave nested storage shared. The later
-// Grow must not make the earlier RowsError handoff appear independent.
+// The same ordered handoff cannot be repaired for Array<Row>: Row owns a Set,
+// so a copy would leave nested storage shared. The later Grow must not make the
+// earlier RowsError handoff appear independent.
 struct Row {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Facts {
@@ -14,7 +14,7 @@ func RowsError(rows: Array<Row>) -> Facts {
 }
 
 func Grow(inout rows: Array<Row>, value: Int) -> Int {
-    ArrayPush(rows, Row([value]));
+    ArrayPush(rows, Row([value], SetNew()));
     return ArrayLength(rows);
 }
 

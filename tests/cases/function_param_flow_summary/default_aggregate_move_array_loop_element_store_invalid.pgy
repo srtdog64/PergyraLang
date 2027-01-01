@@ -1,8 +1,8 @@
-// Grow iterates its by-value Array of Blocks and pushes onto each block's
-// ids, storage Main's blocks name, so the call moves the Array. Before the
-// loop variable was an alias this was admitted and Main read freed storage.
+// Grow iterates its by-value Array of Blocks and pushes onto each block's ids,
+// storage Main's blocks name, so the call moves the Array. Before the loop
+// variable was an alias this was admitted and Main read freed storage.
 struct Block {
-    ids: Array<Int>;
+    ids: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 func Grow(blocks: Array<Block>) -> Int {
@@ -14,7 +14,7 @@ func Grow(blocks: Array<Block>) -> Int {
 }
 
 func Main() -> Int {
-    let blocks: Array<Block> = [Block([1])];
+    let blocks: Array<Block> = [Block([1], SetNew())];
     let count: Int = Grow(blocks);
     Print(ToString(blocks[0].ids[0] + count));
     return 0;

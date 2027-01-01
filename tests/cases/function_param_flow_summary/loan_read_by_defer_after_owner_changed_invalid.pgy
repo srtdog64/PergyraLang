@@ -1,6 +1,6 @@
 // A defer written before the change reads the facts at the exit, after it.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -28,14 +28,14 @@ func FactsError(facts: Facts, code: Int) -> Facts {
 func Check(analysis: Analysis) -> Int {
     let facts: Facts = FactsEmpty(analysis.graph);
     defer { Print(ToString(facts.graph.rows[0].value)); }
-    ArraySet(analysis.graph.rows, 0, Cell(9));
+    ArraySet(analysis.graph.rows, 0, Cell(9, SetNew()));
     return analysis.graph.rows[0].value;
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     Print(ToString(Check(analysis)));
-    let bad: Analysis = Analysis(Graph([Cell(1)]), false);
+    let bad: Analysis = Analysis(Graph([Cell(1, SetNew())]), false);
     Print(ToString(Check(bad)));
     return 0;
 }

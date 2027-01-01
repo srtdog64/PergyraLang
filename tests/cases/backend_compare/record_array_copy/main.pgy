@@ -1,0 +1,53 @@
+// Clone of an array of records copies every record whole, whether it is
+// written out or the compiler inserts it where two holders part.
+enum Kind { Slime, Bat }
+struct Tags { names: Array<String>; }
+struct Enemy { name: String; kind: Kind; hp: Long; tags: Tags; rows: Array<Tags>; drop: Option<Int>; }
+struct World { enemies: Array<Enemy>; turn: Int; }
+
+func Want(got: String, want: String) -> Void {
+    Log(got);
+    if got != want { Log("expected ${want}"); Exit(1); }
+}
+
+func NewWorld() -> World {
+    return World([
+        Enemy("slime", Slime, 3L, Tags(["wet"]), [Tags(["y", "z"])], None),
+        Enemy("bat", Bat, 2L, Tags([]), [], Some(4))
+    ], 0);
+}
+
+func Hit(world: World, at: Int) -> World {
+    var next: World = world;
+    next.enemies[at].hp = next.enemies[at].hp - 1L;
+    next.turn = next.turn + 1;
+    return next;
+}
+
+func Enemies(world: World) -> Array<Enemy> { return world.enemies; }
+
+func Main() -> Void {
+    let start: World = NewWorld();
+    let after: World = Hit(start, 1);
+    Want("${start.enemies[1].hp} ${after.enemies[1].hp} ${start.turn} ${after.turn}", "2 1 0 1");
+
+    var left: Array<Enemy> = Enemies(after);
+    ArrayPop(left);
+    left[0].name = "king";
+    Want("${ArrayLength(left)} ${ArrayLength(after.enemies)} ${left[0].name} ${after.enemies[0].name}", "1 2 king slime");
+
+    var a: Array<Enemy> = Clone(start.enemies);
+    var b: Array<Enemy> = Clone(a);
+    b[0].rows[0].names[1] = "changed";
+    b[0].tags.names[0] = "dry";
+    b[1].tags.names = ["new"];
+    b[1].drop = None;
+    Want("${a[0].rows[0].names[1]} ${b[0].rows[0].names[1]} ${a[0].tags.names[0]} ${b[0].tags.names[0]}", "z changed wet dry");
+    Want("${ArrayLength(a[1].tags.names)} ${ArrayLength(b[1].tags.names)} ${a[1].drop ?? 0} ${b[1].drop ?? 0}", "0 1 4 0");
+    Want("${a[0].kind == Slime} ${b[1].kind == Bat}", "true true");
+
+    var none: Array<Enemy> = [];
+    var some: Array<Enemy> = Clone(none);
+    ArrayPush(some, a[1]);
+    Want("${ArrayLength(none)} ${ArrayLength(some)} ${some[0].name}", "0 1 bat");
+}

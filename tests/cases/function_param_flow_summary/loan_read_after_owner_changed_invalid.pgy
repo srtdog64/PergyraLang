@@ -1,7 +1,7 @@
 // As loan_read_last_before_owner_changed_valid, but the facts are read after
 // the analysis changed: they would read the change.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -28,14 +28,14 @@ func FactsError(facts: Facts, code: Int) -> Facts {
 
 func Check(analysis: Analysis) -> Int {
     let facts: Facts = FactsEmpty(analysis.graph);
-    ArraySet(analysis.graph.rows, 0, Cell(9));
+    ArraySet(analysis.graph.rows, 0, Cell(9, SetNew()));
     return facts.graph.rows[0].value;
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     Print(ToString(Check(analysis)));
-    let bad: Analysis = Analysis(Graph([Cell(1)]), false);
+    let bad: Analysis = Analysis(Graph([Cell(1, SetNew())]), false);
     Print(ToString(Check(bad)));
     return 0;
 }

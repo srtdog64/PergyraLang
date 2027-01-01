@@ -295,6 +295,23 @@ semantic_array_storage_record_pending_result(SemanticContext *ctx,
     return true;
 }
 
+/* The parameter whose storage `value` names a part of, or an `inout` one
+ * returned whole. A `ref` parameter lends and an `own` one is the callee's. */
+static const Symbol *
+array_return_caller_storage(const ASTNode *value, SemanticContext *ctx)
+{
+    const ASTNode *root = value;
+    while (root != NULL && (root->type == AST_MEMBER_ACCESS || root->type == AST_ARRAY_ACCESS))
+        root = root->type == AST_MEMBER_ACCESS ? ast_member_object(root) : ast_array_access_array(root);
+    if (root == NULL || root->type != AST_IDENTIFIER) return NULL;
+    const Symbol *binding = lookup_identifier_symbol((ASTNode *)root, ctx);
+    if (binding == NULL) return NULL;
+    if (binding->is_host_field) return binding;
+    bool part = root != value && binding->param_mode == PARAM_MODE_DEFAULT;
+    return binding->is_parameter && binding->decl_syntax_id != 0
+        && (part || binding->param_mode == PARAM_MODE_MUT_REF) ? binding : NULL;
+}
+
 bool
 semantic_array_storage_record_owned_return(SemanticContext *ctx,
     ASTNode *ret, ASTNode *value, const Type *type)
@@ -338,6 +355,11 @@ semantic_array_storage_record_owned_return(SemanticContext *ctx,
             source = ARRAY_RESULT_OWNED_BINDING;
             binding_id = binding->decl_syntax_id;
         }
+    }
+    const Symbol *kept = source == ARRAY_RESULT_UNPROVED ? array_return_caller_storage(value, ctx) : NULL;
+    if (kept != NULL) {
+        source = ARRAY_RESULT_CALLER_STORAGE;
+        binding_id = kept->decl_syntax_id;
     }
     ArrayStorageReturnElementReceipt elements = {
         .function_id = ast_node_stable_id(decl),

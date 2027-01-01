@@ -1,0 +1,19 @@
+// The program of array_result_generic_element_shallow_reuse_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Point { x: Int; }
+struct Rows { points: Array<Point>; }
+
+func Wrap<T>(value: T) -> Array<T>
+{
+    return [value];
+}
+
+func Main() -> Void
+{
+    var rows: Rows = Rows { points: [Point { x: 1 }] };
+    let wrapped: Array<Rows> = Wrap(rows);
+    ArrayPush(rows.points, Point { x: 2 });
+    Log(ToString(ArrayLength(rows.points)));
+    Log(ToString(wrapped[0].points[0].x));
+}

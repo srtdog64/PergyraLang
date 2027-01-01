@@ -1,0 +1,28 @@
+// The program of array_result_nonown_default_forward_own_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct State { rows: Array<String>; }
+
+func Extract(state: State) -> Array<String>
+{
+    return state.rows;
+}
+
+func Forward(state: State) -> Array<String>
+{
+    let rows: Array<String> = Extract(state);
+    return rows;
+}
+
+func Consume(own rows: Array<String>) -> Int
+{
+    return ArrayLength(rows);
+}
+
+func Main() -> Void
+{
+    let state: State = State(["row"]);
+    let rows: Array<String> = Forward(state);
+    Log(Consume(rows));
+    Log(ArrayLength(state.rows));
+}

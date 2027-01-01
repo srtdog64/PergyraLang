@@ -1,8 +1,8 @@
-// ShelfOf lends Rename's by-value store, and Rename changes the store while
-// the loan lives. A Clone of the Shelf result copies its Array of Box
-// structs only by value, so no copy is landed and the loan is refused.
+// ShelfOf lends Rename's by-value store, and Rename changes the store while the
+// loan lives. A Clone of the Shelf result shares the Sets of its Box structs,
+// so no copy is landed and the loan is refused.
 struct Box {
-    items: Array<Int>;
+    items: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Shelf {
@@ -25,7 +25,7 @@ func Rename(store: Store) -> Int {
 }
 
 func Main() -> Int {
-    let store: Store = Store(Shelf([Box([1])]), [StringConcat("ab", "")]);
+    let store: Store = Store(Shelf([Box([1], SetNew())]), [StringConcat("ab", "")]);
     Print(ToString(Rename(store)));
     return 0;
 }

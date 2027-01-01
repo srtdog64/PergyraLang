@@ -1,8 +1,8 @@
-// As loan_owner_read_by_constructor_valid, but the value built from the
-// base's fields is changed while the facts still lend the base: the change
-// writes storage the facts read, and the local copy rule refuses it.
+// As loan_owner_read_by_constructor_valid, but the value built from the base's
+// fields is changed while the facts still lend the base: the change writes
+// storage the facts read, and the local copy rule refuses it.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -25,10 +25,10 @@ func FactsFrom(artifact: Artifact) -> Facts {
 }
 
 func Check() -> Int {
-    let base: Artifact = Artifact("p", Arena([Cell(1), Cell(2)]), 2);
+    let base: Artifact = Artifact("p", Arena([Cell(1, SetNew()), Cell(2, SetNew())]), 2);
     let missing: Facts = FactsFrom(base);
     var typed: Artifact = Artifact(base.text, base.arena, base.count);
-    typed.arena.rows[0] = Cell(7);
+    typed.arena.rows[0] = Cell(7, SetNew());
     return missing.rows[0].value + base.count;
 }
 

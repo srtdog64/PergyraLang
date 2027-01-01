@@ -1,0 +1,32 @@
+// The program of inout_member_lent_result_wrong_restore_invalid.pgy without
+// its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Row {
+    value: Int;
+}
+
+struct DeepRows {
+    values: Array<Row>;
+}
+
+struct PairState {
+    left: DeepRows;
+    right: DeepRows;
+}
+
+func RelayDeepRows(rows: DeepRows) -> DeepRows {
+    return rows;
+}
+
+func RestoreWrongMember(inout state: PairState) -> Void {
+    let returned: DeepRows = RelayDeepRows(state.left);
+    state.right = returned;
+}
+
+func Main() -> Int {
+    var state: PairState = PairState(
+        DeepRows([Row(1)]), DeepRows([Row(2)])
+    );
+    RestoreWrongMember(state);
+    return 0;
+}

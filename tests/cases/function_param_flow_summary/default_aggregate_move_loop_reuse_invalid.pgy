@@ -1,8 +1,8 @@
 // The second iteration grows the argument the first iteration moved, and a
-// Clone of a copies its Array of String-holding structs only by value.
+// Clone of a shares the Sets of its structs.
 struct Pair {
     a: Int;
-    name: String;
+    name: String; marks: Set<Int>; // not copied by Clone
 }
 
 struct Rows {

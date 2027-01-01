@@ -1,8 +1,8 @@
-// As loan_read_last_before_owner_changed_valid, but the facts are read as
-// the first argument of a call whose second argument changes the analysis:
-// the call reads them after the change, so the read ends with its statement.
+// As loan_read_last_before_owner_changed_valid, but the facts are read as the
+// first argument of a call whose second argument changes the analysis: the call
+// reads them after the change, so the read ends with its statement.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Graph {
@@ -28,7 +28,7 @@ func FactsError(facts: Facts, code: Int) -> Facts {
 }
 
 func Bump(graph: Graph) -> Int {
-    ArraySet(graph.rows, 0, Cell(9));
+    ArraySet(graph.rows, 0, Cell(9, SetNew()));
     return 0;
 }
 
@@ -42,7 +42,7 @@ func Check(analysis: Analysis) -> Int {
 }
 
 func Main() -> Int {
-    let analysis: Analysis = Analysis(Graph([Cell(1), Cell(2)]), true);
+    let analysis: Analysis = Analysis(Graph([Cell(1, SetNew()), Cell(2, SetNew())]), true);
     Print(ToString(Check(analysis)));
     return 0;
 }

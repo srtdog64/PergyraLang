@@ -1,0 +1,104 @@
+// A function or method that returns an array it was given, or one it reads
+// from a field, hands out a value of its own once either side changes.
+struct Box { items: Array<Int>; n: Int; }
+struct Unit { name: String; tags: Array<Int>; }
+
+class Bag {
+    var items: Array<Int>;
+    func Items(self) -> Array<Int> { return self.items; }
+    func Add(inout self, item: Int) -> Void { ArrayPush(self.items, item); }
+    func Keep(inout self, items: Array<Int>) -> Void { self.items = Same(items); }
+}
+
+func Want(got: String, want: String) -> Void {
+    Log(got);
+    if got != want { Log("expected ${want}"); Exit(1); }
+}
+
+func Same(xs: Array<Int>) -> Array<Int> { return xs; }
+func Twice(xs: Array<Int>) -> Array<Int> { return Same(xs); }
+func AnyOf<T>(xs: Array<T>) -> Array<T> { return xs; }
+func Texts(xs: Array<String>) -> Array<String> { let ys: Array<String> = xs; return ys; }
+func Units(xs: Array<Unit>) -> Array<Unit> { let ys: Array<Unit> = xs; return ys; }
+func Pick(xs: Array<Int>, ys: Array<Int>, first: Bool) -> Array<Int> { if first { return xs; } return ys; }
+func Grown(xs: Array<Int>) -> Array<Int> { var ys: Array<Int> = Same(xs); ArrayPush(ys, 1); return ys; }
+
+func Held(box: Box, xs: Array<Int>, other: Bool) -> Array<Int> {
+    var ys: Array<Int> = box.items;
+    if other { ys = xs; }
+    return ys;
+}
+
+func Longest(rows: Array<Array<Int>>) -> Array<Int> {
+    var best: Array<Int> = rows[0];
+    for row in rows { if ArrayLength(row) > ArrayLength(best) { best = row; } }
+    return best;
+}
+
+func Main() -> Void {
+    var xs: Array<Int> = [1];
+    let once: Array<Int> = Same(xs);
+    let twice: Array<Int> = Twice(Same(xs));
+    let any: Array<Int> = AnyOf(xs);
+    ArrayPush(xs, 3);
+    xs[0] = 9;
+    Want("${once[0]} ${twice[0]} ${any[0]} ${xs[0]} ${ArrayLength(once)} ${ArrayLength(xs)}", "1 1 1 9 1 2");
+
+    var left: Array<Int> = [1];
+    var right: Array<Int> = [2];
+    var p: Array<Int> = Pick(left, right, true);
+    var q: Array<Int> = Pick(left, right, false);
+    p[0] = 7;
+    q[0] = 8;
+    ArrayPush(left, 5);
+    ArrayPush(q, 6);
+    Want("${left[0]} ${right[0]} ${p[0]} ${q[0]} ${ArrayLength(left)} ${ArrayLength(q)}", "1 2 7 8 2 2");
+
+    var box: Box = Box([1, 2], 0);
+    var kept: Array<Int> = Held(box, left, false);
+    var other: Array<Int> = Held(box, left, true);
+    ArrayPush(kept, 5);
+    other[0] = 6;
+    box.items[0] = 9;
+    Want("${kept[0]} ${ArrayLength(kept)} ${other[0]} ${left[0]} ${ArrayLength(box.items)}", "1 3 6 1 2");
+
+    var texts: Array<String> = [ToString(1), "b"];
+    var texts2: Array<String> = Texts(texts);
+    ArrayPush(texts2, ToString(5));
+    texts[0] = ToString(9);
+    Want("${texts2[0]} ${ArrayLength(texts2)} ${texts[0]}", "1 3 9");
+
+    var units: Array<Unit> = [Unit("a", [1])];
+    var units2: Array<Unit> = Units(units);
+    units2[0].tags[0] = 5;
+    units[0].name = "z";
+    Want("${units2[0].name} ${units2[0].tags[0]} ${units[0].tags[0]}", "a 5 1");
+
+    var rows: Array<Array<Int>> = [[1], [2, 3]];
+    var longest: Array<Int> = Longest(rows);
+    ArrayPush(longest, 4);
+    longest[0] = 7;
+    Want("${rows[1][0]} ${ArrayLength(rows[1])} ${longest[0]} ${ArrayLength(longest)}", "2 2 7 3");
+
+    var bag: Bag = Bag([1]);
+    let items: Array<Int> = bag.Items();
+    bag.Add(4);
+    bag.items[0] = 8;
+    Want("${items[0]} ${ArrayLength(items)} ${bag.items[0]} ${ArrayLength(bag.Items())}", "1 1 8 2");
+    bag.Keep(right);
+    ArrayPush(right, 3);
+    right[0] = 5;
+    Want("${bag.items[0]} ${ArrayLength(bag.items)}", "2 1");
+
+    var turn: Array<Int> = [1];
+    var total: Int = 0;
+    var i: Int = 0;
+    while i < 3 {
+        let seen: Array<Int> = Same(turn);
+        ArrayPush(turn, i);
+        turn[0] = turn[0] + 1;
+        total = total + ArrayLength(seen) * 10 + seen[0];
+        i = i + 1;
+    }
+    Want("${total} ${turn[0]} ${ArrayLength(Grown(turn))} ${ArrayLength(turn)}", "66 4 5 4");
+}

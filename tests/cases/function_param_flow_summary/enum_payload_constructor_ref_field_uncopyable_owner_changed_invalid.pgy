@@ -1,8 +1,8 @@
 // The String field can be copied, but groups cannot: Array<Group> contains
-// nested owned Arrays. Replacing admission while the payload retains that
-// borrowed field must remain refused before MIR.
+// Sets. Replacing admission while the payload retains that borrowed field must
+// remain refused before MIR.
 struct Group {
-    items: Array<Int>;
+    items: Array<Int>; marks: Set<Int>; // not copied by Clone
 }
 
 struct Refusal {
@@ -32,7 +32,7 @@ func Route(ref admission: Admission, count: Int) -> Payload {
 }
 
 func Main() -> Int {
-    var admission: Admission = Admission("owner", [Group([1])]);
+    var admission: Admission = Admission("owner", [Group([1], SetNew())]);
     let payload: Payload = Route(admission, 1);
     match payload {
         case Emitted(text): Print(text);

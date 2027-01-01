@@ -1,8 +1,8 @@
-// The returned loan cannot be repaired by a shallow Clone: each Array
-// element owns a String, so copying only the descriptors would leave the
-// result pointing at storage retired with Make's local owner.
+// The returned loan cannot be repaired by a shallow Clone: each Array element
+// owns a Set, so copying only the descriptors would leave the result pointing
+// at storage retired with Make's local owner.
 struct Item {
-    text: String;
+    text: String; marks: Set<Int>; // not copied by Clone
 }
 
 struct Fact {
@@ -22,7 +22,7 @@ func Keep(ref fact: Fact) -> Option<Pair> {
 }
 
 func Make() -> Option<Pair> {
-    let fact: Fact = Fact(true, [Item(StringConcat("a", "b"))]);
+    let fact: Fact = Fact(true, [Item(StringConcat("a", "b"), SetNew())]);
     let kept: Option<Pair> = Keep(fact);
     return kept;
 }

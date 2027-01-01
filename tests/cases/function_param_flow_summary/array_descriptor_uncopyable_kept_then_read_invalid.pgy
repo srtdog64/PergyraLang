@@ -1,8 +1,8 @@
-// Keep would need an independent whole-value copy, but Array<Pair> Clone is
-// shallow. The caller's later read therefore remains refused.
+// Keep would need an independent whole-value copy, but a Clone of Array<Pair>
+// shares each Pair's Set. The caller's later read therefore remains refused.
 struct Pair {
     a: Int;
-    b: Int;
+    b: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Holder {
@@ -19,7 +19,7 @@ func Count(rows: Array<Pair>) -> Int {
 }
 
 func Twice() -> Int {
-    let rows: Array<Pair> = [Pair(1, 2)];
+    let rows: Array<Pair> = [Pair(1, 2, SetNew())];
     let empty: Array<Pair> = [];
     var holder: Holder = Holder(empty);
     let n: Int = Keep(holder, rows);

@@ -1,25 +1,25 @@
-struct State { rows: Array<String>; }
+struct Tag { name: String; marks: Set<Int>; } struct State { rows: Array<Tag>; }
 
-func Extract(state: State) -> Array<String>
+func Extract(state: State) -> Array<Tag>
 {
     return state.rows;
 }
 
-func Forward(state: State) -> Array<String>
+func Forward(state: State) -> Array<Tag>
 {
-    let rows: Array<String> = Extract(state);
+    let rows: Array<Tag> = Extract(state);
     return rows;
 }
 
-func Consume(own rows: Array<String>) -> Int
+func Consume(own rows: Array<Tag>) -> Int
 {
     return ArrayLength(rows);
 }
 
 func Main() -> Void
 {
-    let state: State = State(["row"]);
-    let rows: Array<String> = Forward(state);
+    let state: State = State([Tag("row", SetNew())]);
+    let rows: Array<Tag> = Forward(state);
     Log(Consume(rows));
     Log(ArrayLength(state.rows));
 }

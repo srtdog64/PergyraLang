@@ -1,23 +1,23 @@
-struct State { rows: Array<String>; }
+struct Tag { name: String; marks: Set<Int>; } struct State { rows: Array<Tag>; }
 
-func Choose(state: State, fresh: Bool) -> Array<String>
+func Choose(state: State, fresh: Bool) -> Array<Tag>
 {
     if fresh {
-        let rows: Array<String> = [];
+        let rows: Array<Tag> = [];
         return rows;
     }
     return state.rows;
 }
 
-func Consume(own rows: Array<String>) -> Int
+func Consume(own rows: Array<Tag>) -> Int
 {
     return ArrayLength(rows);
 }
 
 func Main() -> Void
 {
-    let state: State = State(["row"]);
-    let rows: Array<String> = Choose(state, false);
+    let state: State = State([Tag("row", SetNew())]);
+    let rows: Array<Tag> = Choose(state, false);
     Log(Consume(rows));
     Log(ArrayLength(state.rows));
 }

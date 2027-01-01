@@ -1,7 +1,7 @@
-// As local_copy_other_side_passed_to_reader_of_changed_rows_invalid, the
-// callee handing the surfaces' graph on to one that reads the reset rows.
+// As local_copy_other_side_passed_to_reader_of_changed_rows_invalid, the callee
+// handing the surfaces' graph on to one that reads the reset rows.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Identities {
@@ -44,7 +44,7 @@ func Resolve(inout analysis: Analysis) -> Int {
 }
 
 func Main() -> Int {
-    var analysis: Analysis = Analysis(Surfaces([3, 4], Graph(Identities([7, 8], [Cell(1)]))));
+    var analysis: Analysis = Analysis(Surfaces([3, 4], Graph(Identities([7, 8], [Cell(1, SetNew())]))));
     Print(ToString(Resolve(analysis)));
     return 0;
 }

@@ -2,7 +2,7 @@
 // facts lend the base: it is no constructor, and the facts would read the
 // reversed rows.
 struct Cell {
-    value: Int;
+    value: Int; marks: Set<Int>; // not copied by Clone
 }
 
 struct Arena {
@@ -25,7 +25,7 @@ func FactsFrom(artifact: Artifact) -> Facts {
 }
 
 func Check() -> Int {
-    var base: Artifact = Artifact("p", Arena([Cell(1), Cell(2)]), 2);
+    var base: Artifact = Artifact("p", Arena([Cell(1, SetNew()), Cell(2, SetNew())]), 2);
     let missing: Facts = FactsFrom(base);
     let reversed: Array<Cell> = ArrayReverse(base.arena.rows);
     return missing.rows[0].value + ArrayLength(reversed) + base.count;

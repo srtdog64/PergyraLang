@@ -1,0 +1,32 @@
+// The program of returned_alias_lends_formal_grown_invalid.pgy without its
+// Set: every part can be copied whole, so the compiler copies what changes.
+struct Row {
+    name: String;
+    ids: Array<Int>;
+}
+
+struct Graph {
+    rows: Array<Row>;
+    n: Int;
+}
+
+struct Facts {
+    graph: Graph;
+    ok: Bool;
+}
+
+func WithGraph(graph: Graph) -> Facts {
+    let sealed: Graph = graph;
+    return Facts(sealed, true);
+}
+
+func Main() -> Int {
+    let ids: Array<Int> = [1];
+    let rows: Array<Row> = [Row("a", ids)];
+    let graph: Graph = Graph(rows, 0);
+    let facts: Facts = WithGraph(graph);
+    var grown: Array<Row> = graph.rows;
+    ArrayPush(grown, Row("b", ids));
+    Print(ToString(ArrayLength(facts.graph.rows) + ArrayLength(grown)));
+    return 0;
+}

@@ -1,0 +1,30 @@
+// The program of default_aggregate_move_cloned_result_growth_invalid.pgy
+// without its Set: every part can be copied whole, so the compiler copies what
+// changes.
+struct Pair {
+    a: Int;
+    name: String;
+}
+
+struct Rows {
+    ids: Array<Int>;
+    pairs: Array<Pair>;
+}
+
+struct Block {
+    ids: Array<Int>;
+}
+
+func AddBlock(rows: Rows) -> Block {
+    var ids: Array<Int> = rows.ids;
+    ArrayPush(ids, ArrayLength(ids));
+    return Block(ids);
+}
+
+func Main() -> Int {
+    let ids: Array<Int> = [1, 2, 3, 4];
+    let a: Rows = Rows(ids, []);
+    let b: Block = Clone(AddBlock(a));
+    Print(ToString(ArrayLength(a.ids) + ArrayLength(b.ids)));
+    return 0;
+}

@@ -1,7 +1,7 @@
 // The observer changes no storage and retains none. Consuming the returned
 // carrier requires one independent copy of envelope.source; the carrier's
-// fresh Array<Item> prevents hiding the problem with a whole-result Clone.
-struct Item { names: Array<String>; }
+// fresh Array<Item> holds a Set, which Clone does not copy, and so prevents hiding the problem with a whole-result Clone.
+struct Item { names: Set<String>; }
 struct Source { names: Array<String>; }
 struct Envelope { source: Source; }
 struct Carrier { names: Array<String>; items: Array<Item>; }
@@ -9,7 +9,7 @@ struct Wrapped { carrier: Carrier; }
 func Observe(inout source: Source) -> Int { return ArrayLength(source.names); }
 func Wrap(source: Source) -> Carrier {
     Observe(source);
-    return Carrier(source.names, [Item(["fresh"])]);
+    return Carrier(source.names, [Item(SetNew())]);
 }
 func WrapAgain(carrier: Carrier) -> Wrapped { return Wrapped(carrier); }
 func Project(wrapped: Wrapped) -> Carrier { return wrapped.carrier; }

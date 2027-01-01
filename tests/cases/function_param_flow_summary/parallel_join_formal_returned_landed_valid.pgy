@@ -1,6 +1,5 @@
-// A join that reads the formal leaves it the caller's storage: returning
-// the formal itself gives the caller no fresh Array, as it would without
-// the join.
+// A join that reads the formal leaves it the caller's storage, so returning
+// the formal hands the caller a copy.
 func Keep(values: Array<Int>) -> Array<Int> {
     let doubled: Array<Int> = parallel (value in values) join with all {
         give value * 2;
