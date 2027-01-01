@@ -11,6 +11,12 @@ const char *transpiler_expr_infer_type_name(TranspilerCtx *ctx,
 void transpiler_collection_ensure_specialization(TranspilerCtx *ctx,
                                                  const char *kind,
                                                  const char *inner_type);
+/* An element is lowered for the type of the storage that takes it: None, Ok
+ * and Err have no type of their own. Reports the storing operation and
+ * returns NULL when the value has no lowering. */
+char *transpiler_emit_stored_element(TranspilerCtx *ctx, ASTNode *value,
+                                     const char *element_type,
+                                     const char *operation);
 bool transpiler_expr_is_c_addressable_storage(ASTNode *expr);
 bool transpiler_require_c_addressable_storage(TranspilerCtx *ctx,
                                               ASTNode *expr,

@@ -63,9 +63,24 @@ llvm_emit_enum_variant_constructor(ASTNode *node, LLVMGenCtx *ctx,
             for (size_t i = 0; i < param_count
                 && i < ast_call_arg_count(node); i++) {
                 ASTNode *arg_node = ast_call_argument(node, i);
-                LLVMTypeRef arg_type = llvm_stmt_infer_expr_type(ctx,
-                    arg_node);
-                LLVMValueRef arg;
+                /* The payload's declared type is the type the argument is
+                 * written for, as a struct field's is: `Add([Node(..)])`. */
+                const char *saved_expected_type_name = ctx->expected_type_name;
+                LLVMTypeRef saved_ret_type = ctx->current_ret_type;
+                LLVMTypeRef arg_type;
+                LLVMValueRef arg = NULL;
+
+                ctx->expected_type_name =
+                    mir_decl_enum_variant_param_type_name(variant_meta, i);
+                if (payload_cls != NULL
+                    && i < (size_t)llvm_class_field_count(payload_cls))
+                    ctx->current_ret_type =
+                        llvm_class_field_type_at(payload_cls, (int)i);
+                arg_type = llvm_stmt_infer_expr_type(ctx, arg_node);
+                if (!ctx->has_error && arg_type != ctx->type_void)
+                    arg = llvm_emit_expression(arg_node, ctx);
+                ctx->expected_type_name = saved_expected_type_name;
+                ctx->current_ret_type = saved_ret_type;
                 if (ctx->has_error)
                     return NULL;
                 if (arg_type == ctx->type_void) {
@@ -78,7 +93,6 @@ llvm_emit_enum_variant_constructor(ASTNode *node, LLVMGenCtx *ctx,
                         i + 1);
                     return NULL;
                 }
-                arg = llvm_emit_expression(arg_node, ctx);
                 if (arg == NULL)
                     return llvm_constructor_error(node, ctx,
                         "LLVM enum variant constructor could not lower payload argument");

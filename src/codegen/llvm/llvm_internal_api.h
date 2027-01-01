@@ -473,6 +473,7 @@ void llvm_emit_intent_routines_from_inventory(
 void llvm_emit_main_wrapper(LLVMGenCtx *ctx);
 bool llvm_emit_class_method_bodies_from_inventory(LLVMGenCtx *ctx);
 void llvm_register_enum_decl(LLVMGenCtx *ctx, ASTNode *stmt);
+void llvm_declare_nominal_type(LLVMGenCtx *ctx, ASTNode *stmt);
 void llvm_register_nominal_decl(LLVMGenCtx *ctx, ASTNode *stmt);
 void llvm_register_active_nominal_types(LLVMGenCtx *ctx);
 void llvm_register_active_nominal_methods(LLVMGenCtx *ctx);

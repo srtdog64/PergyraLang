@@ -12,6 +12,7 @@
 #include "transpiler_enum.h"
 #include "transpiler_generic_class_specialization.h"
 #include "transpiler_generic_param_query.h"
+#include "transpiler_inventory_view.h"
 #include "transpiler_specialization_registry.h"
 
 /* The semantic call target, not a same-name inventory entry, owns the
@@ -109,10 +110,13 @@ emit_call_domain_constructor(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             }
             qualified[qualified_len - variant_len - 1] = '\0';
             ASTNode *enum_decl = find_enum_decl(ctx, qualified);
+            const MIRDeclHeader *enum_header =
+                transpiler_active_decl_header_of_type(ctx, AST_ENUM_DECL,
+                    qualified);
             if (constructor_selected_decl_matches(call, callee, enum_decl)) {
                 qualified[qualified_len - variant_len - 1] = '_';
                 return transpiler_emit_enum_variant_constructor(
-                    call, qualified, ctx);
+                    call, enum_header, fn, qualified, ctx);
             }
             class_decl = enum_decl != NULL ? enum_decl : class_decl;
         }

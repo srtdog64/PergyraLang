@@ -43,6 +43,30 @@ transpiler_collection_copy_type_name(char *out, size_t out_size,
     return true;
 }
 
+char *
+transpiler_emit_stored_element(TranspilerCtx *ctx, ASTNode *value,
+                               const char *element_type,
+                               const char *operation)
+{
+    const char *saved_expected_type = ctx->expected_type;
+    char element_buf[256];
+    char *rendered;
+
+    if (element_type != NULL && element_type[0] != '\0'
+        && strstr(element_type, "Unknown") == NULL)
+        ctx->expected_type = transpiler_type_name_apply_generic_bindings(
+            ctx, element_type, element_buf, sizeof(element_buf));
+    rendered = emit_expression(value, ctx);
+    ctx->expected_type = saved_expected_type;
+    if (rendered == NULL)
+        transpiler_set_backend_error_with_hints(ctx,
+            PGY_CODE_C_TYPE_UNSUPPORTED,
+            PGY_CAUSE_C_TYPE_UNSUPPORTED,
+            PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
+            "C backend: %s could not lower the value it stores", operation);
+    return rendered;
+}
+
 bool
 transpiler_require_hashmap_type(TranspilerCtx *ctx, const char *map_type,
                                 const char *operation,
@@ -166,7 +190,8 @@ transpiler_expr_is_c_addressable_storage(ASTNode *expr)
     if (expr->type == AST_MEMBER_ACCESS)
         return transpiler_expr_is_c_addressable_storage(
             ast_member_object(expr));
-    return false;
+    /* An element is written as its checked place in the backing array. */
+    return expr->type == AST_ARRAY_ACCESS;
 }
 
 bool

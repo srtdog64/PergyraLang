@@ -213,19 +213,6 @@ emit_call_stdlib_map_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx)
         if (!transpiler_require_c_addressable_storage(ctx, map_arg,
                 "MapSet", "HashMap"))
             return NULL;
-        char *m = transpiler_map_emit_arg(ctx, map_arg, "MapSet", "map");
-        char *k = m != NULL
-            ? transpiler_map_emit_arg(ctx, key_arg, "MapSet", "key")
-            : NULL;
-        char *v = k != NULL
-            ? transpiler_map_emit_arg(ctx, value_arg, "MapSet", "value")
-            : NULL;
-        if (m == NULL || k == NULL || v == NULL) {
-            free(m);
-            free(k);
-            free(v);
-            return NULL;
-        }
         const char *map_type = transpiler_expr_infer_type_name(ctx, map_arg);
         char key_buf[64];
         char value_buf[64];
@@ -234,13 +221,22 @@ emit_call_stdlib_map_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx)
         const char *key_infix;
         if (!transpiler_require_hashmap_type(ctx, map_type, "MapSet",
                 key_buf, sizeof(key_buf), value_buf, sizeof(value_buf),
-                &key, &value)) {
-            free(m); free(k); free(v);
+                &key, &value))
             return NULL;
-        }
         key_infix = transpiler_map_require_supported_key(ctx, "MapSet", key);
-        if (key_infix == NULL) {
-            free(m); free(k); free(v);
+        if (key_infix == NULL)
+            return NULL;
+        char *m = transpiler_map_emit_arg(ctx, map_arg, "MapSet", "map");
+        char *k = m != NULL
+            ? transpiler_map_emit_arg(ctx, key_arg, "MapSet", "key")
+            : NULL;
+        char *v = k != NULL
+            ? transpiler_emit_stored_element(ctx, value_arg, value, "MapSet")
+            : NULL;
+        if (m == NULL || k == NULL || v == NULL) {
+            free(m);
+            free(k);
+            free(v);
             return NULL;
         }
         transpiler_collection_ensure_specialization(ctx, "Map", value);

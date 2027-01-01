@@ -6,6 +6,10 @@
 #include "llvm_internal.h"
 
 LLVMValueRef llvm_emit_tuple_literal_expr(ASTNode *node, LLVMGenCtx *ctx);
+/* An element is lowered for the type of the storage that takes it: None, Ok
+ * and Err have no type of their own. */
+LLVMValueRef llvm_emit_stored_element(ASTNode *value, const char *type_name,
+                                      LLVMTypeRef type, LLVMGenCtx *ctx);
 LLVMValueRef llvm_emit_array_literal_expr(ASTNode *node, LLVMGenCtx *ctx);
 LLVMValueRef llvm_emit_map_literal_expr(ASTNode *node, LLVMGenCtx *ctx);
 LLVMValueRef llvm_emit_set_literal_expr(ASTNode *node, LLVMGenCtx *ctx);

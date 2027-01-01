@@ -32,6 +32,21 @@ stdlib_collection_normalize_type(Type *type)
     return type != NULL ? type : TYPE_UNKNOWN;
 }
 
+/* The element a List or Queue read returns. The call records its checked type,
+ * which is how a backend knows the receiver of `ListGet(rows, 0).id`. */
+static Type *
+stdlib_collection_element_result(ASTNode *expr, const char *name,
+                                 Type *element, SemanticContext *ctx)
+{
+    Type *result = stdlib_collection_normalize_type(element);
+
+    if (!ctx->has_error && result != NULL && result != TYPE_UNKNOWN
+        && result->name != NULL && result->name[0] != '\0'
+        && !ast_call_set_semantic_value_type_name_copy(expr, result->name))
+        semantic_error(ctx, expr, "%s result type allocation failed", name);
+    return result;
+}
+
 static StdlibCollectionBuiltinKind stdlib_collection_builtin_kind(const char *name)
 {
     static const StdlibCollectionBuiltinSpec specs[] = {
@@ -263,7 +278,8 @@ type_check_stdlib_collection_call(ASTNode *expr,
                 arg0, list_type, "ListPush", "list", ctx))
             return TYPE_UNKNOWN;
         value_type = stdlib_collection_normalize_type(
-            type_check_expression(arg1, ctx));
+            type_check_stored_value_at_typed_site(arg1,
+                type_get_constructed_arg(list_type, 0), ctx));
         reject_borrowed_boundary_container_store(
             arg1, value_type, "list", "ListPush", ctx);
         if (type_is_constructed_named(list_type, "List")
@@ -292,8 +308,8 @@ type_check_stdlib_collection_call(ASTNode *expr,
         require_assignable(index_type, TYPE_INT, arg1, ctx);
         if (type_is_constructed_named(list_type, "List")
             && type_constructed_arg_count(list_type) == 1) {
-            return stdlib_collection_normalize_type(
-                type_constructed_arg(list_type, 0));
+            return stdlib_collection_element_result(expr, name,
+                type_constructed_arg(list_type, 0), ctx);
         }
         if (list_type != NULL && list_type != TYPE_UNKNOWN) {
             semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,
@@ -318,7 +334,8 @@ type_check_stdlib_collection_call(ASTNode *expr,
         index_type = stdlib_collection_normalize_type(
             type_check_expression(arg1, ctx));
         value_type = stdlib_collection_normalize_type(
-            type_check_expression(arg2, ctx));
+            type_check_stored_value_at_typed_site(arg2,
+                type_get_constructed_arg(list_type, 0), ctx));
         reject_borrowed_boundary_container_store(
             arg2, value_type, "list", "ListSet", ctx);
         require_assignable(index_type, TYPE_INT, arg1, ctx);
@@ -511,7 +528,8 @@ type_check_stdlib_collection_call(ASTNode *expr,
                 arg0, queue_type, "QueuePush", "queue", ctx))
             return TYPE_UNKNOWN;
         value_type = stdlib_collection_normalize_type(
-            type_check_expression(arg1, ctx));
+            type_check_stored_value_at_typed_site(arg1,
+                type_get_constructed_arg(queue_type, 0), ctx));
         reject_borrowed_boundary_container_store(
             arg1, value_type, "queue", "QueuePush", ctx);
         if (type_is_constructed_named(queue_type, "Queue")
@@ -539,8 +557,8 @@ type_check_stdlib_collection_call(ASTNode *expr,
             return TYPE_UNKNOWN;
         if (type_is_constructed_named(queue_type, "Queue")
             && type_constructed_arg_count(queue_type) == 1) {
-            return stdlib_collection_normalize_type(
-                type_constructed_arg(queue_type, 0));
+            return stdlib_collection_element_result(expr, name,
+                type_constructed_arg(queue_type, 0), ctx);
         }
         if (queue_type != NULL && queue_type != TYPE_UNKNOWN) {
             semantic_error_with_hints(ctx, PGY_CODE_SEM_BUILTIN_ARGS_INVALID,

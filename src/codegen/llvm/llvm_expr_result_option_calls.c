@@ -1,5 +1,6 @@
 #ifdef PGY_LLVM_ENABLED
 
+#include "llvm_expr_aggregate.h"
 #include "llvm_internal.h"
 #include "../codegen_match_variant_policy.h"
 
@@ -264,101 +265,59 @@ llvm_coerce_result_option_payload(LLVMGenCtx *ctx,
     return val;
 }
 
+/* Ok(value) and Err(value) fill one side of the Result<T, E> their place
+ * declares; the other side stays zero. */
+static LLVMValueRef
+llvm_emit_result_constructor(ASTNode *node, LLVMGenCtx *ctx,
+                             const char *callee_name, bool ok)
+{
+    const char *result_type_name = ctx->expected_type_name != NULL
+        && pgy_classify_type(ctx->expected_type_name) == PGY_TK_RESULT
+        ? ctx->expected_type_name : ast_call_semantic_value_type_name(node);
+    unsigned held = ok ? 1 : 2;
+    char payload_type_name[256];
+    LLVMTypeRef fields[3];
+    LLVMTypeRef result_ty = llvm_result_option_context_type(ctx, 3, fields);
+    LLVMValueRef value;
+    LLVMValueRef made;
+
+    if (result_ty == NULL) {
+        llvm_set_error_at_with_hints(ctx, node,
+            PGY_CODE_LLVM_TYPE_UNSUPPORTED,
+            PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
+            PGY_FIX_ANNOTATE_CONCRETE_TYPE,
+            "LLVM %s(value) requires contextual Result<T, E>; anonymous Result layout fallback is disabled",
+            callee_name);
+        return NULL;
+    }
+    value = llvm_emit_stored_element(ast_call_argument(node, 0),
+        result_type_name != NULL
+            && llvm_constructed_arg_name_copy(result_type_name, (int)held - 1,
+                   payload_type_name, sizeof(payload_type_name))
+            && payload_type_name[0] != '\0' ? payload_type_name : NULL,
+        fields[held], ctx);
+    if (value == NULL)
+        return llvm_result_option_error(ctx, node, ok
+            ? "LLVM Ok(value) could not lower payload expression"
+            : "LLVM Err(value) could not lower payload expression");
+    value = llvm_coerce_result_option_payload(ctx, value, fields[held]);
+    made = LLVMBuildInsertValue(ctx->builder, LLVMGetUndef(result_ty),
+        LLVMConstInt(ctx->type_i32, ok ? 0 : 1, 0), 0, llvm_tmp_name(ctx));
+    made = LLVMBuildInsertValue(ctx->builder, made,
+        ok ? value : LLVMConstNull(fields[1]), 1, llvm_tmp_name(ctx));
+    return LLVMBuildInsertValue(ctx->builder, made,
+        ok ? LLVMConstNull(fields[2]) : value, 2, llvm_tmp_name(ctx));
+}
+
 LLVMValueRef
 llvm_emit_result_option_call(ASTNode *node, LLVMGenCtx *ctx, const char *callee_name)
 {
-    /* Built-in: Ok(value) -> Result<T, E>; prefer active expected layout. */
     size_t argc = ast_call_arg_count(node);
     LLVMResultOptionOp op = llvm_result_option_lookup(callee_name, argc);
 
-    if (op == LLVM_RESULT_OPTION_OP_OK) {
-        LLVMValueRef val;
-        LLVMTypeRef result_ty = NULL;
-        LLVMTypeRef fields[3];
-        result_ty = llvm_result_option_context_type(ctx, 3, fields);
-        if (result_ty == NULL) {
-            llvm_set_error_at_with_hints(ctx, node,
-                PGY_CODE_LLVM_TYPE_UNSUPPORTED,
-                PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
-                PGY_FIX_ANNOTATE_CONCRETE_TYPE,
-                "LLVM Ok(value) requires contextual Result<T, E>; anonymous Result layout fallback is disabled");
-            return NULL;
-        }
-        val = llvm_emit_expression(ast_call_argument(node, 0), ctx);
-        if (val == NULL)
-            return llvm_result_option_error(ctx, node,
-                "LLVM Ok(value) could not lower payload expression");
-        LLVMValueRef r = LLVMGetUndef(result_ty);
-        r = LLVMBuildInsertValue(ctx->builder, r,
-            LLVMConstInt(ctx->type_i32, 0, 0), 0, llvm_tmp_name(ctx));
-        if (LLVMTypeOf(val) != fields[1]) {
-            LLVMTypeRef val_ty = LLVMTypeOf(val);
-            if ((fields[1] == ctx->type_i32 || fields[1] == ctx->type_i64)
-                && (val_ty == ctx->type_i32 || val_ty == ctx->type_i64)) {
-                val = (LLVMGetIntTypeWidth(fields[1]) > LLVMGetIntTypeWidth(val_ty))
-                    ? LLVMBuildSExt(ctx->builder, val, fields[1], llvm_tmp_name(ctx))
-                    : LLVMBuildTrunc(ctx->builder, val, fields[1], llvm_tmp_name(ctx));
-            } else if ((fields[1] == ctx->type_f32 || fields[1] == ctx->type_f64)
-                       && (val_ty == ctx->type_i32 || val_ty == ctx->type_i64)) {
-                val = LLVMBuildSIToFP(ctx->builder, val, fields[1], llvm_tmp_name(ctx));
-            } else if ((fields[1] == ctx->type_i32 || fields[1] == ctx->type_i64)
-                       && (val_ty == ctx->type_f32 || val_ty == ctx->type_f64)) {
-                val = llvm_build_checked_fptosi(ctx, val, fields[1], llvm_tmp_name(ctx));
-            } else if (LLVMGetTypeKind(fields[1]) == LLVMPointerTypeKind
-                       && LLVMGetTypeKind(val_ty) == LLVMPointerTypeKind) {
-                val = LLVMBuildBitCast(ctx->builder, val, fields[1], llvm_tmp_name(ctx));
-            }
-        }
-        r = LLVMBuildInsertValue(ctx->builder, r, val, 1, llvm_tmp_name(ctx));
-        r = LLVMBuildInsertValue(ctx->builder, r,
-            LLVMConstNull(fields[2]), 2, llvm_tmp_name(ctx));
-        return r;
-    }
-
-    /* Built-in: Err(value) -> Result<T, E>; prefer active expected layout. */
-    if (op == LLVM_RESULT_OPTION_OP_ERR) {
-        LLVMValueRef val;
-        LLVMTypeRef result_ty = NULL;
-        LLVMTypeRef fields[3];
-        result_ty = llvm_result_option_context_type(ctx, 3, fields);
-        if (result_ty == NULL) {
-            llvm_set_error_at_with_hints(ctx, node,
-                PGY_CODE_LLVM_TYPE_UNSUPPORTED,
-                PGY_CAUSE_LLVM_TYPE_UNSUPPORTED,
-                PGY_FIX_ANNOTATE_CONCRETE_TYPE,
-                "LLVM Err(value) requires contextual Result<T, E>; anonymous Result layout fallback is disabled");
-            return NULL;
-        }
-        val = llvm_emit_expression(ast_call_argument(node, 0), ctx);
-        if (val == NULL)
-            return llvm_result_option_error(ctx, node,
-                "LLVM Err(value) could not lower payload expression");
-        LLVMValueRef r = LLVMGetUndef(result_ty);
-        if (LLVMTypeOf(val) != fields[2]) {
-            LLVMTypeRef val_ty = LLVMTypeOf(val);
-            if ((fields[2] == ctx->type_i32 || fields[2] == ctx->type_i64)
-                && (val_ty == ctx->type_i32 || val_ty == ctx->type_i64)) {
-                val = (LLVMGetIntTypeWidth(fields[2]) > LLVMGetIntTypeWidth(val_ty))
-                    ? LLVMBuildSExt(ctx->builder, val, fields[2], llvm_tmp_name(ctx))
-                    : LLVMBuildTrunc(ctx->builder, val, fields[2], llvm_tmp_name(ctx));
-            } else if ((fields[2] == ctx->type_f32 || fields[2] == ctx->type_f64)
-                       && (val_ty == ctx->type_i32 || val_ty == ctx->type_i64)) {
-                val = LLVMBuildSIToFP(ctx->builder, val, fields[2], llvm_tmp_name(ctx));
-            } else if ((fields[2] == ctx->type_i32 || fields[2] == ctx->type_i64)
-                       && (val_ty == ctx->type_f32 || val_ty == ctx->type_f64)) {
-                val = llvm_build_checked_fptosi(ctx, val, fields[2], llvm_tmp_name(ctx));
-            } else if (LLVMGetTypeKind(fields[2]) == LLVMPointerTypeKind
-                       && LLVMGetTypeKind(val_ty) == LLVMPointerTypeKind) {
-                val = LLVMBuildBitCast(ctx->builder, val, fields[2], llvm_tmp_name(ctx));
-            }
-        }
-        r = LLVMBuildInsertValue(ctx->builder, r,
-            LLVMConstInt(ctx->type_i32, 1, 0), 0, llvm_tmp_name(ctx));
-        r = LLVMBuildInsertValue(ctx->builder, r,
-            LLVMConstNull(fields[1]), 1, llvm_tmp_name(ctx));
-        r = LLVMBuildInsertValue(ctx->builder, r, val, 2, llvm_tmp_name(ctx));
-        return r;
-    }
+    if (op == LLVM_RESULT_OPTION_OP_OK || op == LLVM_RESULT_OPTION_OP_ERR)
+        return llvm_emit_result_constructor(node, ctx, callee_name,
+            op == LLVM_RESULT_OPTION_OP_OK);
 
     /* Built-in: IsOk(result) extracts the ok field. */
     if (op == LLVM_RESULT_OPTION_OP_IS_OK) {

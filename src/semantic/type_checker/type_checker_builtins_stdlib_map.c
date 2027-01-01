@@ -188,7 +188,8 @@ type_check_stdlib_map_call(ASTNode *expr, const char *name,
             return TYPE_UNKNOWN;
         }
         value_type = stdlib_map_normalize_type(
-            type_check_expression(stdlib_map_arg(expr, 2), ctx));
+            type_check_stored_value_at_typed_site(stdlib_map_arg(expr, 2),
+                type_get_constructed_arg(map_type, 1), ctx));
         reject_borrowed_boundary_container_store(
             stdlib_map_arg(expr, 2), value_type, "map", "MapSet", ctx);
         if (type_is_constructed_named(map_type, "HashMap")

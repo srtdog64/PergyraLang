@@ -221,7 +221,7 @@ type_check_call(ASTNode *expr, SemanticContext *ctx)
                 }
             }
             ASTNode *payload = ast_call_argument(expr, 0);
-            payload_type = type_check_expression_at_typed_site(
+            payload_type = type_check_stored_value_at_typed_site(
                 payload, expected_payload, ctx);
             if (type_equals(payload_type, TYPE_STRING))
                 semantic_indexed_string_borrow_call_argument(payload, NULL, NULL, 0, false, ctx);

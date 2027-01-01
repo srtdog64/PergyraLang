@@ -32,5 +32,11 @@ bool llvm_array_emit_raw_nominal_pop(LLVMGenCtx *ctx,
                                      LLVMValueRef arr_alloca,
                                      LLVMArrayVarEntry *entry,
                                      LLVMValueRef *out);
+bool llvm_array_emit_raw_nominal_reverse(LLVMGenCtx *ctx,
+                                         ASTNode *node,
+                                         const char *callee_name,
+                                         LLVMValueRef arr_alloca,
+                                         LLVMTypeRef elem_type,
+                                         LLVMValueRef *out);
 
 #endif /* PGY_LLVM_EXPR_ARRAY_RAW_NOMINAL_CALLS_H */

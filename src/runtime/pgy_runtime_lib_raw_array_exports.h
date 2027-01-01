@@ -146,6 +146,27 @@ pgy_array_pop_raw_export(void *arr_ptr)
         arr->length--;
 }
 
+/* Reverse, as pgy_array_reverse_<T>, for elements a caller gives by size. */
+void
+pgy_array_reverse_raw_export(void *arr_ptr, size_t elem_size)
+{
+    PgyRawArrayExport *arr = (PgyRawArrayExport *)arr_ptr;
+
+    if (arr == NULL)
+        return;
+    pgy_array_raw_require_elem_size(elem_size);
+    for (size_t i = 0; i < arr->length / 2; i++) {
+        char *low = (char *)arr->data + i * elem_size;
+        char *high = (char *)arr->data + (arr->length - 1 - i) * elem_size;
+
+        for (size_t b = 0; b < elem_size; b++) {
+            char kept = low[b];
+            low[b] = high[b];
+            high[b] = kept;
+        }
+    }
+}
+
 void
 pgy_array_drop_storage_raw_export(void *arr_ptr, size_t elem_size)
 {

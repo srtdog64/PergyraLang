@@ -8,6 +8,7 @@
 
 #include "../codegen_hashmap_key_policy.h"
 #include "../codegen_slot_type_policy.h"
+#include "llvm_expr_aggregate.h"
 #include "llvm_expr_call_queue_extended.h"
 #include "llvm_internal_api.h"
 #include "llvm_expr_call_collections_map_exports.h"
@@ -108,7 +109,8 @@ llvm_emit_collection_extended_call(ASTNode *node, LLVMGenCtx *ctx,
         if (value_ty == NULL)
             return true;
         key = llvm_emit_expression(ast_call_argument(node, 1), ctx);
-        value = llvm_emit_expression(ast_call_argument(node, 2), ctx);
+        value = llvm_emit_stored_element(ast_call_argument(node, 2),
+            value_name, value_ty, ctx);
         if (key == NULL || value == NULL)
             return llvm_collection_extended_error_out(ctx, node, out,
                 "LLVM MapSet could not lower key or value expression");

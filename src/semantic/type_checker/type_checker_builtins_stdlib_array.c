@@ -302,7 +302,8 @@ type_check_stdlib_array_push(ASTNode *expr, const char *name, StdlibCollectionBu
      * pointer captured before the rewrite. */
     arg1 = ast_call_argument(expr, 1);
     val = stdlib_array_normalize_type(
-        type_check_expression(arg1, ctx));
+        type_check_stored_value_at_typed_site(arg1,
+            type_get_constructed_arg(arr, 0), ctx));
     if (kind == STDLIB_COLLECTION_ARRAY_PUSH)
         semantic_member_borrow_carrier_record_store(arg0, expr, arg1, ctx);
     bool value_copy_landed = false;

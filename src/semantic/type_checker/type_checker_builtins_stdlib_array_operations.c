@@ -191,7 +191,8 @@ type_check_stdlib_array_set(ASTNode *expr, const char *name, StdlibCollectionBui
     }
     arg2 = ast_call_argument(expr, 2);
     val = stdlib_array_normalize_type(
-        type_check_expression(arg2, ctx));
+        type_check_stored_value_at_typed_site(arg2,
+            type_get_constructed_arg(arr, 0), ctx));
     if (!owned_set)
         semantic_member_borrow_carrier_record_store(arg0, expr, arg2, ctx);
     bool copy_wanted = false;

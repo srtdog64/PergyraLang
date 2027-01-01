@@ -45,6 +45,31 @@ llvm_stmt_unknown_expr_type(LLVMGenCtx *ctx, ASTNode *expr, const char *reason)
     return NULL;
 }
 
+/* None, Ok, Err and `[]` take their type from the element type of the sequence
+ * the literal is written for. */
+static LLVMTypeRef
+llvm_stmt_infer_literal_element_type(LLVMGenCtx *ctx, ASTNode *element,
+                                     const char *sequence_type_name)
+{
+    const char *saved_expected_type_name = ctx->expected_type_name;
+    LLVMTypeRef saved_ret_type = ctx->current_ret_type;
+    char element_type_name[256];
+    LLVMTypeRef element_type;
+
+    if (sequence_type_name != NULL
+        && llvm_constructed_arg_name_copy(sequence_type_name, 0,
+               element_type_name, sizeof(element_type_name))
+        && strstr(element_type_name, "Unknown") == NULL) {
+        ctx->expected_type_name = element_type_name;
+        ctx->current_ret_type = pergyra_type_to_llvm(ctx, element_type_name);
+    }
+    element_type = ctx->has_error ? NULL
+        : llvm_stmt_infer_expr_type(ctx, element);
+    ctx->expected_type_name = saved_expected_type_name;
+    ctx->current_ret_type = saved_ret_type;
+    return element_type;
+}
+
 LLVMTypeRef
 llvm_stmt_infer_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
 {
@@ -158,8 +183,12 @@ llvm_stmt_infer_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
         bool want_queue = expected_kind == PGY_TK_QUEUE;
         if (ast_array_literal_count(expr) > 0
             && ast_array_literal_element(expr, 0) != NULL) {
-            elem_type = llvm_stmt_infer_expr_type(ctx,
-                ast_array_literal_element(expr, 0));
+            elem_type = llvm_stmt_infer_literal_element_type(ctx,
+                ast_array_literal_element(expr, 0),
+                expected_kind == PGY_TK_ARRAY || want_list || want_queue
+                    ? exp : NULL);
+            if (elem_type == NULL)
+                return NULL;
             suffix = llvm_type_to_suffix(ctx, elem_type);
             /* One-level nested array literal [[..]]: the element is a scalar
              * array struct, so the outer suffix is "Array_<T>" and the outer
@@ -177,10 +206,13 @@ llvm_stmt_infer_expr_type(LLVMGenCtx *ctx, ASTNode *expr)
              * literal emit path then builds it via the raw-export runtime,
              * matching how ArrayPush of a class element already works. */
             if ((suffix == NULL || strcmp(suffix, "Unknown") == 0)
-                && exp != NULL && expected_kind == PGY_TK_ARRAY
+                && exp != NULL
+                && (expected_kind == PGY_TK_ARRAY || want_list || want_queue)
                 && llvm_constructed_arg_name_copy(exp, 0, suffix_buf,
                         sizeof(suffix_buf))) {
-                return llvm_array_struct_type(ctx, suffix_buf);
+                return want_list ? llvm_list_struct_type(ctx, suffix_buf)
+                    : want_queue ? llvm_queue_struct_type(ctx, suffix_buf)
+                    : llvm_array_struct_type(ctx, suffix_buf);
             }
             if (suffix == NULL || strcmp(suffix, "Unknown") == 0)
                 return llvm_stmt_unknown_expr_type(ctx, expr,

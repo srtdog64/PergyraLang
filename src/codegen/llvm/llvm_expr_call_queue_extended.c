@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "llvm_expr_call_collections_extended.h"
+#include "llvm_expr_aggregate.h"
 #include "llvm_internal_api.h"
 #include "llvm_mir_store_coercion.h"
 #include "parser/ast_api.h"
@@ -104,7 +105,8 @@ llvm_emit_queue_extended_call(ASTNode *node, LLVMGenCtx *ctx,
             ast_identifier_name(queue_arg), inner_name, out);
         if (elem_ty == NULL)
             return true;
-        value = llvm_emit_expression(ast_call_argument(node, 1), ctx);
+        value = llvm_emit_stored_element(ast_call_argument(node, 1),
+            inner_name, elem_ty, ctx);
         if (value == NULL)
             return llvm_queue_error_out(ctx, node, out,
                 "LLVM QueuePush could not lower value expression");

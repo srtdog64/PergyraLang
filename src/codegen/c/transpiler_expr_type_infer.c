@@ -101,6 +101,28 @@ transpiler_promote_numeric_type_name(const char *left_type,
     return "Int";
 }
 
+static const char *infer_expression_type_name(TranspilerCtx *ctx,
+                                              ASTNode *expr);
+
+/* None, Ok, Err and `[]` take their type from the element type of the
+ * collection the literal is written for. */
+static const char *
+transpiler_infer_literal_element_type_name(TranspilerCtx *ctx,
+                                           ASTNode *element,
+                                           const char *declared)
+{
+    const char *saved_expected_type = ctx != NULL ? ctx->expected_type : NULL;
+    const char *inferred;
+
+    if (ctx != NULL && declared != NULL && declared[0] != '\0'
+        && strstr(declared, "Unknown") == NULL)
+        ctx->expected_type = declared;
+    inferred = infer_expression_type_name(ctx, element);
+    if (ctx != NULL)
+        ctx->expected_type = saved_expected_type;
+    return inferred;
+}
+
 static const char *
 infer_expression_type_name(TranspilerCtx *ctx, ASTNode *expr)
 {
@@ -140,16 +162,16 @@ infer_expression_type_name(TranspilerCtx *ctx, ASTNode *expr)
             else if (transpiler_type_name_is_queue(expected_type))
                 ctor = "Queue";
         }
-        if (ast_array_literal_count(expr) > 0) {
-            inner = infer_expression_type_name(ctx, ast_array_literal_element(expr, 0));
-        } else if (ctx != NULL
-                   && expected_type != NULL
-                   && (transpiler_type_name_is_array(expected_type)
-                       || transpiler_type_name_is_list(expected_type)
-                       || transpiler_type_name_is_queue(expected_type))) {
-            inner = transpiler_infer_slot_inner_type_name(ctx,
-                expected_type);
-        }
+        const char *declared = expected_type != NULL
+            && (transpiler_type_name_is_array(expected_type)
+                || transpiler_type_name_is_list(expected_type)
+                || transpiler_type_name_is_queue(expected_type))
+            ? transpiler_infer_slot_inner_type_name(ctx, expected_type) : NULL;
+        if (ast_array_literal_count(expr) > 0)
+            inner = transpiler_infer_literal_element_type_name(ctx,
+                ast_array_literal_element(expr, 0), declared);
+        else
+            inner = declared;
         if (inner == NULL || inner[0] == '\0')
             inner = "Unknown";
         return transpiler_infer_arena_format_type_name(ctx, ctor, inner);
@@ -164,8 +186,14 @@ infer_expression_type_name(TranspilerCtx *ctx, ASTNode *expr)
         const char *k = "Unknown";
         const char *v = "Unknown";
         if (ast_map_literal_count(expr) > 0) {
+            char declared[128] = {0};
+            if (ctx != NULL && ctx->expected_type != NULL
+                && transpiler_type_name_is_hashmap(ctx->expected_type))
+                copy_constructed_arg_name_at(ctx->expected_type, 1, declared,
+                    sizeof(declared));
             k = infer_expression_type_name(ctx, ast_map_literal_key(expr, 0));
-            v = infer_expression_type_name(ctx, ast_map_literal_value(expr, 0));
+            v = transpiler_infer_literal_element_type_name(ctx,
+                ast_map_literal_value(expr, 0), declared);
         } else if (ctx != NULL && ctx->expected_type != NULL
                    && transpiler_type_name_is_hashmap(ctx->expected_type)) {
             char *kept = pgy_arena_fmt(&ctx->arena, "%s", ctx->expected_type);

@@ -16,6 +16,7 @@
 #include "llvm_backend_type_map_internal.h"
 #include "llvm_inventory_internal.h"
 #include "parser/ast_api.h"
+#include "../../compiler/mir/mir_branch_source_facts.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -219,16 +220,35 @@ llvm_mir_emit_match_case_condition(const MIRInstruction *inst,
     }
 }
 
+/* What a backend needs to know about a payload name besides its storage: the
+ * nominal type, and the element types of a container, which its LLVM struct
+ * does not tell (a HashMap's key, a List's element). MIR carries the type. */
+static void
+llvm_mir_register_payload_binding(LLVMGenCtx *ctx, uint32_t case_stable_id,
+                                  size_t binding_index, const char *binding,
+                                  LLVMValueRef storage, LLVMTypeRef type)
+{
+    LLVMClassTypeEntry *payload_cls = llvm_lookup_class_by_type(ctx, type);
+    const MIRMatchBindingTypeFact *fact = mir_routine_match_binding_type_fact(
+        ctx->current_mir_routine, case_stable_id, binding_index);
+
+    if (payload_cls != NULL)
+        llvm_register_var_class(ctx, binding, payload_cls->class_name);
+    if (fact != NULL)
+        llvm_register_typed_var_abi_binding(ctx, binding, storage,
+            fact->binding_type_name);
+}
+
 static bool
 llvm_mir_remap_payload_binding(LLVMGenCtx *ctx,
                                uint32_t case_stable_id,
+                               size_t binding_index,
                                const char *binding,
                                LLVMTypeRef payload_ty)
 {
     char alloca_name[256];
     LLVMVarEntry entry;
     bool has_entry;
-    LLVMClassTypeEntry *payload_cls;
 
     if (ctx == NULL || binding == NULL || strcmp(binding, "_") == 0)
         return true;
@@ -249,11 +269,10 @@ llvm_mir_remap_payload_binding(LLVMGenCtx *ctx,
         LLVMTypeRef binding_type = entry.type;
         llvm_scope_declare(ctx, pergyra_strdup(binding), binding_alloca,
                            binding_type);
-        payload_cls = llvm_lookup_class_by_type(ctx, binding_type);
+        llvm_mir_register_payload_binding(ctx, case_stable_id, binding_index,
+            binding, binding_alloca, binding_type);
     }
-    if (payload_cls != NULL)
-        llvm_register_var_class(ctx, binding, payload_cls->class_name);
-    return true;
+    return !ctx->has_error;
 }
 
 static LLVMTypeRef
@@ -392,7 +411,7 @@ llvm_mir_remap_case_bindings(LLVMGenCtx *ctx,
         || llvm_mir_is_result_destructor(inst, pattern_node, &kind, &binding)) {
         LLVMTypeRef payload_ty =
             llvm_mir_case_payload_type(ctx, inst, kind);
-        return llvm_mir_remap_payload_binding(ctx, case_stable_id, binding,
+        return llvm_mir_remap_payload_binding(ctx, case_stable_id, 0, binding,
                                               payload_ty);
     }
 
@@ -402,7 +421,7 @@ llvm_mir_remap_case_bindings(LLVMGenCtx *ctx,
             ASTNode *arg = ast_call_argument(pattern_node, i);
             if (arg == NULL || arg->type != AST_IDENTIFIER)
                 continue;
-            if (!llvm_mir_remap_payload_binding(ctx, case_stable_id,
+            if (!llvm_mir_remap_payload_binding(ctx, case_stable_id, i,
                                                 ast_identifier_name(arg),
                                                 NULL)) {
                 return false;
@@ -447,13 +466,13 @@ llvm_mir_remap_active_match_bindings(const MIRRoutine *routine,
 static bool
 llvm_mir_emit_payload_binding(LLVMGenCtx *ctx,
                               uint32_t case_stable_id,
+                              size_t binding_index,
                               LLVMValueRef payload,
                               const char *binding)
 {
     LLVMTypeRef payload_ty;
     LLVMValueRef payload_alloca;
     char alloca_name[256];
-    LLVMClassTypeEntry *payload_cls;
 
     if (ctx == NULL || payload == NULL || binding == NULL)
         return true;
@@ -473,10 +492,9 @@ llvm_mir_emit_payload_binding(LLVMGenCtx *ctx,
                        payload_alloca, payload_ty);
     llvm_scope_declare(ctx, pergyra_strdup(alloca_name),
                        payload_alloca, payload_ty);
-    payload_cls = llvm_lookup_class_by_type(ctx, payload_ty);
-    if (payload_cls != NULL)
-        llvm_register_var_class(ctx, binding, payload_cls->class_name);
-    return true;
+    llvm_mir_register_payload_binding(ctx, case_stable_id, binding_index,
+        binding, payload_alloca, payload_ty);
+    return !ctx->has_error;
 }
 
 /* Bind each identifier argument of an enum-variant pattern (`Circle(r)`,
@@ -522,7 +540,7 @@ llvm_mir_bind_enum_variant_payload(LLVMGenCtx *ctx,
             continue;
         binding_val = LLVMBuildExtractValue(ctx->builder, payload,
                                             (unsigned)i, llvm_tmp_name(ctx));
-        if (!llvm_mir_emit_payload_binding(ctx, case_stable_id, binding_val,
+        if (!llvm_mir_emit_payload_binding(ctx, case_stable_id, i, binding_val,
                                            binding))
             return false;
     }
@@ -576,7 +594,7 @@ llvm_mir_emit_guarded_match_condition(LLVMGenCtx *ctx,
     if (binding != NULL && subject != NULL) {
         LLVMValueRef payload = LLVMBuildExtractValue(ctx->builder, subject,
             payload_index, llvm_tmp_name(ctx));
-        if (!llvm_mir_emit_payload_binding(ctx, case_stable_id,
+        if (!llvm_mir_emit_payload_binding(ctx, case_stable_id, 0,
                                            payload, binding))
             return NULL;
     }
@@ -647,7 +665,7 @@ llvm_mir_emit_match_case_body_binding(const MIRRoutine *routine,
                 return true;
             LLVMValueRef payload = LLVMBuildExtractValue(ctx->builder,
                 subject, 1, llvm_tmp_name(ctx));
-            return llvm_mir_emit_payload_binding(ctx, case_stable_id,
+            return llvm_mir_emit_payload_binding(ctx, case_stable_id, 0,
                                                  payload, binding);
         }
         return true;
@@ -662,7 +680,7 @@ llvm_mir_emit_match_case_body_binding(const MIRRoutine *routine,
                 return true;
             LLVMValueRef payload = LLVMBuildExtractValue(ctx->builder,
                 subject, payload_index, llvm_tmp_name(ctx));
-            return llvm_mir_emit_payload_binding(ctx, case_stable_id,
+            return llvm_mir_emit_payload_binding(ctx, case_stable_id, 0,
                                                  payload, binding);
         }
         return true;

@@ -3,6 +3,7 @@
  * C backend Result/Option builtin call lowering.
  */
 
+#include "transpiler_expr_stdlib_collection_support.h"
 #include "transpiler_call_result_option_builtin_emit.h"
 
 #include <stdbool.h>
@@ -115,6 +116,26 @@ transpiler_result_option_emit_arg(TranspilerCtx *ctx,
     return NULL;
 }
 
+/* What Some, Ok or Err holds: an argument of the type its place declares, or
+ * else of the type the checker sealed on the call. */
+static const char *
+transpiler_variant_payload_type(TranspilerCtx *ctx, ASTNode *call,
+                                bool (*is_family)(const char *),
+                                int argument, char *buf, size_t buf_size)
+{
+    char alias_buf[256];
+    const char *type = ctx->expected_type != NULL
+        ? transpiler_type_name_resolve_aliases(ctx, ctx->expected_type,
+              alias_buf, sizeof(alias_buf)) : NULL;
+
+    if (type == NULL || !is_family(type))
+        type = ast_call_semantic_value_type_name(call);
+    if (type == NULL || !is_family(type))
+        return NULL;
+    copy_constructed_arg_name_at(type, argument, buf, buf_size);
+    return buf[0] != '\0' ? buf : NULL;
+}
+
 char *
 emit_call_result_option_builtin(ASTNode *call,
                                 ASTNode *callee,
@@ -172,8 +193,11 @@ emit_call_result_option_builtin(ASTNode *call,
         }
 
         if (op == TRANS_RESULT_OPTION_OP_OK && argc == 1) {
-            char *arg = transpiler_result_option_emit_arg(ctx, arg0, fn,
-                "payload");
+            char payload_buf[128];
+            char *arg = transpiler_emit_stored_element(ctx, arg0,
+                transpiler_variant_payload_type(ctx, call,
+                    transpiler_type_name_is_result, 0, payload_buf,
+                    sizeof(payload_buf)), fn);
             if (arg == NULL)
                 return NULL;
             char *result = strdup_fmt("Ok_%s(%s)", result_suffix, arg);
@@ -181,8 +205,11 @@ emit_call_result_option_builtin(ASTNode *call,
             return result;
         }
         if (op == TRANS_RESULT_OPTION_OP_ERR && argc == 1) {
-            char *arg = transpiler_result_option_emit_arg(ctx, arg0, fn,
-                "error payload");
+            char payload_buf[128];
+            char *arg = transpiler_emit_stored_element(ctx, arg0,
+                transpiler_variant_payload_type(ctx, call,
+                    transpiler_type_name_is_result, 1, payload_buf,
+                    sizeof(payload_buf)), fn);
             if (arg == NULL)
                 return NULL;
             char *result = strdup_fmt("Err_%s(%s)", result_suffix, arg);
@@ -241,11 +268,16 @@ emit_call_result_option_builtin(ASTNode *call,
             return result;
         }
         if (op == TRANS_RESULT_OPTION_OP_SOME && argc == 1) {
-            char *arg = transpiler_result_option_emit_arg(ctx, arg0, fn,
-                "payload");
+            char payload_buf[128];
+            const char *payload = transpiler_variant_payload_type(ctx, call,
+                transpiler_type_name_is_option, 0, payload_buf,
+                sizeof(payload_buf));
+            char *arg = transpiler_emit_stored_element(ctx, arg0, payload, fn);
             if (arg == NULL)
                 return NULL;
             const char *inner = transpiler_expr_infer_type_name(ctx, arg0);
+            if (inner == NULL || strstr(inner, "Unknown") != NULL)
+                inner = payload;
             char inner_buf[128];
             char inner_alias[256];
             if (inner == NULL || inner[0] == '\0'

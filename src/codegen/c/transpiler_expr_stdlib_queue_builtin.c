@@ -116,22 +116,19 @@ emit_call_stdlib_queue_builtin(const char *fn, ASTNode *call, TranspilerCtx *ctx
         if (!transpiler_require_c_addressable_storage(ctx, queue_arg,
                 "QueuePush", "Queue"))
             return NULL;
-        char *q = transpiler_queue_emit_arg(ctx, queue_arg,
-            "QueuePush", "queue");
-        char *v = q != NULL
-            ? transpiler_queue_emit_arg(ctx, ast_call_argument(call, 1),
-                  "QueuePush", "value")
-            : NULL;
-        if (q == NULL || v == NULL) {
-            free(q);
-            free(v);
-            return NULL;
-        }
         const char *queue_type = transpiler_expr_infer_type_name(ctx, queue_arg);
         char inner_buf[64];
         const char *inner = NULL;
         if (!transpiler_require_unary_collection_type(ctx, queue_type,
-                "Queue", "QueuePush", inner_buf, sizeof(inner_buf), &inner)) {
+                "Queue", "QueuePush", inner_buf, sizeof(inner_buf), &inner))
+            return NULL;
+        char *q = transpiler_queue_emit_arg(ctx, queue_arg,
+            "QueuePush", "queue");
+        char *v = q != NULL
+            ? transpiler_emit_stored_element(ctx, ast_call_argument(call, 1),
+                  inner, "QueuePush")
+            : NULL;
+        if (q == NULL || v == NULL) {
             free(q);
             free(v);
             return NULL;

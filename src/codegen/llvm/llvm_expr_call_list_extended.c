@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "llvm_expr_aggregate.h"
 #include "llvm_internal_api.h"
 #include "llvm_mir_store_coercion.h"
 
@@ -86,7 +87,8 @@ llvm_emit_list_extended_call(ASTNode *node, LLVMGenCtx *ctx,
             ast_identifier_name(list_arg), inner_name, out);
         if (elem_ty == NULL)
             return true;
-        value = llvm_emit_expression(ast_call_argument(node, 1), ctx);
+        value = llvm_emit_stored_element(ast_call_argument(node, 1),
+            inner_name, elem_ty, ctx);
         if (value == NULL)
             return llvm_collection_extended_error_out(ctx, node, out,
                 "LLVM ListPush could not lower value expression");
@@ -198,7 +200,8 @@ llvm_emit_list_extended_call(ASTNode *node, LLVMGenCtx *ctx,
         if (elem_ty == NULL)
             return true;
         idx = llvm_emit_expression(ast_call_argument(node, 1), ctx);
-        value = llvm_emit_expression(ast_call_argument(node, 2), ctx);
+        value = llvm_emit_stored_element(ast_call_argument(node, 2),
+            inner_name, elem_ty, ctx);
         if (idx == NULL || value == NULL)
             return llvm_collection_extended_error_out(ctx, node, out,
                 "LLVM ListSet could not lower index or value expression");

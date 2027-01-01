@@ -182,7 +182,10 @@ type_check_stdlib_variant_builtin_call(ASTNode *expr, const char *name,
         {
             ASTNode *value = ast_call_argument(expr, 0);
             Type *payload = stdlib_variant_normalize_type(
-                type_check_expression(value, ctx));
+                type_check_stored_value_at_typed_site(value,
+                    ctx->expected_result_constructor == expr
+                        ? type_constructed_arg(ctx->expected_result_type, 0)
+                        : NULL, ctx));
             callable_capability_record_retained_value(ctx, expr, value, payload);
             Type *option_type;
             if (semantic_reject_affine_aggregate_storage(

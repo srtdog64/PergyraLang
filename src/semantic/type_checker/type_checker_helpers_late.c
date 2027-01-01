@@ -345,7 +345,10 @@ type_check_function_symbol_call(ASTNode *expr, Symbol *sym,
             semantic_classify_ownership_type(arg_type, ctx);
         bool ownership_handled = false;
 
-        if (!semantic_collection_owned_element_requirement_record_argument(
+        /* A payload constructor has no body that could require its elements
+         * owned: it stores the value, as a struct constructor does. */
+        if (sym->kind != SYMBOL_ENUM_CONSTRUCTOR
+            && !semantic_collection_owned_element_requirement_record_argument(
                 expr, callable_decl, i, i, arg_expr, arg_type,
                 type_function_param_mode(sym->type, i), ctx))
             continue;

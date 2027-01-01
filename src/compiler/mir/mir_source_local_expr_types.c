@@ -128,6 +128,22 @@ mir_source_local_expr_type_name(const MIRProgram *program,
         case TOKEN_AND:
         case TOKEN_OR:
             return "Bool";
+        case TOKEN_COALESCE: {
+            /* `option ?? fallback` has the type of the Option's payload. */
+            char inner[MIR_SOURCE_LOCAL_TYPE_SCRATCH_SIZE];
+            char *buffer;
+
+            if (!mir_source_local_unwrap_option_type(
+                    mir_source_local_expr_type_name(program, routine,
+                        scratch, ast_binary_left(expr)),
+                    inner, sizeof(inner)))
+                return NULL;
+            buffer = mir_source_local_type_scratch_next(scratch);
+            if (buffer == NULL)
+                return NULL;
+            memcpy(buffer, inner, strlen(inner) + 1);
+            return buffer;
+        }
         default:
             return mir_source_local_expr_type_name(program, routine,
                 scratch, ast_binary_left(expr));

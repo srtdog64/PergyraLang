@@ -115,12 +115,9 @@ emit_sequence_list_queue_literal(ASTNode *node, TranspilerCtx *ctx,
     codebuf_write(buf, "({ %s _pgy_seq_%d = pgy_%s_new_%s(); ",
         ctype_buf, tmp_id, kind, suffix_buf);
     for (size_t i = 0; i < ast_array_literal_count(node); i++) {
-        char *elem = emit_expression(ast_array_literal_element(node, i), ctx);
+        char *elem = transpiler_emit_stored_element(ctx,
+            ast_array_literal_element(node, i), inner, "a sequence literal");
         if (elem == NULL) {
-            transpiler_set_backend_error_with_hints(ctx,
-                PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
-                PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
-                "C sequence literal could not lower element %zu", i);
             codebuf_destroy(buf);
             return NULL;
         }
@@ -192,13 +189,9 @@ emit_array_literal_expression(ASTNode *node, TranspilerCtx *ctx)
     if (constant_int)
         codebuf_write(buf, "static const int32_t _pgy_init_%d[] = {", tmp_id);
     for (size_t i = 0; i < count; i++) {
-        char *elem = emit_expression(ast_array_literal_element(node, i), ctx);
+        char *elem = transpiler_emit_stored_element(ctx,
+            ast_array_literal_element(node, i), inner, "an array literal");
         if (elem == NULL) {
-            transpiler_set_backend_error_with_hints(ctx,
-                PGY_CODE_C_TYPE_UNSUPPORTED,
-                PGY_CAUSE_C_TYPE_UNSUPPORTED,
-                PGY_FIX_USE_LLVM_BACKEND_OR_EXTEND_TRANSPILER,
-                "C array literal could not lower element %zu", i);
             codebuf_destroy(buf);
             return NULL;
         }
@@ -261,6 +254,7 @@ emit_map_literal_expression(ASTNode *node, TranspilerCtx *ctx)
     const char *constructor_infix = NULL;
     char suffix_buf[128];
     char ctype_buf[256];
+    char value_type[128];
     int tmp_id;
     CodeBuf *buf;
 
@@ -271,6 +265,7 @@ emit_map_literal_expression(ASTNode *node, TranspilerCtx *ctx)
             "map literal layout", ctype_buf, sizeof(ctype_buf))) {
         return NULL;
     }
+    copy_constructed_arg_name_at(map_type, 1, value_type, sizeof(value_type));
     tmp_id = ++ctx->tmp_counter;
     buf = codebuf_create();
     codebuf_write(buf, "({ %s _pgy_map_%d = pgy_map_new%s_%s(); ",
@@ -278,7 +273,8 @@ emit_map_literal_expression(ASTNode *node, TranspilerCtx *ctx)
     for (size_t i = 0; i < ast_map_literal_count(node); i++) {
         char *k = emit_expression(ast_map_literal_key(node, i), ctx);
         char *v = k != NULL
-            ? emit_expression(ast_map_literal_value(node, i), ctx)
+            ? transpiler_emit_stored_element(ctx,
+                  ast_map_literal_value(node, i), value_type, "map literal")
             : NULL;
         if (k == NULL || v == NULL) {
             free(k);

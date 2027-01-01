@@ -166,23 +166,21 @@ emit_call_stdlib_collection_builtin(const char *fn, ASTNode *call, TranspilerCtx
         if (!transpiler_require_c_addressable_storage(ctx, list_arg,
                 "ListPush", "List"))
             return NULL;
-        char *l = transpiler_collection_emit_arg(ctx, list_arg,
-            "ListPush", "list");
-        char *v = l != NULL
-            ? transpiler_collection_emit_arg(ctx, ast_call_argument(call, 1),
-                  "ListPush", "value")
-            : NULL;
-        if (l == NULL || v == NULL) {
-            free(l);
-            free(v);
-            return NULL;
-        }
         const char *list_type = infer_expression_type_name(ctx, list_arg);
         char inner_buf[64];
         const char *inner = NULL;
         if (!transpiler_require_unary_collection_type(ctx, list_type,
-                "List", "ListPush", inner_buf, sizeof(inner_buf), &inner)) {
-            free(l); free(v);
+                "List", "ListPush", inner_buf, sizeof(inner_buf), &inner))
+            return NULL;
+        char *l = transpiler_collection_emit_arg(ctx, list_arg,
+            "ListPush", "list");
+        char *v = l != NULL
+            ? transpiler_emit_stored_element(ctx, ast_call_argument(call, 1),
+                  inner, "ListPush")
+            : NULL;
+        if (l == NULL || v == NULL) {
+            free(l);
+            free(v);
             return NULL;
         }
         ensure_collection_specialization(ctx, "List", inner);
@@ -228,6 +226,12 @@ emit_call_stdlib_collection_builtin(const char *fn, ASTNode *call, TranspilerCtx
         if (!transpiler_require_c_addressable_storage(ctx, list_arg,
                 "ListSet", "List"))
             return NULL;
+        const char *list_type = infer_expression_type_name(ctx, list_arg);
+        char inner_buf[64];
+        const char *inner = NULL;
+        if (!transpiler_require_unary_collection_type(ctx, list_type,
+                "List", "ListSet", inner_buf, sizeof(inner_buf), &inner))
+            return NULL;
         char *l = transpiler_collection_emit_arg(ctx, list_arg,
             "ListSet", "list");
         char *i = l != NULL
@@ -235,21 +239,13 @@ emit_call_stdlib_collection_builtin(const char *fn, ASTNode *call, TranspilerCtx
                   "ListSet", "index")
             : NULL;
         char *v = i != NULL
-            ? transpiler_collection_emit_arg(ctx, ast_call_argument(call, 2),
-                  "ListSet", "value")
+            ? transpiler_emit_stored_element(ctx, ast_call_argument(call, 2),
+                  inner, "ListSet")
             : NULL;
         if (l == NULL || i == NULL || v == NULL) {
             free(l);
             free(i);
             free(v);
-            return NULL;
-        }
-        const char *list_type = infer_expression_type_name(ctx, list_arg);
-        char inner_buf[64];
-        const char *inner = NULL;
-        if (!transpiler_require_unary_collection_type(ctx, list_type,
-                "List", "ListSet", inner_buf, sizeof(inner_buf), &inner)) {
-            free(l); free(i); free(v);
             return NULL;
         }
         ensure_collection_specialization(ctx, "List", inner);

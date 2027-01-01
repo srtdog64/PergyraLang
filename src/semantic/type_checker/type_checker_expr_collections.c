@@ -31,12 +31,13 @@ expr_collection_type_is_sequence_like(const Type *type)
         || type_is_constructed_named(type, "Queue");
 }
 
-/* The scalar element types nested arrays are monomorphized for on both
- * backends (PgyArray_Array_<T>). Anything else fails closed. */
+/* The element types a nested array may hold on both backends: a scalar
+ * (PgyArray_Array_<T>) or a declared type. Anything else fails closed. */
 static bool
-expr_collection_type_is_supported_nested_scalar(Type *type)
+expr_collection_type_is_supported_nested_element(Type *type)
 {
-    return type_equals(type, TYPE_INT)
+    return type->kind == TYPE_KIND_CLASS || type->kind == TYPE_KIND_ENUM
+        || type_equals(type, TYPE_INT)
         || type_equals(type, TYPE_LONG)
         || type_equals(type, TYPE_FLOAT)
         || type_equals(type, TYPE_DOUBLE)
@@ -46,9 +47,9 @@ expr_collection_type_is_supported_nested_scalar(Type *type)
 
 /* Fail-closed guard for nested sequences. `elem_type` is the element type of a
  * sequence literal/annotation. Returns true (and emits a diagnostic) when the
- * nesting is beyond the supported one level (Array<Array<scalar>>): either the
+ * nesting is beyond the supported one level (Array<Array<T>>): either the
  * inner element is itself a sequence (depth >= 3) or the supported one-level
- * case has an unsupported inner scalar. Unknown element types are allowed so
+ * case has an unsupported inner element. Unknown element types are allowed so
  * inference failures surface their own diagnostics rather than this one. */
 static bool
 expr_collection_reject_unsupported_nested_sequence(ASTNode *node, Type *elem_type,
@@ -66,7 +67,7 @@ expr_collection_reject_unsupported_nested_sequence(ASTNode *node, Type *elem_typ
         return false;
 
     if (inner == NULL || expr_collection_type_is_sequence_like(inner)
-        || !expr_collection_type_is_supported_nested_scalar(inner)) {
+        || !expr_collection_type_is_supported_nested_element(inner)) {
         semantic_error_with_hints(ctx, PGY_CODE_SEM_TYPE_MISMATCH,
             PGY_CAUSE_ARRAY_LITERAL_ELEMENT_TYPE_MISMATCH,
             PGY_FIX_ALIGN_ARRAY_ELEMENT_TYPES,
@@ -182,20 +183,65 @@ expr_collection_site_type_is_resolved(const Type *type)
     return true;
 }
 
+/* Some, Ok and Err hold a value written for the payload their place declares. */
 static bool
 expr_is_contextual_result_constructor(const ASTNode *expr,
                                       const Type *site_type)
 {
     const ASTNode *callee;
-    const char *name;
+    PgyMatchVariantKind variant;
 
     if (expr == NULL || expr->type != AST_CALL
-        || !type_is_constructed_named(site_type, "Result"))
+        || ast_call_arg_count(expr) != 1)
         return false;
     callee = ast_call_callee(expr);
-    name = callee != NULL && callee->type == AST_IDENTIFIER
-        ? ast_identifier_name(callee) : NULL;
-    return pgy_match_variant_is_result(pgy_match_variant_lookup(name));
+    if (callee == NULL || callee->type != AST_IDENTIFIER)
+        return false;
+    variant = pgy_match_variant_lookup(ast_identifier_name(callee));
+    return type_is_constructed_named(site_type, "Result")
+        ? pgy_match_variant_is_result(variant)
+        : type_is_constructed_named(site_type, "Option")
+            && variant == PGY_MATCH_VARIANT_SOME;
+}
+
+/* The elements of a literal are written for the element type of the
+ * collection the literal is stored in. */
+static bool
+expr_is_contextual_literal(const ASTNode *expr, const Type *site_type)
+{
+    if (expr == NULL)
+        return false;
+    if (expr->type == AST_ARRAY_LITERAL)
+        return type_is_constructed_named(site_type, "Array");
+    return expr->type == AST_MAP_LITERAL
+        && type_is_constructed_named(site_type, "HashMap");
+}
+
+/* Whether a literal holds None, Ok, Err, Some or `[]`, whose type is complete
+ * only once the literal's place says what it stores. */
+bool
+semantic_literal_takes_place_type(const ASTNode *expr)
+{
+    bool map = expr != NULL && expr->type == AST_MAP_LITERAL;
+    size_t count = map ? ast_map_literal_count(expr)
+        : expr != NULL && expr->type == AST_ARRAY_LITERAL
+            ? ast_array_literal_count(expr) : 0;
+
+    for (size_t i = 0; i < count; i++) {
+        const ASTNode *element = map ? ast_map_literal_value(expr, i)
+            : ast_array_literal_element(expr, i);
+        const ASTNode *name = element != NULL && element->type == AST_CALL
+            ? ast_call_callee(element) : element;
+
+        if (semantic_expr_is_empty_collection_value(element)
+            || semantic_literal_takes_place_type(element)
+            || (name != NULL && name->type == AST_IDENTIFIER
+                && ast_identifier_binding_syntax_id(name) == 0
+                && pgy_match_variant_lookup(ast_identifier_name(name))
+                    != PGY_MATCH_VARIANT_NONE))
+            return true;
+    }
+    return false;
 }
 
 /* Option absence gets a concrete payload type only from this exact typed
@@ -252,8 +298,9 @@ semantic_type_mentions_generic_param(const Type *type)
  * type through the same contextual rule as an annotated let binding: the
  * site type reaches the literal checkers as expected_collection_type.
  * A non-empty literal keeps its own inferred type and is checked against the
- * site afterwards; an empty literal with no known site stays unresolved and
- * is refused where it is stored. A call site passes NULL for a parameter
+ * site afterwards, which only reaches the elements that have no type of their
+ * own; an empty literal with no known site stays unresolved and is refused
+ * where it is stored. A call site passes NULL for a parameter
  * that names one of the callee's generic parameters, which the arguments
  * bind rather than fix. */
 Type *
@@ -271,7 +318,8 @@ type_check_expression_at_typed_site(ASTNode *expr, Type *site_type,
         return type_check_expression(expr, ctx);
     collection_context = semantic_expr_is_empty_collection_literal(expr)
         || semantic_expr_is_compiler_clone_of_empty_collection(expr)
-        || expr_is_empty_collection_constructor(expr, site_type);
+        || expr_is_empty_collection_constructor(expr, site_type)
+        || expr_is_contextual_literal(expr, site_type);
     result_context = expr_is_contextual_result_constructor(expr, site_type);
     if (!collection_context && !result_context)
         return type_check_expression(expr, ctx);
@@ -293,11 +341,12 @@ type_check_expression_at_typed_site(ASTNode *expr, Type *site_type,
     return result;
 }
 
-/* Only a checked nominal constructor's resolved field storage site may
- * elaborate an absent Option to its concrete payload type. The generic
+/* A value written into storage whose element type is settled: a constructor
+ * field, a container builtin or an element of an array literal. Only such a
+ * site elaborates an absent Option to its concrete payload type. The generic
  * expression-site path remains unchanged, including return None receipts. */
 Type *
-type_check_constructor_field_at_typed_site(ASTNode *expr, Type *site_type,
+type_check_stored_value_at_typed_site(ASTNode *expr, Type *site_type,
                                            SemanticContext *ctx)
 {
     if (ctx == NULL || !expr_is_contextual_none_constructor(expr, site_type))
@@ -309,6 +358,24 @@ type_check_constructor_field_at_typed_site(ASTNode *expr, Type *site_type,
     Type *result = type_check_expression(expr, ctx);
     ctx->expected_result_constructor = saved_constructor;
     ctx->expected_result_type = saved_type;
+    return result;
+}
+
+/* An element is written for the literal's declared element type, or for the
+ * type of the element before it. The sequence the whole literal is written for
+ * says nothing about a literal nested in it. */
+static Type *
+type_check_literal_element(ASTNode *element, Type *site_type,
+                                 SemanticContext *ctx)
+{
+    Type *saved_expected_collection = ctx->expected_collection_type;
+    Type *result;
+
+    ctx->expected_collection_type =
+        element != NULL && element->type == AST_ARRAY_LITERAL
+        && expr_collection_type_is_sequence_like(site_type) ? site_type : NULL;
+    result = type_check_stored_value_at_typed_site(element, site_type, ctx);
+    ctx->expected_collection_type = saved_expected_collection;
     return result;
 }
 
@@ -347,7 +414,10 @@ type_check_array_literal(ASTNode *expr, SemanticContext *ctx)
         return wrap_constructed(seq_ctor, TYPE_UNKNOWN);
     }
 
-    Type *elem_type = type_check_expression(ast_array_literal_element(expr, 0), ctx);
+    Type *declared_elem = expr_collection_type_is_sequence_like(expected_seq)
+        ? type_get_constructed_arg(expected_seq, 0) : NULL;
+    Type *elem_type = type_check_literal_element(
+        ast_array_literal_element(expr, 0), declared_elem, ctx);
     callable_capability_record_retained_value(ctx, expr, ast_array_literal_element(expr, 0), elem_type);
     reject_borrowed_array_literal_store(
         ast_array_literal_element(expr, 0), elem_type, ctx);
@@ -363,7 +433,9 @@ type_check_array_literal(ASTNode *expr, SemanticContext *ctx)
     }
 
     for (size_t i = 1; i < ast_array_literal_count(expr); i++) {
-        Type *next = type_check_expression(ast_array_literal_element(expr, i), ctx);
+        Type *next = type_check_literal_element(
+            ast_array_literal_element(expr, i),
+            declared_elem != NULL ? declared_elem : elem_type, ctx);
         callable_capability_record_retained_value(ctx, expr, ast_array_literal_element(expr, i), next);
         reject_borrowed_array_literal_store(
             ast_array_literal_element(expr, i), next, ctx);
@@ -495,11 +567,15 @@ type_check_map_literal(ASTNode *expr, SemanticContext *ctx)
             ? expected : TYPE_UNKNOWN;
     }
 
+    Type *declared_value = ctx != NULL
+        && type_is_constructed_named(ctx->expected_collection_type, "HashMap")
+        ? type_get_constructed_arg(ctx->expected_collection_type, 1) : NULL;
     for (size_t i = 0; i < n; i++) {
         Type *k = expr_collection_normalize_type(
             type_check_expression(ast_map_literal_key(expr, i), ctx));
         Type *v = expr_collection_normalize_type(
-            type_check_expression(ast_map_literal_value(expr, i), ctx));
+            type_check_literal_element(ast_map_literal_value(expr, i),
+                declared_value != NULL ? declared_value : value_type, ctx));
         callable_capability_record_retained_value(ctx, expr, ast_map_literal_key(expr, i), k);
         callable_capability_record_retained_value(ctx, expr, ast_map_literal_value(expr, i), v);
         semantic_reject_affine_aggregate_storage(

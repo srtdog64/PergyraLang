@@ -103,6 +103,18 @@ transpiler_resolve_unary_constructed_inner(TranspilerCtx *ctx,
     return false;
 }
 
+/* The element type an array is declared with, aliases resolved. NULL when the
+ * receiver is not an Array, which its own check reports. */
+static const char *
+transpiler_array_element_type_name(TranspilerCtx *ctx, ASTNode *array,
+                                   char *buf, size_t buf_size)
+{
+    const char *element = NULL;
+    return transpiler_resolve_unary_constructed_inner(ctx,
+               transpiler_expr_infer_type_name(ctx, array), "Array", buf,
+               buf_size, &element) ? element : NULL;
+}
+
 /* Runtime array kernels are named by the SANITIZED element suffix
  * (Array<Int> element -> pgy_array_push_Array_Int), matching the literal and
  * index emit paths. The resolver hands back the raw inner type name, so a
@@ -296,10 +308,13 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             if (!transpiler_require_c_addressable_storage(ctx, arg0,
                     "ArrayPush", "Array"))
                 return NULL;
+            char element_buf[128];
             char *arr = transpiler_stdlib_emit_arg(ctx, arg0,
                 "ArrayPush", "array");
             char *val = arr != NULL
-                ? transpiler_stdlib_emit_arg(ctx, arg1, "ArrayPush", "value")
+                ? transpiler_emit_stored_element(ctx, arg1,
+                      transpiler_array_element_type_name(ctx, arg0,
+                          element_buf, sizeof(element_buf)), "ArrayPush")
                 : NULL;
             if (arr == NULL || val == NULL) {
                 free(arr);
@@ -343,13 +358,16 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             if (!transpiler_require_c_addressable_storage(ctx, arg0,
                     op_name, "Array"))
                 return NULL;
+            char element_buf[128];
             char *arr = transpiler_stdlib_emit_arg(ctx, arg0,
                 op_name, "array");
             char *idx = arr != NULL
                 ? transpiler_stdlib_emit_arg(ctx, arg1, op_name, "index")
                 : NULL;
             char *val = idx != NULL
-                ? transpiler_stdlib_emit_arg(ctx, arg2, op_name, "value")
+                ? transpiler_emit_stored_element(ctx, arg2,
+                      transpiler_array_element_type_name(ctx, arg0,
+                          element_buf, sizeof(element_buf)), op_name)
                 : NULL;
             if (arr == NULL || idx == NULL || val == NULL) {
                 free(arr);

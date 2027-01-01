@@ -53,6 +53,24 @@ llvm_emit_tuple_literal_expr(ASTNode *node, LLVMGenCtx *ctx)
     return agg;
 }
 
+LLVMValueRef
+llvm_emit_stored_element(ASTNode *value, const char *type_name,
+                         LLVMTypeRef type, LLVMGenCtx *ctx)
+{
+    const char *saved_expected_type_name = ctx->expected_type_name;
+    LLVMTypeRef saved_ret_type = ctx->current_ret_type;
+    LLVMValueRef result;
+
+    if (type != NULL) {
+        ctx->expected_type_name = type_name;
+        ctx->current_ret_type = type;
+    }
+    result = llvm_emit_expression(value, ctx);
+    ctx->expected_type_name = saved_expected_type_name;
+    ctx->current_ret_type = saved_ret_type;
+    return result;
+}
+
 static const char *
 llvm_sequence_expected_type_name(LLVMGenCtx *ctx)
 {
@@ -128,8 +146,8 @@ llvm_emit_seq_list_queue_literal(ASTNode *node, LLVMGenCtx *ctx,
     }
     is_string = strcmp(elem_buf, "String") == 0;
     for (size_t i = 0; i < count; i++) {
-        LLVMValueRef value = llvm_emit_expression(
-            ast_array_literal_element(node, i), ctx);
+        LLVMValueRef value = llvm_emit_stored_element(
+            ast_array_literal_element(node, i), elem_buf, elem_ty, ctx);
         if (value == NULL)
             return llvm_expression_error(ctx, node,
                 "LLVM sequence literal could not lower an element");
@@ -182,6 +200,7 @@ llvm_emit_seq_list_queue_literal(ASTNode *node, LLVMGenCtx *ctx,
  * value into the array slot, matching the C backend. */
 static LLVMValueRef
 llvm_emit_nested_array_literal_raw(ASTNode *node, LLVMGenCtx *ctx, size_t count,
+                                   const char *elem_name,
                                    LLVMTypeRef elem_type, const char *suffix,
                                    LLVMValueRef first_value)
 {
@@ -222,7 +241,8 @@ llvm_emit_nested_array_literal_raw(ASTNode *node, LLVMGenCtx *ctx, size_t count,
     }
     for (size_t i = 0; i < count; i++) {
         LLVMValueRef elem = i == 0 ? first_value
-            : llvm_emit_expression(ast_array_literal_element(node, i), ctx);
+            : llvm_emit_stored_element(ast_array_literal_element(node, i),
+                  elem_name, elem_type, ctx);
         LLVMValueRef elem_alloca;
         if (elem == NULL) {
             if (ctx != NULL && !ctx->has_error)
@@ -269,12 +289,23 @@ llvm_emit_array_literal_expr(ASTNode *node, LLVMGenCtx *ctx)
                 node, ctx, "queue", expected_type_name);
     }
     char inner_name_buf[256];
+    const char *elem_name = NULL;
     LLVMTypeRef elem_type = NULL;
     LLVMValueRef first_value = NULL;
 
     if (count > 0) {
-        first_value = llvm_emit_expression(ast_array_literal_element(node, 0),
-            ctx);
+        if (expected_type_name != NULL
+            && pgy_classify_type(expected_type_name) == PGY_TK_ARRAY
+            && llvm_constructed_arg_name_copy(expected_type_name, 0,
+                   inner_name_buf, sizeof(inner_name_buf))
+            && strstr(inner_name_buf, "Unknown") == NULL) {
+            elem_name = pgy_arena_strdup(&ctx->scratch, inner_name_buf);
+            elem_type = pergyra_type_to_llvm(ctx, elem_name);
+            if (ctx->has_error)
+                return NULL;
+        }
+        first_value = llvm_emit_stored_element(
+            ast_array_literal_element(node, 0), elem_name, elem_type, ctx);
         if (first_value == NULL)
             return llvm_expression_error(ctx, node,
                 "LLVM array literal could not lower element 0");
@@ -288,7 +319,7 @@ llvm_emit_array_literal_expr(ASTNode *node, LLVMGenCtx *ctx)
                 llvm_scalar_array_elem_suffix(ctx, elem_type);
             if (nested_suffix != NULL)
                 return llvm_emit_nested_array_literal_raw(node, ctx, count,
-                    elem_type, nested_suffix, first_value);
+                    elem_name, elem_type, nested_suffix, first_value);
         }
         const char *suffix = llvm_type_to_suffix(ctx, elem_type);
         if (suffix != NULL && strcmp(suffix, "Unknown") != 0) {
@@ -305,7 +336,7 @@ llvm_emit_array_literal_expr(ASTNode *node, LLVMGenCtx *ctx)
              * raw-export runtime. The element class name comes from the
              * binding's declared Array<ClassName> context. */
             return llvm_emit_nested_array_literal_raw(node, ctx, count,
-                elem_type, inner_name_buf, first_value);
+                elem_name, elem_type, inner_name_buf, first_value);
         }
     } else if (expected_type_name != NULL
                && pgy_classify_type(expected_type_name)
@@ -405,7 +436,8 @@ llvm_emit_array_literal_expr(ASTNode *node, LLVMGenCtx *ctx)
     LLVMBuildStore(ctx->builder, LLVMConstNull(array_type), tmp);
     for (size_t i = 0; i < count; i++) {
         LLVMValueRef elem = i == 0 ? first_value
-            : llvm_emit_expression(ast_array_literal_element(node, i), ctx);
+            : llvm_emit_stored_element(ast_array_literal_element(node, i),
+                  elem_name, elem_type, ctx);
         if (elem == NULL) {
             if (ctx != NULL && !ctx->has_error) {
                 llvm_set_error_at_with_hints(ctx, node,
@@ -429,7 +461,8 @@ llvm_map_literal_emit_entry(LLVMGenCtx *ctx, ASTNode *node, size_t i,
                             const char *value_name, LLVMTypeRef value_ty)
 {
     LLVMValueRef key = llvm_emit_expression(ast_map_literal_key(node, i), ctx);
-    LLVMValueRef value = llvm_emit_expression(ast_map_literal_value(node, i), ctx);
+    LLVMValueRef value = llvm_emit_stored_element(
+        ast_map_literal_value(node, i), value_name, value_ty, ctx);
     LLVMFuncEntry *fn;
     LLVMValueRef vtmp;
 
