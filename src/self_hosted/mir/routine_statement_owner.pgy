@@ -3,6 +3,7 @@
 import "routine_build_owner.pgy";
 import "routine_expression_use_owner.pgy";
 import "routine_local_ref_attachment_owner.pgy";
+import "receiver_spelling_owner.pgy";
 import "../semantic/ast_statement_fact_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_fact_owner.pgy";
 import "../semantic/ast_expression/ast_expression_graph_node_view_owner.pgy";
@@ -63,6 +64,20 @@ func SelfMirCollectionMutationTargetLocal(
         node = member.receiver_node;
     }
     return None;
+}
+
+// The mutated place as MIR names it: a field the source names alone is written
+// with its receiver. The place is a member path, so only its first access can
+// leave the receiver out.
+func SelfMirCollectionMutationTargetText(
+    payload: String, target_graph: SemanticExpressionGraphView
+) -> String {
+    var node: Int = target_graph.root_id;
+    while AstExpressionNodeArity(target_graph.graph.arena.topology.node_kinds[node]) > 0 {
+        if SelfMirImplicitReceiverAccess(target_graph.graph, node) { return Concat("self.", payload); }
+        node = target_graph.graph.arena.topology.left_children[node];
+    }
+    return payload;
 }
 
 // The simple lane is the party role-slot bind. docs/206 section 1: the bind
@@ -171,16 +186,17 @@ func SelfMirLowerCollectionMutationGraphOwnedSimpleStatement(
             build, "MIR collection mutation auxiliary expression graph is missing"
         );
     }
-    var expression: String = payload;
+    let target: String = SelfMirCollectionMutationTargetText(payload, target_graph);
+    var expression: String = "";
     var secondary_expression: String = "";
     var arg0: String = "";
     if kind == TypedAstKindArrayPopStmtTag() {
-        expression = Concat("ArrayPop(", Concat(payload, ")"));
+        expression = Concat("ArrayPop(", Concat(target, ")"));
         arg0 = "ArrayPop";
     } else if kind == TypedAstKindArraySetStmtTag() {
         secondary_expression = value_payload;
         expression = Concat(
-            "ArraySet(", Concat(payload, Concat(", ", Concat(
+            "ArraySet(", Concat(target, Concat(", ", Concat(
                 value_payload, Concat(", ", Concat(auxiliary_payload, ")"))
             )))
         );
@@ -188,7 +204,7 @@ func SelfMirLowerCollectionMutationGraphOwnedSimpleStatement(
     } else {
         expression = Concat(
             "ArrayPush(", Concat(
-                payload, Concat(", ", Concat(value_payload, ")"))
+                target, Concat(", ", Concat(value_payload, ")"))
             )
         );
         arg0 = "ArrayPush";
