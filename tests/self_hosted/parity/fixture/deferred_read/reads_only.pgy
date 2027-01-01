@@ -1,0 +1,21 @@
+// prints one!|one|onex|one|1
+func Mapped() -> String {
+    var rows: HashMap<String, String> = MapNew();
+    MapSet(rows, "k", Concat("o", "ne"));
+    let t: String = MapGet(rows, "k");
+    defer { Log(t); };
+    defer { Log(Concat(t, "!")); };
+    return Concat(t, "x");
+}
+
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne")];
+    let t: String = rows[0];
+    defer { Log(t); };
+    Log(Mapped());
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

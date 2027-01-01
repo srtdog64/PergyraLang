@@ -2,6 +2,7 @@
 #define PERGYRA_ARRAY_STORAGE_DEFER_RELEASE_OWNER_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 typedef struct SemanticContext SemanticContext;
 typedef struct ASTNode ASTNode;
@@ -13,11 +14,19 @@ typedef struct ASTNode ASTNode;
 bool semantic_array_storage_record_defer_release(ASTNode *receiver,
     bool owned_strings, SemanticContext *ctx);
 /* A defer body that reads an outer binding holding storage (an Array, a
- * collection, a struct with one) reads it when the routine exits; each exit
- * refuses the read once a later move or own handoff took the storage. */
+ * collection, a struct with one) or a String reads it when the routine
+ * exits. Each exit refuses the read once a later move or own handoff took
+ * the storage, or a later change freed the element or map value the String
+ * was read from. */
 typedef struct Symbol Symbol;
 bool semantic_array_storage_record_defer_read(Symbol *binding, ASTNode *use,
     SemanticContext *ctx);
+/* The cleanup registered last runs first, so it can free what an earlier
+ * one reads. Called where the body of a cleanup has been checked and its
+ * effects still stand, with the row count taken before that body. */
+size_t semantic_array_storage_defer_row_count(const SemanticContext *ctx);
+bool semantic_array_storage_defer_reads_after_cleanup(SemanticContext *ctx,
+    size_t earlier);
 /* A later binding move would transfer the storage while the registered
  * cleanup still names the source binding. Refuse at that move site. */
 bool semantic_array_storage_admit_move_before_defer_release(

@@ -14,6 +14,7 @@ flags=(-O0 -g -w -fwrapv -fno-strict-aliasing -pthread -fno-omit-frame-pointer -
 clang "${flags[@]}" -DPGY_LLVM_ENABLED -c src/runtime/pgy_runtime_lib.c -o "$work/runtime.o"
 export ASAN_OPTIONS=detect_leaks=0:halt_on_error=1
 D=tests/self_hosted/parity/fixture/deferred_change
+R=tests/self_hosted/parity/fixture/deferred_read
 F=tests/cases/function_param_flow_summary
 # program|expected stdout, one line per word
 programs=(
@@ -23,6 +24,7 @@ programs=(
     "$D/shared_definition|3 3"
     "$D/boxed_definition|3 3"
     "$D/stored_in_out_after_exit|1"
+    "$R/reads_only|one! one onex one 1"
     "$F/defer_array_drop_block_kept_copied_valid|41"
     "$F/defer_array_drop_reader_then_keep_copied_valid|41"
     "$F/defer_array_drop_return_keep_copied_valid|41"

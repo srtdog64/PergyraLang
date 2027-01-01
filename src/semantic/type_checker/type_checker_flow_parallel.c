@@ -5,6 +5,7 @@
 #include "type_checker_flow_internal.h"
 #include "../../parser/ast_analysis.h"
 #include "../parallel_capture_storage_reach.h"
+#include "../array_storage_defer_release_owner.h"
 #include "../indexed_string_borrow_owner.h"
 
 /* Writer analysis is owned by the AST layer (ast_statement_assigns_identifier)
@@ -369,16 +370,18 @@ type_check_defer_body_flow(ASTNode *body, SemanticContext *ctx)
         ctx->indexed_string_nested_defer = prior_defer;
         TransactionFlowContext *saved_transaction = ctx->transaction_flow;
         int saved_transaction_depth = ctx->transaction_depth;
+        size_t earlier_rows = semantic_array_storage_defer_row_count(ctx);
         ctx->in_defer_cleanup = true;
         if (!prior_defer) ctx->defer_registration_scope = ctx->scope;
         ctx->transaction_flow = NULL;
         ctx->transaction_depth = 0;
         (void)type_check_block_flow(body, ctx, NULL);
+        ctx->in_defer_cleanup = prior_defer;
+        (void)semantic_array_storage_defer_reads_after_cleanup(ctx, earlier_rows);
         if (!resource_snapshot_restore_deferred_strings(&before_defer, ctx))
             semantic_error(ctx, body, "Deferred String invalidation snapshot is stale");
         ctx->transaction_flow = saved_transaction;
         ctx->transaction_depth = saved_transaction_depth;
-        ctx->in_defer_cleanup = prior_defer;
         ctx->defer_registration_scope = prior_registration;
         ctx->indexed_string_defer_scope = prior_read_scope;
         ctx->indexed_string_defer_body = prior_read_body;

@@ -1,0 +1,12 @@
+// unproduced boundary: indexed_string_use_after_release
+func Run() -> Int {
+    var rows: Array<String> = [Concat("o", "ne")];
+    let t: String = rows[0];
+    defer { Log(t); };
+    defer { ArraySet(rows, 0, Concat("n", "ew")); };
+    return 1;
+}
+
+func Main() -> Void {
+    Log(Run());
+}

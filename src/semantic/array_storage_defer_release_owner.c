@@ -5,6 +5,9 @@
 #include "array_storage_defer_release_owner.h"
 #include "array_storage_deferred_preservation_owner.h"
 #include "array_storage_release_owner.h"
+#include "indexed_string_borrow_owner.h"
+#include "map_string_payload_view_owner.h"
+#include "owned_string_transfer_owner.h"
 #include "type_checker/type_checker_internal.h"
 #include "type_checker/type_checker_ownership_internal.h"
 #include "diag_codes.h"
@@ -89,6 +92,16 @@ semantic_array_storage_record_defer_release(ASTNode *receiver,
     return true;
 }
 
+/* Whether what the binding names can be freed or moved while the binding
+ * lives: a container, or a text that may lie in one. */
+static bool
+defer_read_can_end(const Symbol *binding, SemanticContext *ctx)
+{
+    return type_equals(binding->type, TYPE_STRING)
+        || binding->type->kind == TYPE_KIND_CONSTRUCTED || binding->type->kind == TYPE_KIND_TUPLE
+        || !semantic_ownership_type_holds_no_container(binding->type, ctx);
+}
+
 /* The binding is named outside the defer body: in the scope the defer is
  * written in or an enclosing one of the same routine. */
 static bool
@@ -110,7 +123,7 @@ semantic_array_storage_record_defer_read(Symbol *binding, ASTNode *use,
         || ctx->future_lifecycle_unreachable_depth != 0
         || binding->decl_syntax_id == 0 || binding->is_host_field
         || binding->type == NULL || binding->type == TYPE_UNKNOWN
-        || semantic_ownership_type_holds_no_container(binding->type, ctx)
+        || !defer_read_can_end(binding, ctx)
         || !defer_read_outer_binding(binding, ctx))
         return true;
     Scope *owner = ctx->indexed_string_defer_scope;
@@ -151,7 +164,8 @@ semantic_array_storage_admit_move_before_defer_release(
     Symbol *binding = lookup_identifier_symbol(source, ctx);
     uint32_t binding_id = ast_identifier_binding_syntax_id(source);
     if (owner == NULL || binding == NULL || binding_id == 0
-        || binding->decl_syntax_id != binding_id)
+        || binding->decl_syntax_id != binding_id
+        || semantic_ownership_type_holds_no_container(binding->type, ctx))
         return true;
     for (size_t i = 0; i < owner->deferred_array_release_count; i++) {
         const DeferredArrayRelease *row = &owner->deferred_array_releases[i];
@@ -161,6 +175,19 @@ semantic_array_storage_admit_move_before_defer_release(
             "this move would transfer its storage before the cleanup runs");
     }
     return true;
+}
+
+/* A cleanup reads what the binding names when it runs, so the read is
+ * judged again there: the storage may have moved since, and a text it only
+ * looks at may have been freed. */
+static bool
+defer_read_admit(SemanticContext *ctx, const DeferredArrayRelease *row, Symbol *binding)
+{
+    if (binding->is_consumed && binding->storage_moved_out)
+        return defer_read_failure(ctx, row->receiver, ast_identifier_name(row->receiver));
+    return semantic_indexed_string_borrow_validate_use(binding, row->receiver, ctx)
+        && semantic_map_payload_view_validate_use(binding, row->receiver, ctx)
+        && semantic_owned_string_validate_use(binding, row->receiver, ctx);
 }
 
 /* The conditions a release written at this exit must meet. */
@@ -175,10 +202,8 @@ defer_release_admit(SemanticContext *ctx, ASTNode *site, const ASTNode *returned
     if (binding == NULL)
         return defer_release_failure(ctx, site, name,
             "its binding is not in scope at this exit");
-    /* A read needs the storage still held by the binding it names. */
     if (row->read_only)
-        return !binding->is_consumed || !binding->storage_moved_out
-            || defer_read_failure(ctx, row->receiver, name);
+        return defer_read_admit(ctx, row, binding);
     /* Returning the binding hands its storage to the caller. */
     if (returned != NULL && returned->type == AST_IDENTIFIER
         && ast_identifier_binding_syntax_id(returned) == row->binding_id)
@@ -210,6 +235,36 @@ defer_release_exit_skipped(const SemanticContext *ctx)
         || ctx->future_lifecycle_unreachable_depth != 0;
 }
 
+static Symbol *
+defer_row_binding(const SemanticContext *ctx, const Scope *owner, const DeferredArrayRelease *row)
+{
+    for (Scope *s = ctx->scope; s != NULL; s = s == owner ? NULL : s->parent)
+        for (size_t j = 0; j < s->symbol_count; j++)
+            if (s->symbols[j] != NULL && s->symbols[j]->decl_syntax_id == row->binding_id)
+                return s->symbols[j];
+    return NULL;
+}
+
+size_t
+semantic_array_storage_defer_row_count(const SemanticContext *ctx)
+{
+    const Scope *owner = ctx != NULL ? defer_release_routine_scope(ctx->scope) : NULL;
+    return owner != NULL ? owner->deferred_array_release_count : 0;
+}
+
+bool
+semantic_array_storage_defer_reads_after_cleanup(SemanticContext *ctx, size_t earlier)
+{
+    if (defer_release_exit_skipped(ctx)) return ctx == NULL || !ctx->has_error;
+    Scope *owner = defer_release_routine_scope(ctx->scope);
+    for (size_t i = 0; owner != NULL && i < earlier && i < owner->deferred_array_release_count; i++) {
+        const DeferredArrayRelease *row = &owner->deferred_array_releases[i];
+        Symbol *binding = row->settled || !row->read_only ? NULL : defer_row_binding(ctx, owner, row);
+        if (binding != NULL && !defer_read_admit(ctx, row, binding)) return false;
+    }
+    return true;
+}
+
 bool
 semantic_array_storage_defer_releases_at_exit(ASTNode *site,
     const ASTNode *returned, SemanticContext *ctx)
@@ -220,12 +275,7 @@ semantic_array_storage_defer_releases_at_exit(ASTNode *site,
     for (size_t i = 0; i < owner->deferred_array_release_count; i++) {
         const DeferredArrayRelease *row = &owner->deferred_array_releases[i];
         if (row->settled) continue;
-        Symbol *binding = NULL;
-        for (Scope *s = ctx->scope; s != NULL && binding == NULL; s = s == owner ? NULL : s->parent)
-            for (size_t j = 0; j < s->symbol_count && binding == NULL; j++)
-                if (s->symbols[j] != NULL && s->symbols[j]->decl_syntax_id == row->binding_id)
-                    binding = s->symbols[j];
-        if (!defer_release_admit(ctx, site, returned, row, binding)) return false;
+        if (!defer_release_admit(ctx, site, returned, row, defer_row_binding(ctx, owner, row))) return false;
     }
     return true;
 }

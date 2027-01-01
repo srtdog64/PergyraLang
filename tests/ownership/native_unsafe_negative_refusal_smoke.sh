@@ -73,7 +73,9 @@ COPIED=(exclusive_array_copy_negative exclusive_copy_alias_negative
 # pushed. A member reassigned to a literal and then handed to an own formal.
 # An inout aggregate with borrowed parts lent to a declaration with no body.
 # A defer cleanup that frees storage a later return took (the weekly
-# flow-summary gate pins the exact sites; here one runs on every push). An Array dropped while an ArraySort result
+# flow-summary gate pins the exact sites; here one runs on every push). A
+# defer cleanup that reads a String after its Array element or map value was
+# replaced or removed, below the defer or in a later cleanup. An Array dropped while an ArraySort result
 # still shares its storage; a permutation of such a shared result is
 # admitted (valid_array_builtins).
 P=tests/self_hosted/parity/fixture
@@ -82,6 +84,9 @@ HELD_PAST_RELEASE='holds a String borrowed from aggregate field'
 NO_BODY='which has no body'
 SHARED_DROP='borrowed or aliased storage cannot be released'
 DEFER_EXIT='A defer cleanup releases Array'
+ELEMENT_GONE='borrows an Array or List element that was replaced or released'
+ELEMENT_CALL="borrows an Array or List element that a call to 'Swap' may replace or release"
+VALUE_GONE='holds a String MapGet returned from a HashMap value that was replaced or removed'
 PATH_NEGATIVES=(
     "$P/collection_member_place/release_after_constructor_capture_negative|$HELD_PAST_RELEASE"
     "$P/collection_member_place/release_after_identity_call_negative|$HELD_PAST_RELEASE"
@@ -92,6 +97,17 @@ PATH_NEGATIVES=(
     "$D/array_result_owned_defer_return_invalid|$DEFER_EXIT"
     "$D/array_sort_result_alias_drop_invalid|$SHARED_DROP"
     "$D/array_reverse_shared_result_after_drop_invalid|$SHARED_DROP"
+    "$P/deferred_change/joined_pop|$ELEMENT_GONE"
+    "$P/deferred_change/later_pop|$ELEMENT_GONE"
+    "$P/deferred_change/later_set|$ELEMENT_GONE"
+    "$P/deferred_change/later_swap|$ELEMENT_CALL"
+    "$P/deferred_change/text_bound|$ELEMENT_GONE"
+    "$P/deferred_read/later_cleanup|$ELEMENT_GONE"
+    "$P/deferred_change/map_joined|$VALUE_GONE"
+    "$P/deferred_change/map_later|$VALUE_GONE"
+    "$P/deferred_read/map_callee|$VALUE_GONE"
+    "$P/deferred_read/map_remove|$VALUE_GONE"
+    "$P/deferred_read/map_value|$VALUE_GONE"
 )
 PATH_POSITIVES=(
     "$P/collection_member_place/release_after_compare_and_copy_positive"
@@ -101,6 +117,7 @@ PATH_POSITIVES=(
     "$D/defer_array_drop_reads_valid"
     "$D/defer_owned_strings_read_valid"
     "$D/defer_own_handoff_cleanup_reads_valid"
+    "$P/deferred_read/reads_only"
     src/self_hosted/semantic/fixture/valid_array_builtins
 )
 refused() {
