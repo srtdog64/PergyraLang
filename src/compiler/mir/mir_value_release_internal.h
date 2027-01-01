@@ -60,6 +60,7 @@ typedef struct
     size_t      readers;    /* other names made from this one */
     uint64_t    of_params;  /* the parameters this one may look into */
     bool        joined, changed, kept, replaced, unknown;
+    bool        shared;     /* may be the storage the caller passed */
     bool        loses;      /* a part of it is released while it lives */
     bool        born;       /* of a group: storage was made for one of them */
 } MIRValueRow;

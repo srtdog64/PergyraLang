@@ -59,7 +59,7 @@ static bool text_value(const Plan *p, size_t v)
 bool mir_value_plan_owns(Plan *p, size_t v)
 {
     const Value *group = &p->values[group_of(p, v)];
-    return !group->unknown && group->born;
+    return !group->unknown && !group->shared && group->born;
 }
 
 bool mir_value_store_is_owned(Plan *p, const Store *s)
@@ -132,10 +132,11 @@ static void count_readers(Plan *p)
 static void settle_lets(Plan *p)
 {
     count_readers(p);
+    for (size_t v = 0; v < p->value_count; v++) p->values[group_of(p, v)].shared |= p->values[v].shared;
     for (size_t k = 0; k < p->store_count; k++) {
         Store *s = &p->stores[k];
         if (s->from == NONE || s->value == NONE) continue;
-        bool done = !s->within && !s->used_after && s->from != s->value &&
+        bool done = !s->within && !s->used_after && s->from != s->value && !p->values[group_of(p, s->from)].shared &&
             p->values[s->from].readers == 1 && !(*state_at(p, s->block, s->from) & LIVE_OUT);
         if (done) continue;
         if (s->in_place) s->alias = true;
@@ -286,12 +287,18 @@ static void gather_groups(Plan *p)
         Value *group = &p->values[group_of(p, v)];
         /* A place of the caller's that is assigned whole goes back to it. */
         if (binding->in_out) lose(p, v);
+        group->shared |= value->shared;
         group->unknown |= value->unknown || (binding->is_slice && value->looks_at == NONE);
         group->changed |= value->changed;
         group->kept |= value->kept;
         group->replaced |= value->replaced;
         group->loses |= value->loses;
         group->of_params |= value->of_params;
+    }
+    /* What is changed or kept in the caller's storage is not followed. */
+    for (size_t v = 0; v < p->value_count; v++) {
+        Value *group = &p->values[v];
+        group->unknown |= group->shared && (group->changed || group->kept || group->replaced || group->loses);
     }
 }
 
@@ -333,12 +340,17 @@ static void settle_births(Plan *p)
     }
 }
 
+static bool made_here(Plan *p, size_t v)
+{
+    const Value *group = &p->values[group_of(p, v)];
+    return group->born && !group->shared;
+}
+
 /* A result that looks into what a caller holds is the caller's view of it.
  * There is nothing here to keep. */
 static bool returns_a_view(Plan *p, const Store *s, size_t v)
 {
-    return s->inst->kind == MIR_INST_RETURN && v != NONE && !p->values[group_of(p, v)].born &&
-        !p->values[group_of(p, root_of(p, v))].born;
+    return s->inst->kind == MIR_INST_RETURN && v != NONE && !made_here(p, v) && !made_here(p, root_of(p, v));
 }
 
 /* What goes into a place nobody releases stays there. */
@@ -434,6 +446,8 @@ uint64_t mir_value_plan_params_read(Plan *p)
         if (value->unknown || (value->looks_at == NONE && p->values[group_of(p, s->value)].unknown))
             read &= ~value->of_params;
     }
+    for (size_t v = 0; v < p->value_count; v++)
+        if (p->values[v].shared && p->values[group_of(p, v)].unknown) read &= ~p->values[v].of_params;
     for (size_t k = 0; k < p->sight_count; k++) {
         const Sight *sight = &p->sights[k];
         const Store *s = &p->stores[sight->store];
@@ -468,6 +482,13 @@ uint64_t mir_value_plan_result_sees(Plan *p)
     return p->r->returns_owned_value ? 0 : result_params(p);
 }
 
+/* The value is made here, on one of the ways to it at least. */
+static bool makes_some(Plan *p, size_t v)
+{
+    const Value *group = v != NONE ? &p->values[group_of(p, v)] : NULL;
+    return group != NULL && (owned(p, v) || (group->shared && group->born));
+}
+
 bool mir_value_result_is_spent(Plan *p)
 {
     uint64_t sees = result_params(p);
@@ -480,9 +501,9 @@ bool mir_value_result_is_spent(Plan *p)
             if (part->store != k) continue;
             parts = true;
             bool empty = part->site->type == AST_ARRAY_LITERAL && ast_array_literal_count(part->site) == 0;
-            if ((part->born && !empty) || (part->from != NONE && owned(p, part->from))) return false;
+            if ((part->born && !empty) || makes_some(p, part->from)) return false;
         }
-        if ((s->born && !parts) || (s->from != NONE && owned(p, s->from))) return false;
+        if ((s->born && !parts) || makes_some(p, s->from)) return false;
     }
     return sees != 0 && (sees & ~p->r->params_spent) == 0;
 }

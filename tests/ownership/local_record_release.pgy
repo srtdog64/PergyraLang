@@ -122,6 +122,19 @@ func Unnamed(n: Int) -> String {
     return MakeTag(name, sizes[1]).name;
 }
 
+func Checked(tag: Tag, limit: Int) -> Tag {
+    if tag.weights[0] > limit { tag = MakeTag("heavy", limit); }
+    return tag;
+}
+
+// The call hands back what it was given, so the tag stays to the end.
+func Passed(n: Int) -> String {
+    let tag: Tag = MakeTag("p", n);
+    let checked: Tag = Checked(tag, 50);
+    if n > 3 { Log(checked.name); }
+    return checked.name + "/" + ToString(checked.weights[0]);
+}
+
 func Main() -> Void {
     Log(ToString(Parts(9)));
     Log(ToString(Parts(3)));
@@ -136,4 +149,5 @@ func Main() -> Void {
     Log(picked.tag.name + mine.note);
     Log(Unnamed(5));
     Log(MakeUnit(Unnamed(6), 1).tag.name);
+    Log(Passed(7));
 }

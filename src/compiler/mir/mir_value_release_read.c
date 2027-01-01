@@ -595,8 +595,13 @@ static void read_joins(Plan *p, size_t b)
         for (size_t k = 0; k < inst->phi_incoming_count; k++) {
             size_t v = value_of(p, inst->phi_incomings[k].value_name);
             if (v == NONE || result == NONE) {
+                size_t param = result != NONE ? p->bindings[p->values[result].binding].param : NONE;
                 if (v != NONE) p->values[v].unknown = true;
-                if (result != NONE) p->values[result].unknown = true;
+                if (result == NONE) continue;
+                /* A parameter that is assigned on another edge only. */
+                p->values[result].unknown |= param == NONE || p->bindings[p->values[result].binding].is_slice;
+                p->values[result].shared |= param != NONE;
+                if (param != NONE) p->values[result].of_params |= UINT64_C(1) << param;
                 continue;
             }
             p->values[result].joined = p->values[v].joined = true;
