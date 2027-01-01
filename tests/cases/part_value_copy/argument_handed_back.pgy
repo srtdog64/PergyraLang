@@ -1,0 +1,35 @@
+// Each call stores into the record and hands back a text that was in it.
+struct Box { public name: String; public rows: Array<Int>; }
+struct Keep { public a: String; public b: Box; public left: Option<Int>; }
+func Word(n: Int) -> String { return "w" + ToString(n); }
+func Rename(inout box: Box, text: String, n: Int) -> String { box.name = Word(n); return text; }
+func Take(inout box: Box, text: String, n: Int) -> String { return Rename(box, text, n); }
+func Out(inout box: Box, n: Int) -> String { return Rename(box, box.name, n); }
+func Both(inout a: Box, inout b: Box, text: String, n: Int) -> String {
+    a.name = Word(n); b.name = Word(n + 1); return text;
+}
+func Pair(inout box: Box, n: Int) -> Box { return Box(Rename(box, box.name, n), [n]); }
+func Hold(keep: Keep, inout box: Box) -> Keep { keep.a = Rename(box, box.name, 21); return keep; }
+func Main() -> Void {
+    var box: Box = Box(Word(1), [1, 2]);
+    var n: String = Rename(box, box.name, 2);
+    Log(n + box.name);
+    n = Rename(box, box.name, 3);
+    Log(n + box.name);
+    Log(Rename(box, box.name, 4));
+    Log(Take(box, box.name, 5) + "/" + n);
+    let o: String = Out(box, 6);
+    Log(o + box.name);
+    var other: Box = Box(Word(7), []);
+    let b: String = Both(box, other, box.name, 8);
+    Log(b + box.name + other.name);
+    let p: Box = Pair(box, 10);
+    Log(p.name + box.name);
+    var keep: Keep = Keep(Word(20), Box("k", [3]), Some(4));
+    keep = Hold(keep, box);
+    Log(keep.a + box.name);
+    for i in 0..3 {
+        let t: String = Rename(box, box.name, 30 + i);
+        if i == 1 { Log(t); }
+    }
+}

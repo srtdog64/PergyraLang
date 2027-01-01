@@ -165,9 +165,9 @@ static size_t names_within(const Plan *p, const ASTNode *node, size_t binding)
 
 /* The call stores into the record `b`. Another argument that looks into the
  * same record gets a copy, which ends with the instruction. */
-static uint64_t part_from(Plan *p, const ASTNode *call, const MIRRoutine *callee, size_t stored, size_t b)
+static void part_from(Plan *p, const ASTNode *call, const MIRRoutine *callee, size_t stored, size_t b,
+                      uint64_t *copied)
 {
-    uint64_t copied = 0;
     Binding *binding = &p->bindings[b];
     binding->exposed |= binding->dropped;
     binding->dropped = true;
@@ -183,10 +183,27 @@ static uint64_t part_from(Plan *p, const ASTNode *call, const MIRRoutine *callee
             binding->exposed = true;
             continue;
         }
-        if (!((copied >> i) & 1)) add_made(p, (MIRValueMade){p->reading, argument, type, NONE, NONE, true});
-        copied |= UINT64_C(1) << i;
+        if (!((*copied >> i) & 1))
+            add_made(p, (MIRValueMade){p->reading, argument, type, NONE, NONE, true, NULL});
+        *copied |= UINT64_C(1) << i;
     }
-    return copied;
+}
+
+/* The result of the call leads into the copy of an argument, which ends with
+ * the instruction. Only what takes a copy of its own may look there. */
+static void hand_copy_on(Plan *p, const ASTNode *call, const ASTNode *argument, const Lent *how)
+{
+    if (how->use != MIR_VALUE_USE_SEEN || p->open == NONE) {
+        mir_value_leave_whole(p, call);
+        return;
+    }
+    for (size_t k = p->made_count; k-- > 0 && p->made[k].inst == p->reading;) {
+        MIRValueMade *made = &p->made[k];
+        if (made->node != argument || !made->copied) continue;
+        made->store = p->open;
+        made->part = how->part;
+        made->call = call;
+    }
 }
 
 /* A callee that stores into the record releases what it stores over when
@@ -204,8 +221,8 @@ static uint64_t pass_records(Plan *p, const ASTNode *call)
         size_t b = binding_named(p, ast_call_argument(call, i));
         bool passed = b != NONE && is_passed(p, b);
         p->passed[p->passed_count++] = (MIRValuePassed){callee, i,
-            passed || b == NONE ? NONE : touched_value(p, b), passed ? b : NONE};
-        if (b != NONE) copied |= part_from(p, call, callee, i, b);
+            passed || b == NONE ? NONE : touched_value(p, b), passed ? b : NONE, call};
+        if (b != NONE) part_from(p, call, callee, i, b, &copied);
     }
     return copied;
 }
@@ -235,6 +252,7 @@ static void read_call(Plan *p, const ASTNode *node, const Lent *how)
         const ASTNode *source = mir_value_text_source(p->r, argument);
         if (source == NULL) continue;
         if (i < 64 && ((copied >> i) & 1)) {
+            if (!reads && ((mir_value_call_sees(p->r, node) >> i) & 1)) hand_copy_on(p, node, argument, how);
             lend(p, argument, MIR_VALUE_USE_READ, NONE);
             continue;
         }
@@ -267,7 +285,7 @@ static void note_made(Plan *p, const ASTNode *node, const Lent *how)
         (node->type != AST_CALL && node->type != AST_BINARY && node->type != AST_ARRAY_LITERAL)) return;
     const char *type = mir_value_made_type(p->r, node);
     if (type != NULL)
-        add_made(p, (MIRValueMade){p->reading, node, type, seen ? p->open : NONE, seen ? how->part : NONE, false});
+        add_made(p, (MIRValueMade){p->reading, node, type, seen ? p->open : NONE, seen ? how->part : NONE, false, NULL});
 }
 
 static void visit(ASTNode *node, void *context)

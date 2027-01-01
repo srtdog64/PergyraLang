@@ -117,6 +117,7 @@ typedef struct
     const char *type;
     size_t store, part;
     bool   copied;          /* it is a copy of what the node names */
+    const ASTNode *call;    /* that hands the copy on in its result */
 } MIRValueMade;
 
 /* A record given to a parameter the callee hands back changed. */
@@ -125,6 +126,7 @@ typedef struct
     const MIRRoutine *callee;
     size_t ordinal;
     size_t value, param;    /* what the caller passes, or none of both */
+    const ASTNode *call;
 } MIRValuePassed;
 
 typedef struct
@@ -190,6 +192,8 @@ bool mir_value_is_passed(const MIRValuePlan *p, size_t binding);
 bool mir_value_part_copies(MIRValuePlan *p, const MIRValuePart *part);
 
 /* Whether a value without a name is released after its instruction. */
+/* The call may not release a part of any record it is given. */
+void mir_value_leave_whole(MIRValuePlan *p, const ASTNode *call);
 bool mir_value_made_is_released(MIRValuePlan *p, const MIRValueMade *made);
 
 /* Whether a return hands a value of its own to the caller. */

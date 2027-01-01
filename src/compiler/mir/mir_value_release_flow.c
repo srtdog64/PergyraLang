@@ -97,6 +97,12 @@ bool mir_value_made_is_released(Plan *p, const MIRValueMade *made)
                                                       : mir_value_store_copies(p, &p->stores[made->store]));
 }
 
+void mir_value_leave_whole(Plan *p, const ASTNode *call)
+{
+    for (size_t k = 0; k < p->passed_count; k++)
+        if (p->passed[k].call == call) p->passed[k].value = p->passed[k].param = NONE;
+}
+
 /* The value at the far end of the views. */
 static size_t root_of(const Plan *p, size_t v)
 {
@@ -394,6 +400,9 @@ bool mir_value_plan_make(Plan *p, const MIRRoutine *r)
     settle_births(p);
     settle_places(p);
     settle_moves(p);
+    for (size_t k = 0; k < p->made_count; k++)
+        if (p->made[k].call != NULL && !mir_value_made_is_released(p, &p->made[k]))
+            mir_value_leave_whole(p, p->made[k].call);
     return true;
 }
 
