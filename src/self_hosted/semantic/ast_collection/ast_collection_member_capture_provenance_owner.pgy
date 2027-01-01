@@ -4,7 +4,6 @@
 // store decision.
 import "ast_collection_member_place_owner.pgy";
 import "../ast_expression/ast_expression_graph_receiver_type_owner.pgy";
-import "../ast_expression/ast_expression_owner_field_environment_owner.pgy";
 import "ast_collection_part_source_owner.pgy";
 
 struct SemanticAstCollectionMemberCaptureSource {
@@ -38,9 +37,8 @@ func SemanticAstCollectionMemberCaptureBinding(
 }
 
 // A binding with no local or formal declaration still has one admitted
-// storage root: an implicit receiver field is a field of the routine's `self`
-// formal, read with that formal's mode, a match payload binding is part of its
-// match subject, and a loop binding is an element of its loop's collection.
+// storage root: a match payload binding is part of its match subject, and a
+// loop binding is an element of its loop's collection.
 // Any other root (an unresolved name) has no admitted provenance and stays
 // invalid.
 func SemanticAstCollectionMemberCaptureProvenance(
@@ -60,14 +58,7 @@ func SemanticAstCollectionMemberCaptureProvenance(
             inferred_types, resolved_leaf_types, statements, surfaces, function_id,
             whole.statement_node, whole.lane);
     }
-    let row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(signatures, function_id);
-    if !IsSome(row) || signatures.receiver_source_param_offsets[UnwrapOption(row)] != 1 ||
-        !IsSome(SemanticAstExpressionOwnerFieldTypeFromAdmittedFacts(signatures, constructors, function_id, name)) {
-        return invalid;
-    }
-    let receiver: Int = signatures.param_starts[UnwrapOption(row)];
-    return SemanticAstCollectionMemberCaptureSource(true, signatures.param_node_ids[receiver],
-        signatures.param_modes[receiver] == 3);
+    return invalid;
 }
 
 // The storage root of the value a statement takes apart: a match's subject or

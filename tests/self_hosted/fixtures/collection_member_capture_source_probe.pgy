@@ -1,4 +1,5 @@
-// Source-driven scalar relevance; damaged type/provenance never reaches MIR.
+// A field a method names alone is read through the routine's `self`: a scalar
+// one needs no backing, and a damaged type never reaches MIR.
 import "../../../src/self_hosted/parser/program_parse_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_body_type_bundle_owner.pgy";
 import "../../../src/self_hosted/semantic/ast_collection/ast_collection_member_capture_source_owner.pgy";
@@ -23,7 +24,7 @@ func CollectionMemberCaptureSourceProbe(input_path: String) -> Void with caps en
             let root: Int = analysis.expression_surfaces.expression_graph.roots[slot];
             let spine: SemanticExpressionGraphValueReceiverSpine = SemanticExpressionGraphValueReceiverSpineFromGraph(
                 analysis.expression_surfaces.expression_graph, root);
-            if !spine.ok || spine.depth != 0 || spine.leaf_node < 0 { Exit(2); }
+            if !spine.ok || spine.depth != 1 || spine.leaf_node < 0 { Exit(2); }
             var names: Array<String> = [];
             var types: Array<String> = [];
             var modes: Array<String> = [];
@@ -42,28 +43,27 @@ func CollectionMemberCaptureSourceProbe(input_path: String) -> Void with caps en
                 analysis.intent_signatures, function_node, intent_node, syntax,
                 names, types, modes) { Exit(2); }
             let text: Option<String> = SemanticExpressionGraphNodeText(analysis.expression_surfaces.expression_graph, spine.leaf_node);
-            if !IsSome(text) { Exit(2); }
+            if !IsSome(text) || UnwrapOption(text) != "self" { Exit(2); }
             var resolved: Array<String> = [];
             var node: Int = 0;
             while node <= spine.leaf_node { ArrayPush(resolved, "Unknown"); node = node + 1; }
             ArraySet(resolved, spine.leaf_node, EnvLookup(names, types, UnwrapOption(text)));
-            if resolved[spine.leaf_node] != "Int" { Exit(2); }
+            let signature_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, UnwrapOption(function_node));
+            if !IsSome(signature_row) { Exit(2); }
+            let owner: Option<String> = SemanticAstFunctionOwnerNameAt(analysis.signatures, UnwrapOption(signature_row));
+            if !IsSome(owner) || resolved[spine.leaf_node] != UnwrapOption(owner) ||
+                !SemanticAstCollectionMemberTypeIsAggregate(analysis.constructors, UnwrapOption(owner)) { Exit(2); }
             let normal: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
                 UnwrapOption(function_node), syntax, root, false, false);
             if !normal.ready || normal.binding_id != 0 || normal.readonly { Exit(1); }
-            ArraySet(resolved, spine.leaf_node, "Unknown");
-            let unknown: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
+            let nominal: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
-                UnwrapOption(function_node), syntax, root, false, false);
-            let signature_row: Option<Int> = SemanticAstFunctionSignatureIndexForNode(analysis.signatures, UnwrapOption(function_node));
-            if !IsSome(signature_row) { Exit(2); }
-            let owner: Option<String> = SemanticAstFunctionOwnerNameAt(analysis.signatures, UnwrapOption(signature_row));
-            if !IsSome(owner) || !SemanticAstCollectionMemberTypeIsAggregate(analysis.constructors, UnwrapOption(owner)) { Exit(2); }
-            ArraySet(resolved, spine.leaf_node, UnwrapOption(owner));
-            let nominal: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
+                UnwrapOption(function_node), syntax, spine.leaf_node, false, false);
+            ArraySet(resolved, spine.leaf_node, "Unknown");
+            let unknown: SemanticAstCollectionMemberCaptureSource = SemanticAstCollectionMemberCaptureSourceForNode(
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, resolved, analysis.statements, analysis.expression_surfaces,
                 UnwrapOption(function_node), syntax, root, false, false);
@@ -72,11 +72,7 @@ func CollectionMemberCaptureSourceProbe(input_path: String) -> Void with caps en
                 artifact, analysis.signatures, analysis.constructors, analysis.local_bindings,
                 bundle.initializer_types.inferred_type_names, missing_types, analysis.statements, analysis.expression_surfaces,
                 UnwrapOption(function_node), syntax, root, false, false);
-            // A nominal implicit field reads the routine's `self` formal storage,
-            // exactly as `self.field` does, with that formal's readonly mode.
-            let row: Int = UnwrapOption(signature_row);
-            if analysis.signatures.receiver_source_param_offsets[row] != 1 { Exit(2); }
-            let receiver: Int = analysis.signatures.param_starts[row];
+            let receiver: Int = analysis.signatures.param_starts[UnwrapOption(signature_row)];
             if unknown.ready || missing.ready || !nominal.ready ||
                 nominal.binding_id != analysis.signatures.param_node_ids[receiver] ||
                 nominal.readonly != (analysis.signatures.param_modes[receiver] == 3) { Exit(1); }

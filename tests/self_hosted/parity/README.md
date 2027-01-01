@@ -137,8 +137,9 @@ payload execution. Full source admission, installed-driver parity, C-path
 substitution, SoT closure and exact-candidate CI remain separate obligations.
 
 The selected-site executable also imports the scalar capture-source unit: two
-actual implicit Int returns need no nominal backing identity, while Unknown,
-missing types and nominal-without-backing fail. Leaf types come from the existing
+Int returns of a field named without its receiver need no nominal backing
+identity, the receiver itself has its formal's, and Unknown and missing types
+fail. Leaf types come from the existing
 body environment issuer; this is not an independent arbitrary forged-type
 validator. Member receipts are bound to their own imports, so a later event-owner
 edit requires a fresh importing pair.
