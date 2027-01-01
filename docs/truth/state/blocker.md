@@ -5,19 +5,17 @@ Checked 2027-01-01 KST.
 [Published jobs](main.md) · [Local measurements](measurements.md) ·
 [V1 work list](../../agent_work_directives/v1_remaining_work_2026-12-05.md)
 
-## Decided meanings that no leg has yet (first after `main` is green)
+## Decided meanings that no leg has yet
 
-- A method changes a field only through `inout self`
-  ([decision](../decisions/2026-12-29_open_class_method_changes_a_field.md)).
-  Today `self.hp = self.hp - 1` is accepted on all four legs and the caller
-  sees nothing. `inout self` loses the write on native C, crashes the native
-  LLVM build, and is refused by self-host.
 - A plain `for` variable and a `match` payload are independent values
   ([decision](../decisions/2026-12-29_open_loop_variable_value_or_name.md)).
   On native a write to `rows[0].items[0]` still shows through the loop
   variable.
-- Native must refuse an enum payload read whose variant is unproven, as the
-  default routes do ([found](../evidence/2027-01-01_main_builds_itself_again.md#found-and-left-open)).
+- Native must refuse an enum payload read whose variant is unproven, and the
+  reads of freed storage
+  ([enum](../evidence/2027-01-01_main_builds_itself_again.md#found-and-left-open),
+  [storage](../evidence/2027-01-01_receivers_and_shared_arguments.md#found-and-left-open)), as the default
+  routes do.
 
 ## Values that nobody releases
 

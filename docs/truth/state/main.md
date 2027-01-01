@@ -5,9 +5,10 @@ Checked 2027-01-01 KST.
 
 | Revision | Evidence |
 |---|---|
-| Main | The driver compiles its own source again, with the fixes from the review of the local commits. [Causes and checks](../evidence/2027-01-01_main_builds_itself_again.md). CI result: [push history](https://github.com/srtdog64/PergyraLang/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). |
+| Main | A method changes its receiver only through `inout self`, and two arguments of one call no longer share storage. [What was wrong, and the checks](../evidence/2027-01-01_receivers_and_shared_arguments.md). CI result: [push history](https://github.com/srtdog64/PergyraLang/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). |
+| Last fully green push | `084cdb4a9`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/53041116806), macOS included. The driver compiles its own source again. [Causes and checks](../evidence/2027-01-01_main_builds_itself_again.md). |
 | Published before it | `3f742bbf2`, 89 commits of parser, diagnostic and proof work. [CI failed](https://github.com/srtdog64/PergyraLang/actions/runs/52970446954) in the Linux toolchain job, so nine jobs were skipped. |
-| Last fully green push | `15d4987d7`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217). |
+| Green push before that | `15d4987d7`, [37 of 37 jobs](https://github.com/srtdog64/PergyraLang/actions/runs/52458953217). |
 | CI memory limit and the element copy | `8664bf3ce` to `cdd2fef64`. [Causes and checks](../evidence/2026-12-29_ci_memory_limit.md). |
 | CI fixes after the merge | `1345d2e8e` to `b178c2bd2`. [Causes and checks](../evidence/2026-12-29_ci_after_the_merge.md). |
 | Merge of every open line | `f8981f20c` joins PRs 21, 25 and 26, the shared checkout's local work, and the storage and release fixes. [Record](../evidence/2026-12-28_one_main_from_four_lines.md). |
