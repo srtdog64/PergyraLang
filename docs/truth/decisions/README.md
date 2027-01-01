@@ -91,3 +91,4 @@ the one it replaces. OPEN files wait for the user.
 | 2027-01-01 | [Claude takes the remaining work back](2027-01-01_claude_takes_the_remaining_work_back.md) | in force |
 | 2027-01-01 | [Storage a call changes beside another argument is copied](2027-01-01_storage_a_call_changes_beside_another_argument_is_copied.md) | in force |
 | 2027-01-01 | [An Array a parameter still holds is copied when it is returned](2027-01-01_array_a_parameter_holds_is_copied_when_returned.md) | in force |
+| 2027-01-01 | [Programs that leak nothing are V1's first condition](2027-01-01_no_leaks_is_the_first_v1_condition.md) | in force |

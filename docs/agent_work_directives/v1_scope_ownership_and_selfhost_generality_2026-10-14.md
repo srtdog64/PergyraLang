@@ -20,7 +20,10 @@ self-host parser (`language_word_implementation_inventory.generated.md`).
 
 ## Finish line
 
-All of the following hold on the same published commit.
+All of the following hold on the same published commit. The first condition,
+added on 2027-01-01, is that
+[programs leak nothing](../truth/decisions/2027-01-01_no_leaks_is_the_first_v1_condition.md).
+The three below keep their numbers.
 
 1. **Bootstrap.**
    - The installed self-host driver builds from main.

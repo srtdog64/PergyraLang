@@ -5,13 +5,21 @@ cosmetic reshuffling.
 
 ## V1 Scope
 
-V1 is two goals and nothing else. Work that serves neither one is out of
-scope. The plan, the measurements and the current state are in
+V1 is one condition and two goals, and nothing else. Work that serves none of
+them is out of scope. The plan, the measurements and the current state are in
 `docs/agent_work_directives/v1_scope_ownership_and_selfhost_generality_2026-10-14.md`.
 
+- **No leaks, the first condition.** A program the compiler admits releases
+  everything it allocates, with no manual release in its source
+  ([2027-01-01 decision](docs/truth/decisions/2027-01-01_no_leaks_is_the_first_v1_condition.md)).
+  - LeakSanitizer reports nothing when `Main` returns.
+  - Memory does not grow with the number of repetitions when the data the
+    program keeps does not grow.
+  - Double frees and reads of freed storage stay at zero at the same time.
+    Refusing a program that ran before is not a fix for its leak.
 - **Ownership automation.** Ownership-based automatic memory management
   compiles the canonical compiler program with no manual drops. It is done
-  when all of these hold:
+  when the first condition and all of these hold:
   - zero ownership refusals on the fixed DRV-2 input;
   - the full canonical program is admitted, changed only by the explicit
     `Clone`s at real sharing sites that the
@@ -28,7 +36,8 @@ scope. The plan, the measurements and the current state are in
   - Do not add per-program-shape admission routes (`direct_mir_*`). Delete
     them as the general emitter covers their programs.
   - The MIR to AST text round trip goes the same way.
-- **One commit.** Both goals hold on the same published commit:
+- **One commit.** The first condition and both goals hold on the same
+  published commit:
   - the bootstrap builds and gen2 == gen3;
   - required CI is green, with the bootstrap and installed-driver jobs
     actually executed.
@@ -247,13 +256,13 @@ scope. The plan, the measurements and the current state are in
   the active rung.
 - SoT is a hard-substitution rung condition, not an independent cleanup track.
   Close only the semantic seam reached by the one active executable rung.
-- Basic ownership closure has a fixed finish line: zero ownership refusals on
-  the fixed DRV-2 input, admission of the full canonical program (changed
-  only by the explicit `Clone`s the 2026-10-25 decision allows), preserved
-  positive/negative gates, and required compiler CI green on the
-  same published commit, with bootstrap and installed-driver checks actually
-  executed. Skipped jobs, reduced inputs or weakened safety are not green.
-  Once met, finish this baseline; do not extend it for hypothetical precision
+- Basic ownership closure has a fixed finish line: no leaks (V1 Scope, first
+  condition), zero ownership refusals on the fixed DRV-2 input, admission of
+  the full canonical program (changed only by the explicit `Clone`s the
+  2026-10-25 decision allows), preserved positive/negative gates, and required
+  compiler CI green on the same published commit, with bootstrap and
+  installed-driver checks actually executed. Skipped jobs, reduced inputs or
+  weakened safety are not green. Once met, finish this baseline; do not extend it for hypothetical precision
   or additional owner/model/fixture counts. Reopen refinement only for a
   reproducible failure in a real use case or an explicit user request. Name
   the missing fact, existing owner, last consumer and falsifier first; prefer
