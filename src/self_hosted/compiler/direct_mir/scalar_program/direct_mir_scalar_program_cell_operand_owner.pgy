@@ -54,6 +54,13 @@ func DirectMirScalarProgramVesselNamed(
         DirectMirIdentityCellVessel(fact.identity_cells, type_name);
 }
 
+// The expression lane whose value the row takes. An `assign` row names its
+// place first and the value second; every other row has the value first.
+func DirectMirScalarProgramTakenLane(ref instruction: JsonObjectFactTable) -> Int {
+    if JsonObjectFactStringFieldEquals(instruction, "kind", "assign") { return 1; }
+    return 0;
+}
+
 // The row holding the value a binding takes from `source_row`: a fresh copy
 // when that row names a vessel, else the row itself. -1 when the vessel has
 // no copy.

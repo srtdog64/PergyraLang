@@ -607,7 +607,7 @@ func DirectMirScalarProgramAppendExpression(facts: DirectMirScalarProgramExpress
     if failed_stage == "" {
         root = source_rows[source_root];
         failed_node = source_root;
-        if lane == 0 {
+        if lane == DirectMirScalarProgramTakenLane(instruction) {
             root = DirectMirScalarProgramVesselTaken(kinds, types, lefts, rights, local_rows, params, member_ordinals,
                 literals, callable_rows, runtime_call_abi_ids, nary_operands, callables.builtin_signatures, logical_record, referenced_enum, root);
         }

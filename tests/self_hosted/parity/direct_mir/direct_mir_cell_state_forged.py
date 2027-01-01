@@ -22,6 +22,14 @@ def member_leaves(graph):
             yield node["right"]
 
 
+def writes_receiver(step):
+    """The row writes a field of the method's own cell."""
+    if step["arg1"] == "owner_field":
+        return True
+    nodes = (step.get("expr0_graph") or {}).get("nodes", []) if step["kind"] == "assign" else []
+    return bool(nodes) and nodes[0]["kind"] == "leaf" and nodes[0]["text"] == "self"
+
+
 def rename(graph, leaf):
     graph["nodes"][leaf]["text"] = "missing_member"
     graph["digest"] = digest(graph)
@@ -92,7 +100,7 @@ def forged(document):
                     for leaf in member_leaves(step.get(lane)):
                         yield variant(f"{label}-{lane[4]}-{leaf}-member", path + [lane],
                                       lambda g, leaf=leaf: rename(g, leaf))
-                if step["source_type"] == "AST_ASSIGNMENT" and step["uses"] and step["arg1"] != "owner_field":
+                if step["source_type"] == "AST_ASSIGNMENT" and step["uses"] and not writes_receiver(step):
                     yield variant(f"{label}-uses", path, lambda s: s.update({"uses": []}))
 
 

@@ -1,0 +1,13 @@
+// prints 99|2|20|9
+vessel Hp { var now: Int; var top: Int; }
+subject Player {
+    var name: String; var hp: Hp;
+    func Reset(self) -> Void { self.hp = Hp(99, 99); }
+    func Take(self, o: Player) -> Void { self.hp = o.hp; }
+}
+func Main() -> Void {
+    let p: Player = Player("a", Hp(1, 10)); let q: Player = Player("b", Hp(2, 20));
+    p.Reset(); Log(p.hp.now);
+    p.Take(q); q.hp.now = 9;
+    Log(p.hp.now); Log(p.hp.top); Log(q.hp.now);
+}
