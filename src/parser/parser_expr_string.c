@@ -1,7 +1,9 @@
 #include "parser_internal.h"
 
+/* `at` is where the fragment starts in the source. Its nodes keep their real
+ * positions: diagnostics name them and the loan order compares them. */
 static ASTNode *
-parse_interpolated_expression_fragment(const char *expr_src, bool *ok_out)
+parse_interpolated_expression_fragment(const char *expr_src, Token at, bool *ok_out)
 {
     Lexer *lexer;
     Parser *parser;
@@ -16,6 +18,8 @@ parse_interpolated_expression_fragment(const char *expr_src, bool *ok_out)
     lexer = lexer_create(expr_src);
     if (lexer == NULL)
         return NULL;
+    lexer->line = at.line;
+    lexer->column = at.column;
 
     parser = parser_create(lexer);
     if (parser == NULL) {
@@ -68,9 +72,25 @@ interpolation_opener_is_escaped(const char *start, const char *opener)
     return (slash_count % 2) == 1;
 }
 
-ASTNode *
-parse_interpolation_body(const char *raw, bool is_fstring)
+/* The position `length` bytes into the text of `token`. */
+static Token
+interpolation_position(Token token, size_t length)
 {
+    Token at = { .line = token.line, .column = token.column };
+    for (size_t i = 0; i < length; i++) {
+        at.column++;
+        if (token.text[i] == '\n') {
+            at.line++;
+            at.column = 1;
+        }
+    }
+    return at;
+}
+
+ASTNode *
+parse_interpolation_body(Token token, bool is_fstring)
+{
+    const char *raw = token.text;
     size_t len = strlen(raw);
     const char *s = raw + 1;
     const char *end = raw + len - 1;
@@ -153,7 +173,8 @@ parse_interpolation_body(const char *raw, bool is_fstring)
         memcpy(expr_str, expr_start, expr_len);
         expr_str[expr_len] = '\0';
 
-        inner_expr = parse_interpolated_expression_fragment(expr_str, &parsed);
+        inner_expr = parse_interpolated_expression_fragment(expr_str,
+            interpolation_position(token, (size_t)(expr_start - raw)), &parsed);
         if (!parsed || inner_expr == NULL) {
             free(expr_str);
             if (result != NULL)

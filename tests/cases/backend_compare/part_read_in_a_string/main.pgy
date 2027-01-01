@@ -1,0 +1,33 @@
+// A value a function takes out of its argument is its own, also when only an
+// interpolated string reads it after the argument changes.
+struct Row {
+    items: Array<Int>;
+    name: String;
+}
+struct Shelf {
+    first: Row;
+    n: Int;
+}
+func First(shelf: Shelf) -> Row { return shelf.first; }
+func Same(shelf: Shelf) -> Shelf { return shelf; }
+
+func Main() -> Void {
+    var a: Shelf = Shelf(Row([1, 2], "a"), 1);
+    let row: Row = First(a);
+    a.first.items[0] = 9;
+    Log("${row.items[0]} ${a.first.items[0]} ${row.name}");
+
+    var b: Shelf = Shelf(Row([3], "b"), 1);
+    let all: Shelf = Same(b);
+    b.first.items[0] = 8;
+    Log("first ${all.first.items[0]}, then ${b.first.items[0]} of ${ArrayLength(all.first.items)}");
+
+    var c: Shelf = Shelf(Row([5], "c"), 1);
+    let kept: Row = First(c);
+    var i: Int = 0;
+    while i < 3 {
+        c.first.items[0] = c.first.items[0] + 1;
+        Log("${i}: ${kept.items[0]} ${c.first.items[0]}");
+        i = i + 1;
+    }
+}

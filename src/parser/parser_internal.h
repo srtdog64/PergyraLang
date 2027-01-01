@@ -98,7 +98,7 @@ bool     parser_append_expr_node_with_capacity(Parser *parser,
                                                size_t *capacity,
                                                ASTNode *item);
 bool     is_multiline_string_token(const char *value);
-ASTNode *parse_interpolation_body(const char *raw, bool is_fstring);
+ASTNode *parse_interpolation_body(Token token, bool is_fstring);
 
 /* --- Parser local surface helpers (parser_pin.c / parser_zone_context.c) --- */
 bool     parser_is_exportable_decl(ASTNode *node);

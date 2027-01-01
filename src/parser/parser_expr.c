@@ -586,14 +586,13 @@ ASTNode* parser_parse_primary(Parser* parser) {
         const char *raw = parser->previous_token.text;
         if (raw != NULL && !is_multiline_string_token(raw)
             && strstr(raw, "${") != NULL) {
-            return parse_interpolation_body(raw, false);
+            return parse_interpolation_body(parser->previous_token, false);
         }
         return ast_create_string(raw);
     }
 
     if (parser_match(parser, TOKEN_INTERPOLATED_STRING)) {
-        const char *raw = parser->previous_token.text;
-        return parse_interpolation_body(raw, true);
+        return parse_interpolation_body(parser->previous_token, true);
     }
 
     if (parser_match_expr_name_token(parser)) {
