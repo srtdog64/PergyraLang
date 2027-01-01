@@ -1101,8 +1101,12 @@ release_lifetime_refusals = {
     # A local or loop variable that takes a path of the arena is an alias of
     # its storage: returned (22:35), handed to a routine that returns it
     # (27:35), or iterated and pushed onto (23:39, 19:33), the call moves.
-    "default_aggregate_move_loop_element_store_invalid": [(*released_refusal, 23, 39)],
-    "default_aggregate_move_array_loop_element_store_invalid": [(*released_refusal, 19, 33)],
+    # The loop variable is a value of its own, and Clone does not copy the
+    # Set in it: reading the Array again after the push is refused as well.
+    "default_aggregate_move_loop_element_store_invalid": [
+        (*released_refusal, 17, 30), (*released_refusal, 23, 39)],
+    "default_aggregate_move_array_loop_element_store_invalid": [
+        (*released_refusal, 13, 24), (*released_refusal, 19, 33)],
     # Text finished with a non-result allocator lives in it. A pool's text
     # read after AllocatorDestroy (16:11, 17:11) or returned past the pool
     # (13:27) is refused; so is a builder finished with a pool and returned
