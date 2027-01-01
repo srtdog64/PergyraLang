@@ -10,6 +10,7 @@
 #include "transpiler_format.h"
 #include <string.h>
 
+#include "../../compiler/mir/mir_abi_layout.h"
 #include "../../compiler/mir/mir_source_local_expr_types.h"
 #include "../../parser/ast_api.h"
 #include "transpiler_context.h"
@@ -184,9 +185,25 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
     }
 
     write_indent_to(buf, ctx->indent);
-    codebuf_write(buf, "%s;\n", expr);
+    if (inst->replaced_value == NULL) {
+        codebuf_write(buf, "%s;\n", expr);
+        free(expr);
+        return true;
+    }
+    const MIRResourceRuntimeRow *release = mir_abi_resource_runtime_row_for_type_name(
+        inst->replaced_value_type, "ReleaseStorage");
+    char *old = transpiler_render_ssa_name(ctx, inst->replaced_value);
+    if (release != NULL && old != NULL)
+        codebuf_write(buf, "{ __auto_type _pgy_replaced = %s; %s; %s(&_pgy_replaced); }\n",
+            old, expr, release->runtime_fn);
+    else
+        transpiler_mir_reasonf(reason, reason_cap,
+            "MIR block %llu emission failed: a replaced value has no release",
+            (unsigned long long) block->id);
+    bool emitted = release != NULL && old != NULL;
+    free(old);
     free(expr);
-    return true;
+    return emitted;
 }
 
 TranspilerMIRAssignmentEmitResult

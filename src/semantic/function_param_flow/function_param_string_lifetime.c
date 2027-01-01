@@ -1,6 +1,7 @@
 /* Publish only heap-backed expressions whose entire value is independent.
  * An independent address alone is insufficient (literal or arena). */
 #include "function_param_publication_internal.h"
+#include "../call_handoff_rule.h"
 #include "../indexed_string_borrow_owner.h"
 #include "../string_lifetime.h"
 #include "../../common/match_variant_policy.h"
@@ -22,8 +23,7 @@ static bool heap_string(const SemanticContext *ctx, const PublishedNode *row)
          * Bool. ToString(String) is identity and is never independent. */
         return row->arguments && row->argument_count == 1 &&
             publication_physical_scalar(row->arguments[0].type);
-    return strcmp(row->target_name, "Substring") == 0 ||
-           strcmp(row->target_name, "StringConcat") == 0;
+    return pgy_call_handoff_string_result_fresh(row->target_name, (int)row->argument_count, "String");
 }
 
 static bool heap_operand(const PgyStringLifetime *facts, const ASTNode *node)
@@ -48,6 +48,14 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             semantic_param_publication_checked_finish_independent(ctx, row->node))
             out->sites[i] |= PGY_STRING_RESULT_BUFFER;
     }
+    for (size_t i = 1; i < out->count; i++) {
+        const PublishedOwnedStringResult *result = store->nodes[i].owned_string_result;
+        for (size_t k = 0; result != NULL && k < result->source_count; k++) {
+            uint32_t id = result->sources[k].value.id;
+            if (id != 0 && id < out->count && result->sources[k].value.node == store->nodes[id].node)
+                out->sites[id] |= PGY_STRING_HANDED_ON;
+        }
+    }
     /* Arena lifetime already has an owner, even inside a heap expression. */
     for (size_t i = 0; i < count; i++) {
         uint32_t id = regions[i].allocation_site_id;
@@ -67,10 +75,10 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
             if (!row->builtin_string_concat && op != TOKEN_EQUAL && op != TOKEN_NOT_EQUAL)
                 continue;
             const ASTNode *left = ast_binary_left(expr), *right = ast_binary_right(expr);
-            if (!heap_operand(out, left) && !heap_operand(out, right)) continue;
             const PublishedNode *a = publication_current_value(ctx, left);
             const PublishedNode *b = publication_current_value(ctx, right);
             if (!a || !b || !a->string_value || !b->string_value) continue;
+            out->sites[i] |= PGY_STRING_READS(0) | PGY_STRING_READS(1);
             if (heap_operand(out, left)) out->sites[i] |= 1u;
             if (heap_operand(out, right)) out->sites[i] |= 2u;
         } else if (expr->type == AST_CALL && row->call_present) {
@@ -137,12 +145,13 @@ bool semantic_string_lifetime_collect(const SemanticContext *ctx,
                     out->sites[i] |= PGY_STRING_RECORD;
             }
             for (size_t p = 0; p < row->argument_count && p < PGY_STRING_OPERANDS; p++) {
-                if (heap_operand(out, ast_call_argument(expr, p)) &&
-                    ((p == 2 && (out->sites[i] & PGY_STRING_MAP_COPY)) ||
-                     semantic_param_publication_string_argument_read_only(ctx, expr, p))) {
-                    out->sites[i] |= 1u << p;
-                    if (row->value_type == TYPE_VOID) out->sites[i] |= PGY_STRING_VOID;
-                }
+                if (!((p == 2 && (out->sites[i] & PGY_STRING_MAP_COPY)) ||
+                      (p == 0 && (out->sites[i] & PGY_STRING_INDEPENDENT_CLONE) &&
+                       row->value_type == TYPE_STRING) ||
+                      semantic_param_publication_string_argument_read_only(ctx, expr, p))) continue;
+                out->sites[i] |= PGY_STRING_READS(p);
+                if (row->value_type == TYPE_VOID) out->sites[i] |= PGY_STRING_VOID;
+                if (heap_operand(out, ast_call_argument(expr, p))) out->sites[i] |= 1u << p;
             }
         }
     }

@@ -407,7 +407,7 @@ static const char *returned_buffer(const MIRRoutine *r, const MIRBasicBlock *blo
 
 static bool publish_returns(MIRRoutine *r)
 {
-    if (!receipt_signature(r)) return true;
+    if (!receipt_signature(r) || r->returns_owned_value) return true;
     /* Repeated stores cannot use one fixed slot per syntax site. Only a
      * single proven table returned at all exits can carry that list. */
     if (r->loop_flow_summary_count && !strncmp(r->return_type_name, "HashMap<", 8) &&

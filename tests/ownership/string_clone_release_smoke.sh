@@ -291,30 +291,42 @@ for backend in c llvm; do
     # terminal reader retires. Inspect exactly that callee, then execute it
     # with the same heap and use-after-free checks on both backends.
     "$PGY_BIN" "$escape" --native-pipeline "--emit-$backend" -o "$WORK/escape.$ext"
-    input="$WORK/escape.$ext"
+    # The caller owns the returned copy. Without its one release the program
+    # leaks it, so the clean run below is the release at work.
     if [[ "$backend" == c ]]; then
-        wrapper="$(awk '/^char\* pgy_u_RetainedCopy\(/,/^}/' "$input")"
+        sed '/^[[:space:]]*pgy_string_release(/d' "$WORK/escape.$ext" >"$WORK/escape-kept.$ext"
     else
-        wrapper="$(awk '/^define .*@RetainedCopy\(/,/^}/' "$input")"
-        opt -passes=forceattrs,verify -force-attribute=sanitize_address \
-            -S "$input" -o "$WORK/escape.asan.ll"
-        input="$WORK/escape.asan.ll"
+        sed '/^[[:space:]]*call void @free(/d' "$WORK/escape.$ext" >"$WORK/escape-kept.$ext"
     fi
-    "$CC" "${flags[@]}" -fsanitize=address,undefined -fno-sanitize-recover=all \
-        "$input" "${runtime[@]}" -pthread -lm -o "$WORK/escape-$backend"
-    LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=23 \
-        "$WORK/escape-$backend" >"$WORK/escape-$backend.out"
-    cmp "$WORK/escape.expected" "$WORK/escape-$backend.out"
-    target="$(grep -oE '__pgy_string_result_[0-9]+' <<<"$wrapper")"
-    [[ "$target" =~ ^__pgy_string_result_[0-9]+$ ]]
-    body="$(awk -v target="$target" '
-        /^(static char\* |define internal ptr @)/ && index($0, target "(") && !/;$/ { active=1 }
-        active { print }
-        /^}/ { active=0 }
-    ' "$WORK/escape.$ext")"
-    if [[ -z "$body" ]] || ! grep -Fq 'StringConcat' <<<"$body" ||
-        grep -Eq '(pgy_region_string_concat|pgy_region_destroy)' <<<"$body"; then
-        echo "[string-copy-release] $backend: escaping result lost its heap lifetime" >&2
+    if cmp -s "$WORK/escape.$ext" "$WORK/escape-kept.$ext"; then
+        echo "[string-copy-release] $backend: the returned copy has no release to delete" >&2
+        failures=$((failures + 1))
+        continue
+    fi
+    for program in escape escape-kept; do
+        input="$WORK/$program.$ext"
+        if [[ "$backend" == llvm ]]; then
+            opt -passes=forceattrs,verify -force-attribute=sanitize_address \
+                -S "$input" -o "$WORK/$program.asan.ll"
+            input="$WORK/$program.asan.ll"
+        fi
+        "$CC" "${flags[@]}" -fsanitize=address,undefined -fno-sanitize-recover=all \
+            "$input" "${runtime[@]}" -pthread -lm -o "$WORK/$program-$backend"
+    done
+    if ! LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=23 \
+            "$WORK/escape-$backend" >"$WORK/escape-$backend.out" 2>"$WORK/escape-$backend.err" ||
+            ! cmp "$WORK/escape.expected" "$WORK/escape-$backend.out"; then
+        cat "$WORK/escape-$backend.err" >&2
+        failures=$((failures + 1))
+    fi
+    if LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=23 \
+            "$WORK/escape-kept-$backend" >/dev/null 2>"$WORK/escape-kept.err"; then
+        echo "[string-copy-release] $backend: deleted result release escaped the detector" >&2
+        failures=$((failures + 1))
+    elif grep -Eq '(AddressSanitizer|LeakSanitizer): .*leaked in' "$WORK/escape-kept.err"; then
+        echo "[string-copy-release] $backend: result release deletion detected"
+    else
+        cat "$WORK/escape-kept.err" >&2
         failures=$((failures + 1))
     fi
 done

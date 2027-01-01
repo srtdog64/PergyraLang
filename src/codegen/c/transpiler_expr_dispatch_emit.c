@@ -65,8 +65,22 @@ static char *capture_owned_value(TranspilerCtx *ctx, ASTNode *expr, char *value)
     return captured;
 }
 
+static char *emit_value(ASTNode *node, TranspilerCtx *ctx);
+
 char *
 emit_expression(ASTNode *node, TranspilerCtx *ctx)
+{
+    if (node == NULL || ctx == NULL || ctx->pending_value_copy != node)
+        return emit_value(node, ctx);
+    ctx->pending_value_copy = NULL;
+    char *value = emit_value(node, ctx);
+    char *copy = value != NULL ? strdup_fmt("StringConcat(%s, \"\")", value) : NULL;
+    free(value);
+    return copy;
+}
+
+static char *
+emit_value(ASTNode *node, TranspilerCtx *ctx)
 {
     if (node == NULL) {
         transpiler_set_backend_error_with_hints(ctx,

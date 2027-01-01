@@ -1,0 +1,176 @@
+// Local texts on every way out of their life. Nothing here may leak.
+struct Row { let name: String; let size: Int; }
+
+func Shout(word: String) -> String {
+    let upper = ToUpper(word);
+    return Concat(upper, "!");
+}
+
+// One result is made here, so the other one is copied for the caller.
+func Pick(flag: Bool, word: String) -> String {
+    if flag { return Concat("made ", word); }
+    return word;
+}
+
+func Count(n: Int) -> Int {
+    var total = 0;
+    var line = "";
+    for i in 0..n {
+        line = Concat("row ", ToString(i));
+        let loud = Shout(line);
+        total = total + StringLength(loud);
+        let same = loud;
+        if same == "ROW 3!" { total = total + 100; }
+    }
+    return total + StringLength(line);
+}
+
+// Each store evaluates the new text first and releases the old one after.
+func Replaced(n: Int) -> Int {
+    var text = "start";
+    text = Concat(text, "-a");
+    text = text;
+    text = Concat(text, "-b");
+    var total = StringLength(text);
+    for i in 0..n {
+        text = Pick(i % 2 == 0, text);
+        if StringLength(text) > 40 { text = "again"; }
+        total = total + StringLength(text);
+    }
+    return total;
+}
+
+func Moved(n: Int) -> Int {
+    var last = Concat("m", ToString(n));
+    let first = last;
+    last = Concat(last, "+");
+    return StringLength(first) * 100 + StringLength(last);
+}
+
+func Alias(word: String) -> Int {
+    var a = Concat(word, "1");
+    var b = a;
+    a = Concat(a, "2");
+    b = Concat(b, a);
+    return StringLength(a) * 10 + StringLength(b);
+}
+
+func LabelOr(row: Row, other: String) -> String {
+    if row.size == 0 { return Concat("none-", other); }
+    return row.name;
+}
+
+// Leaves the loop, skips a turn and runs to the end.
+func Early(n: Int) -> Int {
+    var found = "";
+    for i in 0..n {
+        let cut = Substring("abcdefgh", i, 3);
+        if cut == "cde" { return StringLength(cut) + 5; }
+        if i == 0 { continue; }
+        found = cut;
+    }
+    return StringLength(found);
+}
+
+func Chain(word: String, n: Int) -> String {
+    var out = word;
+    for i in 0..n {
+        let next = Concat(out, "x");
+        out = next;
+    }
+    return out;
+}
+
+func Later(word: String) -> Int {
+    let text = Concat(word, "later");
+    defer { Log(text); }
+    if StringLength(text) > 6 { return 1; }
+    return 2;
+}
+
+// A parameter that is assigned becomes a local of the function.
+func Ended(word: String, twice: Bool) -> String {
+    word = Concat(word, ".");
+    if twice { word = Concat(word, "."); }
+    return word;
+}
+
+// The same block replaces the text twice and returns the last one.
+func Runs(word: String) -> String {
+    var out = "";
+    var last = "";
+    for i in 0..StringLength(word) {
+        let one = Substring(word, i, 1);
+        if one != last { out = Concat(out, one); }
+        last = one;
+    }
+    out = Concat(out, "/");
+    out = Concat(out, last);
+    return out;
+}
+
+// The Array keeps a copy of its own, so the local still has one to release.
+func Parts(word: String) -> Int {
+    var parts: Array<String> = [];
+    defer { ArrayDropOwnedStrings(parts); }
+    let part = Concat(word, "-part");
+    ArrayPushOwnedString(parts, part);
+    return StringLength(parts[0]);
+}
+
+// A text put into another one is only read, whoever made it.
+func Quoted(word: String) -> String {
+    return "<${word}>";
+}
+
+func Shown(n: Int) -> String {
+    let word = Shout("n${n}");
+    let same = "${word}";
+    return Quoted("${same}") + Quoted(Shout("k")) + "${Shout(word)}";
+}
+
+// A second name keeps what it reads, whatever takes the first one's place.
+func Beside(word: String, n: Int) -> String {
+    let made = Concat(word, "!");
+    let kept = made;
+    var next = made;
+    next = Concat(next, "b");
+    var turn = Concat(word, "?");
+    for i in 0..n {
+        let before = turn;
+        turn = Concat("t", ToString(i));
+        if i == 1 { Log(before); }
+    }
+    return "${kept}${next}${turn}";
+}
+
+func Fail(why: String) -> Never {
+    Log(why);
+    Exit(3);
+}
+
+func Checked(n: Int) -> Int {
+    if n > 1000 { Fail(Concat("too large: ", ToString(n))); }
+    return n;
+}
+
+func Main() -> Void {
+    let row = Row("plain", 3);
+    Log(ToString(Count(50)));
+    Log(ToString(Replaced(50)));
+    Log(ToString(Moved(12345)));
+    Log(ToString(Alias("w")));
+    Log(Pick(false, "plain"));
+    Log(LabelOr(row, "x"));
+    Log(LabelOr(Row("q", 0), "x"));
+    Log(ToString(Early(9)));
+    Log(ToString(Early(2)));
+    Log(Chain("c", 5));
+    Log(ToString(Later("ab")));
+    Log(Ended("end", false));
+    Log(Ended(Concat("e", "nd"), true));
+    Log(Runs("aabbbc"));
+    Log(Shown(4));
+    Log(ToString(Parts("first") + Checked(40)));
+    Log(Beside("a", 3));
+}

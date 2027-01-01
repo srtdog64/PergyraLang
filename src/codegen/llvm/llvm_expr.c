@@ -13,6 +13,7 @@
 LLVMValueRef llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx);
 #include "llvm_expr_emit_support.h"
 #include "llvm_expr_aggregate.h"
+#include "llvm_expr_cast.h"
 #include "llvm_expr_member_lvalue.h"
 #include "llvm_expr_host_spawn_literal_helpers.h"
 #include "llvm_expr_spawn_call_helpers.h"
@@ -263,6 +264,15 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
     if (!ctx || !node || ctx->has_error) return NULL;
     LLVMValueRef ordered = llvm_ordered_operand(ctx, node);
     if (ordered != NULL) return ordered;
+    if (ctx->pending_value_copy == node) {
+        ctx->pending_value_copy = NULL;
+        LLVMValueRef text = llvm_emit_expression(node, ctx);
+        LLVMFuncEntry *concat = llvm_lookup_function(ctx, "StringConcat");
+        if (!text || !concat || LLVMTypeOf(text) != ctx->type_i8ptr)
+            return llvm_expression_error(ctx, node, "Missing text for the release plan to copy");
+        LLVMValueRef args[] = {text, LLVMBuildGlobalStringPtr(ctx->builder, "", "empty")};
+        return LLVMBuildCall2(ctx->builder, concat->fn_type, concat->fn, args, 2, "copied");
+    }
     if (node->type != AST_BINARY && node->type != AST_CALL)
         return llvm_emit_value(node, ctx);
 

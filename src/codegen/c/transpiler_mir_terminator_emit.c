@@ -165,7 +165,12 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
         }
         const MIRInstruction *saved_inst = ctx->active_mir_instruction;
         ctx->active_mir_instruction = inst;
+        ctx->pending_value_copy = inst->value_copy_site;
         ret_expr = emit_expression_with_ssa_map(inst->expr0, ctx, block_ssa_map);
+        if (ctx->pending_value_copy != NULL) {
+            free(ret_expr);
+            ret_expr = NULL;
+        }
         ctx->active_mir_instruction = saved_inst;
         ctx->expected_callable_type = saved_expected_callable_type;
         ctx->expected_type = saved_expected_type;

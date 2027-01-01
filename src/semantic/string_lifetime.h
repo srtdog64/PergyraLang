@@ -24,8 +24,16 @@ enum {
     PGY_STRING_MAP_COPY = 1u << 14,
     PGY_STRING_INDEPENDENT_CLONE = 1u << 15
 };
+/* The operator or call reads its String operand k and keeps nothing of it. */
+#define PGY_STRING_READS(k) (1u << (16 + (k)))
+/* The expression a function returns hands the caller an allocation nobody
+ * else keeps, such as the payload of a local Option. */
+#define PGY_STRING_HANDED_ON (1u << 19)
+/* The release plan: this call of a declared function gives the caller a
+ * text to release. What the callee does with its arguments is separate. */
+#define PGY_STRING_MADE (1u << 20)
 typedef struct {
-    uint16_t *sites;
+    uint32_t *sites;
     size_t count;
 } PgyStringLifetime;
 

@@ -1,0 +1,82 @@
+/* A text may be a literal or belong to somebody else, so a place that is
+ * released takes a copy of one. Copies, releases of a replaced value, and
+ * what a callee keeps are derived again and compared as the rows are. */
+
+static MIRInstruction *
+value_release_marked(MIRRoutine *r, bool copies)
+{
+    for (size_t b = 0; r != NULL && b < r->block_count; b++)
+        for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
+            MIRInstruction *inst = &r->blocks[b].instructions[i];
+            if (copies ? inst->value_copy_site != NULL : inst->replaced_value != NULL) return inst;
+        }
+    return NULL;
+}
+
+static void
+test_mir_value_release_text(void)
+{
+    test_mir_value_release_count("MIR a made text is released after its last read",
+        "func Len(s:String)->Int{let t=Concat(s,\"x\");return StringLength(t);}"
+        "func Main()->Int{return Len(\"a\");}", "Len", 1);
+    test_mir_value_release_count("MIR a literal is not released",
+        "func Main()->Int{let t=\"x\";return StringLength(t);}", "Main", 0);
+    test_mir_value_release_count("MIR a text parameter stays with the caller",
+        "func Len(s:String)->Int{return StringLength(s);}func Main()->Int{return Len(\"a\");}", "Len", 0);
+    test_mir_value_release_count("MIR a text handed to the caller is not released by its maker",
+        "func Made(s:String)->String{let t=Concat(s,\"x\");return t;}"
+        "func Main()->Int{return StringLength(Made(\"a\"));}", "Made", 0);
+    test_mir_value_release_count("MIR a text a record keeps is not released",
+        "struct Row{name:String;}func Held(s:String)->Row{let t=Concat(s,\"x\");return Row(t);}"
+        "func Main()->Int{return StringLength(Held(\"a\").name);}", "Held", 0);
+    test_mir_value_release_count("MIR a text an Array keeps a copy of is released",
+        "func Keep(s:String)->Int{var a:Array<String> =[];let t=Concat(s,\"x\");ArrayPushOwnedString(a,t);"
+        "let n=ArrayLength(a);ArrayDropOwnedStrings(a);return n;}func Main()->Int{return Keep(\"a\");}", "Keep", 1);
+    test_mir_value_release_count("MIR results nobody makes are not copied for a caller to release",
+        "func A(k:Int)->String{if k>1{return B(k-1);}return \"a\";}func B(k:Int)->String{return A(k-1);}"
+        "func Main()->Int{let t=A(3);return StringLength(t);}", "Main", 0);
+    test_mir_value_release_count("MIR an assigned text parameter is released where its value dies",
+        "func End(s:String,n:Int)->Int{s=Concat(s,\".\");if n>1{return 0;}return StringLength(s);}"
+        "func Main()->Int{return End(\"a\",1);}", "End", 2);
+    HIRProgram *hir = NULL;
+    RIRProgram *rir = NULL;
+    MIRProgram *mir = NULL;
+    bool lowered = lower_mir_from_landed_source("struct Row{name:String;}"
+        "func Pick(f:Bool,s:String)->String{if f{return Concat(\"made \",s);}return s;}"
+        "func Keep(s:String)->Row{return Row(s);}"
+        "func Turn(n:Int)->Int{var t=\"start\";t=Concat(t,\"-a\");"
+        "let u=Pick(n>1,t);return StringLength(u)+StringLength(t);}"
+        "func Main()->Int{return Turn(2)+StringLength(Keep(\"k\").name);}", &hir, &rir, &mir);
+    MIRRoutine *pick = lowered ? find_mir_routine_mut(mir, "Pick", MIR_SCOPE_FUNCTION) : NULL;
+    MIRRoutine *turn = lowered ? find_mir_routine_mut(mir, "Turn", MIR_SCOPE_FUNCTION) : NULL;
+    MIRRoutine *keep = lowered ? find_mir_routine_mut(mir, "Keep", MIR_SCOPE_FUNCTION) : NULL;
+    MIRInstruction *copy = value_release_marked(pick, true);
+    MIRInstruction *literal = value_release_marked(turn, true);
+    MIRInstruction *over = value_release_marked(turn, false);
+    bool control = pick != NULL && turn != NULL && keep != NULL && mir_validate(mir, NULL);
+    TEST("MIR a function that makes one of its texts copies the others");
+    EXPECT(control && pick->returns_owned_value && copy != NULL && copy->kind == MIR_INST_RETURN);
+    TEST("MIR a released text starts from a copy of a literal and releases what it replaces");
+    EXPECT(control && literal != NULL && over != NULL && over->kind == MIR_INST_ASSIGN);
+    TEST("MIR a callee says which texts it only reads");
+    EXPECT(control && (pick->text_params_read & 2u) != 0 && keep->text_params_read == 0);
+    control = control && copy != NULL && over != NULL && literal != NULL;
+    for (unsigned fault = 0; control && fault < 6; fault++) {
+        MIRInstruction saved_copy = *copy, saved_over = *over;
+        uint64_t read = keep->text_params_read;
+        MIRRoutine *r = fault == 0 || fault == 5 ? pick : fault == 4 ? keep : turn;
+        if (fault == 0) copy->value_copy_site = NULL;
+        if (fault == 1) over->replaced_value = NULL;
+        if (fault == 2) over->replaced_value = "other.1";
+        if (fault == 3) over->replaced_value_type = "Array<Int>";
+        if (fault == 4) keep->text_params_read = 1;
+        if (fault == 5) copy->value_copy_site = copy->expr0 == NULL ? NULL : over->expr1;
+        bool refused = !mir_validate_value_releases(r, NULL) && !mir_validate(mir, NULL);
+        *copy = saved_copy;
+        *over = saved_over;
+        keep->text_params_read = read;
+        TEST("MIR a lost or misplaced copy, release or reader refuses");
+        EXPECT(refused && mir_validate(mir, NULL));
+    }
+    mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+}

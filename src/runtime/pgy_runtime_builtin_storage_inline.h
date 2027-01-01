@@ -77,6 +77,16 @@ pgy_array_set_owned_String(PgyArray_String *arr, size_t index, char *value)
     arr->data[index] = owned;
 }
 
+/* The compiler selects this only for a local whose text was made for it. */
+static inline void
+pgy_string_release(char **text)
+{
+    if (text == NULL)
+        return;
+    free(*text);
+    *text = NULL;
+}
+
 static inline void
 pgy_array_pop_owned_String(PgyArray_String *arr)
 {

@@ -976,6 +976,7 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_collection_ownership_validation_10.cases.h"
 #include "tests/mir/test_mir_collection_ownership_validation_11.cases.h"
 #include "tests/mir/test_mir_value_release.cases.h"
+#include "tests/mir/test_mir_value_release_text.cases.h"
 #include "tests/mir/test_mir_collection_handoff.cases.h"
 
 static void
@@ -1027,6 +1028,7 @@ test_mir_lowering(void)
     test_mir_collection_ownership_validation_10();
     test_mir_collection_ownership_validation_11();
     test_mir_value_release();
+    test_mir_value_release_text();
     test_mir_collection_handoff();
 }
 

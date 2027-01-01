@@ -28,20 +28,20 @@
 #include "../../common/arena.h"
 #include "../../parser/ast_api.h"
 /* Keep independently retained, immutable semantic site facts alive with MIR.
- * A single block owns both the header and its exact uint16_t site array. */
+ * A single block owns both the header and its exact uint32_t site array. */
 bool
 mir_capture_string_lifetime(MIRProgram *mir, const PgyStringLifetime *facts)
 {
     if (mir == NULL || facts == NULL || mir->string_lifetime != NULL ||
         (facts->count != 0 && facts->sites == NULL) ||
-        facts->count > (SIZE_MAX - sizeof(PgyStringLifetime)) / sizeof(uint16_t))
+        facts->count > (SIZE_MAX - sizeof(PgyStringLifetime)) / sizeof(uint32_t))
         return false;
-    size_t bytes = facts->count * sizeof(uint16_t);
+    size_t bytes = facts->count * sizeof(uint32_t);
     PgyStringLifetime *copy = malloc(sizeof(*copy) + bytes);
     if (copy == NULL)
         return false;
     copy->count = facts->count;
-    copy->sites = bytes != 0 ? (uint16_t *)(copy + 1) : NULL;
+    copy->sites = bytes != 0 ? (uint32_t *)(copy + 1) : NULL;
     if (bytes != 0)
         memcpy(copy->sites, facts->sites, bytes);
     mir->string_lifetime = copy;

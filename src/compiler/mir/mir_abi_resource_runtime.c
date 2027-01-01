@@ -202,6 +202,8 @@ static const MIRResourceRuntimeRow owned_element_releases[] = {
     ABI_RESOURCE_OP("Array<String>", "ReleaseOwnedStorage",
                     "pgy_array_drop_owned_String", "container_ptr_to_void")
 };
+static const MIRResourceRuntimeRow text_release =
+    ABI_RESOURCE_OP("String", "ReleaseStorage", "pgy_string_release", "text_ptr_to_void");
 static const MIRResourceRuntimeRow map_releases[] = {
     MAP_STRING_RELEASE("Int"), MAP_STRING_RELEASE("Long"),
     MAP_STRING_RELEASE("Bool"), MAP_STRING_RELEASE("String"),
@@ -325,6 +327,9 @@ mir_abi_resource_runtime_row_for_type_name(const char *abi_type_name,
         abi_type_name, resource_op_name);
     if (row != NULL)
         return row;
+
+    if (strcmp(abi_type_name, "String") == 0 && strcmp(resource_op_name, "ReleaseStorage") == 0)
+        return &text_release;
 
     if (strcmp(resource_op_name, "ReleaseOwnedStorage") == 0) {
         for (size_t i = 0; i < sizeof(owned_element_releases) / sizeof(owned_element_releases[0]); ++i)

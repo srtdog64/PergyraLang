@@ -30,6 +30,9 @@
 #include "../../compiler/mir/mir_loop_collection_cleanup.h"
 #include "../../parser/ast_api.h"
 
+bool llvm_mir_release_replaced(LLVMGenCtx *ctx, const MIRInstruction *inst, LLVMValueRef old);
+bool llvm_mir_emit_assign(const MIRRoutine *routine, const MIRInstruction *inst,
+    LLVMMirVar *vars, size_t var_count, LLVMGenCtx *ctx);
 bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block,
     LLVMMirVar *vars, size_t count, size_t target, LLVMValueRef condition, bool inverse);
 bool

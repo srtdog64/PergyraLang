@@ -6,6 +6,32 @@
 #ifdef PGY_LLVM_ENABLED
 
 #include "llvm_mir_block_emit_shared.h"
+#include "../../compiler/mir/mir_abi_layout.h"
+
+/* An assignment in place loaded the old value first and stored the new one
+ * over it. What was loaded is what nothing holds any more. */
+bool llvm_mir_release_replaced(LLVMGenCtx *ctx, const MIRInstruction *inst, LLVMValueRef old)
+{
+    const MIRResourceRuntimeRow *row = mir_abi_resource_runtime_row_for_type_name(
+        inst->replaced_value_type, "ReleaseStorage");
+    bool text = row != NULL && strcmp(row->call_shape, "text_ptr_to_void") == 0;
+    LLVMFuncEntry *fn = row != NULL ? llvm_lookup_function(ctx, text ? "free" : row->runtime_fn) : NULL;
+    if (fn == NULL || fn->fn == NULL) {
+        llvm_set_mir_topology_invalid(ctx, "MIR replaced value has no runtime ABI fact");
+        return false;
+    }
+    LLVMValueRef argument = old;
+    if (!text) {
+        LLVMBasicBlockRef entry = LLVMGetEntryBasicBlock(ctx->current_function);
+        LLVMBuilderRef top = LLVMCreateBuilderInContext(ctx->context);
+        LLVMPositionBuilderBefore(top, LLVMGetFirstInstruction(entry));
+        argument = LLVMBuildAlloca(top, LLVMTypeOf(old), "replaced.storage");
+        LLVMDisposeBuilder(top);
+        LLVMBuildStore(ctx->builder, old, argument);
+    }
+    LLVMBuildCall2(ctx->builder, fn->fn_type, fn->fn, &argument, 1, "");
+    return true;
+}
 
 /* A conditional retirement selects a null receiver on the other edge. The
  * existing drop ABI accepts null, so predecessor identities and phi edges do
@@ -22,7 +48,8 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
             llvm_set_mir_topology_invalid(ctx, "MIR scalar retirement has no runtime ABI fact");
             return false;
         }
-        const char *name = runtime != NULL ?
+        bool text = runtime != NULL && strcmp(runtime->call_shape, "text_ptr_to_void") == 0;
+        const char *name = text ? "free" : runtime != NULL ?
             (strcmp(runtime->call_shape, "owned_string_map_ptr_to_void") == 0
                 ? "pgy_map_drop_string_value_raw_export"
                 : strcmp(runtime->call_shape, "map_ptr_to_void") == 0
@@ -34,6 +61,7 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
             llvm_set_mir_topology_invalid(ctx, "MIR collection retirement is missing SSA storage or runtime ABI");
             return false;
         }
+        if (text) storage = LLVMBuildLoad2(ctx->builder, ctx->type_i8ptr, storage, "retire.text");
         if (condition != NULL) {
             LLVMValueRef selected = inverse ? LLVMBuildNot(ctx->builder, condition, "retire.edge") : condition;
             storage = LLVMBuildSelect(ctx->builder, selected, storage,
@@ -95,6 +123,34 @@ llvm_mir_emit_exit_defers(LLVMGenCtx *ctx, const MIRBasicBlock *block)
     llvm_emit_defers_from(ctx, 0);
     ctx->current_defer_exit_block = saved;
     return !ctx->has_error;
+}
+
+/* Stores the new value first and releases the replaced one after it. */
+bool
+llvm_mir_emit_assign(const MIRRoutine *routine, const MIRInstruction *inst,
+                     LLVMMirVar *vars, size_t var_count, LLVMGenCtx *ctx)
+{
+    LLVMValueRef old = NULL;
+    if (inst->expr0 == NULL || inst->expr1 == NULL) {
+        llvm_set_mir_topology_invalid(ctx,
+            "LLVM MIR ASSIGN instruction missing MIR assignment facts");
+        return false;
+    }
+    if (inst->replaced_value != NULL) {
+        LLVMValueRef place = llvm_mir_get_var(vars, var_count, inst->replaced_value);
+        if (place == NULL) {
+            llvm_set_mir_topology_invalid(ctx, "LLVM MIR replaced value has no storage");
+            return false;
+        }
+        old = LLVMBuildLoad2(ctx->builder, LLVMGetAllocatedType(place), place, "replaced");
+    }
+    LLVMValueRef assigned = llvm_emit_mir_assignment_parts(
+        routine, inst, inst->expr0, inst->expr0, inst->expr1, ctx);
+    if (assigned == NULL && !ctx->has_error)
+        llvm_set_mir_topology_invalid(ctx,
+            "LLVM MIR ASSIGN expression could not be lowered");
+    return assigned != NULL &&
+        (old == NULL || llvm_mir_release_replaced(ctx, inst, old));
 }
 
 #endif

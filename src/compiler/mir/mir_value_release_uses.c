@@ -12,12 +12,15 @@
 #include "mir_call_fact.h"
 #include "mir_loop_collection_cleanup.h"
 #include "mir_program_fact_validate.h"
+#include "mir_string_result_internal.h"
 
 const MIRResourceRuntimeRow *mir_value_release_row(const char *type_name)
 {
-    if (type_name == NULL || strncmp(type_name, "Array<", 6) != 0) return NULL;
+    if (type_name == NULL) return NULL;
     const MIRResourceRuntimeRow *row =
         mir_abi_resource_runtime_row_for_type_name(type_name, "ReleaseStorage");
+    if (strcmp(type_name, "String") == 0) return row;
+    if (strncmp(type_name, "Array<", 6) != 0) return NULL;
     /* An Array<String> release depends on who owns the elements. */
     return row != NULL && strcmp(row->call_shape, "container_ptr_to_void") == 0 &&
         strcmp(type_name, "Array<String>") != 0 ? row : NULL;
@@ -74,12 +77,43 @@ static MIRValueUse declared_use(const MIRRoutine *r, const ASTNode *call, size_t
     return MIR_VALUE_USE_UNKNOWN;
 }
 
+bool mir_value_operand_is_read(const MIRRoutine *r, const ASTNode *node, size_t ordinal)
+{
+    return ordinal < PGY_STRING_OPERANDS &&
+        (pgy_string_site(r->program->string_lifetime, ast_node_stable_id(node)) &
+         PGY_STRING_READS(ordinal));
+}
+
+bool mir_value_param_is_text(const MIRRoutine *r, size_t p)
+{
+    return p < 64 && r->owner_name == NULL && r->params != NULL && r->param_type_names != NULL &&
+        r->param_abi_facts != NULL && r->params[p] != NULL && r->params[p]->stable_id != 0 &&
+        (r->params[p]->mode == PARAM_MODE_DEFAULT || r->params[p]->mode == PARAM_MODE_REF) &&
+        r->param_type_names[p] != NULL && strcmp(r->param_type_names[p], "String") == 0 &&
+        r->param_abi_facts[p].resource_kind == MIR_PARAM_RESOURCE_NONE &&
+        (r->param_abi_facts[p].carriage == MIR_PARAM_CARRIAGE_VALUE ||
+         r->param_abi_facts[p].carriage == MIR_PARAM_CARRIAGE_READONLY_REF);
+}
+
+bool mir_value_callee_reads_text(const MIRRoutine *callee, const ASTNode *call, size_t ordinal)
+{
+    if (callee == NULL || ordinal >= callee->param_count || ordinal >= 64 ||
+        callee->param_count != ast_call_arg_count(call)) return false;
+    for (size_t i = 0; i < callee->param_count; i++)
+        if (ast_call_argument_name(call, i) != NULL) return false;
+    return (callee->text_params_read >> ordinal) & 1;
+}
+
 MIRValueUse mir_value_call_use(const MIRRoutine *r, const MIRInstruction *inst,
-                               const ASTNode *call, size_t ordinal)
+                               const ASTNode *call, size_t ordinal, bool is_text)
 {
     size_t arity = ast_call_arg_count(call);
     for (size_t i = 0; i < arity; i++)
         if (ast_call_argument_name(call, i) != NULL) return MIR_VALUE_USE_UNKNOWN;
+    if (is_text)
+        return mir_value_operand_is_read(r, call, ordinal) ||
+            mir_value_callee_reads_text(mir_direct_callee(r, call), call, ordinal)
+            ? MIR_VALUE_USE_READ : MIR_VALUE_USE_UNKNOWN;
     const char *name = fixed_callee(call);
     if (name == NULL) return declared_use(r, call, ordinal);
     MIRValueUse use = fixed_use(name, ordinal, arity);
@@ -89,9 +123,26 @@ MIRValueUse mir_value_call_use(const MIRRoutine *r, const MIRInstruction *inst,
     return use;
 }
 
+const ASTNode *mir_value_text_source(const MIRRoutine *r, const ASTNode *expr)
+{
+    while (expr != NULL && expr->type == AST_CALL && ast_call_arg_count(expr) == 1 &&
+        !(pgy_string_site(r->program->string_lifetime, ast_node_stable_id(expr)) & PGY_STRING_HEAP)) {
+        const char *name = fixed_callee(expr);
+        if (name == NULL || strcmp(name, "ToString") != 0) break;
+        expr = ast_call_argument(expr, 0);
+    }
+    return expr;
+}
+
 bool mir_value_is_born(const MIRRoutine *r, const ASTNode *expr, const char *type_name)
 {
     if (expr == NULL) return false;
+    if (strcmp(type_name, "String") == 0) {
+        const MIRRoutine *maker = mir_direct_callee(r, expr);
+        if (maker != NULL) return maker->returns_owned_value && maker->return_type_name != NULL &&
+            strcmp(maker->return_type_name, type_name) == 0;
+        return pgy_string_site(r->program->string_lifetime, ast_node_stable_id(expr)) & PGY_STRING_HEAP;
+    }
     if (expr->type == AST_ARRAY_LITERAL) return true;
     if (ast_parallel_is_join_form(expr))
         return !ast_parallel_join_is_any(expr) && ast_parallel_join_reduce_op(expr) == NULL;

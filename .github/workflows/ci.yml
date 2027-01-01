@@ -361,6 +361,12 @@ jobs:
           PGY_BIN: ${{ github.workspace }}/bin/pgy
         run: bash tests/ownership/deferred_read_copy_smoke.sh
 
+      - name: Check local text release on native C and LLVM under ASan UBSan and LSan
+        env:
+          PGY_BIN: ${{ github.workspace }}/bin/pgy
+          CC: clang
+        run: bash tests/ownership/local_text_release_smoke.sh
+
       - name: Check temporary String retirement on native C and LLVM under ASan UBSan and LSan
         env:
           PGY_BIN: ${{ github.workspace }}/bin/pgy

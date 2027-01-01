@@ -398,7 +398,7 @@ bool mir_string_result_local_results(MIRRoutine *r)
                 }
             }
             if (inst->string_receipt_option || inst->string_receipt_forward ||
-                mir_string_call_at(inst, root)) continue;
+                inst->defines_released_value || mir_string_call_at(inst, root)) continue;
             const ASTNode *call = result_call(root);
             const MIRRoutine *fn = mir_direct_callee(r, call);
             bool returned = fn && fn->produces_string_receipt;

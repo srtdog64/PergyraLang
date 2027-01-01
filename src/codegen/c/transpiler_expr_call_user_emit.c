@@ -17,7 +17,10 @@
 #include "transpiler_generic_binding_query.h"
 #include "transpiler_generic_specialization_emit.h"
 #include "transpiler_host_self_policy.h"
+#include "transpiler_expr_call_argument_order.h"
+#include "transpiler_expr_core_emit.h"
 #include "transpiler_inventory_view.h"
+#include "../../semantic/string_lifetime.h"
 #include "transpiler_mir_signature.h"
 #include "transpiler_mir_inventory_intent_collect.h"
 #include "transpiler_slot_target.h"
@@ -44,76 +47,6 @@ transpiler_user_call_emit_part(TranspilerCtx *ctx,
         call_name != NULL ? call_name : "(anonymous-call)",
         role != NULL ? role : "operand");
     return NULL;
-}
-
-/* An argument whose value cannot change while its siblings evaluate: a
- * binding, a literal, or a field of a binding. */
-static bool
-transpiler_user_call_arg_is_simple(const ASTNode *arg)
-{
-    if (arg == NULL || arg->type == AST_IDENTIFIER || arg->type == AST_NUMBER
-        || arg->type == AST_STRING || arg->type == AST_BOOLEAN)
-        return true;
-    return arg->type == AST_MEMBER_ACCESS
-        && ast_member_object(arg) != NULL
-        && ast_member_object(arg)->type == AST_IDENTIFIER;
-}
-
-/* C leaves argument evaluation order unspecified and GCC evaluates right to
- * left, while the language and LLVM evaluate left to right. When any of two
- * or more arguments could change or observe another, bind each argument text
- * in `args` (pieces [starts[i], ends[i])) to a temporary in order, as binary
- * operands already are, and rewrite `args` to the temporaries. A slot
- * argument (`inline_piece`) has no effects and stays in place. Returns the
- * temporaries' declarations, "" when no ordering is needed, and NULL on
- * OOM or when the pieces are not separated by exactly ", ". */
-char *
-transpiler_user_call_order_args(ASTNode *call, CodeBuf *args,
-                                const size_t *starts, const size_t *ends,
-                                const bool *inline_piece)
-{
-    size_t count = ast_call_arg_count(call);
-    bool ordered = false;
-    for (size_t i = 0; count >= 2 && i < count; i++)
-        ordered = ordered || !transpiler_user_call_arg_is_simple(
-            ast_call_argument(call, i));
-    if (!ordered || args->data == NULL)
-        return pergyra_strdup("");
-    for (size_t i = 0; i < count; i++) {
-        if (starts[i] > ends[i] || ends[i] > args->len
-            || (i > 0 && (ends[i - 1] + 2 != starts[i]
-                || args->data[ends[i - 1]] != ','
-                || args->data[ends[i - 1] + 1] != ' ')))
-            return NULL;
-    }
-    CodeBuf *prefix = codebuf_create();
-    CodeBuf *rewritten = codebuf_create();
-    char *result = NULL;
-    if (prefix == NULL || rewritten == NULL)
-        goto done;
-    if (starts[0] > 0)
-        codebuf_write(rewritten, "%.*s", (int)starts[0], args->data);
-    for (size_t i = 0; i < count; i++) {
-        int length = (int)(ends[i] - starts[i]);
-        if (i > 0)
-            codebuf_write(rewritten, ", ");
-        if (inline_piece[i]) {
-            codebuf_write(rewritten, "%.*s", length, args->data + starts[i]);
-            continue;
-        }
-        codebuf_write(prefix, "__auto_type __pgy_arg_%u_%zu = (%.*s); ",
-            (unsigned)ast_node_stable_id(call), i, length, args->data + starts[i]);
-        codebuf_write(rewritten, "__pgy_arg_%u_%zu",
-            (unsigned)ast_node_stable_id(call), i);
-    }
-    args->len = 0;
-    args->data[0] = '\0';
-    codebuf_write(args, "%s", rewritten->data != NULL ? rewritten->data : "");
-    result = pergyra_strdup(prefix->data != NULL ? prefix->data : "");
-done:
-    codebuf_destroy(prefix);
-    codebuf_destroy(rewritten);
-    return result;
 }
 
 char *
@@ -266,7 +199,7 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             }
             {
                 char *hosted_prefix = transpiler_user_call_order_args(
-                    call, args_buf, hosted_starts, hosted_ends, hosted_inline);
+                    call, args_buf, hosted_starts, hosted_ends, hosted_inline, false);
                 char *result = hosted_prefix == NULL ? NULL
                     : hosted_prefix[0] != '\0'
                     ? strdup_fmt("({ %s%s_%s(%s); })", hosted_prefix,
@@ -677,8 +610,9 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
         arg_inline[i] = handled;
         free(arg);
     }
-    char *arg_prefix = transpiler_user_call_order_args(
-        call, args_buf, arg_starts, arg_ends, arg_inline);
+    unsigned releases = transpiler_string_releases(ctx, call);
+    char *arg_prefix = transpiler_user_call_order_args(call, args_buf, arg_starts, arg_ends,
+        arg_inline, (releases & PGY_STRING_RELEASE_MASK) != 0);
     if (arg_prefix == NULL) {
         transpiler_set_backend_error_with_hints(ctx,
             PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,
@@ -707,6 +641,7 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
     } else {
         result = strdup_fmt("%s(%s)", callee_str, args_buf->data);
     }
+    result = transpiler_user_call_release_args(call, releases, result, arg_inline);
     if (result != NULL && arg_prefix[0] != '\0') {
         char *ordered = strdup_fmt("({ %s%s; })", arg_prefix, result);
         free(result);

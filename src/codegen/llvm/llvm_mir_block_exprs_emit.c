@@ -87,7 +87,10 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
             continue;
         }
         const MIRInstruction *inst = &mir_block->instructions[i];
+        if (ctx->pending_value_copy != NULL)
+            break;
         ctx->current_mir_instruction = inst;
+        ctx->pending_value_copy = inst->value_copy_site;
         if (inst->string_reuse_count) {
             LLVMFuncEntry *release = llvm_lookup_function(ctx,
                 routine->retains_loop_strings ? "pgy_array_push_String" : "free");
@@ -563,23 +566,8 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
                 return;
             break;
         case MIR_INST_ASSIGN:
-            if (inst->expr0 == NULL || inst->expr1 == NULL) {
-                llvm_set_mir_topology_invalid(ctx,
-                    "LLVM MIR ASSIGN instruction missing MIR assignment facts");
+            if (!llvm_mir_emit_assign(routine, inst, vars, var_count, ctx))
                 return;
-            }
-            {
-                LLVMValueRef assigned = llvm_emit_mir_assignment_parts(
-                    routine, inst, inst->expr0, inst->expr0,
-                    inst->expr1, ctx);
-                if (assigned == NULL) {
-                    if (!ctx->has_error) {
-                        llvm_set_mir_topology_invalid(ctx,
-                            "LLVM MIR ASSIGN expression could not be lowered");
-                    }
-                    return;
-                }
-            }
             break;
         case MIR_INST_STMT:
             if (mir_instruction_source_is_defer_stmt(inst)) {
@@ -628,6 +616,13 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
         }
     }
     ctx->current_mir_instruction = NULL;
+    if (ctx->pending_value_copy != NULL && !ctx->has_error) {
+        ctx->pending_value_copy = NULL;
+        llvm_set_mir_topology_invalid(ctx,
+            "LLVM MIR block %llu did not emit a text the release plan copies",
+            (unsigned long long)mir_block->id);
+        return;
+    }
 
     if (!emitted_terminator) {
         if (mir_block->has_succ_true && mir_block->has_succ_false) {

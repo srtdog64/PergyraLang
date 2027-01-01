@@ -895,6 +895,7 @@ CODEGEN_SOURCES  = $(CODEGEN_DIR)/c/transpiler_allocator_builtin_emit.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_dispatch_operand.c \
                    $(CODEGEN_DIR)/c/transpiler_host_field_identifier.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_call_user_emit.c \
+                   $(CODEGEN_DIR)/c/transpiler_expr_call_argument_order.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_domain_query_builtin.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_io_builtin.c \
                    $(CODEGEN_DIR)/c/transpiler_expr_array_access_emit.c \
@@ -1272,6 +1273,7 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_string_result_local.c \
                    $(COMPILER_DIR)/mir/mir_string_leaves.c \
                    $(COMPILER_DIR)/mir/mir_value_release.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_flow.c \
                    $(COMPILER_DIR)/mir/mir_value_release_uses.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
                    $(COMPILER_DIR)/mir/mir_intent.c \
@@ -1424,6 +1426,7 @@ ifneq ($(LLVM_ENABLED),0)
                         $(CODEGEN_DIR)/llvm/llvm_inventory_host_methods.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_aggregate.c \
+                        $(CODEGEN_DIR)/llvm/llvm_expr_cast.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_array_access.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_emit_support.c \
                         $(CODEGEN_DIR)/llvm/llvm_expr_aggregate_utils.c \
@@ -1922,6 +1925,7 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_string_result_local.o \
                    $(BUILD_DIR)/compiler/mir/mir_string_leaves.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_flow.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_uses.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent.o \

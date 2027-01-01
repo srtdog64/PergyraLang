@@ -338,6 +338,8 @@ typedef struct LLVMGenCtx
     ASTNode        *current_func_decl;
     const MIRRoutine *current_mir_routine;
     const MIRInstruction *current_mir_instruction;
+    /* The text the current instruction has to copy, until it was copied. */
+    const ASTNode *pending_value_copy;
     const MIRBasicBlock *current_defer_exit_block;
     ASTNode        *current_host_decl;
     const char     *current_class_name;

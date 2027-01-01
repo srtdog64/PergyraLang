@@ -273,6 +273,12 @@ typedef struct
     size_t               string_leaf_count, string_leaf_first;
     size_t               string_reuse_first, string_reuse_count;
     const ASTNode       *stored_array_site;
+    /* The value release plan: the text this instruction copies before it
+     * stores or returns it, the value it stores over and then releases, and
+     * whether the value it defines is released by that plan. */
+    const ASTNode       *value_copy_site;
+    const char          *replaced_value, *replaced_value_type;
+    bool                 defines_released_value;
     size_t               stored_array_slot;
 } MIRInstruction;
 
@@ -615,6 +621,9 @@ typedef struct
     size_t             intent_terminal_transition_capacity;
     /* Every return hands the caller Array storage nothing else holds. */
     bool               returns_owned_value;
+    /* Bit p: the routine only reads its String parameter p, or returns a
+     * copy of it. A caller may release what it passed when the call ends. */
+    uint64_t           text_params_read;
     bool               produces_string_receipt;
     size_t             string_receipt_width;
     bool               string_receipt_general;

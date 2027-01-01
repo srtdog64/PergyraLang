@@ -327,6 +327,8 @@ typedef struct
     const void *active_ssa_map;
     const MIRRoutine *active_mir_routine;
     const MIRInstruction *active_mir_instruction;
+    /* The text the active instruction has to copy, until it was copied. */
+    const ASTNode *pending_value_copy;
     const MIRBasicBlock *active_defer_exit_block;
     /* Persistent alias map for match-case bindings, valid for the whole
      * function emission. Each entry maps source binding name (e.g. "v") to
