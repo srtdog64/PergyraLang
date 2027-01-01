@@ -1,9 +1,10 @@
-subject TextOwner {
-    var result: String;
-    action Replace(self) -> Void { result = "changed"; }
+// A zone function without `self` still writes the field by its bare name.
+zone TextOwner {
+    shared result: String = "initial"
+    func Replace() -> Void { result = "changed"; }
 }
 func Main() -> Void {
-    let owner: TextOwner = TextOwner("initial");
+    let owner: TextOwner = TextOwner();
     owner.Replace();
     Log(owner.result);
 }
