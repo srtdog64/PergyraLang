@@ -154,21 +154,16 @@ admitted() {
 }
 
 # Verify source retention before MIR is published. Raw MIR is not a source proof.
-# The renamed case and native-admitted controls avoid spelling-based matching
-# and ensure this narrow source refusal does not become a blanket restriction.
+# The renamed case and the controls avoid spelling-based matching and ensure
+# this narrow source refusal does not become a blanket restriction. Native
+# copies the Array of records it hands over; the self-host Clone cannot yet,
+# so its front end refuses the later read.
 retained_descriptor_source_admission() {
     local source="$1" expected="$2" name="$3" route rc output
-    local native_message="Array argument call requires preserved array storage; a prior call may retain or rebind the descriptor"
     local diagnostic="retained_uncopyable_nominal_array_reused"
     if (cd "$ROOT_DIR" && "$PGY" "$source" --native-pipeline --emit-c -o "$WORK_REL/$name.native.c") \
         >"$WORK_DIR/$name.native.log" 2>&1; then rc=0; else rc=$?; fi
-    [[ "$rc" == "$expected" ]] || fail "$name native source status $rc, expected $expected"
-    if [[ "$expected" == 1 ]]; then
-        [[ ! -e "$WORK_DIR/$name.native.c" ]] || fail "native published refused $name"
-        grep -Fq -- "$native_message" "$WORK_DIR/$name.native.log" || fail "native diagnostic missing for $name"
-    else
-        [[ -s "$WORK_DIR/$name.native.c" ]] || fail "native did not publish $name"
-    fi
+    [[ "$rc" == 0 && -s "$WORK_DIR/$name.native.c" ]] || fail "native refused $name with status $rc"
     for route in mir c llvm; do
         output="$WORK_REL/$name.$route.artifact"
         local -a args
@@ -191,7 +186,7 @@ retained_descriptor_source_admission() {
     done
 }
 
-retained_source="$CASES/array_descriptor_uncopyable_kept_then_read_invalid.pgy"
+retained_source="$CASES/array_descriptor_uncopyable_kept_then_read_landed_valid.pgy"
 sed -e 's/Keep/Retain/g' -e 's/Pair/Entry/g' -e 's/Holder/BufferBox/g' -e 's/rows/entries/g' \
     -e 's/holder/box/g' -e 's/Count/CountFreshAliasShape/g' -e 's/Twice/Observe/g' \
     "$ROOT_DIR/$retained_source" >"$WORK_DIR/retained-renamed.pgy"
@@ -207,7 +202,7 @@ retained_descriptor_source_admission "$WORK_REL/retained-renamed.pgy" 1 retained
 retained_descriptor_source_admission "$WORK_REL/retained-read-only.pgy" 0 retained-read-only
 retained_descriptor_source_admission "$WORK_REL/retained-no-later-read.pgy" 0 retained-no-later-read
 
-refused default_aggregate_move_branch_use_invalid \
+refused default_aggregate_move_branch_use_records_landed_valid \
     "storage is reached through a name after its backing was grown"
 refused_in_source inout_member_lent_result_wrong_restore_invalid unproved_exclusive_member_mutation
 exchanged_restore \

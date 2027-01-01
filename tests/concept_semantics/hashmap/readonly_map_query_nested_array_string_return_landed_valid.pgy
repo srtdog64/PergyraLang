@@ -2,8 +2,7 @@
 // Since 2026-10-19 the result lends the element's map (results_lend_ref_inputs), and a
 // loan whose owner changes while it is held is copied where it is made
 // (2026-10-22). Native admits this only with that compiler-placed Clone; the
-// readonly-map smoke requires the Clone in MIR. The C backend refuses the
-// non-addressable MapGet receiver (fail closed), so the program is not run.
+// readonly-map smoke requires the Clone in MIR. C and LLVM both print `a`.
 struct NestedArrayMap { entries: HashMap<String, String>; }
 func ReadNestedArrayMapText(ref records: Array<NestedArrayMap>) -> String {
     return MapGet(records[0].entries, "entry");

@@ -21,7 +21,7 @@ ROWS=(
  ("indexexpr","outside",F/"indexexpr.pgy","75fd23c1d229eeca59c95c518f160ee971909dd3d2f092682a2d11174be34cd4",b"first\n77\n",None),
  ("multifield","outside",F/"multifield.pgy","99cda2fdc217dc976d7bd4dcf1ec4895b6f40ac7fe6ad0bc8e6273d3eadb3131",b"first\n77\n",None),
  ("option_some_invalid","native-refused",B/"array_result_owned_element_option_some_invalid.pgy","a17c1ade73b234f5a4709aa72c9056cb6999df5720b8fbce5b23902a6d2b3fbe",None,None),
- ("aggregate_escape_invalid","native-refused",B/"array_element_inout_escape_by_value_clone_invalid.pgy","eb96fd5d120073fd37c7a2088635ed322bc96aa81cc08f41153275c9378a48cd",None,None),
+ ("aggregate_escape_invalid","native-refused",B/"array_element_inout_escape_by_value_clone_invalid.pgy","fac0a428aa01350b5d897ad0c8cf2f05733d307ad54b06a07fc08e35935cd5f0",None,None),
  ("defer_drop_invalid","native-refused",B/"array_result_owned_element_defer_after_drop_invalid.pgy","9c2e8dc74e13a8426e53e3ed2209f1dd905a8daf682642d2624e04b1a6159102",None,None),
 )
 NATIVE_ERRORS={

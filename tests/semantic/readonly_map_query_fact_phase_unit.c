@@ -10834,18 +10834,25 @@ static void checked_string_member_alias_birth(void)
 
 static void checked_array_result_borrowed_formals(void)
 {
-    const char *rejected[] = {
-        "struct State{rows:Array<String>}func Extract(state:State)->Array<String>{return state.rows;}",
-        "struct State{rows:Array<String>}func Extract(inout state:State)->Array<String>{return state.rows;}",
-        "struct State{rows:Array<Int>}func Extract(state:State)->Array<Int>{return state.rows;}",
-        "struct State{rows:Array<Int>}func Extract(inout state:State)->Array<Int>{let rows=state.rows;return rows;}",
+    /* One pass refuses each call; the landing analysis copies the place. */
+    const char *copied[] = {
         "struct State{rows:Array<String>}func Extract(state:State)->Array<String>{return state.rows;}"
-        "func Forward(state:State)->Array<String>{return Extract(state);}",
+        "func Main()->Void{let state=State([\"row\"]);let rows=Extract(state);Log(ArrayLength(rows));}",
+        "struct State{rows:Array<String>}func Extract(inout state:State)->Array<String>{return state.rows;}"
+        "func Main()->Void{var state=State([\"row\"]);let rows=Extract(state);Log(ArrayLength(rows));}",
+        "struct State{rows:Array<Int>}func Extract(state:State)->Array<Int>{return state.rows;}"
+        "func Main()->Void{let state=State([7]);let rows=Extract(state);Log(ArrayLength(rows));}",
+        "struct State{rows:Array<Int>}func Extract(inout state:State)->Array<Int>{let rows=state.rows;return rows;}"
+        "func Main()->Void{var state=State([7]);let rows=Extract(state);Log(ArrayLength(rows));}",
+        "struct State{rows:Array<String>}func Extract(state:State)->Array<String>{return state.rows;}"
+        "func Forward(state:State)->Array<String>{return Extract(state);}"
+        "func Main()->Void{let state=State([\"row\"]);let rows=Forward(state);Log(ArrayLength(rows));}",
         "struct State{rows:Array<Int>}func Extract(state:State,flag:Bool)->Array<Int>{"
         "if flag{return [1];}return state.rows;}"
+        "func Main()->Void{let state=State([7]);let rows=Extract(state,false);Log(ArrayLength(rows));}"
     };
-    for (size_t path = 0; path < sizeof(rejected) / sizeof(rejected[0]); path++) {
-        Lexer *lexer = lexer_create(rejected[path]);
+    for (size_t path = 0; path < sizeof(copied) / sizeof(copied[0]); path++) {
+        Lexer *lexer = lexer_create(copied[path]);
         Parser *parser = parser_create(lexer);
         ASTNode *program = parser_parse_program(parser);
         SemanticContext *ctx = semantic_context_create();
@@ -10855,6 +10862,14 @@ static void checked_array_result_borrowed_formals(void)
         if (typed) fprintf(stderr, "Array result borrowed formal path=%zu still admitted\n", path);
         CHECK(!typed && context_has_diagnostic(ctx, PGY_CODE_SEM_BORROW_ESCAPE, PGY_CAUSE_BORROW_ESCAPE));
         semantic_context_destroy(ctx); ast_destroy(program); parser_destroy(parser); lexer_destroy(lexer);
+        lexer = lexer_create(copied[path]);
+        parser = parser_create(lexer);
+        program = parser_parse_program(parser);
+        SemanticResult *landed = parsed ? semantic_analyze(program) : NULL;
+        bool selected = landed != NULL && !landed->success && landed->loan_copy_landing_count != 0;
+        if (!selected) fprintf(stderr, "Array result borrowed formal path=%zu selected no copy\n", path);
+        CHECK(selected);
+        semantic_result_destroy(landed); ast_destroy(program); parser_destroy(parser); lexer_destroy(lexer);
     }
     reached_producer_source(
         "struct State{rows:Array<Int>}func Fresh(state:State)->Array<Int>{return [ArrayLength(state.rows)];}"
@@ -10989,9 +11004,9 @@ static void checked_conditional_default_array_return_copy_landing(void)
     ast_destroy(program); parser_destroy(parser); lexer_destroy(lexer);
 
     const char *uncopyable =
-        "struct OwnedCell { values: Array<Int>; }"
+        "struct OwnedCell { values: Set<Int>; }"
         "func Select(flag: Bool, fallback: Array<OwnedCell>) -> Array<OwnedCell> {"
-        "if flag { return [OwnedCell([7])]; } return fallback; }";
+        "if flag { let values: Set<Int> = SetNew(); return [OwnedCell(values)]; } return fallback; }";
     lexer = lexer_create(uncopyable);
     parser = parser_create(lexer);
     program = parser_parse_program(parser);

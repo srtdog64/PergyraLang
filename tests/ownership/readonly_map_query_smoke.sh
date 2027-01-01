@@ -49,7 +49,7 @@ landed = {
         'string_return', 'string_transitive_return', 'string_default_forward',
         'string_aggregate_capture', 'nested_string_return', 'nested_string_aggregate')},
     'string_array_capture': ('ArrayPushOwnedString', 'a\n'),
-    'nested_array_string_return': ('"Clone"', None),
+    'nested_array_string_return': ('"Clone"', 'a\n'),
     **{n: ('"Clone"', 'heap text\n') for n in (
         'completed_observe_string', 'completed_observe_option', 'completed_observe_record',
         'completed_observe_default_aggregate', 'nominal_string_return',
