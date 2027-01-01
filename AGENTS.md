@@ -48,7 +48,10 @@ them is out of scope. The plan, the measurements and the current state are in
     in use);
   - performance work that blocks nothing;
   - SoT rows neither goal passes through. Do not count closed SoT rows as
-    progress.
+    progress;
+  - the next milestone,
+    [V1.5](docs/truth/decisions/2027-01-01_v1_5_follows_v1.md). None of its
+    work starts before V1 holds.
 
 ## Resume Context
 
