@@ -2,8 +2,9 @@
 
 Status: `ACTIVE` since 2027-01-01, when the user said to start. Done so far:
 [number Arrays](../truth/evidence/2027-01-01_native_number_array_release.md),
-then [texts, records, loop and `match` values, and values without a name](../truth/evidence/2027-01-02_native_text_and_record_release.md).
-Arrays whose elements hold storage and Arrays of records are next.
+then [texts, records, loop and `match` values, and values without a name](../truth/evidence/2027-01-02_native_text_and_record_release.md),
+then [Arrays with parts, slices, methods, object fields, and `Option`, `Result` and enum values](../truth/evidence/2027-01-02_native_part_object_and_tag_release.md).
+Maps, tuples and values taken apart are next, then lists, queues, sets and channels.
 Base revision: `30d984c4c` (source equal to `98330e036`)
 Decision owner: repository owner
 Integration owner: Claude

@@ -23,7 +23,8 @@ This is [V1's first condition](../decisions/2027-01-01_no_leaks_is_the_first_v1_
 In a [sample of 400 programs](../evidence/2027-01-01_leak_baseline.md), 132 are
 clean on all four legs and 207 on both default legs.
 
-**Native comes first**: number Arrays, texts and records are [released value by value](../evidence/2027-01-02_native_text_and_record_release.md). Arrays of records are next: one of them is 18.7 of the 22.8 MB that the owner's game leaves in its longest day.
+**Native comes first.** Numbers, texts, records, Arrays with what they hold,
+object fields and tagged values are [released value by value](../evidence/2027-01-02_native_part_object_and_tag_release.md), and the owner's game leaves nothing. 633 of the 7,053 programs still leak on C. Maps and tuples are next, then lists, queues, sets and channels.
 
 Each holder now has [its own storage](../evidence/2026-12-28_one_storage_one_holder.md),
 so a place can release by its type at exit unless it only borrows. The default
