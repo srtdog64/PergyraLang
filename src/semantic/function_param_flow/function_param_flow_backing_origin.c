@@ -170,6 +170,17 @@ static const uint64_t *backing_origin_impl(ReturnedBacking *state,
             carried_path.present = true;
         break;
     }
+    /* `a ?? b` is what the Option on the left holds, or the value on the
+     * right. */
+    case AST_BINARY:
+        if (ast_binary_operator(node).type != TOKEN_COALESCE) { fact->complete = false; break; }
+        for (size_t side = 0; side < 2; side++) {
+            const uint64_t *bits = backing_origin(state, side == 0 ? ast_binary_left(node) : ast_binary_right(node));
+            if (bits == NULL) { fact->complete = false; break; }
+            backing_merge(state->fact->origin_words, origins, bits);
+            if (backing_any_origin(state, bits)) carried_path.present = true;
+        }
+        break;
     case AST_STRING: case AST_NUMBER: case AST_BOOLEAN: break;
     case AST_CALL:
         /* A function value returns none of its arguments' storage

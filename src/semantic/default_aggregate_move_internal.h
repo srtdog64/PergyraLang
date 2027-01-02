@@ -147,6 +147,10 @@ typedef struct {
     bool recording_parts;
     /* The call whose by-value argument is being marked changed. */
     const ASTNode *changing_call;
+    /* The identities of the program's enums, read at the first use. */
+    uint32_t *enums;
+    size_t enum_count;
+    bool enums_read;
 } MoveWalk;
 
 bool move_walk_state_add(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,

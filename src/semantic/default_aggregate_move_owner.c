@@ -12,11 +12,32 @@ void state_free(MoveState *state)
     *state = (MoveState){0};
 }
 
+/* A bare `Dot` is bound to the enum that declares it. It names no storage, so
+ * a call moves nothing and a copy shares nothing. */
+static bool names_variant(MoveWalk *walk, uint32_t binding)
+{
+    if (!walk->enums_read) {
+        size_t count = 0;
+        for (const ASTNode *at = NULL;
+             (at = semantic_host_index_find_next_decl_of_type(walk->ctx, AST_ENUM_DECL, at)) != NULL;) count++;
+        walk->enums = count == 0 ? NULL : pgy_arena_alloc(&walk->path_arena, count * sizeof(*walk->enums));
+        if (count != 0 && walk->enums == NULL) { walk->failed = true; return false; }
+        for (const ASTNode *at = NULL; walk->enum_count < count &&
+             (at = semantic_host_index_find_next_decl_of_type(walk->ctx, AST_ENUM_DECL, at)) != NULL;)
+            walk->enums[walk->enum_count++] = ast_node_stable_id(at);
+        walk->enums_read = true;
+    }
+    for (size_t i = 0; binding != 0 && i < walk->enum_count; i++)
+        if (walk->enums[i] == binding) return true;
+    return false;
+}
+
 bool move_walk_state_add(MoveWalk *walk, MoveState *state, uint32_t binding, const char *fields,
     const char *callee, ASTNode *callee_decl, const char *param,
     ASTNode *lending_call, uint32_t carrier, const char *carrier_fields,
     ASTNode *argument, bool copy_on_reuse, bool outward_borrow_escape)
 {
+    if (names_variant(walk, binding) || names_variant(walk, carrier)) return true;
     /* Each loan of a path is a row of its own, so a later use needs every
      * one admitted. A move on any path is a move, whatever lent it, and
      * names the call that moved it; moves by different arguments, as in two

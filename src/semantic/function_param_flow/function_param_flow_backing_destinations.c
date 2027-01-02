@@ -122,6 +122,12 @@ void backing_destination_value_at(ReturnedBacking *state, ASTNode *value,
                 state, ast_member_object(value), destinations, true);
         break;
     case AST_ARRAY_ACCESS: backing_destination_value(state, ast_array_access_array(value), destinations); break;
+    /* `a ?? b` is one of the two, so both go where it goes. */
+    case AST_BINARY:
+        if (ast_binary_operator(value).type != TOKEN_COALESCE) { state->fact->complete = false; break; }
+        backing_destination_value(state, ast_binary_left(value), destinations);
+        backing_destination_value(state, ast_binary_right(value), destinations);
+        break;
     case AST_ARRAY_LITERAL: case AST_TUPLE_LITERAL:
         for (size_t p = 0; p < (value->type == AST_ARRAY_LITERAL ? ast_array_literal_count(value) : ast_tuple_literal_count(value)); p++)
             backing_destination_value(state, value->type == AST_ARRAY_LITERAL ? ast_array_literal_element(value, p) : ast_tuple_literal_element(value, p), destinations);
