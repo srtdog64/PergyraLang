@@ -8,6 +8,8 @@
 #     order-independent, so the output is deterministic)
 #   - parallel_join_index (compare corpus, R1) prints 164 then 328:
 #     in-place element writes buckets[i] under index-disjointness
+#   - parallel_worker_values (compare corpus) prints 33 then 13: a worker
+#     makes records and Arrays that no name takes
 #   - parallel_join_expr (compare corpus, R2) prints 204/182/2/72:
 #     `let rs = parallel ... { give <expr>; };` collects per-task
 #     results into an Array<R> in index order
@@ -79,6 +81,7 @@ fi
 FIXTURES="$ROOT_DIR/tests/cases/parallel_join"
 ACCEPT_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_join_collection/main.pgy"
 INDEX_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_join_index/main.pgy"
+WORKER_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_worker_values/main.pgy"
 EXPR_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_join_expr/main.pgy"
 REDUCE_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_join_reduce/main.pgy"
 STENCIL_SRC="$ROOT_DIR/tests/cases/backend_compare/parallel_join_stencil/main.pgy"
@@ -188,6 +191,7 @@ BACKENDS="${PGY_PARALLEL_JOIN_BACKENDS:-c llvm}"
 for backend in $BACKENDS; do
     expect_runs "$backend" "$ACCEPT_SRC" "join" "204"
     expect_runs "$backend" "$INDEX_SRC" "join_index" "$(printf '164\n328')"
+    expect_runs "$backend" "$WORKER_SRC" "worker_values" "$(printf '33\n13')"
     expect_runs "$backend" "$EXPR_SRC" "join_expr" "$(printf '204\n182\n2\n72')"
     expect_runs "$backend" "$REDUCE_SRC" "join_reduce" \
         "$(printf '204\n24\n3\n-2\n0\n1')"

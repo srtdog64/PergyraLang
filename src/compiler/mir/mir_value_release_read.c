@@ -446,6 +446,7 @@ static bool read_instruction(Plan *p, const MIRInstruction *inst, size_t block)
     p->looks_before = p->look_count;
     p->touched_count = p->lent_count = p->drop_count = 0;
     p->opaque = false;
+    p->keeps = mir_value_keeps_values(inst);
     p->keeper = NONE;
     p->keeper_object = 0;
     p->changing = p->chain = p->below = p->method = NULL;

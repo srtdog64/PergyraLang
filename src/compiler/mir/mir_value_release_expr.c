@@ -194,11 +194,22 @@ MIRStorageKind part_kind(const Plan *p, const ASTNode *node)
         mir_source_local_expr_type_name(p->r->program, p->r, &scratch, (ASTNode *)node));
 }
 
+static void find_worker(ASTNode *node, void *context)
+{
+    if (node->type == AST_PARALLEL_BLOCK) *(bool *)context = true;
+}
+
+/* The instruction can keep a value until it ends. What runs in a worker is
+ * emitted as a function of its own, which reaches no slot of this routine. */
 bool keeps_values(const MIRInstruction *inst)
 {
-    return inst->kind == MIR_INST_DEF || inst->kind == MIR_INST_ASSIGN || inst->kind == MIR_INST_RETURN ||
+    bool keeps = inst->kind == MIR_INST_DEF || inst->kind == MIR_INST_ASSIGN || inst->kind == MIR_INST_RETURN ||
         (inst->kind == MIR_INST_STMT && !mir_instruction_source_is_defer_stmt(inst)) ||
         (inst->kind == MIR_INST_BRANCH && inst->branch_shape == MIR_BRANCH_EXPR);
+    bool worker = false;
+    if (keeps && inst->expr0 != NULL) ast_visit_nodes(inst->expr0, find_worker, &worker);
+    if (keeps && !worker && inst->expr1 != NULL) ast_visit_nodes(inst->expr1, find_worker, &worker);
+    return keeps && !worker;
 }
 
 void add_made(Plan *p, MIRValueMade made)
@@ -295,7 +306,7 @@ static void part_from(Plan *p, const ASTNode *call, const MIRRoutine *callee, si
         const char *type = mir_storage_type_name(p->r->program, mir_value_param_type(callee, i));
         if (mir_storage_kind(p->r->program, mir_value_param_type(callee, i)) == MIR_STORAGE_NONE ||
             (type != NULL && mir_value_is_born(p->r, argument, type))) continue;
-        if (type == NULL || i >= 64 || !keeps_values(p->reading) ||
+        if (type == NULL || i >= 64 || !p->keeps ||
             callee->param_abi_facts[i].carriage == MIR_PARAM_CARRIAGE_VALUE_RESULT) {
             binding->exposed = true;
             continue;
@@ -399,7 +410,7 @@ static void read_opened(Plan *p, const ASTNode *node, const Lent *how)
 static bool give(Plan *p, const ASTNode *call, const MIRRoutine *callee, const ASTNode *argument, size_t param)
 {
     size_t open = p->open;
-    if (callee == NULL || param >= 64 || !((callee->params_taken >> param) & 1) || !keeps_values(p->reading)) return false;
+    if (callee == NULL || param >= 64 || !((callee->params_taken >> param) & 1) || !p->keeps) return false;
     if (!grow((void **)&p->stores, p->store_count, &p->store_capacity, sizeof(*p->stores))) {
         p->failed = true;
         return false;
@@ -507,7 +518,7 @@ static void note_made(Plan *p, const ASTNode *node, const Lent *how)
 {
     bool seen = how->use == MIR_VALUE_USE_SEEN;
     /* A slice of it that stays would look at storage that is gone. */
-    if (how->freed || how->stay > MIR_VALUE_STAYS_SLICES || !keeps_values(p->reading) ||
+    if (how->freed || how->stay > MIR_VALUE_STAYS_SLICES || !p->keeps ||
         (seen && store_for(p, how->part) == NONE) ||
         (!seen && how->use != MIR_VALUE_USE_READ && how->use != MIR_VALUE_USE_SCALAR) ||
         (node->type != AST_CALL && node->type != AST_BINARY && node->type != AST_ARRAY_LITERAL)) return;

@@ -211,7 +211,7 @@ uint64_t mir_value_lose_objects(Plan *p, const ASTNode *call)
             mir_object_declaration(p->r->program, given) != NULL ||
             mir_storage_kind(p->r->program, given) == MIR_STORAGE_NONE ||
             (type != NULL && mir_value_is_born(p->r, argument, type))) continue;
-        if (type == NULL || i >= 64 || !mir_value_keeps_values(p->reading) ||
+        if (type == NULL || i >= 64 || !p->keeps ||
             callee->param_abi_facts[i].carriage == MIR_PARAM_CARRIAGE_VALUE_RESULT) {
             mir_value_deny_within(p, argument);
             continue;
@@ -228,7 +228,7 @@ static void note_new(Plan *p, const ASTNode *made, MIRValueUse use, size_t part)
 {
     const MIRDeclHeader *object = mir_value_object_is_new(p->r, made) ? mir_object_of(p->r, made) : NULL;
     bool seen = use == MIR_VALUE_USE_SEEN;
-    if (object == NULL || !mir_value_keeps_values(p->reading) || !mir_object_releases(p->r->program, object) ||
+    if (object == NULL || !p->keeps || !mir_object_releases(p->r->program, object) ||
         (!seen && use != MIR_VALUE_USE_READ && use != MIR_VALUE_USE_SCALAR)) return;
     size_t store = !seen ? NONE : part != NONE ? p->parts[part].store : p->open;
     if (seen && store == NONE) return;
@@ -268,7 +268,7 @@ static const MIRDeclField *argument_field(const MIRDeclHeader *made, const ASTNo
 static void place_object(Plan *p, const ASTNode *call, const MIRDeclHeader *made, MIRValueUse use, MIRValueStay stay)
 {
     size_t arity = ast_call_arg_count(call), open = p->open;
-    bool plain = arity <= made->field_metadata_count && mir_value_keeps_values(p->reading);
+    bool plain = arity <= made->field_metadata_count && p->keeps;
     for (size_t i = 0; i < arity; i++) plain = plain && argument_field(made, call, i) != NULL;
     if (!plain) {
         deny(p, (Reach){.node = call, .object = made});
@@ -451,7 +451,7 @@ static void stand_apart(Plan *p, const Reach *reach, const ASTNode *losing)
     MIRValueMade copy = {p->reading, reach->node, mir_storage_type_name(p->r->program,
         mir_source_local_expr_type_name(p->r->program, p->r, &scratch, (ASTNode *)reach->node)),
         NONE, NONE, true, false, NULL};
-    bool copies = !within && copy.type != NULL && mir_value_keeps_values(p->reading), led = false;
+    bool copies = !within && copy.type != NULL && p->keeps, led = false;
     /* What a store takes a copy of is copied where it is made. What leads
      * there through a call beside the other one is copied before. */
     for (size_t k = p->sights_before; reach->use == MIR_VALUE_USE_SEEN && !within && k < p->sight_count; k++) {

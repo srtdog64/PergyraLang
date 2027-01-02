@@ -1,0 +1,32 @@
+// What a worker makes and gives no name lies in the worker: a record a call
+// returns, an Array, an element of an Array. Both forms of a join, with a
+// value of its own for each element and index.
+//   collection form: 8 + 11 + 14 = 33,  index form: 6 + 7 = 13.
+struct Row { name: String; rows: Array<Int> }
+func Make(i: Int) -> Row {
+    return Row("r" + ToString(i), [i, i + 1]);
+}
+func Size(r: Row) -> Int {
+    return ArrayLength(r.rows) + StringLength(r.name);
+}
+func Sum(xs: Array<Int>) -> Int {
+    return xs[0] + xs[1];
+}
+func Pair(i: Int) -> Array<Int> {
+    return [i, i];
+}
+func Words(i: Int) -> Array<String> {
+    return ["w" + ToString(i), "long" + ToString(i)];
+}
+func Main() -> Void {
+    let xs: Array<Int> = [1, 2, 3];
+    let sums: Array<Int> = parallel (x in xs) join with all {
+        give Size(Make(x)) + Sum(Pair(x)) + StringLength(Words(x)[0]) + x - 1;
+    };
+    Log(sums[0] + sums[1] + sums[2]);
+    var a: Array<Int> = [0, 0];
+    parallel (i in 0..2) join with all {
+        a[i] = Size(Make(i)) + StringLength(Make(i).name) + i;
+    }
+    Log(a[0] + a[1]);
+}

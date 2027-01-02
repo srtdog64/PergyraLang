@@ -304,6 +304,7 @@ typedef struct
     const ASTNode **calls;  /* in this instruction, of planned functions */
     size_t   call_count, call_capacity;
     bool     opaque, failed;
+    bool     keeps;         /* what the instruction makes can wait for its end */
 } MIRValuePlan;
 
 /* mir_value_release_read.c */
