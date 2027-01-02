@@ -43,7 +43,8 @@ bool mir_value_release_planned(const MIRInstruction *inst)
 void mir_value_copies_begin(MIRValueCopies *copies, const MIRInstruction *inst)
 {
     *copies = (MIRValueCopies){.rows = inst->value_copies, .count = inst->value_copy_count,
-        .temps = inst->value_temps, .temp_count = inst->value_temp_count};
+        .temps = inst->value_temps, .temp_count = inst->value_temp_count,
+        .gives = inst->value_gives, .give_count = inst->value_give_count};
 }
 
 const char *mir_value_copies_take(MIRValueCopies *copies, const ASTNode *node)
@@ -78,9 +79,39 @@ const MIRValueTemp *mir_value_temp_of(const MIRValueCopies *copies, const ASTNod
     return NULL;
 }
 
+const MIRValueGive *mir_value_give_take(MIRValueCopies *copies, const ASTNode *node, size_t *at)
+{
+    for (; *at < copies->give_count; (*at)++) {
+        if (copies->gives[*at].after != node) continue;
+        copies->given++;
+        return &copies->gives[(*at)++];
+    }
+    return NULL;
+}
+
+bool mir_value_give_is_late(const MIRValueCopies *copies, const ASTNode *argument)
+{
+    for (size_t k = 0; k < copies->give_count; k++)
+        if (copies->gives[k].late && (copies->gives[k].named == argument || copies->gives[k].spares == argument)) return true;
+    return false;
+}
+
+ASTNode *mir_value_spared(MIRValueCopies *copies, ASTNode *node)
+{
+    for (size_t k = 0; node != NULL && node->type == AST_CALL && k < copies->give_count; k++) {
+        if (copies->gives[k].spares != node) continue;
+        copies->spared++;
+        return (ASTNode *)copies->gives[k].named;
+    }
+    return node;
+}
+
 bool mir_value_copies_done(const MIRValueCopies *copies)
 {
-    return copies->made == copies->count && copies->caught == copies->temp_count;
+    size_t spared = 0;
+    for (size_t k = 0; k < copies->give_count; k++) spared += copies->gives[k].spares != NULL;
+    return copies->made == copies->count && copies->caught == copies->temp_count &&
+        copies->given == copies->give_count && copies->spared == spared;
 }
 
 const char *mir_value_change_released(const MIRInstruction *inst, const ASTNode *call)
@@ -146,6 +177,51 @@ static bool place_copies(Plan *p, size_t first, size_t end, bool issue)
     return true;
 }
 
+static bool has_no_result(const MIRRoutine *r, const ASTNode *after)
+{
+    const MIRRoutine *callee = mir_direct_callee(r, after);
+    return callee != NULL && (callee->return_type_name == NULL || strcmp(callee->return_type_name, "Void") == 0 ||
+        strcmp(callee->return_type_name, "Never") == 0);
+}
+
+/* The places the stores of one instruction leave empty. */
+static bool place_gives(Plan *p, size_t first, size_t end, bool issue)
+{
+    MIRInstruction *inst = (MIRInstruction *)p->stores[first].inst;
+    size_t count = 0, at = 0;
+    for (size_t k = first; k < end; k++) count += p->stores[k].gives;
+    for (size_t i = 0; i < p->part_count; i++)
+        count += p->parts[i].store >= first && p->parts[i].store < end && p->parts[i].gives;
+    if (!issue && count != inst->value_give_count) return false;
+    if (count == 0) return true;
+    MIRValueGive *rows = issue ? pgy_arena_calloc(&((MIRRoutine *)p->r)->scratch, count * sizeof(*rows)) : NULL;
+    if (issue && rows == NULL) return false;
+    for (size_t i = 0; i < p->part_count + end - first; i++) {
+        const MIRValuePart *part = i < p->part_count ? &p->parts[i] : NULL;
+        const Store *s = &p->stores[part != NULL ? part->store : first + i - p->part_count];
+        if (part != NULL ? part->store < first || part->store >= end || !part->gives : !s->gives) continue;
+        const ASTNode *named = part != NULL ? part->site : s->source, *spares = part != NULL ? part->spares : s->spares;
+        const ASTNode *place = mir_value_given_place(p, named, part != NULL ? part->named : s->named,
+            issue ? NULL : inst->value_gives[at].place);
+        if (place == NULL) return false;
+        bool late = part != NULL && part->late;
+        const ASTNode *after = late || (part != NULL && part->early) ? named : mir_value_store_taker(s);
+        MIRValueGive row = {after, place, part != NULL ? part->type : s->type,
+            s->given != NULL && after == s->given && has_no_result(p->r, after), late, named, spares};
+        if (issue) rows[at] = row;
+        else if (inst->value_gives[at].after != row.after || inst->value_gives[at].named != named ||
+                 inst->value_gives[at].spares != spares ||
+                 inst->value_gives[at].gives_nothing != row.gives_nothing || inst->value_gives[at].late != row.late ||
+                 !same_text(inst->value_gives[at].type_name, row.type_name)) return false;
+        at++;
+    }
+    if (issue) {
+        inst->value_gives = rows;
+        inst->value_give_count = count;
+    }
+    return true;
+}
+
 /* What each store does besides storing: copy what it may not take, release
  * what it stores over, and say that its value is released here. */
 static bool place_stores(Plan *p, bool issue)
@@ -163,7 +239,7 @@ static bool place_stores(Plan *p, bool issue)
         const char *name = NULL, *type = NULL;
         for (next = k; next < p->store_count && p->stores[next].inst == inst; next++) {
             const Store *s = &p->stores[next];
-            if ((s->inst->kind == MIR_INST_RETURN && s->place == NONE) || !mir_value_store_is_owned(p, s)) continue;
+            if (s->given != NULL || (s->inst->kind == MIR_INST_RETURN && s->place == NONE) || !mir_value_store_is_owned(p, s)) continue;
             owns = true;
             if (s->adds || (!s->in_place && s->place == NONE)) continue;
             if (over) return false;
@@ -171,7 +247,7 @@ static bool place_stores(Plan *p, bool issue)
             name = s->in_place ? p->values[s->value].name : NULL;
             type = s->type;
         }
-        if (!place_copies(p, k, next, issue)) return false;
+        if (!place_copies(p, k, next, issue) || !place_gives(p, k, next, issue)) return false;
         if (issue) {
             inst->replaced_value = name;
             inst->replaced_value_type = type;
@@ -180,12 +256,12 @@ static bool place_stores(Plan *p, bool issue)
                    !same_text(name, inst->replaced_value) || !same_text(type, inst->replaced_value_type)) {
             return false;
         }
-        marks += inst->value_copy_count != 0 || owns;
+        marks += inst->value_copy_count != 0 || inst->value_give_count != 0 || owns;
     }
     for (size_t b = 0; b < p->r->block_count; b++)
         for (size_t i = 0; i < p->r->blocks[b].instruction_count; i++) {
             const MIRInstruction *inst = &p->r->blocks[b].instructions[i];
-            found += inst->value_copy_count != 0 || inst->replaced_value_type != NULL ||
+            found += inst->value_copy_count != 0 || inst->value_give_count != 0 || inst->replaced_value_type != NULL ||
                 inst->defines_released_value;
         }
     return found == marks;
@@ -232,6 +308,20 @@ static bool place_elements(Plan *p, bool issue)
     return true;
 }
 
+/* A literal may be copied, and its own storage kept as well. The copy is
+ * taken of the literal, so its row comes first. */
+static void put_copies_first(MIRValueTemp *rows, size_t count)
+{
+    for (size_t i = 1; i < count; i++)
+        for (size_t own = 0; rows[i].copied && own < i; own++)
+            if (rows[own].site == rows[i].site && !rows[own].copied) {
+                MIRValueTemp copy = rows[i];
+                rows[i] = rows[own];
+                rows[own] = copy;
+                break;
+            }
+}
+
 /* The values without a name each instruction releases when it is done. */
 static bool place_made(Plan *p, bool issue)
 {
@@ -250,6 +340,7 @@ static bool place_made(Plan *p, bool issue)
                 slot_for(types, &slots, rows, count, made->type), made->copied, made->backing};
             count++;
         }
+        put_copies_first(rows, count);
         placed += count;
         if (issue && count != 0) {
             MIRValueTemp *kept = pgy_arena_calloc(&r->scratch, count * sizeof(*kept));
@@ -414,12 +505,15 @@ static bool promises_hold(Plan *p)
     const MIRRoutine *r = p->r;
     bool sees = p->objects != NONE && ((mir_value_plan_result_sees(p) >> MIR_VALUE_OBJECTS) & 1);
     bool loses = p->objects != NONE && p->bindings[p->objects].loses;
+    uint64_t whole, taken = mir_value_plan_params_taken(p, &whole);
     return mir_value_denials_hold(p) && (!loses || r->objects_lose) && (!sees || r->result_sees_objects) &&
         (!r->returns_owned_value || mir_value_result_is_made(p)) &&
         (r->params_read & ~mir_value_plan_params_read(p)) == 0 &&
         (p->result_looks.any & ~r->result_keeps.any) == 0 && (p->result_looks.whole & ~r->result_keeps.whole) == 0 &&
         (p->inout_looks.any & ~r->inout_keeps.any) == 0 && (p->inout_looks.whole & ~r->inout_keeps.whole) == 0 &&
-        (mir_value_plan_result_sees(p) & r->params_read & ~r->result_sees) == 0 && mir_value_passes_hold(p);
+        (mir_value_plan_result_sees(p) & r->params_read & ~r->result_sees) == 0 && mir_value_passes_hold(p) &&
+        mir_value_touched_holds(r) && (r->params_taken & ~taken) == 0 && (r->params_whole & ~whole) == 0 &&
+        (r->params_taken & r->params_spent) == 0 && mir_value_takes_hold(p, NULL, NULL);
 }
 
 bool mir_validate_value_releases(const MIRRoutine *r, char **error)

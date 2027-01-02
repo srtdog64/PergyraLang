@@ -450,6 +450,10 @@ llvm_emit_assignment_store(ASTNode *diagnostic_anchor,
         /* A literal the local's type did not reach (a negated `-3` stored
          * in a Long) is widened with its sign, as a declaration is. */
         val = llvm_mir_coerce_value_for_store(ctx, val, var.type);
+        if (ctx->replaced_place != NULL && ctx->replaced_place == target) {
+            ctx->replaced_old = LLVMBuildLoad2(ctx->builder, var.type, var.alloca, "replaced");
+            ctx->replaced_place = NULL;
+        }
         LLVMBuildStore(ctx->builder, val, var.alloca);
         return val;
     }

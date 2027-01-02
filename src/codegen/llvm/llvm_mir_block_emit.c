@@ -130,16 +130,11 @@ llvm_mir_emit_assign(const MIRRoutine *routine, const MIRInstruction *inst,
             "LLVM MIR ASSIGN instruction missing MIR assignment facts");
         return false;
     }
-    if (inst->replaced_value != NULL) {
-        LLVMValueRef place = llvm_mir_get_var(vars, var_count, inst->replaced_value);
-        if (place == NULL) {
-            llvm_set_mir_topology_invalid(ctx, "LLVM MIR replaced value has no storage");
-            return false;
-        }
-        old = LLVMBuildLoad2(ctx->builder, LLVMGetAllocatedType(place), place, "replaced");
-    } else if (inst->replaced_value_type != NULL) {
-        ctx->replaced_place = inst->expr0;
+    if (inst->replaced_value != NULL && llvm_mir_get_var(vars, var_count, inst->replaced_value) == NULL) {
+        llvm_set_mir_topology_invalid(ctx, "LLVM MIR replaced value has no storage");
+        return false;
     }
+    if (inst->replaced_value_type != NULL) ctx->replaced_place = inst->expr0;
     LLVMValueRef assigned = llvm_emit_mir_assignment_parts(
         routine, inst, inst->expr0, inst->expr0, inst->expr1, ctx);
     if (ctx->replaced_place != NULL && !ctx->has_error)

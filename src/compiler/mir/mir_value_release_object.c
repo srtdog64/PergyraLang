@@ -205,7 +205,8 @@ uint64_t mir_value_lose_objects(Plan *p, const ASTNode *call)
         const ASTNode *argument = mir_value_call_actual(callee, call, i);
         const char *given = mir_value_param_type(callee, i);
         const char *type = mir_storage_type_name(p->r->program, given);
-        if (argument == NULL || mir_value_names_within(p, argument, p->objects) == 0 ||
+        if (argument == NULL || (i < 64 && ((callee->params_taken >> i) & 1)) ||
+            mir_value_names_within(p, argument, p->objects) == 0 ||
             mir_object_declaration(p->r->program, given) != NULL ||
             mir_storage_kind(p->r->program, given) == MIR_STORAGE_NONE ||
             (type != NULL && mir_value_is_born(p->r, argument, type))) continue;
@@ -502,7 +503,7 @@ void mir_value_deny_objects(Plan *p)
     for (size_t k = 0; p->objects != NONE && k < p->sight_count; k++) {
         const MIRValueSight *sight = &p->sights[k];
         const Store *s = &p->stores[sight->store];
-        if (sight->param != p->objects || (s->inst->kind == MIR_INST_RETURN && !sight->apart)) continue;
+        if (sight->param != p->objects || (mir_value_store_returns(s) && !sight->apart)) continue;
         if (sight->part != NONE) {
             if (!mir_value_store_takes_its_own(p, s)) deny(p, sight->reach);
         } else if (sight->apart && !mir_value_store_copies(p, s)) {

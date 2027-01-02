@@ -176,8 +176,12 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
     }
     const char *release = inst->replaced_value_type != NULL
         ? transpiler_release_value_fn(ctx, inst->replaced_value_type) : NULL;
-    bool part = release != NULL && inst->replaced_value == NULL;
-    ctx->replaced_place = part ? inst->expr0 : NULL;
+    if (inst->replaced_value_type != NULL && release == NULL) {
+        transpiler_mir_reasonf(reason, reason_cap,
+            "MIR block %llu emission failed: a replaced value has no release", (unsigned long long) block->id);
+        return false;
+    }
+    ctx->replaced_place = release != NULL ? inst->expr0 : NULL;
     ctx->replaced_release = release;
     expr = transpiler_mir_emit_assignment_parts_with_ssa_map(
         inst->expr0, inst->expr1, operation, expected_type, ctx, ssa_map_out);
@@ -196,23 +200,9 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
     }
 
     write_indent_to(buf, ctx->indent);
-    if (inst->replaced_value_type == NULL || part) {
-        codebuf_write(buf, "%s;\n", expr);
-        free(expr);
-        return true;
-    }
-    char *old = inst->replaced_value != NULL ? transpiler_render_ssa_name(ctx, inst->replaced_value) : NULL;
-    if (release != NULL && old != NULL)
-        codebuf_write(buf, "{ __auto_type _pgy_replaced = %s; %s; %s(&_pgy_replaced); }\n",
-            old, expr, release);
-    else
-        transpiler_mir_reasonf(reason, reason_cap,
-            "MIR block %llu emission failed: a replaced value has no release",
-            (unsigned long long) block->id);
-    bool emitted = release != NULL && old != NULL;
-    free(old);
+    codebuf_write(buf, "%s;\n", expr);
     free(expr);
-    return emitted;
+    return true;
 }
 
 TranspilerMIRAssignmentEmitResult

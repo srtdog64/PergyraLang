@@ -15,6 +15,7 @@
 #include "compiler/hir.h"
 #include "compiler/rir.h"
 #include "compiler/mir.h"
+#include "compiler/mir/mir_storage_type.h"
 #include "compiler/mir/mir_value_release.h"
 #include "compiler/mir/mir_intent_execution.h"
 #include "compiler/mir/mir_parallel_capture_facts.h"
@@ -978,6 +979,9 @@ test_mir_carries_region_escape_facts(void)
 #include "tests/mir/test_mir_value_release.cases.h"
 #include "tests/mir/test_mir_value_release_text.cases.h"
 #include "tests/mir/test_mir_value_release_made.cases.h"
+#include "tests/mir/test_mir_value_release_parts.cases.h"
+#include "tests/mir/test_mir_value_release_entry.cases.h"
+#include "tests/mir/test_mir_value_release_given.cases.h"
 #include "tests/mir/test_mir_collection_handoff.cases.h"
 
 static void
@@ -1032,6 +1036,9 @@ test_mir_lowering(void)
     test_mir_value_release_text();
     test_mir_value_release_made();
     test_mir_value_release_spent();
+    test_mir_value_release_parts();
+    test_mir_value_release_entry();
+    test_mir_value_release_given();
     test_mir_collection_handoff();
 }
 

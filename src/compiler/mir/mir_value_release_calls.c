@@ -8,6 +8,11 @@
  * inout_keeps:         slices it leaves in inout records and objects may.
  * params_lose:         parts of this inout record are released when they are
  *                      stored over, which needs every caller to own them.
+ * params_taken:        every caller gives this away, or a copy of it, and the
+ *                      routine releases what is left of it.
+ * params_whole:        of those, what the routine changes or hands on whole.
+ * params_viewed:       of those, what a result without storage of its own
+ *                      could be a view of.
  * params_spent:        no caller releases what it passes here, so a copy
  *                      would only leave the original behind.
  *
@@ -45,8 +50,7 @@ void mir_value_walk(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void 
             mir_value_walk_instruction(&r->blocks[b].instructions[i], visit, context);
 }
 
-/* The same for a routine without a plan, whose body may have no blocks. */
-static void walk_body(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void *context)
+void mir_value_walk_body(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void *context)
 {
     if (mir_value_routine_has_plan(r)) mir_value_walk(r, visit, context);
     else if (r->ast != NULL) ast_visit_nodes(r->ast, visit, context);
@@ -95,17 +99,17 @@ bool mir_value_result_is_made(Plan *p)
     if (!result_can_be_made(p->r)) return false;
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
-        if (s->inst->kind != MIR_INST_RETURN) continue;
+        if (!mir_value_store_returns(s)) continue;
         if ((s->born && mir_value_store_makes_parts(p, k)) || mir_value_leads_to_local(p, s->from, true) ||
             mir_value_store_sees_local(p, k)) return true;
         made |= s->born;
     }
     for (size_t k = 0; k < p->sight_count; k++) {
-        if (p->stores[p->sights[k].store].inst->kind != MIR_INST_RETURN) continue;
+        if (!mir_value_store_returns(&p->stores[p->sights[k].store])) continue;
         if (mir_value_leads_to_local(p, p->sights[k].value, true)) return true;
     }
     for (size_t k = 0; k < p->made_count; k++)
-        if (p->made[k].store != NONE && p->made[k].inst->kind == MIR_INST_RETURN) return true;
+        if (p->made[k].store != NONE && mir_value_store_returns(&p->stores[p->made[k].store])) return true;
     return made && mir_value_result_params(p) == 0;
 }
 
@@ -168,7 +172,7 @@ bool mir_value_passes_hold(Plan *p)
 {
     Passes passes = {.r = p->r};
     size_t held = 0;
-    walk_body(p->r, visit_pass, &passes);
+    mir_value_walk_body(p->r, visit_pass, &passes);
     for (size_t k = 0; k < p->passed_count; k++) {
         const MIRValuePassed *passed = &p->passed[k];
         if (!((passed->callee->params_lose >> passed->ordinal) & 1)) continue;
@@ -194,7 +198,7 @@ static void queue(Settle *t, size_t i)
 {
     const MIRRoutine *r = &t->mir->routines[i];
     if (t->queued[i] || !mir_value_routine_has_plan(r) || (!t->passes[i] && !r->returns_owned_value &&
-            r->params_read == 0 && r->params_lose == 0 && !t->mir->objects_followed)) return;
+            r->params_read == 0 && r->params_lose == 0 && r->params_taken == 0 && !t->mir->objects_followed)) return;
     t->queued[i] = true;
     t->work[t->waiting++] = i;
 }
@@ -224,6 +228,62 @@ static void deny_passes(Settle *t, Plan *p)
         if (t->mir->routines[i].params_lose == 0) queue(t, i);
 }
 
+/* A caller that goes on needing what it passes copies what the callee takes
+ * whole. Any other parameter the callee borrows again. */
+static void deny_take(void *context, MIRRoutine *callee, uint64_t params)
+{
+    Settle *t = context;
+    size_t i = (size_t)(callee - t->mir->routines);
+    if ((callee->params_taken & params) == 0) return;
+    callee->params_taken &= ~params;
+    callee->params_whole &= ~params;
+    queue(t, i);
+    queue_callers(t, i);
+}
+
+static void settle_taken(Settle *t, MIRRoutine *r, Plan *p)
+{
+    uint64_t whole, taken = mir_value_plan_params_taken(p, &whole);
+    uint64_t viewed = mir_value_plan_params_viewed(p, whole & r->params_whole);
+    (void)mir_value_takes_hold(p, deny_take, t);
+    deny_take(t, r, r->params_taken & ~taken);
+    bool same = viewed == r->params_viewed;
+    r->params_viewed = viewed;
+    if ((r->params_whole & ~whole) == 0 && same) return;
+    r->params_whole &= whole;
+    queue_callers(t, (size_t)(r - t->mir->routines));
+}
+
+/* What a result leads into is known before any caller looks at one that the
+ * routine no longer makes. */
+static bool settle_sees(Settle *t, size_t i, bool *grew)
+{
+    MIRRoutine *r = &t->mir->routines[i];
+    Plan p;
+    bool valid = mir_value_plan_make(&p, r);
+    uint64_t sees = valid ? r->result_sees | mir_value_plan_result_sees(&p) : 0;
+    if (valid && p.objects != NONE && ((sees >> MIR_VALUE_OBJECTS) & 1)) {
+        *grew |= !r->result_sees_objects;
+        r->result_sees_objects = true;
+        sees &= ~(UINT64_C(1) << MIR_VALUE_OBJECTS);
+    }
+    mir_value_plan_free(&p);
+    if (!valid) return false;
+    *grew |= sees != r->result_sees;
+    r->result_sees = sees;
+    return true;
+}
+
+static bool settle_dropped(Settle *t, const bool *dropped)
+{
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (size_t i = 0; i < t->mir->routine_count; i++)
+            if (dropped[i] && mir_value_routine_has_plan(&t->mir->routines[i]) && !settle_sees(t, i, &grew)) return false;
+    }
+    return true;
+}
+
 static bool settle_routine(Settle *t, size_t i)
 {
     MIRRoutine *r = &t->mir->routines[i];
@@ -243,6 +303,7 @@ static bool settle_routine(Settle *t, size_t i)
         t->denied |= mir_value_apply_denials(&p);
         r->result_sees_objects = objects;
         deny_passes(t, &p);
+        settle_taken(t, r, &p);
         t->spends[i] = p.spends;
         /* What a routine returns without a copy is another question. */
         bool again = made != r->returns_owned_value;
@@ -251,6 +312,8 @@ static bool settle_routine(Settle *t, size_t i)
         r->result_sees = sees;
         r->result_keeps = keeps;
         r->inout_keeps = into;
+        bool grew = false;
+        if (again) valid = settle_sees(t, i, &grew);
         if (again) queue(t, i);
         if (changed) queue_callers(t, i);
     }
@@ -265,69 +328,6 @@ static bool settle_all(Settle *t)
         t->queued[i] = false;
         if (!settle_routine(t, i)) return false;
     }
-    return true;
-}
-
-/* Names of functions that are not the callee of a call: somebody may call
- * such a function without being seen here. */
-typedef struct
-{
-    const MIRRoutine *r;
-    size_t *named;          /* mentions less direct calls, by routine */
-    size_t *losers, count;  /* the routines asked about */
-} Mentions;
-
-static void mention(Mentions *m, const char *name, uint32_t id, bool member, size_t by)
-{
-    for (size_t k = 0; name != NULL && k < m->count; k++) {
-        const MIRRoutine *r = &m->r->program->routines[m->losers[k]];
-        if ((r->owner_name != NULL) == member && (id != 0 ? id == r->source_syntax_id
-                : r->name != NULL && strcmp(r->name, name) == 0)) m->named[m->losers[k]] += by;
-    }
-}
-
-/* A method is mentioned by the name after the dot, whatever the object is. */
-static void mention_node(Mentions *m, const ASTNode *node, size_t by)
-{
-    if (node->type == AST_IDENTIFIER) {
-        mention(m, ast_identifier_name(node), ast_identifier_binding_syntax_id(node), false, by);
-        mention(m, ast_identifier_name(node), 0, true, by);
-    } else if (node->type == AST_MEMBER_ACCESS) {
-        mention(m, ast_member_name(node), 0, true, by);
-    }
-}
-
-static void visit_mention(ASTNode *node, void *context)
-{
-    Mentions *m = context;
-    if (node->type != AST_CALL) {
-        mention_node(m, node, 1);
-    } else if (ast_call_callee(node) != NULL && mir_direct_callee(m->r, node) != NULL) {
-        /* This one is known, and it is none of the others of its name. */
-        mention_node(m, ast_call_callee(node), SIZE_MAX);
-    }
-}
-
-/* Only a function whose every call is in a planned body can lose parts. */
-static bool deny_unseen(MIRProgram *mir)
-{
-    Mentions m = {.named = calloc(mir->routine_count + 1, sizeof(*m.named)),
-        .losers = calloc(mir->routine_count + 1, sizeof(*m.losers))};
-    if (m.named == NULL || m.losers == NULL) { free(m.named); free(m.losers); return false; }
-    for (size_t i = 0; i < mir->routine_count; i++)
-        if (mir->routines[i].params_lose != 0) m.losers[m.count++] = i;
-    for (size_t i = 0; i < mir->routine_count; i++) {
-        m.r = &mir->routines[i];
-        walk_body(m.r, visit_mention, &m);
-    }
-    for (size_t i = 0; i < mir->routine_count; i++)
-        if (m.named[i] != 0) mir->routines[i].params_lose = 0;
-    for (size_t i = 0; i < mir->routine_count; i++) {
-        Passes all = {.r = &mir->routines[i], .deny = true};
-        if (!mir_value_routine_has_plan(all.r)) walk_body(all.r, visit_pass, &all);
-    }
-    free(m.named);
-    free(m.losers);
     return true;
 }
 
@@ -366,6 +366,8 @@ static void promise_all(MIRRoutine *r)
     bool planned = mir_value_routine_has_plan(r) && !r->ast->is_async_decl;
     r->returns_owned_value = result_can_be_made(r);
     r->params_read = r->params_lose = r->result_sees = r->params_spent = 0;
+    r->params_taken = r->params_whole = mir_value_params_to_take(r);
+    r->params_viewed = 0;
     r->result_keeps = r->inout_keeps = (MIRParamLooks){0};
     for (size_t q = 0; planned && q < r->param_count; q++) {
         if (!mir_value_param_is_followed(r, q)) continue;
@@ -413,8 +415,11 @@ static bool index_calls(Settle *t, CallGraph *g)
     for (size_t k = 0; k < g->count; k++) {
         size_t callee = g->pairs[k * 2 + 1];
         t->callers[t->first[callee + 1]++] = g->pairs[k * 2];
-        t->passes[g->pairs[k * 2]] |= t->mir->routines[callee].params_lose != 0;
+        t->passes[g->pairs[k * 2]] |= (t->mir->routines[callee].params_lose | t->mir->routines[callee].params_taken) != 0;
     }
+    /* Somebody else calls what nobody here does. */
+    for (size_t i = 0; i < n; i++)
+        if (t->first[i] == t->first[i + 1]) t->mir->routines[i].params_taken = t->mir->routines[i].params_whole = 0;
     return true;
 }
 
@@ -426,12 +431,12 @@ bool mir_value_settle_promises(MIRProgram *mir)
     bool *dropped = calloc(n + 1, sizeof(*dropped));
     for (size_t i = 0; i < n; i++) promise_all(&mir->routines[i]);
     find_empty_results(mir);
-    bool valid = dropped != NULL && mir_object_fields_start(mir) && drop_empty_losses(mir) && deny_unseen(mir) &&
+    bool valid = dropped != NULL && mir_value_find_touched(mir) && mir_object_fields_start(mir) && drop_empty_losses(mir) && mir_value_deny_unseen(mir) &&
         index_calls(&t, &g) && settle_object_losses(&t, &g);
     for (size_t i = n; valid && i > 0; i--) queue(&t, i - 1);
     while (valid) {
         valid = settle_all(&t) && mir_value_drop_makers(mir, dropped) &&
-            mir_value_spend_params(mir, t.spends, dropped);
+            mir_value_spend_params(mir, t.spends, dropped) && settle_dropped(&t, dropped);
         for (size_t i = 0; valid && i < n; i++) {
             if (!dropped[i]) continue;
             queue(&t, i);

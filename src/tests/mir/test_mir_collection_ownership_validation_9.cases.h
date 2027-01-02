@@ -308,7 +308,8 @@ test_mir_collection_ownership_validation_9(void)
                     dst_type = &move->source_local_types[i];
             for (size_t b = 0; b < move->block_count; b++)
                 for (size_t i = 0; i < move->blocks[b].instruction_count; i++)
-                    if (move->blocks[b].instructions[i].binding_syntax_id == dst->binding_syntax_id)
+                    if (move->blocks[b].instructions[i].kind == MIR_INST_DEF &&
+                        move->blocks[b].instructions[i].binding_syntax_id == dst->binding_syntax_id)
                         def = &move->blocks[b].instructions[i];
         }
         bool control = src != NULL && dst != NULL && dst_type != NULL && def != NULL

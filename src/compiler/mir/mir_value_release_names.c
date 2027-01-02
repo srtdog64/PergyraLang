@@ -190,21 +190,24 @@ static const char *entry_name(const MIRRoutine *routine, size_t param)
 
 /* A parameter that is assigned has a value before that, which lies in what
  * the caller passed. What an inout one holds is the routine's until it goes
- * back. */
+ * back, and what the routine takes over is its own. */
 static bool collect_entries(Plan *p, size_t *capacity)
 {
     size_t assigned = p->value_count;
     for (size_t b = 0; b < p->binding_count; b++) {
         bool any = false;
         if (p->bindings[b].param == NONE || b == p->objects || (p->bindings[b].in_out && p->bindings[b].is_view)) continue;
+        bool taken = (p->r->params_taken >> p->bindings[b].param) & 1;
         for (size_t v = 0; v < assigned && !any; v++) any = p->values[v].binding == b;
-        if (!any) continue;
+        if (!any && !taken) continue;
         const char *name = entry_name(p->r, p->bindings[b].param);
         if (name == NULL || !add_value(p, capacity, name, b, p->r->entry_block,
                 p->r->blocks[p->r->entry_block].predecessor_count != 0)) return false;
         p->bindings[b].loses |= p->bindings[b].in_out;
         p->values[p->value_count - 1].entry = true;
-        p->values[p->value_count - 1].of_params = UINT64_C(1) << p->bindings[b].param;
+        p->values[p->value_count - 1].unlisted = !any;
+        if (!any) p->bindings[b].element = p->value_count - 1;
+        if (!taken) p->values[p->value_count - 1].of_params = UINT64_C(1) << p->bindings[b].param;
     }
     return true;
 }
@@ -219,7 +222,7 @@ static bool collect_element(Plan *p, size_t *capacity, const MIRInstruction *loo
     size_t over = mir_value_binding_named(p, loop->expr0), whole = NONE;
     if (binding == NONE || over == NONE || over == p->objects || binding == p->objects || body >= p->r->block_count ||
         p->r->blocks[body].predecessor_count != 1 || p->bindings[binding].element != NONE) return true;
-    bool passed = p->bindings[over].param != NONE;
+    bool passed = p->bindings[over].param != NONE && !((p->r->params_taken >> p->bindings[over].param) & 1);
     whole = p->bindings[over].element;
     for (size_t v = 0; v < p->value_count && p->bindings[over].element == NONE; v++) {
         if (p->values[v].binding != over) continue;
@@ -233,7 +236,7 @@ static bool collect_element(Plan *p, size_t *capacity, const MIRInstruction *loo
     if (whole == NONE && !passed) return true;
     if (!add_value(p, capacity, "", binding, body, false)) return false;
     p->values[p->value_count - 1].looks_at = whole;
-    p->values[p->value_count - 1].element = true;
+    p->values[p->value_count - 1].element = p->values[p->value_count - 1].unlisted = true;
     p->values[p->value_count - 1].taken_by = loop;
     bool is_case = loop->branch_shape == MIR_BRANCH_MATCH_CASE;
     const ASTNode *pattern = is_case ? mir_instruction_match_pattern_at(loop, 0) : NULL;
@@ -376,7 +379,8 @@ static bool reads_passed(const Plan *p, size_t binding)
 
 bool mir_value_is_passed(const Plan *p, size_t binding)
 {
-    return p->bindings[binding].param != NONE && reads_passed(p, binding);
+    return p->bindings[binding].param != NONE && !((p->r->params_taken >> p->bindings[binding].param) & 1) &&
+        reads_passed(p, binding);
 }
 
 bool mir_value_plan_collect(Plan *p)

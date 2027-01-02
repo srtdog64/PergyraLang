@@ -169,8 +169,10 @@ test_mir_collection_ownership_validation_10(void)
             rebind->source_stable_id = birth->source_stable_id;
             rebind->source_node_type = birth->source_node_type;
             rebind->requires_source_local_decl_emit = true;
+            /* The plan already released the first value on both paths, so
+             * the forged birth is refused by the releases it leaves over. */
             birth_fault_refused = collection_rebind_validate(routine,
-                "stage=invalid-empty-birth") == 0;
+                "MIR value releases of") == 0;
             *rebind = saved;
             birth_fault_refused = birth_fault_refused
                 && collection_rebind_validate(routine, NULL) == 1;

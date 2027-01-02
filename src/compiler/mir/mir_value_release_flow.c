@@ -57,6 +57,8 @@ void mir_value_plan_free(Plan *p)
     free(p->looks);
     free(p->leads);
     free(p->drops);
+    free(p->spots);
+    free(p->calls);
     memset(p, 0, sizeof(*p));
 }
 
@@ -74,6 +76,7 @@ bool mir_value_plan_owns(Plan *p, size_t v)
 bool mir_value_store_is_owned(Plan *p, const Store *s)
 {
     if (s->value != NONE) return owned(p, s->value);
+    if (s->given != NULL) return true;
     if (s->place == NONE) return p->r->returns_owned_value;
     if (s->field != NULL) return s->field->releases_storage;
     if (s->whole != NULL) return mir_object_releases(p->r->program, s->whole);
@@ -81,9 +84,14 @@ bool mir_value_store_is_owned(Plan *p, const Store *s)
         : (p->r->params_lose >> p->bindings[s->place].param) & 1;
 }
 
+bool mir_value_store_returns(const Store *s)
+{
+    return s->inst->kind == MIR_INST_RETURN && s->given == NULL;
+}
+
 bool mir_value_store_hands_over(Plan *p, const Store *s)
 {
-    return s->value == NONE && s->place == NONE && s->from != NONE && !s->within &&
+    return s->value == NONE && s->given == NULL && s->place == NONE && s->from != NONE && !s->within &&
         !p->bindings[p->values[s->from].binding].in_out &&
         (*state_at(p, s->block, s->from) & HANDED_ON) && owned(p, s->from) &&
         mir_storage_same_type(p->bindings[p->values[s->from].binding].type_name, p->r->return_type_name);
@@ -91,7 +99,7 @@ bool mir_value_store_hands_over(Plan *p, const Store *s)
 
 bool mir_value_store_copies(Plan *p, const Store *s)
 {
-    if (s->born || s->place != NONE) return false;
+    if (s->born || s->gives || s->given != NULL || s->place != NONE) return false;
     if (s->value == NONE) return p->r->returns_owned_value && !mir_value_store_hands_over(p, s);
     if (s->alias) return s->from == NONE || owned(p, s->from) || owned(p, s->value);
     return s->from == NONE && owned(p, s->value);
@@ -105,7 +113,7 @@ bool mir_value_store_takes_its_own(Plan *p, const Store *s)
 bool mir_value_part_copies(Plan *p, const Part *part)
 {
     const Store *s = &p->stores[part->store];
-    return !part->born && !part->moves && mir_value_store_takes_its_own(p, s) &&
+    return !part->born && !part->moves && !part->gives && mir_value_store_takes_its_own(p, s) &&
         (part->held || part->from != NONE || mir_value_store_is_owned(p, s));
 }
 
@@ -291,7 +299,7 @@ static bool settle_views(Plan *p)
     free(seen);
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
-        if (s->inst->kind == MIR_INST_RETURN && s->from != NONE && !s->within &&
+        if (mir_value_store_returns(s) && s->from != NONE && !s->within &&
             p->values[s->from].looks_at == NONE) *state_at(p, s->block, s->from) |= HANDED_ON;
     }
     return true;
@@ -423,9 +431,10 @@ bool mir_value_made_here(Plan *p, size_t v)
 static bool returns_a_view(Plan *p, const Store *s, size_t v)
 {
     size_t root = root_of(p, v);
-    if (s->inst->kind == MIR_INST_RETURN && root != NONE && p->bindings[p->values[root].binding].in_out &&
+    if (!mir_value_store_returns(s)) return false;
+    if (root != NONE && p->bindings[p->values[root].binding].in_out &&
         (*state_at(p, s->block, root) & HANDED_ON)) return true;
-    return s->inst->kind == MIR_INST_RETURN && v != NONE && !mir_value_made_here(p, v) &&
+    return v != NONE && !mir_value_made_here(p, v) &&
         !mir_value_leads_to_local(p, v, false);
 }
 
@@ -434,7 +443,7 @@ static void settle_places(Plan *p)
 {
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
-        if (s->inst->kind == MIR_INST_RETURN && !p->r->returns_owned_value && s->from != NONE &&
+        if (mir_value_store_returns(s) && !p->r->returns_owned_value && s->from != NONE &&
             (s->within || p->values[s->from].looks_at != NONE) && !returns_a_view(p, s, s->from))
             lose(p, s->from);
     }
@@ -445,7 +454,7 @@ static void settle_places(Plan *p)
             const Sight *sight = part == NULL ? &p->sights[k - p->part_count] : NULL;
             const Store *s = &p->stores[part ? part->store : sight->store];
             size_t v = part ? part->from : sight->value;
-            bool leaves = part != NULL || sight->part != NONE || s->inst->kind == MIR_INST_RETURN;
+            bool leaves = part != NULL || sight->part != NONE || mir_value_store_returns(s);
             if (v == NONE || !leaves || mir_value_store_takes_its_own(p, s) || returns_a_view(p, s, v) ||
                 (p->values[v].unknown && p->values[root_of(p, v)].unknown)) continue;
             lose(p, v);
@@ -467,7 +476,8 @@ static void settle_moves(Plan *p)
     for (size_t k = 0; k < p->part_count; k++) {
         Part *part = &p->parts[k];
         const Store *s = &p->stores[part->store];
-        if (part->born || part->from == NONE || part->used_after || !mir_value_store_takes_its_own(p, s) ||
+        /* What a call takes is gone for the rest of the instruction. */
+        if (part->born || part->from == NONE || part->used_after || s->given != NULL || !mir_value_store_takes_its_own(p, s) ||
             !owned(p, part->from) || p->values[part->from].readers != 0) continue;
         uint8_t *at = state_at(p, s->block, part->from);
         if (*at & (LIVE_OUT | HANDED_ON)) continue;
@@ -496,6 +506,7 @@ bool mir_value_plan_make(Plan *p, const MIRRoutine *r)
     mir_value_settle_ends(p);
     if (mir_value_lose_looks(p)) settle_places(p);
     mir_value_deny_objects(p);
+    mir_value_settle_gives(p);
     return !p->failed;
 }
 
@@ -534,22 +545,22 @@ uint64_t mir_value_plan_params_read(Plan *p)
     for (size_t v = 0; v < p->value_count; v++)
         if (p->bindings[p->values[v].binding].in_out && p->values[group_of(p, v)].unknown)
             read &= ~param_bit(p, p->values[v].binding);
-    return read;
+    return read | p->r->params_taken;
 }
 
 uint64_t mir_value_result_params(Plan *p)
 {
     uint64_t sees = 0;
     for (size_t k = 0; k < p->store_count; k++)
-        if (p->stores[k].inst->kind == MIR_INST_RETURN)
+        if (mir_value_store_returns(&p->stores[k]))
             sees |= param_bit(p, p->stores[k].param) | value_params(p, p->stores[k].from);
     for (size_t k = 0; k < p->sight_count; k++) {
         const Sight *sight = &p->sights[k];
-        if (p->stores[sight->store].inst->kind != MIR_INST_RETURN) continue;
+        if (!mir_value_store_returns(&p->stores[sight->store])) continue;
         sees |= param_bit(p, sight->param) | value_params(p, sight->value);
     }
     for (size_t k = 0; k < p->part_count; k++)
-        if (p->stores[p->parts[k].store].inst->kind == MIR_INST_RETURN)
+        if (mir_value_store_returns(&p->stores[p->parts[k].store]))
             sees |= value_params(p, p->parts[k].from);
     return sees;
 }
@@ -572,7 +583,7 @@ bool mir_value_result_is_spent(Plan *p)
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
         bool parts = false;
-        if (s->inst->kind != MIR_INST_RETURN) continue;
+        if (!mir_value_store_returns(s)) continue;
         for (size_t i = 0; i < p->part_count; i++) {
             const Part *part = &p->parts[i];
             if (part->store != k) continue;

@@ -199,7 +199,8 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
             }
             {
                 char *hosted_prefix = transpiler_user_call_order_args(
-                    call, args_buf, hosted_starts, hosted_ends, hosted_inline, false);
+                    call, args_buf, hosted_starts, hosted_ends, hosted_inline, false,
+                    &ctx->value_copies);
                 char *result = hosted_prefix == NULL ? NULL
                     : hosted_prefix[0] != '\0'
                     ? strdup_fmt("({ %s%s_%s(%s); })", hosted_prefix,
@@ -612,7 +613,7 @@ emit_call_user_function(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
     }
     unsigned releases = transpiler_string_releases(ctx, call);
     char *arg_prefix = transpiler_user_call_order_args(call, args_buf, arg_starts, arg_ends,
-        arg_inline, (releases & PGY_STRING_RELEASE_MASK) != 0);
+        arg_inline, (releases & PGY_STRING_RELEASE_MASK) != 0, &ctx->value_copies);
     if (arg_prefix == NULL) {
         transpiler_set_backend_error_with_hints(ctx,
             PGY_CODE_C_TYPE_UNSUPPORTED, PGY_CAUSE_C_TYPE_UNSUPPORTED,

@@ -58,7 +58,7 @@ static bool note_makers(Plan *p, CallGraph *through, bool *makes)
         grew = false;
         for (size_t k = 0; k < p->store_count; k++) {
             const Store *s = &p->stores[k];
-            bool returns = s->inst->kind == MIR_INST_RETURN;
+            bool returns = mir_value_store_returns(s);
             if (s->from == NONE || (!returns && (s->value == NONE || !results[group_of(p, s->value)]))) continue;
             size_t group = group_of(p, s->from);
             grew |= !results[group];
@@ -68,7 +68,7 @@ static bool note_makers(Plan *p, CallGraph *through, bool *makes)
         for (size_t k = 0; k < p->sight_count; k++) {
             const Store *s = &p->stores[p->sights[k].store];
             size_t v = p->sights[k].value;
-            if (v == NONE || p->sights[k].part != NONE || results[group_of(p, v)] || (s->inst->kind != MIR_INST_RETURN &&
+            if (v == NONE || p->sights[k].part != NONE || results[group_of(p, v)] || (!mir_value_store_returns(s) &&
                     (s->value == NONE || !results[group_of(p, s->value)]))) continue;
             results[group_of(p, v)] = grew = true;
         }
@@ -82,7 +82,7 @@ static bool note_makers(Plan *p, CallGraph *through, bool *makes)
     }
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
-        bool returns = s->inst->kind == MIR_INST_RETURN;
+        bool returns = mir_value_store_returns(s);
         bool copies = (s->value != NONE || mir_value_store_sees_local(p, k)) && mir_value_store_copies(p, s);
         if ((!s->born && !copies) ||
             (!returns && (s->value == NONE || !results[group_of(p, s->value)]))) continue;
@@ -92,7 +92,7 @@ static bool note_makers(Plan *p, CallGraph *through, bool *makes)
     }
     for (size_t k = 0; k < p->made_count; k++) {
         const Store *s = p->made[k].store != NONE ? &p->stores[p->made[k].store] : NULL;
-        *makes |= s != NULL && (s->inst->kind == MIR_INST_RETURN ||
+        *makes |= s != NULL && (mir_value_store_returns(s) ||
             (s->value != NONE && results[group_of(p, s->value)]));
     }
     free(results);
@@ -119,17 +119,17 @@ static void note_wanted(Plan *p, CallGraph *through, bool *wanted)
         const Store *s = &p->stores[part != NULL ? part->store : k];
         const MIRRoutine *callee = mir_direct_callee(p->r, part != NULL ? part->site : s->source);
         /* A part of what ends here leaves as a copy, whoever asks. */
-        if (part == NULL && s->inst->kind == MIR_INST_RETURN && mir_value_store_copies(p, s) && leads_to_local(p, k))
+        if (part == NULL && mir_value_store_returns(s) && mir_value_store_copies(p, s) && leads_to_local(p, k))
             wanted[(size_t)(p->r - p->r->program->routines)] = true;
         if (callee == NULL || !mir_value_store_is_owned(p, s)) continue;
-        if (s->inst->kind == MIR_INST_RETURN) add_pair(through, callee);
+        if (mir_value_store_returns(s)) add_pair(through, callee);
         else wanted[callee - p->r->program->routines] = true;
     }
     for (size_t k = 0; k < p->made_count; k++) {
         const MIRRoutine *callee = mir_direct_callee(p->r, p->made[k].node);
         if (!mir_value_made_is_released(p, &p->made[k])) continue;
         if (callee != NULL) wanted[callee - p->r->program->routines] = true;
-        if (p->made[k].store != NONE && p->stores[p->made[k].store].inst->kind == MIR_INST_RETURN)
+        if (p->made[k].store != NONE && mir_value_store_returns(&p->stores[p->made[k].store]))
             wanted[p->r - p->r->program->routines] = true;
     }
 }
@@ -256,7 +256,7 @@ bool mir_value_spend_params(MIRProgram *mir, const uint64_t *spends, bool *dropp
     if (valid) pass_on(&passed, held);
     for (size_t i = 0; valid && i < n; i++) {
         MIRRoutine *r = &mir->routines[i];
-        uint64_t spent = spends[i] & held[i] & ~cared[i] & ~r->params_spent;
+        uint64_t spent = spends[i] & held[i] & ~cared[i] & ~r->params_spent & ~r->params_taken;
         /* The holders of a text share it. */
         for (size_t q = 0; spent != 0 && q < r->param_count && q < 64; q++)
             if (is_text(mir_value_param_type(r, q))) spent &= ~(UINT64_C(1) << q);

@@ -20,9 +20,9 @@ test_mir_value_release_made(void)
         ROW "func Main()->Int{let r=Made(1);let t=r.name;return r.n+StringLength(t);}", "Main", 1);
     test_mir_value_release_count("MIR a record parameter stays with the caller",
         ROW "func Len(r:Row)->Int{return StringLength(r.name);}func Main()->Int{return Len(Made(1));}", "Len", 0);
-    test_mir_value_release_count("MIR a parameter's copy is released where it was changed",
+    test_mir_value_release_count("MIR a record given to a function and its changed copy are released there",
         ROW "func End(r:Row)->Int{let a=r;var b=a;b.name=Concat(a.name,\"?\");return StringLength(b.name);}"
-        "func Main()->Int{return End(Made(1));}", "End", 1);
+        "func Main()->Int{return End(Made(1));}", "End", 2);
     HIRProgram *hir = NULL;
     RIRProgram *rir = NULL;
     MIRProgram *mir = NULL;
@@ -82,7 +82,7 @@ spent_program(const char *main_source, HIRProgram **hir, RIRProgram **rir)
     char source[1200];
     MIRProgram *mir = NULL;
     snprintf(source, sizeof(source), "%s%s",
-        "struct Rows{a:Array<Int>;b:Array<Int>;}struct Whole{rows:Rows;left:Option<Int>;}"
+        "struct Rows{a:Array<Int>;b:Array<Int>;}struct Whole{rows:Rows;left:HashMap<String,Int>;}"
         "func Add(target:Rows,n:Int)->Rows{var a:Array<Int> =target.a;ArrayPush(a,n);return Rows(a,target.b);}"
         "func AddAll(target:Whole,n:Int)->Whole{target.rows=Add(target.rows,n);return target;}", main_source);
     return lower_mir_from_landed_source(source, hir, rir, &mir) ? mir : NULL;
@@ -92,13 +92,13 @@ static void
 test_mir_value_release_spent(void)
 {
     static const char *const mains[] = {
-        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);return ArrayLength(w.rows.a);}",
-        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);let r=Rows([1],[2]);"
+        "func Main()->Int{var w=Whole(Rows([],[]),MapNew());w=AddAll(w,1);return ArrayLength(w.rows.a);}",
+        "func Main()->Int{var w=Whole(Rows([],[]),MapNew());w=AddAll(w,1);let r=Rows([1],[2]);"
         "let s=Add(r,2);return ArrayLength(w.rows.a)+ArrayLength(s.a);}",
         "func AddTwo(target:Rows,n:Int)->Rows{target=Add(target,n);var a:Array<Int> =target.a;"
         "ArrayPush(a,n);return Rows(a,target.b);}"
         "func AddMore(target:Whole,n:Int)->Whole{target.rows=AddTwo(target.rows,n);return target;}"
-        "func Main()->Int{var w=Whole(Rows([],[]),Some(1));w=AddAll(w,1);w=AddMore(w,1);"
+        "func Main()->Int{var w=Whole(Rows([],[]),MapNew());w=AddAll(w,1);w=AddMore(w,1);"
         "return ArrayLength(w.rows.a);}"};
     for (unsigned at = 0; at < 3; at++) {
         unsigned mixed = at == 1;
@@ -107,9 +107,9 @@ test_mir_value_release_spent(void)
         MIRProgram *mir = spent_program(mains[at], &hir, &rir);
         MIRRoutine *add = mir != NULL ? find_mir_routine_mut(mir, "Add", MIR_SCOPE_FUNCTION) : NULL;
         bool control = add != NULL && mir_validate(mir, NULL);
-        TEST("MIR a parameter is copied to be changed only where a caller releases it");
-        EXPECT(control && (add->params_spent & 1u) == (mixed ? 0u : 1u) &&
-            (value_release_marked(add, true) != NULL) == (mixed != 0));
+        TEST("MIR a parameter is changed in place where nobody releases it, and taken where a caller gives it");
+        EXPECT(control && (add->params_spent & 1u) == (mixed ? 0u : 1u) && (add->params_taken & 1u) == mixed &&
+            value_release_marked(add, true) == NULL);
         MIRRoutine *two = mir != NULL ? find_mir_routine_mut(mir, "AddTwo", MIR_SCOPE_FUNCTION) : NULL;
         TEST("MIR a result that lies in what nobody releases is not copied");
         EXPECT(control && (at != 2 || (two != NULL && !add->returns_owned_value && !two->returns_owned_value &&

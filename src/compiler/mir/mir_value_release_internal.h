@@ -60,7 +60,8 @@ typedef struct
     bool        in_defer;
     bool        is_object;  /* names one of the objects, and has values of its own */
     size_t      param;      /* the parameter this is, or none */
-    size_t      element;    /* of the variable of a loop or a case: its value, or none */
+    size_t      element;    /* of the variable of a loop or a case, and of a parameter
+                             * that is taken and never assigned: its value, or none */
     bool        in_out;     /* of a parameter: the caller's place */
     bool        escapes;    /* of a parameter: a use that may keep it */
     bool        loses;      /* of a parameter: a part is released under it */
@@ -84,6 +85,9 @@ typedef struct
     uint64_t    of_params;  /* the parameters this one may look into */
     bool        joined, changed, kept, replaced, unknown;
     bool        entry;      /* what a parameter holds before it is assigned */
+    bool        shown;      /* changed in place under the name of a parameter */
+    bool        unlisted;   /* no instruction lists it among its uses: an
+                             * element, or a parameter that is never assigned */
     bool        loses;      /* a part of it is released while it lives */
     bool        given_back; /* an inout parameter holds it at a return */
     bool        element;    /* lies in what a loop goes over or a case takes apart */
@@ -149,6 +153,11 @@ typedef struct
     bool   born, in_place;
     bool   used_after;      /* `from` is needed again in this block */
     bool   alias;           /* `from` stays in use, and a view will not do */
+    const ASTNode *given;   /* the call that takes the source over, if one does */
+    size_t given_param;     /* as this parameter; none when that is not followed */
+    bool   gives;           /* `giver` gives the source away */
+    size_t giver, named;    /* by this name: its own, or that of a view */
+    const ASTNode *spares;  /* the `Clone(source)` this takes the place of */
 } MIRValueStore;
 
 /* An argument of a record constructor, or what a part of a record takes. */
@@ -161,7 +170,27 @@ typedef struct
     bool   born;            /* made here, so nobody else holds it */
     bool   held;            /* it leads into what somebody holds */
     bool   used_after, moves;
+    bool   gives;           /* `giver` gives the site away */
+    bool   early;           /* before the call reads an argument it lies in */
+    bool   late;            /* once the other arguments have taken parts of it */
+    size_t giver, named;
+    const ASTNode *spares;
 } MIRValuePart;
+
+/* Where an instruction names a value. */
+typedef struct
+{
+    size_t value;
+    const ASTNode *name;    /* none: a return hands all of it back */
+    const ASTNode *place;   /* the name with the fields read from it: `b.cfg.blocks` */
+    const MIRInstruction *inst;
+    size_t block, order;
+    bool   changes;         /* its storage may change in place */
+    bool   replaced;        /* the instruction stores another value there */
+    const ASTNode *call;    /* that takes the place as an argument, or none */
+    const MIRRoutine *callee;
+    size_t ordinal;
+} MIRValueSpot;
 
 /* Storage that the expression of a store leads into. */
 typedef struct
@@ -178,6 +207,7 @@ typedef struct
     MIRValueUse use;
     size_t part;
     bool   freed;           /* the parent releases a text made here */
+    bool   led;             /* changed by a call whose result leads here too */
     MIRValueStay stay;
     size_t keeper;          /* of what stays */
 } MIRValueLent;
@@ -268,6 +298,11 @@ typedef struct
     size_t   reading_block, order;
     size_t   open;          /* the store being read, or none */
     const ASTNode *changing; /* the call whose change of an Array is known */
+    MIRValueSpot *spots;    /* by block, and by instruction in it */
+    size_t   spot_count, spot_capacity;
+    const ASTNode *chain, *below, *method; /* the fields being read */
+    const ASTNode **calls;  /* in this instruction, of planned functions */
+    size_t   call_count, call_capacity;
     bool     opaque, failed;
 } MIRValuePlan;
 
@@ -438,6 +473,9 @@ bool mir_value_part_copies(MIRValuePlan *p, const MIRValuePart *part);
 void mir_value_leave_whole(MIRValuePlan *p, const ASTNode *call, const ASTNode *argument);
 bool mir_value_made_is_released(MIRValuePlan *p, const MIRValueMade *made);
 
+/* Whether the store is what a return hands out. */
+bool mir_value_store_returns(const MIRValueStore *s);
+
 /* Whether a return hands a value of its own to the caller. */
 bool mir_value_store_hands_over(MIRValuePlan *p, const MIRValueStore *s);
 
@@ -457,7 +495,61 @@ MIRValueStay mir_value_argument_stays(MIRValuePlan *p, const ASTNode *call, size
 /* The parameters handed back changed that lose a part on the way. */
 uint64_t mir_value_plan_params_lose(const MIRValuePlan *p);
 
+/* mir_value_release_give.c */
+
+/* A call whose arguments are read next. */
+void mir_value_note_call(MIRValuePlan *p, const ASTNode *call, const MIRRoutine *callee);
+
+/* The fields read from a name, node by node from the top. */
+void mir_value_track_place(MIRValuePlan *p, const ASTNode *node);
+void mir_value_note_spot(MIRValuePlan *p, size_t value, const ASTNode *name, bool changes);
+
+/* How many fields lie between the name and the place. */
+size_t mir_value_place_depth(const ASTNode *place);
+
+/* What takes the source of the store: the call, or the store itself. */
+const ASTNode *mir_value_store_taker(const MIRValueStore *s);
+
+/* A value that is done with a place gives it away instead of a copy. */
+void mir_value_settle_gives(MIRValuePlan *p);
+
+/* The place by the name of the value that gives it away. `have`: what it was
+ * before, which has to be the same. */
+const ASTNode *mir_value_given_place(MIRValuePlan *p, const ASTNode *place, size_t named, const ASTNode *have);
+
+/* mir_value_release_fields.c: MIRRoutine.fields_touched. */
+bool mir_value_find_touched(MIRProgram *mir);
+bool mir_value_touched_holds(const MIRRoutine *r);
+bool mir_value_field_is_touched(const MIRRoutine *r, size_t param, const char *field);
+
+/* mir_value_release_take.c */
+
+/* The parameters a function could take over from its callers. */
+uint64_t mir_value_params_to_take(const MIRRoutine *r);
+
+/* Of those it takes, the ones it does more with than reading them, and in
+ * `whole` those it would otherwise have to copy, or could not follow. */
+uint64_t mir_value_plan_params_taken(MIRValuePlan *p, uint64_t *whole);
+
+/* Of those: what only goes into a result that owns nothing else. */
+uint64_t mir_value_plan_params_viewed(MIRValuePlan *p, uint64_t whole);
+
+/* Whether every call of the routine gives what the callee takes, or a copy
+ * of what it takes whole. `deny` hears of the parameters that some call
+ * gives neither way. */
+bool mir_value_takes_hold(MIRValuePlan *p, void (*deny)(void *context, MIRRoutine *callee, uint64_t params),
+                          void *context);
+
+/* mir_value_release_mention.c */
+
+/* Take back what needs every caller from functions with one out of sight. */
+bool mir_value_deny_unseen(MIRProgram *mir);
+
 /* mir_value_release_calls.c */
+
+/* The same as mir_value_walk for a routine without a plan, whose body may
+ * have no blocks. */
+void mir_value_walk_body(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void *context);
 
 /* Every expression the instructions of the routine run. */
 void mir_value_walk(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void *context);

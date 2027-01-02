@@ -64,13 +64,19 @@ mir_json_emit_value_releases(FILE *out, const MIRRoutine *routine)
         fprintf(out, "\"parameter\":%zu", q);
         end_row(&w, routine->param_type_names[q]);
     }
+    for (size_t q = 0; q < routine->param_count && q < 64; q++) {
+        if (!((routine->params_taken >> q) & 1)) continue;
+        begin_row(&w, "taken");
+        fprintf(out, "\"parameter\":%zu", q);
+        end_row(&w, routine->param_type_names[q]);
+    }
     for (size_t e = 0; e < routine->value_element_count; e++) {
         begin_row(&w, "elements");
         fprintf(out, "\"block\":%zu,\"name\":", routine->value_elements[e].body);
         mir_json_emit_str_or_null(out, routine->value_elements[e].name);
         end_row(&w, routine->value_elements[e].type_name);
     }
-    for (int list = 0; list < 4; list++)
+    for (int list = 0; list < 5; list++)
         for (size_t b = 0; b < routine->block_count; b++)
             for (size_t i = 0; i < routine->blocks[b].instruction_count; i++) {
                 const MIRInstruction *inst = &routine->blocks[b].instructions[i];
@@ -79,6 +85,8 @@ mir_json_emit_value_releases(FILE *out, const MIRRoutine *routine)
                     emit_site(&w, "copies", inst, inst->value_copies[k].site, inst->value_copies[k].type_name);
                 for (size_t k = 0; list == 2 && k < inst->value_temp_count; k++)
                     emit_site(&w, "unnamed", inst, inst->value_temps[k].site, inst->value_temps[k].type_name);
+                for (size_t k = 0; list == 4 && k < inst->value_give_count; k++)
+                    emit_site(&w, "given", inst, inst->value_gives[k].place, inst->value_gives[k].type_name);
                 if (list == 3 && inst->replaced_value_type != NULL)
                     emit_site(&w, "replaced", inst, NULL, inst->replaced_value_type);
             }

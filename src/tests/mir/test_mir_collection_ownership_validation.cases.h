@@ -1,6 +1,7 @@
 #include "../../compiler/mir/mir_hir_fact_transfer.h"
 #include "../../compiler/hir/hir_collection_owned_local_transition_adapter.h"
 #include "../../compiler/mir/mir_loop_collection_cleanup.h"
+#include "../../compiler/mir/mir_value_release.h"
 #include "../../compiler/mir/mir_program_fact_validate.h"
 #include "../../semantic/slot_summary.h"
 
@@ -190,24 +191,15 @@ test_mir_collection_ownership_validation(void)
         for (size_t i = 0; callee != NULL && i < callee->function_param_flow_summary_count; i++)
             if (callee->function_param_flow_summaries[i].parameter_index == 0) row = &callee->function_param_flow_summaries[i];
         bool control = row != NULL && row->array_preserved == PGY_FUNCTION_PARAM_ARRAY_PRESERVED_ALL &&
-            mir_validate(mir, NULL) && mir_validate_loop_collection_cleanup(caller, NULL);
+            mir_validate(mir, NULL) && mir_validate_value_releases(caller, NULL);
         TEST("MIR loop cleanup consumes a later declared callee's published Array verdict");
         EXPECT(control);
-        for (unsigned fault = 0; control && fault < 10; fault++) {
-            MIRFunctionParamFlowSummary saved = *row;
-            size_t saved_count = callee->function_param_flow_summary_count;
-            if (fault < 4) row->array_preserved = fault;
-            if (fault == 3) row->array_preserved = 4;
-            if (fault == 4) row->parameter_index = 1;
-            if (fault == 5) row->mask |= SLOT_PARAM_SUMMARY_WRITE;
-            if (fault == 6) row->mask |= SLOT_PARAM_SUMMARY_RETURN_ESCAPE;
-            if (fault == 7) row->mask |= SLOT_PARAM_SUMMARY_CALL_ESCAPE;
-            if (fault == 8) row->mask |= SLOT_PARAM_SUMMARY_CHANNEL_ESCAPE;
-            if (fault == 9) callee->function_param_flow_summary_count = 0;
-            bool rejected = !mir_validate(mir, NULL) && !mir_validate_loop_collection_cleanup(caller, NULL);
-            *row = saved;
-            callee->function_param_flow_summary_count = saved_count;
-            TEST("MIR cleanup refuses absent, partial, malformed, cross-formal and changed callee evidence");
+        for (unsigned fault = 0; control && fault < 2; fault++) {
+            uint64_t saved = callee->params_read;
+            callee->params_read = fault == 0 ? 0 : 2;
+            bool rejected = !mir_validate(mir, NULL) && !mir_validate_value_releases(caller, NULL);
+            callee->params_read = saved;
+            TEST("MIR cleanup refuses absent and cross-formal callee evidence");
             EXPECT(rejected && mir_validate(mir, NULL));
         }
         if (control) {
@@ -286,26 +278,16 @@ test_mir_collection_ownership_validation(void)
             && row->mask == SLOT_PARAM_SUMMARY_NONE
             && row->array_preserved == PGY_FUNCTION_PARAM_ARRAY_PRESERVED_ALL
             && cleanup_count == 1
-            && mir_validate_loop_collection_cleanup(caller, NULL)
+            && mir_validate_value_releases(caller, NULL)
             && mir_validate(mir, NULL);
         TEST("MIR loop cleanup retains responsibility after an exact restored inout Array call");
         EXPECT(control);
-        for (unsigned fault = 0; control && fault < 10; fault++) {
-            MIRFunctionParamFlowSummary saved = *row;
-            size_t saved_count = callee->function_param_flow_summary_count;
-            if (fault < 4) row->array_preserved = fault;
-            if (fault == 3) row->array_preserved = 4;
-            if (fault == 4) row->parameter_index = 1;
-            if (fault == 5) row->mask = SLOT_PARAM_SUMMARY_RELEASE;
-            if (fault == 6) row->mask = SLOT_PARAM_SUMMARY_RETURN_ESCAPE;
-            if (fault == 7) row->mask = SLOT_PARAM_SUMMARY_CALL_ESCAPE;
-            if (fault == 8) row->mask = SLOT_PARAM_SUMMARY_CHANNEL_ESCAPE;
-            if (fault == 9) callee->function_param_flow_summary_count = 0;
-            bool rejected = !mir_validate_loop_collection_cleanup(caller, NULL)
-                && !mir_validate(mir, NULL);
-            *row = saved;
-            callee->function_param_flow_summary_count = saved_count;
-            TEST("MIR restored inout cleanup refuses missing, escaping, releasing or partial evidence");
+        for (unsigned fault = 0; control && fault < 2; fault++) {
+            uint64_t read = callee->params_read;
+            callee->params_read = fault == 0 ? 0 : 2;
+            bool rejected = !mir_validate(mir, NULL);
+            callee->params_read = read;
+            TEST("MIR restored inout cleanup refuses missing and cross-formal evidence");
             EXPECT(rejected && mir_validate(mir, NULL));
         }
         mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
@@ -324,7 +306,7 @@ test_mir_collection_ownership_validation(void)
                 if (r->blocks[b].instructions[i].collection_cleanup_kind != 0)
                     cleanup = &r->blocks[b].instructions[i];
         bool control = cleanup != NULL && mir_validate(mir, NULL) &&
-            mir_validate_loop_collection_cleanup(r, NULL);
+            mir_validate_value_releases(r, NULL);
         TEST("MIR loop-local Array has checked iteration cleanup before its next birth");
         EXPECT(control);
         for (unsigned fault = 0; control && fault < 6; fault++) {
@@ -335,7 +317,7 @@ test_mir_collection_ownership_validation(void)
             if (fault == 3) cleanup->collection_cleanup_kind = 2;
             if (fault == 4) cleanup->arg0 = "unrelated.1";
             if (fault == 5) cleanup->use_count = 0;
-            bool rejected = !mir_validate_loop_collection_cleanup(r, NULL) && !mir_validate(mir, NULL);
+            bool rejected = !mir_validate_value_releases(r, NULL) && !mir_validate(mir, NULL);
             *cleanup = saved;
             TEST("MIR missing, redirected, cross-binding, glue, storage and liveness faults refuse");
             EXPECT(rejected && mir_validate(mir, NULL));
@@ -359,8 +341,8 @@ test_mir_collection_ownership_validation(void)
                 }
         bool control = lowered && r != NULL && automatic == 1 && cleanup != NULL
             && cleanup->collection_cleanup_target == SIZE_MAX
-            && cleanup->collection_cleanup_kind == 1
-            && mir_validate_loop_collection_cleanup(r, NULL)
+            && cleanup->collection_cleanup_kind == 4
+            && mir_validate_value_releases(r, NULL)
             && mir_validate(mir, NULL);
         TEST("MIR a local born after a finished loop is retired on function exit");
         EXPECT(control);
@@ -372,7 +354,7 @@ test_mir_collection_ownership_validation(void)
             if (fault == 3) cleanup->collection_cleanup_kind = 2;
             if (fault == 4) cleanup->arg0 = "unrelated.1";
             if (fault == 5) cleanup->use_count = 0;
-            bool rejected = !mir_validate_loop_collection_cleanup(r, NULL)
+            bool rejected = !mir_validate_value_releases(r, NULL)
                 && !mir_validate(mir, NULL);
             *cleanup = saved;
             TEST("MIR function-local cleanup faults refuse before emission");

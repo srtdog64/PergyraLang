@@ -9,6 +9,7 @@
 
 #include "llvm_expr_clone_value.h"
 #include "llvm_expr_emit_support.h"
+#include "llvm_expr_member_lvalue.h"
 #include "llvm_internal_api.h"
 #include "llvm_internal_emit_api.h"
 #include "llvm_inventory_decl_lookup.h"
@@ -237,6 +238,41 @@ llvm_emit_kept_value(LLVMGenCtx *ctx, ASTNode *node, const MIRValueTemp *temp)
     return made;
 }
 
+/* The place is a name, or a field of a record a name holds. */
+static bool
+llvm_empty_place(LLVMGenCtx *ctx, ASTNode *place)
+{
+    LLVMVarEntry var = {0};
+    LLVMTypeRef type = NULL;
+    LLVMValueRef at = NULL;
+    if (place->type == AST_MEMBER_ACCESS) {
+        at = llvm_emit_member_lvalue_ptr(place, ctx, &type);
+    } else if (llvm_scope_lookup_snapshot(ctx, ast_identifier_name(place), &var)) {
+        at = var.alloca;
+        type = var.type;
+    }
+    if (at == NULL || type == NULL) return false;
+    LLVMBuildStore(ctx->builder, LLVMConstNull(type), at);
+    return true;
+}
+
+/* The places the value gives away hold nothing afterwards. */
+static bool
+llvm_emit_giving(LLVMGenCtx *ctx, ASTNode *node, LLVMValueRef *value)
+{
+    size_t at = 0;
+    if (ctx->value_copies.giving == node) return false;
+    const MIRValueGive *give = mir_value_give_take(&ctx->value_copies, node, &at);
+    if (give == NULL) return false;
+    ctx->value_copies.giving = node;
+    *value = llvm_emit_expression(node, ctx);
+    ctx->value_copies.giving = NULL;
+    for (; give != NULL && !ctx->has_error; give = mir_value_give_take(&ctx->value_copies, node, &at))
+        if (!llvm_empty_place(ctx, (ASTNode *)give->place))
+            *value = llvm_expression_error(ctx, node, "A value given away has no place to leave empty");
+    return true;
+}
+
 bool
 llvm_emit_planned_value(LLVMGenCtx *ctx, ASTNode *node, LLVMValueRef *value)
 {
@@ -246,7 +282,7 @@ llvm_emit_planned_value(LLVMGenCtx *ctx, ASTNode *node, LLVMValueRef *value)
         return true;
     }
     const char *copied = mir_value_copies_take(&ctx->value_copies, node);
-    if (copied == NULL) return false;
+    if (copied == NULL) return llvm_emit_giving(ctx, node, value);
     *value = llvm_emit_expression(node, ctx);
     ctx->value_copies.making = NULL;
     if (*value != NULL) *value = llvm_copy_value(node, ctx, copied, *value);

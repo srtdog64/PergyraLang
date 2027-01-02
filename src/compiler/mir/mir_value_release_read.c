@@ -350,11 +350,14 @@ static void settle(Plan *p, const MIRInstruction *inst, ASTNode *const roots[2],
     for (size_t b = 0; b < p->binding_count; b++) {
         Binding *binding = &p->bindings[b];
         if (binding->named == 0 || b == p->objects) continue;
+        if (binding->element != NONE) note_later_use(p, binding->element, inst, block);
         if (binding->dropped)
             note_moment(p, is_passed(p, b) ? NONE : touched_value(p, b), b, true, false);
         bool known = binding->named == binding->answered && !p->opaque &&
             !(binding->dropped && (binding->exposed || mir_value_drops_beside(p, roots, b)));
-        if (binding->param != NONE) {
+        /* Any other value of a parameter answers for itself, down to what it
+         * may still have from the caller. */
+        if (binding->param != NONE && (binding->in_out || is_passed(p, b) || touched_value(p, b) == NONE)) {
             /* What the routine drops is gone when the caller looks again. */
             binding->escapes |= !known || (binding->dropped && !binding->in_out);
             binding->loses |= binding->dropped;
@@ -372,6 +375,7 @@ static void settle(Plan *p, const MIRInstruction *inst, ASTNode *const roots[2],
             if (value->binding != b || (v != NONE && v != at)) continue;
             value->unknown |= !known;
             value->changed |= binding->changed;
+            value->shown |= binding->changed && binding->param != NONE;
             value->kept |= binding->kept;
             value->replaced |= binding->replaced;
             value->loses |= binding->dropped;
@@ -425,6 +429,7 @@ static void hand_back(Plan *p, const MIRInstruction *inst, size_t block)
         size_t v = value_of(p, inst->uses[u]);
         if (v == NONE || !p->bindings[p->values[v].binding].in_out || p->bindings[p->values[v].binding].is_object) continue;
         *state_at(p, block, v) |= HANDED_ON;
+        mir_value_note_spot(p, v, NULL, true);
         p->values[v].given_back = true;
         p->keeper = MIR_VALUE_INOUT;
         if (mir_storage_has_slices(p->r->program, p->bindings[p->values[v].binding].type_name))
@@ -443,9 +448,10 @@ static bool read_instruction(Plan *p, const MIRInstruction *inst, size_t block)
     p->opaque = false;
     p->keeper = NONE;
     p->keeper_object = 0;
-    p->changing = NULL;
+    p->changing = p->chain = p->below = p->method = NULL;
     p->reading = inst;
     p->reading_block = block;
+    p->call_count = 0;
     p->order = (size_t)(inst - p->r->blocks[block].instructions);
     p->open = NONE;
     for (size_t u = 0; u < inst->use_count; u++) {
@@ -463,6 +469,8 @@ static bool read_instruction(Plan *p, const MIRInstruction *inst, size_t block)
     for (size_t e = 0; e < 2; e++)
         if (roots[e] != NULL) ast_visit_nodes(roots[e], visit, p);
     if (p->opaque) p->made_count = made;
+    for (size_t k = p->store_count; p->opaque && k-- > 0 && p->stores[k].inst == inst;)
+        p->stores[k].given_param = NONE;
     close_store(p);
     if (p->objects != NONE) mir_value_settle_objects(p, inst, roots);
     settle(p, inst, roots, block);
@@ -502,8 +510,9 @@ static void read_joins(Plan *p, size_t b)
     }
 }
 
-/* The element of a loop lives from the top of the body to its last read. */
-static void spread_elements(Plan *p)
+/* What no instruction lists lives to its last read: the element of a loop
+ * from the top of the body, and a parameter from the start. */
+static void spread_unlisted(Plan *p)
 {
     const MIRRoutine *r = p->r;
     for (size_t k = 0; k < p->moment_count; k++) {
@@ -513,7 +522,7 @@ static void spread_elements(Plan *p)
     for (bool grew = true; grew;) {
         grew = false;
         for (size_t v = 0; v < p->value_count; v++)
-            for (size_t b = 0; p->values[v].element && b < r->block_count; b++) {
+            for (size_t b = 0; p->values[v].unlisted && b < r->block_count; b++) {
                 const MIRBasicBlock *block = &r->blocks[b];
                 bool out = (block->has_succ_true && (*state_at(p, block->succ_true, v) & LIVE_IN)) ||
                     (block->has_succ_false && (*state_at(p, block->succ_false, v) & LIVE_IN));
@@ -534,6 +543,7 @@ static bool store_entries(Plan *p)
     for (size_t v = 0; v < p->value_count; v++) {
         const Binding *b = &p->bindings[p->values[v].binding];
         if (!p->values[v].entry) continue;
+        bool own = b->in_out || ((p->r->params_taken >> b->param) & 1);
         if (mir_storage_has_slices(p->r->program, b->type_name) && !b->is_view) {
             p->keeper = v;
             p->values[v].keeps = true;
@@ -541,8 +551,8 @@ static bool store_entries(Plan *p)
         }
         if (!grow((void **)&p->stores, p->store_count, &p->store_capacity, sizeof(*p->stores))) return false;
         p->stores[p->store_count++] = (Store){.inst = &p->entry, .block = p->r->entry_block, .type = b->type_name,
-            .value = v, .place = NONE, .place_value = NONE, .from = NONE, .born = b->in_out,
-            .param = b->in_out ? NONE : p->values[v].binding};
+            .value = v, .place = NONE, .place_value = NONE, .from = NONE, .born = own,
+            .param = own ? NONE : p->values[v].binding};
     }
     return true;
 }
@@ -559,6 +569,6 @@ bool mir_value_plan_read(Plan *p, const MIRRoutine *r)
                 !read_instruction(p, &block->instructions[i], b)) return false;
         read_joins(p, b);
     }
-    spread_elements(p);
+    spread_unlisted(p);
     return true;
 }

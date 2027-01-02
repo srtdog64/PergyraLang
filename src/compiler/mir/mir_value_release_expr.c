@@ -60,6 +60,14 @@ static void lend_text(Plan *p, const ASTNode *node, MIRValueUse use, size_t part
     if (p->lent_count > at) p->lent[at].freed = freed;
 }
 
+/* The call changes what `node` names, and its result leads there. */
+static void lend_led(Plan *p, const ASTNode *node, size_t part, MIRValueStay stay)
+{
+    size_t at = p->lent_count;
+    lend_staying(p, node, MIR_VALUE_USE_HOLD, part, stay);
+    if (p->lent_count > at) p->lent[at].led = true;
+}
+
 static Lent take(Plan *p, const ASTNode *node)
 {
     for (size_t k = p->lent_count; k-- > 0;) {
@@ -119,13 +127,14 @@ static void read_name(Plan *p, const ASTNode *node, const Lent *how)
         return;
     }
     if (b == p->objects) {
-        mir_value_read_object(p, node, how->use, how->part, how->stay);
+        mir_value_read_object(p, node, how->led ? MIR_VALUE_USE_SEEN : how->use, how->part, how->stay);
         return;
     }
     Binding *binding = &p->bindings[b];
     bool passed = is_passed(p, b);
     size_t v = passed ? NONE : touched_value(p, b);
     binding->named++;
+    mir_value_note_spot(p, v, node, how->use == MIR_VALUE_USE_HOLD);
     if (how->stay != MIR_VALUE_STAYS_NOT) {
         if (how->stay == MIR_VALUE_STAYS_ASTRAY || p->keeper == NONE) return;
         if (v != NONE || passed)
@@ -136,6 +145,10 @@ static void read_name(Plan *p, const ASTNode *node, const Lent *how)
     case MIR_VALUE_USE_SCALAR: case MIR_VALUE_USE_READ: break;
     case MIR_VALUE_USE_HOLD:
         if (passed && !binding->in_out) return;
+        if (how->led) {
+            if ((p->open == NONE && how->part == NONE) || (v == NONE && !passed)) return;
+            add_sight(p, how->part, v, passed ? b : NONE, (MIRValueReach){0});
+        }
         binding->changed = true;
         break;
     case MIR_VALUE_USE_KEPT: binding->kept = true; break;
@@ -277,7 +290,8 @@ static void part_from(Plan *p, const ASTNode *call, const MIRRoutine *callee, si
     p->drops[p->drop_count++] = (MIRValueDrop){b, call};
     for (size_t i = 0; i < callee->param_count; i++) {
         const ASTNode *argument = mir_value_call_actual(callee, call, i);
-        if (i == stored || argument == NULL || names_within(p, argument, b) == 0) continue;
+        if (i == stored || argument == NULL || names_within(p, argument, b) == 0 ||
+            (i < 64 && ((callee->params_taken >> i) & 1))) continue;
         const char *type = mir_storage_type_name(p->r->program, mir_value_param_type(callee, i));
         if (mir_storage_kind(p->r->program, mir_value_param_type(callee, i)) == MIR_STORAGE_NONE ||
             (type != NULL && mir_value_is_born(p->r, argument, type))) continue;
@@ -359,6 +373,12 @@ static void read_receiver(Plan *p, const ASTNode *node, const MIRRoutine *callee
     bool stays = stay != MIR_VALUE_STAYS_NOT;
     if ((copied & 1) && !reads && (mir_value_call_sees(p->r, node) & 1)) hand_copy_on(p, node, object, how);
     if ((copied & 1) && (stays || (keeps && !reads))) mir_value_leave_whole(p, node, object);
+    bool led = !(copied & 1) && !reads && use == MIR_VALUE_USE_HOLD && (mir_value_call_sees(p->r, node) & 1);
+    if (led && how->use == MIR_VALUE_USE_SEEN) {
+        lend_led(p, ast_call_callee(node), how->part, stay);
+        return;
+    }
+    if (led) use = MIR_VALUE_USE_UNKNOWN;
     if (copied & 1) use = MIR_VALUE_USE_READ;
     else if (!reads && (keeps || (use == MIR_VALUE_USE_READ && (mir_value_call_sees(p->r, node) & 1))))
         use = how->use == MIR_VALUE_USE_SEEN ? MIR_VALUE_USE_SEEN : stays ? use : MIR_VALUE_USE_UNKNOWN;
@@ -373,6 +393,24 @@ static void read_opened(Plan *p, const ASTNode *node, const Lent *how)
         mir_source_local_expr_type_name(p->r->program, p->r, &scratch, (ASTNode *)node)) == MIR_STORAGE_NONE;
     for (size_t i = mir_value_opens(node); i-- > 0;)
         lend(p, mir_value_opened(node, i), number ? MIR_VALUE_USE_READ : how->use, how->part);
+}
+
+/* The callee takes the argument over. */
+static bool give(Plan *p, const ASTNode *call, const MIRRoutine *callee, const ASTNode *argument, size_t param)
+{
+    size_t open = p->open;
+    if (callee == NULL || param >= 64 || !((callee->params_taken >> param) & 1) || !keeps_values(p->reading)) return false;
+    if (!grow((void **)&p->stores, p->store_count, &p->store_capacity, sizeof(*p->stores))) {
+        p->failed = true;
+        return false;
+    }
+    p->open = p->store_count;
+    p->stores[p->store_count++] = (MIRValueStore){.inst = p->reading, .block = p->reading_block, .source = argument,
+        .type = mir_storage_type_name(p->r->program, mir_value_param_type(callee, param)), .value = NONE,
+        .place = NONE, .place_value = NONE, .from = NONE, .param = NONE, .given = call, .given_param = param};
+    mir_value_place_part(p, argument, p->stores[p->open].type, MIR_VALUE_STAYS_NOT);
+    p->open = open;
+    return true;
 }
 
 static void read_call(Plan *p, const ASTNode *node, const Lent *how)
@@ -414,6 +452,7 @@ static void read_call(Plan *p, const ASTNode *node, const Lent *how)
     }
     const MIRRoutine *callee = mir_direct_callee(p->r, node);
     size_t first = callee != NULL ? mir_value_receivers(callee) : 0;
+    mir_value_note_call(p, node, callee);
     uint64_t sees = 0, keeps = callee != NULL ? callee->result_keeps.any : 0;
     bool asked = false;
     /* A copy looks where the value it was made from looks. */
@@ -425,7 +464,7 @@ static void read_call(Plan *p, const ASTNode *node, const Lent *how)
     for (size_t i = arity; i-- > 0;) {
         const ASTNode *argument = ast_call_argument(node, i);
         const ASTNode *source = mir_value_text_source(p->r, argument);
-        if (source == NULL) continue;
+        if (source == NULL || give(p, node, callee, argument, i + first)) continue;
         bool kept = i + first < 64 && ((keeps >> (i + first)) & 1);
         MIRValueStay stay = callee != NULL ? mir_value_argument_stays(p, node, i + first, how) : MIR_VALUE_STAYS_NOT;
         if (i + first < 64 && ((copied >> (i + first)) & 1)) {
@@ -443,10 +482,15 @@ static void read_call(Plan *p, const ASTNode *node, const Lent *how)
             ? p->bindings[b].is_text : (site & (PGY_STRING_VALUE | PGY_STRING_HEAP)) != 0;
         MIRValueUse use = mir_value_call_use(p->r, p->reading, node, i, text);
         if (i == 0 && use == MIR_VALUE_USE_HOLD && changes_parts(p, node)) continue;
-        if (use == MIR_VALUE_USE_READ && !reads) {
+        if ((use == MIR_VALUE_USE_READ || use == MIR_VALUE_USE_HOLD) && !reads) {
             if (!asked) sees = mir_value_call_sees(p->r, node);
             asked = true;
-            if (i + first >= 64 || ((sees >> (i + first)) & 1)) use = seen ? MIR_VALUE_USE_SEEN : MIR_VALUE_USE_UNKNOWN;
+            bool led = i + first >= 64 || ((sees >> (i + first)) & 1);
+            if (led && seen && use == MIR_VALUE_USE_HOLD) {
+                lend_led(p, argument, how->part, stay);
+                continue;
+            }
+            if (led) use = seen ? MIR_VALUE_USE_SEEN : MIR_VALUE_USE_UNKNOWN;
         }
         if (kept && !reads && !stays) use = seen ? MIR_VALUE_USE_SEEN : MIR_VALUE_USE_UNKNOWN;
         else if (kept && seen) use = MIR_VALUE_USE_SEEN;
@@ -490,20 +534,24 @@ void visit(ASTNode *node, void *context)
 {
     Plan *p = context;
     Lent how = take(p, node);
+    mir_value_track_place(p, node);
     if (how.stay != MIR_VALUE_STAYS_NOT) p->keeper = how.keeper;
     if (!mir_value_node_is_plain(node)) p->opaque = true;
     note_made(p, node, &how);
     if ((node->type == AST_MEMBER_ACCESS || node->type == AST_ARRAY_ACCESS) && p->objects != NONE &&
         root_binding(p, node) == p->objects && part_kind(p, node) != MIR_STORAGE_NONE) {
-        mir_value_read_object(p, node, how.use, how.part, how.stay);
+        mir_value_read_object(p, node, how.led ? MIR_VALUE_USE_SEEN : how.use, how.part, how.stay);
         how.use = MIR_VALUE_USE_SCALAR;
+        how.led = false;
         how.stay = MIR_VALUE_STAYS_NOT;
     }
+    size_t at = p->lent_count;
     switch (node->type) {
     case AST_IDENTIFIER: read_name(p, node, &how); break;
     case AST_MEMBER_ACCESS:
         lend_staying(p, ast_member_object(node), part_kind(p, node) == MIR_STORAGE_NONE
             ? MIR_VALUE_USE_SCALAR : how.use, how.part, how.stay);
+        if (p->lent_count > at) p->lent[at].led = how.led;
         break;
     case AST_ARRAY_ACCESS:
         /* What a slice leads to is not the storage of the value it lies in. */
@@ -511,6 +559,7 @@ void visit(ASTNode *node, void *context)
             how.stay = MIR_VALUE_STAYS_SLICES;
         lend_staying(p, ast_array_access_array(node), part_kind(p, node) == MIR_STORAGE_NONE
             ? MIR_VALUE_USE_READ : how.use, how.part, how.stay);
+        if (p->lent_count > at) p->lent[at].led = how.led;
         break;
     case AST_BINARY:
         if (mir_value_opens(node) != 0) read_opened(p, node, &how);

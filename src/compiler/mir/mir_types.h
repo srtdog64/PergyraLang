@@ -163,8 +163,22 @@ typedef struct
     const char      *name, *type_name;
 } MIRValueElement;
 
-/* What an instruction still has to copy, and to keep for its end, while a
- * backend emits it. */
+/* Once `after` is evaluated, `place` holds nothing: a name, or a field of
+ * what it names. Its storage went where `after` put it. */
+typedef struct
+{
+    const ASTNode *after, *place;
+    const char    *type_name;
+    bool           gives_nothing;   /* `after` is a call without a result */
+    bool           late;    /* `after` is the place, and an argument that is
+                             * read once the others have taken parts of it */
+    const ASTNode *named;   /* the place as the source has it: a name that is
+                             * a view stands for the value it looks at */
+    const ASTNode *spares;  /* a `Clone(place)` that hands on the place itself */
+} MIRValueGive;
+
+/* What an instruction still has to copy, to keep for its end, and to take
+ * out of its place, while a backend emits it. */
 typedef struct
 {
     const MIRValueCopy *rows;
@@ -174,6 +188,9 @@ typedef struct
     size_t              temp_count, caught;
     const ASTNode      *catching;
     size_t              catching_row;
+    const MIRValueGive *gives;
+    size_t              give_count, given, spared;
+    const ASTNode      *giving;
 } MIRValueCopies;
 
 typedef struct
@@ -324,6 +341,8 @@ typedef struct
     size_t               value_copy_count;
     const MIRValueTemp  *value_temps;
     size_t               value_temp_count;
+    const MIRValueGive  *value_gives;
+    size_t               value_give_count;
     const char          *replaced_value, *replaced_value_type;
     bool                 defines_released_value;
     size_t               stored_array_slot;
@@ -700,6 +719,18 @@ typedef struct
      * then, so it starts with a copy of what the caller passed. */
     uint64_t           params_copied;
     const char       **entry_value_names;  /* of the parameters, when asked for */
+    /* Bit p: every caller gives away what it passes as p, and the routine
+     * releases what is left of it. */
+    uint64_t           params_taken;
+    /* Of those, the ones it changes or hands on whole: a caller that still
+     * needs the value copies it for the call. */
+    uint64_t           params_whole;
+    /* Of those, the ones that go into the result and nowhere else, where the
+     * result has nothing of its own: it could be a view of them. */
+    uint64_t           params_viewed;
+    /* Of each parameter that is a record: the fields somebody may look at
+     * while the routine runs, or in its result. None: all of them. */
+    uint64_t          *fields_touched;
     /* Bit p: no caller releases what it passes as p, so the routine changes
      * it in place and takes no copy. */
     uint64_t           params_spent;

@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include "../../compiler/mir/mir_value_release.h"
 #include "../codegen_subject_argument_policy.h"
 #include "llvm_boundary_slot_param.h"
 #include "llvm_backend_type_map_internal.h"
@@ -123,6 +124,23 @@ llvm_boundary_args_error(LLVMGenCtx *ctx, ASTNode *node, const char *message)
     return NULL;
 }
 
+/* Arguments whose parts the others take (mir_value_give_is_late) are read
+ * once those are evaluated. Each leaves its place empty. */
+static bool
+llvm_build_late_call_args(LLVMGenCtx *ctx, LLVMValueRef *args,
+                          ASTNode *const *late, unsigned count)
+{
+    for (unsigned k = 0; k < count; k++) {
+        if (late[k] == NULL)
+            continue;
+        LLVMTypeRef expected = llvm_stmt_infer_expr_type(ctx, late[k]);
+        args[k] = llvm_emit_expression(late[k], ctx);
+        if (args[k] == NULL || LLVMTypeOf(args[k]) != expected)
+            return false;
+    }
+    return true;
+}
+
 LLVMValueRef *
 llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
                               const MIRRoutine *bound_routine,
@@ -206,7 +224,9 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
 
     args = pgy_arena_calloc(&ctx->scratch,
                             (emitted_count > 0 ? emitted_count : 1) * sizeof(LLVMValueRef));
-    if (args == NULL)
+    ASTNode **late = pgy_arena_calloc(&ctx->scratch,
+        (emitted_count > 0 ? emitted_count : 1) * sizeof(*late));
+    if (args == NULL || late == NULL)
         return llvm_boundary_args_error(ctx, decl,
             "LLVM boundary call argument allocation failed");
 
@@ -359,6 +379,12 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
             }
         }
 
+        if (!pointer_self && evaluated_values == NULL
+            && mir_value_give_is_late(&ctx->value_copies, arg_node)) {
+            late[emitted_idx++] = arg_node;
+            continue;
+        }
+
         {
             LLVMTypeRef saved_ret = ctx->current_ret_type;
             LLVMTypeRef expected_ty;
@@ -433,6 +459,9 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
                 "LLVM boundary call argument could not be lowered");
     }
 
+    if (!llvm_build_late_call_args(ctx, args, late, emitted_idx))
+        return llvm_boundary_args_error(ctx, decl,
+            "LLVM boundary argument read after the others could not be lowered");
     if (out_count != NULL)
         *out_count = emitted_idx;
     return args;

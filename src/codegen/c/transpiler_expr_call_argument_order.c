@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "../../common/string_compat.h"
+#include "../../compiler/mir/mir_value_release.h"
 #include "../../semantic/string_lifetime.h"
 #include "transpiler_expr_core_emit.h"
 
@@ -33,12 +34,14 @@ transpiler_user_call_arg_is_simple(const ASTNode *arg)
 char *
 transpiler_user_call_order_args(ASTNode *call, CodeBuf *args,
                                 const size_t *starts, const size_t *ends,
-                                const bool *inline_piece, bool ordered)
+                                const bool *inline_piece, bool ordered,
+                                const MIRValueCopies *copies)
 {
     size_t count = ast_call_arg_count(call);
     for (size_t i = 0; count >= 2 && i < count; i++)
         ordered = ordered || !transpiler_user_call_arg_is_simple(
-            ast_call_argument(call, i));
+            ast_call_argument(call, i))
+            || mir_value_give_is_late(copies, ast_call_argument(call, i));
     if (!ordered || args->data == NULL)
         return pergyra_strdup("");
     for (size_t i = 0; i < count; i++) {
@@ -63,10 +66,17 @@ transpiler_user_call_order_args(ASTNode *call, CodeBuf *args,
             codebuf_write(rewritten, "%.*s", length, args->data + starts[i]);
             continue;
         }
-        codebuf_write(prefix, "__auto_type __pgy_arg_%u_%zu = (%.*s); ",
-            (unsigned)ast_node_stable_id(call), i, length, args->data + starts[i]);
         codebuf_write(rewritten, "__pgy_arg_%u_%zu",
             (unsigned)ast_node_stable_id(call), i);
+    }
+    for (size_t k = 0; k < count * 2; k++) {
+        size_t i = k % count;
+        if (inline_piece[i]
+            || mir_value_give_is_late(copies, ast_call_argument(call, i)) != (k >= count))
+            continue;
+        codebuf_write(prefix, "__auto_type __pgy_arg_%u_%zu = (%.*s); ",
+            (unsigned)ast_node_stable_id(call), i,
+            (int)(ends[i] - starts[i]), args->data + starts[i]);
     }
     args->len = 0;
     args->data[0] = '\0';

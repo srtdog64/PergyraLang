@@ -7,6 +7,7 @@
 
 #ifdef PGY_LLVM_ENABLED
 
+#include "../../compiler/mir/mir_value_release.h"
 #include "llvm_internal.h"
 #include "../../compiler/mir/mir_string_result.h"
 
@@ -265,6 +266,7 @@ llvm_emit_expression(ASTNode *node, LLVMGenCtx *ctx)
     if (!ctx || !node || ctx->has_error) return NULL;
     LLVMValueRef ordered = llvm_ordered_operand(ctx, node);
     if (ordered != NULL) return ordered;
+    node = mir_value_spared(&ctx->value_copies, node);
     LLVMValueRef planned = NULL;
     if (llvm_emit_planned_value(ctx, node, &planned)) return planned;
     if (node->type != AST_BINARY && node->type != AST_CALL)

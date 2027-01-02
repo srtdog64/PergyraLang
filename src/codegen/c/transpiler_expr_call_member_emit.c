@@ -125,7 +125,8 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                      * party is a binding, so the slot read stays in place. */
                     ordered_prefix = argc > 0
                         ? transpiler_user_call_order_args(call, args_buf,
-                              arg_starts, arg_ends, arg_inline, false)
+                              arg_starts, arg_ends, arg_inline, false,
+                              &ctx->value_copies)
                         : pergyra_strdup("");
                     if (ordered_prefix == NULL) {
                         transpiler_set_backend_error_with_hints(ctx,
@@ -407,7 +408,8 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                     /* Arguments evaluate left to right (docs/205 §11). */
                     char *ordered_prefix = ast_call_arg_count(call) > 0
                         ? transpiler_user_call_order_args(call, args_buf,
-                              arg_starts, arg_ends, arg_inline, false)
+                              arg_starts, arg_ends, arg_inline, false,
+                              &ctx->value_copies)
                         : pergyra_strdup("");
                     if (ordered_prefix == NULL) {
                         transpiler_set_backend_error_with_hints(ctx,

@@ -69,10 +69,40 @@ static char *capture_owned_value(TranspilerCtx *ctx, ASTNode *expr, char *value)
 
 static char *emit_value(ASTNode *node, TranspilerCtx *ctx);
 
+/* The value of the node. The places it gives away hold nothing afterwards. */
+static char *
+emit_giving(ASTNode *node, TranspilerCtx *ctx)
+{
+    char *value = emit_value(node, ctx), *emptied = NULL;
+    const MIRValueGive *give = NULL;
+    bool nothing = false;
+    for (size_t at = 0; node != NULL && value != NULL &&
+            (give = mir_value_give_take(&ctx->value_copies, node, &at)) != NULL;) {
+        char *place = emit_value((ASTNode *)give->place, ctx);
+        char *more = place != NULL ? strdup_fmt("%s%s = (__typeof__(%s)){0}; ",
+            emptied != NULL ? emptied : "", place, place) : NULL;
+        nothing = give->gives_nothing;
+        free(place);
+        free(emptied);
+        emptied = more;
+        if (more != NULL) continue;
+        free(value);
+        return NULL;
+    }
+    if (emptied == NULL) return value;
+    char *given = nothing ? strdup_fmt("({ %s; %s})", value, emptied)
+        : strdup_fmt("({ __auto_type _pgy_given = (%s); %s_pgy_given; })", value, emptied);
+    free(emptied);
+    free(value);
+    return given;
+}
+
 char *
 emit_expression(ASTNode *node, TranspilerCtx *ctx)
 {
     /* A temporary that stands in for the node already holds the copy. */
+    if (node != NULL && ctx != NULL && transpiler_ordered_argument_name(ctx, node) == NULL)
+        node = mir_value_spared(&ctx->value_copies, node);
     const char *ordered = node != NULL && ctx != NULL ? transpiler_ordered_argument_name(ctx, node) : NULL;
     if (ordered != NULL)
         return strdup_fmt("%s", ordered);
@@ -92,8 +122,8 @@ emit_expression(ASTNode *node, TranspilerCtx *ctx)
     const char *copied = node != NULL && ctx != NULL
         ? mir_value_copies_take(&ctx->value_copies, node) : NULL;
     if (copied == NULL)
-        return emit_value(node, ctx);
-    char *value = emit_value(node, ctx);
+        return emit_giving(node, ctx);
+    char *value = emit_giving(node, ctx);
     char *copy = value != NULL ? transpiler_copy_value(ctx, copied, value) : NULL;
     ctx->value_copies.making = NULL;
     free(value);
