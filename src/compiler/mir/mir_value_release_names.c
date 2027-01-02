@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mir_decl_headers.h"
+
 #define NONE MIR_VALUE_NONE
 #define state_at mir_value_plan_state
 #define LIVE_IN MIR_VALUE_LIVE_IN
@@ -85,10 +87,23 @@ bool mir_value_grow(void **rows, size_t count, size_t *capacity, size_t size)
     return true;
 }
 
+/* A zone and a world name the objects that lie in them without a receiver. */
+static const MIRDeclHeader *bare_host(const MIRRoutine *r)
+{
+    const MIRDeclHeader *host = r->kind == MIR_SCOPE_METHOD ? mir_object_declaration(r->program, r->owner_name) : NULL;
+    return host != NULL && mir_decl_header_ast_type_or(host, AST_PROGRAM) != AST_CLASS_DECL ? host : NULL;
+}
+
 /* The names of objects, and the one binding they share. */
 static void collect_objects(Plan *p)
 {
     const MIRRoutine *r = p->r;
+    const MIRDeclHeader *host = bare_host(r);
+    for (size_t f = 0; host != NULL && f < host->field_metadata_count; f++)
+        if (host->field_metadata[f].source_syntax_id != 0 &&
+            mir_object_declaration(r->program, host->field_metadata[f].type_name) != NULL)
+            p->bindings[p->binding_count++] = (Binding){.syntax_id = host->field_metadata[f].source_syntax_id,
+                .type_name = host->field_metadata[f].type_name, .param = NONE, .element = NONE, .is_object = true};
     for (size_t l = 0; l < r->source_local_type_count; l++) {
         const MIRSourceLocalType *local = &r->source_local_types[l];
         if (local->binding_syntax_id != 0 && mir_object_declaration(r->program, local->type_name) != NULL)
@@ -121,7 +136,9 @@ static bool collect_bindings(Plan *p)
 {
     const MIRRoutine *r = p->r;
     bool any = r->program->objects_followed;
-    p->bindings = calloc((r->source_local_type_count + r->param_count + r->match_binding_type_fact_count + 1) * 2, sizeof(*p->bindings));
+    const MIRDeclHeader *host = bare_host(r);
+    size_t room = (r->source_local_type_count + r->param_count + r->match_binding_type_fact_count + 1) * 2;
+    p->bindings = calloc(room + (host != NULL ? host->field_metadata_count : 0), sizeof(*p->bindings));
     if (p->bindings == NULL) return false;
     if (any) collect_objects(p);
     for (size_t l = 0; l < r->source_local_type_count; l++) {

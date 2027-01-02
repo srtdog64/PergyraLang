@@ -18,6 +18,7 @@ flags=(-O0 -g -fwrapv -fno-strict-aliasing -pthread -fno-omit-frame-pointer
 clang "${flags[@]}" -DPGY_LLVM_ENABLED -c src/runtime/pgy_runtime_lib.c -o "$work/runtime.o"
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
 export LSAN_OPTIONS=use_stacks=0:use_registers=0:exitcode=86
+programs=0
 check_release() {
     local source=$1 expected=$2 out="$work/$(basename "$1" .pgy)" name rc
     "$pgy" "$source" --native-pipeline --backend=c --emit-c -o "$out-c.c"
@@ -37,6 +38,7 @@ check_release() {
         [[ "$rc" == 86 ]]
         grep -q "LeakSanitizer: detected memory leaks" "$out-$name-kept.err"
     done
+    programs=$((programs + 1))
 }
 check_release tests/ownership/local_array_release.pgy 1398011
 check_release tests/ownership/local_record_array_release.pgy ok
@@ -55,6 +57,8 @@ check_release tests/ownership/unnamed_object_release.pgy \
     '4|w5w8|w101|w11|w13w15|3|w20|w13w15w0w30w1w31w2w32|w21w2|2'
 check_release tests/ownership/action_object_release.pgy \
     'a1aao1aao1a!aao2|b1bbo1bbo1b!bbo4|end'
+check_release tests/ownership/world_member_release.pgy \
+    '14start0|start0g3t1|t1m1g2|nonep1b.|fresh1m1|m1L0L0L2L2205|L2d1?d2?'
 check_release tests/ownership/local_option_result_release.pgy \
     'f3g|f3|a1x1|none|too long: abcd?|6|too long: qwer5a13|first0_v2_|r1|r2|r1|ok|r1|r2|e1.|e2.'
 check_release tests/ownership/local_enum_release.pgy \
@@ -99,4 +103,4 @@ check_release tests/ownership/shown_change_release.pgy '7|20|8|8|9|10|7|20|8|8|9
 check_release tests/ownership/changing_getter_release.pgy \
     'a0a0c0|r0stv|a0!a0wa0!d0|a1a1c1|r1stv|a1!a1wa1!d1'
 check_release tests/ownership/unnamed_copy_release.pgy 'h0w0h0|h1w1h1|h2w2h2'
-echo "[local-array-release] 38 programs on C and LLVM, output + ASan/UBSan/LSan PASS, releases removed: refused ($work)"
+echo "[local-array-release] $programs programs on C and LLVM, output + ASan/UBSan/LSan PASS, releases removed: refused ($work)"

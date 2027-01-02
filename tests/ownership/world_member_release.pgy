@@ -1,0 +1,99 @@
+// A zone and a world name the objects that lie in them without a receiver,
+// and their methods may list `self` or leave it out. What lies in a field is
+// released when another value takes its place and when the world ends, and
+// what was read from it before a change stays readable.
+struct Grid { var cells: Array<Int>; var note: String; }
+
+vessel Pack { var notes: Array<String>; var best: Option<String>; }
+
+subject Guide {
+    var name: String;
+    var grid: Grid;
+    vessel pack: Pack;
+    func Set(self, t: String) -> Void {
+        self.name = t;
+        self.grid = Grid([StringLength(t), 2], t + "g");
+        self.pack.notes = [t, t + "+"];
+        self.pack.best = Some(t + "b");
+    }
+    func Name(self) -> String { return name; }
+    func Note(self, i: Int) -> String { return pack.notes[i]; }
+    func Sum(self) -> Int { return grid.cells[0] + grid.cells[1]; }
+}
+
+zone Region {
+    subject slot guide: Guide
+    subject slot other: Guide
+    func Rename(t: String) -> Void { guide.Set(t); }
+    func Name() -> String { return guide.Name(); }
+    func Mix(t: String) -> String { let was = guide.name; Rename(t); return was + Name() + other.name; }
+    func Pass(self, t: String) -> Void { let held = guide.name; other.name = held; guide.Set(t); }
+    func Shift(self) -> Void { other.pack.notes = guide.pack.notes; guide.pack = Pack(["fresh" + ToString(1)], None()); }
+    func Best(self) -> String {
+        match guide.pack.best {
+            case Some(b): return b + ".";
+            case None: return "none";
+        }
+    }
+    func Cross(self, t: String) -> String {
+        let n = guide.Note(0);
+        let m = other.Note(0);
+        guide.Set(m);
+        other.Set(t);
+        return n + m;
+    }
+}
+
+world Trip {
+    zone route: Region
+    zone back: Region
+    func Start(self) -> Void { route.guide.Set("start" + ToString(0)); }
+    func Size(self) -> Int { return route.guide.Sum() + back.guide.Sum(); }
+    func Name() -> String { return route.Name(); }
+    func Rename(t: String) -> Void { route.Rename(t); }
+    func Direct(self, t: String) -> String {
+        let was = back.guide.name;
+        back.guide.name = t + "?";
+        return was;
+    }
+    func Cells(t: String) -> Int {
+        let was = route.guide.grid.cells;
+        Rename(t);
+        return was[0] * 100 + route.guide.grid.cells[0];
+    }
+    func Both(t: String) -> String {
+        let a = route.guide.name;
+        let b = back.guide.name;
+        Rename(t);
+        back.Rename(a);
+        return a + b + Name();
+    }
+    func Loop(self, n: Int) -> String {
+        var all = "";
+        for i in 0..n {
+            let was = route.guide.name;
+            if i % 2 == 0 { Rename("L" + ToString(i)); } else { back.Pass(was); }
+            all = all + was;
+        }
+        return all;
+    }
+}
+
+func Main() -> Int {
+    let trip = Trip(
+        Region(Guide("g" + ToString(1), Grid([1, 1], "c" + ToString(1)), Pack(["n" + ToString(1)], Some("b" + ToString(1)))),
+               Guide("g" + ToString(2), Grid([2, 2], "c" + ToString(2)), Pack(["n" + ToString(2)], None()))),
+        Region(Guide("g" + ToString(3), Grid([3, 3], "c" + ToString(3)), Pack(["n" + ToString(3)], None())),
+               Guide("g" + ToString(4), Grid([4, 4], "c" + ToString(4)), Pack(["n" + ToString(4)], None()))));
+    for i in 0..20 { trip.Start(); }
+    Log(ToString(trip.Size()) + trip.Name());
+    Log(trip.Both("t" + ToString(1)));
+    Log(trip.route.Mix("m" + ToString(1)));
+    trip.back.Pass("p" + ToString(1));
+    trip.route.Shift();
+    Log(trip.route.Best() + trip.back.Best());
+    Log(trip.route.Cross("c" + ToString(1)));
+    Log(trip.Loop(5) + ToString(trip.Cells("long" + ToString(1))));
+    Log(trip.Direct("d" + ToString(1)) + trip.Direct("d" + ToString(2)) + trip.back.guide.name);
+    return 0;
+}

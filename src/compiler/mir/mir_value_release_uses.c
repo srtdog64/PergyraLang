@@ -199,7 +199,7 @@ MIRValueUse mir_value_receiver_use(const MIRRoutine *r, const ASTNode *call)
 
 bool mir_value_callee_reads_text(const MIRRoutine *callee, const ASTNode *call, size_t ordinal)
 {
-    return reads_argument(callee, call, ordinal) && receivers(callee) == 0 &&
+    return reads_argument(callee, call, ordinal) && callee->kind == MIR_SCOPE_FUNCTION &&
         strcmp(callee->param_type_names[ordinal], "String") == 0 &&
         (callee->returns_owned_value || !((callee->result_sees >> ordinal) & 1));
 }

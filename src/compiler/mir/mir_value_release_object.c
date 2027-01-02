@@ -115,8 +115,9 @@ void mir_value_read_bare(Plan *p, const ASTNode *name)
     for (size_t f = 0; host != NULL && f < host->field_metadata_count && !field; f++)
         field = host->field_metadata[f].name != NULL && (id == 0 || id == host->field_metadata[f].source_syntax_id) &&
             strcmp(host->field_metadata[f].name, ast_identifier_name(name)) == 0;
-    /* A world names what lies in it that way, and is followed. */
-    if (!field || hidden_owner(p->r) != NULL) return;
+    /* A zone and a world name the objects that lie in them that way, and are
+     * followed. Values of their own are shared, and those are not. */
+    if (!field || mir_decl_header_ast_type_or(host, AST_PROGRAM) != AST_CLASS_DECL) return;
     if (mir_object_declaration(p->r->program, owner) != NULL) deny(p, (Reach){.object = host});
     for (size_t b = 0; b < p->binding_count; b++)
         if (p->bindings[b].param == 0) p->bindings[b].escapes = true;
