@@ -1,0 +1,42 @@
+func Tag(n: Int) -> String { return "row" + ToString(n); }
+
+subject Card { let caption: String; }
+zone Shelf { subject slot card: Card }
+
+world Board {
+    zone shelf: Shelf
+
+    func Line(self, n: Int) -> String {
+        let text = Tag(n);
+        if n == 0 { return text + "!"; }
+        return text + "?";
+    }
+
+    func Mixed(self, useCaption: Bool) -> String {
+        if useCaption { return shelf.card.caption; }
+        return shelf.card.caption + ".";
+    }
+
+    func Echo(self, text: String) -> String { return text; }
+}
+
+world Index {
+    zone shelf: Shelf
+    func Line(self, n: Int) -> String { return shelf.card.caption; }
+}
+
+func Main() -> Int {
+    let board = Board(Shelf(Card("caption")));
+    let other = Index(Shelf(Card("title")));
+    for i in 0..100 {
+        let text = "=" + board.Line(0);
+        if text != "=row0!" { return 1; }
+        if board.Line(2) != "row2?" { return 2; }
+        if board.Mixed(true) != "caption" { return 3; }
+        if board.Mixed(false) != "caption." { return 4; }
+        if board.Echo("word") != "word" { return 5; }
+        if other.Line(0) != "title" { return 6; }
+    }
+    Log("ok");
+    return 0;
+}

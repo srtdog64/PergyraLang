@@ -440,15 +440,13 @@ static bool gives_no_value(const MIRRoutine *callee)
 static void visit_text_call(ASTNode *node, void *context)
 {
     TextCalls *t = context;
+    if (node->type != AST_CALL) return;
+    const MIRRoutine *callee = mir_direct_callee(t->r, node);
+    bool made = callee != NULL && is_text(callee->return_type_name) && callee->returns_owned_value;
     uint32_t id = ast_node_stable_id(node);
-    if (!t->facts || id == 0 || id >= t->facts->count) return;
-    if (node->type == AST_CALL) {
-        const MIRRoutine *callee = mir_direct_callee(t->r, node);
-        if (callee != NULL && is_text(callee->return_type_name)) {
-            if (t->issue && callee->returns_owned_value) t->facts->sites[id] |= PGY_STRING_MADE;
-            t->valid &= ((t->facts->sites[id] & PGY_STRING_MADE) != 0) == callee->returns_owned_value;
-        }
-    }
+    if (t->issue && made && t->facts && id != 0 && id < t->facts->count) t->facts->sites[id] |= PGY_STRING_MADE;
+    /* A call that lost its target must not keep a release issued before. */
+    t->valid &= ((pgy_string_site(t->facts, id) & PGY_STRING_MADE) != 0) == made;
 }
 
 static void visit_text_reader(ASTNode *node, void *context)
@@ -472,7 +470,7 @@ static void visit_text_reader(ASTNode *node, void *context)
             (pgy_string_site(t->facts, ast_node_stable_id(mir_value_text_source(t->r, operand))) &
              (PGY_STRING_HEAP | PGY_STRING_MADE));
         if (t->issue && releases) t->facts->sites[id] |= 1u << k;
-        if (releases) t->valid &= (t->facts->sites[id] & (1u << k)) != 0;
+        t->valid &= ((t->facts->sites[id] & (1u << k)) != 0) == releases;
     }
 }
 
@@ -488,6 +486,7 @@ bool mir_plan_value_releases(MIRProgram *mir, char **error)
     for (size_t i = 0; i < mir->routine_count; i++) {
         calls.r = &mir->routines[i];
         mir_value_walk(calls.r, visit_text_reader, &calls);
+        if (!calls.valid) return fail(calls.r, error);
     }
     for (size_t i = 0; i < mir->routine_count; i++) {
         MIRRoutine *r = &mir->routines[i];

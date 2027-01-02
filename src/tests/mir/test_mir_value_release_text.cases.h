@@ -13,6 +13,76 @@ value_release_marked(MIRRoutine *r, bool copies)
     return NULL;
 }
 
+/* The result can be released even though neither the receiver nor an
+ * argument is ours. Recheck the exact target before trusting the call. */
+static void
+test_mir_method_text_result(void)
+{
+    HIRProgram *hir = NULL;
+    RIRProgram *rir = NULL;
+    MIRProgram *mir = NULL;
+    bool lowered = lower_mir_from_landed_source(
+        "subject Card { let caption:String; } zone Shelf { subject slot card:Card }"
+        "world Board { zone shelf:Shelf "
+        "func Label(self,n:Int)->String{if n==0{return shelf.card.caption;}return shelf.card.caption+\".\";}"
+        "func Borrow(self,n:Int)->String{return shelf.card.caption;} }"
+        "func Main()->Int{let b=Board(Shelf(Card(\"saved\")));"
+        "return StringLength(b.Label(1))+StringLength(b.Borrow(0));}",
+        &hir, &rir, &mir);
+    MIRRoutine *label = lowered ? find_mir_routine_mut(mir, "Label", MIR_SCOPE_METHOD) : NULL;
+    MIRRoutine *borrow = lowered ? find_mir_routine_mut(mir, "Borrow", MIR_SCOPE_METHOD) : NULL;
+    MIRRoutine *r = lowered ? find_mir_routine_mut(mir, "Main", MIR_SCOPE_FUNCTION) : NULL;
+    MIRInstruction *copy = value_release_marked(label, true);
+    ASTNode *left = NULL, *right = NULL;
+    for (size_t b = 0; r && b < r->block_count; b++)
+        for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
+            MIRInstruction *inst = &r->blocks[b].instructions[i];
+            if (inst->kind == MIR_INST_RETURN && inst->expr0 && inst->expr0->type == AST_BINARY) {
+                left = ast_binary_left(inst->expr0);
+                right = ast_binary_right(inst->expr0);
+            }
+        }
+    ASTNode *call = left ? ast_call_argument(left, 0) : NULL;
+    uint32_t site = call ? ast_node_stable_id(call) : 0;
+    uint32_t reader = left ? ast_node_stable_id(left) : 0;
+    uint32_t other = right ? ast_node_stable_id(right) : 0;
+    bool control = r && label && borrow && copy && copy->kind == MIR_INST_RETURN && call &&
+        ast_call_semantic_callee_decl_id(call) == label->source_syntax_id &&
+        (pgy_string_site(mir->string_lifetime, reader) & 1u) &&
+        (pgy_string_site(mir->string_lifetime, other) & (PGY_STRING_READS(0) | 1u)) == PGY_STRING_READS(0) &&
+        (pgy_string_site(mir->string_lifetime, site) & PGY_STRING_MADE) && mir_validate(mir, NULL);
+    TEST("MIR a mixed method result copies a borrow, a pure borrow stays borrowed");
+    EXPECT(control && label->returns_owned_value && !borrow->returns_owned_value &&
+        !label->params_read && !label->params_lose && !value_release_marked(borrow, true));
+    for (int fault = 0; control && fault < 9; fault++) {
+        MIRRoutine *check = fault == 4 ? label : fault == 5 ? borrow : r;
+        uint32_t *flags = mir->string_lifetime->sites;
+        uint32_t saved = flags[site];
+        size_t copies = copy->value_copy_count;
+        if (fault == 0) flags[site] &= ~PGY_STRING_MADE;
+        if (fault == 1) ast_call_set_semantic_callee_decl_id(call, 0);
+        if (fault == 2) ast_call_set_semantic_callee_decl_id(call, borrow->source_syntax_id);
+        if (fault == 3) label->returns_owned_value = false;
+        if (fault == 4) copy->value_copy_count = 0;
+        if (fault == 5) borrow->returns_owned_value = true;
+        if (fault == 6) flags[reader] &= ~1u;
+        if (fault == 7) flags[other] |= 1u;
+        if (fault == 8) ast_call_set_semantic_callee_value_binding_id(call, borrow->source_syntax_id);
+        bool refused = !mir_validate_value_releases(check, NULL) && !mir_validate(mir, NULL);
+        flags[site] = saved;
+        flags[reader] |= 1u;
+        flags[other] &= ~1u;
+        ast_call_set_semantic_callee_value_binding_id(call, 0);
+        ast_call_set_semantic_callee_decl_id(call, label->source_syntax_id);
+        label->returns_owned_value = true;
+        borrow->returns_owned_value = false;
+        copy->value_copy_count = copies;
+        TEST("MIR refuses a missing, stale or borrowed method result fact");
+        EXPECT(refused && mir_validate(mir, NULL));
+    }
+    mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+}
+
 static void
 test_mir_value_release_text(void)
 {
@@ -94,4 +164,5 @@ test_mir_value_release_text(void)
         EXPECT(refused && mir_validate(mir, NULL));
     }
     mir_destroy(mir); rir_destroy(rir); hir_destroy(hir);
+    test_mir_method_text_result();
 }

@@ -59,6 +59,7 @@ check_release tests/ownership/action_object_release.pgy \
     'a1aao1aao1a!aao2|b1bbo1bbo1b!bbo4|end'
 check_release tests/ownership/world_member_release.pgy \
     '14start0|start0g3t1|t1m1g2|nonep1b.|fresh1m1|m1L0L0L2L2205|L2d1?d2?'
+check_release tests/ownership/method_string_result.pgy ok
 check_release tests/ownership/local_option_result_release.pgy \
     'f3g|f3|a1x1|none|too long: abcd?|6|too long: qwer5a13|first0_v2_|r1|r2|r1|ok|r1|r2|e1.|e2.'
 check_release tests/ownership/local_enum_release.pgy \
