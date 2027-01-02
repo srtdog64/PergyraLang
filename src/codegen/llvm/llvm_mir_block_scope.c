@@ -59,6 +59,24 @@ llvm_mir_bind_versioned_local_scope(LLVMGenCtx *ctx,
         entry->abi_type_name != NULL ? entry->abi_type_name : type_name);
 }
 
+/* The scope still holds the names of the block emitted before this one. A
+ * block that no assigned version reaches reads what the caller passed. */
+static void
+llvm_mir_bind_passed_values(LLVMGenCtx *ctx, LLVMMirVar *vars, size_t var_count)
+{
+    const MIRRoutine *routine = ctx->current_mir_routine;
+
+    for (size_t i = 0; i < mir_routine_param_count(routine); i++) {
+        const FuncParam *param = mir_routine_param(routine, i);
+        char name[256];
+
+        if (param != NULL && param->name != NULL
+            && snprintf(name, sizeof(name), "%s.0", param->name) < (int)sizeof(name))
+            llvm_mir_bind_versioned_local_scope(ctx, vars, var_count, name,
+                NULL, false);
+    }
+}
+
 void
 llvm_mir_seed_block_entry_scope(const MIRBasicBlock *mir_block,
                                 LLVMGenCtx *ctx,
@@ -67,6 +85,7 @@ llvm_mir_seed_block_entry_scope(const MIRBasicBlock *mir_block,
 {
     if (mir_block == NULL)
         return;
+    llvm_mir_bind_passed_values(ctx, vars, var_count);
     /* An older version can stay live until it is released, so the version
      * that reaches the block is bound last. */
     for (size_t i = 0; i < mir_block->live_in_name_count; i++) {
