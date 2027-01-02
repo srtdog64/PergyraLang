@@ -6,6 +6,10 @@
 #include "../transpiler.h"
 #include "transpiler_mir_expr_ssa.h"
 
+void transpiler_mir_loop_binding_name(uint32_t stable_id,
+                                      const char *variable,
+                                      char *buf,
+                                      size_t buf_size);
 bool transpiler_mir_emit_for_loop_init_inst(
     CodeBuf *buf,
     const MIRInstruction *inst,

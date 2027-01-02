@@ -4,6 +4,8 @@
  * params_read:         nothing of this parameter is kept once the call and
  *                      its result are done.
  * result_sees:         the result may look into this parameter.
+ * result_keeps:        slices in the result may look at this parameter.
+ * inout_keeps:         slices it leaves in inout records and objects may.
  * params_lose:         parts of this inout record are released when they are
  *                      stored over, which needs every caller to own them.
  * params_spent:        no caller releases what it passes here, so a copy
@@ -17,22 +19,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "mir_branch_source_facts.h"
 #include "mir_call_fact.h"
 #include "mir_source_emit_predicates.h"
 
 #define NONE MIR_VALUE_NONE
 #define owned mir_value_plan_owns
-#define group_of mir_value_plan_group
 typedef MIRValuePlan Plan;
 typedef MIRValueStore Store;
+typedef MIRValueCalls CallGraph;
+#define add_pair mir_value_add_pair
 
-static bool is_text(const char *type)
-{
-    return type != NULL && strcmp(type, "String") == 0;
-}
-
-static void walk_instruction(const MIRInstruction *inst, void (*visit)(ASTNode *, void *), void *context)
+void mir_value_walk_instruction(const MIRInstruction *inst, void (*visit)(ASTNode *, void *), void *context)
 {
     ASTNode *roots[3] = {inst->expr0, inst->expr1, NULL};
     if (mir_instruction_source_is_defer_stmt(inst)) roots[2] = mir_defer_part_statement(inst);
@@ -45,7 +42,7 @@ void mir_value_walk(const MIRRoutine *r, void (*visit)(ASTNode *, void *), void 
 {
     for (size_t b = 0; b < r->block_count; b++)
         for (size_t i = 0; i < r->blocks[b].instruction_count; i++)
-            walk_instruction(&r->blocks[b].instructions[i], visit, context);
+            mir_value_walk_instruction(&r->blocks[b].instructions[i], visit, context);
 }
 
 /* The same for a routine without a plan, whose body may have no blocks. */
@@ -58,95 +55,81 @@ static void walk_body(const MIRRoutine *r, void (*visit)(ASTNode *, void *), voi
 static bool result_can_be_made(const MIRRoutine *r)
 {
     return mir_value_routine_has_plan(r) && !r->ast->is_async_decl &&
-        mir_storage_kind(r->program, r->return_type_name) == MIR_STORAGE_OWNED &&
-        (r->owner_name == NULL || strncmp(r->return_type_name, "Array<", 6) == 0);
+        mir_storage_kind(r->program, r->return_type_name) == MIR_STORAGE_OWNED;
 }
 
-/* The case that binds the name, when it takes apart what a call returned. */
-static bool comes_out_of_a_call(const MIRRoutine *r, const ASTNode *node)
+/* An Array with elements among the parts a constructor takes. */
+static bool has_array(const MIRRoutine *r, const ASTNode *expr, const char *type)
 {
-    while (node != NULL && node->type == AST_MEMBER_ACCESS) node = ast_member_object(node);
-    const MIRMatchBindingTypeFact *fact = node == NULL || node->type != AST_IDENTIFIER ? NULL
-        : mir_routine_match_binding_type_fact_by_binding_syntax_id(r, ast_identifier_binding_syntax_id(node));
-    uint32_t subject = 0;
-    for (size_t b = 0; fact != NULL && subject == 0 && b < r->block_count; b++)
-        for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
-            const MIRInstruction *test = &r->blocks[b].instructions[i];
-            if (test->kind == MIR_INST_BRANCH && test->branch_shape == MIR_BRANCH_MATCH_CASE &&
-                test->source_stable_id == fact->match_case_syntax_id && test->expr0 != NULL &&
-                test->expr0->type == AST_IDENTIFIER) subject = ast_identifier_binding_syntax_id(test->expr0);
-        }
-    for (size_t b = 0; subject != 0 && b < r->block_count; b++)
-        for (size_t i = 0; i < r->blocks[b].instruction_count; i++) {
-            const MIRInstruction *def = &r->blocks[b].instructions[i];
-            if (def->kind == MIR_INST_DEF && def->binding_syntax_id == subject)
-                return def->expr0 != NULL && def->expr0->type == AST_CALL;
-        }
+    MIRStorageCase made;
+    if (mir_value_literal_part(r, expr, type) != NULL) return ast_array_literal_count(expr) != 0;
+    if (!mir_value_constructed(r, expr, type, &made)) return false;
+    for (size_t i = 0; i < made.count; i++)
+        if (has_array(r, ast_call_argument(expr, i), mir_value_argument_part(&made, expr, i))) return true;
     return false;
 }
 
-/* The texts in the Option or Result of a call follow the string planner
- * (mir_string_result.c), which hands them on with what the routine returns.
- * A copy for the caller would leave them behind. */
-static bool returns_a_payload(const Plan *p)
+bool mir_value_store_makes_parts(Plan *p, size_t store)
 {
-    for (size_t k = 0; k < p->store_count; k++)
-        if (p->stores[k].inst->kind == MIR_INST_RETURN && !p->stores[k].born && p->stores[k].from == NONE &&
-            comes_out_of_a_call(p->r, mir_value_text_source(p->r, p->stores[k].source))) return true;
-    for (size_t k = 0; k < p->part_count; k++)
-        if (p->stores[p->parts[k].store].inst->kind == MIR_INST_RETURN && !p->parts[k].born &&
-            p->parts[k].from == NONE &&
-            comes_out_of_a_call(p->r, mir_value_text_source(p->r, p->parts[k].site))) return true;
+    const Store *s = &p->stores[store];
+    MIRStorageCase made;
+    if (mir_value_holds_nothing(p->r, s->source, s->type)) return false;
+    if (!mir_value_constructed(p->r, s->source, s->type, &made) || has_array(p->r, s->source, s->type)) return true;
+    for (size_t k = 0; k < p->part_count; k++) {
+        const MIRValuePart *part = &p->parts[k];
+        if (part->store == store && ((part->born && !mir_value_holds_nothing(p->r, part->site, part->type)) ||
+                mir_value_leads_to_local(p, part->from, true))) return true;
+    }
+    for (size_t k = 0; k < p->sight_count; k++)
+        if (p->sights[k].store == store && mir_value_leads_to_local(p, p->sights[k].value, true)) return true;
     return false;
 }
 
-/* One result that was made here is enough: the other returns copy theirs. */
+/* One result that was made here is enough: the other returns copy theirs. A
+ * record made of what the caller passed is a view of that: a copy would cost
+ * every caller as much as all it looks at. A result without storage goes
+ * with either of them. */
 bool mir_value_result_is_made(Plan *p)
 {
-    if (!result_can_be_made(p->r) || returns_a_payload(p)) return false;
+    bool made = false;
+    if (!result_can_be_made(p->r)) return false;
     for (size_t k = 0; k < p->store_count; k++) {
         const Store *s = &p->stores[k];
         if (s->inst->kind != MIR_INST_RETURN) continue;
-        size_t v = s->from;
-        while (v != NONE && p->values[v].looks_at != NONE) v = p->values[v].looks_at;
-        if (s->born || (v != NONE && owned(p, v))) return true;
+        if ((s->born && mir_value_store_makes_parts(p, k)) || mir_value_leads_to_local(p, s->from, true) ||
+            mir_value_store_sees_local(p, k)) return true;
+        made |= s->born;
     }
     for (size_t k = 0; k < p->sight_count; k++) {
-        size_t v = p->sights[k].value;
         if (p->stores[p->sights[k].store].inst->kind != MIR_INST_RETURN) continue;
-        while (v != NONE && p->values[v].looks_at != NONE) v = p->values[v].looks_at;
-        if (v != NONE && owned(p, v)) return true;
+        if (mir_value_leads_to_local(p, p->sights[k].value, true)) return true;
     }
     for (size_t k = 0; k < p->made_count; k++)
         if (p->made[k].store != NONE && p->made[k].inst->kind == MIR_INST_RETURN) return true;
-    return false;
+    return made && mir_value_result_params(p) == 0;
 }
 
-typedef struct
+/* Every result of a function that returns nothing but empty values is one. */
+static void find_empty_results(MIRProgram *mir)
 {
-    const MIRProgram *mir;
-    const MIRRoutine *caller;
-    size_t *pairs, count, capacity; /* caller, callee */
-    bool failed;
-} CallGraph;
-
-static void add_numbers(CallGraph *g, size_t from, size_t to)
-{
-    if (g->failed) return;
-    if (g->count == g->capacity) {
-        size_t next = g->capacity ? g->capacity * 2 : 256;
-        size_t *grown = realloc(g->pairs, next * 2 * sizeof(*grown));
-        if (grown == NULL) { g->failed = true; return; }
-        g->pairs = grown;
-        g->capacity = next;
+    for (size_t i = 0; i < mir->routine_count; i++)
+        mir->routines[i].returns_empty = result_can_be_made(&mir->routines[i]);
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (size_t i = 0; i < mir->routine_count; i++) {
+            MIRRoutine *r = &mir->routines[i];
+            for (size_t b = 0; r->returns_empty && b < r->block_count; b++)
+                for (size_t k = 0; k < r->blocks[b].instruction_count; k++) {
+                    const MIRInstruction *inst = &r->blocks[b].instructions[k];
+                    ASTNode *roots[2] = {NULL, NULL};
+                    if (inst->kind != MIR_INST_RETURN || !r->blocks[b].is_reachable ||
+                        (mir_instruction_executable_roots(r, inst, roots, NULL, NULL) &&
+                         mir_value_holds_nothing(r, roots[0], r->return_type_name))) continue;
+                    r->returns_empty = false;
+                    changed = true;
+                }
+        }
     }
-    g->pairs[g->count * 2] = from;
-    g->pairs[g->count++ * 2 + 1] = to;
-}
-
-static void add_pair(CallGraph *g, const MIRRoutine *callee)
-{
-    add_numbers(g, (size_t)(g->caller - g->mir->routines), (size_t)(callee - g->mir->routines));
 }
 
 static void add_call(ASTNode *node, void *context)
@@ -202,6 +185,7 @@ typedef struct
     size_t *work, waiting;
     bool *queued, *passes;
     uint64_t *spends;           /* of each routine, MIRValuePlan.spends */
+    bool denied;                /* a field of an object releases nothing now */
 } Settle;
 
 /* Look at a routine again that still has a promise to lose, or a caller's
@@ -210,7 +194,7 @@ static void queue(Settle *t, size_t i)
 {
     const MIRRoutine *r = &t->mir->routines[i];
     if (t->queued[i] || !mir_value_routine_has_plan(r) || (!t->passes[i] && !r->returns_owned_value &&
-            r->params_read == 0 && r->params_lose == 0)) return;
+            r->params_read == 0 && r->params_lose == 0 && !t->mir->objects_followed)) return;
     t->queued[i] = true;
     t->work[t->waiting++] = i;
 }
@@ -249,7 +233,15 @@ static bool settle_routine(Settle *t, size_t i)
         bool made = r->returns_owned_value && mir_value_result_is_made(&p);
         uint64_t read = r->params_read & mir_value_plan_params_read(&p);
         uint64_t sees = r->result_sees | mir_value_plan_result_sees(&p);
-        bool changed = made != r->returns_owned_value || read != r->params_read || sees != r->result_sees;
+        bool objects = r->result_sees_objects || (p.objects != NONE && ((sees >> MIR_VALUE_OBJECTS) & 1));
+        if (p.objects != NONE) sees &= ~(UINT64_C(1) << MIR_VALUE_OBJECTS);
+        MIRParamLooks keeps = {r->result_keeps.any | p.result_looks.any, r->result_keeps.whole | p.result_looks.whole};
+        MIRParamLooks into = {r->inout_keeps.any | p.inout_looks.any, r->inout_keeps.whole | p.inout_looks.whole};
+        bool changed = made != r->returns_owned_value || read != r->params_read || sees != r->result_sees ||
+            objects != r->result_sees_objects || memcmp(&keeps, &r->result_keeps, sizeof(keeps)) != 0 ||
+            memcmp(&into, &r->inout_keeps, sizeof(into)) != 0;
+        t->denied |= mir_value_apply_denials(&p);
+        r->result_sees_objects = objects;
         deny_passes(t, &p);
         t->spends[i] = p.spends;
         /* What a routine returns without a copy is another question. */
@@ -257,6 +249,8 @@ static bool settle_routine(Settle *t, size_t i)
         r->returns_owned_value = made;
         r->params_read = read;
         r->result_sees = sees;
+        r->result_keeps = keeps;
+        r->inout_keeps = into;
         if (again) queue(t, i);
         if (changed) queue_callers(t, i);
     }
@@ -274,245 +268,54 @@ static bool settle_all(Settle *t)
     return true;
 }
 
-/* Where the text a routine returns is made: in the routine, or in the
- * functions whose results it passes on. */
-static bool note_makers(Plan *p, CallGraph *through, bool *makes)
-{
-    bool *results = calloc(p->value_count + 1, sizeof(*results));
-    if (results == NULL) return false;
-    for (bool grew = true; grew;) {
-        grew = false;
-        for (size_t k = 0; k < p->store_count; k++) {
-            const Store *s = &p->stores[k];
-            bool returns = s->inst->kind == MIR_INST_RETURN;
-            if (s->from == NONE || (!returns && (s->value == NONE || !results[group_of(p, s->value)]))) continue;
-            size_t group = group_of(p, s->from);
-            grew |= !results[group];
-            results[group] = true;
-        }
-    }
-    for (size_t k = 0; k < p->store_count; k++) {
-        const Store *s = &p->stores[k];
-        bool returns = s->inst->kind == MIR_INST_RETURN;
-        if (!s->born || (!returns && (s->value == NONE || !results[group_of(p, s->value)]))) continue;
-        const MIRRoutine *callee = mir_direct_callee(p->r, mir_value_text_source(p->r, s->source));
-        if (callee == NULL) *makes = true;
-        else add_pair(through, callee);
-    }
-    for (size_t k = 0; k < p->made_count; k++) {
-        const Store *s = p->made[k].store != NONE ? &p->stores[p->made[k].store] : NULL;
-        *makes |= s != NULL && (s->inst->kind == MIR_INST_RETURN ||
-            (s->value != NONE && results[group_of(p, s->value)]));
-    }
-    free(results);
-    return !through->failed;
-}
-
-/* The functions whose results this routine puts where they are released.
- * What it returns itself is its callers' question. */
-static void note_wanted(Plan *p, CallGraph *through, bool *wanted)
-{
-    for (size_t k = 0; k < p->store_count + p->part_count; k++) {
-        const MIRValuePart *part = k >= p->store_count ? &p->parts[k - p->store_count] : NULL;
-        const Store *s = &p->stores[part != NULL ? part->store : k];
-        const MIRRoutine *callee = mir_direct_callee(p->r, part != NULL ? part->site : s->source);
-        if (callee == NULL || !mir_value_store_is_owned(p, s)) continue;
-        if (s->inst->kind == MIR_INST_RETURN) add_pair(through, callee);
-        else wanted[callee - p->r->program->routines] = true;
-    }
-    for (size_t k = 0; k < p->made_count; k++) {
-        const MIRRoutine *callee = mir_direct_callee(p->r, p->made[k].node);
-        if (callee != NULL && mir_value_made_is_released(p, &p->made[k]))
-            wanted[callee - p->r->program->routines] = true;
-    }
-}
-
-/* Which arguments a caller releases after the call. */
-typedef struct
-{
-    Plan *p;
-    const MIRInstruction *inst; /* the instruction with the call */
-    const MIRRoutine *callee;
-    size_t ordinal;
-    uint64_t *cared;            /* of each routine, by parameter */
-    CallGraph *passed;          /* a parameter given on: routine * 64 + ordinal */
-} Cares;
-
-/* `rows = F(rows)` passes the value from before. A deferred call says
- * nothing about which value it reads. */
-static bool is_read_here(const MIRInstruction *inst, const MIRValueRow *value)
-{
-    bool read = mir_instruction_source_is_defer_stmt(inst);
-    for (size_t u = 0; u < inst->use_count && !read; u++) read = strcmp(inst->uses[u], value->name) == 0;
-    return read;
-}
-
-static void note_care(ASTNode *node, void *context)
-{
-    Cares *c = context;
-    Plan *p = c->p;
-    const MIRRoutine *first = p->r->program->routines;
-    uint64_t *cared = &c->cared[c->callee - first], bit = UINT64_C(1) << c->ordinal;
-    size_t b = mir_value_binding_named(p, node);
-    if (*cared & bit) return;
-    for (size_t k = 0; k < p->made_count; k++)
-        if (p->made[k].node == node && mir_value_made_is_released(p, &p->made[k])) *cared |= bit;
-    for (size_t v = 0; b != NONE && v < p->value_count; v++) {
-        size_t root = v;
-        if (p->values[v].binding != b || !is_read_here(c->inst, &p->values[v])) continue;
-        while (p->values[root].looks_at != NONE) root = p->values[root].looks_at;
-        if (owned(p, v) || owned(p, root)) *cared |= bit;
-        for (size_t q = 0; q < 64; q++)
-            if ((p->values[group_of(p, root)].of_params >> q) & 1)
-                add_numbers(c->passed, (size_t)(p->r - first) * 64 + q,
-                    (size_t)(c->callee - first) * 64 + c->ordinal);
-    }
-    if (b != NONE && p->bindings[b].param != NONE)
-        add_numbers(c->passed, (size_t)(p->r - first) * 64 + p->bindings[b].param,
-            (size_t)(c->callee - first) * 64 + c->ordinal);
-}
-
-static void note_cares(ASTNode *node, void *context)
-{
-    Cares *c = context;
-    c->callee = node->type == AST_CALL ? mir_direct_callee(c->p->r, node) : NULL;
-    for (size_t i = 0; c->callee != NULL && i < ast_call_arg_count(node) && i < 64; i++) {
-        c->ordinal = i;
-        if (i >= c->callee->param_count) c->cared[c->callee - c->p->r->program->routines] = UINT64_MAX;
-        else if (mir_value_param_is_followed(c->callee, i) && !is_text(c->callee->param_type_names[i]))
-            ast_visit_nodes(ast_call_argument(node, i), note_care, c);
-    }
-}
-
-/* A function changes what it was passed in place when nobody releases that
- * after the call. */
-static bool spend_params(Settle *t, bool *dropped)
-{
-    MIRProgram *mir = t->mir;
-    size_t n = mir->routine_count, asking = 0;
-    CallGraph passed = {.mir = mir};
-    uint64_t *cared = calloc(n + 1, sizeof(*cared));
-    bool valid = cared != NULL;
-    for (size_t i = 0; i < n; i++) asking += t->spends[i] != 0;
-    for (size_t i = 0; valid && asking != 0 && i < n; i++) {
-        Plan p;
-        Cares c = {.p = &p, .cared = cared, .passed = &passed};
-        if (!mir_value_routine_has_plan(&mir->routines[i])) continue;
-        valid = mir_value_plan_make(&p, &mir->routines[i]);
-        for (size_t b = 0; valid && b < p.r->block_count; b++)
-            for (size_t k = 0; k < p.r->blocks[b].instruction_count; k++) {
-                c.inst = &p.r->blocks[b].instructions[k];
-                walk_instruction(c.inst, note_cares, &c);
-            }
-        valid = valid && !passed.failed;
-        mir_value_plan_free(&p);
-    }
-    for (bool grew = valid; grew;) {
-        grew = false;
-        for (size_t k = 0; k < passed.count; k++) {
-            size_t from = passed.pairs[k * 2], to = passed.pairs[k * 2 + 1];
-            if (!((cared[from / 64] >> from % 64) & 1) || ((cared[to / 64] >> to % 64) & 1)) continue;
-            cared[to / 64] |= UINT64_C(1) << to % 64;
-            grew = true;
-        }
-    }
-    for (size_t i = 0; valid && i < n; i++) {
-        MIRRoutine *r = &mir->routines[i];
-        uint64_t spent = t->spends[i] & ~cared[i] & ~r->params_spent;
-        /* The holders of a text share it. */
-        for (size_t q = 0; spent != 0 && q < r->param_count && q < 64; q++)
-            if (is_text(r->param_type_names[q])) spent &= ~(UINT64_C(1) << q);
-        dropped[i] |= spent != 0;
-        r->params_spent |= spent;
-    }
-    free(passed.pairs);
-    free(cared);
-    return valid;
-}
-
-/* A function that only hands back literals or what it was given makes no
- * text, whatever it calls in turn. Copying those results would give every
- * caller something to release that nobody had to make. Records and Arrays
- * that no caller puts where they are released are not copied either, and
- * neither are parts of a parameter that nobody releases. */
-static bool drop_makers(Settle *t, bool *dropped)
-{
-    MIRProgram *mir = t->mir;
-    size_t n = mir->routine_count;
-    CallGraph through = {.mir = mir}, asked = {.mir = mir};
-    bool *makes = calloc(n + 1, sizeof(*makes)), *wanted = calloc(n + 1, sizeof(*wanted));
-    bool valid = makes != NULL && wanted != NULL;
-    for (size_t i = 0; valid && i < n; i++) {
-        MIRRoutine *r = &mir->routines[i];
-        bool text = is_text(r->return_type_name);
-        Plan p;
-        makes[i] = !r->returns_owned_value || !text;
-        if (text || !r->returns_owned_value) wanted[i] |= text;
-        if (!mir_value_routine_has_plan(r)) continue;
-        through.caller = asked.caller = r;
-        valid = mir_value_plan_make(&p, r) && (makes[i] || note_makers(&p, &through, &makes[i]));
-        if (valid && !text && r->returns_owned_value) makes[i] = !mir_value_result_is_spent(&p);
-        if (valid) note_wanted(&p, &asked, wanted);
-        valid = valid && !asked.failed;
-        mir_value_plan_free(&p);
-    }
-    for (bool grew = valid; grew;) {
-        grew = false;
-        for (size_t k = 0; k < through.count; k++) {
-            size_t from = through.pairs[k * 2], to = through.pairs[k * 2 + 1];
-            if (makes[from] || !makes[to]) continue;
-            makes[from] = grew = true;
-        }
-        for (size_t k = 0; k < asked.count; k++) {
-            size_t from = asked.pairs[k * 2], to = asked.pairs[k * 2 + 1];
-            if (wanted[to] || !wanted[from]) continue;
-            wanted[to] = grew = true;
-        }
-    }
-    for (size_t i = 0; valid && i < n; i++) {
-        MIRRoutine *r = &mir->routines[i];
-        dropped[i] = r->returns_owned_value && (!makes[i] || !wanted[i]);
-        if (dropped[i]) r->returns_owned_value = false;
-    }
-    free(through.pairs);
-    free(asked.pairs);
-    free(makes);
-    free(wanted);
-    return valid;
-}
-
 /* Names of functions that are not the callee of a call: somebody may call
  * such a function without being seen here. */
 typedef struct
 {
     const MIRRoutine *r;
     size_t *named;          /* mentions less direct calls, by routine */
+    size_t *losers, count;  /* the routines asked about */
 } Mentions;
+
+static void mention(Mentions *m, const char *name, uint32_t id, bool member, size_t by)
+{
+    for (size_t k = 0; name != NULL && k < m->count; k++) {
+        const MIRRoutine *r = &m->r->program->routines[m->losers[k]];
+        if ((r->owner_name != NULL) == member && (id != 0 ? id == r->source_syntax_id
+                : r->name != NULL && strcmp(r->name, name) == 0)) m->named[m->losers[k]] += by;
+    }
+}
+
+/* A method is mentioned by the name after the dot, whatever the object is. */
+static void mention_node(Mentions *m, const ASTNode *node, size_t by)
+{
+    if (node->type == AST_IDENTIFIER) {
+        mention(m, ast_identifier_name(node), ast_identifier_binding_syntax_id(node), false, by);
+        mention(m, ast_identifier_name(node), 0, true, by);
+    } else if (node->type == AST_MEMBER_ACCESS) {
+        mention(m, ast_member_name(node), 0, true, by);
+    }
+}
 
 static void visit_mention(ASTNode *node, void *context)
 {
     Mentions *m = context;
-    if (node->type == AST_CALL) {
-        const MIRRoutine *callee = mir_direct_callee(m->r, node);
-        const ASTNode *name = ast_call_callee(node);
-        if (callee != NULL && name != NULL && name->type == AST_IDENTIFIER)
-            m->named[callee - m->r->program->routines]--;
-        return;
+    if (node->type != AST_CALL) {
+        mention_node(m, node, 1);
+    } else if (ast_call_callee(node) != NULL && mir_direct_callee(m->r, node) != NULL) {
+        /* This one is known, and it is none of the others of its name. */
+        mention_node(m, ast_call_callee(node), SIZE_MAX);
     }
-    if (node->type != AST_IDENTIFIER) return;
-    const MIRProgram *mir = m->r->program;
-    uint32_t id = ast_identifier_binding_syntax_id(node);
-    for (size_t i = 0; i < mir->routine_count; i++)
-        if (mir->routines[i].params_lose != 0 && (id != 0 ? id == mir->routines[i].source_syntax_id
-                : mir->routines[i].name != NULL &&
-                  strcmp(mir->routines[i].name, ast_identifier_name(node)) == 0)) m->named[i]++;
 }
 
 /* Only a function whose every call is in a planned body can lose parts. */
 static bool deny_unseen(MIRProgram *mir)
 {
-    Mentions m = {.named = calloc(mir->routine_count + 1, sizeof(*m.named))};
-    if (m.named == NULL) return false;
+    Mentions m = {.named = calloc(mir->routine_count + 1, sizeof(*m.named)),
+        .losers = calloc(mir->routine_count + 1, sizeof(*m.losers))};
+    if (m.named == NULL || m.losers == NULL) { free(m.named); free(m.losers); return false; }
+    for (size_t i = 0; i < mir->routine_count; i++)
+        if (mir->routines[i].params_lose != 0) m.losers[m.count++] = i;
     for (size_t i = 0; i < mir->routine_count; i++) {
         m.r = &mir->routines[i];
         walk_body(m.r, visit_mention, &m);
@@ -524,14 +327,46 @@ static bool deny_unseen(MIRProgram *mir)
         if (!mir_value_routine_has_plan(all.r)) walk_body(all.r, visit_pass, &all);
     }
     free(m.named);
+    free(m.losers);
     return true;
+}
+
+/* A routine may release what an object holds when it stores over it, or
+ * calls a routine that may. */
+static bool settle_object_losses(Settle *t, const CallGraph *g)
+{
+    MIRProgram *mir = t->mir;
+    if (!mir->objects_followed) return true;
+    for (size_t i = 0; i < mir->routine_count; i++) mir->routines[i].objects_lose = false;
+    bool *loses = calloc(mir->routine_count + 1, sizeof(*loses));
+    bool valid = loses != NULL;
+    for (size_t i = 0; valid && i < mir->routine_count; i++) {
+        Plan p;
+        if (!mir_value_routine_has_plan(&mir->routines[i])) continue;
+        valid = mir_value_plan_make(&p, &mir->routines[i]);
+        loses[i] = p.stores_over;
+        mir_value_plan_free(&p);
+    }
+    for (bool grew = valid; grew;) {
+        grew = false;
+        for (size_t k = 0; k < g->count; k++) {
+            size_t caller = g->pairs[k * 2], callee = g->pairs[k * 2 + 1];
+            if (loses[caller] || !loses[callee] || !mir_value_takes_objects(&mir->routines[callee])) continue;
+            loses[caller] = grew = true;
+        }
+    }
+    for (size_t i = 0; valid && i < mir->routine_count; i++) mir->routines[i].objects_lose = loses[i];
+    free(loses);
+    return valid;
 }
 
 static void promise_all(MIRRoutine *r)
 {
+    r->objects_lose = r->result_sees_objects = false;
     bool planned = mir_value_routine_has_plan(r) && !r->ast->is_async_decl;
     r->returns_owned_value = result_can_be_made(r);
     r->params_read = r->params_lose = r->result_sees = r->params_spent = 0;
+    r->result_keeps = r->inout_keeps = (MIRParamLooks){0};
     for (size_t q = 0; planned && q < r->param_count; q++) {
         if (!mir_value_param_is_followed(r, q)) continue;
         r->params_read |= UINT64_C(1) << q;
@@ -590,16 +425,25 @@ bool mir_value_settle_promises(MIRProgram *mir)
     CallGraph g = {.mir = mir};
     bool *dropped = calloc(n + 1, sizeof(*dropped));
     for (size_t i = 0; i < n; i++) promise_all(&mir->routines[i]);
-    bool valid = dropped != NULL && drop_empty_losses(mir) && deny_unseen(mir) && index_calls(&t, &g);
+    find_empty_results(mir);
+    bool valid = dropped != NULL && mir_object_fields_start(mir) && drop_empty_losses(mir) && deny_unseen(mir) &&
+        index_calls(&t, &g) && settle_object_losses(&t, &g);
     for (size_t i = n; valid && i > 0; i--) queue(&t, i - 1);
     while (valid) {
-        valid = settle_all(&t) && drop_makers(&t, dropped) && spend_params(&t, dropped);
+        valid = settle_all(&t) && mir_value_drop_makers(mir, dropped) &&
+            mir_value_spend_params(mir, t.spends, dropped);
         for (size_t i = 0; valid && i < n; i++) {
             if (!dropped[i]) continue;
             queue(&t, i);
             queue_callers(&t, i);
         }
-        if (t.waiting == 0) break;
+        if (t.waiting != 0 || !t.denied) {
+            if (t.waiting == 0) break;
+            continue;
+        }
+        t.denied = false;
+        valid = valid && settle_object_losses(&t, &g);
+        for (size_t i = n; valid && i > 0; i--) queue(&t, i - 1);
     }
     free(g.pairs);
     free(t.first);

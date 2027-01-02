@@ -9,6 +9,12 @@ LLVMValueRef
 llvm_materialize_call_argument(LLVMGenCtx *ctx, LLVMValueRef value,
                                LLVMTypeRef expected_ty);
 
+/* Where an object made for this call lies: the slot it waits in until its
+ * instruction is done, or fresh frame storage. */
+LLVMValueRef
+llvm_new_object_address(LLVMGenCtx *ctx, const ASTNode *node,
+                        LLVMValueRef value, LLVMTypeRef type);
+
 /* Non-NULL entries in evaluated_values are already evaluated value operands.
  * They are consumed exactly once and cannot replace indirect storage. Ordinary
  * calls pass NULL; operator dispatch may supply a resolved primitive operand. */

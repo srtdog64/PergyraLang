@@ -78,13 +78,13 @@ emit_expression(ASTNode *node, TranspilerCtx *ctx)
         return strdup_fmt("%s", ordered);
     const MIRValueTemp *temp = node != NULL && ctx != NULL ? mir_value_temp_take(&ctx->value_copies, node) : NULL;
     if (temp != NULL) {
-        char *made = emit_value(node, ctx);
+        char *made = emit_expression(node, ctx);
         if (made != NULL && temp->copied) {
             char *copy = transpiler_copy_value(ctx, temp->type_name, made);
             free(made);
             made = copy;
         }
-        char *kept = made != NULL ? strdup_fmt("(__pgy_value_%zu = (%s))", temp->slot, made) : NULL;
+        char *kept = made != NULL ? strdup_fmt("(*(__pgy_value_%zu = (%s), &__pgy_value_%zu))", temp->slot, made, temp->slot) : NULL;
         ctx->value_copies.catching = NULL;
         free(made);
         return kept;

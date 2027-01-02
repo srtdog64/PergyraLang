@@ -20,7 +20,7 @@
 #include "../../compiler/mir/mir_loop_collection_cleanup.h"
 #include "../../compiler/mir/mir_value_release.h"
 
-static bool transpiler_emit_collection_retirements(TranspilerCtx *ctx,
+static bool transpiler_emit_collection_retirements(TranspilerCtx *ctx, const MIRRoutine *routine,
     const MIRBasicBlock *block, size_t target, int indent)
 {
     for (size_t i = 0; i < block->instruction_count; i++) {
@@ -33,9 +33,11 @@ static bool transpiler_emit_collection_retirements(TranspilerCtx *ctx,
         }
         const char *release = runtime != NULL ? runtime->runtime_fn
             : inst->collection_cleanup_kind == 4 ? transpiler_release_value_fn(ctx, inst->abi_type_name)
-            : inst->collection_cleanup_kind == 2 ? "pgy_array_drop_owned_String" : "pgy_array_drop_String";
+            : "pgy_array_drop_owned_String";
         if (release == NULL) return false;
-        char *value = transpiler_render_ssa_name(ctx, inst->arg0);
+        char *value = inst->collection_cleanup_element != 0
+            ? transpiler_value_element_name(&routine->value_elements[inst->collection_cleanup_element - 1])
+            : transpiler_render_ssa_name(ctx, inst->arg0);
         if (value == NULL) {
             transpiler_set_mir_topology_invalid(ctx, "MIR collection retirement has no current SSA storage");
             return false;
@@ -130,7 +132,7 @@ transpiler_emit_mir_branch_terminator(const MIRRoutine *mir_routine,
 
     write_indent(ctx);
     transpiler_write_condition_head(ctx, "if", cond, " {\n");
-    if (!transpiler_emit_collection_retirements(ctx, block, block->succ_true, ctx->indent + 1)) {
+    if (!transpiler_emit_collection_retirements(ctx, mir_routine, block, block->succ_true, ctx->indent + 1)) {
         free(cond); return false;
     }
     if (block->has_succ_true) {
@@ -142,7 +144,7 @@ transpiler_emit_mir_branch_terminator(const MIRRoutine *mir_routine,
                   name, block->succ_true);
     write_indent(ctx);
     codebuf_write(ctx->out, "} else {\n");
-    if (!transpiler_emit_collection_retirements(ctx, block, block->succ_false, ctx->indent + 1)) {
+    if (!transpiler_emit_collection_retirements(ctx, mir_routine, block, block->succ_false, ctx->indent + 1)) {
         free(cond); return false;
     }
     if (block->has_succ_false) {
@@ -249,7 +251,7 @@ transpiler_emit_mir_return_terminator(const MIRBasicBlock *block,
     }
 
     transpiler_emit_mut_ref_writebacks(ctx);
-    if (!transpiler_emit_collection_retirements(ctx, block, SIZE_MAX, ctx->indent)) {
+    if (!transpiler_emit_collection_retirements(ctx, mir_routine, block, SIZE_MAX, ctx->indent)) {
         free(ret_expr); return false;
     }
     if (!transpiler_emit_mir_embedded_zone_local_cleanups(
@@ -356,7 +358,7 @@ transpiler_emit_mir_fallthrough_terminator(const MIRRoutine *mir_routine,
             write_indent(ctx);
             codebuf_write(ctx->out, "free(__pgy_read_string);\n");
         }
-        if (!transpiler_emit_collection_retirements(ctx, block, block->succ_true, ctx->indent))
+        if (!transpiler_emit_collection_retirements(ctx, mir_routine, block, block->succ_true, ctx->indent))
             return false;
         transpiler_emit_mir_phi_copies(ctx->out, ctx, ctx->indent,
             block_index, block, &mir_routine->blocks[block->succ_true]);

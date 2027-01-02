@@ -29,6 +29,7 @@
 #include "c/transpiler_program.h"
 #include "c/transpiler_specialization_registry.h"
 #include "c/transpiler_projection.h"
+#include "c/transpiler_release_value_emit.h"
 #include "c/transpiler_symbols.h"
 #include "c/transpiler_thread_pool.h"
 #include "c/transpiler_type_alias.h"
@@ -465,6 +466,11 @@ emit_program(TranspilerCtx *ctx)
     emit_c_function_forwards_at_stage(ctx, functions, function_count,
         forward_stages, TRANSPILER_FUNC_FORWARD_STAGE_NOMINAL_LAYOUTS);
 
+    if (!transpiler_define_method_releases(ctx, NULL, false)) {
+        free(forward_stages);
+        return;
+    }
+
     /* Pass 3: roles (vtable instances + free functions) */
     for (size_t i = 0; i < role_count; i++)
         emit_role_decl(roles[i], ctx);
@@ -585,7 +591,8 @@ emit_program(TranspilerCtx *ctx)
     emit_c_function_forwards_at_stage(ctx, functions, function_count,
         forward_stages, TRANSPILER_FUNC_FORWARD_STAGE_HOSTED_BODIES);
     free(forward_stages);
-    if (!transpiler_emit_class_method_bodies_from_inventory(ctx))
+    if (!transpiler_define_method_releases(ctx, NULL, true)
+        || !transpiler_emit_class_method_bodies_from_inventory(ctx))
         return;
 
     for (size_t i = 0; i < event_count; i++)

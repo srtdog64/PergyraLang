@@ -1,4 +1,5 @@
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_release_value.h"
 #include "llvm_expr_array_calls.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -474,6 +475,7 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
             return llvm_array_error_out(node, ctx,
                 "LLVM CompilerRetireArrayStorage requires registered Array<T> receiver",
                 out);
+        *out = llvm_void_expression_placeholder(ctx, node, callee_name);
         return llvm_array_emit_storage_drop(
             ctx, node, callee_name, arr_alloca, entry, out);
     }
@@ -568,6 +570,7 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
         if (LLVMTypeOf(index64) != ctx->type_i64)
             index64 = LLVMBuildSExtOrBitCast(ctx->builder, index64,
                 ctx->type_i64, llvm_tmp_name(ctx));
+        llvm_hold_array_part(ctx, node, arr_alloca, entry->elem_type, index64);
         if (use_raw_nominal)
             return llvm_array_emit_raw_nominal_set(ctx, node, callee_name,
                 arr_alloca, entry->elem_type, index64, value, out);
@@ -653,7 +656,8 @@ llvm_emit_array_builtin_call(ASTNode *node, LLVMGenCtx *ctx,
         if (arr_alloca == NULL)
             return llvm_array_error_out(node, ctx,
                 "LLVM ArrayPop requires registered Array<T> receiver", out);
-        bool owned_pop_receipt =
+        llvm_hold_array_part(ctx, node, arr_alloca, entry->elem_type, NULL);
+        bool owned_pop_receipt = ctx->replaced_part == NULL &&
             semantic_collection_owned_string_pop_receipt_ready(node, arr_arg);
         const char *suffix = llvm_type_to_suffix(ctx, entry->elem_type);
         bool use_raw_nominal = llvm_array_entry_uses_raw_nominal(ctx, entry);

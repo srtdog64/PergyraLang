@@ -460,10 +460,8 @@ bool mir_loop_cleanup_dominates(const HIRRoutine *hir, size_t dom, size_t block)
     return false;
 }
 
-bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const char *value, const bool *region,
-    bool owned_elements, uint32_t *kind)
+bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const char *value, const bool *region)
 {
-    bool owned = owned_elements, borrowed = false;
     for (size_t b = 0; b < r->block_count; b++) {
         const MIRBasicBlock *block = &r->blocks[b];
         if (!block->is_reachable) continue;
@@ -471,16 +469,9 @@ bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const 
             const MIRInstruction *inst = &block->instructions[i];
             if (inst->kind == MIR_INST_CLEANUP_EDGE) continue;
             if (inst->has_collection_ownership_receipt &&
-                inst->collection_ownership_receiver_binding_id == binding) {
-                if (inst->collection_ownership_effect_kind == PGY_COLLECTION_EFFECT_DROP) return false;
-                owned |= inst->collection_ownership_effect_kind ==
-                        PGY_COLLECTION_EFFECT_OWNED_STRING_PUSH
-                    || inst->collection_ownership_effect_kind ==
-                        PGY_COLLECTION_EFFECT_OWNED_STRING_SET
-                    || inst->collection_ownership_effect_kind ==
-                        PGY_COLLECTION_EFFECT_OWNED_STRING_POP;
-                borrowed |= inst->collection_ownership_effect_kind == PGY_COLLECTION_EFFECT_SHALLOW_MUTATION;
-            }
+                inst->collection_ownership_receiver_binding_id == binding &&
+                (inst->collection_ownership_effect_kind == PGY_COLLECTION_EFFECT_DROP ||
+                 inst->collection_ownership_effect_kind == PGY_COLLECTION_EFFECT_SHALLOW_MUTATION)) return false;
             ASTNode *roots[2];
             if (!mir_instruction_evaluation_roots(r, inst, roots)) return false;
             bool source_use = false;
@@ -510,7 +501,5 @@ bool mir_loop_cleanup_private_uses(const MIRRoutine *r, uint32_t binding, const 
                     return false;
         }
     }
-    if (owned && borrowed) return false;
-    *kind = owned ? 2u : 1u;
     return true;
 }

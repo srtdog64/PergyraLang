@@ -174,8 +174,18 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
         transpiler_mir_reasonf(reason, reason_cap, "MIR assignment opcode is missing or invalid");
         return false;
     }
+    const char *release = inst->replaced_value_type != NULL
+        ? transpiler_release_value_fn(ctx, inst->replaced_value_type) : NULL;
+    bool part = release != NULL && inst->replaced_value == NULL;
+    ctx->replaced_place = part ? inst->expr0 : NULL;
+    ctx->replaced_release = release;
     expr = transpiler_mir_emit_assignment_parts_with_ssa_map(
         inst->expr0, inst->expr1, operation, expected_type, ctx, ssa_map_out);
+    if (expr != NULL && ctx->replaced_place != NULL) {
+        free(expr);
+        expr = NULL;
+    }
+    ctx->replaced_place = NULL;
     if (expr == NULL) {
         if (reason != NULL && reason_cap > 0) {
             transpiler_mir_reasonf(reason, reason_cap,
@@ -186,15 +196,12 @@ transpiler_emit_mir_assignment_expr_stmt(CodeBuf *buf,
     }
 
     write_indent_to(buf, ctx->indent);
-    if (inst->replaced_value_type == NULL) {
+    if (inst->replaced_value_type == NULL || part) {
         codebuf_write(buf, "%s;\n", expr);
         free(expr);
         return true;
     }
-    /* A part of a record is named by its place, which runs nothing. */
-    const char *release = transpiler_release_value_fn(ctx, inst->replaced_value_type);
-    char *old = inst->replaced_value != NULL ? transpiler_render_ssa_name(ctx, inst->replaced_value)
-        : emit_expression_with_ssa_map(inst->expr0, ctx, ssa_map_out);
+    char *old = inst->replaced_value != NULL ? transpiler_render_ssa_name(ctx, inst->replaced_value) : NULL;
     if (release != NULL && old != NULL)
         codebuf_write(buf, "{ __auto_type _pgy_replaced = %s; %s; %s(&_pgy_replaced); }\n",
             old, expr, release);

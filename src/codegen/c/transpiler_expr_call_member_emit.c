@@ -7,6 +7,7 @@
 
 #include "../../common/string_compat.h"
 #include "../../compiler/mir/mir_generic_method_specialization.h"
+#include "../../compiler/mir/mir_value_release.h"
 #include "../../parser/ast_api.h"
 #include "../../semantic/diag_codes.h"
 #include "../codegen_slot_type_policy.h"
@@ -266,10 +267,12 @@ emit_call_member_style(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                         && !receiver_is_binding_place
                         && (obj->type == AST_CALL || !use_self_cell)) {
                         unsigned recv_id = (unsigned)ast_node_stable_id(call);
-                        receiver_prefix = strdup_fmt(
-                            "__auto_type __pgy_recv_%u = (%s); ", recv_id, obj_expr);
+                        /* One that waits in a slot is released there. */
+                        bool kept = mir_value_temp_of(&ctx->value_copies, obj) != NULL;
+                        receiver_prefix = strdup_fmt("__auto_type __pgy_recv_%u = %s(%s); ",
+                            recv_id, kept ? "&" : "", obj_expr);
                         free(obj_expr);
-                        obj_expr = strdup_fmt("__pgy_recv_%u", recv_id);
+                        obj_expr = strdup_fmt(kept ? "(*__pgy_recv_%u)" : "__pgy_recv_%u", recv_id);
                         if (receiver_prefix == NULL || obj_expr == NULL) {
                             free(receiver_prefix);
                             free(obj_expr);

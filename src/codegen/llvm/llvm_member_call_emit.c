@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "llvm_expr_boundary_projection_helpers.h"
 #include "llvm_expr_call_methods_domain_slice.h"
 #include "llvm_expr_constructor_calls.h"
 #include "llvm_expr_constructor_internal.h"
@@ -610,12 +611,16 @@ llvm_emit_member_call(ASTNode *node, LLVMGenCtx *ctx)
                 if (recv == NULL)
                     return llvm_member_call_error_recovery(ctx, node,
                         class_name, method_name, "could not lower receiver");
+                if (cls->is_pointer_self_host && LLVMTypeOf(recv) == cls->struct_type)
+                    recv = llvm_new_object_address(ctx, obj_node, recv, cls->struct_type);
                 args[0] = recv;
                 for (size_t i = 0; i < argc; i++) {
-                    LLVMValueRef arg_val = llvm_member_call_emit_arg(ctx,
-                        llvm_find_host_method_metadata_in_context(ctx,
-                            class_name, method_name),
+                    const MIRDeclMethod *meta = llvm_find_host_method_metadata_in_context(ctx,
+                        class_name, method_name);
+                    LLVMValueRef arg_val = llvm_member_call_emit_arg(ctx, meta,
                         i, ast_call_argument(node, i));
+                    arg_val = llvm_member_call_adjust_pointer_self_arg(ctx, meta, NULL,
+                        class_name, method_name, i, ast_call_argument(node, i), arg_val);
                     if (!llvm_member_call_store_arg(ctx, node, class_name,
                             method_name, args, i, arg_val))
                         return NULL;

@@ -145,20 +145,12 @@ mir_collection_validate_owned_local_transitions(
                 failure_stage = "owned-edge-retirement-fact";
                 if (cleanup_fact == NULL)
                     goto done;
-                /* Empty locals can acquire owned elements through MIR effects
-                 * even though their birth fact is not a transition-model
-                 * binding. The loop-cleanup owner already validates those
-                 * edges; only retirements for bindings represented in this
+                /* Only retirements for bindings represented in this
                  * transition view belong here. */
                 if (!pgy_collection_owned_local_fact_tracked(cleanup_fact))
                     continue;
-                /* mir_validate_loop_collection_cleanup already owns the
-                 * exact shallow/deep choice after applying every MIR effect
-                 * receipt. This consumer accepts only its sealed kind instead
-                 * of re-deriving it from the birth fact. */
                 failure_stage = "owned-edge-retirement-kind";
-                if (inst->collection_cleanup_kind != 1
-                    && inst->collection_cleanup_kind != 2)
+                if (inst->collection_cleanup_kind != 2)
                     goto done;
                 failure_stage = "owned-edge-retirement-target";
                 if (inst->collection_cleanup_target != SIZE_MAX &&

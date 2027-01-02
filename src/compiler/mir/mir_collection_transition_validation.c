@@ -6,8 +6,7 @@ mir_validate_collection_ownership_transitions_local(
     const MIRRoutine *routine,
     char **error_message)
 {
-    if (!mir_validate_loop_collection_cleanup(routine, error_message) ||
-        !mir_validate_value_releases(routine, error_message))
+    if (!mir_validate_loop_collection_cleanup(routine, error_message))
         return false;
     for (size_t block_id = 0; block_id < routine->block_count; block_id++) {
         const MIRBasicBlock *block = &routine->blocks[block_id];
@@ -230,10 +229,15 @@ mir_validate_collection_ownership_transitions_local(
                     }
                     if (inst->kind == MIR_INST_DEF
                         && inst->binding_syntax_id == fact->binding_syntax_id) {
+                        /* A name declared in a loop is another one on each
+                         * turn, and the last one is out of reach. What it
+                         * held is the release plan's to answer for. */
                         if (!mir_collection_empty_birth_ready(
                                 routine, inst, fact)
-                            || (state & ~(MIR_COLLECTION_STATE_UNBORN
-                                          | MIR_COLLECTION_STATE_RETIRED)) != 0) {
+                            || ((state & ~(MIR_COLLECTION_STATE_UNBORN
+                                           | MIR_COLLECTION_STATE_RETIRED)) != 0
+                                && !mir_collection_born_each_turn(
+                                    routine, inst, block_id))) {
                             free(outputs);
                             return mir_collection_empty_birth_error(
                                 routine, error_message,
@@ -293,7 +297,7 @@ mir_validate_collection_ownership_transitions_local(
         }
         free(outputs);
     }
-    return true;
+    return mir_validate_value_releases(routine, error_message);
 }
 
 bool

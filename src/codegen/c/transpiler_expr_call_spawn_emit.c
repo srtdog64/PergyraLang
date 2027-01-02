@@ -9,6 +9,7 @@
 #include "../../semantic/diag_codes.h"
 
 #include "../codegen_place_order.h"
+#include "../codegen_subject_argument_policy.h"
 #include "transpiler_call_constructor_result_emit.h"
 #include "transpiler_call_result_option_builtin_emit.h"
 #include "transpiler_context.h"
@@ -23,6 +24,7 @@
 #include "transpiler_expr_stdlib_collection_support.h"
 #include "transpiler_expr_type_infer.h"
 #include "transpiler_format.h"
+#include "transpiler_type_require.h"
 
 #include <stdlib.h>
 
@@ -291,6 +293,16 @@ emit_call_ordered(ASTNode *call, TranspilerCtx *ctx)
         : strdup_fmt("({ %s%s; })", prefix->data != NULL ? prefix->data : "", inner);
     if (result != inner)
         free(inner);
+    /* A new subject has to have an address that lasts for the block. */
+    if (result != NULL && frame.count != 0
+        && pgy_codegen_is_subject_constructor(transpiler_active_mir_identity(ctx), call)) {
+        char type[256];
+        char *fresh = transpiler_require_type_name_c_type_copy(ctx,
+                ast_identifier_name(ast_call_callee(call)), "subject constructor", type, sizeof(type))
+            ? strdup_fmt("((%s[]){ %s })[0]", type, result) : NULL;
+        free(result);
+        result = fresh;
+    }
 done:
     free(frame.arguments);
     codebuf_destroy(prefix);

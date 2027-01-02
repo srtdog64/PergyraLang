@@ -92,6 +92,12 @@ typedef struct
     bool             is_binding_like;
     bool             is_relation_layer;
     bool             is_pool_layer;
+    /* Of an object: every store puts storage of its own here, so a store
+     * releases what it replaces (mir_object_storage.h). */
+    bool             releases_storage;
+    /* Of an object: no slice that lies here stays anywhere when the object
+     * is gone. */
+    bool             keeps_slices;
     int              pool_capacity;
     MIRAbilityRef   *required_ability_refs;
     size_t           required_ability_ref_count;

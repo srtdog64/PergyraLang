@@ -19,18 +19,15 @@
 #include "../codegen_type_mapping.h"
 #include "transpiler_type_require.h"
 
-static void
-transpiler_mir_loop_binding_name(const MIRInstruction *inst,
+void
+transpiler_mir_loop_binding_name(uint32_t stable_id,
                                  const char *variable,
                                  char *buf,
                                  size_t buf_size)
 {
-    uint32_t stable_id;
-
     if (buf == NULL || buf_size == 0)
         return;
     buf[0] = '\0';
-    stable_id = mir_instruction_source_stable_id(inst);
     if (stable_id == 0) {
         snprintf(buf, buf_size, "_pgy_for_%s",
                  variable != NULL ? variable : "it");
@@ -105,8 +102,8 @@ transpiler_mir_emit_for_loop_init_inst(CodeBuf *buf,
     variable = inst->arg0;
     if (variable == NULL)
         return true;
-    transpiler_mir_loop_binding_name(inst, variable, loop_name,
-                                     sizeof(loop_name));
+    transpiler_mir_loop_binding_name(mir_instruction_source_stable_id(inst),
+                                     variable, loop_name, sizeof(loop_name));
     if (inst->branch_shape == MIR_BRANCH_FOR_IN) {
         transpiler_mir_loop_index_name(inst, variable, idx_name,
                                        sizeof(idx_name));
@@ -196,8 +193,8 @@ transpiler_mir_render_for_loop_condition_inst(
     variable = inst->arg0;
     if (variable == NULL)
         return NULL;
-    transpiler_mir_loop_binding_name(inst, variable, loop_name,
-                                     sizeof(loop_name));
+    transpiler_mir_loop_binding_name(mir_instruction_source_stable_id(inst),
+                                     variable, loop_name, sizeof(loop_name));
     if (inst->branch_shape == MIR_BRANCH_FOR_IN) {
         const char *collection_type = NULL;
         const char *length_field;
@@ -272,8 +269,8 @@ transpiler_mir_emit_loop_body_binding(CodeBuf *buf,
     variable = branch_inst->arg0;
     if (variable == NULL)
         return true;
-    transpiler_mir_loop_binding_name(branch_inst, variable, loop_name,
-                                     sizeof(loop_name));
+    transpiler_mir_loop_binding_name(mir_instruction_source_stable_id(branch_inst),
+                                     variable, loop_name, sizeof(loop_name));
     if (branch_inst->branch_shape == MIR_BRANCH_FOR_RANGE) {
         if (!transpiler_mir_set_loop_binding_name(ctx, ssa_map, variable,
                                                   loop_name)) {
@@ -351,8 +348,8 @@ transpiler_mir_emit_loop_backedge_increment(CodeBuf *buf,
     variable = branch_inst->arg0;
     if (variable == NULL)
         return true;
-    transpiler_mir_loop_binding_name(branch_inst, variable, loop_name,
-                                     sizeof(loop_name));
+    transpiler_mir_loop_binding_name(mir_instruction_source_stable_id(branch_inst),
+                                     variable, loop_name, sizeof(loop_name));
     transpiler_mir_loop_index_name(branch_inst, variable, idx_name,
                                    sizeof(idx_name));
 

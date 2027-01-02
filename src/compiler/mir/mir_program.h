@@ -56,6 +56,9 @@ struct MIRProgram
     const PgyStringLifetime *string_lifetime;
     /* Which declared types hold storage, asked by name (mir_storage_type.h). */
     struct MIRStorageIndex *storage_index;
+    /* Some field of an object may release what a store replaces
+     * (mir_object_storage.h). */
+    bool objects_followed;
     /* HIR-projected semantic region rows retained as MIR-owned facts. */
     bool        has_region_escape_facts;
     PgyRegionEscapeFact *region_escape_facts;

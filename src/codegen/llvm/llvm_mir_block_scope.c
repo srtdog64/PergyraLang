@@ -67,13 +67,15 @@ llvm_mir_seed_block_entry_scope(const MIRBasicBlock *mir_block,
 {
     if (mir_block == NULL)
         return;
-    for (size_t i = 0; i < mir_block->ssa_entry_value_count; i++) {
-        llvm_mir_bind_versioned_local_scope(ctx, vars, var_count,
-            mir_block->ssa_entry_values[i], NULL, false);
-    }
+    /* An older version can stay live until it is released, so the version
+     * that reaches the block is bound last. */
     for (size_t i = 0; i < mir_block->live_in_name_count; i++) {
         llvm_mir_bind_versioned_local_scope(ctx, vars, var_count,
             mir_block->live_in_names[i], NULL, false);
+    }
+    for (size_t i = 0; i < mir_block->ssa_entry_value_count; i++) {
+        llvm_mir_bind_versioned_local_scope(ctx, vars, var_count,
+            mir_block->ssa_entry_values[i], NULL, false);
     }
 }
 

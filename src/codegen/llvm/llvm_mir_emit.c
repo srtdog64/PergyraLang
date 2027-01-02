@@ -6,6 +6,7 @@
  */
 
 #ifdef PGY_LLVM_ENABLED
+#include "llvm_release_value.h"
 #include "llvm_string_result.h"
 
 #include "llvm_boundary_slot_param.h"
@@ -455,6 +456,7 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     LLVMValueRef *saved_locals = ctx->local_strings;
     LLVMValueRef *saved_stored = ctx->stored_arrays;
     LLVMValueRef *saved_value_slots = ctx->value_slots;
+    LLVMValueRef *saved_value_elements = ctx->value_elements;
     LLVMValueRef saved_carried = ctx->carried_strings;
     LLVMBasicBlockRef saved_bb = LLVMGetInsertBlock(ctx->builder);
     LLVMLexicalRegistrySnapshot lexical_snapshot =
@@ -570,6 +572,9 @@ llvm_emit_func_from_mir(const MIRRoutine *routine, LLVMGenCtx *ctx)
     llvm_mir_preregister_source_local_classes(ctx, routine);
 
     LLVMPositionBuilderAtEnd(ctx->builder, llvm_blocks[routine->entry_block]);
+    if (!llvm_copy_entry_values(ctx, routine)) goto restore_state;
+    /* A copy that asks for the case of a value ends in a block of its own. */
+    llvm_block_heads[routine->entry_block] = LLVMGetInsertBlock(ctx->builder);
     if (owner_sync != NULL) {
         LLVMVarEntry self_entry;
         if (llvm_scope_lookup_snapshot(ctx, "self", &self_entry)) {
@@ -671,6 +676,7 @@ restore_state:
     ctx->current_mir_routine = saved_mir_routine;
     ctx->local_strings = saved_locals;
     ctx->value_slots = saved_value_slots;
+    ctx->value_elements = saved_value_elements;
     ctx->stored_arrays = saved_stored;
     ctx->carried_strings = saved_carried;
     ctx->string_receipt = saved_receipt;

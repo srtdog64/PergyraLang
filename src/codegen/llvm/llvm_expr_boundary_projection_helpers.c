@@ -16,6 +16,7 @@
 #include "llvm_internal_api.h"
 #include "llvm_mir_signature.h"
 #include "llvm_mir_store_coercion.h"
+#include "llvm_release_value.h"
 
 LLVMValueRef
 llvm_materialize_call_argument(LLVMGenCtx *ctx, LLVMValueRef value,
@@ -29,6 +30,13 @@ llvm_materialize_call_argument(LLVMGenCtx *ctx, LLVMValueRef value,
         return NULL;
     LLVMBuildStore(ctx->builder, value, temporary);
     return temporary;
+}
+
+LLVMValueRef
+llvm_new_object_address(LLVMGenCtx *ctx, const ASTNode *node, LLVMValueRef value, LLVMTypeRef type)
+{
+    LLVMValueRef place = llvm_kept_place(ctx, node);
+    return place != NULL ? place : llvm_materialize_call_argument(ctx, value, type);
 }
 
 static LLVMValueRef
@@ -410,7 +418,7 @@ llvm_build_boundary_call_args(LLVMGenCtx *ctx, ASTNode *decl,
             }
             if (value != NULL && pointer_self) {
                 if (LLVMTypeOf(value) == expected_ty) {
-                    value = llvm_materialize_call_argument(ctx, value, expected_ty);
+                    value = llvm_new_object_address(ctx, arg_node, value, expected_ty);
                 } else if (LLVMGetTypeKind(LLVMTypeOf(value)) != LLVMPointerTypeKind) {
                     ctx->current_ret_type = saved_ret;
                     return llvm_boundary_args_error(ctx, arg_node,

@@ -1278,7 +1278,12 @@ COMPILER_SOURCES = $(COMPILER_DIR)/compiler.c \
                    $(COMPILER_DIR)/mir/mir_value_release_flow.c \
                    $(COMPILER_DIR)/mir/mir_value_release_names.c \
                    $(COMPILER_DIR)/mir/mir_value_release_read.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_expr.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_object.c \
+                   $(COMPILER_DIR)/mir/mir_object_storage.c \
                    $(COMPILER_DIR)/mir/mir_value_release_calls.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_makers.c \
+                   $(COMPILER_DIR)/mir/mir_value_release_look.c \
                    $(COMPILER_DIR)/mir/mir_storage_type.c \
                    $(COMPILER_DIR)/mir/mir_value_release_uses.c \
                    $(COMPILER_DIR)/mir/mir_intent_step_emit.c \
@@ -1936,7 +1941,12 @@ MIR_CORE_OBJECTS = $(BUILD_DIR)/compiler/mir.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_flow.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_names.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_read.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_expr.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_object.o \
+                   $(BUILD_DIR)/compiler/mir/mir_object_storage.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_calls.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_makers.o \
+                   $(BUILD_DIR)/compiler/mir/mir_value_release_look.o \
                    $(BUILD_DIR)/compiler/mir/mir_storage_type.o \
                    $(BUILD_DIR)/compiler/mir/mir_value_release_uses.o \
                    $(BUILD_DIR)/compiler/mir/mir_intent_step_emit.o \

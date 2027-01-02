@@ -289,6 +289,7 @@ typedef struct LLVMGenCtx
     LLVMValueRef *local_strings;
     LLVMValueRef *stored_arrays;
     LLVMValueRef *value_slots;
+    LLVMValueRef *value_elements; /* set where the body of the loop or the case starts */
     LLVMValueRef carried_strings;
     const MIRProgram *mir;  /* MIR-based emission support */
     MIRCollectionEffectEvidenceReceipt collection_effect_receipt;
@@ -341,6 +342,9 @@ typedef struct LLVMGenCtx
     const MIRInstruction *current_mir_instruction;
     /* What the current instruction copies before it stores or returns it. */
     MIRValueCopies value_copies;
+    LLVMValueRef    replaced_part;  /* taken out of an Array, released at its end */
+    const ASTNode  *replaced_place; /* the store there reads what it replaces */
+    LLVMValueRef    replaced_old;
     const MIRBasicBlock *current_defer_exit_block;
     ASTNode        *current_host_decl;
     const char     *current_class_name;

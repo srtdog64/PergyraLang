@@ -3,6 +3,8 @@
  * C backend stdlib call lowering owner.
  */
 
+#include "../../compiler/mir/mir_value_release.h"
+#include "transpiler_release_value_emit.h"
 #include "transpiler_expr_stdlib_builtin.h"
 
 #include <stdbool.h>
@@ -392,11 +394,13 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                 free(arr); free(idx); free(val);
                 return NULL;
             }
-            char *result = strdup_fmt(
-                owned_string
-                    ? "pgy_array_set_owned_%s(&%s, %s, %s)"
-                    : "pgy_array_set_%s(&%s, %s, %s)",
-                inner, arr, idx, val);
+            const char *released = mir_value_change_released(ctx->active_mir_instruction, call);
+            char *change = strdup_fmt(owned_string ? "pgy_array_set_owned_%s" : "pgy_array_set_%s", inner);
+            char *result = change == NULL ? NULL
+                : released != NULL ? transpiler_release_array_part(transpiler_release_value_fn(ctx, released),
+                    change, arr, idx, val)
+                : strdup_fmt("%s(&%s, %s, %s)", change, arr, idx, val);
+            free(change);
             free(arr); free(idx); free(val);
             return result;
         }
@@ -416,7 +420,8 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                 free(arr);
                 return NULL;
             }
-            bool owned_string =
+            const char *released = mir_value_change_released(ctx->active_mir_instruction, call);
+            bool owned_string = released == NULL &&
                 semantic_collection_owned_string_pop_receipt_ready(call, arg0);
             if (owned_string && strcmp(inner, "String") != 0) {
                 transpiler_set_backend_error_with_hints(ctx,
@@ -427,11 +432,12 @@ emit_call_stdlib_builtin(ASTNode *call, ASTNode *callee, TranspilerCtx *ctx)
                 free(arr);
                 return NULL;
             }
-            char *result = strdup_fmt(
-                owned_string
-                    ? "pgy_array_pop_owned_%s(&%s)"
-                    : "pgy_array_pop_%s(&%s)",
-                inner, arr);
+            char *change = strdup_fmt(owned_string ? "pgy_array_pop_owned_%s" : "pgy_array_pop_%s", inner);
+            char *result = change == NULL ? NULL
+                : released != NULL ? transpiler_release_array_part(transpiler_release_value_fn(ctx, released),
+                    change, arr, NULL, NULL)
+                : strdup_fmt("%s(&%s)", change, arr);
+            free(change);
             free(arr);
             return result;
         }

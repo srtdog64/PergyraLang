@@ -12,6 +12,7 @@
 #include "transpiler_expr_core_emit.h"
 #include "transpiler_format.h"
 #include "transpiler_overlay_projection.h"
+#include "transpiler_release_value_emit.h"
 #include "transpiler_slot_runtime_row.h"
 #include "transpiler_symbols.h"
 #include "transpiler_ordered_operand.h"
@@ -25,7 +26,7 @@ assignment_capture_identity(TranspilerCtx *ctx, const char *target,
 {
     const char *prefixes[] = {
         "_pgy_update_array_", "_pgy_update_index_", "_pgy_update_value_",
-        "_pgy_slice_set_", "_pgy_assign_target_", "_pgy_assign_value_"
+        "_pgy_slice_set_", "_pgy_assign_target_", "_pgy_assign_value_", "_pgy_replaced_"
     };
     for (;;) {
         int id = ++ctx->tmp_counter;
@@ -97,9 +98,16 @@ assignment_emit_store(TranspilerCtx *ctx, ASTNode *target_node,
                      * suffix: an Array<String> element is Array_String. */
                     char suffix[128];
                     sanitize_c_suffix(inner, suffix, sizeof(suffix));
-                    result = strdup_fmt(
-                        "pgy_array_set_%s(&%s, (size_t)(%s), %s)",
-                        suffix, array, index, value);
+                    if (ctx->replaced_place != NULL && ctx->replaced_place == target_node) {
+                        char *change = strdup_fmt("pgy_array_set_%s", suffix);
+                        result = transpiler_release_array_part(ctx->replaced_release, change, array, index, value);
+                        ctx->replaced_place = NULL;
+                        free(change);
+                    } else {
+                        result = strdup_fmt(
+                            "pgy_array_set_%s(&%s, (size_t)(%s), %s)",
+                            suffix, array, index, value);
+                    }
                 } else {
                     int id = assignment_capture_identity(ctx, array, index, value);
                     char *old = strdup_fmt("pgy_array_get_%s(_pgy_update_array_%d, _pgy_update_index_%d)",
@@ -298,14 +306,24 @@ assignment_emit_store(TranspilerCtx *ctx, ASTNode *target_node,
                 return NULL;
             }
         }
+        /* What the place holds once the new value is made is what the store
+         * replaces: a call in there may have put it there. */
+        char *held = NULL, *release = NULL;
+        if (ctx->replaced_place != NULL && ctx->replaced_place == target_node) {
+            held = strdup_fmt("__auto_type _pgy_replaced_%d = *_pgy_assign_target_%d; ", target_id, target_id);
+            release = strdup_fmt("%s(&_pgy_replaced_%d); ", ctx->replaced_release, target_id);
+            ctx->replaced_place = NULL;
+        }
         result = strdup_fmt(
             "({ %s__auto_type _pgy_assign_target_%d = &(%s); "
-            "__auto_type _pgy_assign_value_%d = (%s); "
+            "__auto_type _pgy_assign_value_%d = (%s); %s"
             "*_pgy_assign_target_%d = _pgy_assign_value_%d; "
-            "%s_pgy_assign_value_%d; })",
+            "%s%s_pgy_assign_value_%d; })",
             invalidation != NULL ? invalidation : "", target_id, target,
-            target_id, value, target_id, target_id,
-            post_sync != NULL ? post_sync : "", target_id);
+            target_id, value, held != NULL ? held : "", target_id, target_id,
+            post_sync != NULL ? post_sync : "", release != NULL ? release : "", target_id);
+        free(held);
+        free(release);
         free(invalidation);
         free(post_sync);
         free(target);

@@ -1,5 +1,6 @@
 #ifdef PGY_LLVM_ENABLED
 
+#include "llvm_release_value.h"
 #include "llvm_expr_aggregate.h"
 #include "llvm_expr_assignment_member_projection.h"
 
@@ -205,6 +206,7 @@ llvm_emit_assignment_store(ASTNode *diagnostic_anchor,
                 index64 = LLVMTypeOf(idx) == ctx->type_i64 ? idx
                     : LLVMBuildSExtOrBitCast(ctx->builder, idx,
                         ctx->type_i64, llvm_tmp_name(ctx));
+                llvm_hold_array_part(ctx, target, array_ptr, elem_type, index64);
                 llvm_array_emit_raw_nominal_set(ctx, node, "ArraySet",
                     array_ptr, elem_type, index64, val, &placeholder);
                 return ctx->has_error ? NULL : val;
@@ -268,6 +270,7 @@ llvm_emit_assignment_store(ASTNode *diagnostic_anchor,
                     ctx->type_i64, llvm_tmp_name(ctx));
             }
             LLVMValueRef args[] = { array_ptr, index64, val };
+            llvm_hold_array_part(ctx, target, array_ptr, elem_type, index64);
             LLVMBuildCall2(ctx->builder, fn->fn_type, fn->fn, args, 3, "");
             return val;
         }
@@ -310,6 +313,12 @@ llvm_emit_assignment_store(ASTNode *diagnostic_anchor,
                     ? LLVMBuildSExt(ctx->builder, val, field_type, llvm_tmp_name(ctx))
                     : LLVMBuildTrunc(ctx->builder, val, field_type, llvm_tmp_name(ctx));
             }
+        }
+        /* What the place holds once the new value is made is what the store
+         * replaces: a call in there may have put it there. */
+        if (ctx->replaced_place != NULL && ctx->replaced_place == target) {
+            ctx->replaced_old = LLVMBuildLoad2(ctx->builder, field_type, gep, "replaced");
+            ctx->replaced_place = NULL;
         }
         LLVMBuildStore(ctx->builder, val, gep);
         llvm_emit_host_projection_invalidations(ctx, target);

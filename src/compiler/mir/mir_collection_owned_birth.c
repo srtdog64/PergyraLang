@@ -66,6 +66,40 @@ mir_collection_empty_birth_error(const MIRRoutine *routine,
 }
 
 bool
+mir_collection_born_each_turn(const MIRRoutine *routine, const MIRInstruction *birth, size_t block_id)
+{
+    for (size_t b = 0; b < routine->block_count; b++)
+        for (size_t i = 0; i < routine->blocks[b].instruction_count; i++) {
+            const MIRInstruction *other = &routine->blocks[b].instructions[i];
+            if (other != birth && other->kind == MIR_INST_DEF && other->ast == birth->ast)
+                return false;
+        }
+    bool *seen = calloc(routine->block_count, sizeof(*seen));
+    bool repeats = false;
+    if (seen == NULL)
+        return false;
+    for (bool grew = true; grew && !repeats;) {
+        grew = false;
+        for (size_t b = 0; b < routine->block_count; b++) {
+            const MIRBasicBlock *block = &routine->blocks[b];
+            const size_t next[2] = {block->succ_true, block->succ_false};
+            const bool has[2] = {block->has_succ_true, block->has_succ_false};
+            if (b != block_id && !seen[b])
+                continue;
+            for (size_t k = 0; k < 2; k++) {
+                if (!has[k] || next[k] >= routine->block_count)
+                    continue;
+                repeats |= next[k] == block_id;
+                grew |= !seen[next[k]];
+                seen[next[k]] = true;
+            }
+        }
+    }
+    free(seen);
+    return repeats;
+}
+
+bool
 mir_collection_owned_birth_ready(const MIRRoutine *routine, const MIRInstruction *inst,
                                 const MIRCollectionOwnershipFact *fact)
 {

@@ -11,6 +11,7 @@
 #include "mir_ability_ref.h"
 #include "mir_signature_metadata.h"
 #include "mir_source_local_types.h"
+#include "mir_storage_type.h"
 #include "mir_parallel_capture_facts.h"
 #include "mir_region_escape_facts.h"
 #include "mir_generic_method_specialization.h"
@@ -244,7 +245,7 @@ mir_destroy(MIRProgram *mir)
     free(mir->routines);
     mir_free_collection_effect_evidence(mir);
     free((void *)mir->string_lifetime);
-    free(mir->storage_index);
+    mir_storage_index_free(mir);
     free(mir);
 }
 

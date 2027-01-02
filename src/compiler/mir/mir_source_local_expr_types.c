@@ -5,6 +5,7 @@
 #include "mir_source_local_expr_binding_facts.h"
 #include "mir_source_local_expr_call_facts.h"
 #include "mir_branch_source_facts.h"
+#include "mir_decl_headers.h"
 #include "../../parser/ast_api.h"
 
 const char *
@@ -32,12 +33,13 @@ mir_source_local_expr_type_name(const MIRProgram *program,
     case AST_TUPLE_LITERAL:
         return ast_tuple_literal_semantic_type_name(expr);
     case AST_ARRAY_LITERAL:
-        if (ast_array_literal_count(expr) > 0
-            && ast_array_literal_element(expr, 0) != NULL) {
+        /* `None()` and `[]` have no type of their own, another element may. */
+        for (size_t i = 0; i < ast_array_literal_count(expr); i++) {
             const char *inner = mir_source_local_expr_type_name(program,
-                routine, scratch, ast_array_literal_element(expr, 0));
-            return mir_source_local_type_scratch_format(scratch, "Array",
-                inner);
+                routine, scratch, ast_array_literal_element(expr, i));
+            if (inner != NULL)
+                return mir_source_local_type_scratch_format(scratch, "Array",
+                    inner);
         }
         return NULL;
     case AST_IDENTIFIER: {
@@ -46,8 +48,15 @@ mir_source_local_expr_type_name(const MIRProgram *program,
                 routine, ast_identifier_binding_syntax_id(expr));
         if (match_binding != NULL)
             return match_binding->binding_type_name;
-        return mir_source_local_identifier_type_name(program, routine,
-            expr);
+        const char *named = mir_source_local_identifier_type_name(program,
+            routine, expr);
+        /* A case without a payload is bound to the enum that declares it. */
+        uint32_t id = ast_identifier_binding_syntax_id(expr);
+        for (size_t i = 0; named == NULL && id != 0 && program != NULL && i < program->decl_header_count; i++)
+            if (mir_decl_header_source_syntax_id(&program->decl_headers[i]) == id &&
+                mir_decl_header_ast_type_or(&program->decl_headers[i], AST_PROGRAM) == AST_ENUM_DECL)
+                named = program->decl_headers[i].name;
+        return named;
     }
     case AST_ARRAY_ACCESS: {
         const char *collection_type = mir_source_local_expr_type_name(

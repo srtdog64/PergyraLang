@@ -36,9 +36,12 @@ bool llvm_init_local_release_storage(LLVMGenCtx *ctx, const MIRRoutine *routine,
             LLVMBuildStore(ctx->builder, LLVMConstNull(type), ctx->stored_arrays[i]);
         }
     }
+    ctx->value_elements = routine->value_element_count == 0 ? NULL : pgy_arena_calloc(&ctx->scratch,
+        routine->value_element_count * sizeof(*ctx->value_elements));
     ctx->value_slots = routine->value_slot_count == 0 ? NULL : pgy_arena_calloc(&ctx->scratch,
         routine->value_slot_count * sizeof(*ctx->value_slots));
-    if (routine->value_slot_count != 0 && !ctx->value_slots) {
+    if ((routine->value_slot_count != 0 && !ctx->value_slots) ||
+        (routine->value_element_count != 0 && !ctx->value_elements)) {
         llvm_set_mir_memory_exhausted(ctx, "Cannot allocate slots for values without a name");
         return false;
     }

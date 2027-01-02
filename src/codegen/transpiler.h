@@ -383,6 +383,9 @@ typedef struct
      * arguments are bound; an argument's own nested call enters and leaves
      * before its outer call does. */
     struct TranspilerOrderedCall *ordered_call;
+    /* The store to this place reads what it replaces, and releases it so. */
+    const ASTNode *replaced_place;
+    const char *replaced_release;
 
     /* Whether the program declares any `type` alias: 0 not yet counted,
      * 1 none, 2 some. Alias resolution of type names skips the header

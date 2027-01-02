@@ -14,6 +14,7 @@
 #include "transpiler_overlay_zone_relation_bind.h"
 #include "transpiler_zone_action_cause_emit.h"
 #include "transpiler_zone_specialization_emit.h"
+#include "transpiler_release_value_emit.h"
 #include "transpiler_zone_methods_emit.h"
 #include "transpiler_zone_struct_emit.h"
 #include "transpiler_zone_frontier_emit.h"
@@ -159,7 +160,8 @@ transpiler_emit_zone_decl_impl(ASTNode *node,
         &shared_view,
         &method_view);
 
-    if (!transpiler_emit_zone_struct_decl(ctx, node, name))
+    if (!transpiler_emit_zone_struct_decl(ctx, node, name)
+        || !transpiler_define_method_releases(ctx, name, true))
         return;
     transpiler_emit_zone_layer_accessors(ctx, node, name);
 

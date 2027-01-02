@@ -1,3 +1,4 @@
+#include "transpiler_release_value_emit.h"
 #include "transpiler_world_select_event_emit.h"
 
 #include <stdbool.h>
@@ -567,6 +568,8 @@ transpiler_emit_world_decl_impl(ASTNode *node,
             NULL, 0, NULL, true, ctx->out, ctx);
     }
 
+    if (!transpiler_define_method_releases(ctx, name, true))
+        return;
     transpiler_emit_hosted_methods_from_mir_or_error(name, "(anonymous-world)",
         "world", &method_view, ctx);
 }

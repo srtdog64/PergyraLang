@@ -68,7 +68,8 @@ llvm_emit_mir_block_with_exprs(const MIRBasicBlock *mir_block,
     }
     if (!llvm_mir_remap_active_match_bindings(routine, mir_block, ctx))
         return;
-    if (!llvm_mir_emit_match_case_body_binding(routine, mir_block, ctx))
+    if (!llvm_mir_emit_match_case_body_binding(routine, mir_block, ctx) ||
+        !llvm_copy_value_elements(ctx, routine, mir_block->id))
         return;
 
     const MIRInstruction *ended = NULL;

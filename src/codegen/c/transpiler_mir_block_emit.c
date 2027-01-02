@@ -118,7 +118,8 @@ transpiler_emit_mir_block_statements(CodeBuf *buf, const ASTNode *func_decl,
         return false;
     }
     if (!transpiler_mir_emit_match_case_body_binding(
-            buf, mir_routine, block, ctx, ssa_map_out)) {
+            buf, mir_routine, block, ctx, ssa_map_out) ||
+        !transpiler_copy_value_elements(ctx, buf, mir_routine, block->id)) {
         ctx->active_ssa_map = saved_active_ssa_map;
         ctx->active_mir_instruction = saved_active_mir_instruction;
         return false;

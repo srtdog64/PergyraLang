@@ -93,6 +93,9 @@ mir_collection_empty_birth_error(const MIRRoutine *routine,
                                  const MIRInstruction *inst,
                                  const MIRCollectionOwnershipFact *fact,
                                  MIRCollectionTransitionState state);
+/* The only birth of its name lies in a loop, where each turn has another. */
+bool
+mir_collection_born_each_turn(const MIRRoutine *routine, const MIRInstruction *birth, size_t block_id);
 bool
 mir_collection_owned_birth_ready(const MIRRoutine *routine, const MIRInstruction *inst,
                                 const MIRCollectionOwnershipFact *fact);

@@ -1,3 +1,4 @@
+#include "mir_value_release.h"
 #include "mir_branch_source_facts_shared.h"
 
 bool
@@ -43,7 +44,8 @@ mir_collection_binding_move_matches(const MIRRoutine *routine,
         for (size_t i = 0; i < block->instruction_count; i++) {
             const MIRInstruction *instruction = &block->instructions[i];
             if (instruction->binding_syntax_id
-                    != destination_binding_syntax_id)
+                    != destination_binding_syntax_id
+                || mir_value_release_planned(instruction))
                 continue;
             if (instruction->kind != MIR_INST_DEF
                 || instruction->source_stable_id != destination_binding_syntax_id

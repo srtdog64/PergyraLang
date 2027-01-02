@@ -148,7 +148,20 @@ typedef struct
     const char      *type_name;
     size_t           slot;
     bool             copied;    /* the slot takes a copy of the value */
+    bool             backing;   /* of an Array literal: its elements stay */
 } MIRValueTemp;
+
+/* What a loop or a case gives a name to, when the storage it lies in may be
+ * released before its last read, or the body changes it. The name takes a
+ * copy at the top of the block `body`, and a release gives back what the
+ * name holds then. */
+typedef struct
+{
+    size_t           body;
+    uint32_t         taken_by;  /* the source identity of the loop or the case */
+    bool             in_loop;
+    const char      *name, *type_name;
+} MIRValueElement;
 
 /* What an instruction still has to copy, and to keep for its end, while a
  * backend emits it. */
@@ -160,6 +173,7 @@ typedef struct
     const MIRValueTemp *temps;
     size_t              temp_count, caught;
     const ASTNode      *catching;
+    size_t              catching_row;
 } MIRValueCopies;
 
 typedef struct
@@ -182,8 +196,9 @@ typedef struct
     uint32_t         collection_ownership_source_binding_id;
     /* Lowering-owned iteration retirement, separate from source-call receipts.
      * Target SIZE_MAX means the routine exit; other targets are exact CFG edges. */
-    uint32_t         collection_cleanup_kind; /* 0 none, 1 String backing, 2 owned Strings, 3 scalar backing, 4 the record in abi_type_name */
+    uint32_t         collection_cleanup_kind; /* 0 none, 2 the keys of a map, 3 a runtime row, 4 the type in abi_type_name */
     size_t           collection_cleanup_target;
+    size_t           collection_cleanup_element; /* of the element it releases, one more; 0 for a name */
     const char     **uses;
     size_t           use_count;
     size_t           use_capacity;
@@ -554,6 +569,13 @@ typedef struct
     ASTNode    *expression;
 } MIRIntentTerminalTransitionFact;
 
+/* The parameters some slices look at, a bit each. `whole`: at storage that is
+ * the parameter's own; otherwise only where slices in it look. */
+typedef struct
+{
+    uint64_t any, whole;
+} MIRParamLooks;
+
 typedef struct
 {
     /* Owning program inventory for exact cross-owner joins such as method
@@ -653,6 +675,8 @@ typedef struct
     size_t             intent_terminal_transition_capacity;
     /* Every return hands the caller Array storage nothing else holds. */
     bool               returns_owned_value;
+    /* No result holds any storage: empty Arrays, texts of the program. */
+    bool               returns_empty;
     /* Bit p: the routine keeps nothing of its String or record parameter p
      * once it is done. A caller may release what it passed when neither the
      * call nor its result needs it. */
@@ -660,14 +684,28 @@ typedef struct
     /* The types of the slots the values without a name wait in. */
     const char *const *value_slot_types;
     size_t             value_slot_count;
+    const MIRValueElement *value_elements;
+    size_t             value_element_count;
     /* Of those, the ones the result may look into, when it is not made here. */
     uint64_t           result_sees;
+    /* Of those, the ones that slices in the result may look at, whoever made
+     * the rest of it. */
+    MIRParamLooks      result_keeps;
+    /* The same for slices it leaves in its inout records and in objects. */
+    MIRParamLooks      inout_keeps;
     /* Bit p: the routine stores into parts of its inout record p, and every
      * caller owns what it passes, so the parts stored over are released. */
     uint64_t           params_lose;
+    /* Bit p: the routine assigns its parameter p and releases what it holds
+     * then, so it starts with a copy of what the caller passed. */
+    uint64_t           params_copied;
+    const char       **entry_value_names;  /* of the parameters, when asked for */
     /* Bit p: no caller releases what it passes as p, so the routine changes
      * it in place and takes no copy. */
     uint64_t           params_spent;
+    /* Running the routine may release what an object holds, and its result
+     * may look into one. */
+    bool               objects_lose, result_sees_objects;
     bool               produces_string_receipt;
     size_t             string_receipt_width;
     bool               string_receipt_general;

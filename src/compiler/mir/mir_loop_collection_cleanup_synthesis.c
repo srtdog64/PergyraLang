@@ -225,7 +225,7 @@ const MIRResourceRuntimeRow *mir_collection_retirement_runtime_row(const MIRInst
         ? &inst->resource_runtime_fact : NULL;
 }
 
-static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding,
+static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding, size_t element,
     const char *value, uint32_t kind, size_t target, const MIRResourceRuntimeRow *runtime,
     const char *record)
 {
@@ -238,14 +238,14 @@ static bool cleanup_matches(const MIRInstruction *inst, uint32_t binding,
     return inst->kind == MIR_INST_CLEANUP_EDGE && inst->name != NULL &&
         strcmp(inst->name, LOOP_RETIRE) == 0 && inst->binding_syntax_id == binding &&
         inst->collection_cleanup_kind == kind && inst->collection_cleanup_target == target &&
-        inst->arg0 != NULL && strcmp(inst->arg0, value) == 0 &&
-        inst->use_count == 1 && inst->uses != NULL && inst->uses[0] != NULL &&
-        strcmp(inst->uses[0], value) == 0 &&
+        inst->arg0 != NULL && strcmp(inst->arg0, value) == 0 && inst->collection_cleanup_element == element &&
+        (element != 0 ? inst->use_count == 0 : inst->use_count == 1 && inst->uses != NULL &&
+            inst->uses[0] != NULL && strcmp(inst->uses[0], value) == 0) &&
         inst->ast == NULL && inst->expr0 == NULL && inst->expr1 == NULL &&
         !inst->has_collection_ownership_receipt;
 }
 
-static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
+static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding, size_t element,
     const char *value, uint32_t kind, size_t target, bool issue, size_t *expected,
     const MIRResourceRuntimeRow *runtime, const char *record)
 {
@@ -254,7 +254,7 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     if (!issue) {
         size_t found = 0;
         for (size_t i = 0; i < block->instruction_count; i++)
-            found += cleanup_matches(&block->instructions[i], binding, value, kind, target, runtime, record);
+            found += cleanup_matches(&block->instructions[i], binding, element, value, kind, target, runtime, record);
         return found == 1;
     }
     MIRInstruction inst = {0};
@@ -264,6 +264,7 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
     inst.arg0 = value;
     inst.collection_cleanup_kind = kind;
     inst.collection_cleanup_target = target;
+    inst.collection_cleanup_element = element;
     inst.abi_type_name = record;
     if (runtime != NULL) {
         if (!mir_materialize_resource_runtime_row(r, runtime->abi_type_name,
@@ -271,22 +272,24 @@ static bool issue_or_check(MIRRoutine *r, size_t b, uint32_t binding,
             !inst.resource_runtime_fact.runtime_call_abi_id) return false;
         inst.resource_runtime_fact_present = true;
     }
-    char *use = pergyra_strdup(value);
-    if (use == NULL || !append_owned_name(&inst.uses, &inst.use_count, &inst.use_capacity, use)) return false;
+    /* The variable of a loop or a case has no versions. */
+    char *use = element == 0 ? pergyra_strdup(value) : NULL;
+    if (element == 0 && use == NULL) return false;
+    if (use != NULL && !append_owned_name(&inst.uses, &inst.use_count, &inst.use_capacity, use)) return false;
     if (mir_commit_instruction(r, block, &inst)) {
         r->cleanup_instruction_count++;
         return true;
     }
-    free((void *)inst.uses[0]);
+    if (use != NULL) free((void *)inst.uses[0]);
     free((void *)inst.uses);
     return false;
 }
 
-bool mir_record_value_release(MIRRoutine *r, size_t block, uint32_t binding,
+bool mir_record_value_release(MIRRoutine *r, size_t block, uint32_t binding, size_t element,
     const char *value, size_t target, bool issue, size_t *expected, const char *type_name)
 {
     const MIRResourceRuntimeRow *runtime = mir_storage_release_row(type_name);
-    return issue_or_check(r, block, binding, value, runtime != NULL ? 3 : 4, target, issue, expected,
+    return issue_or_check(r, block, binding, element, value, runtime != NULL ? 3 : 4, target, issue, expected,
         runtime, runtime == NULL ? type_name : NULL);
 }
 
@@ -297,13 +300,12 @@ static const MIRResourceRuntimeRow *map_release_row(const char *type)
         ? mir_abi_resource_runtime_row_for_type_name(type, "ReleaseStorage") : NULL;
 }
 
+/* The keys of a map are released with the map's own rows. Every other Array
+ * is released by the value release plan. */
 static bool local_array_origin(const MIRCollectionOwnershipFact *fact)
 {
-    return fact->origin == PGY_COLLECTION_ORIGIN_EMPTY_LITERAL ||
-        fact->origin == PGY_COLLECTION_ORIGIN_CALL_RESULT ||
-        fact->origin == PGY_COLLECTION_ORIGIN_OWNED_LITERAL ||
-        (fact->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS &&
-            fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT);
+    return fact->origin == PGY_COLLECTION_ORIGIN_MAP_KEYS &&
+        fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT;
 }
 
 static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
@@ -417,14 +419,11 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
                 }
             }
         }
-        uint32_t kind = 0;
+        uint32_t kind = runtime != NULL ? 3 : 2;
         bool valid = true;
         bool private = runtime != NULL
             ? map_private_uses(r, binding, value, local->type_name, region, false)
-            : mir_loop_cleanup_private_uses(r, binding, value, region,
-                fact->element_ownership == PGY_STRING_ARRAY_OWNED_ELEMENTS ||
-                fact->element_ownership == PGY_STRING_ARRAY_MAP_KEYS_SNAPSHOT, &kind);
-        if (runtime != NULL) kind = 3;
+            : mir_loop_cleanup_private_uses(r, binding, value, region);
         if (private)
             for (size_t q = 0; valid && q < count; q++) {
                 size_t b = queue[q];
@@ -435,12 +434,12 @@ static bool loop_cleanup(MIRRoutine *r, bool issue, char **error)
                     /* Abort/unreachable is not a continuing cleanup exit. */
                     for (size_t i = 0; i < block->instruction_count; i++)
                         if (block->instructions[i].kind == MIR_INST_RETURN)
-                            valid = issue_or_check(r, b, binding, value,
+                            valid = issue_or_check(r, b, binding, 0, value,
                                 kind, SIZE_MAX, issue, &expected, runtime, NULL);
                 } else for (size_t s = 0; valid && s < 2; s++)
                     if (targets[s] < r->block_count && !region[targets[s]] &&
                         (s == 0 || targets[s] != targets[0]))
-                        valid = issue_or_check(r, b, binding, value,
+                        valid = issue_or_check(r, b, binding, 0, value,
                             kind, targets[s], issue, &expected, runtime, NULL);
             }
         free(region);

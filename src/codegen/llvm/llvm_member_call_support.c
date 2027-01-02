@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../codegen_subject_argument_policy.h"
+#include "llvm_expr_boundary_projection_helpers.h"
 #include "llvm_inventory_host_methods.h"
 #include "llvm_inventory_internal.h"
 #include "llvm_mir_store_coercion.h"
@@ -160,6 +162,11 @@ llvm_member_call_adjust_pointer_self_arg(LLVMGenCtx *ctx,
             /* A subject parameter takes the participant's address. */
             LLVMValueRef address =
                 llvm_subject_argument_address(ctx, arg_node, param_cls);
+            if (address == NULL && !ctx->has_error && arg_val != NULL
+                && LLVMTypeOf(arg_val) == param_cls->struct_type
+                && pgy_codegen_is_subject_constructor(
+                    llvm_active_mir_identity(ctx), arg_node))
+                address = llvm_new_object_address(ctx, arg_node, arg_val, param_cls->struct_type);
             if (address == NULL && !ctx->has_error) {
                 llvm_set_error_at_with_hints(ctx, arg_node,
                     PGY_CODE_LLVM_TYPE_UNSUPPORTED,

@@ -484,7 +484,7 @@ bool mir_plan_string_result_releases(MIRProgram *program)
             if (!b->is_reachable || b->instruction_count < 2) continue;
             MIRInstruction *def = &b->instructions[b->instruction_count - 2];
             const MIRInstruction *branch = &b->instructions[b->instruction_count - 1];
-            if (def->string_receipt_forward || def->kind != MIR_INST_DEF || !def->expr0 || def->expr0->type != AST_CALL ||
+            if (def->string_receipt_forward || def->defines_released_value || def->kind != MIR_INST_DEF || !def->expr0 || def->expr0->type != AST_CALL ||
                 branch->kind != MIR_INST_BRANCH || branch->branch_shape != MIR_BRANCH_MATCH_CASE)
                 continue;
             bool option = branch->match_subject_family == PGY_MATCH_SUBJECT_OPTION &&

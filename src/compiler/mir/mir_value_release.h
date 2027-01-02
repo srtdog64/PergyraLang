@@ -23,6 +23,13 @@ const char *mir_value_copies_take(MIRValueCopies *copies, const ASTNode *node);
 /* The slot the value of `node` has to wait in, or NULL. */
 const MIRValueTemp *mir_value_temp_take(MIRValueCopies *copies, const ASTNode *node);
 
+/* The row of a value that waits in a slot, or NULL. */
+const MIRValueTemp *mir_value_temp_of(const MIRValueCopies *copies, const ASTNode *node);
+
 bool mir_value_copies_done(const MIRValueCopies *copies);
+
+/* The type of what `call` takes out of an Array and the instruction then
+ * releases, or NULL when it is no such change. */
+const char *mir_value_change_released(const MIRInstruction *inst, const ASTNode *call);
 
 #endif

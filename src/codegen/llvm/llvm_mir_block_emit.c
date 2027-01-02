@@ -33,7 +33,8 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
     for (size_t i = 0; i < block->instruction_count; i++) {
         const MIRInstruction *inst = &block->instructions[i];
         if (inst->collection_cleanup_kind == 0 || inst->collection_cleanup_target != target) continue;
-        LLVMValueRef storage = llvm_mir_get_var(vars, count, inst->arg0);
+        LLVMValueRef storage = inst->collection_cleanup_element == 0 ? llvm_mir_get_var(vars, count, inst->arg0)
+            : ctx->value_elements != NULL ? ctx->value_elements[inst->collection_cleanup_element - 1] : NULL;
         const MIRResourceRuntimeRow *runtime = mir_collection_retirement_runtime_row(inst);
         if (inst->collection_cleanup_kind == 3 && runtime == NULL) {
             llvm_set_mir_topology_invalid(ctx, "MIR scalar retirement has no runtime ABI fact");
@@ -46,8 +47,7 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
                 ? "pgy_map_drop_string_value_raw_export"
                 : strcmp(runtime->call_shape, "map_ptr_to_void") == 0
                     ? "pgy_map_drop_raw_export" : runtime->runtime_fn) :
-            (inst->collection_cleanup_kind == 2 ?
-                "pgy_array_drop_owned_String" : "pgy_array_drop_storage_raw_export");
+            "pgy_array_drop_owned_String";
         LLVMFuncEntry *fn = record ? NULL : llvm_lookup_function(ctx, name);
         if (storage == NULL || (!record && (fn == NULL || fn->fn == NULL))) {
             llvm_set_mir_topology_invalid(ctx, "MIR collection retirement is missing SSA storage or runtime ABI");
@@ -64,10 +64,7 @@ bool llvm_mir_collection_retirements(LLVMGenCtx *ctx, const MIRBasicBlock *block
             llvm_set_mir_topology_invalid(ctx, "MIR releases a record whose type has no release");
             return false;
         }
-        LLVMValueRef args[] = {storage,
-            LLVMBuildIntCast2(ctx->builder, LLVMSizeOf(ctx->type_i8ptr), ctx->type_i64, false, "retire.element.size")};
-        LLVMBuildCall2(ctx->builder, fn->fn_type, fn->fn, args,
-            runtime != NULL || inst->collection_cleanup_kind == 2 ? 1 : 2, "");
+        LLVMBuildCall2(ctx->builder, fn->fn_type, fn->fn, &storage, 1, "");
     }
     return true;
 }
@@ -141,12 +138,15 @@ llvm_mir_emit_assign(const MIRRoutine *routine, const MIRInstruction *inst,
         }
         old = LLVMBuildLoad2(ctx->builder, LLVMGetAllocatedType(place), place, "replaced");
     } else if (inst->replaced_value_type != NULL) {
-        /* A part of a record is named by its place, which runs nothing. */
-        old = llvm_emit_expression(inst->expr0, ctx);
-        if (old == NULL) return false;
+        ctx->replaced_place = inst->expr0;
     }
     LLVMValueRef assigned = llvm_emit_mir_assignment_parts(
         routine, inst, inst->expr0, inst->expr0, inst->expr1, ctx);
+    if (ctx->replaced_place != NULL && !ctx->has_error)
+        llvm_set_mir_topology_invalid(ctx, "LLVM MIR store does not read what it replaces");
+    if (ctx->replaced_old != NULL) old = ctx->replaced_old;
+    ctx->replaced_place = NULL;
+    ctx->replaced_old = NULL;
     if (assigned == NULL && !ctx->has_error)
         llvm_set_mir_topology_invalid(ctx,
             "LLVM MIR ASSIGN expression could not be lowered");
