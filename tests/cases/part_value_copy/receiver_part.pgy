@@ -1,0 +1,29 @@
+// A method reads the object it is called on. A local it takes from a field,
+// directly or through a call, is a value of its own: changing it leaves the
+// object as it was.
+struct Row { public name: String; public rows: Array<Int>; }
+func Same(r: Row) -> Row { return r; }
+func Wide(r: Row) -> Row { r.rows[0] = 50; return r; }
+func Grow(inout r: Row) { ArrayPush(r.rows, 1); r.rows[0] = 60; }
+func Take(inout into: Row, from: Row) { into = from; into.rows[0] = 70; }
+func Give(inout into: Row, from: Row) { into = from; }
+class Tools {
+    public var row: Row = Row("r", [1])
+    func A(self) -> Int { var r = Same(self.row); r.rows[0] = 5; return r.rows[0]; }
+    func B(self) -> Int { var r = self.row; Grow(r); return r.rows[0]; }
+    func C(self) -> Int { var r = Row("q", [2]); Take(r, self.row); return r.rows[0]; }
+    func D(self) -> Int { var r = Row("q", [2]); Give(r, self.row); r.rows[0] = 8; return r.rows[0]; }
+    func E(self, b: Bool) -> Int { var r = Row("q", [2]); if b { r = self.row; } r.rows[0] = 9; return r.rows[0]; }
+    func F(self) -> Int { let all: Array<Row> = [self.row]; var t = all[0]; t.rows[0] = 11; return t.rows[0]; }
+    func G(self) -> Int { let r = Wide(self.row); return r.rows[0]; }
+}
+func Main() -> Void {
+    let t = Tools(Row("a", [3]));
+    Log(t.A()); Log(t.row.rows[0]);
+    Log(t.B()); Log(t.row.rows[0]);
+    Log(t.C()); Log(t.row.rows[0]);
+    Log(t.D()); Log(t.row.rows[0]);
+    Log(t.E(true)); Log(t.row.rows[0]);
+    Log(t.F()); Log(t.row.rows[0]);
+    Log(t.G()); Log(t.row.rows[0]);
+}

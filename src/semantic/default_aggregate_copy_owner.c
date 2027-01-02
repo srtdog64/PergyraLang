@@ -209,6 +209,22 @@ static void clone_record_parts(MoveWalk *walk, MoveState *state, ASTNode *argume
     }
 }
 
+/* The receiver a method reads is the caller's own object: no call copies it. */
+static bool copy_reads_receiver(const FuncParam *param)
+{
+    return param->mode == PARAM_MODE_DEFAULT && param->type == NULL && param->name != NULL &&
+        strcmp(param->name, "self") == 0;
+}
+
+static bool copy_binding_is_receiver(const MoveWalk *walk, uint32_t binding)
+{
+    for (size_t p = 0; p < ast_func_param_count(walk->routine); p++) {
+        const FuncParam *param = ast_func_param(walk->routine, p);
+        if (param != NULL && ast_func_param_stable_id(param) == binding) return copy_reads_receiver(param);
+    }
+    return false;
+}
+
 /* `made_at` is the expression a copy landing would clone: the value itself,
  * or the call whose result shares the value's storage. */
 static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value, ASTNode *made_at,
@@ -329,7 +345,9 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
         }
         /* A call that lends an argument no binding names returns the
          * storage it reads; the move owner tracks a named one's loan, which
-         * a part of a value being made shares as any other part does. */
+         * a part of a value being made shares as any other part does. A
+         * receiver is used again once the method ends, so a later change
+         * through the result has to reach its part. */
         ASTNode *callee = semantic_param_publication_callee(walk->ctx, value, p);
         char path[512];
         uint32_t named = 0;
@@ -338,7 +356,8 @@ static void copy_record_made_at(MoveWalk *walk, MoveState *state, ASTNode *value
         SemanticPublishedValue read = semantic_param_publication_value(walk->ctx, argument);
         if (callee != NULL && !walk->landing_only && read.ok &&
             semantic_default_aggregate_value(walk->ctx, read.type) &&
-            (walk->recording_parts || !move_walk_access_path(argument, &named, path, sizeof(path))) &&
+            (walk->recording_parts || !move_walk_access_path(argument, &named, path, sizeof(path)) ||
+                copy_binding_is_receiver(walk, named)) &&
             semantic_param_publication_formal_for_actual(walk->ctx, value, p, &formal) &&
             semantic_default_aggregate_formal_moves_settled(walk->ctx, callee, formal, &settled) && settled &&
             semantic_default_aggregate_formal_lends(walk->ctx, callee, formal)) {
@@ -496,8 +515,8 @@ static void copy_changed_at(MoveWalk *walk, MoveState *state, const ASTNode *pat
     move_walk_copy_end(&traversal);
 }
 
-/* An inout formal is the caller's own place, which the caller reads after
- * the call returns. Where a copy of one of its paths changed since, and the
+/* An inout formal or a receiver is the caller's own place, which the caller
+ * reads after the call returns. Where a copy of one of its paths changed since, and the
  * path was not assigned since, that place may hold storage the change
  * freed: the exit is refused, and the next analysis copies the path where
  * it was copied when Clone copies it whole. A by-value formal changed
@@ -507,13 +526,19 @@ void move_walk_copy_inout_at_exit(MoveWalk *walk, const MoveState *state, ASTNod
 {
     for (size_t p = 0; p < ast_func_param_count(walk->routine); p++) {
         const FuncParam *param = ast_func_param(walk->routine, p);
-        if (param == NULL || param->mode != PARAM_MODE_MUT_REF) continue;
+        if (param == NULL || (param->mode != PARAM_MODE_MUT_REF && !copy_reads_receiver(param))) continue;
         for (size_t i = 0; i < state->count; i++) {
             const MovedPath *row = &state->rows[i];
             /* An inout formal is never moved or lent: either is refused
-             * where it is made. Its only other rows are copies changed. */
-            if (row->binding != ast_func_param_stable_id(param) || row->carrier != 0 || row->lending_call == NULL)
+             * where it is made. Its only other rows are copies changed. A
+             * receiver's part that moved is used again by the caller. */
+            if (row->binding != ast_func_param_stable_id(param) || row->carrier != 0) continue;
+            if (row->callee != NULL && copy_reads_receiver(param)) {
+                if (row->lending_call == NULL && !row->outward_borrow_escape)
+                    (void)refuse_use(walk, row->argument != NULL ? row->argument : exit, row);
                 continue;
+            }
+            if (row->lending_call == NULL) continue;
             if (!semantic_loan_copy_landing_select_carrier(
                     walk->ctx, row->lending_call))
                 walk->failed = true;
@@ -522,12 +547,13 @@ void move_walk_copy_inout_at_exit(MoveWalk *walk, const MoveState *state, ASTNod
                 PGY_FIX_RECLAIM_OR_TRACE_EARLIER_MOVE, exit,
                 "'%s%s' shares its storage with the copy made on line %u, which changed it, when this function returns.\n"
                 "Reason:\n"
-                "- inout parameter '%s' is the caller's own place, which the caller reads after the call\n"
+                "- %s '%s' is the caller's own place, which the caller reads after the call\n"
                 "- the change may have freed the storage that place still holds\n"
                 "Fix:\n"
                 "- assign the changed copy back to '%s%s' before returning\n"
                 "- or change a fresh value instead",
-                param->name, row->fields, row->lending_call->line, param->name, param->name, row->fields);
+                param->name, row->fields, row->lending_call->line,
+                copy_reads_receiver(param) ? "receiver" : "inout parameter", param->name, param->name, row->fields);
         }
     }
 }
