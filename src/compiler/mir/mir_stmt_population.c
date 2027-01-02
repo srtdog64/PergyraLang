@@ -108,7 +108,8 @@ mir_stmt_is_control_flow(const ASTNode *stmt, const MIRBasicBlock *mir_block)
         return hir_stmt_ast_is_cfg_owned_control(stmt);
     if (hir_stmt_ast_is_unconditional_cfg_owned_control(stmt))
         return true;
-    if (mir_block->has_succ_true || mir_block->has_succ_false) {
+    /* A block nothing reaches may have lost its edges. */
+    if (mir_block->has_succ_true || mir_block->has_succ_false || !mir_block->is_reachable) {
         if (hir_stmt_ast_is_cfg_owned_control(stmt))
             return true;
     }

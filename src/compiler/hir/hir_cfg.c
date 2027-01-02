@@ -1,3 +1,4 @@
+#include "hir_lower_cfg_internal.h"
 #include "hir_cfg_internal.h"
 
 #include <stdint.h>
@@ -75,11 +76,41 @@ hir_cfg_append_name_unique(const char ***names,
     return true;
 }
 
+static void
+hir_cfg_mark_reachable(HIRRoutine *routine, size_t block_id)
+{
+    if (routine == NULL || !routine->has_cfg || block_id >= routine->cfg.block_count)
+        return;
+
+    HIRBasicBlock *block = &routine->cfg.blocks[block_id];
+    if (block->is_reachable)
+        return;
+    block->is_reachable = true;
+
+    if (block->has_succ_true)
+        hir_cfg_mark_reachable(routine, block->succ_true);
+    if (block->has_succ_false)
+        hir_cfg_mark_reachable(routine, block->succ_false);
+}
+
+/* Nothing runs after an `if` or a `match` whose arms all leave. The block
+ * that follows leads nowhere, or the join behind it would wait for a value
+ * from it. */
+static void
+hir_cfg_end_dead_blocks(HIRRoutine *routine)
+{
+    hir_cfg_mark_reachable(routine, routine->cfg.entry_block);
+    for (size_t i = 0; i < routine->cfg.block_count; i++)
+        if (!routine->cfg.blocks[i].is_reachable && routine->cfg.blocks[i].terminator_kind == HIR_BLOCK_GOTO)
+            hir_cfg_set_unreachable(&routine->cfg.blocks[i]);
+}
+
 bool
 hir_finalize_cfg(HIRRoutine *routine)
 {
     if (routine == NULL || !routine->has_cfg || routine->cfg.blocks == NULL)
         return true;
+    hir_cfg_end_dead_blocks(routine);
 
     for (size_t i = 0; i < routine->cfg.block_count; i++) {
         HIRBasicBlock *block = &routine->cfg.blocks[i];
@@ -100,23 +131,6 @@ hir_finalize_cfg(HIRRoutine *routine)
     }
 
     return true;
-}
-
-static void
-hir_cfg_mark_reachable(HIRRoutine *routine, size_t block_id)
-{
-    if (routine == NULL || !routine->has_cfg || block_id >= routine->cfg.block_count)
-        return;
-
-    HIRBasicBlock *block = &routine->cfg.blocks[block_id];
-    if (block->is_reachable)
-        return;
-    block->is_reachable = true;
-
-    if (block->has_succ_true)
-        hir_cfg_mark_reachable(routine, block->succ_true);
-    if (block->has_succ_false)
-        hir_cfg_mark_reachable(routine, block->succ_false);
 }
 
 /* A derived reachability bit is not authority for deleting a source receipt.
