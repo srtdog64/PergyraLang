@@ -217,11 +217,14 @@ expr_is_contextual_literal(const ASTNode *expr, const Type *site_type)
         && type_is_constructed_named(site_type, "HashMap");
 }
 
-/* Whether a literal holds None, Ok, Err, Some or `[]`, whose type is complete
- * only once the literal's place says what it stores. */
+/* Whether a value is None, Ok, Err or Some, or a literal that holds one of
+ * them or `[]`: its type is complete only once its place says what it
+ * stores. */
 bool
-semantic_literal_takes_place_type(const ASTNode *expr)
+semantic_value_takes_place_type(const ASTNode *expr)
 {
+    const ASTNode *name = expr != NULL && expr->type == AST_CALL
+        ? ast_call_callee(expr) : expr;
     bool map = expr != NULL && expr->type == AST_MAP_LITERAL;
     size_t count = map ? ast_map_literal_count(expr)
         : expr != NULL && expr->type == AST_ARRAY_LITERAL
@@ -230,18 +233,15 @@ semantic_literal_takes_place_type(const ASTNode *expr)
     for (size_t i = 0; i < count; i++) {
         const ASTNode *element = map ? ast_map_literal_value(expr, i)
             : ast_array_literal_element(expr, i);
-        const ASTNode *name = element != NULL && element->type == AST_CALL
-            ? ast_call_callee(element) : element;
 
         if (semantic_expr_is_empty_collection_value(element)
-            || semantic_literal_takes_place_type(element)
-            || (name != NULL && name->type == AST_IDENTIFIER
-                && ast_identifier_binding_syntax_id(name) == 0
-                && pgy_match_variant_lookup(ast_identifier_name(name))
-                    != PGY_MATCH_VARIANT_NONE))
+            || semantic_value_takes_place_type(element))
             return true;
     }
-    return false;
+    return name != NULL && name->type == AST_IDENTIFIER
+        && ast_identifier_binding_syntax_id(name) == 0
+        && pgy_match_variant_lookup(ast_identifier_name(name))
+            != PGY_MATCH_VARIANT_NONE;
 }
 
 /* Option absence gets a concrete payload type only from this exact typed

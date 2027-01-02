@@ -358,12 +358,11 @@ type_check_assignment(ASTNode *expr, SemanticContext *ctx)
     bool tracked_value_place = value_binding != NULL
         && semantic_classify_ownership_type(value_binding->type, ctx)
             == OWNERSHIP_TYPE_BORROW_TRACKED;
-    /* An empty collection, or a literal with an element that takes its type
-     * from the literal, needs the target's type as its storage site, so the
-     * target is typed first. */
+    /* An empty collection, and what is made of None, Ok or Err, needs the
+     * target's type as its storage site, so the target is typed first. */
     bool target_typed_first = operation != AST_ASSIGN_SET
         || semantic_expr_is_empty_collection_value(value)
-        || semantic_literal_takes_place_type(value);
+        || semantic_value_takes_place_type(value);
 
     reject_if_embedded_world_zone_mutation(ctx, expr, target, "assignment");
     if (target_typed_first && target_type == NULL)

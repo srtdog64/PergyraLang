@@ -150,6 +150,7 @@ test_semantic_enter_isolated_cwd(void)
 #include "tests/semantic/test_semantic_squiggle.cases.h"
 #include "tests/semantic/test_semantic_callable_capability.cases.h"
 #include "tests/semantic/test_semantic_generic_call_binding.cases.h"
+#include "tests/semantic/test_semantic_assigned_tag.cases.h"
 #include "tests/semantic/test_semantic_intent_compensation_coverage.cases.h"
 #include "tests/semantic/test_semantic_member_location.cases.h"
 #include "tests/semantic/test_semantic_array_preservation_facet.cases.h"
@@ -225,6 +226,7 @@ main(void)
     test_squiggle_advisory();
     test_callable_capability_inference();
     test_generic_call_binding();
+    test_assigned_tag_takes_the_type_of_its_place();
 
     printf("\n=== Results: %d passed, %d failed ===\n", g_pass, g_fail);
 
