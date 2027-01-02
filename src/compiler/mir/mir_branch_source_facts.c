@@ -1,3 +1,4 @@
+#include "mir_value_release.h"
 #include "mir_branch_source_facts_shared.h"
 
 const MIRMatchBindingTypeFact *
@@ -213,6 +214,11 @@ mir_collection_binding_type_name(const MIRRoutine *routine,
             && ast_func_param_stable_id(param) == binding_syntax_id) {
             parameter_matches++;
             parameter_type = mir_routine_param_type_name(routine, i);
+            /* A receiver is written without its type. */
+            if (parameter_type == NULL && i == 0
+                && routine->kind == MIR_SCOPE_METHOD && param->name != NULL
+                && strcmp(param->name, "self") == 0)
+                parameter_type = routine->owner_name;
         }
     }
     if (local != NULL)
@@ -347,7 +353,8 @@ mir_collection_member_source_matches(const MIRRoutine *routine,
         for (size_t i = 0; i < block->instruction_count; i++) {
             const MIRInstruction *instruction = &block->instructions[i];
             if (instruction->binding_syntax_id
-                    != destination_binding_syntax_id)
+                    != destination_binding_syntax_id
+                || mir_value_release_planned(instruction))
                 continue;
             if (instruction->kind != MIR_INST_DEF
                 || instruction->source_stable_id

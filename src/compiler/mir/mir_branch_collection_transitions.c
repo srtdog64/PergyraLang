@@ -173,7 +173,9 @@ mir_collection_member_receipt_ready(const MIRRoutine *routine,
             || (param->mode != PARAM_MODE_DEFAULT
                 && param->mode != PARAM_MODE_MUT_REF)
             || carriage == MIR_PARAM_CARRIAGE_READONLY_REF
-            || carriage != mir_param_carriage_from_source_mode(param->mode))
+            /* An object is passed as itself, whatever the source says. */
+            || (carriage != MIR_PARAM_CARRIAGE_MUTABLE_IDENTITY
+                && carriage != mir_param_carriage_from_source_mode(param->mode)))
             return false;
     }
     if (matches == 1)

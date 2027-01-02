@@ -109,7 +109,9 @@ mir_collection_owned_birth_ready(const MIRRoutine *routine, const MIRInstruction
             call_row = graph.nodes[call_row].left;
         bool ready = call_row >= 0 && (size_t)call_row < graph.count
             && strcmp(graph.nodes[call_row].kind, "call") == 0
-            && strcmp(graph.nodes[call_row].call_target_kind, "direct") == 0
+            && strcmp(graph.nodes[call_row].call_target_kind,
+                ast_call_callee(call)->type == AST_MEMBER_ACCESS
+                    ? "member" : "direct") == 0
             && graph.nodes[call_row].call_target_syntax_id
                 == fact->origin_syntax_id;
         mir_json_expression_graph_dispose(&graph);

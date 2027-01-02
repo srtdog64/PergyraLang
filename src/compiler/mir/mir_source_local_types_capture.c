@@ -29,13 +29,16 @@ mir_source_local_initializer_call_capture(MIRRoutine *routine, ASTNode *declarat
     ASTNode *call = ast_let_initializer(declaration);
     ASTNode *callee = call != NULL && call->type == AST_CALL ? ast_call_callee(call) : NULL;
     uint32_t producer = 0, builtin = 0;
-    if (callee == NULL || callee->type != AST_IDENTIFIER
+    if (callee == NULL
+        || (callee->type != AST_IDENTIFIER && callee->type != AST_MEMBER_ACCESS)
         || ast_call_semantic_callee_value_binding_id(call) != 0)
         return true;
     if (ast_call_semantic_callee_decl_id(call) != 0
         && ast_call_semantic_callee_declared_callable(call)
         && !ast_call_semantic_callee_is_stdlib(call))
         producer = 3;
+    else if (callee->type != AST_IDENTIFIER)
+        return true;
     else if (mir_checked_stdlib_call(call)
         && strcmp(ast_identifier_name(callee), "MapKeys") == 0)
         producer = 1;
