@@ -18,6 +18,7 @@ printf 'NESTED PASS iterations=1000\n' >"$work/nested.expected"
 printf 'first\n77\n' >"$work/local-indexed.expected"
 printf 'first\n77\n' >"$work/inout-indexed.expected"
 printf 'first\nvalue0\nvalue1\nvalue2\n' >"$work/loop-carried.expected"
+printf 'ok' >"$work/local-branches.expected"
 for backend in c llvm; do
     suffix=c
     runtime=()
@@ -27,7 +28,7 @@ for backend in c llvm; do
         runtime=("$work/runtime.o")
         forward=Forward
     fi
-    for case in operands reader match nested local-indexed inout-indexed loop-carried; do
+    for case in operands reader match nested local-indexed inout-indexed loop-carried local-branches; do
         input="$work/$case.$suffix"
         fixture=tests/ownership/temporary_string.pgy
         host=()
@@ -41,6 +42,8 @@ for backend in c llvm; do
             fixture=tests/cases/inout_formal_element_store/constructor_argument_then_set_copied_valid.pgy
         elif [[ "$case" = loop-carried ]]; then
             fixture=tests/ownership/loop_carried_record_string.pgy
+        elif [[ "$case" = local-branches ]]; then
+            fixture=tests/ownership/local_string_branches.pgy
         elif [[ "$case" = match ]]; then
             fixture=tests/ownership/temporary_string_result.pgy
             host=(-DFORWARD="$forward" -DFORWARD_SCALAR="${forward}Scalar"

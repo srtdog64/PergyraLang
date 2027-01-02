@@ -19,18 +19,29 @@ import json, sys
 with open(sys.argv[1], encoding="utf-8") as source:
     mir = json.load(source)
 assert mir["schema"] == "pgy.mir.v1"
-rows = [i for r in mir["routines"] if r.get("name") == "Main"
-        for b in r["blocks"] for i in b["instructions"]
-        if i.get("kind") == "cleanup" and i.get("name") == "local-collection-retire"
-        and i.get("arg0") == "items.1"]
+rows = [release for r in mir["routines"] if r.get("name") == "Main"
+        for release in r["value_release_plan"]["releases"] if release["value"] == "items.1"]
 assert len(rows) == 1
-row = rows[0]
-assert row["binding_syntax_id"] and row["collection_cleanup"] == {
-    "binding_syntax_id": row["binding_syntax_id"], "kind": 2, "target": None}
+assert rows[0]["binding_syntax_id"] and rows[0]["type"] == "Array<String>" and rows[0]["target"] is None
+PY_MIR
+# The C function may keep the storage, so no plan may release it.
+pgy_run_with_timeout 45 "$WORK/join_shadow.mir.json" "$WORK/join_shadow.mir.err" \
+    "$PGY" --native-pipeline --mir-json \
+    "$(pgy_path_for_compiler "$PGY" "${CASES}_join_shadow_invalid.pgy")" || fail "join shadow MIR"
+python3 - "$WORK/join_shadow.mir.json" <<'PY_MIR' || fail "storage a C function may keep is released"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    mir = json.load(source)
+bodies = {r["name"]: r for r in mir["routines"]}
+for name in ("Join", "Main"):
+    assert not (bodies[name].get("value_release_plan") or {}).get("releases")
+    assert not any((i.get("collection_cleanup") or {}).get("kind") for b in bodies[name]["blocks"]
+                   for i in b["instructions"] if i["kind"] == "cleanup")
 PY_MIR
 for backend in ${PGY_TEST_BACKENDS:-c llvm}; do
     [[ "$backend" == c || "$backend" == llvm ]] || fail "unknown backend $backend"
-    for name in positive explicit sanitized declared indexed nominal join join_shadow_restored indexed_clone; do
+    for name in positive explicit sanitized declared indexed nominal join join_shadow_restored indexed_clone \
+        escaped deferred indexed_escape nominal_mutation map_keys; do
         artifact="$WORK/$name.$backend.exe"
         pgy_run_with_timeout 45 "$WORK/$name.$backend.build.out" "$WORK/$name.$backend.build.err" \
             "$PGY" --native-pipeline "--backend=$backend" \
@@ -47,24 +58,14 @@ for backend in ${PGY_TEST_BACKENDS:-c llvm}; do
         [[ "$name" != indexed ]] || expected=row0row1row2
         [[ "$name" != indexed_clone ]] || expected=first77
         [[ "$name" != nominal ]] || expected=3
+        [[ "$name" != nominal_mutation ]] || expected=6
+        [[ "$name" != map_keys ]] || expected=12
         [[ "$name" != join ]] || expected=xxxx
+        [[ "$name" != escaped ]] || expected=x
+        [[ "$name" != deferred ]] || expected=1
+        [[ "$name" != indexed_escape ]] || expected=row2
         [[ "$name" != join_shadow_restored ]] || expected=""
         [[ "$actual" == "$expected" ]] || fail "$name/$backend output $actual"
     done
-    for invalid in escaped deferred indexed_escape nominal_mutation join_shadow; do
-    artifact="$WORK/$invalid.$backend.exe"
-    if pgy_run_with_timeout 45 "$WORK/$invalid.$backend.out" "$WORK/$invalid.$backend.err" \
-        "$PGY" --native-pipeline "--backend=$backend" \
-        "$(pgy_path_for_compiler "$PGY" "${CASES}_${invalid}_invalid.pgy")" \
-        -o "$(pgy_path_for_compiler "$PGY" "$artifact")"; then
-        fail "$invalid storage was granted automatic retirement"
-    else
-        status=$?
-        [[ "$status" == 1 ]] || fail "$invalid storage exit $status"
-    fi
-    grep -Eq 'PGY_SEM_BORROW_ESCAPE|MIR collection ownership transition is invalid' \
-        "$WORK/$invalid.$backend.out" "$WORK/$invalid.$backend.err" || fail "unrelated refusal"
-    [[ ! -e "$artifact" ]] || fail "$invalid storage published an artifact"
-    done
 done
-echo "[loop-local-collection] PASS: builtin/declared reads, restored inout shadow, borrowed/owned and read-only nominal carriers, continue/break/return, nested loops and explicit drops; escape/defer/unproved mutating carriers refuse; evidence: $WORK"
+echo "[loop-local-collection] PASS: builtin/declared reads, restored inout shadow, borrowed/owned, read-only and changed nominal carriers, continue/break/return, nested loops and explicit drops; what leaves the loop is copied or handed on; storage a C function may keep has no release; evidence: $WORK"

@@ -1,0 +1,144 @@
+// A parameter a function changes for its caller gives back a value of its
+// own, which the caller owns. What the call returns may be a part of the old
+// value, and several calls of one expression may change the same place, which a name
+// after them reads again.
+struct Row { public name: String; public rows: Array<Int>; }
+struct Tag { var label: String; var note: String; }
+struct Names { var names: Array<String>; var ids: Array<Int>; let size: Int; }
+struct Pair { var tag: Tag; var names: Names; }
+struct Two { public left: Option<String>; public right: String; }
+
+func Word(n: Int) -> String { return "w" + ToString(n); }
+
+// The parameter takes a part of another argument, a static text or the value
+// of another parameter.
+func Part(row: Row, inout out: String) -> Int {
+    let name: String = row.name;
+    out = name;
+    return StringLength(name);
+}
+func Same(text: String, inout out: String) -> Int {
+    let copy: String = text;
+    out = copy;
+    return StringLength(copy);
+}
+func Static(inout text: String) -> Void { text = "static"; }
+func Moved(inout from: String, inout out: String) -> Int {
+    out = from;
+    from = "x" + ToString(1);
+    return 4;
+}
+func Returned(inout row: Row, inout out: String) -> String {
+    out = row.name;
+    row.name = "y" + ToString(1);
+    return out;
+}
+func Both(inout a: String, inout b: String, k: Int) -> Void {
+    let text: String = Word(k);
+    a = text;
+    b = text;
+}
+
+func Parts() -> Void {
+    var out: String = Word(1);
+    var from: String = "b" + ToString(1);
+    Log(Part(Row("k" + ToString(1), []), out)); Log(out);
+    Log(Same("k" + ToString(23), out)); Log(out);
+    Static(out); Log(out);
+    Log(Moved(from, out)); Log(out); Log(from);
+    var row: Row = Row("r" + ToString(5), [5]);
+    Log(Returned(row, out) + out + row.name);
+    Both(from, out, 8); Log(from + out);
+}
+
+// An Array assigned on both branches or in a loop, and changed after the join.
+func Joined(inout xs: Array<Int>, flip: Bool) -> Int {
+    if flip { xs = Clone(xs); } else { xs = [9, 8, 7]; }
+    ArrayPush(xs, 5);
+    ArraySet(xs, 1, 6);
+    return xs[1] + ArrayLength(xs);
+}
+func Looped(inout xs: Array<String>) -> Int {
+    var i: Int = 0;
+    while i < 2 {
+        xs = Clone(xs);
+        i = i + 1;
+    }
+    if ArrayLength(xs) > 0 { ArraySet(xs, 0, Word(40)); }
+    Log(xs[0]);
+    return ArrayLength(xs);
+}
+
+func Joins() -> Void {
+    var a: Array<Int> = [1, 2];
+    Log(Joined(a, true)); Log(a[1]);
+    var b: Array<Int> = [1];
+    Log(Joined(b, false)); Log(b[0]);
+    var c: Array<String> = [Word(2), Word(3)];
+    Log(Looped(c)); Log(c[0] + c[1]);
+}
+
+// Parts of a local record leave through two parameters.
+func Build(k: Int) -> Pair {
+    var names: Array<String> = [];
+    ArrayPush(names, "q" + ToString(k));
+    let ids: Array<Int> = [k];
+    return Pair(Tag("r" + ToString(k), "z"), Names(names, ids, k));
+}
+func Fill(inout tag: Tag, inout names: Names) -> Void {
+    let built: Pair = Build(7);
+    tag = built.tag;
+    names = built.names;
+}
+
+func Records() -> Void {
+    var names: Array<String> = [];
+    ArrayPush(names, Word(4));
+    var all: Names = Names(names, [1, 2], 1);
+    var tag: Tag = Tag(Word(4), "n" + ToString(4));
+    Fill(tag, all);
+    Log(tag.label + tag.note + all.names[0]);
+}
+
+// Calls of one expression that change the same place.
+func Set(inout rows: Array<String>, at: Int, text: String) -> Int {
+    ArraySet(rows, at, text + "!");
+    return StringLength(rows[at]);
+}
+func Turn(inout row: Row) -> Two {
+    row.name = row.name + "x";
+    return Two(Some(row.name), "k" + ToString(row.rows[0]));
+}
+func Text(o: Option<String>) -> String {
+    match o { case Some(t): return t; case None: return "-"; }
+}
+func Three(inout row: Row) -> String { return Text(Turn(row).left) + (Text(Turn(row).left) + Turn(row).right); }
+func Gave(inout out: String) -> String {
+    out = out + "q";
+    return out;
+}
+func Renamed(inout row: Row, n: Int) -> Bool {
+    row.name = "r" + ToString(n);
+    return n < 9;
+}
+
+func Repeated() -> Void {
+    var rows: Array<String> = ["a" + ToString(1), "b" + ToString(2)];
+    Log(Set(rows, 0, "x") + Set(rows, 1, rows[0]));
+    Log(StringLength(rows[1]) + Set(rows, 1, "yy") + StringLength(rows[1]));
+    Log(rows[0] + rows[1]);
+    var row: Row = Row("a" + ToString(1), [2]);
+    Log(Three(row)); Log(row.name);
+    Log(Text(Turn(row).left) + Turn(row).right); Log(row.name);
+    var out: String = "o" + ToString(1);
+    Log(Gave(out) + out + Gave(out) + out);
+    if Gave(out) == out && Gave(out) + "q" != out { Log(Gave(out) + out); }
+    if Renamed(row, 3) && Renamed(row, 4) && StringLength(row.name) == 2 { Log(row.name); }
+}
+
+func Main() -> Void {
+    Parts();
+    Joins();
+    Records();
+    Repeated();
+}

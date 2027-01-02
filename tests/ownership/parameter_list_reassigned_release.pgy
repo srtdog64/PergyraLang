@@ -1,0 +1,16 @@
+enum Shape { Dot, Word(text: String), Num(n: Int) }
+func Show(xs: Array<Shape>) -> String {
+    var t: String = "";
+    for x in xs { match x { case Dot: t = t + "."; case Word(w): t = t + w; case Num(n): t = t + ToString(n); } }
+    return t;
+}
+func Rebuilt(xs: Array<Shape>, k: Int) -> String {
+    match xs[0] { case Dot: Log("d"); case Word(w): Log(w); case Num(n): Log("n"); }
+    xs = [xs[7 % ArrayLength(xs)]];
+    xs = [Word("e"), xs[0], Num(k)];
+    return Show(xs);
+}
+func Main() {
+    Log(Rebuilt([Dot, Word("a" + "b"), Num(4)], 1));
+    Log(Rebuilt([Word("q"), Num(4)], 2));
+}

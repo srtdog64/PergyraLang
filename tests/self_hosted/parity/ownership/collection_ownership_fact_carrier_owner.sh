@@ -13,6 +13,7 @@ PGY="$(pgy_select_optional_exe_binary "${PGY_BIN:-$ROOT_DIR/bin/pgy}")"
 DRIVER="$(pgy_select_optional_exe_binary "${PGY_SELF_DRIVER_BIN:-$ROOT_DIR/bin/pgy-self-driver}")"
 SOURCE="tests/concept_semantics/hashmap/map_keys_owned_drop_valid.pgy"
 EMPTY_SOURCE="tests/concept_semantics/hashmap/empty_string_array_fact_valid.pgy"
+CLEANUP_SOURCE="tests/self_hosted/parity/fixture/loop_local_collection_cleanup_map_keys.pgy"
 OWNED_LITERAL_SOURCE="tests/cases/function_param_flow_summary/array_slice_view_reader_valid.pgy"
 MIXED_LITERAL_SOURCE="tests/concept_semantics/hashmap/owned_string_literal_mixed_borrow_unknown_valid.pgy"
 UNKNOWN_SOURCE="tests/concept_semantics/hashmap/unknown_string_array_drop.pgy"
@@ -72,6 +73,9 @@ assert before["schema"]=="pgy.mir.v1" and "map_storage_birth_receipts" not in be
 assert after["schema"]=="pgy.mir.v1+map-storage-birth.1" and after["map_storage_birth_receipts"]
 assert {k:v for k,v in after.items() if k not in ("schema","map_storage_birth_receipts")} == {k:v for k,v in before.items() if k!="schema"}
 PYMIR
+(cd "$ROOT_DIR" && "$PGY" --test-native-mir-json-oracle "$CLEANUP_SOURCE") \
+    >"$WORK_DIR/native-cleanup.json" 2>"$WORK_DIR/native-cleanup.err" ||
+    fail "ordinary native MIR producer rejected the loop-local MapKeys fixture"
 (cd "$ROOT_DIR" && "$PGY" --test-native-mir-json-oracle "$EMPTY_SOURCE") \
     >"$WORK_DIR/native-empty.json" 2>"$WORK_DIR/native-empty.err" ||
     fail "native MIR producer rejected the empty-literal origin fixture"
@@ -606,7 +610,8 @@ mkdir -p "$WORK_DIR/mutations"
 python3 - "$WORK_DIR/native.json" "$WORK_DIR/native-empty.json" \
     "$WORK_DIR/native-owned-literal.json" "$WORK_DIR/native-unknown.json" \
     "$WORK_DIR/self-call-result.json" "$WORK_DIR/native-binding-move.json" \
-    "$WORK_DIR/native-nested-member.json" "$WORK_DIR/mutations" <<'PY'
+    "$WORK_DIR/native-nested-member.json" "$WORK_DIR/mutations" \
+    "$WORK_DIR/native-cleanup.json" <<'PY'
 import copy
 import json
 import pathlib
@@ -620,6 +625,7 @@ call_result_path = pathlib.Path(sys.argv[5])
 move_path = pathlib.Path(sys.argv[6])
 nested_member_path = pathlib.Path(sys.argv[7])
 target = pathlib.Path(sys.argv[8])
+cleanup_source = pathlib.Path(sys.argv[9])
 
 def write_json(path, value):
     path.write_text(
@@ -816,30 +822,31 @@ if (not isinstance(empty_graph, dict) or
 empty_graph["nodes"][0]["kind"] = "leaf"
 write_json(target / "empty_literal_graph_kind.json", empty_graph_document)
 
-empty_cleanup_document = copy.deepcopy(empty_document)
-empty_cleanup_main = next(
-    row for row in empty_cleanup_document["routines"]
-    if row.get("name") == "Main")
-empty_cleanup_rows = [
+cleanup_document = json.loads(cleanup_source.read_text(encoding="utf-8"))
+
+def is_keys_cleanup(instruction):
+    return (instruction.get("kind") == "cleanup" and
+            (instruction.get("collection_cleanup") or {}).get("kind") == 2)
+
+cleanup_rows = [
     instruction
-    for block in empty_cleanup_main.get("blocks", [])
+    for routine in cleanup_document["routines"]
+    if routine.get("name") == "Main"
+    for block in routine.get("blocks", [])
     for instruction in block.get("instructions", [])
-    if instruction.get("kind") == "cleanup"]
-if (len(empty_cleanup_rows) != 1 or
-        not isinstance(
-            empty_cleanup_rows[0].get("collection_cleanup"), dict)):
-    raise SystemExit(
-        f"empty baseline cleanup rows: {len(empty_cleanup_rows)}")
+    if is_keys_cleanup(instruction)]
+if len(cleanup_rows) != 1:
+    raise SystemExit(f"MapKeys baseline cleanup rows: {len(cleanup_rows)}")
 
 def emit_cleanup(name, mutate):
-    candidate = copy.deepcopy(empty_cleanup_document)
+    candidate = copy.deepcopy(cleanup_document)
     candidate_main = next(
         row for row in candidate["routines"] if row.get("name") == "Main")
     candidate_cleanup = next(
         instruction
         for block in candidate_main["blocks"]
         for instruction in block["instructions"]
-        if instruction.get("kind") == "cleanup")
+        if is_keys_cleanup(instruction))
     mutate(candidate_main, candidate_cleanup)
     write_json(target / f"cleanup_{name}.json", candidate)
 

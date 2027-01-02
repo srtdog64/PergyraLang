@@ -1,0 +1,50 @@
+// Fields that go to functions one by one and come back in a new record.
+struct Box { a: Array<String>; b: Array<String>; n: Int; }
+func Both(a: Array<String>, b: Array<String>) -> Array<String> {
+    var out = a;
+    for x in b { ArrayPush(out, x); }
+    return out;
+}
+func Same(box: Box) -> Box {
+    box.a = Both(box.a, box.a);
+    return box;
+}
+func Cross(box: Box) -> Box {
+    box.a = Both(box.b, box.a);
+    return box;
+}
+func Count(box: Box) -> Box {
+    box.b = Both(box.b, [ToString(ArrayLength(box.b)), "k"]);
+    box.n = box.n + ArrayLength(box.b);
+    return box;
+}
+func Loop(box: Box) -> Box {
+    for i in 0..3 {
+        box.a = Both(box.a, box.b);
+        if i == 1 { box.b = []; }
+    }
+    return box;
+}
+func View(box: Box) -> Box {
+    let seen = box.b;
+    box.a = Both(box.a, ["v"]);
+    box.b = Both(box.b, ["w"]);
+    Log(ToString(ArrayLength(seen)));
+    return box;
+}
+func Show(box: Box) -> Void {
+    var line = ToString(box.n) + ":";
+    for x in box.a { line = line + x + ","; }
+    line = line + "|";
+    for x in box.b { line = line + x + ","; }
+    Log(line);
+}
+func Main() -> Void {
+    var box = Box(["a" + ToString(1)], ["b" + ToString(2)], 0);
+    box = Same(box); Show(box);
+    box = Cross(box); Show(box);
+    box = Count(box); Show(box);
+    box = Loop(box); Show(box);
+    box = View(box); Show(box);
+    box = View(Count(box)); Show(box);
+}

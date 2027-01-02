@@ -1,0 +1,59 @@
+// Actions and the methods of a world store into objects they reach through
+// their receiver, and take records with Slices.
+struct Receipt { event: String, lines: Array<String>, count: Int }
+struct Order { name: String, words: Slice<String>, tags: Array<String> }
+
+func Plan(seed: String, n: Int) -> Receipt {
+    var lines: Array<String> = [];
+    var i: Int = 0;
+    while i < n { ArrayPush(lines, seed + ToString(i)); i = i + 1; }
+    return Receipt(seed + "!", lines, n);
+}
+
+vessel Page { public var last: Receipt; public var note: String; }
+
+subject Desk {
+    vessel page: Page;
+    public var total: Int;
+
+    action Send(self, name: String) -> Receipt within Office authorized by self {
+        let receipt = Plan(name, 2);
+        page.last = receipt;
+        total = total + receipt.count;
+        return receipt;
+    }
+    action Take(self, order: Order) -> String within Office authorized by self {
+        if ArrayLength(order.words) == 0 { return ""; }
+        page.note = order.words[0] + order.name;
+        return page.note + ToString(ArrayLength(order.tags));
+    }
+    action Say(self) -> String within Office authorized by self {
+        return page.last.event + page.note + ToString(total);
+    }
+}
+
+zone Office {
+    subject slot desk: Desk
+    authority desk
+}
+
+world Town {
+    zone office: Office
+    func Day(name: String) -> String {
+        let sent = office.desk.Send(name);
+        let words: Array<String> = Split(name + " b c", " ");
+        let tags: Array<String> = [name + "x"];
+        let order = Order(name + "o", words[..], tags);
+        let took = office.desk.Take(order);
+        let again = office.desk.Take(order);
+        return sent.lines[1] + took + again + office.desk.Say();
+    }
+}
+
+func Main() -> Void {
+    let none: Array<String> = [];
+    var town = Town(Office(Desk(Page(Receipt("none", none, 0), "-"), 0)));
+    Log(town.Day("a"));
+    Log(town.Day("b"));
+    Log("end");
+}

@@ -1,0 +1,42 @@
+world Labels {
+    func Name(self, mode: Int) -> String {
+        if mode == 1 { return "X" + ToString(mode); }
+        return "Y" + ToString(mode);
+    }
+    func Borrow(self, name: String, mode: Int) -> String {
+        if mode == 1 { return name; }
+        return "Y" + name;
+    }
+}
+
+func Label(text: String, mode: Int) -> String {
+    let prefix = text + "!";
+    if mode == 0 { return text; }
+    if mode == 1 { return prefix; }
+    let message = prefix + text;
+    if mode == 2 { return message; }
+    return message + "?";
+}
+
+func Inspect(text: String, mode: Int) -> Int {
+    var table: Array<Int> = [];
+    ArrayPush(table, 1);
+    let a = Label(text, mode);
+    let b = a + a;
+    if mode == 0 { return StringLength(b); }
+    return StringLength(b) + table[0] - 1;
+}
+
+func Main() -> Int {
+    var total = 0;
+    for i in 0..1000 {
+        total = total + Inspect("xy", i % 4);
+    }
+    if total != 8000 { return 1; }
+    var labels = Labels();
+    let title = "test" + labels.Name(1);
+    let address = title + labels.Borrow("ok", 1);
+    if address != "testX1ok" { return 1; }
+    Print("ok");
+    return 0;
+}

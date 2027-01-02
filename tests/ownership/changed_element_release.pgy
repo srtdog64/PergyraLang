@@ -1,0 +1,169 @@
+// What a loop or a case gives a name to is a value of its own. A body that
+// changes it changes neither the collection nor what the caller passed, and
+// what it grew into is released once the body is done with it.
+struct Rows {
+    public items: Array<Int>;
+    public names: Array<String>;
+}
+
+struct Box {
+    public rows: Array<Rows>;
+}
+
+enum Request {
+    Empty(Bool),
+    Full(Rows, Bool)
+}
+
+enum Shape {
+    Dot,
+    Word(text: String),
+    Pair(a: String, n: Int)
+}
+
+func Make(n: Int) -> Rows {
+    return Rows([n, 2], ["r" + ToString(n), "s" + ToString(n)]);
+}
+
+func Show(r: Rows) -> String {
+    var t: String = ToString(ArrayLength(r.items));
+    for n in r.names {
+        t = t + n;
+    }
+    return t;
+}
+
+func GrowCase(request: Request) -> Int {
+    match request {
+        case Empty(flag):
+            return 0;
+        case Full(rows, flag):
+            for i in 0..9 {
+                ArrayPush(rows.items, i);
+            }
+            return ArrayLength(rows.items);
+    }
+}
+
+func GrowSome(o: Option<Rows>) -> Int {
+    match o {
+        case None:
+            return 0;
+        case Some(rows):
+            for i in 0..9 {
+                ArrayPush(rows.items, i);
+            }
+            return ArrayLength(rows.items);
+    }
+}
+
+func GrowEach(rows: Array<Rows>) -> Int {
+    var n: Int = 0;
+    for r in rows {
+        ArraySet(r.names, 0, "z" + ToString(n));
+        ArrayPush(r.names, "p" + ToString(n));
+        Log(Show(r));
+        n = n + 1;
+    }
+    return n;
+}
+
+func GrowPart(box: Box) -> Int {
+    var n: Int = 0;
+    for r in box.rows {
+        for t in r.names {
+            ArrayPush(r.items, StringLength(t));
+        }
+        n = n + ArrayLength(r.items);
+        if n > 5 {
+            return n;
+        }
+    }
+    return n;
+}
+
+func Local() {
+    var q: Array<Rows> = [Make(1), Make(2)];
+    var z: Array<Rows> = [Make(3)];
+    for r in q {
+        ArrayPush(r.items, 3);
+        for u in z {
+            ArrayPush(u.names, "in");
+            Log(Show(u));
+            if ArrayLength(u.names) > 2 {
+                break;
+            }
+        }
+        for w in z {
+            ArrayPop(w.names);
+            if r.items[0] == 1 {
+                continue;
+            }
+            Log(Show(w));
+        }
+        Log(Show(r));
+    }
+    Log(Show(q[0]) + Show(q[1]) + Show(z[0]));
+}
+
+func Kept() {
+    var all: Array<Rows> = [];
+    var q: Array<Rows> = [Make(1), Make(2)];
+    for r in q {
+        ArrayPush(r.names, "p8");
+        ArrayPush(all, r);
+    }
+    for r in all {
+        Log(Show(r));
+    }
+    var last: Rows = Make(9);
+    for r in all {
+        ArrayPush(r.items, 1);
+        last = r;
+    }
+    Log(Show(last) + Show(q[1]));
+}
+
+func Turn(inout s: Shape, t: String) {
+    match s {
+        case Dot: s = Word(t);
+        case Word(x): s = Pair(x + t, 1);
+        case Pair(a, n): s = Word(a);
+    }
+}
+
+// Both callers make what they pass, so nobody holds it after the call.
+func Turned(v: Shape, k: Int) -> Int {
+    var s: Shape = Dot;
+    match v {
+        case Dot: Turn(s, "q");
+        case Word(a):
+            match Pair("d", k) {
+                case Dot: k = 2;
+                case Word(b): Turn(s, b);
+                case Pair(b, n): s = v; Turn(s, b);
+            }
+        case Pair(a, n): Turn(s, ToString(k));
+    }
+    return k;
+}
+
+func Main() -> Void {
+    let q: Request = Full(Make(1), true);
+    Log(ToString(GrowCase(q)) + ToString(GrowCase(Full(Make(2), true))));
+    match q {
+        case Full(r, f):
+            Log(Show(r));
+        case Empty(f):
+            Log("e");
+    }
+    let o: Option<Rows> = Some(Make(1));
+    Log(ToString(GrowSome(o)) + ToString(GrowSome(Some(Make(3)))));
+    let rows: Array<Rows> = [Make(1), Make(2)];
+    Log(ToString(GrowEach(rows)) + Show(rows[0]) + Show(rows[1]));
+    let b: Box = Box([Make(1), Make(2)]);
+    Log(ToString(GrowPart(b)) + Show(b.rows[0]) + ToString(GrowPart(Box([Make(3)]))));
+    Local();
+    Kept();
+    Log(ToString(Turned(Pair("e", 2), 5)) + ToString(Turned(Word("e"), 5)));
+}

@@ -1,0 +1,74 @@
+// results that are made of parts of an argument, and ones that are not
+struct Facts { ok: Bool; rows: Array<Int>; names: Array<String>; }
+struct View { ok: Bool; root: Int; facts: Facts; }
+struct Holder { all: Facts; tag: String; }
+struct Row { name: String; rows: Array<Int>; }
+func ViewAt(f: Facts, i: Int) -> View {
+    if i < 0 { return View(false, 0, f); }
+    return View(true, i, f);
+}
+func ViewOf(h: Holder, i: Int) -> View {
+    if i > 90 { return View(false, 0, h.all); }
+    return ViewAt(h.all, i);
+}
+func NameAt(ref v: View) -> String { return v.facts.names[v.root]; }
+func Pick(h: Holder, i: Int) -> View {
+    if i == 7 { return View(false, 0, Facts(false, [1], ["none"])); }
+    return ViewOf(h, i);
+}
+func Two(a: Facts, b: Facts) -> Row { return Row(a.names[0], b.rows); }
+
+func Lined(a: Facts) -> Facts { return Facts(true, a.rows, [a.names[1]]); }
+func Empty() -> Facts { return Facts(false, [], []); }
+func Count(h: Holder) -> Int {
+    var n: Int = 0; var i: Int = 0;
+    while i < 3 {
+        let v: View = ViewOf(h, i);
+        n = n + StringLength(NameAt(v)) + v.facts.rows[0];
+        i = i + 1;
+    }
+    return n;
+}
+func Kept(h: Holder) -> View {
+    var best: View = ViewOf(h, 0);
+    var i: Int = 1;
+    while i < 3 {
+        let v: View = ViewOf(h, i);
+        if StringLength(NameAt(v)) > StringLength(NameAt(best)) { best = v; }
+        i = i + 1;
+    }
+    return best;
+}
+func Changed(h: Holder) -> Int {
+    var v: View = ViewOf(h, 1);
+    ArrayPush(v.facts.rows, 4);
+    v.facts.names[0] = "new" + ToString(1);
+    Log(v.facts.names[0] + h.all.names[0]);
+    return ArrayLength(v.facts.rows) * 10 + ArrayLength(h.all.rows);
+}
+func Made(k: Int) -> Int {
+    let f: Facts = Facts(true, [k, k + 1], [ToString(k), "b" + ToString(k)]);
+    let v: View = ViewAt(f, 1);
+    Log(NameAt(v));
+    let w: View = Pick(Holder(f, "t" + ToString(k)), 7);
+    Log(NameAt(w));
+    return v.facts.rows[1];
+}
+func Main() {
+    var h: Holder = Holder(Facts(true, [3, 4], ["a" + ToString(1), "bcd" + ToString(2), "ef" + ToString(3)]), "t");
+    Log(ToString(Count(h)));
+    let k: View = Kept(h);
+    Log(NameAt(k));
+    Log(ToString(Changed(h)));
+    Log(ToString(Made(5)));
+    let p: View = Pick(h, 2);
+    Log(NameAt(p));
+    h = Holder(Facts(true, [9], ["z" + ToString(9)]), "u");
+    Log(NameAt(p) + NameAt(k));
+    let t: Row = Two(k.facts, h.all);
+    Log(t.name + ToString(t.rows[0]));
+    Log(Lined(k.facts).names[0]);
+    var e: Facts = Empty();
+    ArrayPush(e.rows, 1); ArrayPush(e.names, "q" + ToString(1));
+    Log(e.names[0]);
+}

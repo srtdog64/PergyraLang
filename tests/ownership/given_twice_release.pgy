@@ -1,0 +1,21 @@
+// One place named twice, and a whole whose part goes as well.
+struct Part { names: Array<String>; n: Int; }
+struct Row { part: Part; text: String; }
+func Uses(row: Row, part: Part) -> Row { var r: Row = row; r.text = r.text + ToString(ArrayLength(r.part.names)); ArrayPush(r.part.names, part.names[0]); return r; }
+func Pair(a: Part, b: Part) -> Row { return Row(Part(a.names, b.n), b.names[0]); }
+func Both(a: Row, b: Row) -> Row { return Row(a.part, b.text); }
+func New(k: Int) -> Row { return Row(Part(["p" + ToString(k), "q" + ToString(k)], k), "t" + ToString(k)); }
+func Show(r: Row) -> Void { Log(r.text + ToString(r.part.n)); for x in r.part.names { Log(x); } }
+func Main() {
+    let a: Row = New(1);
+    let twice: Array<String> = [a.text, a.text];
+    Log(twice[0] + twice[1]);
+    let b: Row = New(2);
+    Show(Uses(b, b.part));
+    let c: Row = New(3);
+    Show(Pair(c.part, c.part));
+    let d: Row = New(4);
+    Show(Both(d, d));
+    let e: Row = New(5);
+    Show(Uses(Uses(e, e.part), e.part));
+}

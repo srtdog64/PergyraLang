@@ -1,5 +1,6 @@
-/* A forwarding arm is not a last use. This caller owns the allocation
- * and still owns the buffer on the borrowed return path. */
+/* A forwarding arm is not a last use. A function that makes one of its
+ * texts hands over a text of its own on every path, so this caller frees
+ * every result and keeps the buffer it passed. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,8 +27,12 @@ void CheckForward(void)
     char *scalar = FORWARD_SCALAR(65);
     if (strcmp(scalar, "A") != 0) abort();
     free(scalar);
-    if (strcmp(FORWARD_SCALAR(0), "") != 0) abort();
-    if (strcmp(FORWARD(source, 1), "abc") != 0) abort();
+    scalar = FORWARD_SCALAR(0);
+    if (strcmp(scalar, "") != 0) abort();
+    free(scalar);
+    char *copy = FORWARD(source, 1);
+    if (copy == source || strcmp(copy, "abc") != 0) abort();
+    free(copy);
 }
 
 void CheckRow(void)

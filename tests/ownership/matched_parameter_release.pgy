@@ -1,0 +1,30 @@
+struct Row { name: String; n: Int; }
+enum Shape { Dot, Word(text: String), Held(row: Row) }
+func Kept(s: Shape) -> Shape { return s; }
+func Told(given: Shape, k: Int) -> String {
+    var copied: Shape = Kept(Kept(given));
+    var t: String = "?";
+    match given {
+        case Dot:
+            match copied {
+                case Dot:
+                    given = given;
+                case Word(a):
+                    Log(a);
+                case Held(r):
+                    t = "h";
+            }
+        case Word(w):
+            Log(w);
+        case Held(r):
+            let n: String = r.name;
+            Log(n);
+    }
+    return t;
+}
+func Length(v: Shape) -> Int { let a: String = Told(Word("e"), 1); return StringLength(a); }
+func Main() {
+    Log(Told(Dot, 4));
+    Log(ToString(Length(Held(Row("b" + "c", 2)))));
+    Log(Told(Held(Row("x", 1)), 2));
+}

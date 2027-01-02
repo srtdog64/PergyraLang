@@ -1,0 +1,38 @@
+// Arguments that lie in another argument of the same call.
+struct Part { names: Array<String>; n: Int; }
+struct Row { part: Part; other: Part; text: String; }
+func Mixed(row: Row, part: Part, size: Int) -> Row { return Row(part, row.other, row.text + ToString(size)); }
+func Back(part: Part, row: Row) -> Row { return Row(row.other, part, row.text); }
+func Reads(row: Row, part: Part) -> Row { return Row(part, row.other, row.text + ToString(ArrayLength(row.part.names))); }
+func Borrows(row: Row, ref part: Part) -> Row { return Row(row.other, Part([], 1), row.text + ToString(ArrayLength(part.names))); }
+func Inner(part: Part) -> Part { return Part(part.names, part.n + 1); }
+func Two(a: Row, b: Row) -> Row { return Row(a.part, b.other, a.text + b.text); }
+func New(k: Int) -> Row { return Row(Part(["p" + ToString(k), "q" + ToString(k)], k), Part(["o" + ToString(k)], k), "t" + ToString(k)); }
+func Show(r: Row) -> Void {
+    Log(r.text + ":" + ToString(r.part.n) + "," + ToString(r.other.n));
+    for x in r.part.names { Log(x); }
+    for x in r.other.names { Log(x); }
+}
+func Main() {
+    for k in 0..2 {
+        let a: Row = New(k);
+        Show(Mixed(a, a.part, ArrayLength(a.part.names)));
+        let b: Row = New(k + 2);
+        Show(Mixed(b, Part(b.part.names, ArrayLength(b.part.names)), StringLength(b.text)));
+        let c: Row = New(k + 4);
+        Show(Back(c.part, c));
+        let d: Row = New(k + 6);
+        Show(Reads(d, d.part));
+        let e: Row = New(k + 8);
+        Show(Borrows(e, e.part));
+        let f: Row = New(k + 10);
+        Show(Mixed(f, Inner(f.part), f.part.n));
+        let g: Row = New(k + 12);
+        Show(Mixed(g, Inner(Inner(g.part)), 1));
+        Show(g);
+        let h: Row = New(k + 14);
+        Show(Two(h, h));
+        let i: Row = New(k + 16);
+        Show(Mixed(Mixed(i, Inner(i.part), 3), i.other, 4));
+    }
+}

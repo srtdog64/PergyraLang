@@ -157,7 +157,7 @@ bin/pgy "$out/records.pgy" --backend=c --emit-c -o "$out/default.c"
 | `replace` | 일반 MIR 양쪽과 기본 LLVM은 호출자의 필드 배타성 근거 부족으로 거부. 기본 C는 실행 후 63,240바이트(3,336개) 잔존 | 33개 원소를 만든 뒤 조건부 교체를 127회 반복. 호출 전후 소유자를 비교 |
 | `returns` | 네 경로 모두 `Array<String> cleanup requires an admitted ownership row`로 거부 | `Make → Relay → CheckBatch`의 짧은 반환과 34개 원소 반환. 기대 출력 0, 1, 70, 1121 |
 | `snap` | 네 경로 모두 루틴 허용 단계 `collection_ownership_transition`에서 거부 | 원본 길이와 첫 원소를 다시 읽고 원본과 사본을 독립적으로 정리 |
-| [외부 보관 대조군](../../tests/self_hosted/parity/fixture/loop_local_collection_cleanup_escaped_invalid.pgy) | 일반 MIR 양쪽이 `cleanup refuses storage another holder still has`로 거부하고 출력 파일을 쓰지 않는다. 수정 전후 같다 | 인계 근거가 없는 반복문 끝 자동 해제를 허용하지 않음 |
+| [외부 보관 대조군](../../tests/self_hosted/parity/fixture/loop_local_collection_cleanup_escaped.pgy) | 일반 MIR 양쪽이 `cleanup refuses storage another holder still has`로 거부하고 출력 파일을 쓰지 않는다. 수정 전후 같다 | 인계 근거가 없는 반복문 끝 자동 해제를 허용하지 않음 |
 | `batches`, `contacts` | 네 경로 모두 `returns`와 같은 소유 기록 부족으로 거부 | 문자열 반환 레인 |
 | `cycles`, `fields`, `united`, `composed` | 일반 MIR 양쪽과 기본 LLVM은 `replace`와 같은 필드 배타성 근거 부족으로 거부. 기본 C는 실행되지만 각각 62,848, 165,243, 197,435, 200,929바이트가 남는다 | 필드 교체 근거와 왕복 경로 삭제 |
 | `snapshot` | 네 경로 모두 `snap`과 같은 단계에서 거부 | 문자열 반환 레인 |

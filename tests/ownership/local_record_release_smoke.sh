@@ -22,7 +22,7 @@ printf '%s\n' 152 40 4243 freshpicked 'd?+?' 'c!' 1308 'ab!' 0 'abcdef!' 6 709 '
 opt -passes=forceattrs,verify -force-attribute=sanitize_address -S "$work/plain.ll" -o "$work/llvm.ll"
 # Releases at the end of a life, after a store in place, and of unnamed values.
 sed '/^ *pgy_drop_value_[A-Za-z]*(&_pgy_ssa_/d' "$work/c.c" >"$work/c-life.c"
-sed 's/pgy_[a-zA-Z_]*(&_pgy_replaced);//' "$work/c.c" >"$work/c-store.c"
+sed 's/pgy_[a-zA-Z_]*(&_pgy_replaced[_0-9]*);//' "$work/c.c" >"$work/c-store.c"
 sed '/^ *pgy_[a-zA-Z_]*(&__pgy_value_[0-9]*);/d' "$work/c.c" >"$work/c-unnamed.c"
 sed '/^ *call void @free(/d; /^ *call void @pgy_array_drop_/d' "$work/llvm.ll" >"$work/llvm-every.ll"
 for name in c c-life c-store c-unnamed; do

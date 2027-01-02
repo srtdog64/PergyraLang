@@ -1,0 +1,46 @@
+// Rows that a function adds to and hands back, alone and inside a record.
+struct Row { name: String; cells: Array<Int>; }
+struct Table { rows: Array<Row>; title: String; }
+func Put(rows: Array<Row>, row: Row) -> Array<Row> {
+    var out = rows;
+    ArrayPush(out, row);
+    return out;
+}
+func AddRow(table: Table, name: String) -> Table {
+    table.rows = Put(table.rows, Row(name + "r", [1, 2]));
+    table.title = table.title + "+";
+    return table;
+}
+func Swap(a: Table, b: Table) -> Table {
+    let rows = a.rows;
+    a.rows = b.rows;
+    b.rows = rows;
+    return b;
+}
+func Pick(table: Table, yes: Bool) -> Table {
+    if yes { table = AddRow(table, "picked"); }
+    return table;
+}
+func Drop(table: Table) -> Int {
+    table = AddRow(table, "gone");
+    return ArrayLength(table.rows);
+}
+func Show(t: Table) -> Void {
+    var line = t.title;
+    for row in t.rows { line = line + " " + row.name + ToString(ArrayLength(row.cells)); }
+    Log(line);
+}
+func Main() -> Void {
+    var t = Table([], "t");
+    for i in 0..3 { t = AddRow(t, "n" + ToString(i)); }
+    Show(t);
+    let s = Swap(t, Table([Row("z", [])], "s"));
+    Show(s);
+    Show(t);
+    var p = Pick(s, true);
+    Show(p);
+    p = Pick(p, false);
+    Show(p);
+    Log(ToString(Drop(p)));
+    Show(Pick(AddRow(Table([], "m"), "q"), true));
+}

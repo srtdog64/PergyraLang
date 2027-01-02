@@ -259,8 +259,6 @@ metamorphic_uniformity_failure_receipt() {
     done
 }
 
-METAMORPHIC_NATIVE_LEAVES_C="19 byte(s) leaked in 2 allocation(s)."
-METAMORPHIC_NATIVE_LEAVES_LLVM="35 byte(s) leaked in 2 allocation(s)."
 METAMORPHIC_AST_ROUTE_LEAVES="35 byte(s) leaked in 2 allocation(s)."
 
 # A program that declares a record still takes the MIR to AST round trip on
@@ -333,10 +331,7 @@ metamorphic_leg() {
     # so the pushed copy and the array storage stay allocated. Any other
     # amount fails, zero included.
     local leaves=""
-    if [[ "$lane" == native ]]; then
-        leaves="$METAMORPHIC_NATIVE_LEAVES_C"
-        [[ "$backend" == c ]] || leaves="$METAMORPHIC_NATIVE_LEAVES_LLVM"
-    elif metamorphic_ast_route "$name" "$lane" "$backend"; then
+    if metamorphic_ast_route "$name" "$lane" "$backend"; then
         leaves="$METAMORPHIC_AST_ROUTE_LEAVES"
     fi
     [[ "$status" == 0 && "$summary" == "$leaves" && ( -n "$leaves" || ! -s "$WORK_DIR/$leg.err" ) ]] &&

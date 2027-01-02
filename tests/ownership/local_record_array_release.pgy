@@ -1,0 +1,68 @@
+// The flag and the Int after a Double make the element larger than a pointer.
+struct StepCost {
+    price: Double;
+    previous: Int;
+    done: Bool;
+}
+
+struct Pending {
+    edge: Long;
+    index: Int;
+    cost: StepCost;
+}
+
+func Walk(stop: Int) -> Int {
+    var steps: Array<StepCost> = [];
+    var pending: Array<Pending> = [];
+    let price: Double = 1.0;
+    var i: Int = 0;
+    while i < 40 {
+        ArrayPush(steps, StepCost(price, i, false));
+        ArrayPush(pending, Pending(1L, i, StepCost(price, i, true)));
+        i = i + 1;
+    }
+    if stop == 0 { return pending[0].index; }
+    var n: Int = 0;
+    while n < ArrayLength(steps) {
+        let row = steps[n];
+        steps[n] = StepCost(row.price, row.previous, true);
+        if n == stop { return steps[n].previous; }
+        n = n + 1;
+        if n % 2 == 0 { continue; }
+        if n > 30 { break; }
+    }
+    let last = pending[30];
+    return last.cost.previous;
+}
+
+func MakeRows(n: Int) -> Array<StepCost> {
+    let price: Double = 1.0;
+    var made: Array<StepCost> = [];
+    ArrayPush(made, StepCost(price, n, false));
+    return made;
+}
+
+func Borrow(rows: Array<StepCost>) -> Int {
+    return rows[0].previous;
+}
+
+func Replace(n: Int) -> Int {
+    var rows: Array<StepCost> = MakeRows(n);
+    if n % 2 == 0 { rows = MakeRows(n + 1); }
+    let copy = rows[0];
+    return copy.previous;
+}
+
+func Main() -> Int {
+    var total: Int = 0;
+    for i in 0..100 {
+        if Replace(i) != i + 1 - i % 2 { return 2; }
+        if Borrow(MakeRows(i)) != i { return 3; }
+        let made = MakeRows(i);
+        total = total + Borrow(made) + made[0].previous;
+        total = total + Walk(0) + Walk(13) + Walk(40);
+    }
+    if total != 14200 { return 1; }
+    Print("ok");
+    return 0;
+}

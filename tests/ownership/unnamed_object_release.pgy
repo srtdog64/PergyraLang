@@ -1,0 +1,76 @@
+// An object no name takes ends with its instruction, after what was read from
+// it has been copied or used.
+struct Row {
+    name: String,
+    cells: Array<Int>,
+}
+
+vessel Notes {
+    public var row: Row = Row("-", [0]);
+    public var word: String = "-";
+}
+
+subject Hero {
+    public var word: String = "-";
+    public var names: Array<String> = [];
+    public var all: Array<Row> = [];
+
+    func Word(self) -> String {
+        return word;
+    }
+    func Joined(self, add: String) -> String {
+        return word + add;
+    }
+    func Grow(self, add: String) -> Int {
+        ArrayPush(names, add);
+        word = word + add;
+        return ArrayLength(names);
+    }
+    func First(self) -> Row {
+        return all[0];
+    }
+}
+
+func Turn(n: Int) -> String {
+    return "w" + ToString(n);
+}
+
+func Size(h: Hero) -> Int {
+    return ArrayLength(h.names) + ArrayLength(h.all);
+}
+
+func Change(h: Hero, add: String) -> String {
+    h.word = h.word + add;
+    ArrayPush(h.names, h.word);
+    h.all[0] = Row(add, [1, 2]);
+    return h.word;
+}
+
+func Part(h: Hero) -> Row {
+    return h.all[0];
+}
+
+func Made(n: Int) -> Array<Row> {
+    return [Row(Turn(n), [n]), Row(Turn(n + 1), [n, n])];
+}
+
+func Main() {
+    let xs: Array<String> = [Turn(1), Turn(2)];
+    Log(ToString(Size(Hero(Turn(3), xs, Made(4)))));
+    Log(Change(Hero(Turn(5), [Turn(6), xs[0]], Made(7)), Turn(8)));
+    let part: Row = Part(Hero(Turn(9), xs, Made(10)));
+    Log(part.name + ToString(ArrayLength(part.cells)));
+    var text: String = Hero(Turn(11), xs, Made(12)).Word();
+    Log(text);
+    text = Hero(Turn(13), xs, Made(14)).Joined(Turn(15));
+    Log(text);
+    Log(ToString(Hero(Turn(16), xs, Made(17)).Grow(Turn(18))));
+    let first: Row = Hero(Turn(19), [], Made(20)).First();
+    Log(first.name);
+    for i in 0..3 {
+        text = text + Change(Hero(Turn(i), xs, Made(i)), Turn(i + 30));
+    }
+    Log(text);
+    Log(Hero(Turn(21), xs, Made(22)).word + xs[1]);
+    Log(ToString(ArrayLength(xs)));
+}

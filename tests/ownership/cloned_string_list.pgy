@@ -1,0 +1,73 @@
+func Append(inout parts: Array<String>, n: Int) -> Void
+{
+    ArrayPush(parts, ToString(n));
+}
+
+func Width(prefix: String, n: Int) -> Int
+{
+    var parts: Array<String> = [prefix, ToString(n), "b"];
+    Append(parts, n);
+    let text = StringJoin(parts, "");
+    return StringLength(text);
+}
+
+func Selected(prefix: String) -> String
+{
+    var parts: Array<String> = Clone(["a", prefix]);
+    ArrayPush(parts, "c");
+    return parts[1];
+}
+
+func Build(prefix: String) -> Array<String>
+{
+    var parts: Array<String> = Clone(["a", prefix]);
+    ArrayPush(parts, "c");
+    return parts;
+}
+
+func CountPaths(prefix: String, stop: Int) -> Int
+{
+    var total = 0;
+    var i = 0;
+    while i < 8
+    {
+        var parts: Array<String> = Clone(["a", ToString(i), prefix]);
+        ArrayPush(parts, "!");
+        i = i + 1;
+        if i == 1 { continue; }
+        if i == stop { return total; }
+        if i == 6 { break; }
+        let value = StringJoin(parts, "");
+        total = total + StringLength(value);
+    }
+    return total;
+}
+
+func OriginalIntact(piece: String) -> Bool
+{
+    let source: Array<String> = ["a", piece];
+    var copy: Array<String> = Clone(source);
+    ArrayPush(copy, "c");
+    let before = StringJoin(source, "");
+    let after = StringJoin(copy, "");
+    return before == "ab" && after == "abc";
+}
+
+func Main() -> Int
+{
+    var n = 0;
+    for i in 0..100
+    {
+        if !OriginalIntact("b") { return 4; }
+        n = n + Width("x", i % 10);
+        n = n + CountPaths("y", 4) + CountPaths("z", 7);
+        let text = Selected("w");
+        if text != "w" { return 1; }
+        let list = Build("b");
+        let line = StringJoin(list, "");
+        if line != "abc" { return 2; }
+    }
+    if n != 2800 { return 3; }
+    Print("ok");
+    return 0;
+}

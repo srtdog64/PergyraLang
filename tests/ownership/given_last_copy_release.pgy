@@ -1,0 +1,40 @@
+// Copies the checker asks for, where the value is used for the last time.
+struct Part { names: Array<String>; n: Int; }
+struct Row { part: Part; text: String; at: Int; }
+func New(k: Int) -> Row { return Row(Part(["a" + ToString(k), "b" + ToString(k)], k), "w" + ToString(k), 0); }
+func Put(r: Row, w: String, again: String) -> Row { var out: Row = r; ArrayPush(out.part.names, w); out.text = out.text + again; return out; }
+func At(r: Row, at: Int) -> Row { var out: Row = r; out.at = at; return out; }
+func WithPart(r: Row, p: Part) -> Row { return Row(p, r.text, r.at); }
+func Add(p: Part, w: String) -> Part { var out: Part = p; ArrayPush(out.names, w); return out; }
+func Show(r: Row) -> Void { Log(r.text + ToString(r.part.n) + ToString(r.at)); for x in r.part.names { Log(x); } }
+func Loop(r: Row, k: Int) -> Row {
+    var build: Row = r;
+    var i: Int = 0;
+    while i < k {
+        build = Put(build, build.part.names[i], build.text);
+        build = WithPart(build, Add(build.part, build.part.names[0]));
+        if (i == 1) { build = At(build, i); }
+        i = i + 1;
+    }
+    return build;
+}
+func Early(r: Row, k: Int) -> Row {
+    var build: Row = r;
+    let first: String = build.text;
+    build = Put(build, "p", first);
+    if (k == 0) { return build; }
+    build = Put(build, first, "q");
+    return At(build, k);
+}
+func Copied(r: Row) -> Row { let a: Row = Clone(r); let b: Row = Clone(a); return Clone(b); }
+func Both(r: Row) -> Array<Row> { return [Clone(r), Clone(r)]; }
+func Main() {
+    Show(Loop(New(1), 3));
+    Show(Early(New(2), 0));
+    Show(Early(New(3), 4));
+    Show(Copied(New(4)));
+    for x in Both(New(5)) { Show(x); }
+    let keep: Row = New(6);
+    Show(Loop(keep, 2));
+    Show(keep);
+}

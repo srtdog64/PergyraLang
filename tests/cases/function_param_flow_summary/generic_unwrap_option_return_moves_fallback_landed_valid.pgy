@@ -1,7 +1,7 @@
 // A generic routine that may return its T formal moves the caller's
-// argument, as the same routine written for one payload type does. A
-// Result's Clone shares its String payload, so no copy can land and the
-// later read is refused.
+// argument, as the same routine written for one payload type does. The
+// later read makes the call take a copy, whose Result holds a text of its
+// own.
 func Pick<T>(o: Option<T>, fallback: T) -> T {
     if IsSome(o) {
         return UnwrapOption(o);

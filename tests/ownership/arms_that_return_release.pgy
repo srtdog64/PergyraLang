@@ -1,0 +1,66 @@
+struct Row { name: String; rows: Array<Int>; }
+func Opened(v: Result<Row, String>, n: Int) -> Int {
+    var a: Row = Row("a" + "b", [3]);
+    match v {
+        case Ok(x):
+            if n > 2 { a = Row("c" + x.name, [4]); }
+        case Err(w):
+            if n > 1 { return 1; } else { return 2; }
+    }
+    return a.rows[0] + StringLength(a.name);
+}
+func Told(k: Int) -> String {
+    var t: String = "t";
+    if k > 0 {
+        if k > 1 { return "two" + ToString(k); } else { t = t + "1"; }
+    } else {
+        if k < 0 { return "neg"; } else { return "zero" + t; }
+    }
+    return t;
+}
+func Summed(xs: Array<Int>) -> Int {
+    var n: Int = 0;
+    var r: Row = Row("r" + "0", [0]);
+    for x in xs {
+        if x > 5 { if x > 8 { break; } else { n = n + 100; continue; } }
+        n = n + x;
+        r = Row("r" + ToString(x), [x]);
+    }
+    return n + r.rows[0];
+}
+func Counted(k: Int) -> Int {
+    var n: Int = 7;
+    while true {
+        if k > 2 { return n; } else { k = k + 1; n = n + k; }
+    }
+}
+func Climbed(start: String) -> String {
+    var at: String = start;
+    while true {
+        if StringLength(at) < 3 { return Concat(at, "!"); }
+        if at == "stop" { return ""; }
+        at = Substring(at, 0, StringLength(at) - 1);
+    }
+    return "";
+}
+func Skipped(k: Int) -> String {
+    var t: String = "s" + ToString(k);
+    var n: Int = 0;
+    while n < 3 {
+        if false { t = t + "a"; break; }
+        if false { for i in 0..2 { t = t + "b"; } }
+        if false { while n < 9 { n = n + 1; if n > 5 { continue; } else { break; } } }
+        if false { match k { case 1: t = "c" + t; case 2: return "d" + t; } }
+        n = n + 1;
+        t = t + ToString(n);
+        if false { continue; }
+    }
+    if false { return t + "e"; }
+    return t;
+}
+func Main() {
+    Log(Skipped(4));
+    Log(Climbed("abcde") + Climbed("stops") + Climbed("z"));
+    for k in 0..4 { Log(ToString(Opened(Ok(Row("o", [1])), k))); Log(ToString(Opened(Err("e"), k))); Log(Told(k - 1)); Log(ToString(Counted(k))); }
+    Log(ToString(Summed([1, 2, 6, 3, 9, 4])));
+}

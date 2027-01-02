@@ -1,0 +1,125 @@
+// Arrays whose elements hold storage are released with their elements, and a
+// view into one keeps it until its last read: loop elements, changed elements,
+// Arrays of Arrays and Slices, over ways out of a life a reader takes early.
+
+struct Unit { name: String; hp: Int; tags: Array<String>; }
+
+func Words(n: Int) -> Array<String> {
+    var out: Array<String> = [];
+    for i in 0..n { ArrayPush(out, "w" + ToString(i)); }
+    return out;
+}
+func Longest(words: Array<String>) -> String {
+    var best = "";
+    for w in words { if StringLength(w) > StringLength(best) { best = w; } }
+    return best;
+}
+func First(words: Array<String>) -> String { return words[0]; }
+func Keep(n: Int) -> String {
+    let words = Words(n);
+    for w in words { if w == "w2" { return w; } }
+    return "none";
+}
+func Team(n: Int) -> Array<Unit> {
+    var team: Array<Unit> = [];
+    for i in 0..n {
+        let name = "u" + ToString(i);
+        ArrayPush(team, Unit(name, i, [name, "x" + name]));
+    }
+    return team;
+}
+func Names(team: Array<Unit>) -> String {
+    var line = "";
+    for u in team { line = line + u.name + u.tags[1]; }
+    return line;
+}
+func Change(n: Int) -> Int {
+    var words = Words(n);
+    ArraySet(words, 1, "new" + ToString(n));
+    words[2] = words[1];
+    ArraySet(words, 0, words[0] + "!");
+    ArrayPop(words);
+    var total = 0;
+    for w in words { total = total + StringLength(w); }
+    return total;
+}
+func ChangeTeam(n: Int) -> String {
+    var team = Team(n);
+    team[0] = team[1];
+    team[1].name = "solo";
+    ArraySet(team, 2, Unit("z" + ToString(n), 1, ["q", "y" + ToString(n)]));
+    ArrayPop(team);
+    let first = team[0];
+    return Names(team) + first.name + team[1].name;
+}
+func Grid(n: Int) -> Int {
+    var grid: Array<Array<Int>> = [];
+    for i in 0..n { ArrayPush(grid, [i, i + 1]); }
+    var sum = 0;
+    for row in grid { sum = sum + row[1]; }
+    grid[0] = [7];
+    return sum + grid[0][0];
+}
+
+struct Row { name: String; cells: Array<Int>; }
+struct Found { total: Int; first: String; }
+
+func Sum(xs: Slice<Int>) -> Int {
+    var total = 0;
+    for x in xs { total = total + x; }
+    return total + ArrayLength(xs);
+}
+func Half(xs: Slice<Int>) -> Int {
+    let n = ArrayLength(xs) / 2;
+    let left = xs[0..n];
+    return Sum(left) + Sum(xs[n..ArrayLength(xs)]);
+}
+func NamesIn(rows: Slice<Row>) -> Found {
+    var total = 0;
+    for r in rows { total = total + Sum(r.cells[0..2]) + StringLength(r.name); }
+    return Found(total, rows[0].name);
+}
+func FirstWord(words: Slice<String>) -> String { return words[0]; }
+func Kept(words: Slice<String>) -> Array<String> {
+    var out: Array<String> = [];
+    for w in words { ArrayPush(out, w); }
+    return out;
+}
+func Costs(n: Int) -> Int {
+    var costs: Array<Int> = [];
+    for i in 0..n { ArrayPush(costs, i); }
+    costs[0] = 5;
+    let all = Half(costs[..]);
+    costs[1] = 7;
+    let tail = costs[1..n];
+    return all + Sum(tail) + Sum(costs[..]);
+}
+func Heads(n: Int) -> String {
+    var words: Array<String> = [];
+    for i in 0..n { ArrayPush(words, "w" + ToString(i)); }
+    let first = FirstWord(words[..]);
+    let kept = Kept(words[1..n]);
+    words[0] = "changed" + ToString(n);
+    return first + kept[0] + FirstWord(words[..]) + ToString(ArrayLength(kept));
+}
+func Three(n: Int) -> Array<Int> { return [n, n + 1, n + 2]; }
+
+func Main() -> Void {
+    Log(Longest(Words(12)));
+    Log(First(Words(3)));
+    Log(Keep(4));
+    Log(Keep(1));
+    Log(Names(Team(3)));
+    Log(ToString(Change(5)));
+    Log(ChangeTeam(4));
+    Log(ToString(Grid(4)));
+    Log(Longest(["a" + "b", "c"]));
+    Log(ToString(Costs(9)));
+    Log(Heads(4));
+    var rows: Array<Row> = [];
+    for i in 0..3 { ArrayPush(rows, Row("r" + ToString(i), [i, i + 1])); }
+    let found = NamesIn(rows[..]);
+    rows[0] = Row("other" + ToString(found.total), [9]);
+    Log(found.first + ToString(found.total) + rows[0].name);
+    Log(ToString(Sum(Three(3)[0..3])));
+}

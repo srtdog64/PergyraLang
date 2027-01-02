@@ -1,0 +1,51 @@
+// A record put together again from its old parts, one of them changed.
+struct Rows { names: Array<String>; counts: Array<Int>; }
+struct Graph { rows: Rows; refs: Array<String>; n: Int; }
+struct Table { graph: Graph; title: String; tags: Array<String>; ok: Bool; }
+func WithGraph(table: Table, graph: Graph) -> Table {
+    return Table(graph, table.title, table.tags, table.ok);
+}
+func AttachName(rows: Array<String>, name: String) -> Array<String> {
+    var all: Array<String> = rows;
+    ArrayPush(all, name);
+    return all;
+}
+func Attach(table: Table, name: String) -> Table {
+    if StringLength(name) == 0 { return Table(table.graph, "empty", table.tags, false); }
+    let refs: Array<String> = AttachName(table.graph.refs, name);
+    return WithGraph(table, Graph(table.graph.rows, refs, table.graph.n + 1));
+}
+func AddRow(table: Table, name: String, count: Int) -> Table {
+    return WithGraph(table, Graph(Rows(AttachName(table.graph.rows.names, name), PushN(table.graph.rows.counts, count)),
+        table.graph.refs, table.graph.n));
+}
+func PushN(rows: Array<Int>, n: Int) -> Array<Int> {
+    var all: Array<Int> = rows;
+    ArrayPush(all, n);
+    return all;
+}
+func Show(t: Table) -> Void {
+    Log(t.title + ToString(t.ok) + ToString(t.graph.n) + "/" + ToString(ArrayLength(t.graph.rows.names)) + "/" + ToString(ArrayLength(t.graph.refs)) + "/" + ToString(ArrayLength(t.tags)));
+    for x in t.graph.refs { Log(x); }
+    for x in t.graph.rows.names { Log(x); }
+}
+func Build(k: Int) -> Table {
+    var t: Table = Table(Graph(Rows([], []), [], 0), "t" + ToString(k), ["g" + ToString(k)], true);
+    for i in 0..k {
+        t = AddRow(t, "r" + ToString(i), i);
+        t = Attach(t, "a" + ToString(i));
+    }
+    return t;
+}
+func Main() {
+    let a: Table = Build(3);
+    Show(a);
+    let b: Table = Attach(a, "more");
+    Show(b);
+    Show(a);
+    let c: Table = WithGraph(b, Graph(a.graph.rows, b.graph.refs, 9));
+    Show(c);
+    Show(b);
+    let d: Table = Attach(Attach(c, ""), "x");
+    Show(d);
+}

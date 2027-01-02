@@ -1,0 +1,61 @@
+// What the fields of subjects, vessels, zones and worlds hold is released when
+// a field is stored over and when the object ends. What was read from a field
+// before a call that stores into it is a copy.
+struct Row { public name: String; public rows: Array<Int>; }
+func Word(n: Int) -> String { return "w" + ToString(n); }
+vessel Notes { rows: Array<Int>; word: String; row: Row; }
+subject Hero {
+    var word: String;
+    var all: Array<Row>;
+    vessel field: Notes;
+    func Put(self, n: Int) { field.row = Row(Word(n), [n]); word = Word(n + 1); field.rows = [n, n]; field.word = Word(n + 2); ArrayPush(all, field.row); }
+    func Name(self) -> String { return word + field.word + field.row.name; }
+    func Old(self, n: Int) -> String { let old = word; let row = field.row; self.Put(n); return old + row.name; }
+}
+zone Camp {
+    subject slot team: Hero
+    authority team
+}
+world Land {
+    zone camp: Camp
+    func Go(self, n: Int) -> String { let before = self.camp.team.field.row; self.camp.team.Put(n); return before.name + self.camp.team.Name(); }
+}
+func Both(a: Hero, b: Hero) { let w = a.word; let r = a.field.row; b.Put(60); Log(w + r.name + a.word); }
+func Twice(a: Hero, b: Hero) { let w = b.word; a.Put(70); Log(w); }
+
+func SameRow(r: Row) -> Row { return r; }
+func Same(s: String) -> String { return s; }
+subject Guest {
+    var word: String;
+    var all: Array<Row>;
+    var row: Row;
+}
+
+func Guests() -> Void {
+    let a = Guest("a", [SameRow(Row("l4", [0]))], Row("x", [1]));
+    Log(a.all[0].name);
+    let b = Guest("a", [Row("l4", [0])], SameRow(Row("x", [1])));
+    Log(b.row.name);
+    let c = Guest(Same(Word(3)), [Row("l4", [0])], Row(Same(Word(4)), [1]));
+    Log(c.word + c.row.name);
+    c.row = SameRow(SameRow(Row(Word(5), [1])));
+    Log(c.row.name);
+    c.all = [SameRow(Row(Same(Word(6)), [1]))];
+    Log(c.all[0].name);
+    ArrayPush(c.all, SameRow(Row(Same(Word(7)), [1])));
+    Log(c.all[1].name);
+    c.all[0] = SameRow(Row(Same(Word(8)), [1]));
+    Log(c.all[0].name);
+}
+
+func Main() -> Void {
+    let h = Hero(Word(1), [], Notes([1], Word(2), Row(Word(3), [2])));
+    h.Put(3); Log(h.Name());
+    Log(h.Old(5) + h.Name());
+    let c = Camp(Hero(Word(40), [], Notes([1], Word(41), Row(Word(42), [2]))));
+    c.team.Put(8); Log(c.team.Name());
+    Both(h, h); Log(h.Name()); Twice(h, c.team);
+    let land = Land(Camp(Hero(Word(10), [], Notes([1], Word(11), Row(Word(12), [2])))));
+    Log(land.Go(20)); Log(land.Go(30));
+    Guests();
+}

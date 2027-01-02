@@ -1,0 +1,103 @@
+// What an Option or a Result holds ends with it. A name a case binds looks into
+// the subject, so the subject waits for its last read, and a value that gets
+// the payload of another one takes a copy. An assignment ends what the name
+// held.
+struct Row { name: String; tags: Array<String>; }
+struct Held { row: Option<Row>; last: Result<Int, String>; n: Option<Int>; }
+func Find(rows: Array<Row>, name: String) -> Option<Row> {
+    for r in rows { if r.name == name { return Some(r); } }
+    return None();
+}
+func Parse(s: String) -> Result<Int, String> {
+    if StringLength(s) > 3 { return Err("too long: " + s); }
+    return Ok(StringLength(s));
+}
+func Twice(s: String) -> Result<Int, String> {
+    let a: Result<Int, String> = Parse(s);
+    if IsErr(a) { return Err(UnwrapErr(a) + "?"); }
+    return Ok(Unwrap(a) * 2);
+}
+func Keep(held: Held, row: Row) -> Held {
+    return Held(Some(row), held.last, Some(3));
+}
+
+func Finds() -> Void {
+    let rows: Array<Row> = [Row("a" + ToString(1), ["x" + ToString(1)]), Row("b" + ToString(2), [])];
+    let got: Option<Row> = Find(rows, "a1");
+    match got { case Some(r): Log(r.name + r.tags[0]); case None: Log("none"); }
+    match Find(rows, "zz") { case Some(r): Log(r.name); case None: Log("none"); }
+    match Twice("abcd") { case Ok(n): Log(ToString(n)); case Err(m): Log(m); }
+    match Twice("abc") { case Ok(n): Log(ToString(n)); case Err(m): Log(m); }
+    var held: Held = Held(None(), Ok(1), None());
+    held = Keep(held, rows[1]);
+    held.last = Parse("qwer" + ToString(5));
+    held.row = Find(rows, "a1");
+    Log(UnwrapErr(held.last) + UnwrapOption(held.row).name + ToString(held.n ?? 0));
+    var all: Array<Option<String>> = [];
+    for i in 0..4 { if i % 2 == 0 { ArrayPush(all, Some("v" + ToString(i))); } else { ArrayPush(all, None()); } }
+    ArraySet(all, 0, Some("first" + ToString(0)));
+    var text: String = "";
+    for v in all { text = text + (v ?? "_"); }
+    Log(text);
+}
+
+struct Name { public name: String; }
+func Stored(k: Int) -> String {
+    var v: Result<Name, String> = Err("d" + ToString(k));
+    var r: Name = Name("r" + ToString(k));
+    if k > 1 { v = Ok(r); }
+    return r.name;
+}
+func Asked(k: Int) -> String {
+    var v: Result<Name, String> = Err("d" + ToString(k));
+    var r: Name = Name("r" + ToString(k));
+    if k > 1 { v = Ok(r); }
+    if IsOk(v) { return "ok"; }
+    return r.name;
+}
+func Kept(k: Int) -> String {
+    var v: Option<Name> = None();
+    var r: Name = Name("r" + ToString(k));
+    if k > 1 { v = Some(r); }
+    return r.name;
+}
+
+func Branches() -> Void {
+    Log(Stored(1)); Log(Stored(2)); Log(Asked(1)); Log(Asked(2)); Log(Kept(1)); Log(Kept(2));
+}
+
+func SecondErr(k: Int) -> String {
+    var v: Result<Name, String> = Err("d" + ToString(k));
+    v = Err("e" + ToString(k));
+    if IsErr(v) { return UnwrapErr(v) + "."; }
+    return "-";
+}
+func SecondOk(k: Int) -> String {
+    var v: Result<Name, String> = Err("d" + ToString(k));
+    v = Ok(Name("e" + ToString(k)));
+    if IsOk(v) { return Unwrap(v).name + "."; }
+    return "-";
+}
+
+func Assigned() -> Void {
+    Log(SecondErr(1)); Log(SecondOk(2));
+}
+
+// A name a case binds after its subject got a new value looks into the new one.
+func Again(k: Int) -> Void {
+    var v: Result<Name, String> = Ok(Name("f" + ToString(k)));
+    match v {
+        case Ok(n):
+            v = Err(n.name + "g");
+            match v { case Ok(m): Log(m.name); case Err(t): Log(t); }
+            Log(n.name);
+        case Err(t): Log(t);
+    }
+}
+
+func Main() -> Void {
+    Again(3);
+    Finds();
+    Branches();
+    Assigned();
+}

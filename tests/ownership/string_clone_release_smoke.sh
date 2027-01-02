@@ -35,8 +35,13 @@ for backend in c llvm; do
     ext=c
     sanitizer=address,undefined
     runtime=()
+    # The release of a local Array<String>, and of the text a pop takes out.
+    local_release='/^[[:space:]]*pgy_drop_values_String(/d'
+    pop_release='s/pgy_string_release(&_pgy_old);//'
     if [[ "$backend" == llvm ]]; then
         ext=ll
+        local_release='/^[[:space:]]*call void @pgy_drop_value_Array_String(/d'
+        pop_release='s/store ptr %part[0-9]*, ptr %part.replaced/store ptr null, ptr %part.replaced/'
         # LSan instruments the runtime allocations, not arbitrary emitted IR loads.
         sanitizer=leak
         runtime=(-DPGY_LLVM_ENABLED "$ROOT_DIR/src/runtime/pgy_runtime_lib.c")
@@ -98,7 +103,7 @@ for backend in c llvm; do
         cat "$WORK/local-cleanup-$backend.err" >&2
         failures=$((failures + 1))
     fi
-    sed '/pgy_array_drop_owned_String/d' "$WORK/local-cleanup.$ext" \
+    sed "$local_release" "$WORK/local-cleanup.$ext" \
         >"$WORK/local-cleanup-no-release.$ext"
     if cmp -s "$WORK/local-cleanup.$ext" \
         "$WORK/local-cleanup-no-release.$ext"; then
@@ -140,7 +145,7 @@ for backend in c llvm; do
             cat "$WORK/loop-owned-literal-$backend.err" >&2
             failures=$((failures + 1))
         fi
-        sed '/pgy_array_drop_owned_String/d' "$WORK/loop-owned-literal.$ext" \
+        sed "$local_release" "$WORK/loop-owned-literal.$ext" \
             >"$WORK/loop-owned-literal-no-release.$ext"
         if cmp -s "$WORK/loop-owned-literal.$ext" \
             "$WORK/loop-owned-literal-no-release.$ext"; then
@@ -189,10 +194,9 @@ for backend in c llvm; do
         failures=$((failures + 1))
     fi
 
-    # ArrayPop has two physical contracts. A borrowed String array only
-    # forgets the descriptor entry; an owned String array must retire the
-    # removed allocation before shortening the descriptor. The semantic
-    # receipt, rather than the surface spelling, chooses the ABI.
+    # ArrayPop has two physical contracts. An Array the program drops itself
+    # only forgets the last text. One the compiler releases also releases the
+    # text taken out of it.
     "$PGY_BIN" "$owned_pop" --native-pipeline "--emit-$backend" \
         -o "$WORK/owned-pop.$ext"
     "$CC" "${flags[@]}" -fsanitize="$sanitizer" \
@@ -212,14 +216,10 @@ for backend in c llvm; do
         # allocation after the shallow-pop mutation. Keep the falsifier at
         # -O0 so the deleted release remains an executable leak.
         owned_pop_mutation_flags=(-O0)
-        sed '/pgy_array_pop_owned_String/s/pgy_array_pop_owned_String/pgy_array_pop_String/' \
-            "$WORK/owned-pop.$ext" >"$WORK/owned-pop-shallow.$ext"
-    else
-        sed '/call void @pgy_array_pop_owned_String/s/@pgy_array_pop_owned_String/@pgy_array_pop_String/' \
-            "$WORK/owned-pop.$ext" >"$WORK/owned-pop-shallow.$ext"
     fi
+    sed "$pop_release" "$WORK/owned-pop.$ext" >"$WORK/owned-pop-shallow.$ext"
     if cmp -s "$WORK/owned-pop.$ext" "$WORK/owned-pop-shallow.$ext"; then
-        echo "[string-copy-release] $backend: no owned ArrayPop ABI to falsify" >&2
+        echo "[string-copy-release] $backend: no release after an owned ArrayPop to delete" >&2
         failures=$((failures + 1))
     else
         "$CC" "${flags[@]}" "${owned_pop_mutation_flags[@]}" \

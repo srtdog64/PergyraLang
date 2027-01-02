@@ -1,0 +1,95 @@
+// A class is a value: what its fields hold is released with it, a method that
+// changes the receiver releases what it stores over, and a method that only
+// reads it gives back what was there before.
+
+struct Row { public name: String; public rows: Array<Int>; }
+func Word(n: Int) -> String { return "w" + ToString(n); }
+class Bag {
+    public var word: String = "w"
+    public var row: Row = Row("r", [1])
+    public var all: Array<Row> = []
+    func Put(inout self, n: Int) { self.row = Row(Word(n), [n, n]); self.word = Word(n + 100); }
+    func Add(inout self, r: Row) { ArrayPush(self.all, r); }
+    func Twice(inout self, n: Int) { self.Put(n); self.Put(n + 1); self.Add(self.row); }
+    func First(self) -> Row { return self.all[0]; }
+    func Size(self) -> Int { return ArrayLength(self.all); }
+    func Same(self) -> Bag { return self; }
+    func Name(self) -> String { return self.word; }
+    func Take(inout self, other: Bag) { self.row = other.row; self.all = other.all; }
+    func Swap(inout self, r: Row) -> Row { let old = self.row; self.row = r; return old; }
+}
+struct Holder { public bag: Bag; public n: Int; }
+func Fill(inout b: Bag, n: Int) { b.Put(n); b.Add(Row(Word(n), [n])); }
+func Show(b: Bag) -> String { return b.word + b.row.name + ToString(b.Size()); }
+func Pick(a: Bag, b: Bag, left: Bool) -> Bag { if left { return a; } return b; }
+class Pouch {
+    public var word: String = "w"
+    public var row: Row = Row("r", [1])
+    func Put(inout self, n: Int) { self.row = Row("p" + ToString(n), [n, n]); self.word = "q" + ToString(n); }
+    func Part(inout self, n: Int) { self.row.rows = [n]; self.row.name = self.word; }
+}
+func Packed(n: Int) -> Pouch { return Pouch("m" + ToString(n), Row("k", [n])); }
+func RowsOf(b: Pouch) -> Array<Int> { return b.row.rows; }
+class Tools {
+    public var items: Array<Int> = [0]
+    func F(self, n: Int) -> Int {
+        var mine: Array<Int> = self.items;
+        mine[0] = n;
+        return mine[0];
+    }
+}
+func Pouches() -> Void {
+    var a = Packed(1);
+    var b = a;
+    b.Put(5);
+    Log(a.word + b.word + a.row.name + b.row.name);
+    let seen = a.row;
+    let word = a.word;
+    a.Put(7);
+    Log(seen.name + word + ToString(seen.rows[0]));
+    let r = RowsOf(a);
+    a.Part(8);
+    Log(ToString(r[0]) + a.row.name + ToString(a.row.rows[0]));
+    a.word = "x";
+    a.row = Row(a.word, [3]);
+    Log(a.word + a.row.name);
+}
+func Main() -> Void {
+    var a = Bag("a", Row("x", [1]), []);
+    a.Twice(3);
+    Log(Show(a));
+    var b = a;
+    b.Put(50); b.Add(b.row);
+    Log(Show(a) + Show(b));
+    let f = a.First();
+    a.Add(f);
+    a.all[0].rows[0] = 9;
+    Log(ToString(f.rows[0]) + ToString(a.all[0].rows[0]) + ToString(a.all[1].rows[0]));
+    for k in 0..3 { Fill(b, k); let n = b.Name(); b.Put(k + 7); Log(n + b.Name()); }
+    b.Take(a);
+    b.all[0].name = "zz";
+    Log(b.all[0].name + a.all[0].name + Show(b));
+    let old = b.Swap(Row("new", [4, 5]));
+    Log(old.name + b.row.name);
+    var h = Holder(a, 1);
+    var inner = h.bag; inner.Put(8); h.bag = inner;
+    Log(h.bag.word + a.word);
+    h.bag = b;
+    b.Put(60);
+    Log(h.bag.word + b.word);
+    let p = Pick(a, b, true);
+    a.Put(61);
+    Log(p.word + a.word);
+    var many: Array<Bag> = [a, b];
+    ArrayPush(many, p.Same());
+    for m in many { Log(Show(m)); }
+    many[0].word = "changed";
+    Log(many[0].word + a.word);
+    let c = Bag("c", a.First(), a.all).First();
+    Log(c.name);
+    Pouches();
+    let tools = Tools([5, 6]);
+    Log(tools.F(1));
+    Log(tools.F(2));
+    Log(tools.items[0]);
+}

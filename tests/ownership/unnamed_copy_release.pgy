@@ -1,0 +1,25 @@
+// A call reads a list without a name and takes over what the list looks into,
+// so the list is copied for it. The copy and the list each end once.
+struct Row { name: String; rows: Array<Int>; }
+enum Shape { Dot, Word(text: String), Held(row: Row) }
+struct Wrap { shape: Shape; n: Int; }
+func Shown(s: Shape) -> String {
+    match s {
+        case Dot: return ".";
+        case Word(t): return t;
+        case Held(r): return r.name;
+    }
+}
+func Both(seen: Array<Shape>, kept: Array<Shape>) -> Array<Shape> {
+    var out: Array<Shape> = kept;
+    ArrayPush(out, Word(Shown(seen[0]) + Shown(seen[1])));
+    return out;
+}
+func Main() {
+    for i in 0..3 {
+        let wrap: Wrap = Wrap(Held(Row("h" + ToString(i), [i])), i);
+        let word: String = "w" + ToString(i);
+        let all: Array<Shape> = Both([Word(word), wrap.shape], [wrap.shape]);
+        Log(Shown(all[0]) + Shown(all[1]));
+    }
+}

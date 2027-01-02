@@ -338,6 +338,8 @@ landed_clones = {
     "by_value_getter_lend_result_passed_grown_landed_valid": {"Main": 1},
     "by_value_getter_lend_in_constructor_passed_grown_landed_valid": {"Main": 1},
     "by_value_getter_second_lend_grown_landed_valid": {"Main": 1},
+    "enum_formal_matched_payload_grown_landed_valid": {"Main": 1},
+    "generic_unwrap_option_return_moves_fallback_landed_valid": {"Main": 1},
     "by_value_getter_second_lend_formal_grown_landed_valid": {"Grow": 1},
     "by_value_getter_lend_in_constructor_grown_landed_valid": {"Main": 1},
     "by_value_getter_lend_owner_in_constructor_grown_landed_valid": {"Main": 1},
@@ -730,6 +732,8 @@ landing_rounds = {
     "by_value_getter_lend_result_passed_grown_landed_valid": 1,
     "by_value_getter_lend_in_constructor_passed_grown_landed_valid": 1,
     "by_value_getter_second_lend_grown_landed_valid": 1,
+    "enum_formal_matched_payload_grown_landed_valid": 1,
+    "generic_unwrap_option_return_moves_fallback_landed_valid": 1,
     "by_value_getter_second_lend_formal_grown_landed_valid": 1,
     "by_value_getter_lend_in_constructor_grown_landed_valid": 1,
     "by_value_getter_lend_owner_in_constructor_grown_landed_valid": 1,
@@ -849,12 +853,8 @@ release_lifetime_refusals = {
         (*released_refusal, 39, 5), (*released_refusal, 57, 24)],
     "default_aggregate_move_loop_reuse_invalid": [(*released_refusal, 25, 32)],
     "default_aggregate_move_branch_use_invalid": [(*released_refusal, 28, 41)],
-    # A generic routine's summary is current, so the move is named rather
-    # than read as an unsupported escape.
-    "generic_unwrap_option_return_moves_fallback_invalid": [(*released_refusal, 17, 24)],
     # A call result that holds a formal's storage is a path of that formal:
     # growing it changes the storage the caller's copy shares.
-    "enum_formal_matched_payload_grown_invalid": [(*released_refusal, 27, 11)],
     "by_value_getter_lend_result_passed_grown_invalid": [(*released_refusal, 33, 48), (*released_refusal, 33, 83)],
     "by_value_getter_second_lend_grown_invalid": [(*released_refusal, 30, 101)],
     "local_let_alias_grown_invalid": [(*released_refusal, 25, 73)],
@@ -1790,7 +1790,7 @@ paired = (
     ("default_aggregate_move_branch_use_invalid", False),
     ("default_aggregate_move_branch_use_records_landed_valid", True),
     ("generic_unwrap_option_return_read_valid", True),
-    ("generic_unwrap_option_return_moves_fallback_invalid", False),
+    ("generic_unwrap_option_return_moves_fallback_landed_valid", True),
     ("default_aggregate_move_ref_param_invalid", False),
     ("own_rebind_scalar_frame_valid", True),
     ("own_rebind_ref_input_return_landed_valid", True),
@@ -1832,7 +1832,7 @@ paired = (
     ("path_alias_returned_in_constructor_valid", True),
     ("path_alias_returned_in_constructor_grown_landed_valid", True),
     ("enum_formal_matched_payload_read_valid", True),
-    ("enum_formal_matched_payload_grown_invalid", False),
+    ("enum_formal_matched_payload_grown_landed_valid", True),
     ("by_value_getter_lend_result_passed_grown_landed_valid", True),
     ("by_value_getter_lend_in_constructor_passed_grown_landed_valid", True),
     ("by_value_getter_second_lend_grown_landed_valid", True),

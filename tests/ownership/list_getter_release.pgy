@@ -1,0 +1,32 @@
+// A method that returns a list of its object gives a list of its own. The
+// name that takes it ends it, and the object keeps what it had.
+struct Row { name: String; tags: Array<String>; }
+subject Hero {
+    var names: Array<String>; var row: Row;
+    func Names(self) -> Array<String> { return self.names; }
+    func Tags(self) -> Array<String> { return self.row.tags; }
+    func Same(self) -> Array<String> { return Tags(); }
+    func Put(self, t: String) { ArrayPush(self.names, t); ArrayPush(self.row.tags, t + "!"); }
+    func Count(self) -> Int { let all = Names(); var n: Int = 0; for a in all { n = n + StringLength(a); } return n; }
+}
+class Bag { var all: Array<String>; func All(self) -> Array<String> { return self.all; } func Put(inout self, t: String) { ArrayPush(self.all, t); } }
+func Joined(a: Array<String>) -> String { var s: String = ""; for x in a { s = s + x; } return s; }
+func Main() -> Void {
+    for i in 0..3 {
+        let h = Hero(["a" + ToString(i), "b"], Row("r", ["t" + ToString(i)]));
+        let x = h.Names();
+        var y: Array<String> = h.Tags();
+        let z = h.Same();
+        h.Put("c" + ToString(i));
+        ArrayPush(y, "y");
+        Log(Joined(x) + "/" + Joined(y) + "/" + Joined(z) + "/" + Joined(h.Names()) + "/" + ToString(h.Count()));
+        y = h.Names();
+        Log(Joined(y));
+        for w in h.Tags() { Log(w); }
+        if i > 0 { let k = h.Tags(); Log(k[0]); }
+        var b = Bag(h.Names());
+        let p = b.All();
+        b.Put("z" + ToString(i));
+        Log(Joined(p) + "/" + Joined(b.All()));
+    }
+}

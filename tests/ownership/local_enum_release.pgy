@@ -1,0 +1,192 @@
+// What an enum value holds ends with it, whichever case it is in. A loop over
+// an Array of enums and a case that assigns the matched name read the old
+// value to the end: what the body goes on reading is copied when the name
+// gets another value first.
+enum Shape { Dot, Word(text: String), Pair(a: String, n: Int), Held(row: Row) }
+struct Row { public name: String; public rows: Array<Int>; }
+struct Note { public name: String; public note: Option<String>; }
+enum State { Idle, Talk(line: String, left: Int), Hold(row: Row) }
+
+func Other(x: Option<String>) -> String { return x ?? "none"; }
+
+func Made(n: Int) -> Shape {
+    if n == 0 { return Dot; }
+    if n == 1 { return Word("w" + ToString(n)); }
+    if n == 4 { return Held(Row("h" + ToString(n), [n])); }
+    return Pair("p" + ToString(n), n);
+}
+
+func Told(s: Shape) -> String {
+    match s {
+        case Dot: return "dot";
+        case Word(t) if StringLength(t) > 5: return t + "!";
+        case Word(t): return t;
+        case Pair(a, n): return a + ToString(n);
+        case Held(row): return row.name + ToString(row.rows[0]);
+    }
+}
+
+func Cases() -> Void {
+    let d: Shape = Dot;
+    let w: Shape = Word("y" + ToString(3));
+    let q: Shape = Shape.Dot;
+    let o: Option<String> = None();
+    let r: Result<Note, String> = Ok(Note("a" + ToString(1), Some("b" + ToString(2))));
+    let e: Result<Note, String> = Err("bad");
+    Log(UnwrapOr(e, Note("q" + ToString(9), o)).name);
+    Log(Unwrap(r).note ?? "z");
+    Log(Other(None()) + Other(Some("s" + ToString(1))));
+    match Unwrap(r).note { case Some(t): Log(t); case None: Log("-"); }
+    for i in 0..5 { Log(Told(Made(i))); }
+    Log(Told(w) + Told(d) + Told(q) + Told(Word("long long" + ToString(1))));
+    let c: Shape = Clone(w);
+    let rows: Array<Shape> = [c, Word("k" + ToString(4)), Dot];
+    for s in rows { Log(Told(s)); }
+}
+
+// A literal that starts with a case without a payload, and the same value in
+// two places.
+func Many(s: Shape) -> Int { let v: Array<Shape> = [Dot, s]; return ArrayLength(v); }
+func Opts(s: Option<String>) -> Int { let v: Array<Option<String>> = [None(), s]; return ArrayLength(v); }
+func Deep(s: Shape) -> Int { let v: Array<Array<Shape>> = [[Dot], [Dot, s]]; return ArrayLength(v[1]); }
+func Size(v: Array<Shape>) -> Int { return ArrayLength(v); }
+func Sent(s: Shape) -> Int { return Size([Dot, s]) + Size([Dot, Word("c" + ToString(3))]); }
+
+func Literals() -> Void {
+    let s: Shape = Word("a" + ToString(1));
+    Log(ToString(Many(s)) + Told(s));
+    let o: Option<String> = Some("b" + ToString(2));
+    Log(ToString(Opts(o)) + (o ?? "-"));
+    Log(ToString(Deep(s)) + Told(s));
+    Log(ToString(Sent(s)) + Told(s));
+}
+
+func Step(inout s: State, word: String) -> Void {
+    match s {
+        case Idle:
+            s = Talk(word, 2);
+        case Talk(line, left):
+            if left == 0 { s = Hold(Row(line, [left, 7])); } else { s = Talk(line + word, left - 1); }
+            Log(line);
+        case Hold(row):
+            s = Idle;
+            Log(row.name + ToString(row.rows[1]));
+    }
+}
+
+func Said(s: State) -> String {
+    match s {
+        case Idle: return "idle";
+        case Talk(line, left): return line + ToString(left);
+        case Hold(row): return row.name;
+    }
+}
+
+func Put(inout s: State, text: String) -> Void { s = Talk(text, 1); }
+
+func Own(start: State) -> State {
+    var now: State = start;
+    match now {
+        case Idle: Put(now, "own");
+        case Talk(line, left): Put(now, line);
+        case Hold(row): Put(now, row.name);
+    }
+    return now;
+}
+
+func Rows(k: Int) -> String {
+    var rows: Array<Row> = [Row("a", [k]), Row("b", [k, k])];
+    var text: String = "";
+    for row in rows {
+        if k > 2 { rows = [Row(row.name + "x", [1]), Row("y", [2])]; }
+        if row.name == "z" { continue; }
+        text = text + row.name + ToString(row.rows[0]);
+    }
+    return text + rows[0].name;
+}
+
+func Pick(first: Option<Row>) -> String {
+    var at: Option<Row> = first;
+    match at {
+        case Some(row) if StringLength(row.name) > 1:
+            at = Some(Row("new" + row.name, row.rows));
+            Log(row.name);
+        case Some(row):
+            at = None();
+            return row.name;
+        case None:
+            at = Some(Row("none", [1]));
+    }
+    match at {
+        case Some(row): return row.name;
+        case None: return "-";
+    }
+}
+
+// The parameter is assigned in one case of a match inside another one.
+func Same(o: Option<String>) -> Option<String> { return o; }
+
+func Nested(n: Int, o: Option<String>) -> Int {
+    match o {
+        case Some(a):
+            var k: Int = n;
+        case None:
+            match Same(o) {
+                case Some(b):
+                    o = Some("x");
+                case None:
+                    n = n + 1;
+            }
+    }
+    match o { case Some(t): Log(t); case None: Log("none"); }
+    return n;
+}
+
+// The cases go over names that an outer loop or case gave.
+func Inside(shapes: Array<Result<Shape, String>>) -> Void {
+    for one in shapes {
+        match one {
+            case Ok(shape):
+                match shape {
+                    case Held(row): for n in row.rows { Log(row.name + ToString(n)); }
+                    case Word(t): Log(t);
+                    case Dot: Log("dot");
+                    case Pair(a, n): Log(a);
+                }
+            case Err(m): Log(m);
+        }
+    }
+}
+
+func Changed(inout shapes: Array<Shape>) -> Void {
+    for s in shapes { Log(Told(s)); }
+    ArraySet(shapes, 0, Word("set" + ToString(ArrayLength(shapes))));
+}
+
+func States() -> Void {
+    var s: State = Idle;
+    for i in 0..5 {
+        Step(s, "w" + ToString(i));
+        Log(Said(s));
+    }
+    Log(Said(Own(Idle)));
+    Log(Said(Own(Talk("t" + "u", 3))));
+    Log(Said(Own(Hold(Row("h" + "i", [1])))));
+    Log(Rows(1));
+    Log(Rows(3));
+    Log(Pick(None()));
+    Log(Pick(Some(Row("q" + "", [2]))));
+    Log(Pick(Some(Row("qq" + "r", [2]))));
+    Log(ToString(Nested(1, Some("a"))));
+    Log(ToString(Nested(2, None())));
+    Inside([Ok(Held(Row("in" + ToString(1), [4, 5]))), Err("no" + ToString(2)), Ok(Dot), Ok(Word("t" + ToString(3)))]);
+    var shapes: Array<Shape> = [Made(1), Made(4)];
+    Changed(shapes);
+    Changed(shapes);
+}
+
+func Main() -> Void {
+    Cases();
+    Literals();
+    States();
+}

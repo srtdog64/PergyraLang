@@ -1,0 +1,90 @@
+// What an `own` parameter was given stays the caller's to release, unless
+// the function drops it. The keys of a map are an Array of their own: they
+// are released once, whatever name or value they end up in.
+struct Row { name: String; items: Array<Int>; }
+struct Held { keys: Array<String>; n: Int; }
+func Keep(own text: String, n: Int) -> Array<String> {
+    var texts: Array<String> = [text];
+    ArrayPush(texts, "k" + ToString(n));
+    return texts;
+}
+func Same(own text: String) -> String { return text; }
+func Again(own text: String) -> String { return text + "!"; }
+func Len(own items: Array<Int>) -> Int { return ArrayLength(items); }
+func Put(own row: Row, inout rows: Array<Row>) { ArrayPush(rows, row); }
+func Name(own row: Row) -> String { return row.name; }
+func Drop(own texts: Array<String>) -> Int {
+    let n: Int = ArrayLength(texts);
+    ArrayDropOwnedStrings(texts);
+    return n;
+}
+func Texts(i: Int) -> Void {
+    let a: String = "a" + ToString(i);
+    let kept: Array<String> = Keep(a, i);
+    Log(kept[0] + kept[1]);
+    Log(Same("b" + ToString(i)) + Again("c" + ToString(i)));
+    var both: Array<String> = [];
+    ArrayPushOwnedString(both, "x" + ToString(i));
+    ArrayPushOwnedString(both, "y" + ToString(i));
+    Log(ToString(Drop(both)));
+}
+func Rows(i: Int) -> Void {
+    let items: Array<Int> = [i, 2];
+    Log(ToString(Len(items)));
+    var rows: Array<Row> = [];
+    let first: Row = Row("r" + ToString(i), [i]);
+    Put(first, rows);
+    let second: Row = Row("s" + ToString(i), [i]);
+    Put(second, rows);
+    let third: Row = Row("t" + ToString(i), [i]);
+    Log(Name(third) + rows[0].name + rows[1].name);
+}
+func Keys(n: Int) -> Array<String> {
+    var map: HashMap<String, Int> = MapNew();
+    MapSet(map, "g" + ToString(n), n);
+    let keys: Array<String> = MapKeys(map);
+    return keys;
+}
+func Seen(n: Int) -> Void {
+    var map: HashMap<String, Int> = MapNew();
+    MapSet(map, "m" + ToString(n), n);
+    let keys: Array<String> = MapKeys(map);
+    Log(keys[0]);
+    let only: Array<String> = MapKeys(map);
+    for key in only { Log(key + "?"); }
+}
+func Moved(n: Int) -> String {
+    var map: HashMap<String, Int> = MapNew();
+    MapSet(map, "o" + ToString(n), n);
+    let keys: Array<String> = MapKeys(map);
+    let moved: Array<String> = keys;
+    return moved[0];
+}
+func Gone(n: Int) -> Int {
+    var map: HashMap<String, Int> = MapNew();
+    MapSet(map, "d" + ToString(n), n);
+    let keys: Array<String> = MapKeys(map);
+    let moved: Array<String> = keys;
+    let count: Int = ArrayLength(moved);
+    ArrayDropOwnedStrings(moved);
+    return count;
+}
+func Stored(n: Int) -> Held {
+    var map: HashMap<String, Int> = MapNew();
+    MapSet(map, "h" + ToString(n), n);
+    let keys: Array<String> = MapKeys(map);
+    return Held(keys, n);
+}
+func Main() -> Void {
+    for i in 0..3 {
+        Texts(i);
+        Rows(i);
+        var keys: Array<String> = Keys(i);
+        ArrayPush(keys, "p" + ToString(i));
+        Log(keys[0] + keys[1]);
+        Seen(i);
+        Log(Moved(i) + ToString(Gone(i)));
+        let held: Held = Stored(i);
+        Log(held.keys[0] + ToString(held.n));
+    }
+}

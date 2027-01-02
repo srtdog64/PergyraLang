@@ -1,0 +1,161 @@
+// A record that holds Slices looks at the Arrays they were taken from, so
+// those stay until the last of its copies, parts and results is done.
+struct Turn { words: Slice<String>, counts: Slice<Int>, level: Int }
+struct Forge { words: Slice<String>, grades: Array<Int>, names: Array<String>, title: String, valid: Bool }
+struct Terms { start: Int, words: Slice<String>, forge: Forge }
+
+func Line(t: Turn) -> String {
+    return t.words[0] + ToString(t.counts[1]) + ToString(t.level);
+}
+
+func ReadForge(words: Slice<String>, n: Int) -> Forge {
+    let grades: Array<Int> = [];
+    let names: Array<String> = [];
+    var sheet = Forge(words, grades, names, "none", false);
+    if n == 0 { return sheet; }
+    sheet.title = words[0] + "!";
+    var i: Int = 0;
+    while i < n {
+        ArrayPush(sheet.grades, i * 2);
+        ArrayPush(sheet.names, words[i] + ToString(i));
+        i = i + 1;
+    }
+    sheet.valid = true;
+    return sheet;
+}
+
+func Grow(inout sheet: Forge, word: String) -> Int {
+    ArrayPush(sheet.names, word + "g");
+    return ArrayLength(sheet.names);
+}
+
+func Say(f: Forge) -> String {
+    var out = f.title + ":" + f.words[1];
+    for name in f.names { out = out + "," + name; }
+    return out + ToString(ArrayLength(f.grades));
+}
+
+func Tell(t: Terms) -> String {
+    return ToString(t.start) + t.words[0] + Say(t.forge);
+}
+
+func First(t: Turn) -> Slice<String> { return t.words; }
+func Pick(words: Slice<String>, n: Int) -> Turn {
+    let counts: Array<Int> = [n, n];
+    return Turn(words, counts[..], n);
+}
+
+func Plain(seed: String) -> String {
+    let xs: Array<String> = [seed + "a", seed + "b", seed + "c"];
+    let ns: Array<Int> = [1, 2, 3];
+    let t = Turn(xs[..], ns[..], 7);
+    return Line(t);
+}
+
+func Used(seed: String) -> String {
+    let xs: Array<String> = Split(seed + " p q r", " ");
+    var f = ReadForge(xs[..], 3);
+    let more = Grow(f, seed);
+    let words = f.words;
+    let second = f.words[1];
+    return Say(f) + ToString(more) + words[2] + second;
+}
+
+func Early(seed: String, n: Int) -> String {
+    let xs: Array<String> = Split(seed + " p q r", " ");
+    let f = ReadForge(xs[..], n);
+    if !f.valid { return "bad" + f.words[1]; }
+    return Say(f);
+}
+
+func Nested(seed: String) -> String {
+    let xs: Array<String> = Split(seed + " s t", " ");
+    let ys: Array<String> = Split(seed + " u v", " ");
+    let f = ReadForge(ys[..], 2);
+    let terms = Terms(4, xs[..], f);
+    let again = Terms(5, terms.words, terms.forge);
+    return Tell(terms) + "|" + Tell(again) + Say(f);
+}
+
+func Joined(seed: String, more: Bool) -> String {
+    var xs: Array<String> = [];
+    if more { xs = Split(seed + " m n", " "); }
+    else { ArrayPush(xs, seed + "e"); ArrayPush(xs, "f"); }
+    let f = ReadForge(xs[..], 1);
+    return Say(f);
+}
+
+func Loops(seed: String) -> String {
+    var out = "";
+    for i in 0..4 {
+        let xs: Array<String> = [seed + ToString(i), "k"];
+        let ns: Array<Int> = [i, i + 1];
+        var t = Turn(xs[..], ns[..], i);
+        t.level = t.level + 1;
+        out = out + Line(t) + ";";
+    }
+    return out;
+}
+
+func Listed(seed: String) -> String {
+    let xs: Array<String> = [seed + "x", seed + "y", seed + "z"];
+    let ns: Array<Int> = [5, 6, 7];
+    var list: Array<Turn> = [];
+    ArrayPush(list, Turn(xs[..], ns[..], 1));
+    ArrayPush(list, Turn(xs[1..3], ns[1..3], 2));
+    let two = [Turn(xs[..], ns[..], 3), list[1]];
+    var out = "";
+    for t in list { out = out + Line(t) + ";"; }
+    for t in two { out = out + Line(t) + "."; }
+    return out;
+}
+
+func Outlived(seed: String) -> String {
+    let xs: Array<String> = [seed + "x", seed + "y"];
+    let ns: Array<Int> = [5, 6];
+    let t = Turn(xs[..], ns[..], 1);
+    let w = First(t);
+    return w[1] + ToString(ArrayLength(w));
+}
+
+func Given(seed: String) -> Int {
+    return ArrayLength(Split(seed + " a b", " ")[0..2]);
+}
+
+struct Look { words: Slice<String>; level: Int; }
+
+func LastLook(n: Int) -> String {
+    let one: Array<String> = ["w" + ToString(n), "w" + ToString(n + 1), "two"];
+    let two: Array<String> = Split("l" + ToString(n) + " m n", " ");
+    var look: Look = Look(one[0..2], 13);
+    if (n > 2) {
+        look = Look(two[0..2], n);
+    }
+    if (n > 3) {
+        Log(look.words[1]);
+    }
+    return look.words[0] + "/" + ToString(look.level);
+}
+
+func MakeLook(w: Slice<String>, n: Int) -> Look { return Look(w, n); }
+func Led(p: String, n: Int) -> Array<String> {
+    let b: Array<String> = Split(p + " m n", " ");
+    let x: Look = MakeLook(b[0..2], 3);
+    if n < 3 { return [x.words[0], p]; }
+    return [p, p];
+}
+
+func Main() -> Void {
+    Log(Plain("p"));
+    Log(Used("u"));
+    Log(Early("e", 2) + Early("e", 0));
+    Log(Nested("n"));
+    Log(Joined("j", true) + Joined("j", false));
+    Log(Loops("l"));
+    Log(Listed("i"));
+    Log(Outlived("o"));
+    Log(ToString(Given("g")));
+    for n in 0..5 { Log(LastLook(n)); }
+    let led: Array<String> = Led("a", 1);
+    Log(led[0]);
+}

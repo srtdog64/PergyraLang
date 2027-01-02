@@ -1,0 +1,40 @@
+// A tree whose nodes and roots grow through functions that return it.
+struct Node { id: Int; kids: Array<Int>; }
+struct Tree { nodes: Array<Node>; roots: Array<Int>; }
+func AddNode(tree: Tree, id: Int) -> Tree {
+    ArrayPush(tree.nodes, Node(id, [id]));
+    return tree;
+}
+func AddRoot(tree: Tree, id: Int) -> Tree {
+    return Tree(tree.nodes, PushInt(tree.roots, id));
+}
+func PushInt(xs: Array<Int>, x: Int) -> Array<Int> {
+    var out = xs;
+    ArrayPush(out, x);
+    return out;
+}
+func Take(tree: Tree) -> Array<Node> {
+    return tree.nodes;
+}
+func Deep(tree: Tree, depth: Int) -> Tree {
+    if depth == 0 { return tree; }
+    return Deep(AddRoot(AddNode(tree, depth), depth), depth - 1);
+}
+func While(tree: Tree) -> Tree {
+    var i = 0;
+    while i < 3 {
+        tree = AddNode(tree, i);
+        if i == 1 { tree = AddRoot(tree, i); }
+        i = i + 1;
+    }
+    return tree;
+}
+func Main() -> Void {
+    var tree = Deep(Tree([], []), 4);
+    Log(ToString(ArrayLength(tree.nodes)) + " " + ToString(ArrayLength(tree.roots)));
+    tree = While(tree);
+    Log(ToString(ArrayLength(tree.nodes)) + " " + ToString(ArrayLength(tree.roots)));
+    let nodes = Take(tree);
+    Log(ToString(ArrayLength(nodes)) + " " + ToString(nodes[2].kids[0]));
+    Log(ToString(ArrayLength(Take(AddNode(tree, 9)))));
+}

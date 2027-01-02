@@ -1,0 +1,49 @@
+// What a function hands out of the value it changes stays as it was when the
+// caller changes that value again.
+struct Row {
+    public name: String;
+    public tags: Array<String>;
+}
+
+class Bag {
+    public var row: Row = Row("-", []);
+
+    func Top(inout self) -> String {
+        self.row.tags[0] = self.row.tags[0] + "!";
+        return self.row.tags[0];
+    }
+
+    func Whole(inout self) -> Row {
+        self.row.name = self.row.name + "w";
+        return self.row;
+    }
+}
+
+func First(inout row: Row) -> Row {
+    return Row(row.tags[0], row.tags);
+}
+
+func Turn(inout row: Row, name: String) -> String {
+    let old: String = row.name;
+    row.name = name + "t";
+    return old;
+}
+
+func Main() {
+    for i in 0..2 {
+        var row: Row = Row("r" + ToString(i), ["a" + ToString(i), "b"]);
+        let first: Row = First(row);
+        row.tags[0] = "c" + ToString(i);
+        Log(first.name + first.tags[0] + row.tags[0]);
+        let old: String = Turn(row, "s");
+        let back: String = Turn(row, "u");
+        row.name = back + "v";
+        Log(old + row.name);
+        var bag: Bag = Bag(row: first);
+        let top: String = bag.Top();
+        let whole: Row = bag.Whole();
+        bag.row.tags[0] = "d" + ToString(i);
+        bag.row.name = "e";
+        Log(top + whole.name + whole.tags[0] + bag.row.tags[0]);
+    }
+}

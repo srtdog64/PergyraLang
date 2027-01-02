@@ -12,8 +12,10 @@ for backend in c llvm; do
         -o "$work/$backend"
     "$work/$backend" >"$work/$backend.out"
     cmp "$work/expected" "$work/$backend.out"
-    for pair in enum_formal_matched_payload_grown:PGY_SEM_MOVE_FROM_RELEASED \
-        enum_payload_constructor_ref_field_uncopyable_owner_changed:PGY_SEM_BORROW_ESCAPE; do
+    "$pgy" "$fixtures/enum_formal_matched_payload_grown_landed_valid.pgy" --native-pipeline \
+        "--backend=$backend" -o "$work/grown-$backend"
+    [[ "$("$work/grown-$backend")" == 8 ]]
+    for pair in enum_payload_constructor_ref_field_uncopyable_owner_changed:PGY_SEM_BORROW_ESCAPE; do
         name=${pair%:*}
         log="$work/$name-$backend"
         status=0
@@ -25,4 +27,4 @@ for backend in c llvm; do
         fi
     done
 done
-echo "[value-enum] scalar projection, moved storage and retained borrow PASS ($work)"
+echo "[value-enum] scalar projection, copied payload and retained borrow PASS ($work)"

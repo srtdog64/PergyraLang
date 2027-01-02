@@ -1,0 +1,47 @@
+// A function that changes the Array it was passed shows that to a caller that
+// goes on with it, whoever releases the Array.
+struct Kept {
+    public name: String;
+    public nums: Array<Int>;
+}
+
+func Put(inout xs: Array<Int>, n: Int) {
+    ArraySet(xs, 0, n);
+}
+
+func Mark(xs: Array<Int>, n: Int) {
+    Put(xs, n);
+}
+
+func MarkDeep(xs: Array<Int>, n: Int) {
+    if n > 20 {
+        MarkDeep(xs, n - 1);
+        return;
+    }
+    Mark(xs, n);
+}
+
+func MarkKept(k: Kept, n: Int) -> Kept {
+    k.nums[0] = n;
+    return k;
+}
+
+func Main() {
+    for i in 0..2 {
+        let a: Array<Int> = [i, 1];
+        Mark(a, 7);
+        Log(a[0]);
+        MarkDeep(a, 23);
+        Log(a[0]);
+        MarkDeep([i], 22);
+        let k: Kept = Kept("k" + ToString(i), [i]);
+        Mark(k.nums, 8);
+        Log(k.nums[0]);
+        let m: Kept = MarkKept(k, 9);
+        Log(k.nums[0]);
+        Log(m.nums[0]);
+        let deep: Array<Array<Int>> = [[i], [i]];
+        Mark(deep[1], 10);
+        Log(deep[0][0] + deep[1][0]);
+    }
+}

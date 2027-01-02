@@ -20,7 +20,7 @@ printf '%s\n' 446 1107 607 35 plain plain none-x 8 3 cxxxxx ablater 1 end. end..
 opt -passes=forceattrs,verify -force-attribute=sanitize_address -S "$work/plain.ll" -o "$work/llvm.ll"
 # Releases at the end of a life, after a store in place, and after a call.
 sed '/^ *pgy_string_release(&/d' "$work/c.c" >"$work/c-life.c"
-sed 's/pgy_string_release(&_pgy_replaced);//' "$work/c.c" >"$work/c-store.c"
+sed 's/pgy_string_release(&_pgy_replaced[_0-9]*);//' "$work/c.c" >"$work/c-store.c"
 sed 's/free((void \*)__pgy_[a-z]*_[0-9_]*);//g' "$work/c.c" >"$work/c-call.c"
 sed '/^ *call void @free(/d' "$work/llvm.ll" >"$work/llvm-every.ll"
 programs=(c c-life c-store c-call)

@@ -1,0 +1,52 @@
+// A local Array of texts that the program drops itself. What was put into it
+// and read from it before the drop is released once, by the drop, and nothing
+// follows the name after it.
+struct Row { public name: String; public n: Int; }
+struct Bag { public words: Array<String>; public rows: Array<Row>; }
+func Word(n: Int) -> String { return "w" + ToString(n); }
+func Given(text: String, n: Int) -> Int {
+    let xs: Array<String> = [Word(1), Word(n)];
+    let size: Int = StringLength(xs[1]);
+    ArrayDropOwnedStrings(xs);
+    return size;
+}
+func Owned(n: Int) -> String {
+    let text: String = Word(n);
+    if n == 1 { return text + "!"; }
+    let xs: Array<String> = [text];
+    ArrayDropOwnedStrings(xs);
+    return "gone";
+}
+func Kept(n: Int) -> String {
+    let text: String = Word(n);
+    let xs: Array<String> = [Word(n + 1), text + "k"];
+    let first: String = xs[0];
+    ArrayDropOwnedStrings(xs);
+    return text + "-";
+}
+func Filled(n: Int) -> Int {
+    var xs: Array<String> = [];
+    for i in 0..n { ArrayPush(xs, Word(i)); }
+    let last: String = xs[n - 1];
+    Log(last);
+    ArrayDropOwnedStrings(xs);
+    return n;
+}
+func Parts(n: Int) -> Int {
+    var bag: Bag = Bag([Word(n), Word(n + 7)], [Row(Word(n + 1), 3)]);
+    Log(bag.rows[0].name);
+    return n;
+}
+func Deferred(n: Int) -> Int {
+    var xs: Array<String> = [];
+    defer { ArrayDropOwnedStrings(xs); };
+    ArrayPush(xs, Word(n));
+    return ArrayLength(xs);
+}
+func Main() {
+    Log(ToString(Given(Word(9), 12)));
+    Log(Owned(1)); Log(Owned(2)); Log(Kept(3));
+    Log(ToString(Filled(3)));
+    Log(ToString(Parts(5)));
+    Log(ToString(Deferred(6)));
+}

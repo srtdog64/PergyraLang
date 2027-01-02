@@ -1,0 +1,60 @@
+// A value made with its fields named, in any order, owns what it was given
+// as one made with them in place does. A method that puts a text it was
+// given into a list of its object keeps a text of its own.
+struct Row { name: String; items: Array<Int>; n: Int; }
+struct Two { left: Row; right: Option<Row>; note: String; }
+struct Look { seen: Slice<Int>; tag: String; }
+class Sack { public var name: String = "-"; public var rows: Array<Row> = []; func First(self) -> String { return self.rows[0].name + self.name; } }
+subject Walker { var name: String; var bag: Array<String>; func Add(self, t: String) { ArrayPush(self.bag, t); } func All(self) -> Int { return ArrayLength(self.bag); } }
+func Text(n: Int) -> String { return "t" + ToString(n); }
+func Make(t: String, n: Int) -> Row { return Row { n: n, name: t, items: [n, 1] }; }
+func Both(r: Row, n: Int) -> Two { return Two { note: "k" + ToString(n), right: Some(r), left: Row { name: Text(n), items: r.items, n: 2 } }; }
+func Named() -> Void {
+    for i in 0..3 {
+        let a: String = Text(i);
+        let r: Row = Make(a, i);
+        let q: Row = Make(Text(i + 10), i);
+        Log(r.name + q.name + a);
+        let t: Two = Both(r, i);
+        Log(t.note + t.left.name + UnwrapOption(t.right).name + ToString(t.left.items[0]));
+        var rows: Array<Row> = [];
+        ArrayPush(rows, Row { name: a, n: i, items: [] });
+        ArrayPush(rows, Row { items: r.items, name: Text(i), n: i });
+        rows[0] = Row { name: "z" + a, n: 3, items: [1] };
+        Log(rows[0].name + rows[1].name);
+        let b: Sack = Sack { rows: rows, name: a };
+        Log(b.First());
+        let l: Look = Look { tag: a, seen: r.items[0..1] };
+        Log(l.tag + ToString(l.seen[0]));
+        let h = Walker { bag: [], name: a };
+        h.Add(a); h.Add("b");
+        Log(h.name + ToString(h.All()));
+        h.name = "w" + a;
+        Log(h.name);
+    }
+}
+struct Mark { name: String; tags: Array<String>; }
+subject Hero {
+    var name: String; var bag: Array<String>; var rows: Array<Mark>;
+    func Add(self, t: String) { ArrayPush(self.bag, t); }
+    func Tag(self, t: String) { let r: Mark = Mark(t, [t]); ArrayPush(self.rows, r); }
+    func Put(self, i: Int, t: String) { self.bag[i] = t; self.name = t; }
+    func All(self) -> String { var s: String = self.name; for t in self.bag { s = s + t; } for r in self.rows { s = s + r.name + r.tags[0]; } return s; }
+}
+vessel Notes { var lines: Array<String>; func Note(self, t: String) { ArrayPush(self.lines, t); } func Count(self) -> Int { return ArrayLength(self.lines); } }
+func Give(h: Hero, t: String) { ArrayPush(h.bag, t); h.Add(t); }
+zone Camp { subject slot team: Hero  authority team  func Say(self, t: String) { self.team.Add(t); } func Told(self) -> String { return self.team.All(); } }
+func Main() -> Void {
+    Named();
+    let h = Hero("n", [], []);
+    let v = Notes([]);
+    for i in 0..3 {
+        let a: String = "t" + ToString(i);
+        h.Add(a); h.Add("b"); h.Tag(a);
+        h.Put(0, a); Give(h, a);
+        Log(h.All());
+        v.Note(a); Log(ToString(v.Count()));
+        let c = Camp(Hero("c", [], []));
+        c.Say(a); Log(c.Told());
+    }
+}

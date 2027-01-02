@@ -1,0 +1,42 @@
+// A record that functions change and hand back, through loops and branches.
+struct Cfg { blocks: Array<Int>; names: Array<String>; }
+struct Build { ok: Bool; text: String; cfg: Cfg; rows: Array<Int>; }
+func AddBlock(cfg: Cfg, n: Int) -> Cfg {
+    var blocks = cfg.blocks;
+    ArrayPush(blocks, n);
+    var names = cfg.names;
+    ArrayPush(names, "b" + ToString(n));
+    return Cfg(blocks, names);
+}
+func WithBlock(build: Build, n: Int) -> Build {
+    build.cfg = AddBlock(build.cfg, n);
+    return build;
+}
+func Fail(build: Build, text: String) -> Build {
+    return Build(false, text + "!", build.cfg, build.rows);
+}
+func Step(build: Build, n: Int) -> Build {
+    if !build.ok { return build; }
+    build = WithBlock(build, n);
+    build.rows = Grow(build.rows, ArrayLength(build.cfg.blocks));
+    if n == 4 { return Fail(build, "four"); }
+    return build;
+}
+func Grow(rows: Array<Int>, n: Int) -> Array<Int> {
+    var r = rows;
+    ArrayPush(r, n);
+    return r;
+}
+func Show(build: Build) -> Void {
+    Log(build.text + "/" + ToString(ArrayLength(build.cfg.blocks)) + "/" + ToString(ArrayLength(build.rows)));
+    for name in build.cfg.names { Log(name); }
+}
+func Main() -> Void {
+    var build = Build(true, "ok", Cfg([], []), []);
+    for i in 0..6 { build = Step(build, i); }
+    Show(build);
+    let other = Build(true, "o" + ToString(1), Cfg([1], ["x"]), [3]);
+    let kept = Step(other, 1);
+    Show(other);
+    Show(kept);
+}

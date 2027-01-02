@@ -1,0 +1,14 @@
+struct Row { name: String; rows: Array<Int>; level: Int; }
+func Shown(r: Row) -> Row { return r; }
+func Keep(inout r: Row) { }
+func Level(row: Row) -> String {
+    var copy: Row = Shown(row);
+    copy.level = 4;
+    Keep(row);
+    return "level";
+}
+func Main() {
+    let first: String = Level(Shown(Row("e" + "f", [3], 2)));
+    Log(first);
+    Log(Level(Shown(Row(first, [1, 5], 3))));
+}

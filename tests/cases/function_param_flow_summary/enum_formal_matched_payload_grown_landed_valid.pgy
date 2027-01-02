@@ -1,5 +1,6 @@
 // Grow matches its by-value request and pushes onto the payload it binds,
-// which shares storage with Main's request: Main's later use is refused.
+// which would share storage with Main's request. Main uses its request again,
+// so Grow gets a copy of it, payloads included.
 struct Rows {
     items: Array<Int>;
 }

@@ -1,0 +1,34 @@
+// Views of views, and parts given away through a view.
+struct In { names: Array<String>; tags: Array<String>; n: Int; }
+struct Row { part: In; text: String; }
+func New(k: Int) -> Row { return Row(In(["a" + ToString(k), "b" + ToString(k)], ["t" + ToString(k)], k), "w" + ToString(k)); }
+func Grow(r: Row, w: String) -> Row { var out: Row = r; ArrayPush(out.part.names, w); out.text = out.text + w; return out; }
+func Deep(k: Int) -> Row {
+    let r: Row = New(k);
+    let a: In = r.part;
+    let b: Array<String> = a.names;
+    let g: Row = Grow(r, "x");
+    Log(b[0] + ToString(ArrayLength(b)));
+    return g;
+}
+func Through(r: Row, w: String) -> Row {
+    let part: In = r.part;
+    if (w == "") { return r; }
+    var names: Array<String> = part.names;
+    ArraySet(names, 0, w);
+    return Row(In(names, part.tags, part.n + 1), r.text);
+}
+func Twice(r: Row, w: String) -> Row {
+    let part: In = r.part;
+    return Row(In(part.tags, part.names, part.n), r.text + part.names[0] + w);
+}
+func Show(r: Row) -> Void { Log(r.text + ToString(r.part.n)); for x in r.part.names { Log(x); } for y in r.part.tags { Log(y); } }
+func Main() {
+    Show(Deep(1));
+    Show(Through(New(2), ""));
+    Show(Through(Through(New(3), "q"), "s"));
+    Show(Twice(New(4), "z"));
+    var r: Row = New(5);
+    for i in 0..3 { r = Through(r, "i" + ToString(i)); }
+    Show(r);
+}

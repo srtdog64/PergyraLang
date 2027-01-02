@@ -1,0 +1,178 @@
+// A parameter that is assigned holds what the caller passed on one path and a
+// value of the routine's own on another. By value the routine starts with a
+// copy of its own. An inout one is the routine's until it goes back.
+struct Verdict {
+    ok: Bool;
+    code: String;
+    first: Int;
+}
+
+struct Caps {
+    verdict: Verdict;
+    names: Array<String>;
+}
+
+func Word(n: Int) -> String {
+    return "w" + ToString(n);
+}
+
+func Check(n: Int) -> Verdict {
+    if (n % 3 == 0) {
+        return Verdict(false, Word(n), n);
+    }
+    return Verdict(true, "", -1);
+}
+
+func Bound(n: Int, verdict: Verdict) -> Verdict {
+    if (!verdict.ok) {
+        return verdict;
+    }
+    let found: Verdict = Check(n + 1);
+    if (!found.ok) {
+        return found;
+    }
+    return verdict;
+}
+
+func CapsOf(n: Int, verdict: Verdict) -> Caps {
+    if (!verdict.ok) {
+        return Caps(verdict, []);
+    }
+    return Caps(verdict, [Word(n)]);
+}
+
+func Final(n: Int, given: Verdict, flow: Bool) -> Caps {
+    var verdict: Verdict = given;
+    if (verdict.ok && flow) {
+        verdict = Check(n);
+    }
+    if (verdict.ok && flow) {
+        verdict = Check(n + 2);
+    }
+    verdict = Bound(n, verdict);
+    let caps: Caps = CapsOf(n, verdict);
+    var result: Verdict = caps.verdict;
+    if (result.ok && flow) {
+        result = Check(n + 3);
+    }
+    return Caps(result, caps.names);
+}
+
+func PickRows(n: Int, rows: Array<Int>) -> Array<Int> {
+    if (n > 2) {
+        rows = [n, n + 1];
+    }
+    return rows;
+}
+
+struct Bag {
+    name: String;
+    rows: Array<Int>;
+}
+
+func Pick(n: Int, text: String) -> String {
+    if (n > 2) {
+        text = "t" + ToString(n);
+    }
+    return text;
+}
+
+func PickBag(n: Int, bag: Bag) -> Bag {
+    if (n > 2) {
+        bag = Bag("b" + ToString(n), [n]);
+    }
+    return bag;
+}
+
+func NameOf(n: Int, bag: Bag) -> String {
+    while (ArrayLength(bag.rows) < n) {
+        bag = Bag(bag.name + "+", [1, 2, 3]);
+        if (n > 3) {
+            n = 3;
+        }
+    }
+    return bag.name;
+}
+
+struct Tag { name: String; weights: Array<Int>; }
+
+func Whole(inout tag: Tag, n: Int) -> Void {
+    tag = Tag(Word(n), [n]);
+}
+
+func Partly(inout tag: Tag, n: Int) -> Void {
+    if (n > 2) {
+        tag = Tag(Word(n), [n]);
+    }
+    tag.name = tag.name + "!";
+}
+
+func Rows(inout rows: Array<Int>, n: Int) -> Void {
+    if (n > 1) {
+        rows = [n, n + 1];
+    }
+    ArrayPush(rows, n);
+}
+
+func Text(inout text: String, n: Int) -> Void {
+    if (n > 1) {
+        text = text + Word(n);
+    }
+}
+
+func Turns(inout tag: Tag, n: Int) -> Void {
+    for i in 0..n {
+        tag = Tag(tag.name + "+", [i]);
+    }
+}
+
+func Verdicts() -> Void {
+    for n in 0..6 {
+        let one: Caps = Final(n, Check(n), true);
+        Log(one.verdict.code + "|" + ToString(ArrayLength(one.names)));
+        let two: Caps = Final(n, Check(n * 2), false);
+        Log(two.verdict.code + "|" + ToString(ArrayLength(two.names)));
+    }
+}
+
+func Picked() -> Void {
+    for n in 0..5 {
+        let mine: Array<Int> = [n, n * 2, 7];
+        let got: Array<Int> = PickRows(n, mine);
+        let other: Array<Int> = [90 + n, 91, 92];
+        Log(ToString(got[0]) + "," + ToString(got[1]) + "," + ToString(other[0]));
+    }
+}
+
+func Bags() -> Void {
+    for n in 0..5 {
+        let word: String = "w" + ToString(n);
+        let got: String = Pick(n, word);
+        let bag: Bag = Bag("g" + ToString(n), [n, n]);
+        let one: Bag = PickBag(n, bag);
+        let name: String = NameOf(n, one);
+        let more: String = "x" + ToString(n * 11);
+        Log(got + "," + one.name + "," + ToString(one.rows[0]) + "," + name + "," + more);
+    }
+}
+
+func Tags() -> Void {
+    for n in 0..4 {
+        var tag: Tag = Tag(Word(90), [9]);
+        Whole(tag, n);
+        Partly(tag, n + 1);
+        Turns(tag, n);
+        var rows: Array<Int> = [5];
+        Rows(rows, n);
+        var text: String = Word(7);
+        Text(text, n);
+        Log(tag.name + ToString(tag.weights[0]) + "/" + ToString(ArrayLength(rows)) + "/" + text);
+    }
+}
+
+func Main() -> Void {
+    Verdicts();
+    Picked();
+    Bags();
+    Tags();
+}

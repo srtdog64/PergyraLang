@@ -1,0 +1,18 @@
+// A view made of what a function was passed, and only looked at.
+struct Facts { rows: Array<String>; n: Int; }
+struct Sight { ok: Bool; root: Int; facts: Facts; }
+struct Source { facts: Facts; name: String; }
+func ViewOf(facts: Facts, root: Int) -> Sight { return Sight(root < ArrayLength(facts.rows), root, facts); }
+func TextOf(view: Sight) -> String { if !view.ok { return "none"; } return view.facts.rows[view.root]; }
+func Lower(ref given: Source, k: Int) -> String {
+    let view: Sight = ViewOf(given.facts, k);
+    if !view.ok { return given.name + "?"; }
+    return TextOf(view) + TextOf(ViewOf(given.facts, 0));
+}
+func Keep(k: Int) -> Sight { return ViewOf(Facts(["k" + ToString(k)], k), 0); }
+func Main() {
+    let source: Source = Source(Facts(["a" + ToString(1), "b" + ToString(2)], 2), "in" + ToString(3));
+    for k in 0..3 { Log(Lower(source, k)); }
+    let kept: Sight = Keep(7);
+    Log(TextOf(kept));
+}

@@ -1,0 +1,9 @@
+func Main() -> Int {
+    var values: HashMap<String, Int> = MapNew();
+    MapSet(values, "one", 1);
+    for turn in 0..2 {
+        let keys: Array<String> = MapKeys(values);
+        Print(ToString(ArrayLength(keys) + turn));
+    }
+    return 0;
+}
