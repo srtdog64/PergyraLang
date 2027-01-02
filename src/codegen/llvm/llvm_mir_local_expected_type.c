@@ -6,6 +6,21 @@
 #include "llvm_mir_local_type_lookup.h"
 #include "llvm_mir_vars.h"
 
+/* A parameter can be assigned again like a local. */
+static const char *
+llvm_mir_named_type(const MIRRoutine *routine, const char *name)
+{
+    const char *type_name = mir_routine_source_local_type_name(routine, name);
+
+    for (size_t i = 0; (type_name == NULL || type_name[0] == '\0')
+            && i < mir_routine_param_count(routine); i++) {
+        const FuncParam *param = mir_routine_param(routine, i);
+        if (param != NULL && param->name != NULL && strcmp(param->name, name) == 0)
+            return mir_routine_param_type_name(routine, i);
+    }
+    return type_name;
+}
+
 const char *
 llvm_mir_local_expected_type_name(const MIRRoutine *routine,
                                   const MIRInstruction *inst,
@@ -20,12 +35,12 @@ llvm_mir_local_expected_type_name(const MIRRoutine *routine,
     if (routine == NULL)
         return NULL;
     if (inst->arg0 != NULL) {
-        type_name = mir_routine_source_local_type_name(routine, inst->arg0);
+        type_name = llvm_mir_named_type(routine, inst->arg0);
         if (type_name != NULL && type_name[0] != '\0')
             return type_name;
     }
     if (base_name != NULL) {
-        type_name = mir_routine_source_local_type_name(routine, base_name);
+        type_name = llvm_mir_named_type(routine, base_name);
         if (type_name != NULL && type_name[0] != '\0')
             return type_name;
     }
@@ -33,8 +48,7 @@ llvm_mir_local_expected_type_name(const MIRRoutine *routine,
         char result_base[128];
         if (llvm_mir_base_name_from_versioned(inst->result_name, result_base,
                 sizeof(result_base))) {
-            type_name = mir_routine_source_local_type_name(routine,
-                result_base);
+            type_name = llvm_mir_named_type(routine, result_base);
             if (type_name != NULL && type_name[0] != '\0')
                 return type_name;
         }
