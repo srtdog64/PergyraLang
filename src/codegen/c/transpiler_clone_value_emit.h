@@ -1,6 +1,7 @@
 #ifndef PGY_TRANSPILER_CLONE_VALUE_EMIT_H
 #define PGY_TRANSPILER_CLONE_VALUE_EMIT_H
 
+#include "../../compiler/mir/mir_storage_type.h"
 #include "../transpiler.h"
 
 /* An independent copy of a value of this type, for the release plan. */
@@ -14,5 +15,10 @@ char *transpiler_copy_value(TranspilerCtx *ctx, const char *type_name, const cha
  * the argument. NULL after a backend error. */
 char *transpiler_emit_clone_value(TranspilerCtx *ctx, const ASTNode *site, const char *type_name,
                                   const char *value);
+
+/* The tag of a case of an Option, a Result or an enum in C, and the place of
+ * its part `i` in the value. */
+bool transpiler_case_spelling(const char *type_name, const MIRStorageCase *of, size_t i,
+                              char tag[256], char place[256]);
 
 #endif /* PGY_TRANSPILER_CLONE_VALUE_EMIT_H */

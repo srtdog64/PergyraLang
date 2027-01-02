@@ -199,8 +199,6 @@ llvm_clone_struct(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     for (int ordinal = 0; ordinal < llvm_class_field_count(entry); ordinal++) {
         const char *field = llvm_class_field_name_at(entry, ordinal);
         int index = llvm_class_field_struct_index_at(entry, ordinal);
-        if (llvm_class_field_is_subject_slot_at(entry, ordinal))
-            continue;
         const MIRDeclField *row = field != NULL ? llvm_find_decl_field_in_context(ctx, type_name, field) : NULL;
         const char *field_type = row != NULL ? llvm_mir_decl_field_type_name(row) : NULL;
         if (field_type == NULL || index < 0)
@@ -213,6 +211,71 @@ llvm_clone_struct(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
             value = LLVMBuildInsertValue(ctx->builder, value, copy, (unsigned)index, llvm_tmp_name(ctx));
     }
     return value;
+}
+
+LLVMValueRef
+llvm_case_place(LLVMGenCtx *ctx, LLVMBuilderRef builder, const char *type_name, LLVMValueRef value,
+                const MIRStorageCase *of, size_t tag, size_t i)
+{
+    LLVMTypeRef type = pergyra_type_to_llvm(ctx, type_name);
+    LLVMClassTypeEntry *entry = of->variant != NULL ? llvm_lookup_class(ctx, type_name) : NULL;
+    int field = of->variant == NULL ? 1 + (int)tag : entry != NULL ? llvm_class_field_index(entry, of->name) : 0;
+    if (type == NULL || LLVMGetTypeKind(type) != LLVMStructTypeKind || field <= 0 ||
+        (unsigned)field >= LLVMCountStructElementTypes(type)) return NULL;
+    LLVMValueRef place = LLVMBuildStructGEP2(builder, type, value, (unsigned)field, "case.place");
+    LLVMTypeRef payload = LLVMStructGetTypeAtIndex(type, (unsigned)field);
+    if (of->variant == NULL) return place;
+    return LLVMGetTypeKind(payload) == LLVMStructTypeKind && i < LLVMCountStructElementTypes(payload)
+        ? LLVMBuildStructGEP2(builder, payload, place, (unsigned)i, "part.place") : NULL;
+}
+
+LLVMBasicBlockRef
+llvm_case_enter(LLVMGenCtx *ctx, LLVMBuilderRef builder, LLVMValueRef tag, size_t index)
+{
+    LLVMValueRef function = LLVMGetBasicBlockParent(LLVMGetInsertBlock(builder));
+    LLVMBasicBlockRef held = LLVMAppendBasicBlockInContext(ctx->context, function, "case.held");
+    LLVMBasicBlockRef next = LLVMAppendBasicBlockInContext(ctx->context, function, "case.next");
+    LLVMBuildCondBr(builder, LLVMBuildICmp(builder, LLVMIntEQ, tag,
+        LLVMConstInt(LLVMTypeOf(tag), index, 0), "case.test"), held, next);
+    LLVMPositionBuilderAtEnd(builder, held);
+    return next;
+}
+
+/* A Result or an enum is copied with what it holds under its tag. */
+static LLVMValueRef
+llvm_clone_cases(ASTNode *node, LLVMGenCtx *ctx, const char *type_name, LLVMValueRef value, int depth)
+{
+    LLVMBuilderRef builder = ctx->builder;
+    LLVMTypeRef type = LLVMTypeOf(value);
+    MIRStorageCase of;
+    size_t parts = 0;
+    for (size_t c = 0; mir_storage_case(ctx->mir, type_name, c, &of); c++) parts += of.count;
+    if (parts == 0) return value;
+    if (type != pergyra_type_to_llvm(ctx, type_name) || LLVMGetTypeKind(type) != LLVMStructTypeKind)
+        return llvm_clone_unsupported(node, ctx, "is not a tagged value of its type", type_name);
+    LLVMValueRef copied = llvm_create_entry_alloca(ctx, type, "case.copy");
+    LLVMBuildStore(builder, value, copied);
+    LLVMValueRef tag = LLVMBuildExtractValue(builder, value, 0, llvm_tmp_name(ctx));
+    for (size_t c = 0; mir_storage_case(ctx->mir, type_name, c, &of); c++) {
+        bool any = false;
+        for (size_t i = 0; i < of.count; i++)
+            any |= mir_storage_kind(ctx->mir, mir_storage_case_part(&of, i)) != MIR_STORAGE_NONE;
+        if (!any) continue;
+        LLVMBasicBlockRef next = llvm_case_enter(ctx, builder, tag, c);
+        for (size_t i = 0; i < of.count; i++) {
+            const char *part = mir_storage_case_part(&of, i);
+            if (mir_storage_kind(ctx->mir, part) == MIR_STORAGE_NONE) continue;
+            LLVMValueRef place = llvm_case_place(ctx, builder, type_name, copied, &of, c, i);
+            if (place == NULL) return llvm_clone_unsupported(node, ctx, "has no place for a part", type_name);
+            LLVMValueRef copy = llvm_clone_value_at(node, ctx, part,
+                LLVMBuildLoad2(builder, pergyra_type_to_llvm(ctx, part), place, llvm_tmp_name(ctx)), depth + 1, NULL);
+            if (copy == NULL) return NULL;
+            LLVMBuildStore(builder, copy, place);
+        }
+        LLVMBuildBr(builder, next);
+        LLVMPositionBuilderAtEnd(builder, next);
+    }
+    return LLVMBuildLoad2(builder, type, copied, llvm_tmp_name(ctx));
 }
 
 static LLVMValueRef
@@ -242,8 +305,12 @@ llvm_clone_value_at(ASTNode *node, LLVMGenCtx *ctx, const char *type_name,
     /* A subject is copied field by field only as the Clone argument itself. */
     if (entry != NULL &&
         (ast_class_nominal_kind(decl) == NOMINAL_DECL_STRUCT || ast_class_nominal_kind(decl) == NOMINAL_DECL_CLASS ||
+         ast_class_nominal_kind(decl) == NOMINAL_DECL_VESSEL ||
          (ast_class_nominal_kind(decl) == NOMINAL_DECL_SUBJECT && depth == 0)))
         return llvm_clone_struct(node, ctx, type_name, entry, value, depth, next);
+    MIRStorageCase of;
+    if (ctx->mir != NULL && mir_storage_case(ctx->mir, type_name, 0, &of) && of.record == NULL)
+        return llvm_clone_cases(node, ctx, type_name, value, depth);
     return value;
 }
 

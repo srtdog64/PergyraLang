@@ -13,8 +13,8 @@
  * (2026-10-19_struct_clone_is_deep): a physical scalar; a String
  * (StringConcat with ""); an Array of such values, element by element; a
  * HashMap with a String, Int, Long or Bool key
- * and a String or scalar value; an Option of such a value; an enum whose
- * payloads are plain values; a
+ * and a String or scalar value; an Option, a Result or a non-generic enum
+ * of such values, whichever it holds under its tag; a
  * non-generic struct or class of such fields, and a subject of them as the
  * argument itself. The backends copy any other part by value, so it may
  * share storage with the argument. */
@@ -24,6 +24,9 @@ static bool clone_copies_deeply(SemanticContext *ctx, const Type *type, int dept
     if (type_equals(type, TYPE_STRING) || publication_physical_scalar(type)) return true;
     if (type_is_constructed_named(type, "Array") || type_is_constructed_named(type, "Option"))
         return clone_copies_deeply(ctx, type_get_constructed_arg(type, 0), depth + 1);
+    if (type_is_constructed_named(type, "Result"))
+        return clone_copies_deeply(ctx, type_get_constructed_arg(type, 0), depth + 1) &&
+            clone_copies_deeply(ctx, type_get_constructed_arg(type, 1), depth + 1);
     /* Both backends copy such a map slot by slot into new storage
      * (pgy_map_clone_<value>, pgy_map_clone_raw_export). The key test is a
      * guard: the type checker refuses every other key today, and both
@@ -35,8 +38,18 @@ static bool clone_copies_deeply(SemanticContext *ctx, const Type *type, int dept
                 type_equals(key, TYPE_BOOL)) &&
             (type_equals(value, TYPE_STRING) || publication_physical_scalar(value));
     }
-    if (type->kind == TYPE_KIND_ENUM)
-        return semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_COPY_ONLY;
+    if (type->kind == TYPE_KIND_ENUM) {
+        ASTNode *owner = semantic_host_decl_for_type(ctx, type);
+        size_t variants = 0;
+        if (semantic_classify_ownership_type(type, ctx) == OWNERSHIP_TYPE_COPY_ONLY) return true;
+        if (owner == NULL || owner->type != AST_ENUM_DECL) return false;
+        (void)ast_enum_variants(owner, &variants);
+        for (size_t v = 0; v < variants; v++)
+            for (size_t p = 0; p < ast_enum_variant_param_count(owner, v); p++)
+                if (!clone_copies_deeply(ctx, semantic_type_resolution_lookup_metadata_type_ref(ctx,
+                        ast_enum_variant_param(owner, v, p)), depth + 1)) return false;
+        return true;
+    }
     /* A generic instance is a constructed type, not a class type. A subject
      * is copied field by field only as the Clone argument itself: as a
      * field it keeps its identity and is copied by value. */

@@ -140,6 +140,53 @@ transpiler_clone_option(TranspilerCtx *ctx, const char *type_name,
     return result;
 }
 
+bool
+transpiler_case_spelling(const char *type_name, const MIRStorageCase *of, size_t i,
+                         char tag[256], char place[256])
+{
+    int tagged, placed;
+    if (of->variant != NULL) {
+        tagged = snprintf(tag, 256, "%s_TAG_%s", type_name, of->name);
+        placed = snprintf(place, 256, "%s._%zu", of->name, i);
+    } else {
+        bool option = strncmp(type_name, "Option<", 7) == 0;
+        tagged = snprintf(tag, 256, "Pgy%s%s", option ? "Option" : "Result", of->name);
+        placed = snprintf(place, 256, "%s", option ? "value" : strcmp(of->name, "Ok") == 0 ? "ok" : "err");
+    }
+    return tagged > 0 && tagged < 256 && placed > 0 && placed < 256;
+}
+
+/* A Result or an enum is copied with what it holds under its tag. */
+static char *
+transpiler_clone_cases(TranspilerCtx *ctx, const char *type_name, const char *value, int depth)
+{
+    char type[256], tag[256], place[256];
+    MIRStorageCase of;
+    int tmp_id = ++ctx->tmp_counter;
+    if (!transpiler_require_type_name_c_type_copy(ctx, type_name, "Clone", type, sizeof(type))) return NULL;
+    char *body = strdup_fmt("({ %s _pgy_case_clone_%d = %s; ", type, tmp_id, value);
+    bool copied = false;
+    for (size_t c = 0; body != NULL && mir_storage_case(ctx->mir, type_name, c, &of); c++)
+        for (size_t i = 0; body != NULL && i < of.count; i++) {
+            const char *part = mir_storage_case_part(&of, i);
+            char *from = transpiler_case_spelling(type_name, &of, i, tag, place)
+                ? strdup_fmt("_pgy_case_clone_%d.%s", tmp_id, place) : NULL;
+            char *copy = from == NULL ? NULL : transpiler_clone_value_at(ctx, part, from, depth + 1, NULL);
+            bool same = copy != NULL && strcmp(copy, from) == 0;
+            copied |= copy != NULL && !same;
+            char *grown = copy == NULL ? NULL : same ? strdup(body) : strdup_fmt("%sif (_pgy_case_clone_%d.tag == %s) %s = %s; ",
+                body, tmp_id, tag, from, copy);
+            free(from);
+            free(copy);
+            free(body);
+            body = grown;
+        }
+    char *result = body == NULL ? NULL : !copied ? strdup(value)
+        : strdup_fmt("%s_pgy_case_clone_%d; })", body, tmp_id);
+    free(body);
+    return result;
+}
+
 /* A HashMap with a String, Int, Long or Bool key and a String or scalar
  * value is copied slot by slot into new storage (pgy_map_clone_<value>);
  * any other map is copied by value, and the checker keeps that Clone
@@ -163,8 +210,9 @@ transpiler_clone_map(TranspilerCtx *ctx, const char *type_name, const char *valu
 }
 
 /* A struct or class declared under this name is copied field by field (a
- * generic instance is not, and is copied by value). A subject field
- * keeps its identity and is copied by value. */
+ * generic instance is not, and is copied by value). A vessel belongs to what
+ * holds it and is copied with it. A subject field keeps its identity and is
+ * copied by value. */
 static char *
 transpiler_clone_struct(TranspilerCtx *ctx, const char *type_name, ASTNode *decl,
                         const char *value, int depth, size_t *next)
@@ -192,8 +240,6 @@ transpiler_clone_struct(TranspilerCtx *ctx, const char *type_name, ASTNode *decl
             free(body);
             return NULL;
         }
-        if (transpiler_hosted_field_view_is_subject_like(&view, i))
-            continue;
         char *field_ref = strdup_fmt("_pgy_struct_clone_%d.%s", tmp_id, field);
         char *field_copy = field_ref == NULL ? NULL
             : transpiler_clone_value_at(ctx, field_type, field_ref, depth + 1, next);
@@ -250,8 +296,12 @@ transpiler_clone_value_at(TranspilerCtx *ctx, const char *type_name,
     if (decl != NULL && decl->type == AST_CLASS_DECL
         && (ast_class_nominal_kind(decl) == NOMINAL_DECL_STRUCT
             || ast_class_nominal_kind(decl) == NOMINAL_DECL_CLASS
+            || ast_class_nominal_kind(decl) == NOMINAL_DECL_VESSEL
             || (ast_class_nominal_kind(decl) == NOMINAL_DECL_SUBJECT && depth == 0)))
         return transpiler_clone_struct(ctx, type_name, decl, value, depth, next);
+    MIRStorageCase of;
+    if (ctx->mir != NULL && mir_storage_case(ctx->mir, type_name, 0, &of) && of.record == NULL)
+        return transpiler_clone_cases(ctx, type_name, value, depth);
     return strdup(value);
 }
 
