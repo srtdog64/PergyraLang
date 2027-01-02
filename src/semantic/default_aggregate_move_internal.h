@@ -147,7 +147,8 @@ typedef struct {
     bool recording_parts;
     /* The call whose by-value argument is being marked changed. */
     const ASTNode *changing_call;
-    /* The identities of the program's enums, read at the first use. */
+    /* The identities of the program's enums, read at the first use and kept
+     * for every routine of the walk; the path arena lasts for one. */
     uint32_t *enums;
     size_t enum_count;
     bool enums_read;

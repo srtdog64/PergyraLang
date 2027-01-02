@@ -494,6 +494,7 @@ static bool semantic_default_aggregate_move_run(
         state_free(&state);
         pgy_arena_destroy(&walk.path_arena);
     }
+    free(walk.enums);
     free(walk.reported);
     free(walk.lent);
     free(walk.copied);

@@ -20,7 +20,7 @@ static bool names_variant(MoveWalk *walk, uint32_t binding)
         size_t count = 0;
         for (const ASTNode *at = NULL;
              (at = semantic_host_index_find_next_decl_of_type(walk->ctx, AST_ENUM_DECL, at)) != NULL;) count++;
-        walk->enums = count == 0 ? NULL : pgy_arena_alloc(&walk->path_arena, count * sizeof(*walk->enums));
+        walk->enums = count == 0 ? NULL : malloc(count * sizeof(*walk->enums));
         if (count != 0 && walk->enums == NULL) { walk->failed = true; return false; }
         for (const ASTNode *at = NULL; walk->enum_count < count &&
              (at = semantic_host_index_find_next_decl_of_type(walk->ctx, AST_ENUM_DECL, at)) != NULL;)
